@@ -177,7 +177,7 @@ export function watchKeyboard(): void {
   /** What was written in last, and what it scrolls in. */
   let last: HTMLElement | null = null;
   /** Where the page stays while a field over it is written in. */
-  let stays: number | null = null;
+  let stays: { field: HTMLElement; at: number } | null = null;
   /** Written in now or last: a field of the comments' sheet, which sets out with the keyboard. */
   let sheet = false;
   let goes = false;
@@ -271,7 +271,9 @@ export function watchKeyboard(): void {
     if (had.keys && flow && isPhoneSafari()) settled = window.setTimeout(stir, SETTLED_MS);
   };
   window.addEventListener('scroll', () => {
-    if (stays !== null && Math.abs(window.scrollY - stays) > 1) window.scrollTo({ top: stays, behavior: 'instant' });
+    // Safari does not say that a field was left when it goes with the sheet it was in.
+    if (stays && document.activeElement !== stays.field) stays = null;
+    if (stays && Math.abs(window.scrollY - stays.at) > 1) window.scrollTo({ top: stays.at, behavior: 'instant' });
     if (had.high) soon();
     nudge();
   }, { passive: true });
@@ -319,7 +321,7 @@ export function watchKeyboard(): void {
   document.addEventListener('focusin', (event) => {
     if (!takesLetters(event.target)) return queueMicrotask(look);
     const field = event.target;
-    stays = field.closest(OVER) && scrollerOf(document.body) === page ? window.scrollY : null;
+    stays = field.closest(OVER) && scrollerOf(document.body) === page ? { field, at: window.scrollY } : null;
     const began = now();
     const form = field.closest('form');
     grown.disconnect();
@@ -330,7 +332,8 @@ export function watchKeyboard(): void {
     queueMicrotask(look);
     const watch = () => {
       const past = now() - began;
-      if (past > WATCH_MS || document.activeElement !== field) return;
+      if (document.activeElement !== field) return look();
+      if (past > WATCH_MS) return;
       look();
       if (past < CLOSELY_MS) requestAnimationFrame(watch); else window.setTimeout(watch, WATCH_EVERY_MS);
     };

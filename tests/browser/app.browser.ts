@@ -1039,6 +1039,28 @@ test.describe('on a phone', () => {
     await expect.poll(async () => { const [on, at, length] = await caret(); return on && Number(at) > 0 && Number(at) < Number(length); }).toBe(true);
   });
 
+  test('in Safari the page scrolls on once a list with a field in it is closed', async ({ inside: page }) => {
+    await page.goto('/settings/write');
+    const button = page.getByRole('button', { name: 'Add translation' });
+    const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+    for (const close of [() => page.getByRole('option', { name: 'Korean' }).tap(), () => page.touchscreen.tap(200, 30)]) {
+      await button.evaluate((of) => of.scrollIntoView({ block: 'center' }));
+      await button.tap();
+      await expect(page.getByRole('combobox', { name: 'Search languages' })).toBeFocused();
+      await page.locator('.hang-way').evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
+      // It does not say there that a field was left when the field is gone.
+      await page.evaluate(() => window.addEventListener('focusout', (event) => event.stopImmediatePropagation(), { capture: true }));
+      await close();
+      await expect(page.locator('.hang')).toHaveCount(0);
+      await expect(page.locator('html')).not.toHaveAttribute('data-keys');
+      const from = await scrolled();
+      expect(from).toBeGreaterThan(200);
+      await page.evaluate(() => window.scrollBy({ top: -150, behavior: 'instant' }));
+      await page.waitForTimeout(200);
+      expect(await scrolled()).toBe(from - 150);
+    }
+  });
+
   test('what was said is read without writing, and answered', async ({ inside: page }) => {
     await page.goto('/p/demo-build');
     const sheet = page.locator('.dock');
