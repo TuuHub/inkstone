@@ -182,6 +182,8 @@ export async function answerWith(request: Request, type: string, size: number, r
 interface Copy { size: number; coming: Promise<Coming>; timer?: ReturnType<typeof setTimeout> }
 type Out = { read(name: string, part?: [number, number]): Promise<BodyInit | null> };
 
+export class Gone extends Error {}
+
 export class Files {
   private clients = new Map<string, S3>();
   private moving: { done: number; of: number } | null = null;
@@ -456,16 +458,16 @@ export class Files {
     return new Response(kept.bytes as Uint8Array<ArrayBuffer>, { headers: mediaHeaders(kept.type) });
   }
 
-  /** One file to read as often as needed, or null when it is gone. */
-  async open(name: string): Promise<{ stream(): Promise<ReadableStream<Uint8Array>> } | null> {
+  /** One file to read as often as needed, or null when it is gone. `look`: without it that is only found out when it is read, as Gone. */
+  async open(name: string, look = true): Promise<{ stream(): Promise<ReadableStream<Uint8Array>> } | null> {
     const file = await this.find(name);
     const place = file && this.at(file.place);
     if (!place) return null;
-    if (await place.size(name) === null) return null;
+    if (look && await place.size(name) === null) return null;
     return {
       stream: async () => {
         const body = await place.read(name);
-        if (!body) throw new Error(`${name} is gone`);
+        if (!body) throw new Gone(`${name} is gone`);
         return new Response(body).body!;
       },
     };
