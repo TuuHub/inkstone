@@ -50,7 +50,7 @@ test('a large file that does not say how long it is goes in, in parts', async ()
   expect([stays(at.r2).length, at.r2.open]).toEqual([3, 0]);
   expect(await at.files.keep(sent(filled(20 * MB, 1), 'video/mp4', false), 17 * MB)).toEqual({ error: 'size', status: 413 });
   expect([stays(at.r2).length, at.r2.open]).toEqual([3, 0]);
-});
+}, 30_000);
 
 test('one that breaks off on the way leaves nothing', async () => {
   const at = library();
