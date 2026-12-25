@@ -25,6 +25,8 @@ The MIT licence:
 
 Pages are laid out by [Typst](https://github.com/typst/typst), copyright (c) The Typst Project Developers, under the Apache License 2.0, as built for browsers by [typst.ts](https://github.com/Myriad-Dreamin/typst.ts).
 
+Pictures are written as AVIF by [libavif](https://github.com/AOMediaCodec/libavif), copyright 2019 Joe Drago, and [libaom](https://aomedia.googlesource.com/aom/), copyright (c) 2016, Alliance for Open Media, both under the BSD 2-Clause licence, whose words are at the end of this file. They come as built for the web by [Squoosh](https://github.com/GoogleChromeLabs/squoosh) and [jSquash](https://github.com/jamsinclair/jSquash), under the Apache License 2.0.
+
 The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/lamejs), a port of [LAME](https://lame.sourceforge.io), under the GNU Lesser General Public License 3.0. It is used unchanged from the package `@breezystack/lamejs`. To run Inkstone with another version of it, change that line in `package.json` and build again. The texts of the LGPL and the GPL are in `src/parts/licences`.
 
 ## Beside it in the image
@@ -38,7 +40,7 @@ Two programs come with the Docker image and run on their own when a backup goes 
 
 The libraries in them are under the MIT, BSD, ISC, Apache 2.0, Mozilla Public 2.0 and CC0 licences. The image has all of these word for word in `/usr/local/share/licences`. The sources are at the addresses above, under the versions named in `drives`, which also says what is left out.
 
-The BSD 2-Clause licence of restic:
+The BSD 2-Clause licence, of restic, libavif and libaom:
 
 > Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 >

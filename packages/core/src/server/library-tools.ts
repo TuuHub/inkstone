@@ -459,6 +459,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
         const kept = await files.keep(file, FILE_LIMIT);
         if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'That kind of file cannot be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
+        files.prepare(kept.url);
         const src = new URL(kept.url, config.origin).href;
         const kind = kept.type.split('/')[0]!;
         return { address: src, markdown: texts.blockMarkdown(kind === 'image' ? { type: 'figure', attrs: { src, alt: String(input.shows ?? '') } } : kind === 'audio' || kind === 'video' ? { type: kind, attrs: { src } }

@@ -48,6 +48,8 @@ A link to another post has that post's public address in `html` and `markdown`, 
 
 A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
 
+At each of these addresses a browser that takes AVIF gets AVIF, and any other a WebP, or the file itself where no width is asked for. Nothing in your page has to change for that. The answers say `Vary: Accept`. A cache in front of Inkstone may give every browser the WebP. For AVIF it has to keep one answer for each `Accept`: on Cloudflare, with **Vary** in a Cache Rule for `/media/`.
+
 Drawings and pictures that move come only as they are. So do those in a bucket with a public address, and all of them on Cloudflare.
 
 ## Contents
