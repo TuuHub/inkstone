@@ -18,11 +18,10 @@
   :root:active-view-transition-type(out)::view-transition-old(root) { z-index: 1; box-shadow: var(--shadow-page); animation: page-off var(--pass-time) var(--pass) both; }
   :root:active-view-transition-type(out)::view-transition-new(root) { animation: page-back var(--pass-time) var(--pass) both; }
   :root:active-view-transition-type(over)::view-transition-old(root) { animation: page-gone var(--base) ease-out both; }
-  /* Both ends are written out: Safari hands a movement on to the graphics only where it knows them, and else draws every step itself. */
-  @keyframes page-in { from { translate: 100% 0; } to { translate: 0 0; } }
-  @keyframes page-off { from { translate: 0 0; } to { translate: 100% 0; } }
-  @keyframes page-under { from { translate: 0 0; opacity: 1; } to { translate: -30% 0; opacity: 0.6; } }
-  @keyframes page-back { from { translate: -30% 0; opacity: 0.6; } to { translate: 0 0; opacity: 1; } }
+  @keyframes page-in { from { translate: 100% 0; } }
+  @keyframes page-off { to { translate: 100% 0; } }
+  @keyframes page-under { to { translate: -30% 0; opacity: 0.6; } }
+  @keyframes page-back { from { translate: -30% 0; opacity: 0.6; } }
   @keyframes page-gone { to { opacity: 0; } }
 
   ::view-transition-group(head) { z-index: 2; animation-duration: var(--slow); }

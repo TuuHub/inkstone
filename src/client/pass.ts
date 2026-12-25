@@ -31,6 +31,33 @@ export function stepped(kind: string): void {
 
 const CAN = typeof document !== 'undefined' && 'startViewTransition' in document && CSS.supports('selector(:active-view-transition-type(a))');
 if (CAN) window.addEventListener('popstate', (event) => { seen = (event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, { capture: true });
+/** Two frames so close after one another, and the page has nothing left to do that would hold up the next. */
+const CLOSE_MS = 34;
+const HOLD_MS = 250;
+/**
+ * The clock of a movement runs from the moment it is asked for, also while the new page is still being drawn. In Safari it
+ * then began a third of the way in, or was over before anything was seen. So it waits at its beginning until frames come.
+ */
+function hold(pass: ViewTransition): ViewTransition {
+  pass.ready.then(() => {
+    const all = document.getAnimations().filter(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition'));
+    for (const one of all) one.pause();
+    let [first, last] = [0, 0];
+    const look = (now: number) => {
+      if (last && (now - last < CLOSE_MS || now - first > HOLD_MS)) { for (const one of all) one.play(); return; }
+      first ||= now;
+      last = now;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  }, () => undefined);
+  return pass;
+}
+if (CAN) {
+  // The router begins one by itself, and keeps it to itself.
+  const start = document.startViewTransition.bind(document);
+  document.startViewTransition = (how) => hold(start(how));
+}
 /** One takes the place of the other right now. */
 export const isPassing = (): boolean => CAN && document.documentElement.matches(':active-view-transition');
 const bare = /^\/(?:p|docs)\//u;
