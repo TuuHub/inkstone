@@ -1418,10 +1418,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(ul, ol) > .ed-cut-block { margin-bottom: var(--space-1); }
 .ed-cut-block > :last-child { margin-bottom: 0; }
 .ed-cut-block img { width: min(100%, 320px); border-radius: var(--radius-s); opacity: 0.45; }
-/* In a list or a quote too they stand in one line, at the edge of the text. */
+/* In a list or a quote too they stand in one line, at the edge of the text. Only there with an anchor: Safari looks for every one of them again at each step of a scroll. */
 @supports (anchor-scope: all) {
-  .ed-put-block, .ed-cut-block, .ed-touched { position: static; anchor-name: --edited; anchor-scope: --edited; }
-  .ed-put-block::before, .ed-cut-block::before, .ed-touched::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched):not(.prose > *) { position: static; anchor-name: --edited; anchor-scope: --edited; }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched):not(.prose > *)::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
 }
 .ed-here::before { width: 2px; }
 :is(.ed-touched, .ed-put-block, .ed-cut-block):not(.ed-here)::before { opacity: 0.45; }

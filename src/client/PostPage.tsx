@@ -12,7 +12,7 @@ import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { First } from './editor/First.tsx';
-import { placesOf } from './editor/remarks.ts';
+import { comeTo } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
 import {
@@ -50,7 +50,7 @@ import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
 import { useKept, useKeptAs } from './theme.ts';
 import { Edge, useWidth } from './ui/Edge.tsx';
-import { frameOf, onScroll, scrollOn } from './scroll.ts';
+import { frameOf, onScroll } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
 import { Segments } from '#ui/Segments.tsx';
 import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest, useMedia, type MenuItem } from './ui/ui.tsx';
@@ -277,11 +277,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const goTo = (id: string | null) => {
     setActive(id);
     // On a phone the sheet sees to it, which knows how much it covers.
-    const at = !narrow && id && editor && placesOf(editor.view).get(id);
-    if (!at || !scroller) return;
-    const frame = frameOf(scroller);
-    const { top } = editor.view.coordsAtPos(at.from);
-    if (top < frame.top + 48 || top > frame.top + frame.height * 0.85) scrollOn(scroller, top - frame.top - frame.height * 0.3, 'smooth');
+    if (!narrow && id && editor && scroller) comeTo(editor.view, id, scroller);
   };
   // Somebody came here for one of them. It is there once the text is.
   const [wanted, setWanted] = React.useState<string | null>(null);
@@ -406,6 +402,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 scroller={scroller}
                 before={looking?.before}
                 edit={looking?.edit}
+                stays={looking?.stays}
                 hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
                 goesOn={goesOn}
                 onEditor={setEditor}

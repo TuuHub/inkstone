@@ -496,6 +496,31 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto('/p/demo-recipe');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const at = () => page.locator('.spread').evaluate((box) => box.scrollTop);
+  const settled = async () => { let was = NaN; await expect.poll(async () => { const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
+  const openFromTheEnd = async () => {
+    await expect(textOf(page)).toContainText('with the lid on');
+    await page.locator('.spread').evaluate((box) => { box.scrollTop = box.scrollHeight; });
+    const end = await settled();
+    await bar.getByRole('button', { name: 'Show changes' }).click();
+    await expect.poll(at).toBeLessThan(end);
+  };
+  await openFromTheEnd();
+  const there = await settled();
+  await expect(page.locator('ins.ed-here')).toBeInViewport();
+  await bar.getByRole('button', { name: 'Collapse' }).click();
+  await openFromTheEnd();
+  await page.mouse.move(640, 120);
+  await page.mouse.wheel(0, 80);
+  // Swallowed by the way to the change, it would end there all the same.
+  expect(await settled()).toBeGreaterThan(there + 40);
+});
+
 test('up in a list stays in it, and letters go under a picture and not in its place', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   const text = textOf(page);
