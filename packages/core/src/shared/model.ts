@@ -374,6 +374,11 @@ export const isPerson = (by: string): boolean => by === OWNER || PERSON.test(by)
 /** Which way it runs. */
 export const dirOf = (lang: string): 'rtl' | 'ltr' => (/^(?:ar|arc|ckb|dv|fa|he|iw|ks|ps|sd|ug|ur|yi)(?:-|$)|-(?:Arab|Hebr|Thaa)(?:-|$)/iu.test(lang) && !/-(?:Latn|Cyrl|Deva)(?:-|$)/iu.test(lang) ? 'rtl' : 'ltr');
 
+/** Those that are written in Latin letters, among the ones Inkstone names. Their lines are set shorter and closer than Han characters are.
+    Style sheets say them once more, and tests/letters.test.ts holds them together. */
+export const LATIN = ['en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'cs', 'sv', 'da', 'nb', 'fi', 'hu', 'ro', 'tr', 'id', 'ms', 'tl'];
+export const isLatin = (lang: string): boolean => LATIN.includes(lang.split('-', 1)[0]!.toLowerCase());
+
 /** The document one language of a post is written in. */
 export const bodyId = (post: Pick<Post, 'id' | 'lang'>, lang: string) => (lang === post.lang ? post.id : `${post.id}:${lang}`);
 export const postOfBody = (body: string) => body.split(':', 1)[0]!;

@@ -3,7 +3,7 @@
 // the release id so that Inkstone can see it arrived.
 
 import { underCover } from '../shared/caption.ts';
-import { dirOf, type SettingsFields } from '../shared/model.ts';
+import { dirOf, isLatin, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
@@ -31,8 +31,11 @@ const JAPANESE = `${GOTHIC}
 :root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
 em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
+/** Latin letters are low: the larger they are, the closer their lines stand, and a line of them is shorter. The same numbers as in the editor (styles.css). */
+const LATINS = `:root[data-latin]{--long:640px}[data-latin] .prose>:is(p,ul,ol,blockquote){letter-spacing:-.011em}[data-latin] h1{line-height:1.22;letter-spacing:-.02em}[data-latin] :where(.prose) h2{line-height:1.3;letter-spacing:-.018em}[data-latin] :where(.prose) h3{line-height:1.4;letter-spacing:-.014em}
+[data-latin] :is(h1,h2,h3,h4){text-wrap:balance}[data-latin] p{text-wrap:pretty}[data-latin] :is(pre,code){letter-spacing:0}[data-latin]:not([data-font=sans]) :is(.prose>:is(p,ul,ol,blockquote),h1,h2,h3){letter-spacing:0}[data-latin]:is([data-font=serif],[data-font=kai]) .prose{font-size:17px}`;
 const STYLE = `
-:root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;
+:root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
 --sans:'Inter Variable',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
 :root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
@@ -42,9 +45,9 @@ const STYLE = `
 *,::before,::after{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-paper:var(--page);--ink-font:var(--sans);--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
 :root[data-font=mono] body{font-size:15px}
-main{max-width:816px;margin:0 auto;padding:44px 56px 120px}
+main{max-width:calc(var(--long) + 112px);margin:0 auto;padding:44px 56px 120px}
 mark{padding:.08em .12em;border-radius:3px;background:light-dark(#fbeeb4,#5a4b1c);color:inherit;box-decoration-break:clone;-webkit-box-decoration-break:clone}u{text-decoration-thickness:1px;text-underline-offset:.2em}
-h1{margin:0;font-size:28px;font-weight:600;line-height:1.36;letter-spacing:-.012em;text-wrap:pretty}:root:not([data-font=sans]) :is(h1,h2){letter-spacing:0}
+h1{margin:0;font-size:28px;font-weight:600;line-height:1.36;letter-spacing:-.012em}:root:not([data-font=sans]) :is(h1,h2){letter-spacing:0}
 a{color:inherit;text-decoration:underline 1px color-mix(in oklab,var(--accent) 50%,transparent);text-underline-offset:.22em}a:hover{text-decoration-color:var(--accent)}
 :focus-visible{outline:1px solid var(--accent);outline-offset:2px;border-radius:3px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:8px 0 28px;font:450 13px/20px var(--sans);color:var(--ink-3);font-variant-numeric:tabular-nums}h1+.prose{margin-top:28px}
@@ -52,7 +55,7 @@ a{color:inherit;text-decoration:underline 1px color-mix(in oklab,var(--accent) 5
 .cover{margin:0 0 24px}.cover img{display:block;width:100%;aspect-ratio:2.35;border-radius:10px;background:var(--fill);object-fit:cover}
 figcaption{margin:10px 0 0;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center;text-wrap:balance}figcaption a{text-decoration:underline 1px var(--line);text-underline-offset:3px}
 :where(.prose)>*{margin:0 0 .9em}
-:where(.prose) :is(h2,h3,h4){scroll-margin-top:24px;font-weight:600;line-height:1.45;text-wrap:pretty}
+:where(.prose) :is(h2,h3,h4){scroll-margin-top:24px;font-weight:600;line-height:1.45}
 :where(.prose) h2{margin:1.75em 0 .5em;font-size:22px;letter-spacing:-.008em}:where(.prose) h3{margin:1.6em 0 .5em;font-size:18px}:where(.prose) h4{margin:1.4em 0 .4em;font-size:16px}
 .prose>:first-child{margin-top:0}
 strong{font-weight:640}
@@ -65,6 +68,7 @@ li>p{margin:0 0 .25em}
 .prose .task-list-item>input:checked::after{content:'';display:block;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 6.8l2.4 2.4L10 4.2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}
 ${JAPANESE}
+${LATINS}
 blockquote{margin-inline:0;padding-inline-start:18px;border-inline-start:1px solid color-mix(in oklab,var(--ink) 32%,transparent);color:var(--ink-2)}blockquote>p{margin:0 0 .6em}blockquote>p:last-child{margin:0}
 code{padding:.12em .36em;border-radius:5px;background:var(--fill);font:.875em var(--code)}
 pre{padding:14px 16px;border-radius:10px;background:color-mix(in oklab,var(--page),var(--ink) 4%);color:light-dark(#3d3b38,#cfccc6);font:13px/1.7 var(--code);font-variant-ligatures:none;tab-size:2;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}pre code{padding:0;background:none;font:inherit}
@@ -75,7 +79,7 @@ hr{margin:2em 0;border:0;border-top:var(--hair) solid var(--line)}
 body{overflow-x:clip}img,video,iframe,svg{max-width:100%}img,video{height:auto}iframe{width:100%;border:0;border-radius:8px}
 :where(.prose)>:is(figure,.kg-card){margin:1.6em 0}
 .kg-image-card img{display:block;margin-inline:auto;border-radius:8px}.kg-image-card:not(.kg-width-wide,.kg-width-full) img{width:auto;max-height:78vh}.kg-image-card:is(.kg-width-wide,.kg-width-full) img{width:100%}
-@media(min-width:960px){.prose>.kg-width-wide{margin-inline:-80px}.prose>.kg-width-full{margin-inline:calc(376px - 50vw)}}
+@media(min-width:960px){.prose>.kg-width-wide{margin-inline:-80px}.prose>.kg-width-full{margin-inline:calc(var(--long)/2 + 24px - 50vw)}}
 table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:1.6;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}tbody{display:table;width:100%}td,th{min-width:84px;padding:8px 12px;border-bottom:var(--hair) solid var(--line);text-align:start;vertical-align:top}th{font-weight:600}:is(td,th)>p{margin:0}
 .prose .kg-callout-card{gap:14px;margin-block:1.3em;padding:13px 18px 13px 16px;border-radius:10px}.kg-callout-emoji{font-size:17px}.kg-callout-text>p{margin:0 0 .6em}.kg-callout-text>p:last-child{margin:0}
 .prose .kg-callout-card-blue{background:light-dark(#e9f1f8,#1e2830)}.prose .kg-callout-card-green{background:light-dark(#eaf3ea,#1f2a22)}.prose .kg-callout-card-yellow{background:light-dark(#f9f2dc,#2e2919)}.prose .kg-callout-card-red{background:light-dark(#faebe7,#30211e)}.prose .kg-callout-card-pink{background:light-dark(#f9ebf1,#2e2027)}.prose .kg-callout-card-purple{background:light-dark(#f0ecf8,#27222f)}
@@ -92,7 +96,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
-<html lang="${escape(lang)}" dir="${dirOf(lang)}" data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {

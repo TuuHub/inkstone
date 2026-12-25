@@ -150,6 +150,10 @@
   --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;
+  /* The larger letters are, the more the room between them is seen. Han and kana fill a square of their own, and keep it. */
+  --track-name: 0em;
+  --track-head: 0em;
+  --track-title: -0.01em;
   /* On a phone they go in the steps of Apple's text styles: Title 1, Headline, Body, Subheadline, Footnote, Caption. */
   --font-touch-title: 700 calc(28px * var(--type)) / calc(34px * var(--type)) var(--sans);
   --font-touch-head: 600 calc(17px * var(--type)) / calc(22px * var(--type)) var(--sans);
@@ -193,9 +197,15 @@
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 
+/* As Inter's own table has it for each size (rsms.me/inter/dynmetrics). By what the words are in, whichever language is around them. */
+:is(:root, [lang]):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { --track-name: -0.013em; --track-head: -0.017em; --track-title: -0.019em; }
+[lang]:not(:is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl))) { --track-name: 0em; --track-head: 0em; --track-title: -0.01em; }
+
 /* An iPhone has letters of its own, and every other app on it is set in them. */
 @supports (-webkit-touch-callout: none) {
   :root { --sans-zh: -apple-system, 'PingFang SC', sans-serif; --sans-ja: 'Japanese Gothic', -apple-system, 'Hiragino Sans', sans-serif; }
+  /* They come with the room between them already. */
+  :root, [lang] { --track-name: 0em; --track-head: 0em; --track-title: -0.01em; }
 }
 :root:lang(ja) { --sans: var(--sans-ja); }
 

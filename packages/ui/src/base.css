@@ -14,6 +14,11 @@ body {
 
 h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
 h1, h2, h3 { font: inherit; }
+/* Two lines of a heading are about as long as each other, and no paragraph ends in one word alone.
+   Not where somebody writes: lines would move under the hand. */
+:is(h1, h2, h3):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { text-wrap-style: balance; }
+p:is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { text-wrap-style: pretty; }
+textarea, [contenteditable='true'] :is(h1, h2, h3, p) { text-wrap-style: auto; }
 ul, ol { list-style: none; }
 button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { padding: 0; border: 0; background: none; text-align: start; cursor: pointer; }
