@@ -92,9 +92,10 @@ let ready: ((post: string, lang: string | undefined) => Promise<unknown> | undef
 /** Longer than this a finger does not wait for a page to move. */
 const WAIT_MS = 120;
 export const readyWith = (get: typeof ready): void => { ready = get; };
-export const readied = (post: string, lang: string | undefined): Promise<unknown> | undefined => {
-  const text = ready?.(post, lang);
-  return text && Promise.race([text, new Promise((late) => { setTimeout(late, WAIT_MS); })]);
+/** Only where it moves. Elsewhere somebody may be typing already, and the page is there as soon as it can be. */
+export const readied = (post: string, lang: string | undefined): Promise<void> | undefined => {
+  const text = passes && isNarrow() && !still() ? ready?.(post, lang) : undefined;
+  return text && Promise.race([text, new Promise((late) => { setTimeout(late, WAIT_MS); })]).then(() => undefined);
 };
 
 /** The same for what is no page of its own, as the sidebar where it covers the whole screen. */

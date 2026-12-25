@@ -37,7 +37,7 @@ export const pages = {
   }),
   /** Every space at once. */
   spaces: createRoute({ getParentRoute, path: '/spaces' }),
-  post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}', beforeLoad: async ({ params: { id, lang } }) => { await readied(id, lang); } }),
+  post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}', beforeLoad: ({ params: { id, lang } }) => readied(id, lang) }),
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
   templates: createRoute({ getParentRoute, path: '/templates' }),
