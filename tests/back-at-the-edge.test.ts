@@ -26,7 +26,7 @@ function platform({ isLocal = false } = {}) {
     let ready: Promise<void> = Promise.resolve();
     const state = {
       storage: {
-        sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined,
+        sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined, get: async () => undefined, put: async () => undefined,
         getCurrentBookmark: async () => { if (isLocal) throw new Error('Not here'); return mark(); },
         onNextSessionRestoreBookmark: async (name: string) => { if (!marks.has(name)) throw new Error('No such bookmark'); const undo = mark(); next = name; return undo; },
       },
@@ -34,7 +34,7 @@ function platform({ isLocal = false } = {}) {
       abort: () => { stopped += 1; },
       acceptWebSocket: () => undefined, getWebSockets: () => [],
     };
-    const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ...env } as never);
+    const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ...env } as never);
     await ready;
     const ask = async (path: string, key?: string) => {
       const answer = await object.fetch(new Request(`https://ink.example.workers.dev${path}`, key === undefined ? {} : { method: 'POST', headers: { authorization: `Bearer ${key}` } }));

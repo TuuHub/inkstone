@@ -19,8 +19,8 @@ async function says(env: Record<string, unknown>): Promise<[number, string]> {
     const rows = db.query(text).all(...given) as Record<string, unknown>[];
     return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
   } };
-  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
-  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ...env } as never);
+  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined, get: async () => undefined, put: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ...env } as never);
   const answer = await object.fetch(new Request('https://ink.example.workers.dev/'));
   return [answer.status, await answer.text()];
 }

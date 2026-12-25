@@ -29,8 +29,8 @@ function edge() {
       const rows = db.query(text).all(...given) as Record<string, unknown>[];
       return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
     } };
-    const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
-    return new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ORIGIN } as never);
+    const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined, get: async () => undefined, put: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+    return new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => new Response('<html></html>') }, LINK_KEY, ORIGIN } as never);
   };
   let object = build();
   const ask = async (path: string, body?: unknown, headers: Record<string, string> = {}) => {

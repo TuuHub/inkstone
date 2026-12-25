@@ -35,11 +35,11 @@ async function edge(env: Record<string, unknown> = {}) {
     const rows = db.query(text).all(...given) as Record<string, unknown>[];
     return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
   } };
-  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => alarm, setAlarm: async (at: number) => { alarm = at; } }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => alarm, setAlarm: async (at: number) => { alarm = at; }, get: async () => undefined, put: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
   let object!: Inkstone;
   const build = (more: Record<string, unknown> = {}) => {
     (object as any)?.app?.close();
-    object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => new Response('<!doctype html><html><head></head><body></body></html>') }, LINK_KEY, ...env, ...more } as never);
+    object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => new Response('<!doctype html><html><head></head><body></body></html>') }, LINK_KEY, ...env, ...more } as never);
   };
   build();
   open.add(() => (object as any).app?.close());
@@ -92,6 +92,17 @@ test("a site elsewhere is still fetched, and Cloudflare's own 'not found' takes 
   expect(one.releases()).toContain('unpublish sent');
   one.network.answer = () => new Response('gone', { status: 404 });
   await until(() => one.releases().includes('unpublish live'));
+});
+
+test('a site that takes long is not asked more often than Cloudflare lets one ask', async () => {
+  const one = await edge({ CONFIG: { site: { post: 'https://blog.example.com/{slug}' } } });
+  one.network.answer = () => new Response('as before');
+  // As it is, with 500 times as fast a clock.
+  one.app().releases.times = { every: 8, late: 1440 };
+  await one.ask('/api/posts/post-one/publish', { seen: {} });
+  await until(() => one.releases().includes('publish late'));
+  expect(one.asked.length).toBeGreaterThan(10);
+  expect(one.asked.length).toBeLessThan(45);
 });
 
 test('what fails when the alarm rings keeps neither the rest from their time nor the next alarm from being set', async () => {

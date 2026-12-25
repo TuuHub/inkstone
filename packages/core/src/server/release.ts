@@ -486,6 +486,7 @@ export class Releases {
     this.watching.get(release.id)?.abort();
     this.watching.set(release.id, stop);
     const until = Date.parse((release as Release & { sentAt?: string }).sentAt ?? release.createdAt) + this.times.late;
+    const began = Date.now();
     let wait = this.times.every / 8;
     while (!stop.signal.aborted) {
       if (await this.isThere(release, stop.signal)) {
@@ -497,7 +498,8 @@ export class Releases {
         return;
       }
       await new Promise((resolve) => { setTimeout(resolve, wait); });
-      wait = Math.min(this.times.every, wait * 2);
+      // Less and less often: a site that takes long is asked some 40 times, and at Cloudflare one may have no more than 50.
+      wait = Math.max(Math.min(this.times.every, wait * 2), (Date.now() - began) / 8);
     }
   }
 
