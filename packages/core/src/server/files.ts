@@ -614,6 +614,9 @@ export class Files {
 
   // --- Room ---------------------------------------------------------------------------
 
+  /** Whether something here can make pictures smaller. */
+  get canLighten(): boolean { return Boolean(this.ground.lean); }
+
   /** Pictures that are larger than a page can show, where something here can make them smaller. */
   heavy(): FileRow[] {
     return this.ground.lean ? this.all().filter(({ name, size, lean }) => !lean && this.isHeavy(name, size)) : [];

@@ -85,3 +85,17 @@ test('what is missing or wrong is said on the page', async () => {
   expect(await says({ LINK_KEY, ORIGIN: 'write.example.com' })).toEqual([503, expect.stringContaining('ORIGIN has to be the whole address')]);
   expect((await says({ LINK_KEY }))[0]).toBe(200);
 });
+
+test('no smaller pictures are spoken of, as nothing makes them there', async () => {
+  const db = new Database(':memory:', { strict: true });
+  const ask = at(db, { LINK_KEY, ORIGIN: 'https://ink.example.workers.dev' });
+  const { cookie } = await ask('https://ink.example.workers.dev/api/login/key', { key: LINK_KEY });
+  const { data: { key } } = await ask('https://ink.example.workers.dev/api/agents', { name: 'Writer', may: 'publish' }, { cookie });
+  const call = (name: string, input: object) => ask(`https://ink.example.workers.dev/v1/${name}`, input, { authorization: `Bearer ${key}` });
+  const { data: { id } } = await call('create_post', { title: 'Rain', slug: 'rain', markdown: 'It rains.', share_image: `https://ink.example.workers.dev/media/${'a'.repeat(32)}.jpg` });
+  expect((await call('publish_post', { post: id })).data).toMatchObject({ published: true });
+  const page = await ask('https://ink.example.workers.dev/read/rain');
+  expect(page.text.includes('class="cover"')).toBe(true);
+  expect(page.text.includes('srcset')).toBe(false);
+  expect((await call('connect_storage', { shrink: true })).text).toContain('Nothing here can make pictures smaller');
+});

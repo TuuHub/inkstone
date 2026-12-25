@@ -123,11 +123,11 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
  */
 export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(look)){name=look;document.documentElement.dataset.theme=look.slice(9)}};wear(name);addEventListener('message',({data})=>{if(data==='inkstone:changed')location.reload();else wear(data)});parent.postMessage('inkstone:ready','*')}";
 
-/** The other sizes of a picture that is kept here. One from elsewhere has only itself. */
+/** The other sizes of a picture that is kept here, where there are any: `sizes`. One from elsewhere has only itself. */
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -148,7 +148,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const html = heldEnds(coloured(withFootnotes(text.html)));
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
-  const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
+  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
