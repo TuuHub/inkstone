@@ -249,6 +249,38 @@ test('where both changed the same block, the one here stays and the other is lai
   expect(await publish(id)).toMatchObject({ state: 'live' });
 });
 
+test('a stop while a post is on its way does not keep it from getting there', async () => {
+  const noted = () => app.store.db.query<Record<string, string>, [string]>('SELECT * FROM ghosted WHERE post = ?').get(id)!;
+  const before = { row: noted(), entry: bySlug('more-rain')! };
+  await tool('edit_post', { post: id, markdown: `${await read(id)}\n\nOn its way.` });
+  const { id: release } = await publish(id);
+  const now = await read(id);
+  /** As it stood when the server stopped. */
+  const stop = () => {
+    app.store.db.query(`UPDATE ghosted SET ${Object.keys(before.row).map((name) => `${name} = ?`).join(', ')} WHERE post = ?`).run(...Object.values(before.row), id);
+    app.store.set('release', release, { state: 'sent', told: false } as Record<string, unknown>);
+  };
+  // It had got there, and nobody noted it: that is no change somebody made in Ghost.
+  stop();
+  await look();
+  expect(await read(id)).toBe(now);
+  app.releases.resume();
+  expect(await settled(id)).toMatchObject({ id: release, state: 'live', error: null });
+  expect(noted().print).not.toBe(before.row.print);
+  // It had not.
+  stop();
+  there.posts.set(before.entry.id, before.entry);
+  app.releases.resume();
+  expect(await settled(id)).toMatchObject({ id: release, state: 'live', error: null });
+  expect(bySlug('more-rain')!.html).toContain('On its way.');
+  // One that was told of already is only looked for.
+  const { updated_at: at } = bySlug('more-rain')!;
+  app.store.set('release', release, { state: 'sent' });
+  app.releases.resume();
+  expect(await settled(id)).toMatchObject({ state: 'live' });
+  expect(bySlug('more-rain')!.updated_at).toBe(at);
+});
+
 test('what has no place here stays there until somebody has heard of it', async () => {
   change(bySlug('more-rain')!, { feature_image: 'https://example.com/other.jpg' });
   // Sending all of them is not asking for this one.

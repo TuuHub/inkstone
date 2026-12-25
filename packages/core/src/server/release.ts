@@ -119,7 +119,8 @@ export class Releases {
   /** Picks up what a restart interrupted. */
   resume(): void {
     for (const release of this.store.list('release')) {
-      if (release.state === 'sent') this.alone(this.watch(release));
+      // One that was still on its way goes out again: nobody else would bring it there.
+      if (release.state === 'sent') this.alone((release as Release & { told?: boolean }).told ? this.watch(release) : this.send(release));
     }
     void this.catchUp().catch((error: unknown) => console.error('blocks', error));
   }
@@ -378,7 +379,7 @@ export class Releases {
   retry(id: string): boolean {
     const release = this.store.get('release', id);
     if (!release || release.state === 'live' || release.state === 'replaced') return false;
-    this.store.set('release', id, { state: 'sent', error: null, sentAt: new Date().toISOString() });
+    this.store.set('release', id, { state: 'sent', error: null, told: false, sentAt: new Date().toISOString() });
     this.alone(this.send(this.store.get('release', id)!));
     return true;
   }
@@ -451,7 +452,10 @@ export class Releases {
     // Another took its place while the site was told, and says how it goes from here.
     if (this.store.get('release', release.id)?.state === 'replaced') return;
     if (trouble) this.settle(release.id, 'failed', trouble);
-    else await this.watch(release);
+    else {
+      this.store.set('release', release.id, { told: true });
+      await this.watch(release);
+    }
   }
 
   private async isThere(release: Release, signal: AbortSignal): Promise<boolean> {

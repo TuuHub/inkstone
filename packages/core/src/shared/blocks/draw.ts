@@ -124,9 +124,6 @@ const bare = (html: string) => html.replace(/<\/(span|b|strong|small|time)>\s*<(
   .replace(/<([a-z][a-z0-9]*)((?:\s[^>]*)?)>/giu, (_, tag: string, attributes: string) => `<${tag}${[...attributes.matchAll(/\s(href|src|alt|controls|datetime|colspan|rowspan)(?:="[^"]*")?/giu)].map((match) => match[0]).join('')}>`)
   .replace(/<\/?span>/giu, '').replace(/\s*\n\s*/gu, '\n').trim();
 
-/** Styles without the air they were written with. */
-const tight = (css: string) => css.replace(/\s*\n\s*/gu, '');
-
 const CONTENT = '\uE000content';
 
 const inside = (data: BlockData, as: 'html' | 'plain') => (data.content ?? []).map((part) => (typeof part === 'string' ? part : part[as])).join('');
@@ -139,7 +136,9 @@ export const fieldsOf = ({ given, title, by, lines }: BlockData): Record<string,
 export function draw(data: BlockData, block: BlockFields): Drawn {
   const { name } = block;
   // Both names, so that what a theme says of every link and picture does not go before it.
-  const root = `.ink-block.ink-${name}`;
+  const box = `.ink-block.ink-${name}`;
+  // What its author can say something of. The box around it is not theirs, and lets nothing out but a shadow.
+  const root = `${box}>.ink-in`;
   const values = valuesOf(block.fields, data.given);
   // Not found, or not asked for yet: Apple still knows it by its number.
   const song: Scope = name === 'music' ? { ...data.song, song: data.song?.title || (data.given.id ? 'Apple Music' : '♪'), url: data.song?.url || (data.given.id ? `https://music.apple.com/us/song/${data.given.id}` : '') } : {};
@@ -169,8 +168,8 @@ export function draw(data: BlockData, block: BlockFields): Drawn {
     plain = bare(from(block.plain || block.template, 'plain'));
   }
   return {
-    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div>`,
-    css: `${themed(`${root}{position:relative;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${root},${root} *{box-sizing:border-box}${tight(safeCss(block.css, root, `${name}-`))}`,
+    html: `<div class="ink-block ink-${name}" data-block="${name}" data-fields="${escapeHtml(JSON.stringify(fieldsOf(data)))}"><div class="ink-in">${body.replace(/\s*\n\s*/gu, '\n').trim()}</div></div>`,
+    css: `${themed(`${box}{contain:paint;overflow-clip-margin:1rem;margin:var(--ink-space) 0;font-family:var(--ink-font)}`)}${box},${box} *{box-sizing:border-box}${root}{position:relative}${safeCss(block.css, root, `${name}-`, box)}`,
     plain,
     ...(problem ? { problem } : {}),
   };

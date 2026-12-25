@@ -175,8 +175,8 @@ test('an agent that asks for a yes, and only the owner hears of that', async () 
   draft('post-one');
   apply('post', 'post-one', {});
   app.store.set('post', 'post-one', { asked: { by: 'Quill', at: new Date().toISOString() } });
-  app.wants.put(app.auth.agents()[0]!, 'delete_post', { post: 'post-one' }, () => 'post-one');
-  app.wants.put(app.auth.agents()[0]!, 'set_settings', { name: 'Rain' }, () => null);
+  app.wants.put(app.auth.agents()[0]!, 'delete_post', { post: 'post-one' }, () => ({ post: 'post-one' }));
+  app.wants.put(app.auth.agents()[0]!, 'set_settings', { name: 'Rain' }, () => ({ post: null }));
   await look();
   expect(data()).toEqual([
     { kind: 'agent', title: '《春天》', body: 'Quill 请求发布', url: `${ORIGIN}/p/post-one` },
@@ -313,11 +313,12 @@ test('addresses and keys are in no copy, and stay here when the library goes bac
   const [at, copy] = [join(folder, 'here.db'), join(folder, 'copy.db')];
   const here = openDatabase(at);
   here.exec("INSERT INTO ways (id, person, kind, name, url, secret) VALUES ('way', 'owner', 'bark', 'Bark', 'https://api.day.app/push', 'hush'); INSERT INTO push_key (key) VALUES ('hush'); INSERT INTO reminded (person, zone, tongue, known) VALUES ('owner', 'UTC', 'en', '[\"a\"]')");
+  const link = here.query('SELECT key FROM link_key').get();
   copyDatabase(here, copy);
-  const seen = () => { const one = new sqlite.Database(copy, { readonly: true }); try { return [one.query('SELECT secret FROM ways').all(), one.query('SELECT key FROM push_key').all(), one.query('SELECT known FROM reminded').all()]; } finally { one.close(); } };
-  expect(seen()).toEqual([[], [], [{ known: '["a"]' }]]);
+  const seen = () => { const one = new sqlite.Database(copy, { readonly: true }); try { return [one.query('SELECT secret FROM ways').all(), one.query('SELECT key FROM push_key').all(), one.query('SELECT key FROM link_key').all(), one.query('SELECT known FROM reminded').all()]; } finally { one.close(); } };
+  expect(seen()).toEqual([[], [], [], [{ known: '["a"]' }]]);
   here.close();
   carryOver(at, copy);
   // What waits in the old copy is no news.
-  expect(seen()).toEqual([[{ secret: 'hush' }], [{ key: 'hush' }], [{ known: null }]]);
+  expect(seen()).toEqual([[{ secret: 'hush' }], [{ key: 'hush' }], [link], [{ known: null }]]);
 });

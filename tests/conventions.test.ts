@@ -134,7 +134,7 @@ test('which page it is takes the owner\'s word, also from one who may set everyt
 
   expect((await ibis.use('set_up', { what: 'space', name: 'Notes', set: { conventions_page: 'House style' } })).data).toMatchObject({ waits_for_the_owner: true });
   expect(at.store.get('space', 'space-notes').conventions ?? '').toBe('');
-  expect(waiting()).toMatchObject([{ what: 'save_space', given: { space: 'Notes', conventions_page: 'House style' } }]);
+  expect(waiting()).toMatchObject([{ what: 'save_space', given: { space: 'space-notes', conventions_page: 'note-rules' } }]);
   await yes();
   expect(at.store.get('space', 'space-notes').conventions).toBe('note-rules');
   // All else it sets by itself, as it was let.

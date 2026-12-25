@@ -171,7 +171,9 @@ const restOf = (entry: Entry): string => JSON.stringify([
   entry.slug, entry.feature_image ?? '', entry.feature_image_alt ?? '', plainly(entry.feature_image_caption ?? ''), Boolean(entry.featured), entry.canonical_url ?? '', entry.published_at, (entry.tags ?? []).map(({ name }) => name),
 ]);
 /** How it stood there when it was last looked at. `parts`: null when nobody can say which is which. `out`: the fields as they were here. */
-interface Stood { parts: Sent[] | null; said: Said; out: Said; rest: string }
+interface Stood { parts: Sent[] | null; said: Said; out: Said; rest: string; release?: string }
+/** Which version from here it is. */
+const releaseIn = ({ lexical }: Entry): string | undefined => lexical?.match(/data-inkstone-release=\\?"([\da-f]+)/u)?.[1];
 
 interface Row { post: string; lang: string; id: string; kind: Kind; print: string; seen: string | null; stood: string | null; brought: string | null; brought_at: string | null; apart: number }
 /** What a site is given at once. */
@@ -250,7 +252,9 @@ export class Ghosts {
     // Deleted there: nobody but a person brings it back.
     if (!there && row?.print && !asked) throw new GhostTrouble(null, CHANGED);
     const now = there && printOf(there.entry);
-    if (now && !(mine && row!.print === now)) {
+    // It got there, and a stop came before that was noted here.
+    const arrived = asked && there && releaseIn(there.entry) === out.release && (!mine || !row!.stood || (JSON.parse(row!.stood) as Stood).release !== out.release);
+    if (now && !arrived && !(mine && row!.print === now)) {
       if (mine) row = this.bring(space, row!, there.entry);
       const back = mine && row!.brought === now && !row!.apart;
       // One that was put together before knows nothing of what came back.
@@ -278,7 +282,7 @@ export class Ghosts {
     const entry = answer?.[kind]?.[0];
     if (!entry) throw new GhostTrouble(null, 'Ghost did not answer');
     const stood: Stood = {
-      parts: partsOf(pieces, whole, blocks, nodesOf(entry.lexical)), said: saidOf(entry), rest: restOf(entry),
+      parts: partsOf(pieces, whole, blocks, nodesOf(entry.lexical)), said: saidOf(entry), rest: restOf(entry), release: out.release,
       out: { title: text.title, custom_excerpt: text.excerpt, meta_title: text.seo.title, meta_description: text.seo.description },
     };
     this.keep(space, { post: out.id, lang, id: entry.id, kind, print: printOf(entry), seen: null, stood: JSON.stringify(stood), brought: null, brought_at: null, apart: 0 });
@@ -293,6 +297,9 @@ export class Ghosts {
     const post = this.returns.post(space, row.post);
     const stood = row.stood && JSON.parse(row.stood) as Stood;
     if (!post || !stood) return row;
+    // Written from here, by a release that is not noted yet: nobody there changed it.
+    const release = releaseIn(entry);
+    if (release && stood.release && release !== stood.release) return row;
     const nodes = nodesOf(entry.lexical);
     const home = this.homeOf(space);
     const found = stood.parts && nodes && gather(stood.parts, nodes, (node) => this.returns!.asBlock(node, home));

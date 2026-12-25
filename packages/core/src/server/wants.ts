@@ -15,7 +15,7 @@ import type { Input } from './tool.ts';
 export interface Said { text: string; bad: boolean; /** Of one that is put to the owner. */ state?: 'waits' | 'no' }
 /** The same for one that asked for it a while ago. */
 export interface News { what: string; given: Input; done: boolean; result?: unknown; message?: string }
-interface Row { id: string; agent: string; tool: string; input: string; post: string | null; at: number; state: 'waits' | 'doing' | 'done' | 'failed' | 'no'; said: string | null }
+interface Row { id: string; agent: string; tool: string; input: string; post: string | null; meant: string | null; at: number; state: 'waits' | 'doing' | 'done' | 'failed' | 'no'; said: string | null }
 
 const DAY = 24 * 60 * 60_000;
 /** An agent whose answer was lost on the way asks once more. After that it means another time. */
@@ -37,6 +37,8 @@ const shorter = (value: unknown): unknown => {
   return value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([name, one]) => [name, shorter(one)])) : value;
 };
 const shown = (input: string): Input => Object.fromEntries(Object.entries(JSON.parse(input) as Input).filter(([one]) => !SECRET.has(one)).map(([one, value]) => [one, shorter(value)]));
+/** What was given by a name, by the id it had when it was asked for. */
+const bound = ({ input, post, meant }: Pick<Row, 'input' | 'post' | 'meant'>): Input => ({ ...(post !== null && (JSON.parse(input) as Input).post !== undefined ? { post } : {}), ...JSON.parse(meant ?? '{}') as Input });
 const inJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return text; } };
 
 export class Wants {
@@ -48,8 +50,11 @@ export class Wants {
     db.exec("UPDATE wants SET state = 'waits' WHERE state = 'doing'");
   }
 
-  /** Puts it to the owner, or says how it stands when that was done before. `about`: the post, which may be gone by the second time. */
-  put(agent: Agent, tool: string, given: Input, about: () => string | null): Said {
+  /**
+   * Puts it to the owner, or says how it stands when that was done before. `about`: the post, which may be gone by the second time,
+   * and what else it names, by id: a name can be another's by the time the owner says yes.
+   */
+  put(agent: Agent, tool: string, given: Input, about: () => { post: string | null; meant?: Input }): Said {
     const now = this.tidy();
     const input = inOrder(given);
     const known = this.db.query<Row, [string, string, string]>('SELECT * FROM wants WHERE agent = ? AND tool = ? AND input = ?').get(agent.id, tool, input);
@@ -61,7 +66,8 @@ export class Wants {
     if (!known) {
       const { waiting } = this.db.query<{ waiting: number }, [string]>("SELECT count(*) AS waiting FROM wants WHERE agent = ? AND state = 'waits'").get(agent.id)!;
       if (waiting >= MOST) throw new Mistake(`${waiting} things wait for the owner's word already. Let them answer those first.`);
-      this.db.query('INSERT INTO wants (id, agent, tool, input, post, at) VALUES (?, ?, ?, ?, ?, ?)').run(crypto.randomUUID(), agent.id, tool, input, about(), now);
+      const { post, meant = {} } = about();
+      this.db.query('INSERT INTO wants (id, agent, tool, input, post, meant, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(crypto.randomUUID(), agent.id, tool, input, post, JSON.stringify(meant), now);
       this.changed();
     }
     return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
@@ -104,10 +110,10 @@ export class Wants {
   /** All that waits, the oldest first. */
   waiting(): Want[] {
     const names = new Map(this.auth.agents().map(({ id, name }) => [id, name]));
-    return this.db.query<Row, []>("SELECT * FROM wants WHERE state = 'waits' ORDER BY at, rowid").all().flatMap(({ id, agent, tool, input, post, at }) => {
+    return this.db.query<Row, []>("SELECT * FROM wants WHERE state = 'waits' ORDER BY at, rowid").all().flatMap(({ id, agent, tool, input, post, meant, at }) => {
       const name = names.get(agent);
       if (name === undefined) return [];
-      return [{ id, agent: name, what: tool, given: shown(input), post, at: new Date(at).toISOString() }];
+      return [{ id, agent: name, what: tool, given: { ...shown(input), ...bound({ input, post, meant }) }, post, at: new Date(at).toISOString() }];
     });
   }
 
@@ -124,7 +130,7 @@ export class Wants {
     const agent = row && this.auth.agent(row.agent);
     if (!agent) return null;
     this.changed();
-    const said = await run(agent, row.tool, JSON.parse(row.input) as Input);
+    const said = await run(agent, row.tool, { ...JSON.parse(row.input) as Input, ...bound(row) });
     this.db.query('UPDATE wants SET state = ?, said = ?, said_at = ? WHERE id = ?').run(said.bad ? 'failed' : 'done', said.text, Date.now(), id);
     this.onNews();
     return said;

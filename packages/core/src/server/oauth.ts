@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 
 import { cleanName, hash, secret, type Agent, type Auth, type Permission } from './auth.ts';
 import type { Database } from './db.ts';
-import { leadsOut } from './face.ts';
+import { askOut } from './face.ts';
 
 const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
@@ -115,10 +115,10 @@ export class OAuth {
     }
     const known = this.described.get(id);
     if (known && known.until > Date.now()) return known.client;
-    if (id.length > 1000 || new URL(id).pathname === '/' || !(await leadsOut(id))) return null;
+    if (id.length > 1000 || new URL(id).pathname === '/') return null;
     try {
-      const response = await fetch(id, { redirect: 'manual', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
-      const text = response.ok && Number(response.headers.get('content-length') ?? 0) < 64 * 1024 ? await response.text() : '';
+      const response = await askOut(id, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(5000) });
+      const text = response?.ok && Number(response.headers.get('content-length') ?? 0) < 64 * 1024 ? await response.text() : '';
       if (!text || text.length > 64 * 1024) return null;
       const said = JSON.parse(text) as { client_id?: string; client_name?: string; redirect_uris?: string[] };
       if (said.client_id !== id || !Array.isArray(said.redirect_uris)) return null;

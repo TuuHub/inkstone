@@ -183,10 +183,16 @@ export class Shelf {
     // Out since before there were blocks, and written on: finished when it goes out next.
     if (!text.blocks) return text;
     const css = new Map<string, string>();
-    const pieces = apart(text).map((piece): Piece => {
-      const it = typeof piece !== 'string' && piece.data ? drawData(piece.data, this.now, css, only ? (name) => name === only : undefined) : null;
-      return it && typeof piece !== 'string' ? { ...piece, html: it.html, plain: it.plain, data: it.data } : piece;
-    });
+    let pieces = apart(text);
+    // One that holds the named one gives its whole kind a new sheet, and the others of that kind are drawn for it too.
+    for (let known = -1; css.size > known;) {
+      known = css.size;
+      const names = new Set([...css.keys(), ...(only ? [only] : [])]);
+      pieces = apart(text).map((piece): Piece => {
+        const it = typeof piece !== 'string' && piece.data ? drawData(piece.data, this.now, css, only ? (name) => names.has(name) : undefined) : null;
+        return it && typeof piece !== 'string' ? { ...piece, html: it.html, plain: it.plain, data: it.data } : piece;
+      });
+    }
     // Those of galleries and the like come with Inkstone, and are brought up to date with everything else.
     if (!only) css.set(CARDS, cardStyles(besides(pieces)));
     const dressed = pieces.map((piece) => (typeof piece !== 'string' && isStyles(piece) && css.has(piece.name) ? styles(piece.name, css.get(piece.name)!) : piece));

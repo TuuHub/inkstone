@@ -15,6 +15,7 @@ import { photoBlock } from '../shared/pictures.ts';
 import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { mergeRecord, pick } from '../shared/merge.ts';
+import { readBlock } from '../shared/blocks/file.ts';
 import { promptFor, SKILL, SKILL_ABOUT, SKILL_AT, skillFor } from '../shared/blocks/guide.ts';
 import { way, withLeave, type Way } from '../shared/may.ts';
 import { hash, may, type Ability, type Agent, type Permission } from './auth.ts';
@@ -30,7 +31,7 @@ import type { Events } from './events.ts';
 import type { Exports } from './export.ts';
 import { isKind, KINDS } from './sheets/index.ts';
 import type { Guests } from './guests.ts';
-import { libraryTools, linkTo, nameOf, sees, spaceOf, type Own } from './library-tools.ts';
+import { libraryTools, linkTo, nameOf, sees, blockNamed, blockOf, spaceOf, tagOf, type Own } from './library-tools.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Links } from './links.ts';
 import type { Notices } from './notices.ts';
@@ -1283,7 +1284,18 @@ export class Agents {
 
   /** Leaves it to the owner to say whether it is done. */
   private put(tool: Tool, input: Input, agent: Agent): Done {
-    const { text, bad, state } = this.wants.put(agent, tool.name, input, () => (input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null));
+    const { text, bad, state } = this.wants.put(agent, tool.name, input, () => {
+      const post = input.post !== undefined ? this.post(input, agent).id : input.comment !== undefined ? this.thread(input.comment, agent).post : null;
+      const meant: Input = {};
+      if (input.space !== undefined) meant.space = spaceOf(this.store, input.space, agent).id;
+      if (input.tag !== undefined) meant.tag = tagOf(this.store, input.tag).id;
+      if (input.conventions_page) meant.conventions_page = this.post({ post: input.conventions_page }, agent).id;
+      if (tool.name === 'delete' && input.block !== undefined) meant.block = blockOf(this.store, input.block).id;
+      // Its file may give the name of one that is there, which is as good as saying which.
+      const was = tool.name !== 'save_block' ? undefined : input.was ?? blockNamed(this.store, readBlock(String(input.file))?.block?.name)?.id;
+      if (was !== undefined) meant.was = blockOf(this.store, was).id;
+      return { post, meant };
+    });
     return bad ? { wrong: text, why: state === 'no' ? 'refused' : 'invalid' } : { value: JSON.parse(text) as unknown, waits: state === 'waits' };
   }
 
