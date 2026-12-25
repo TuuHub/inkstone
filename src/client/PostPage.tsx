@@ -32,7 +32,7 @@ import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
 import { Setup } from './paper/Setup.tsx';
-import { cameBy, isPassing, onWay } from './pass.ts';
+import { arrived, cameBy, isPassing } from './pass.ts';
 import { lastIn } from './places.ts';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
@@ -97,7 +97,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   React.useEffect(() => {
     if (!comes) return undefined;
     let here = true;
-    void onWay().then(() => { if (here) setComes(false); });
+    void arrived().then(() => { if (here) setComes(false); });
     return () => { here = false; };
   }, [comes]);
   // The page is for writing. Only who opens the properties themselves finds them open the next time.
@@ -392,7 +392,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
-            {text && opens && first && <First doc={text.doc} lang={lang} numbered={Boolean(post.numbering)} />}
+            {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}
             {text && opens && !first && (
               <Writing
                 key={bodyId(post, lang)}

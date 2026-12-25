@@ -1181,6 +1181,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
 .ed { position: relative; }
+/* Its lines break where they will in the editor. */
+.prose.ed-first :is(h1, h2, h3, p) { text-wrap-style: auto; }
 /* Its own edge reaches the text, so nothing lies between the two. */
 .ed-insert { position: absolute; z-index: 5; right: 100%; display: flex; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1); translate: 0 -50%; animation: appear var(--quick) 60ms both; }
 /* Not over the arrow that opens it. */

@@ -40,6 +40,9 @@ const isOwn = (one: Animation): boolean => one instanceof CSSAnimation && !isPas
 let begun: Promise<void> = Promise.resolve();
 /** Once what moves is on its way. What takes long waits for that: before, it would hold up the finger, and from then on the browser moves the page by itself. */
 export const onWay = (): Promise<void> => begun;
+let over: Promise<void> = Promise.resolve();
+/** Once the page stands still. What it is made of is not exchanged while it moves: it would be drawn anew right then. */
+export const arrived = (): Promise<void> => over;
 /**
  * The clock of a movement runs from the moment it is asked for, also while the new page is still being drawn. In Safari it
  * then began a third of the way in, or was over before anything was seen. So it waits at its beginning until frames come.
@@ -68,7 +71,7 @@ function hold(pass: ViewTransition): ViewTransition {
     requestAnimationFrame(look);
   }, begin);
   const end = () => { document.removeEventListener('animationstart', settle, true); begin(); };
-  pass.finished.then(end, end);
+  over = pass.finished.then(end, end);
   return pass;
 }
 if (CAN) {
