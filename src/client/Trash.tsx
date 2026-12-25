@@ -9,6 +9,7 @@ import { sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { Head, useLarge } from './Head.tsx';
 import { allows, nameOf, useSpaces, useStatus, useWorld } from './library.tsx';
+import { note } from './log.ts';
 import { go, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { SpaceIcon } from './spaces.tsx';
@@ -81,6 +82,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
 export function NoPost({ id }: { id: string }) {
   const thrown = useTrash().find((one) => one.id === id);
   const offline = useStatus() === 'offline';
+  React.useEffect(() => note('no such post', id), [id]);
   if (!thrown) return <div className="blank" data-late=""><p>{t('No such post')}</p><Button kind="plain" onClick={() => go(to.shelf())}>{t('All posts')}</Button></div>;
   return (
     <div className="blank" data-late="">

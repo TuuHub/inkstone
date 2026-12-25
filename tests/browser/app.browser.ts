@@ -2080,3 +2080,30 @@ test.describe('in Japanese', () => {
     await expect(page.getByRole('link', { name: '日本語' })).toHaveAttribute('aria-current', 'page');
   });
 });
+
+test('what happened here lately can be copied, without a word that was written', async ({ inside: page, context }) => {
+  const kept = () => page.evaluate(() => localStorage.getItem('log'));
+  // A visitor to a demo has none.
+  await page.goto('/settings/data');
+  await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
+  await expect(page.locator('[data-name=Log]')).toHaveCount(0);
+  expect(await kept()).toBeNull();
+  // Everybody else does.
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); const { demo: _, ...rest } = await answer.json() as Record<string, unknown>; await route.fulfill({ response: answer, json: rest }); });
+  await page.evaluate(() => localStorage.removeItem('library'));
+  await page.goto('/drafts');
+  await page.locator('.entry a[href="/p/demo-lake"]').first().click();
+  await expect(textOf(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.entry').first()).toBeVisible();
+  await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('No "secret words" here') })); });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/settings/data');
+  await expect(page.locator('[data-name=Log]')).toBeVisible();
+  await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByText('Copied')).toBeVisible();
+  const log = await page.evaluate(() => navigator.clipboard.readText());
+  for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
+  expect(log).toMatch(/ error TypeError No … here/u);
+  expect(log).not.toMatch(/Walden|secret/u);
+});

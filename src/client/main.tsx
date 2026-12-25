@@ -14,6 +14,7 @@ import { writeIn } from './look.ts';
 import { makeReader, makeWorld, WorldProvider, type World } from './library.tsx';
 import { watchKeyboard } from './keyboard.ts';
 import { isNew, Login } from './Login.tsx';
+import { keepLog, noteError } from './log.ts';
 import { catchStray } from './stray.ts';
 import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
@@ -46,6 +47,7 @@ const folds = localStorage.getItem('folds');
 if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem('folds'); }
 
 async function openWorld(library: Library, entered = false): Promise<World> {
+  keepLog(!library.demo);
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
@@ -166,7 +168,7 @@ watchKeyboard();
 focusPressed();
 minds(document);
 catchStray(window);
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, { onCaughtError: (error) => { console.error(error); noteError(error, 'page broke'); } }).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}
     <Over />

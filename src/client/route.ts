@@ -7,6 +7,7 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
+import { note } from './log.ts';
 import { goesFurther, passes, passing, passingUnlessSaid, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
@@ -70,6 +71,7 @@ function stepPast(event: PopStateEvent): void {
   const index = (event.state as { __TSR_index?: number } | null)?.__TSR_index;
   if (index === undefined || !goneAt(window.location.pathname)) return;
   event.stopImmediatePropagation();
+  note('nothing there any more');
   goesFurther();
   let next = index - 1;
   while (next > 0 && trail[next] !== undefined && goneAt(trail[next]!)) next -= 1;
@@ -95,7 +97,7 @@ export const router = createRouter({
 });
 // Before the router itself hears of it. Outside a browser it has none.
 if (typeof document !== 'undefined') {
-  router.history.subscribe(({ action }) => stepped(action.type));
+  router.history.subscribe(({ action, location }) => { note(action.type.toLowerCase(), location.state.__TSR_index, location.pathname); stepped(action.type); });
   // Whoever goes on from where nothing is any more leaves nothing to come back to.
   const { push, replace } = router.history;
   router.history.push = (path, state, options) => {
@@ -222,7 +224,7 @@ const leadsTo = (place: Place, last: string | undefined): boolean => {
 /** `/p/x` of `/p/x/en`. */
 const stem = (path: string): string => path.split('/', 3).join('/');
 let leaving: string | null = null;
-router.subscribe('onResolved', () => { leaving = null; });
+router.subscribe('onResolved', ({ toLocation: { pathname } }) => { leaving = null; note('at', pathname); });
 /** What a page is about. Deleted from there, it is still shown until the page before is back. */
 export function useUntilLeft<T>(path: string, there: T | undefined): T | undefined {
   const last = React.useRef(there);
