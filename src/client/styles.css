@@ -798,7 +798,7 @@ form.set-row { scroll-margin: 24px; }
 .site-on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--added); }
 .site-new > input { width: 100%; height: 56px; padding: 0 var(--space-4); font: var(--font-lead); }
 .site-end { justify-content: flex-end; }
-.pic:has(> span > img) > span { height: auto; aspect-ratio: 1200 / 630; }
+.pic > span:has(> img) { height: auto; aspect-ratio: 1200 / 630; }
 .pic > span > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.site-face, .site-letter, .site-emoji) { flex: none; width: 40px; height: 40px; border-radius: var(--radius-s); }
 .site-letter, .site-emoji { display: grid; place-items: center; background: var(--press); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink-2); }
@@ -912,7 +912,7 @@ a.use:hover { background: var(--hover); }
 .block-in .set-row > div:has(> .area) { width: 260px; }
 .block-in .set-row > div > .area { padding: 5px 9px; }
 .block-in .set-row:has(> div > .area.field) { align-items: flex-start; }
-.block-in .set-row:has(> div > .area.field) > span { padding-top: 8px; }
+.block-in .set-row > span:has(~ div > .area.field) { padding-top: 8px; }
 .code { position: relative; border-radius: 10px; background: var(--hover); font: 12.5px/20px var(--code); }
 .code > pre, .code > .area { margin: 0; padding: 12px 14px; font: inherit; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code > pre { min-height: 44px; color: var(--ink-2); }
@@ -953,8 +953,8 @@ a.use:hover { background: var(--hover); }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
 /* What is wrong is read first, and a long name gives way. */
-.set-row:has(> div > .set-bad) > div { flex: none; max-width: 65%; }
-.set-row:has(> div > .set-bad) > span:not([class]) { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-row > div:has(> .set-bad) { flex: none; max-width: 65%; }
+.set-row > span:not([class]):has(~ div > .set-bad) { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-key .set-into { align-items: center; gap: 12px; }
 .set-into > .button { background: var(--page); }
 .set-key .set-check { display: flex; align-items: center; gap: 8px; }

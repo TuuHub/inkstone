@@ -988,6 +988,41 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('a name that is too long is cut so that what is left stands in the middle of the screen', async ({ inside: page }) => {
+    await page.locator('textarea.title').fill('Somewhere to write that belongs to nobody but you');
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const name = page.locator('.head-post[data-named] > span');
+    await expect(name).toHaveText(/^Somewhere to .*\S…$/u);
+    const off = await name.evaluate((span) => {
+      const words = document.createRange();
+      words.selectNodeContents(span);
+      const { left, right } = words.getBoundingClientRect();
+      return Math.abs((left + right) / 2 - window.innerWidth / 2);
+    });
+    expect(off).toBeLessThan(1);
+  });
+
+  test('a post that moves in has its words on it from the first moment', async ({ inside: page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    // This browser has it by then.
+    await page.goto('/p/demo-lake');
+    await expect(textOf(page)).toContainText('in the woods');
+    await page.goto('/all');
+    const row = page.locator('.entry-title > a', { hasText: 'Walden' });
+    await expect(row).toBeVisible();
+    await page.evaluate(() => {
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = (how) => {
+        const pass = start(how);
+        void pass.ready.then(() => { (window as { seen?: string }).seen = document.querySelector('.prose')?.textContent ?? ''; });
+        return pass;
+      };
+    });
+    await row.tap();
+    await expect(page).toHaveURL(/\/p\/demo-lake/u);
+    await expect.poll(() => page.evaluate(() => (window as { seen?: string }).seen)).toContain('in the woods');
+  });
+
   test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
     await page.goto('/all');
     const row = page.locator('.entry').filter({ hasText: 'Four Books I Read Again This Year' });

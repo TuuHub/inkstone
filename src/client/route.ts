@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
-import { passes, passing, stepped, type Way } from './pass.ts';
+import { passes, passing, readied, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
@@ -37,7 +37,7 @@ export const pages = {
   }),
   /** Every space at once. */
   spaces: createRoute({ getParentRoute, path: '/spaces' }),
-  post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}' }),
+  post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}', beforeLoad: async ({ params: { id, lang } }) => { await readied(id, lang); } }),
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
   templates: createRoute({ getParentRoute, path: '/templates' }),

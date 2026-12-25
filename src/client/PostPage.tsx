@@ -24,7 +24,7 @@ import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
-import { Head } from './Head.tsx';
+import { Head, Middled } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -311,7 +311,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         // There is room for its name, and small under it how it is kept and who else is here.
         middle={(
           <div className="head-post" data-named={scrolled || undefined}>
-            <span aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
+            <Middled name={titleOf(post, lang)} aria-hidden={!scrolled} />
             <div>{writes && <KeptAt onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
           </div>
         )}
@@ -342,7 +342,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
             {writes && <KeptAt onHistory={() => setHistory(true)} />}
-            <span className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled}>{titleOf(post, lang)}</span>
+            <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
             <Around post={post} narrow={false} />
           </>
         )}

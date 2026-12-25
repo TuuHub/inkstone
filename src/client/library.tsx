@@ -243,13 +243,14 @@ export function useNews(post: Post): boolean {
 /** Holds a text open for as long as the component is there. Null until there is something to show, or nothing to wait for. */
 export function useText(body: string): { doc: Y.Doc } | null {
   const { sync } = useWorld();
-  const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(null);
+  // Where it is here already, the page comes with its words on it.
+  const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(() => { const doc = sync.opened(body); return doc && { body, doc }; });
   const epoch = React.useSyncExternalStore(sync.subscribe, () => sync.epoch(body));
   const awaits = React.useSyncExternalStore(sync.subscribe, () => sync.awaits(body));
   React.useEffect(() => {
     const held = sync.open(body);
     let current = true;
-    void held.ready.then(() => { if (current) setText({ body, doc: held.doc }); });
+    void held.ready.then(() => { if (current) setText((now) => (now?.body === body && now.doc === held.doc ? now : { body, doc: held.doc })); });
     return () => {
       current = false;
       setText(null);

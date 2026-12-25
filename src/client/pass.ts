@@ -60,6 +60,16 @@ export const passes = CAN && {
   },
 };
 
+/** What a page has to have before it moves: see `readyWith`. */
+let ready: ((post: string, lang: string | undefined) => Promise<unknown> | undefined) | undefined;
+/** Longer than this a finger does not wait for a page to move. */
+const WAIT_MS = 120;
+export const readyWith = (get: typeof ready): void => { ready = get; };
+export const readied = (post: string, lang: string | undefined): Promise<unknown> | undefined => {
+  const text = ready?.(post, lang);
+  return text && Promise.race([text, new Promise((late) => { setTimeout(late, WAIT_MS); })]);
+};
+
 /** The same for what is no page of its own, as the sidebar where it covers the whole screen. */
 export function pass(how: Way, change: () => void): void {
   if (!passes || !isNarrow() || still()) return change();

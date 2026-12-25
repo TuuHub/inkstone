@@ -303,7 +303,7 @@
 .set-box > * + * { box-shadow: var(--shadow-over); }
 .set-row > .icon { flex: none; color: var(--ink-3); }
 .set-row > :is(span:not([class]), .field) { flex: 1 0 auto; min-width: 0; }
-.set-row:has(> .switch, > div > .switch) > span:not([class]) { flex-shrink: 1; }
+.set-row > span:not([class]):has(~ .switch, ~ div > .switch) { flex-shrink: 1; }
 .set-row > span > label { display: block; }
 /* Where that leaves no room for a name, the buttons go under it. */
 form.set-row:has(> div) { flex-wrap: wrap; }
@@ -377,7 +377,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
   .segments button { padding-inline: var(--space-2); }
   /* An address is too long to stand beside its name: it gets a line of its own. */
   .set-row:has(.line input[placeholder*='/']) { flex-wrap: wrap; row-gap: 0; padding-block: calc(var(--space-2) + var(--space-half)) calc(var(--space-1) + var(--space-half)); }
-  .set-row:has(.line input[placeholder*='/']) > div { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
+  .set-row > div:has(.line input[placeholder*='/']) { flex: 1 0 100%; padding-left: calc(var(--icon) + var(--space-3)); }
   .set-row:has(> div > .line input[placeholder*='/']) .line { flex: 1 1 auto; width: 100%; }
   .set-row:has(> div > .line input[placeholder*='/']) .line input { margin: 0 calc(var(--out) * -1); width: calc(100% + 2 * var(--out)); text-align: start; text-overflow: ellipsis; }
   .set-row .line input { --out: var(--space-3); height: var(--size-finger); border-radius: calc(var(--size-finger) / 2); }
@@ -434,7 +434,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 
   /* One over the other: the sheet is as high as the longer of the two. */
   .hang.hang:has(> .menu-beside) { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); min-height: min(320px, calc(0.6 * var(--tall, 100dvh))); }
-  .hang:has(> .menu-beside) > * { grid-area: 1 / 1; }
+  .hang > :is(.menu, .menu-beside) { grid-area: 1 / 1; }
   .hang.menu-beside { scroll-snap-align: none; z-index: 4; width: auto; max-height: none; margin: calc(var(--space-5) * -1) calc(var(--pad) * -1) calc((var(--pad) + var(--foot, 0px)) * -1); box-shadow: none; animation: beside-over var(--slow) var(--ease); }
   @keyframes beside-over { from { translate: 30% 0; opacity: 0; } }
   .menu-back { display: flex; flex: none; color: var(--ink-2); }
