@@ -2355,6 +2355,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
     & .note p { flex: 1; }
   }
 
+  :root[data-goes] .said { display: none; }
+
   /* Opened from the home screen there are no bars of the browser's to draw back. What is read then scrolls in a box of its own, and nothing beside it moves:
      Safari pushes a whole page up for the caret, and with it the line at its top. And while one page passes into another it leaves the whole of it where it was scrolled to. */
   :root[data-tabs] { overscroll-behavior: none; }

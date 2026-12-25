@@ -1083,8 +1083,20 @@ test.describe('on a phone', () => {
   });
 
   test('what just happened is told on one line with the button for a new post', async ({ inside: page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/p/demo-someday');
     await page.getByRole('button', { name: 'More', exact: true }).last().tap();
+    // Wherever it was seen, picture by picture.
+    await page.evaluate(() => {
+      const seen = new Set<number>();
+      Object.assign(window, { seen });
+      const look = () => {
+        const note = document.querySelector('.note')?.getBoundingClientRect();
+        if (note?.width) seen.add(Math.round(note.left));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
     await page.locator('.hang').getByText('Delete', { exact: true }).tap();
     const note = page.locator('.note', { hasText: 'Moved to the trash' });
     await expect(note).toBeVisible();
@@ -1093,6 +1105,7 @@ test.describe('on a phone', () => {
       const [told, button] = [(await note.boundingBox())!, (await page.locator('.write-new').boundingBox())!];
       return [told.y - button.y, told.height - button.height, button.x - told.x - told.width, told.x].map(Math.round);
     }).toEqual([0, 0, 12, 20]);
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<number> }).seen])).toEqual([20]);
   });
 
   test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
@@ -1253,6 +1266,31 @@ test.describe('on a phone', () => {
     await row.tap();
     await expect(textOf(page)).toBeFocused();
     expect(await page.evaluate(() => (window as { gone?: boolean }).gone)).toBe(true);
+    expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
+  });
+
+  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page }) => {
+    await page.addInitScript(() => {
+      const asked = CSS.supports.bind(CSS);
+      CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports;
+      // Told of it before anything else has its turn.
+      const watch = new MutationObserver(() => {
+        const line = document.querySelector('.prose[contenteditable="true"] > p');
+        if (!line) return;
+        watch.disconnect();
+        const range = document.createRange();
+        range.setStart(line.firstChild!, 10);
+        range.setEnd(line.firstChild!, 11);
+        const { left, top, height } = range.getBoundingClientRect();
+        const finger = new Touch({ identifier: 1, target: line, clientX: left + 1, clientY: top + height / 2 });
+        const tell = (kind: string, touches: Touch[]) => line.dispatchEvent(new TouchEvent(kind, { touches, changedTouches: [finger], bubbles: true, cancelable: true }));
+        tell('touchstart', [finger]);
+        window.setTimeout(() => tell('touchend', []), 60);
+      });
+      watch.observe(document, { childList: true, subtree: true });
+    });
+    await page.goto('/p/demo-year');
+    await expect(textOf(page)).toBeFocused();
     expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
   });
 

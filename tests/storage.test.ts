@@ -175,7 +175,7 @@ test('one looks at what takes the room, and goes back to a bucket from before', 
   expect(files.storage()).toMatchObject({ files: 4, bytes: 370, kinds: { image: 30, video: 300, audio: 40, other: 0 }, buckets: [], bucket: null });
   for (const prefix of ['none', 'first', 'second']) {
     await files.connect({ ...good, prefix });
-    if (prefix !== 'none') address(await keep(bytes(1), 'image/png'));
+    if (prefix !== 'none') address(await keep(bytes(20), 'image/png'));
   }
   const known = () => files.storage().buckets;
   expect(known().map(({ prefix, used }) => [prefix, used])).toEqual([['none/', false], ['first/', false], ['second/', true]]);
@@ -183,7 +183,7 @@ test('one looks at what takes the room, and goes back to a bucket from before', 
   expect(await files.use(known()[1]!.id)).toBeNull();
   // One that has nothing in it is not remembered longer than it is used, nor the key to it.
   expect(known().map(({ prefix, used }) => [prefix, used])).toEqual([['first/', true], ['second/', false]]);
-  address(await keep(bytes(1), 'image/png'));
+  address(await keep(bytes(20), 'image/png'));
   expect(there()).toHaveLength(4);
   files.leave();
   expect(known().map(({ used }) => used)).toEqual([false, false]);
