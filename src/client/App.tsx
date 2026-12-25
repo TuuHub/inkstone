@@ -16,7 +16,7 @@ import { PostPage } from './PostPage.tsx';
 import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
-import { cameBy, pass } from './pass.ts';
+import { cameBy, onWay, pass } from './pass.ts';
 import { go, leaveDocs, leaveSettings, leaveTo, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
@@ -149,7 +149,7 @@ export function App() {
   const sheet = React.useRef<HTMLElement>(null);
   const came = React.useRef(route);
   React.useEffect(() => {
-    if (came.current !== route && document.activeElement === document.body) sheet.current?.focus({ preventScroll: true });
+    if (came.current !== route) void onWay().then(() => { if (document.activeElement === document.body) sheet.current?.focus({ preventScroll: true }); });
     came.current = route;
   }, [route]);
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);

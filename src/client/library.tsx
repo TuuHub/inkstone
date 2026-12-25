@@ -182,10 +182,19 @@ export const useAllows = (need: Permission | Ability, where?: string | Post): bo
 export const isMe = ({ library }: World, by: string): boolean => by === (library.person?.id ?? OWNER);
 export const nameOf = ({ library, sync }: World, by: string): string => (isPerson(by) ? library.people?.[by] || (by === OWNER ? sync.settings.name : t('Somebody')) : by);
 
+/** One clock for all: a long list has a day in every row, and each with a clock of its own is slow to leave. */
+const ticked = new Set<() => void>();
+const told = () => { for (const listener of ticked) listener(); };
+let clock = 0;
 const tick = (listener: () => void) => {
-  const timer = window.setInterval(listener, 60_000);
-  document.addEventListener('visibilitychange', listener);
-  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', listener); };
+  // React may hand the same one over twice.
+  const own = () => listener();
+  if (!ticked.size) { clock = window.setInterval(told, 60_000); document.addEventListener('visibilitychange', told); }
+  ticked.add(own);
+  return () => {
+    ticked.delete(own);
+    if (!ticked.size) { window.clearInterval(clock); document.removeEventListener('visibilitychange', told); }
+  };
 };
 /** The day it is, also on a page left open over midnight. */
 export const useToday = (): string => React.useSyncExternalStore(tick, () => dayOf());
@@ -243,13 +252,14 @@ export function useNews(post: Post): boolean {
 /** Holds a text open for as long as the component is there. Null until there is something to show, or nothing to wait for. */
 export function useText(body: string): { doc: Y.Doc } | null {
   const { sync } = useWorld();
-  const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(null);
+  // Where it is here already, the page comes with its words on it.
+  const [text, setText] = React.useState<{ body: string; doc: Y.Doc } | null>(() => { const doc = sync.opened(body); return doc && { body, doc }; });
   const epoch = React.useSyncExternalStore(sync.subscribe, () => sync.epoch(body));
   const awaits = React.useSyncExternalStore(sync.subscribe, () => sync.awaits(body));
   React.useEffect(() => {
     const held = sync.open(body);
     let current = true;
-    void held.ready.then(() => { if (current) setText({ body, doc: held.doc }); });
+    void held.ready.then(() => { if (current) setText((now) => (now?.body === body && now.doc === held.doc ? now : { body, doc: held.doc })); });
     return () => {
       current = false;
       setText(null);

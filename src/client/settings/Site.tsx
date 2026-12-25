@@ -78,9 +78,9 @@ function LogoRow() {
   };
   return (
     <Row name={t('Icon')} icon="image">
+      <input ref={files} type="file" accept={PICTURES} hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
       {logo && <Button onClick={() => sync.set({ logo: '', logoInk: false })}>{t('Remove')}</Button>}
       <Button kind="plain" disabled={busy} onClick={() => files.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); take(event.dataTransfer.files[0]); }}>{t('Change@icon')}</Button>
-      <input ref={files} type="file" accept={PICTURES} hidden onChange={(event) => { take(event.target.files?.[0]); event.target.value = ''; }} />
     </Row>
   );
 }

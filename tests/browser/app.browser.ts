@@ -980,12 +980,119 @@ test.describe('on a tablet', () => {
   });
 });
 
+/** Opens a post until this browser has its words, not only shows them. */
+async function readBefore(page: Page, id: string): Promise<void> {
+  await page.goto(`/p/${id}`);
+  await expect(textOf(page).locator(':scope > *').nth(1)).toBeAttached();
+  await expect.poll(() => page.evaluate((body) => new Promise<number>((done) => {
+    const open = indexedDB.open('inkstone');
+    open.onsuccess = () => {
+      const asked = open.result.transaction('updates').objectStore('updates').index('body').count(body);
+      asked.onsuccess = () => { open.result.close(); done(asked.result); };
+    };
+  }), id)).toBeGreaterThan(0);
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
   test('a post opens and can be written in', async ({ inside: page }) => {
     await textOf(page).locator('p').first().tap();
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
+  });
+
+  test('a name that is too long is cut so that what is left stands in the middle of the screen', async ({ inside: page }) => {
+    await page.locator('textarea.title').fill('Somewhere to write that belongs to nobody but you');
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const name = page.locator('.head-post[data-named] > span');
+    await expect(name).toHaveText(/^Somewhere to .*\S…$/u);
+    const off = await name.evaluate((span) => {
+      const words = document.createRange();
+      words.selectNodeContents(span);
+      const { left, right } = words.getBoundingClientRect();
+      return Math.abs((left + right) / 2 - window.innerWidth / 2);
+    });
+    expect(off).toBeLessThan(1);
+  });
+
+  // Two are drawn without the editor, the last has a widget in sight, which only the editor draws.
+  for (const id of ['demo-books', 'demo-year', 'demo-build']) {
+    test(`a post that moves in has all of itself on it from the first moment, and nothing goes elsewhere (${id})`, async ({ inside: page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      // This browser has it by then.
+      await readBefore(page, id);
+      await page.goto('/all');
+      const row = page.locator(`.entry-title > a[href="/p/${id}"]`);
+      await expect(row).toBeVisible();
+      await page.evaluate(() => {
+        /** Where every line and every block in sight is. */
+        const places = () => {
+          const text = document.querySelector('.prose');
+          if (!text) return undefined;
+          const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
+          const lines: string[] = [];
+          while (walk.nextNode()) {
+            if (walk.currentNode.parentElement!.closest('.ed-source, .ed-piece, .ed-block, label')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(walk.currentNode);
+            for (const { top, width } of range.getClientRects()) if (top < innerHeight) lines.push(`${Math.round(top)} ${Math.round(width)}`);
+          }
+          const blocks = [...text.children].map((block) => block.getBoundingClientRect()).filter(({ top, height }) => height && top < innerHeight).map(({ top }) => Math.round(top));
+          return { lines, blocks, editor: text.matches('[contenteditable]'), coming: text.matches('.coming') };
+        };
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (how) => {
+          const pass = start(how);
+          void pass.ready.then(() => Object.assign(window, { seen: places(), places }));
+          return pass;
+        };
+      });
+      type Places = { lines: string[]; blocks: number[]; editor: boolean; coming: boolean };
+      const seen = () => page.evaluate(() => (window as { seen?: Places }).seen);
+      // On a machine that is busy the words may take longer to read than a finger waits. Then once more.
+      await expect(async () => {
+        if (new URL(page.url()).pathname !== '/all') await page.goBack();
+        await page.evaluate(() => { delete (window as { seen?: object }).seen; });
+        await row.tap();
+        await expect(page).toHaveURL(new RegExp(`/p/${id}`, 'u'));
+        await expect.poll(seen).toBeTruthy();
+        expect((await seen())!.coming).toBe(false);
+      }).toPass();
+      const { editor, ...first } = (await seen())!;
+      expect(editor).toBe(id === 'demo-build');
+      expect(first.lines.length).toBeGreaterThan(1);
+      expect(first.blocks.length).toBeGreaterThan(1);
+      await expect(textOf(page)).toHaveAttribute('contenteditable', 'true');
+      const { editor: _, ...then } = await page.evaluate(() => (window as unknown as { places: () => Places }).places());
+      expect(then).toEqual(first);
+    });
+  }
+
+  test('a button at the end of a row is as far from the side of its card as from the top', async ({ inside: page }) => {
+    await page.goto('/settings/data');
+    const row = page.locator('.set-row').filter({ hasText: 'Large pictures' });
+    const [side, above, corners] = await row.getByRole('button', { name: 'Compress' }).evaluate((button) => {
+      const [box, inner] = [button.closest('.set-box')!, button.getBoundingClientRect()];
+      const outer = box.getBoundingClientRect();
+      const round = (of: Element) => Number.parseFloat(getComputedStyle(of).borderTopRightRadius);
+      return [outer.right - inner.right, outer.bottom - inner.bottom, round(box) - round(button)] as const;
+    });
+    expect(side).toBeCloseTo(8, 0);
+    expect(above).toBeCloseTo(8, 0);
+    expect(corners).toBeCloseTo(8, 0);
+  });
+
+  test('what just happened is told on one line with the button for a new post', async ({ inside: page }) => {
+    await page.goto('/p/demo-someday');
+    await page.getByRole('button', { name: 'More', exact: true }).last().tap();
+    await page.locator('.hang').getByText('Delete', { exact: true }).tap();
+    const note = page.locator('.note', { hasText: 'Moved to the trash' });
+    await expect(note).toBeVisible();
+    await expect(page.locator('.write-new')).toBeVisible();
+    await expect.poll(async () => {
+      const [told, button] = [(await note.boundingBox())!, (await page.locator('.write-new').boundingBox())!];
+      return [told.y - button.y, told.height - button.height, button.x - told.x - told.width, told.x].map(Math.round);
+    }).toEqual([0, 0, 12, 20]);
   });
 
   test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {
@@ -1023,6 +1130,38 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => document.documentElement.style.paddingBottom)).toBe('');
     await page.keyboard.type('And on it goes.');
     await expect(last).toHaveText('And on it goes.');
+  });
+
+  test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
+    await readBefore(page, 'demo-year');
+    await page.goto('/all');
+    const row = page.locator('.entry-title > a[href="/p/demo-year"]');
+    await expect(row).toBeVisible();
+    await page.evaluate(() => {
+      const start = document.startViewTransition.bind(document);
+      document.startViewTransition = (how) => {
+        const pass = start(how);
+        // The very moment the page stands, and for longer than the editor takes to come.
+        void pass.finished.then(() => {
+          const line = document.querySelector('.prose:not([contenteditable]) > p')!;
+          const range = document.createRange();
+          range.setStart(line.firstChild!, 10);
+          range.setEnd(line.firstChild!, 11);
+          const { left, top, height } = range.getBoundingClientRect();
+          const finger = new Touch({ identifier: 1, target: line, clientX: left + 1, clientY: top + height / 2 });
+          const tell = (kind: string, touches: Touch[]) => line.dispatchEvent(new TouchEvent(kind, { touches, changedTouches: [finger], bubbles: true, cancelable: true }));
+          tell('touchstart', [finger]);
+          window.setTimeout(() => { Object.assign(window, { gone: !line.isConnected }); tell('touchend', []); }, 250);
+        });
+        return pass;
+      };
+    });
+    await row.tap();
+    await expect(textOf(page)).toBeFocused();
+    expect(await page.evaluate(() => (window as { gone?: boolean }).gone)).toBe(true);
+    expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
   });
 
   test('in Safari a tap on a title puts the caret where the finger was', async ({ inside: page }) => {
