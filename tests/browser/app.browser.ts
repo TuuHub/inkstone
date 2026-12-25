@@ -289,6 +289,27 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await expect(textOf(page)).toBeFocused();
 });
 
+test('a dialog that closes gives back the caret, and what was chosen', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked');
+  for (const [keys, more] of [['ControlOrMeta+k', ' along'], ['ControlOrMeta+/', ' the river.']] as const) {
+    await page.keyboard.press(keys);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(text).toBeFocused();
+    await page.keyboard.type(more);
+  }
+  await expect(text).toHaveText('We walked along the river.');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
+});
+
 test('texts still on their way are found as they come in', async ({ inside: page }) => {
   // A new device, whose texts are held up until somebody has asked for them.
   const held: (() => void)[] = [];
