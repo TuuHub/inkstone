@@ -6,7 +6,7 @@ import { tongue } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { allows, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
-import { go, read, router, showFirst, to } from './route.ts';
+import { go, knowGone, routeAt, router, showFirst, to, type Route } from './route.ts';
 import type { Sync } from './sync/sync.ts';
 import { beginsAs, untouched } from './templates.ts';
 
@@ -18,7 +18,7 @@ const last = localStorage.getItem(KEPT);
 
 /** The place at an address, where there is something to go on with: a list or a text. */
 function workAt(href: string) {
-  const route = read(router.matchRoutes(router.buildLocation({ href } as Parameters<typeof router.buildLocation>[0])).at(-1));
+  const route = routeAt(href);
   return route.page === 'docs' || route.page === 'settings' ? null : route;
 }
 
@@ -28,6 +28,12 @@ export function keepPlace(): void {
     if (!/^\/(?:login|authorize|docs|settings)(?:\/|$)/u.test(pathname)) localStorage.setItem(KEPT, pathname);
   });
 }
+
+/** It may have been deleted, or not be for whoever is here. */
+const isThere = ({ sync }: World, route: Route): boolean => (
+  route.page === 'post' ? sync.posts.some(({ id }) => id === route.id)
+    : route.page === 'tag' ? sync.tags.some(({ id }) => id === route.id)
+      : route.page !== 'posts' || route.space === MAIN || sync.spaces.some(({ id }) => id === route.space));
 
 /** Nothing was ever written in it. */
 const isBlank = ({ glimpses }: World, post: Post) => {
@@ -44,6 +50,8 @@ const heard = (sync: Sync) => new Promise<void>((resolve) => {
 /** Before the first page is drawn. `entered`: they have just come in through the door. */
 export async function openFirst(world: World, entered: boolean): Promise<void> {
   const { sync } = world;
+  // Until the server has said what there is, nothing is known to be gone.
+  knowGone((route) => sync.status !== 'starting' && !isThere(world, route));
   showFirst(world.library.demo?.first);
   const shown = entered && window.location.pathname === '/' ? world.library.demo?.first : undefined;
   // This browser has nothing of the library yet.
@@ -68,9 +76,7 @@ export async function openFirst(world: World, entered: boolean): Promise<void> {
     }
     case 'last': {
       const route = last && last !== '/' ? workAt(last) : null;
-      // It may be gone by now, or not be for whoever is here.
-      const there = route && (route.page === 'post' ? sync.posts.some(({ id }) => id === route.id) : route.page === 'tag' ? sync.tags.some(({ id }) => id === route.id) : route.page !== 'posts' || sync.spaces.some(({ id }) => id === route.space));
-      if (there) void router.navigate({ href: last!, replace: true });
+      if (route && isThere(world, route)) void router.navigate({ href: last!, replace: true });
     }
   }
 }

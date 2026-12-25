@@ -15,7 +15,7 @@ import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, use
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
-import { go, to, useRoute } from './route.ts';
+import { go, leaveTo, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
@@ -75,7 +75,7 @@ export function Command({ onClose }: { onClose: () => void }) {
       ...(!placed ? [] : [{ id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act]),
       ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
       { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
-      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); go(to.shelf()); } } satisfies Act]),
+      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); leaveTo(to.shelf('all', here.space)); } } satisfies Act]),
       ]),
     ] : []),
     ...(room ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: room.id }) } satisfies Act] : []),
