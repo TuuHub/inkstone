@@ -37,7 +37,7 @@ import { lastIn } from './places.ts';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
-import { go, leaveTo, Link, to, useHash } from './route.ts';
+import { go, leaveTo, Link, to, useHash, useUntilLeft } from './route.ts';
 import { Share, Sharers, useShared } from './Share.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
@@ -56,7 +56,7 @@ import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest
 import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
-  const post = usePost(id);
+  const post = useUntilLeft(`/p/${id}`, usePost(id));
   const status = useStatus();
   // A language can be taken off a post while its text is open.
   const gone = post && lang && !langsOf(post).includes(lang);

@@ -103,7 +103,7 @@ async function kept(name, request) {
   const whole = new URL(request.url).pathname;
   const here = await cache.match(request) ?? await caches.match(whole, { cacheName: OFFLINE, ignoreVary: true });
   if (here) return here;
-  const response = await fetch(request).catch(async (error) => { const seen = await cache.match(whole); if (seen) return seen; throw error; });
+  const response = await fetch(request).catch(async (error) => { const seen = await cache.match(whole, { ignoreVary: true }); if (seen) return seen; throw error; });
   // Part of a video is not the video.
   if (response.status === 200) {
     await cache.put(request, response.clone());

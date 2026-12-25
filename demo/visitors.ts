@@ -99,6 +99,8 @@ class Shelf extends Folder {
   }
   override read = async (name: string, part?: [number, number]) => await super.read(name, part) ?? await this.shared.read(name, part);
   override size = async (name: string) => await super.size(name) ?? await this.shared.size(name);
+  /** Made once for all of them. */
+  override finer(...asked: Parameters<Folder['finer']>): ReturnType<Folder['finer']> { return this.shared.finer(...asked); }
   has = (name: string) => existsSync(join(this.own, name));
 }
 

@@ -9,7 +9,7 @@ import { api } from './api.ts';
 import type { World } from './library.tsx';
 import { prefs } from './prefs.ts';
 import { allows, publicUrl, titleOf } from './library.tsx';
-import { addressOf, go, openPost, tellThere, to } from './route.ts';
+import { addressOf, go, leaveGone, leaveTo, openPost, tellThere, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
 import { isNote, lastIn, moveTo, notesIn, openTo, place as put, SpaceIcon, spaceName, spacesOf } from './spaces.tsx';
 import { deferItems, stageItems } from './stage.tsx';
@@ -77,7 +77,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
   }
   const here = openPost() === post.id;
   if (here) tellThere();
-  if (here) go(post.keptAs ? to.templates() : post.under ? to.post(post.under) : to.shelf('all', post.space), 'push', 'out');
+  if (here) leaveGone(post.keptAs ? to.templates() : post.under ? to.post(post.under) : to.shelf('all', post.space));
   // The server takes those under it along.
   const along = below(sync.posts, post.id).map(({ id }) => id);
   remove(sync, 'post', post.id, {
@@ -223,7 +223,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ...move,
       post.archivedAt
         ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) go(to.shelf('all', post.space), 'push', 'out'); } },
+        : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, apart: !move.length, run: () => { archive(world, post); if (here) leaveTo(to.shelf('all', post.space)); } },
       { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
     ];
   }
@@ -255,7 +255,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
         ...(post.archivedAt ? [] : [{ id: 'publish', label: t('Publish…'), icon: 'upload', keys: KEYS.publish, apart: true, run: here?.onPublish ?? (() => openPublishing(post)) }] satisfies MenuItem[]),
         post.archivedAt
           ? { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, apart: true, run: () => sync.update('post', post.id, { archivedAt: null }) }
-          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) go(to.shelf('all', post.space), 'push', 'out'); } },
+          : { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, run: () => { archive(world, post); if (here) leaveTo(to.shelf('all', post.space)); } },
       ] satisfies MenuItem[]),
     { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: Boolean(post.live) && offline, run: () => void removePost(world, post) },
   ];

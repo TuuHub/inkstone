@@ -31,6 +31,10 @@ Cloudflare 上不会自动复制，更新前先在**设置 › 数据**里把全
 
 **设置 › 数据**的最下面写着现在的版本，有新版本时也会显示在那里。打开这一页时，服务器会去 GitHub 看一眼[已发布的版本](https://github.com/TuuHub/inkstone/releases)，一天最多一次，不会带上你的任何内容。设置 `UPDATES=off` 就不再查看。想用邮件收到通知，在 GitHub 上依次选 **Watch › Custom › Releases**。
 
+### 出问题时
+
+版本下面的**日志**可以复制这个浏览器最近发生的事，附在 [GitHub 的反馈](https://github.com/TuuHub/inkstone/issues)里：打开过哪些页面、怎么打开的、删除了什么、报了什么错。里面有浏览器类型和文章的 ID，没有标题和正文。在你复制之前，它只留在浏览器里。
+
 ### 退回上一个版本
 
 用 Docker 的话，在 `.env` 里写上原来的版本，例如 `INKSTONE_VERSION=1.2.0`，再运行 `docker compose up -d`。通常这样就够了，写过的内容都在。想继续用最新版，删掉这一行。在 Cloudflare 上，它是构建变量，设好后重新运行上一次构建。

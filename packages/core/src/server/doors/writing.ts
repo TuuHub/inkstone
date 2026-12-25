@@ -30,7 +30,9 @@ const wrongWith = (error: unknown) => {
 export const writing = ({ config, store, texts, sites, songs, shelf, releases, files, photos, widgets }: House) => {
   const keep = async (file: Request | Response) => {
     const kept = await files.keep(file);
-    return 'error' in kept ? no(kept.status, kept.error) : json({ url: new URL(kept.url, config.origin).href }, 201);
+    if ('error' in kept) return no(kept.status, kept.error);
+    files.prepare(kept.url);
+    return json({ url: new URL(kept.url, config.origin).href }, 201);
   };
 
   return new Hono<Env>()

@@ -9,6 +9,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
+import { note } from './log.ts';
 import { FIELD_NAMES } from './names.ts';
 import { pressed } from '#ui/keys.ts';
 import type { Step } from './sync/steps.ts';
@@ -31,6 +32,7 @@ export const bare = <R extends { id: string; createdAt: string; updatedAt: strin
  * `again`: asked just before it goes, says how to make it anew.
  */
 export function remove(sync: Sync, model: Model, id: string, { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
+  note('deleted', model, id, along.length > 0 && `and ${along.length} under it`);
   let shut = () => {};
   const record = model === 'space' ? sync.spaces.find((space) => space.id === id) : model === 'block' ? sync.blocks.find((block) => block.id === id) : undefined;
   let anew: (() => void) | null = null;

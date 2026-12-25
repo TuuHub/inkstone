@@ -10,6 +10,7 @@ import { ask } from '../answers.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
+import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
 import { Group, SetRow as Row } from '../parts.tsx';
@@ -166,16 +167,21 @@ function Export() {
   );
 }
 
-/** Which version this is. That there is a newer one is said here and nowhere else. */
+/** Which version this is, and what happened here lately, for whoever looks for a fault in it. That there is a newer one is said here and nowhere else. */
 function Runs() {
   const { data } = useQuery(ask.runs);
-  return data && (
+  const { demo } = useWorld().library;
+  const copy = () => void navigator.clipboard.writeText(logText()).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
+  return (data || !demo) && (
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
-      <Row name={data.now} icon="tag">
-        {data.newer
-          ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>
-          : data.asked && <span className="set-aside">{t('Up to date')}</span>}
-      </Row>
+      {data && (
+        <Row name={data.now} icon="tag">
+          {data.newer
+            ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>
+            : data.asked && <span className="set-aside">{t('Up to date')}</span>}
+        </Row>
+      )}
+      {!demo && <Row name={t('Log')} icon="ordered"><Button kind="plain" onClick={copy}>{t('Copy')}</Button></Row>}
     </Group>
   );
 }
