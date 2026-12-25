@@ -39,11 +39,11 @@ test.each(names)('all of the library of %s is there', async (name) => {
         }
         expect(now.trash).toEqual(before.trash);
 
-        // And it is of use: the owner comes in, readers find what was published, and links that were given out still lead somewhere.
+        // And it is of use: the owner, whom the demo has called by two names, comes in, readers find what was published, and links that were given out still lead somewhere.
         const at = `http://localhost:${server.port}`;
         const code = app.auth.makeLink().split('#')[1];
         const cookie = (await fetch(`${at}/api/login/link`, { method: 'POST', body: JSON.stringify({ code }), headers: { origin: 'http://localhost:4681' } })).headers.get('set-cookie')!.split(';')[0]!;
-        expect(await (await fetch(`${at}/api/me`, { headers: { cookie } })).json()).toMatchObject({ in: true, owner: true, person: { name: '阿檐' } });
+        expect(await (await fetch(`${at}/api/me`, { headers: { cookie } })).json()).toMatchObject({ in: true, owner: true, person: { name: expect.stringMatching(/^(?:阿檐|林妍)$/u) } });
         for (const { key } of app.store.list('post').flatMap(({ shared }) => shared ?? [])) expect([key, (await fetch(`${at}/api/note/${key}`)).status]).toEqual([key, 200]);
         for (const id of now.trash) {
           expect(app.store.restore(id, 'owner')).toBeTruthy();

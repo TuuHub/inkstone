@@ -1,12 +1,12 @@
 # Installing Inkstone
 
-Pick where it is to run. Both ways give you the same Inkstone, and take about a quarter of an hour.
+Pick where it is to run. Both ways give you the same Inkstone, and take a few minutes.
 
-| | On a server, with Docker | On Cloudflare |
+| | [On Cloudflare](#on-cloudflare) | [On a server, with Docker](#on-a-server-with-docker) |
 | --- | --- | --- |
-| You need | A machine that is always on, and a domain name | A Cloudflare account and [Bun](https://bun.sh) |
-| Your texts are | On that machine | In your Cloudflare account |
-| Backups | A copy a day, also to your [cloud drive](backups.md) | By hand: download everything |
+| You need | An account at Cloudflare and one at GitHub or GitLab | A machine that is always on, and a domain name |
+| Your texts are | In your Cloudflare account | On that machine |
+| Backups | By hand: download everything | A copy a day, also to your [cloud drive](backups.md) |
 
 To look at it first, do [the next step](#try-it-on-your-computer) and nothing else.
 
@@ -15,15 +15,14 @@ To look at it first, do [the next step](#try-it-on-your-computer) and nothing el
 With [Docker](https://docs.docker.com/get-started/get-docker/) running:
 
 ```sh
-mkdir inkstone && cd inkstone
-curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-docker compose up -d
-docker compose exec inkstone bun build/server/link.js
+curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | sh
 ```
 
-The last line prints a link: open it, and you are in. It works once, for ten minutes; run the line again for another.
+When it asks for an address, press Enter. The last thing it prints is a link: open it, and you are in. It works once, for an hour.
 
-To open it from your phone or another computer at home, put that machine's own address into a file named `.env` beside `compose.yaml`, and run `docker compose up -d` again:
+It makes a folder named `inkstone` where you are, and the commands below are for that folder. On Windows, run it inside WSL, or go [by hand](#by-hand).
+
+To open it from your phone or another computer at home, put that machine's own address into the file `.env` there, and run `docker compose up -d` again:
 
 ```sh
 ORIGIN=http://192.168.1.20:4680
@@ -36,67 +35,78 @@ Without HTTPS a browser allows no passkeys and does not keep the app for when th
 
 If the page does not open, `docker compose logs inkstone` says why.
 
-## On a server, with Docker
-
-1. Point a domain name such as `write.example.com` at the server, and install [Docker](https://docs.docker.com/engine/install/) and [Caddy](https://caddyserver.com/docs/install) on it.
-
-2. Get Inkstone:
-
-   ```sh
-   mkdir inkstone && cd inkstone
-   curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
-   ```
-
-3. Say which address you will open, with `https://`, and start it. Inkstone needs a name of its own, and not a path such as `example.com/write`:
-
-   ```sh
-   echo 'ORIGIN=https://write.example.com' > .env
-   docker compose up -d
-   ```
-
-4. Inkstone listens on port 4680, for the machine itself only. Let Caddy bring it to the outside, with HTTPS. In `/etc/caddy/Caddyfile`:
-
-   ```
-   write.example.com {
-     reverse_proxy 127.0.0.1:4680
-   }
-   ```
-
-   ```sh
-   sudo systemctl reload caddy
-   ```
-
-   Any other web server will do, as long as it lets WebSockets through.
-
-5. Print the link that signs you in, and open it:
-
-   ```sh
-   docker compose exec inkstone bun build/server/link.js
-   ```
-
 ## On Cloudflare
 
-R2 has to be switched on in your account once. After that, with Bun installed:
+R2, where your pictures go, has to be [switched on](https://dash.cloudflare.com/?to=/:account/r2) in your account once. Cloudflare asks for a payment method there, also for what is free. Then:
+
+1. Press [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/TuuHub/inkstone/tree/main/cloudflare).
+
+2. Sign in, and connect GitHub or GitLab. Cloudflare puts a small repository there that brings Inkstone in.
+
+3. For `LINK_KEY`, make up a password of 12 characters or more and keep it. The rest can stay as it is.
+
+4. Open the address you are given. The first page asks for that key, so that nobody else can take your Inkstone, and makes your account. Right after the first deploy the address may answer with an error for a minute.
+
+One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudflare's limit.
+
+### An address of your own
+
+Do this before you add passkeys: they belong to one address. In the Cloudflare dashboard, open your Worker, then **Settings**. Add the address as a custom domain, and a variable named `ORIGIN` with the whole of it, such as `https://write.example.com`.
+
+### From the command line
+
+To change something in Inkstone itself, deploy it from its source. You need [Bun](https://bun.sh):
 
 ```sh
 git clone https://github.com/TuuHub/inkstone
 cd inkstone
 bun install
 bunx wrangler login
+bunx wrangler r2 bucket create inkstone-media
+bun run deploy
+bunx wrangler secret put LINK_KEY
 ```
 
-In `wrangler.jsonc`, set `ORIGIN` to the address you will open. Then:
+## On a server, with Docker
+
+1. Point a domain name such as `write.example.com` at the server. Inkstone needs a name of its own, and not a path such as `example.com/write`.
+
+2. On the server, run this with your own address:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | sh -s -- write.example.com
+   ```
+
+3. Open the link it prints.
+
+It sees to HTTPS by itself, with [Caddy](https://caddyserver.com), and offers to install Docker where that is missing. Run it again in the same place to update.
+
+### With a web server you have
+
+If something else already answers on port 80 or 443, the script says so and leaves HTTPS to it. Let that pass your address on to port 4680 of the machine, WebSockets too. With Caddy it is this in `/etc/caddy/Caddyfile`:
+
+```
+write.example.com {
+  reverse_proxy 127.0.0.1:4680
+}
+```
+
+### By hand
+
+What the script does, without it:
 
 ```sh
-bunx wrangler r2 bucket create inkstone-media
-bunx wrangler secret put LINK_KEY      # 24 letters or more, that you make up
-bun run deploy
-curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'
+mkdir inkstone && cd inkstone
+curl -O https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml
+echo 'ORIGIN=https://write.example.com' > .env
+echo 'COMPOSE_PROFILES=https' >> .env     # HTTPS by Caddy. Leave it out behind a web server of your own.
+docker compose up -d
+docker compose exec inkstone bun build/server/link.js
 ```
 
-The last line answers with the link that signs you in. Right after the first deploy the address may answer with an error for a minute; then run that line again. Put `?minutes=` behind the address for one that is good for longer, up to a day.
+### On Coolify, Dokploy and others like them
 
-One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudflare's limit.
+Give them [compose.yaml](https://raw.githubusercontent.com/TuuHub/inkstone/main/compose.yaml), port 4680, and two variables: `ORIGIN`, the whole address with `https://`, and `LINK_KEY`, a password of 12 characters or more that you make up. The first page asks for that key, so you need no command line.
 
 ## The first time you open it
 

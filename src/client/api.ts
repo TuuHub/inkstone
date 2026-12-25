@@ -26,6 +26,8 @@ export interface Me {
   owner: boolean;
   passkeys: number;
   passwords: boolean;
+  /** Nobody has an account yet, and whoever knows the key chosen when it was set up makes the first. */
+  key?: boolean;
   /** The site was given a name already. */
   named: boolean;
   /** Who is signed in. Null when they have not said yet, absent when nobody is. */
@@ -181,6 +183,7 @@ const onPage = (page: string) => (page ? `?page=${encodeURIComponent(page)}` : '
 export const api = {
   me: () => get<Me | Library>('me'),
   useLink: (code: string) => post('login/link', { code }),
+  useKey: (key: string) => post('login/key', { key }),
   loginOptions: () => post<never>('login/options'),
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),

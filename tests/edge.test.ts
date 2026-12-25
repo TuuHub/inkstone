@@ -1,8 +1,11 @@
 // What runs on Cloudflare is built there and nowhere here, so nobody would see
 // that it cannot be. It has no disk, no programs beside it, and nothing of Bun's.
 
+import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
+
+import { Inkstone, opened } from '#core/server/edge.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -23,4 +26,59 @@ test('what goes to the edge asks for nothing that is only on a machine', async (
   });
   expect([success, asked]).toEqual([true, []]);
   expect(files).toBeGreaterThan(50);
+});
+
+/** What Cloudflare hands to the object, as far as it is asked for here. The library outlasts the object. */
+function at(db: Database, env: Record<string, string>) {
+  const sql = { exec: (text: string, ...given: any[]) => {
+    if (!given.length && /;\s*\S/u.test(text)) { db.exec(text); return { toArray: () => [], rowsWritten: 0 }; }
+    const rows = db.query(text).all(...given) as Record<string, unknown>[];
+    return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
+  } };
+  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+  const page = new Response('<html></html>');
+  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => page.clone() }, ...env } as never);
+  return async (address: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const answer = await object.fetch(new Request(address, body === undefined ? { headers } : { method: 'POST', body: JSON.stringify(body), headers }));
+    const text = await answer.text();
+    return { status: answer.status, text, data: (text.startsWith('{') ? JSON.parse(text) : {}) as any, cookie: answer.headers.get('set-cookie')?.split(';')[0] ?? '' };
+  };
+}
+const LINK_KEY = 'rain on the roof';
+
+test('the address is the one that was opened, with HTTPS', () => {
+  expect(['http://write.example.com/a?b', 'https://write.example.com', 'http://localhost:8787/', 'http://127.0.0.1:8787/'].map(opened))
+    .toEqual(['https://write.example.com', 'https://write.example.com', 'http://localhost:8787', 'http://127.0.0.1:8787']);
+});
+
+test('it needs no address, and keeps the one its owner made an account at', async () => {
+  const db = new Database(':memory:', { strict: true });
+  const first = at(db, { LINK_KEY });
+  // Somebody who tries addresses is there before the owner.
+  expect((await first('http://probe.example.com/api/me')).data).toMatchObject({ in: false, key: true });
+  expect((await first('https://ink.example.workers.dev/api/login/key', { key: 'rain on the road' })).status).toBe(401);
+  const { status, cookie } = await first('https://ink.example.workers.dev/api/login/key', { key: LINK_KEY });
+  expect(status).toBe(200);
+  expect((await first('https://ink.example.workers.dev/api/me', undefined, { cookie })).data.origin).toBe('https://ink.example.workers.dev');
+  await first('https://ink.example.workers.dev/api/account', { name: 'Lin', email: 'lin@example.com' }, { cookie });
+  expect((await first('https://ink.example.workers.dev/api/account/password', { password: 'correct horse' }, { cookie })).status).toBe(200);
+
+  for (const ask of [first, at(db, { LINK_KEY })]) {
+    expect((await ask('https://other.example.com/api/me', undefined, { cookie })).data.origin).toBe('https://ink.example.workers.dev');
+    // The key is for the first day, and for whoever asks by hand.
+    expect((await ask('https://other.example.com/api/me')).data.key).toBeUndefined();
+    expect((await ask('https://other.example.com/api/login/key', { key: LINK_KEY })).status).toBe(401);
+    expect((await ask('https://ink.example.workers.dev/link', {}, { authorization: `Bearer ${LINK_KEY}` })).text).toContain('https://ink.example.workers.dev/login#');
+  }
+  const moved = at(db, { LINK_KEY, ORIGIN: 'https://write.example.com' });
+  expect((await moved('https://ink.example.workers.dev/api/me', undefined, { cookie })).data.origin).toBe('https://write.example.com');
+  expect((await at(db, { LINK_KEY })('https://ink.example.workers.dev/api/me', undefined, { cookie })).data.origin).toBe('https://write.example.com');
+});
+
+test('what is missing or wrong is said on the page', async () => {
+  const says = async (env: Record<string, string>) => { const { status, text } = await at(new Database(':memory:', { strict: true }), env)('https://ink.example.workers.dev/'); return [status, text]; };
+  expect(await says({})).toEqual([503, expect.stringContaining('Add a secret named LINK_KEY')]);
+  expect(await says({ LINK_KEY: 'short' })).toEqual([503, expect.stringContaining('LINK_KEY has to be 12 characters or more')]);
+  expect(await says({ LINK_KEY, ORIGIN: 'write.example.com' })).toEqual([503, expect.stringContaining('ORIGIN has to be the whole address')]);
+  expect((await says({ LINK_KEY }))[0]).toBe(200);
 });
