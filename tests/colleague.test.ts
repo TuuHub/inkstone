@@ -168,3 +168,15 @@ test('whoever reads English finds the notes, spaces and tags in English', async 
   expect(other.store.list('remark').filter(({ body, text, edit }) => !body.endsWith(':zh') && /\p{Script=Han}/u.test(text + JSON.stringify(edit)))).toEqual([]);
   other.close();
 });
+
+test.each([
+  // Before they are there, and between their letters.
+  [1, 'delete', {}], [30, 'delete', {}], [1, 'update', { lang: 'fr' }],
+] as const)('a post that is gone, or in another language, takes nobody down with it: after %d ms, %s', async (wait, op, set) => {
+  company = new Company(app, 0.004);
+  goTo(FIRST);
+  await Bun.sleep(wait);
+  expect(app.store.apply({ id: crypto.randomUUID(), model: 'post', record: FIRST, op, set, at: new Date().toISOString() })).not.toHaveProperty('refused');
+  await Bun.sleep(60);
+  expect(others()).toEqual([]);
+});

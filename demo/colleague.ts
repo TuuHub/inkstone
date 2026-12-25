@@ -123,7 +123,11 @@ export class Colleague {
   /** `pace` is for tests: 0 does everything at once. */
   constructor(private app: App, private who: string, private pace = 1) {
     app.store.onBody(({ body, data, from }) => { const doc = this.docs.get(body); if (doc && from !== this) Y.applyUpdate(doc, data, from instanceof Colleague ? 'played' : 'others'); });
-    app.store.onActions((actions) => { for (const { model, op, record, by } of actions) if (model === 'remark' && op === 'create' && by === OWNER) this.hear(record); });
+    app.store.onActions((actions) => { for (const { model, op, record, by } of actions) {
+      if (model === 'remark' && op === 'create' && by === OWNER) this.hear(record);
+      // Nobody stays with a text that was deleted.
+      if (model === 'post' && op === 'delete' && this.body && postOfBody(this.body) === record) this.go();
+    } });
   }
 
   look(): void {
@@ -159,8 +163,11 @@ export class Colleague {
 
   private async work(body: string, turn: number): Promise<void> {
     if (!(await this.rest(COMES, turn))) return;
+    // The post may be in another language by now, in which they do nothing.
+    const parts = this.does(body);
+    if (!parts) return this.go();
     this.come();
-    for (const part of this.does(body)!) if (!(await this.part(body, part, turn))) return;
+    for (const part of parts) if (!(await this.part(body, part, turn))) return;
   }
 
   private come(): void {
