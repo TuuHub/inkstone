@@ -141,6 +141,8 @@ export class Exports {
 }
 
 const LIMIT = 0xFFFF_FFFF;
+/** So much of a file may be held, so that it is read once. A bucket counts each time. */
+const HELD = 8 * 1024 * 1024;
 const parts = async (file: { stream(): Promise<ReadableStream<Uint8Array>> }) => await file.stream() as unknown as AsyncIterable<Uint8Array>;
 
 /** Files in one, as they are: pictures and film do not get smaller, and text is little. */
@@ -154,7 +156,8 @@ export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
       let sum = 0;
       let size = 0;
       // A film is read twice rather than held whole: its sum goes before it.
-      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of await parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; }
+      const held: Uint8Array[] = [];
+      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of await parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; if (size <= HELD) held.push(chunk); }
       if (at + size > LIMIT) throw new Error('More than a zip can hold');
       const name = new TextEncoder().encode(path);
       const when = new Date(date ?? Date.now());
@@ -175,7 +178,7 @@ export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
       entry.writeUInt32LE(at, 42);
       list.push(entry, name);
       yield head;
-      if (whole) yield whole; else for await (const chunk of await parts(file!)) yield chunk;
+      if (whole) yield whole; else if (size <= HELD) yield* held; else for await (const chunk of await parts(file!)) yield chunk;
       at += head.length + size;
     }
     const size = list.reduce((sum, part) => sum + part.length, 0);

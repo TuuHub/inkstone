@@ -266,12 +266,19 @@ export class Files {
     if (!typeOf(name)) return null;
     const known = this.db.query<FileRow, [string]>('SELECT * FROM files WHERE name = ?').get(name);
     if (known) return known;
+    // One that is on its way out is not there to be found, or it would be written down and then go.
+    await this.dropping;
     // The list can be older than the files, when the database came out of a backup.
     for (const place of [HERE, this.used?.id]) {
       const size = place ? await this.at(place)!.size(name) : null;
       if (place && size !== null) { this.note(name, size, place); return this.db.query<FileRow, [string]>('SELECT * FROM files WHERE name = ?').get(name); }
     }
     return null;
+  }
+
+  /** Writes down what lies here and nothing was written of: a server stopped between the two. */
+  async adopt(names: string[]): Promise<void> {
+    for (const name of names) await this.find(name);
   }
 
   // --- In and out --------------------------------------------------------------------
@@ -676,7 +683,10 @@ export class Files {
       for (const table of ['files', 'previews']) this.db.query(`DELETE FROM ${table} WHERE name = ?`).run(name);
       return file ?? [];
     }))();
+    const before = this.dropping;
     this.dropping = (async () => {
+      // Behind those still on their way, so that who waits for the last one waits for all.
+      await before.catch(() => undefined);
       for (const { name, place } of gone) {
         await Promise.all([(this.at(place) as Ground | S3 | null)?.remove(name), this.ground.forget?.(name)]).catch((error: unknown) => console.error('drop', name, error instanceof Error ? error.message : error));
       }

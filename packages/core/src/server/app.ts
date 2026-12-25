@@ -138,7 +138,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
   const unread = new UnreadEdits(store);
-  const widgets = new Widgets(db, files, pages, config.origin);
+  const widgets = new Widgets(db, files, pages, config.origin, zip !== undefined);
   shelf.heights = (name) => widgets.known(name);
   const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);

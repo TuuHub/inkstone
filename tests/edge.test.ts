@@ -35,9 +35,9 @@ function at(db: Database, env: Record<string, string>) {
     const rows = db.query(text).all(...given) as Record<string, unknown>[];
     return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
   } };
-  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined, get: async () => undefined, put: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
   const page = new Response('<html></html>');
-  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => page.clone() }, ...env } as never);
+  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => page.clone() }, ...env } as never);
   return async (address: string, body?: unknown, headers: Record<string, string> = {}) => {
     const answer = await object.fetch(new Request(address, body === undefined ? { headers } : { method: 'POST', body: JSON.stringify(body), headers }));
     const text = await answer.text();

@@ -16,11 +16,19 @@ import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
 
 interface Fetcher { fetch(request: Request | string): Promise<Response> }
 interface R2Body { size: number; body: ReadableStream<Uint8Array> }
+interface Part { partNumber: number; etag: string }
+interface Upload {
+  uploadPart(number: number, body: Uint8Array): Promise<Part>;
+  complete(parts: Part[]): Promise<unknown>;
+  abort(): Promise<void>;
+}
 interface R2 {
+  createMultipartUpload(key: string): Promise<Upload>;
+  list(options?: { cursor?: string }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
   head(key: string): Promise<{ size: number } | null>;
   get(key: string, options?: { range: { offset: number; length: number } }): Promise<R2Body | null>;
   put(key: string, body: ReadableStream | Uint8Array, options?: { httpMetadata: { contentType: string; cacheControl?: string } }): Promise<unknown>;
-  delete(key: string): Promise<void>;
+  delete(key: string | string[]): Promise<void>;
 }
 interface Cursor { toArray(): Record<string, unknown>[]; rowsWritten: number }
 interface State {
@@ -31,6 +39,8 @@ interface State {
     setAlarm(at: number): Promise<void>;
     getCurrentBookmark?(): Promise<string>;
     onNextSessionRestoreBookmark?(bookmark: string): Promise<string>;
+    get(key: string): Promise<unknown>;
+    put(key: string, value: unknown): Promise<void>;
   };
   blockConcurrencyWhile(work: () => Promise<void>): unknown;
   abort?(reason: string): void;
@@ -79,6 +89,8 @@ function database(storage: State['storage']): Database {
 /** So much may be held whole. Anything larger goes through the bucket. */
 const SMALL = 8 * 1024 * 1024;
 const PASSING = 'coming/';
+/** What is older than this there was left by one that stopped. No request holds its own so long. */
+const DAY_MS = 24 * 60 * 60_000;
 
 /** Bytes whose number is known, which is what the bucket and others want to be told first. */
 const measured = (body: ReadableStream<Uint8Array>, size: number) => body.pipeThrough(new FixedLengthStream(size));
@@ -91,39 +103,94 @@ class BoundBucket implements Ground {
   async take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null> {
     if (length !== null && (length > limit || length < 1)) { await body.cancel(); return null; }
     const sum = createHash('sha256');
-    if (length === null || length <= SMALL) {
-      const parts: Uint8Array[] = [];
-      let size = 0;
-      const reader = body.getReader();
+    if (length === null || length <= SMALL) return this.gather(body, limit, sum);
+    const key = `${PASSING}${crypto.randomUUID()}`;
+    try {
+      await this.r2.put(key, measured(body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, to) { sum.update(chunk); to.enqueue(chunk); } })), length));
+    } catch (error) {
+      await this.discard(key);
+      throw error;
+    }
+    return this.passing(key, sum.digest('hex'), length);
+  }
+
+  /**
+   * One that does not say how long it is, or says it is small. It is held until
+   * there is more of it than memory should have, and from then on goes to the
+   * bucket in parts, which there have to be all as large but the last.
+   */
+  private async gather(body: ReadableStream<Uint8Array>, limit: number, sum: ReturnType<typeof createHash>): Promise<Coming | null> {
+    const key = `${PASSING}${crypto.randomUUID()}`;
+    const reader = body.getReader();
+    const parts: Part[] = [];
+    let upload = null as Upload | null;
+    let held = new Uint8Array(0);
+    let filled = 0;
+    let size = 0;
+    const send = async () => {
+      upload ??= await this.r2.createMultipartUpload(key);
+      parts.push(await upload.uploadPart(parts.length + 1, held.subarray(0, filled)));
+      filled = 0;
+    };
+    try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        // Of what does not say how long it is, no more than memory has room for.
-        if (size > Math.min(limit, SMALL * 6)) { await reader.cancel(); return null; }
+        if (size > limit) { await reader.cancel(); await upload?.abort(); return null; }
         sum.update(value);
-        parts.push(value);
+        for (let at = 0; at < value.length;) {
+          // Sent only once more is known to follow, so the last part is never empty.
+          if (filled === SMALL) await send();
+          const piece = value.subarray(at, at + SMALL - filled);
+          if (filled + piece.length > held.length) {
+            const more = new Uint8Array(Math.min(SMALL, Math.max(filled + piece.length, held.length * 2)));
+            more.set(held.subarray(0, filled));
+            held = more;
+          }
+          held.set(piece, filled);
+          filled += piece.length;
+          at += piece.length;
+        }
       }
       if (!size) return null;
-      const whole = new Uint8Array(size);
-      let at = 0;
-      for (const part of parts) { whole.set(part, at); at += part.length; }
-      return { hash: sum.digest('hex'), size, open: () => whole, drop: async () => undefined };
-    }
-    const key = `${PASSING}${crypto.randomUUID()}`;
-    const drop = () => this.r2.delete(key);
-    try {
-      await this.r2.put(key, measured(body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, to) { sum.update(chunk); to.enqueue(chunk); } })), length));
+      if (!upload) {
+        const whole = held.slice(0, filled);
+        return { hash: sum.digest('hex'), size, open: () => whole, drop: async () => undefined };
+      }
+      await send();
+      await upload!.complete(parts);
     } catch (error) {
-      await drop();
+      // R2 itself gives up, after a week, on one that nobody ends.
+      await upload?.abort().catch(() => undefined);
+      await reader.cancel().catch(() => undefined);
       throw error;
     }
-    return {
-      hash: sum.digest('hex'),
-      size: length,
-      open: async () => measured((await this.r2.get(key))!.body, length),
-      drop,
-    };
+    return this.passing(key, sum.digest('hex'), size);
+  }
+
+  /** One that lies in the bucket until it has its place. */
+  private passing(key: string, hash: string, size: number): Coming {
+    return { hash, size, open: async () => measured((await this.r2.get(key))!.body, size), drop: () => this.discard(key) };
+  }
+
+  /** One that stays is taken away later, so it fails nothing. */
+  private discard(key: string): Promise<void> {
+    return this.r2.delete(key).catch((error: unknown) => console.error('drop', key, error instanceof Error ? error.message : error));
+  }
+
+  /** Takes away what was left on its way in, and names all else there is. */
+  async sweep(): Promise<string[]> {
+    const names: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await this.r2.list(cursor ? { cursor } : {});
+      const old = page.objects.filter(({ key, uploaded }) => key.startsWith(PASSING) && uploaded.getTime() < Date.now() - DAY_MS).map(({ key }) => key);
+      if (old.length) await this.r2.delete(old);
+      names.push(...page.objects.map(({ key }) => key).filter((key) => !key.startsWith(PASSING)));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return names;
   }
 
   async put(name: string, coming: Coming, type: string): Promise<void> {
@@ -193,6 +260,8 @@ export class Inkstone {
   /** The address it goes by is the one it has for good. */
   private isHome = false;
   private known = new WeakMap<EdgeSocket, Line>();
+  /** When the bucket was last looked through, as far as this one knows. */
+  private tidied = 0;
 
   /** Until when the next try waits, where the library cannot count them. */
   private slowed = 0;
@@ -293,6 +362,7 @@ export class Inkstone {
       wait: () => undefined,
     });
     await this.stayAwake();
+    void this.tidy();
     return answer;
   }
 
@@ -339,6 +409,20 @@ export class Inkstone {
     // Not at once: the answer holds the only way to undo this.
     setTimeout(() => this.state.abort!('going back'), LEAVING_MS);
     return said(`Going back. To undo it, within 30 days, ask for:\n  /back?to=${undo}`);
+  }
+
+  /** Once a day, however often it wakes. Nobody waits for it, and nothing fails with it. */
+  private async tidy(): Promise<void> {
+    if (Date.now() - this.tidied < DAY_MS) return;
+    this.tidied = Date.now();
+    try {
+      const last = Number(await this.state.storage.get('tidied') ?? 0);
+      if (Date.now() - last < DAY_MS) { this.tidied = last; return; }
+      await this.state.storage.put('tidied', this.tidied);
+      await this.app.files.adopt(await new BoundBucket(this.env.MEDIA).sweep());
+    } catch (error) {
+      console.error('tidy', error instanceof Error ? error.message : error);
+    }
   }
 
   /** What `bun run link` prints on a machine. */
@@ -392,6 +476,7 @@ export class Inkstone {
       return this.arm(next !== null && next > Date.now() ? Math.min(later, next) : later);
     }
     await this.stayAwake();
+    void this.tidy();
   }
 }
 
@@ -404,7 +489,11 @@ export default {
     if (type && /^(?:GET|HEAD)$/u.test(request.method)) {
       const ground = new BoundBucket(env.MEDIA);
       const size = await ground.size(name);
-      if (size !== null) return answerWith(request, type, size, (part) => ground.read(name, part));
+      if (size !== null) {
+        const answer = await answerWith(request, type, size, (part) => ground.read(name, part));
+        // One taken away between the two looks is for the object, which says so as of any other that is not there.
+        if (answer.status !== 404) return answer;
+      }
     }
     return env.INKSTONE.get(env.INKSTONE.idFromName('inkstone')).fetch(request);
   },
