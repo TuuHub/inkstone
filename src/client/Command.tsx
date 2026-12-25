@@ -1,8 +1,12 @@
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
 import { saidMaths } from '#text/maths.ts';
 import { t, titled } from '#core/shared/words.ts';
+import { openText } from './editor/here.ts';
+import { putLink, targetsIn } from './editor/posts.ts';
+import { readAddress } from './editor/Toolbar.tsx';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';
 import { archive, copyUrl, newPost } from './actions.ts';
@@ -48,6 +52,15 @@ export function Command({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = React.useState('');
   const here = route.page === 'post' ? posts.find((post) => post.id === route.id) : undefined;
   const words = query.trim().toLowerCase();
+  // The text somebody was writing in, unless it can hold no link there.
+  const [text] = React.useState(() => { const open = openText(); const line = open?.editor.state.selection.$from.parent; return open?.editor.isFocused && line?.inlineContent && line.type.spec.marks !== '' ? open : null; });
+  const address = text && /^(?:https?:\/\/|www\.)/iu.test(words) ? readAddress(query) : null;
+  const link = text && address && 'href' in address ? { id: 'link', name: 'link', label: t('Insert link'), words, run: () => {
+    const { editor, body, lang } = text;
+    editor.view.focus();
+    if (editor.state.selection.empty) putLink(editor, targetsIn(world, postOfBody(body), lang).at(address.href) ?? { title: query.trim(), address: address.href });
+    else editor.commands.setLink({ href: address.href });
+  } } satisfies Act : null;
 
   const writes = here !== undefined && allows(world, 'write', here);
   const placed = here !== undefined && !isLent(here.space);
@@ -143,9 +156,10 @@ export function Command({ onClose }: { onClose: () => void }) {
   const inText = hits.filter(({ hit }) => !hit.named);
   const markOf = (post: Post) => (post.keptAs ? <Icon name={post.keptAs} /> : <PostDot post={post} />);
   // Nothing is called that yet. Where all that is new begins as a template, the template gives the title.
-  const make = room && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
+  const make = room && !link && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
   const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
   const choices: Choice[] = [
+    ...(link ? [link] : []),
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, ...(here && { group: titleOf(here) }) }))),
     ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !titleOf(post).toLowerCase().includes(words) ? post.slug : undefined, group: t('Posts') })),
     ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
@@ -162,6 +176,8 @@ export function Command({ onClose }: { onClose: () => void }) {
         choices={choices}
         note={choices.length > (make ? 1 : 0) ? null : t('No results')}
         onPick={(id) => {
+          // Nothing can be put into a text while this is over it.
+          if (id === 'link') { flushSync(onClose); link?.run(); return; }
           onClose();
           if (id.startsWith('post:')) {
             const { post, hit } = hits.find((found) => found.post.id === id.slice(5)) ?? {};
