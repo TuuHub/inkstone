@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import type { Doc } from '../src/client/docs.ts';
 import { DocEnd, DocFace, Shelf, type DocLink, type Group } from '../src/client/DocsParts.tsx';
+import { TONGUES } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../src/client/Maker.tsx';
 import { Ring } from '../src/client/signs.tsx';
@@ -84,7 +85,7 @@ export function drawPolicy({ tongue, doc, pathOf, words }: { tongue: string; doc
         <header className="legal-top">
           <a href="/"><Ring size={22} />Inkstone</a>
           <nav aria-label={words.language}>
-            {[['en', 'English'], ['zh', '中文']].map(([id, own]) => <a key={id} href={pathOf(id!)} lang={id} hrefLang={id} aria-current={id === tongue ? 'page' : undefined}>{own}</a>)}
+            {TONGUES.map(([id, own]) => <a key={id} href={pathOf(id)} lang={id} hrefLang={id} aria-current={id === tongue ? 'page' : undefined}>{own}</a>)}
           </nav>
         </header>
         <main><article className="doc" dangerouslySetInnerHTML={{ __html: doc.html }} /></main>

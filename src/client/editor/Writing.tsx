@@ -51,7 +51,7 @@ import { Insert } from './Insert.tsx';
 import { Keys, Leave } from './keys.ts';
 import { Lead } from './Lead.tsx';
 import { Lint } from './Lint.ts';
-import { countAgain, Equation, Maths, Numbers } from './maths.ts';
+import { countAgain, Equation, MathKeys, Maths, Numbers } from './maths.ts';
 import { Music } from './Music.tsx';
 import { Outline } from './Outline.tsx';
 import { Paste } from './paste.ts';
@@ -188,7 +188,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       CjkTyping, MarkdownHabits, LinkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
-      Maths, Equation, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
+      Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
       Changes.configure({ deletedBlock: () => t('Deleted block') }),
       PlainCopy.configure({ about: saidBeside }),
@@ -210,7 +210,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     editorProps: React.useMemo(() => ({
       // On a phone the page's own line and the browser's bars lie over what scrolls.
       ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
-      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !lang.startsWith('zh')) },
+      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !/^(?:zh|ja)/u.test(lang)) },
     }), [lang, spell, bare]),
   }, [doc]);
 

@@ -1,42 +1,181 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test, textOf } from './page.ts';
 
-// The door's water is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
-const DOOR = { timeout: 40_000 };
+// The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
+const FRONT = { timeout: 40_000 };
 
-test('somebody comes in by the door', async ({ page }) => {
+test('somebody comes in from the first page and goes on with its text', async ({ page }) => {
   await page.goto('/');
-  // One page and one press. A name can be given, and nobody has to.
-  await expect(page.getByLabel('Your name')).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Where writing\s+begins/u);
   await expect(page.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy/en');
-  await page.getByRole('button', { name: 'Try it' }).click();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
+  await page.getByRole('button', { name: 'Try it' }).first().click();
+  await expect(textOf(page)).toContainText('in the woods, a mile from any neighbor', FRONT);
+  await expect(page).toHaveURL(/\/p\/demo-lake$/u);
 });
 
-test('a finger comes in by the door at the first tap', async ({ browser, baseURL }) => {
-  // Once a field is chosen the page makes room for a keyboard, and takes that back if none comes: not under the finger.
-  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 393, height: 659 }, isMobile: true, hasTouch: true });
+test('what somebody writes over the headline is the post they go on with', async ({ page }) => {
+  await page.goto('/en');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toHaveAttribute('contenteditable', /./u);
+  // Whoever just begins to type means the headline, and Enter leads to the line under it.
+  await page.keyboard.press('S');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('Soup for a rainy day');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('First, chop the leeks.');
+  await page.locator('.hello').getByRole('button', { name: 'Write on' }).click();
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveText('Soup for a rainy day', FRONT);
+  await expect(textOf(page)).toContainText('First, chop the leeks.');
+});
+
+test('scrolling on at the end of the first page leads in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en');
+  await page.evaluate(() => scrollTo(0, 4.6 * innerHeight));
+  await expect(page.locator('.stage')).toHaveAttribute('data-step', 'last', FRONT);
+  // Nobody is taken in for having come this far.
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/en$/u);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(textOf(page)).toContainText('in the woods, a mile from any neighbor', FRONT);
+});
+
+test('the first page can be read without a script, and is as wide as a phone', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
-  await page.clock.install();
   await page.goto('/');
-  const on = page.getByRole('button', { name: 'Try it' });
-  const name = page.getByLabel('Your name');
-  await name.waitFor();
-  // The keyboard is waited for only so long. Here time stands still, however slow the machine is.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2000));
-  await name.tap();
-  await name.fill('Ada');
-  await expect(page.locator('html')).toHaveAttribute('data-keys', '');
-  const { x, y, width, height } = (await on.boundingBox())!;
-  await page.touchscreen.tap(x + width / 2, y + height / 2);
-  await page.clock.resume();
-  await expect(textOf(page)).toContainText('Something is wrong with Neil', DOOR);
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '船上有三个人']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  await expect(page.getByText('湖中焉得更有此人').first()).toBeVisible();
   await context.close();
+});
+
+test('the first page tells its story as far as somebody has scrolled, and nothing on it jumps', async ({ page }) => {
+  await page.addInitScript(() => {
+    const all = window as unknown as { moved: number };
+    all.moved = 0;
+    new PerformanceObserver((list) => { for (const entry of list.getEntries() as (PerformanceEntry & { value: number })[]) all.moved += entry.value; }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/zh');
+  const stage = page.locator('.stage');
+  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
+  for (const [screens, step] of [[0, 'hello'], [0.4, 'dive'], [1, 'write'], [1.6, 'friends'], [2.2, 'agents'], [2.8, 'publish'], [3.3, 'site'], [3.9, 'kinds'], [4.5, 'last']] as const) { await to(screens); await expect(stage).toHaveAttribute('data-step', step, FRONT); }
+  // Whoever scrolls past what an agent suggests has not said yes to it.
+  await expect(stage).toHaveAttribute('data-left', '');
+  await expect(stage.locator('.mends')).not.toHaveAttribute('data-taken', '');
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.02);
+});
+
+/** The first page while it plays, and what can be done on it. */
+async function plays(page: Page) {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en');
+  const stage = page.locator('.stage');
+  // Tried again and again, a click scrolls the page to have the button elsewhere, and here that is another scene.
+  const press = async (button: Locator) => { await expect(button).toBeVisible(FRONT); await button.click({ force: true }); };
+  return {
+    stage, press,
+    to: (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens),
+    hand: (who: string) => stage.locator(`[data-hand="${who}"]`),
+    written: (who: string) => stage.locator(`.types[data-who="${who}"] [data-there]`),
+    button: (name: string) => stage.getByRole('button', { name, exact: true }),
+  };
+}
+
+test('without a net the text on the first page goes on being written, and the other device has it once there is one again', async ({ page }) => {
+  const { stage, press, to, written, button } = await plays(page);
+  const kept = stage.locator('.types[data-who="you"] [data-kept]').last();
+  const far = stage.locator('.far [data-far] > :first-child').last();
+  const last = 'Washing and mending were done out of the house,';
+  await to(1);
+  await press(button('Offline'));
+  await expect(stage).toHaveAttribute('data-net', 'off');
+  await expect(kept).toHaveText(last, FRONT);
+  await expect(far).toBeEmpty();
+  await press(button('Online'));
+  await expect(stage).toHaveAttribute('data-net', 'on');
+  await expect(far).toHaveText(last, FRONT);
+  await expect(written('you').last()).toHaveText(last);
+  await expect(kept).toBeEmpty();
+});
+
+test('on the first page friends come to write as far as they are let, and so does whoever is asked by name', async ({ page }) => {
+  const { stage, press, to, hand, written } = await plays(page);
+  await to(1.6);
+  for (const who of ['mate', 'guest']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
+  await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
+  // Who may only read has written nothing, and the other has all the same.
+  const lent = (who: string) => stage.locator(`[data-lent="${who}"]`);
+  const lets = async (who: string, what: string) => { await press(lent(who).locator('button')); await press(stage.locator('.menu').getByRole('button', { name: what, exact: true })); };
+  await lets('mate', 'Read');
+  await expect(written('mate')).toBeEmpty(FRONT);
+  await expect(written('guest')).toHaveText('on my land.', FRONT);
+  await lets('mate', 'Edit');
+  await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
+  await stage.getByRole('textbox', { name: 'Name or email' }).fill('Melville');
+  await page.keyboard.press('Enter');
+  await expect(lent('friend-0')).toContainText('Melville');
+  await expect(hand('friend-0')).toHaveAttribute('data-seen', '', FRONT);
+});
+
+test('what the agents found on the first page is up to whoever reads it, and goes out as they left it', async ({ page }) => {
+  const { stage, press, to, hand, button } = await plays(page);
+  await to(2.2);
+  // They wait for a yes, and who it is about comes to hear it.
+  await press(button('Accept'));
+  await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '', FRONT);
+  await expect(hand('mate')).toHaveAttribute('data-seen', '', FRONT);
+  await to(2.8);
+  await press(button('Publish'));
+  await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
+  await expect(stage.locator('.post').getByText('near Mom', { exact: true })).toBeVisible();
+  await press(button('Photos'));
+  await expect(stage).toHaveAttribute('data-look', 'photos');
+});
+
+test('a line that somebody puts under the text of the first page goes out with it, and is there when they are in', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/en');
+  const stage = page.locator('.stage');
+  const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
+  await to(1.6);
+  const line = stage.getByRole('textbox', { name: 'Add a line of your own' });
+  await expect(line).toBeVisible(FRONT);
+  await line.click({ force: true });
+  await page.keyboard.type('Room for one more?');
+  await page.keyboard.press('Enter');
+  await to(3.3);
+  await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
+  await expect(stage.locator('.post')).toContainText('Room for one more?');
+  await to(3.9);
+  await expect(stage).toHaveAttribute('data-step', 'kinds', FRONT);
+  await page.locator('.top').getByRole('button').first().click({ force: true });
+  await expect(textOf(page)).toContainText('Room for one more?', FRONT);
+  await expect(page).toHaveURL(/\/p\/demo-lake$/u);
+});
+
+test('the headline has one caret, before and after somebody puts it there', async ({ page }) => {
+  await page.goto('/en');
+  const title = page.getByRole('heading', { level: 1 });
+  const printed = await title.evaluate((element) => { const { width, height } = getComputedStyle(element.querySelector('.line:last-child')!, '::after'); return [width, height].map(parseFloat); });
+  await title.click();
+  await page.keyboard.press('End');
+  const drawn = page.locator('.own-caret[data-on]');
+  await expect(drawn).toBeAttached();
+  const size = await drawn.evaluate((element) => { const { width, height } = getComputedStyle(element); return [width, height].map(parseFloat); });
+  for (const at of [0, 1]) expect(Math.abs(size[at]! - printed[at]!)).toBeLessThan(0.6);
+});
+
+test('a copy that is gone leads back to the first page', async ({ inside: page }) => {
+  await page.context().clearCookies();
+  await page.goto('/p/demo-start');
+  await expect(page.getByRole('button', { name: 'Try it' }).first()).toBeVisible(FRONT);
 });
 
 test('a post is written, kept, put out and read', async ({ inside: page }) => {
@@ -980,6 +1119,74 @@ test.describe('on a phone', () => {
   });
 });
 
+test('a formula is written in LaTeX or in Typst, and the keys lead in and out of it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const drawn = text.locator('annotation');
+  const [tex, typst] = [page.getByRole('textbox', { name: 'Formula in LaTeX' }), page.getByRole('textbox', { name: 'Formula in Typst' })];
+  await text.click();
+  // Chinese has no blank before one, and money is none.
+  await page.keyboard.type('面积是$\\pi r^2$，US$5$');
+  await expect(drawn).toHaveText(['\\pi r^2']);
+  await expect(text.locator('p').first()).toContainText('，US$5$');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('$$');
+  await page.keyboard.press('Enter');
+  await expect(tex).toBeFocused();
+  // Brackets come in twos, Tab leads out of them, and what is half written does not take the drawing away.
+  await page.keyboard.type('\\frac{a}{\\sqrt{b');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(tex).toHaveValue('\\frac{a}{\\sqrt{b}}');
+  await page.keyboard.type(' + \\foo');
+  await expect(page.getByRole('status').filter({ hasText: 'Unknown command: \\foo' })).toBeVisible();
+  await expect(text.locator('.ed-equation math')).toHaveCount(1);
+  for (let count = 0; count < 7; count += 1) await page.keyboard.press('Backspace');
+  await page.getByRole('button', { name: 'TeX' }).click();
+  await expect(typst).toHaveValue('a/sqrt(b)');
+  await expect(typst).toBeFocused();
+  await page.keyboard.type(' + x_(1$$');
+  await expect(typst).toHaveValue('a/sqrt(b) + x_(1$$)');
+  for (let count = 0; count < 2; count += 1) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('$$');
+  await expect(typst).toHaveCount(0);
+  await expect(drawn.last()).toHaveText('\\frac{a}{\\sqrt{b}} + x_1');
+  // The next one is read the way the last was written.
+  await page.keyboard.type('so $c/d$');
+  await expect(drawn.last()).toHaveText('\\frac{c}{d}');
+  // The key that deletes chooses it first, and any other keeps it.
+  await page.keyboard.press('Backspace');
+  await expect(typst).toHaveValue('c/d');
+  await page.keyboard.type('+e');
+  await page.keyboard.press('Enter');
+  await expect(drawn.last()).toHaveText('\\frac{c}{d} + e');
+  await page.keyboard.press('Backspace');
+  await expect(typst).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(drawn).toHaveCount(2);
+  // It is there again as it was written, for whoever opens the text later.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await text.locator('.ed-equation').click();
+  await expect(typst).toHaveValue('a/sqrt(b) + x_(1)');
+  // One of several lines goes there too, and a copy is what it was copied from.
+  await page.getByRole('button', { name: 'Typst', exact: true }).click();
+  await tex.fill("\\begin{aligned}\nf''(x) &= a \\\\\n &= b\n\\end{aligned}");
+  await page.getByRole('button', { name: 'TeX', exact: true }).click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(text.locator('.ed-equation')).toHaveCount(2);
+  await text.locator('.ed-equation').last().click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
+});
+
 test('a new block of code begins in the language chosen last', async ({ inside: page }) => {
   const block = textOf(page).locator('.ed-code', { hasText: 'as it is' });
   const kind = block.locator('.ed-code-kind');
@@ -1239,6 +1446,77 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
   await expect.poll(order).toEqual(before);
 });
 
+test('all spaces lie side by side, are worked in there, and are the first page for who wants that', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'All spaces' }).click();
+  await expect(page).toHaveURL(/\/spaces$/u);
+  const room = (name: string) => page.getByRole('region', { name, exact: true });
+  const titles = (name: string) => room(name).getByRole('heading', { level: 3 }).allTextContents();
+  await expect(room('Notes').getByRole('heading', { level: 3 }).first()).toBeVisible();
+  await expect(page.locator('.side')).toBeHidden();
+  // The names of the spaces are where the sidebar has them, and nothing is wider than the window.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Each has its day.
+  await expect(room('Diary').locator('.room-row time')).toHaveCount(await room('Diary').getByRole('listitem').count());
+  // The cover of a post is there for the pointer, and in nobody's way.
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await room('Posts').locator('[data-cover]').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toBeVisible();
+  // A note goes into another space by hand, and it is shown where it will lie.
+  const [moved] = await titles('Notes');
+  await room('Notes').getByRole('listitem').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await page.mouse.down();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await expect(room('Diary').locator('.room-row[data-drop]')).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(() => titles('Diary')).toContain(moved!);
+  expect(await titles('Notes')).not.toContain(moved!);
+  // Whether it is said how they begin is up to each space.
+  const says = (name: string) => room(name).locator('.room-text p:not([data-unread])');
+  const say = async (name: string, what = 'Show excerpts') => {
+    await room(name).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitemcheckbox', { name: what }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
+  await expect(says('Posts')).toHaveCount(0);
+  await say('Posts');
+  await expect(says('Posts').first()).toBeVisible();
+  await expect(says('Notes').first()).toBeVisible();
+  await say('Notes');
+  await expect(says('Notes')).toHaveCount(0);
+  await say('Notes', 'Show dates');
+  await expect(room('Notes').locator('time')).toHaveCount(0);
+  await expect(room('Posts').locator('time').first()).toBeVisible();
+  // Escape folds it up, and the keys unfold it again.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.side')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/spaces$/u);
+  await page.keyboard.press('g');
+  await page.keyboard.press('h');
+  await expect(page).toHaveURL(/\/spaces$/u);
+  // A new one is named where it lies.
+  await page.getByRole('main').getByRole('button', { name: 'New space' }).click();
+  await page.getByRole('menuitem', { name: 'Notes' }).click();
+  await page.keyboard.type('Recipes');
+  await page.keyboard.press('Enter');
+  await expect(room('Recipes')).toBeVisible();
+  // A day is written as whoever is here likes it.
+  await page.goto('/settings/look');
+  await page.locator('[data-name="Date format"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: /^\d{4}-\d\d-\d\d$/u }).click();
+  await page.goto('/spaces');
+  await expect(room('Posts').locator('time').first()).toHaveText(/^\d{4}-\d\d-\d\d$/u);
+  // From now on it is what Inkstone opens with.
+  await page.locator('.head').getByRole('button', { name: 'Ada' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Use as home' }).click();
+  await page.goto('about:blank');
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/spaces$/u);
+  await expect(room('Recipes')).toBeVisible();
+});
+
 test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
   const side = page.locator('.side');
   const drafts = side.getByRole('link', { name: 'Drafts' });
@@ -1471,11 +1749,11 @@ test('over a text there is a way back, and under its title only who and how far'
   await expect(page.locator('.meta > *')).toHaveText(['Ada', 'Revising']);
   // Several can have written it: the menu waits for the next one.
   await page.locator('.meta').getByRole('button', { name: 'Author: Ada' }).click();
-  for (const name of ['Wren', 'Bea']) await page.getByRole('menuitemcheckbox', { name }).click();
+  for (const name of ['Wren', 'Emma']) await page.getByRole('menuitemcheckbox', { name }).click();
   await expect(page.getByRole('menuitemcheckbox', { checked: true })).toHaveCount(3);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Bea');
+  await expect(page.locator('.meta > *').first()).toHaveText('Ada, Wren, and Emma');
   const add = page.getByRole('button', { name: 'Add cover' });
   await page.mouse.move(5, 5);
   await expect(add).toHaveCSS('opacity', '0');
@@ -1656,16 +1934,57 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   await expect(page.getByRole('menu')).toHaveCount(0);
 });
 
-test('the count of the words lies over neither the text nor what is said about it', async ({ inside: page }) => {
+test('the count of the words is one line in its corner, over neither the text nor what is said about it', async ({ inside: page }) => {
   await page.goto('/p/demo-case');
   const count = page.locator('.length');
   await expect(page.locator('.desk')).toHaveAttribute('data-notes', 'beside');
-  for (const width of [1470, 1700, 2200]) {
+  for (const width of [1280, 1470, 1700, 2200]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => {
-      const [at, text, notes] = [(await count.boundingBox())!, (await textOf(page).boundingBox())!, (await page.locator('.margin-in > .remark').first().boundingBox())!];
-      const right = at.x + at.width;
-      return at.x >= text.x + text.width - 1 && (right <= notes.x + 1 || at.x >= notes.x + notes.width);
+      const [at, text, notes, desk] = [(await count.boundingBox())!, (await textOf(page).boundingBox())!, (await page.locator('.margin-in > .remark').first().boundingBox())!, (await page.locator('.desk').boundingBox())!];
+      // What is said is out of sight by there, or stands to the left of it.
+      const fades = await page.locator('.desk').evaluate((element) => parseFloat(getComputedStyle(element, '::after').width));
+      const covered = fades === 0 ? at.x >= notes.x + notes.width : desk.x + desk.width - 16 - fades <= notes.x && fades >= notes.width;
+      return at.height < 30 && at.x >= text.x + text.width && covered;
     }, `at ${width}`).toBe(true);
   }
+});
+
+test.describe('in Japanese', () => {
+  test.use({ locale: 'ja-JP' });
+
+  test('the first page is in it, and so is the text that somebody goes on with', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/思うまま書く\s+そのまま届く/u);
+    for (const [name, to] of [['English', '/en'], ['中文', '/zh']]) await expect(page.locator('.top').getByRole('link', { name, exact: true })).toHaveAttribute('href', to!);
+    await page.getByRole('button', { name: '試してみる' }).first().click();
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('日野山の奥に庵をむすぶ', FRONT);
+    await expect(page).toHaveURL(/\/p\/demo-lake$/u);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+  });
+
+  test('the app speaks it from the door on, and the manual stays in English', async ({ page, baseURL }) => {
+    const { origin } = new URL(baseURL!);
+    const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': `test-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: '葵', avatar: '', lang: 'ja' } });
+    expect(made.status(), await made.text()).toBe(200);
+    await page.goto('/settings/look');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
+    await expect(page.getByRole('heading', { name: '外観' })).toBeVisible();
+    // All but the first of the posts are the English ones.
+    await page.goto('/p/demo-start');
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is a writing app');
+    await page.goto('/settings/keys');
+    await page.getByRole('button', { name: 'ヘルプ' }).first().click();
+    const manual = page.locator('.doc-beside article');
+    await expect(manual).toHaveAttribute('lang', 'en');
+    // At the heading that is asked about, and not at the top.
+    await expect(manual.getByRole('heading', { name: 'Shortcuts', exact: true })).toBeInViewport();
+  });
+
+  test('the privacy policy is there in it', async ({ page }) => {
+    await page.goto('/privacy');
+    await expect(page).toHaveTitle('プライバシーポリシー - Inkstone');
+    await expect(page.getByRole('link', { name: '日本語' })).toHaveAttribute('aria-current', 'page');
+  });
 });

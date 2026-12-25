@@ -1,6 +1,6 @@
 {
   "name": "inkstone",
-  "version": "1.0.0-beta.3",
+  "version": "1.0.0-beta.4",
   "private": true,
   "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
@@ -25,7 +25,7 @@
     "dev:server": "bun --watch src/server/main.ts",
     "demo": "bun demo/run.ts",
     "gallery": "vite packages/ui/gallery",
-    "build:demo": "bun build demo/serve.ts --target=bun --outdir=demo",
+    "build:demo": "bun build demo/landing/client.ts --target=browser --minify --outdir=demo/landing && bun build demo/serve.ts --target=bun --outdir=demo",
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/licences.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
     "deploy": "vite build && bun run parts && bunx wrangler deploy",
@@ -39,7 +39,7 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
-    "@bunizao/blocks": "0.3.0",
+    "@bunizao/blocks": "0.4.0",
     "@floating-ui/dom": "1.8.1",
     "@fontsource-variable/geist-mono": "5.3.1",
     "@fontsource-variable/inter": "5.3.2",

@@ -123,6 +123,7 @@ export interface Space {
   hook?: string | null;
   key?: boolean;
   repository?: { place: string; front: string; generator: string; address: string; branch: string } | null;
+  ghost?: string | null;
   notifies?: { id: string; name: string; address: string; trouble?: string }[];
   holds: number;
   template: string;
@@ -234,9 +235,9 @@ export interface Operations {
     site?: string;
     /** A deploy hook or any address that takes a POST. Empty for none. */
     hook?: string;
-    /** Address of the site's repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog. Empty to stop writing there; the pages stay. */
+    /** Address of the site's repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog, or of its Ghost. Empty to stop writing there; what is there stays. */
     repository?: string;
-    /** An access token that may write there. Can be left out to change something else about the same repository. */
+    /** An access token that may write there, or an Admin API key of Ghost. Can be left out to change something else about the same one. */
     repository_key?: string;
     /** The usual one of the repository when left out. */
     branch?: string;
@@ -246,7 +247,7 @@ export interface Operations {
     place?: string;
     /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
     front?: string;
-    /** Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written. */
+    /** Writes every published post there. For after connecting it or changing how pages are written. */
     send_all?: boolean;
     /** An address that is told when a post is out, and unlike the hook only once readers have it: a Slack, Discord, Feishu or Lark webhook gets a line for each new post, any other a signed event for each new, changed or unpublished one. Its secret is given this once. Those there stay. */
     notify?: string;
@@ -963,7 +964,9 @@ export interface Operations {
     /** #rrggbb, empty for plain ink, or null for the one of the library. */
     accent?: string | null;
     /** What is there when Inkstone is opened. */
-    opens?: 'last' | 'all' | 'waiting' | 'new';
+    opens?: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
+    /** How the app writes days: Dec 24, 12/24 or 2026-12-24. */
+    dates?: 'words' | 'figures' | 'iso';
     /** The question marks that open the manual. */
     help_buttons?: boolean;
     /** What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space. */
@@ -998,13 +1001,14 @@ export interface Operations {
     floating_tools?: boolean;
     /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
     reminders?: ('due' | 'comments' | 'agents')[];
-    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
   }, how?: How): Promise<{
     accent: string | null;
-    opens: 'all' | 'last' | 'new' | 'waiting';
+    opens: 'all' | 'last' | 'new' | 'spaces' | 'waiting';
+    dates: 'figures' | 'iso' | 'words';
     help_buttons: boolean;
     sidebar_hides: string[];
     insert_menu_hides: string[];
@@ -1062,6 +1066,7 @@ export interface Operations {
       search?: string | null;
       settings?: string | null;
       side?: string | null;
+      spaces?: string | null;
       status?: string | null;
       strike?: string | null;
       tags?: string | null;

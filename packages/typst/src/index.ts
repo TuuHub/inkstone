@@ -2,6 +2,7 @@
 // and how the pages are set up. Making a PDF of it is in `@tuuhub/inkstone/typst/browser`.
 
 export { texOf } from './read-maths.ts';
+export { typstOf } from './say-maths.ts';
 export { fromTypst, type Read } from './read.ts';
 export {
   BLANKS, FONTS, isSetup, LOOKS, MARGINS, PAPERS, setUp, settled, SIZES, SPACINGS, usualIn,

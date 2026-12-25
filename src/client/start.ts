@@ -56,6 +56,7 @@ export async function openFirst(world: World, entered: boolean): Promise<void> {
   if (!anew) return;
   anew = false;
   switch (prefs().opens) {
+    case 'spaces': return go(to.spaces(), 'replace');
     case 'waiting': return go(to.shelf('waiting'), 'replace');
     case 'new': {
       if (!allows(world, 'write', MAIN)) return;

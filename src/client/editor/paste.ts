@@ -15,9 +15,11 @@ import { closeGaps } from '#import/settle.ts';
 import { kindOf, runs } from '#widgets/code.ts';
 import { plainAs } from '../outside/plain.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
+import { prefs } from '../prefs.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
 import { putLink, type Target } from './posts.ts';
+import { typstHere } from './typst.ts';
 
 const MARKDOWN_SIGNS = [
   /^#{1,6}\s\S/mu,
@@ -38,8 +40,8 @@ const MARKDOWN_SIGNS = [
 ];
 export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) => sign.test(text));
 
-/** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. */
-const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b/iu.test(html);
+/** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. The words beside it do not say what is in Typst. */
+const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b|\bdata-typst=/iu.test(html);
 
 /** Ends a step in the history here, so that one undo gives back what came before. */
 export const endStep = (view: EditorView) =>
@@ -100,10 +102,13 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
       }),
       // `$…$` at its second sign.
       new InputRule({
-        find: /(?<![\\$\p{L}\p{N}])\$([^\s$](?:[^$]*[^\s$\\])?)\$$/u,
+        // `US$` is money. Chinese and Japanese have no blank before a formula.
+        find: /(?<![\\$\p{N}]|(?=[^\u2E80-\u9FFF\uF900-\uFAFF])\p{L})\$([^\s$](?:[^$]*[^\s$\\])?)\$$/u,
         handler: ({ state, range, match }) => {
-          if (!isTex(match[1]!, true)) return null;
-          state.tr.replaceWith(range.from, range.to, state.schema.nodes.math!.create({ tex: match[1] }));
+          const said = match[1]!;
+          if (!isTex(said, true)) return null;
+          const typst = prefs().maths === 'typst' && !/\\[a-z]/iu.test(said) ? typstHere() : null;
+          state.tr.replaceWith(range.from, range.to, state.schema.nodes.math!.create(typst ? { tex: typst.texOf(said), typst: said } : { tex: said }));
         },
       }),
       // `$$` alone on its line.

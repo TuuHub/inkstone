@@ -43,7 +43,7 @@ function hugoMarkdown(markdown: string): string | null {
  * Styles as a link that brings its own sheet: a site that strips tags to count
  * words, to search or to make a summary would keep the text of a `<style>`.
  */
-const linked = (styles: Record<string, string>): string => {
+export const linked = (styles: Record<string, string>): string => {
   const css = Object.values(styles).join('');
   return css && `<link rel="stylesheet" href="data:text/css,${encodeURIComponent(css).replace(/'/gu, '%27')}">`;
 };

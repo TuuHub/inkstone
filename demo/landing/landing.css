@@ -1,0 +1,587 @@
+/* The first page. Its colours are the app's own (tokens.css, before this), by day
+   and by night: paper and ink. All others belong to somebody, and say whose hand it was. */
+:root { --sans: 'plain latin', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+:root:lang(ja) { --sans: 'plain latin', 'Japanese Gothic', -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif; }
+*, ::before, ::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--page); }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-autospace: normal; text-spacing-trim: trim-start; }
+h1, h2, h3, p, figure { margin: 0; font-weight: inherit; }
+a { color: inherit; text-decoration: none; }
+img, canvas, svg { display: block; }
+button { font: inherit; }
+.icon { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+:is(a, button):focus-visible { outline: 1.5px solid var(--ink); outline-offset: 4px; border-radius: var(--radius-xs); }
+button:focus-visible { border-radius: var(--radius-full); }
+
+.landing {
+  --large: 'large latin', 'large han', 'Songti SC', 'Noto Serif CJK SC', serif;
+  --written: 'text latin', 'text han', 'Songti SC', 'Noto Serif CJK SC', serif;
+  --mate: light-dark(#47735c, #8cbfa3);
+  --guest: light-dark(#75587f, #bd9dcb);
+  --claude: light-dark(#c15f3c, #df8059);
+  --chatgpt: light-dark(#1d1d1c, #e8e6e2);
+  /* A thin line around something, what lies under what is chosen, and the shade of what floats. */
+  --edge-line: color-mix(in srgb, var(--ink) 16%, transparent);
+  --under: color-mix(in srgb, var(--ink) 7%, transparent);
+  --falls: light-dark(rgb(38 37 35 / 0.24), rgb(0 0 0 / 0.6));
+  /* One size for all that is large, one line down the left, and one height that every screen begins at. */
+  --size: clamp(56px, min(6.25vw, 11.2vh), 124px);
+  --left: max(40px, 8.333vw);
+  --right: max(40px, 8.333vw);
+  --from: 27vh;
+  --edge: 36px;
+  /* The one at the end, and what stands in it. */
+  --last: min(35vh, 34vw);
+  --last-y: 49vh;
+  /* The stone: how far it reaches, and where its middle is. */
+  --reach: min(83vh, 52vw);
+  --mid-x: 90.5vw;
+  --mid-y: 107vh;
+  /* How wide the headline may get before it would run into the stone. */
+  --most: 35vw;
+  /* Where what is written begins, and the paper under it. */
+  --second: calc(100vw - var(--right) - 40vw);
+}
+.landing:lang(ja) { --large: 'large latin', 'large han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; --written: 'text latin', 'text han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; }
+@supports (height: 1svh) { .landing { --from: 27svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
+
+/* --- What is large --- */
+.say { position: relative; padding: 0 var(--right) 0 var(--left); }
+.say :is(h1, h2, strong) { display: block; font: 400 calc(var(--size) * var(--fit, 1))/1.22 var(--large); letter-spacing: 0.01em; margin-left: -0.03em; white-space: nowrap; }
+:lang(en) .say :is(h1, h2, strong) { line-height: 1.02; letter-spacing: -0.022em; word-spacing: 0.05em; margin-left: -0.03em; }
+.line { display: block; }
+.say p { margin-top: calc(var(--size) * 0.3); color: var(--ink-2); font-size: clamp(16px, 1.3vw, 21px); }
+
+/* A line of Japanese ends where a phrase does, and not in the middle of a word. The large kana are cut as wide as they are drawn: letters.py. */
+:lang(ja) :is(.say p, .sheet > p, .piece :is(h3, p, q), .post :is(strong, p)):not([data-free], .yours) { word-break: auto-phrase; hanging-punctuation: allow-end; }
+:lang(ja) :is(.say :is(h1, h2, strong), .post strong) { letter-spacing: 0; }
+/* Both can be written over: the caret says so before anybody has tried. */
+[data-writes] { width: fit-content; min-width: 2em; max-width: var(--most); outline: none; cursor: text; caret-color: var(--ink); }
+h1[data-writes] { min-height: 1.02em; }
+.hello > p { max-width: max(var(--most), 24em); text-wrap: balance; }
+[data-writes][data-free] { white-space: pre-wrap; overflow-wrap: anywhere; }
+h1[data-free] { width: var(--most); text-wrap: balance; }
+[data-writes]:empty::before { content: attr(data-empty); opacity: 0.28; }
+h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { content: ''; display: inline-block; width: max(2px, 0.032em); height: 0.96em; margin: 0 -0.2em 0 0.09em; background: currentColor; vertical-align: -0.12em; animation: blinks 1.15s steps(1) infinite; }
+:lang(en) h1:not([data-free]) .line:last-child::after, :lang(en) h1[data-free]:not(:focus)::after { height: 0.92em; vertical-align: -0.15em; }
+:has([data-writes='about']:focus) h1::after { display: none !important; }
+/* The page draws it itself, so that it is the same once somebody writes: see caret.ts. */
+[data-drawn] { caret-color: transparent; }
+[data-writes] ::selection, [data-writes]::selection { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.own-caret { position: absolute; left: 0; top: 0; background: var(--ink); opacity: 0; pointer-events: none; transition: translate 90ms ease-out; }
+.own-caret[data-on] { opacity: 1; animation: blinks 1.15s steps(1) infinite; }
+@keyframes blinks { 50% { opacity: 0; } }
+
+.ways { position: relative; display: flex; align-items: center; gap: 12px; margin-top: calc(var(--size) * 0.5); }
+@media (hover: hover) { .landing nav a:hover { color: var(--ink); } .maker a:hover { text-decoration-color: currentColor; } }
+/* A button says how high it is, and all else follows (packages/ui): a quarter of that and 6 for its letters, half of it at its sides. */
+.go, .press, .chip, .one-of button { --h: 40px; display: flex; align-items: center; justify-content: center; width: fit-content; height: var(--h); padding: 0 calc(var(--h) / 2); border: 0; border-radius: calc(var(--h) / 2); font: 510 calc(var(--h) / 4 + 6px)/calc(var(--h) / 2) var(--sans); white-space: nowrap; cursor: pointer; }
+.go, .press { background: var(--ink); color: var(--page); box-shadow: 0 1px 2px var(--falls), inset 0 1px light-dark(rgb(255 255 255 / 0.14), #fff); }
+.go { --h: 44px; transition: background-color var(--base), scale 200ms var(--ease); }
+.go-small { --h: 36px; }
+/* It is as wide as what it says now, and not as the longest that it ever says. */
+.go span, .press span { display: flex; align-items: center; max-width: 8em; overflow: hidden; transition: max-width 360ms var(--ease), opacity 220ms, visibility 220ms; }
+@media (hover: hover) { .go:hover { background: light-dark(#000, #fff); } }
+.go:active { scale: 0.97; }
+[data-says='going'], [data-going] [data-says='ready'] { opacity: 0; visibility: hidden; }
+.go [data-says='going'], [data-going] .go [data-says='ready'] { max-width: 0; }
+[data-going] .go [data-says='going'] { max-width: 8em; }
+[data-going] [data-says='going'] { opacity: 1; visibility: visible; }
+[data-going] [data-go] { cursor: progress; }
+.trouble { position: absolute; top: 100%; left: 0; margin: 10px 0 0 !important; color: var(--danger) !important; font-size: 14px !important; line-height: 20px; white-space: nowrap; }
+
+/* --- The bar --- */
+.top { position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--edge) 0; font-size: 15px; }
+.brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -0.006em; }
+.landing nav { display: flex; gap: 32px; }
+.landing nav a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); transition: color var(--base); }
+
+/* --- One screen: the stone, the paper, and what is written on it --- */
+.stage { position: relative; min-height: 100vh; background: var(--ground); overflow: clip; }
+.stone img { width: 100%; height: 100%; }
+/* A picture of the stone has room around it for its shadow: it fills 0.84 of it. */
+.stone { position: absolute; left: var(--mid-x); top: var(--mid-y); width: calc(var(--reach) * 2 / 0.84); aspect-ratio: 1; translate: -50% -50%; }
+.stone[data-stone='last'] { --reach: var(--last); left: 50%; top: var(--last-y); }
+.water { display: none; }
+.hello { padding-top: var(--from); min-height: 100vh; min-height: 100svh; }
+
+/* As wide as the longest of its clauses that belong together. */
+.sheet { --wide: 19.7em; font: 500 clamp(17px, min(1.6vw, 2.7vh), 29px)/2.1 var(--written); }
+:lang(en) .sheet { --wide: 25em; font-size: clamp(17px, min(1.46vw, 2.4vh), 27px); font-weight: 400; line-height: 1.72; }
+:lang(ja) .sheet { --wide: 21.2em; }
+.sheet strong { display: block; margin-bottom: 0.55em; font: 400 1.7em/1.4 var(--large); }
+:lang(en) .sheet strong { letter-spacing: -0.005em; word-spacing: 0.04em; font-size: 1.75em; line-height: 1.3; }
+.sheet > p + p, .correction + p { margin-top: 0.75em; }
+.sheet > p { transition: color 600ms, opacity 500ms; }
+:lang(en) .sheet > p { text-wrap: pretty; }
+.types { transition: color 600ms; }
+.caret { position: relative; display: none; font-style: normal; }
+.caret::before { content: ''; position: absolute; bottom: -0.1em; left: 0; width: 2px; height: 1.36em; background: currentColor; }
+[data-who='mate'] { --whose: var(--mate); }
+[data-who='guest'] { --whose: var(--guest); }
+/* A mistake is struck out and put right above it, as a teacher does. */
+.mends { position: relative; display: inline-grid; line-height: 1; }
+.mends > * { grid-area: 1 / 1; text-decoration: none; }
+.mends del { position: relative; display: none; }
+.mends svg { position: absolute; left: 50%; top: 50%; width: 1.5em; height: 1.5em; margin: -0.72em 0 0 -0.75em; overflow: visible; fill: var(--claude); clip-path: inset(-20% calc(110% - 130% * var(--struck, 0)) -20% -20%); }
+:lang(en) .mends svg { width: 2.5em; margin-left: -1.25em; }
+:lang(ja) .mends svg { width: 3.4em; margin-left: -1.7em; }
+.correction, .press, .hands, .by-hand { display: none; }
+.with { display: flex; align-items: center; gap: 8px; color: var(--ink) !important; font-weight: 500; }
+.with svg { width: 22px; fill: currentColor; }
+.with svg:first-child { fill: #d97757; }
+.with svg + svg, .with svg:not(:first-child) { margin-left: 16px; }
+
+/* A post. Each thing in it is there twice: as it was noted, and as it is set. */
+.piece { font: 500 clamp(15px, min(1.16vw, 1.95vh), 19px)/1.85 var(--written); }
+:lang(en) .piece { font-size: clamp(15px, min(1.22vw, 2vh), 20px); font-weight: 400; line-height: 1.6; }
+.set { display: grid; }
+.set > * { grid-area: 1 / 1; min-width: 0; }
+.set + .set { margin-top: 1.1em; }
+.piece h3 { font: 400 2.1em/1.35 var(--large); }
+:lang(en) .piece h3 { letter-spacing: -0.006em; }
+.piece h3 + .by { margin-top: 0.4em; margin-bottom: 1.7em; color: var(--ink-2); font: 400 15px/20px var(--sans); }
+.facts table { width: 100%; border-collapse: collapse; }
+.facts :is(th, td) { padding: 0.46em 0; border-block: 0.75px solid var(--edge-line); font-weight: inherit; text-align: left; }
+.facts th { width: 34%; }
+.facts td { color: var(--ink-2); }
+.quote q { display: block; padding-left: 1.1em; border-left: 2px solid var(--ink); font-size: 1.12em; quotes: none; }
+.raw { display: none; }
+
+.last { position: relative; }
+.fill { display: grid; place-items: center; place-content: center; border: 0; padding: 0; background: none; cursor: pointer; }
+.fill span { grid-area: 1 / 1; font: 400 26px/1.2 var(--large); }
+.fill small { grid-row: 2; }
+
+.foot { display: flex; align-items: center; justify-content: space-between; margin: 0 var(--edge); padding: 24px 0 calc(20px + env(safe-area-inset-bottom)); font-size: 13px; }
+.maker { display: flex; align-items: center; gap: 12px; min-height: 44px; color: var(--ink-2); }
+.maker svg { width: 30px; height: 30px; }
+.maker a { color: var(--ink); font-weight: 550; text-decoration: underline color-mix(in srgb, currentColor 28%, transparent); text-underline-offset: 0.28em; transition: text-decoration-color var(--base); }
+.maker-dots { stroke-width: 0.5; stroke-linecap: round; opacity: 0; }
+.maker-frame { opacity: 0.5; }
+.maker-wave { stroke-width: 1.4; }
+
+/* Without a script, and for whoever wants nothing to move: one below the other. */
+html:not(.pinned) :is(.site, .tries, .yours, .top-go, .say[data-act='write'], .fill small, .stone[data-stone='last']) { display: none; }
+html:not(.pinned) .paper { position: absolute; inset: 100vh 0 0; background: var(--page); }
+html:not(.pinned) :is(.say[data-act], .sheet, .piece, .last) { position: relative; padding-top: clamp(96px, 16vh, 200px); }
+html:not(.pinned) :is(.sheet, .piece) { max-width: 760px; padding-inline: var(--left) var(--right); box-sizing: content-box; }
+html:not(.pinned) .hill { position: relative; padding-top: clamp(96px, 16vh, 200px); }
+html:not(.pinned) .hill img { width: 100%; height: auto; }
+html:not(.pinned) .fill { margin-left: var(--left); height: 64px; padding: 0 34px; border-radius: 32px; background: var(--ink); color: var(--page); }
+html:not(.pinned) .last .trouble { left: var(--left); }
+html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
+
+/* As high as all the scenes are, in client.ts, and the screen itself. */
+.pinned .story { height: 647vh; height: 647lvh; }
+.pinned .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; min-height: 0; }
+.pinned .stage > * { position: absolute; }
+.pinned .with { display: none; }
+.pinned .water { display: block; inset: 0; width: 100%; height: 100%; opacity: 0; color: var(--ink); }
+.pinned .stage[data-pours] .water { opacity: 1; }
+.pinned .stage[data-pours] .stone { visibility: hidden; transition: visibility 0s 400ms; }
+.pinned .stage:is([data-step='hello'], [data-step='dive']) .stone[data-stone='last'], .pinned .stage[data-step='last'] .stone[data-stone='hello'] { visibility: hidden; transition: none; }
+.pinned .paper { inset: 0; opacity: 0; background: var(--page); pointer-events: none; }
+.pool { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 200ms; }
+[data-pools] .pool { opacity: 1; }
+[hidden] { display: none !important; }
+.pinned .say, .pinned .stage > .sheet { top: var(--from); padding-top: 0; min-height: 0; pointer-events: none; }
+.pinned .say[data-act='write'] h2 { display: block; }
+.pinned .say > *, .pinned .hello .line { transition: opacity 500ms, translate 700ms var(--ease); }
+.pinned .stage[data-step='hello'] .hello > *, .pinned .say :is(a, button) { pointer-events: auto; }
+
+/* What is said now, each in the place of the one before. */
+.pinned .stage .say[data-act] > *, .pinned .stage:not([data-step='hello']) .hello > *, .pinned .stage:not([data-step='hello']) .hello .line:not([data-stays]) { opacity: 0; translate: 0 14px; }
+.pinned .stage:not([data-step='hello']) .hello > *, .pinned .stage:not([data-step='hello']) .hello .line:not([data-stays]) { translate: 0 -14px; }
+.pinned .stage[data-step='dive'] .hello h1 { opacity: 1; translate: none; }
+.pinned .stage:not([data-step='hello']) .hello .ways, .pinned .stage:not([data-step='hello']) h1::after, .pinned .stage:not([data-step='hello']) h1 .line::after { visibility: hidden; transition: opacity 500ms, translate 700ms var(--ease), visibility 0s 500ms; }
+.pinned .stage[data-step='write'] .say[data-act='write'] > *,
+.pinned .stage[data-step='friends'] .say[data-act='friends'] > *,
+.pinned .stage[data-step='agents'] .say[data-act='agents'] > *,
+.pinned .stage[data-step='publish'] .say[data-act='publish'] > *,
+.pinned .stage[data-step='kinds'] .say[data-act='kinds'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
+.pinned .stage .say p { transition-delay: 60ms; }
+/* The first words stay where they are: one goes and the other comes at once. What somebody wrote there goes as all the others do. */
+.pinned .stage:not([data-theirs]) .hello h1, .pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: none !important; transition: none !important; }
+/* While the rim of the stone goes by under them, they are light on dark. By night they are that anyway. */
+@media not (prefers-color-scheme: dark) {
+  .pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
+  .pinned .stage[data-step='dive'] .hello h1 { color: #d3d2d0; }
+}
+
+/* The bar: ways out at first and at last, the way in between. */
+.pinned .top-go { display: block; position: absolute; right: 0; }
+.pinned .top :is(.brand, nav, .top-go) { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='kinds']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
+/* Its title stands on the line that the large words stand on. */
+.pinned .stage > .sheet { left: var(--second); width: min(40vw, var(--wide)); margin-top: calc(var(--size) * 0.99 - 1.7em); opacity: 0; transition: opacity 600ms, translate 900ms var(--ease); }
+:lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 0.8 - 1.68em); }
+.pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish']) > .sheet { opacity: 1; }
+.pinned [data-to-come] { opacity: 0; }
+.pinned .types[data-now] .caret { display: inline; }
+/* What a friend writes is theirs to see: in their colour, and marked as with a wide pen. */
+.pinned .types[data-who]:not([data-who='you']) .caret { color: var(--whose); }
+.pinned .types:not([data-who='you']) [data-there] { padding-block: 0.16em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 600ms, color 600ms; }
+.pinned .stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 15%, transparent); color: var(--whose); }
+.pinned .types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
+/* Only what it is about now is black. */
+.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: color-mix(in srgb, var(--ink) 42%, transparent); }
+.pinned .mends { transition: color 600ms; }
+.pinned .mends:not([data-written]) { opacity: 0; }
+.pinned .mends del { display: block; transition: opacity 350ms; }
+.pinned .mends ins { position: absolute; left: 50%; bottom: 0; white-space: nowrap; color: var(--claude); opacity: 0; transform: translateX(-50%); translate: 0 -1.16em; transition: opacity 400ms, translate 600ms var(--ease), color 500ms 300ms; }
+.pinned .mends[data-found] ins { opacity: 1; }
+.pinned .mends[data-taken] del { position: absolute; opacity: 0; }
+.pinned .mends[data-taken] ins { position: static; color: inherit; transform: none; translate: none; }
+
+/* What comes after makes room for the red pen. */
+.pinned .stage[data-step='agents'] .correction ~ p { opacity: 0; }
+.pinned .correction { position: absolute; display: flex; flex-wrap: wrap; align-items: center; margin-top: 1.5em; opacity: 0; transition: opacity 400ms; }
+.pinned .stage[data-step='agents'] .correction { opacity: 1; transition: opacity 0s; }
+.sum { height: 3.3em; overflow: visible; fill: var(--claude); }
+.sum [data-by='chatgpt'] { fill: var(--chatgpt); }
+.sum mask path { stroke-width: 13; }
+.press { transition: opacity 400ms, translate 600ms var(--ease), scale 160ms var(--ease), background-color 300ms, color 300ms, box-shadow 300ms; }
+.press svg { flex: none; width: 1.05em; height: 1.05em; margin-right: 0.4em; stroke-width: 1.7; }
+.press span + span, .press[data-done] span { max-width: 0; opacity: 0; visibility: hidden; }
+.press[data-done] span + span { max-width: 8em; opacity: 1; visibility: inherit; }
+@media (hover: hover) { .press:not([data-done]):hover { background: light-dark(#000, #fff); } }
+.press:active { scale: 0.95; }
+.pinned .press { display: flex; }
+.pinned .press { visibility: hidden; pointer-events: none; }
+.choice { display: flex; align-items: center; gap: 12px; margin-top: 1.9em; opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity 400ms, translate 600ms var(--ease), visibility 0s 400ms; }
+.stage[data-step='agents'][data-asks] .choice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
+.answer { position: relative; }
+.stage[data-step='agents'][data-asks] .choice button { visibility: visible !important; pointer-events: auto !important; }
+.stage[data-left] .correction { opacity: 0 !important; transition: opacity 500ms !important; }
+.stage[data-left] .mends :is(ins, svg) { opacity: 0 !important; transition: opacity 300ms !important; }
+.sum { flex-basis: 100%; max-width: calc(3.3em * 316 / 72); }
+.stage[data-step='publish'] .publish { visibility: visible !important; opacity: 1; translate: none; }
+.stage[data-step='publish'] .publish { pointer-events: auto !important; }
+.press[data-done] { background: var(--under); color: var(--ink); box-shadow: none; }
+.tries:has(.publish) { margin-top: 28px; }
+
+.pinned .hill { inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms; }
+.pinned .hill img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 42%; transform-origin: 62% 46%; scale: 1.06; transition: scale 1600ms var(--ease); }
+.pinned .stage[data-step='site'] .hill { opacity: 1; }
+/* By night the moon is behind it. */
+@media (prefers-color-scheme: dark) {
+  .hill { isolation: isolate; background: radial-gradient(72vw 96vh at 74% 60%, #66686b, #545658 12%, #414244 27%, #303031 45%, #242423 64%, #1c1c1b 82%, transparent) var(--page); }
+  .hill img { mix-blend-mode: multiply; }
+}
+/* It lies at the bottom of the water, and the water shows it: pool.ts. */
+.pinned .stage[data-pools]:not([data-coarse]) .hill { opacity: 0; }
+.pinned .stage[data-pools]:not([data-coarse]) .hill img { scale: none; }
+.pinned .stage[data-step='site'] .hill img { scale: 1; }
+
+/* What can be tried: a light one beside the dark ones that go on. */
+.tries { display: flex; align-items: center; gap: 14px; height: 40px; margin-top: 24px; font-size: 15px; white-space: nowrap; }
+.chip { background: color-mix(in srgb, var(--raise) 80%, transparent); box-shadow: inset 0 0 0 1px var(--edge-line); color: var(--ink); transition: background-color var(--base), box-shadow var(--base), scale 160ms var(--ease); }
+.chip span { display: flex; align-items: center; gap: 0.5em; }
+.chip:has(svg) { padding-left: calc(var(--h) * 0.42); }
+.chip svg { width: 1.15em; height: 1.15em; }
+.ways .chip { --h: 44px; }
+.ways .chip svg { width: 20px; height: 20px; fill: currentColor; }
+.address svg { width: 1.05em; height: 1.05em; }
+.chip:active { scale: 0.96; }
+@media (hover: hover) { .chip:hover, .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } }
+.state { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.one-of { display: flex; padding: 3px; border-radius: 20px; background: var(--under); }
+.one-of button { --h: 34px; gap: 0.45em; font-size: 15px; background: none; color: var(--ink-2); transition: background-color var(--base), color var(--base); }
+.one-of svg { width: 1.1em; height: 1.1em; margin-left: -0.15em; }
+.one-of [aria-pressed='true'] { background: light-dark(#fff, #3a3937); color: var(--ink); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); }
+.pinned .stage .say:is([data-act='write'], [data-act='friends']) button { pointer-events: none; }
+.pinned .stage[data-step='write'] .say[data-act='write'] button, .pinned .stage[data-step='friends'] .say[data-act='friends'] button { pointer-events: auto; }
+.pinned .stage:not([data-step='write']) [data-act='write'] :is(.tries, .far), .pinned .stage:not([data-step='friends']) [data-act='friends'] .tries, .pinned .stage:not([data-step='publish']) [data-act='publish'] .tries { visibility: hidden; transition: opacity 300ms, translate 500ms var(--ease), visibility 0s 300ms; }
+
+/* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
+[data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
+[data-kept], .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
+[data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
+[data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+.far { display: flex; justify-content: space-between; gap: 20px; width: min(100%, 30vw); margin-top: clamp(26px, 5.4vh, 56px); }
+.far > * { margin: 0 !important; }
+.say .far-name { flex: none; padding-top: calc(var(--phone, 224px) * 0.06); color: var(--ink); font: 510 15px/22px var(--sans); }
+.far-name b { font-weight: inherit; }
+.far-name b span + span { display: none; }
+.far-how { display: grid; color: var(--ink-2); font-weight: 400; }
+.far-how span { grid-area: 1 / 1; transition: opacity 300ms; }
+[data-net='on'] .far-how span + span, [data-net='off'] .far-how span:first-child { opacity: 0; }
+/* An iPhone, 434 points wide with its frame. One em is ten of them. */
+.far-screen { --metal: light-dark(#bdb9b1, #57544f); position: relative; isolation: isolate; flex: none; box-sizing: border-box; top: var(--sinks, 0); width: var(--phone, 224px); height: calc(var(--phone, 224px) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 34px 64px -28px var(--falls), 0 10px 22px -14px var(--falls); font-size: calc(var(--phone, 224px) / 43.4); }
+/* What one presses at its sides. */
+.far-screen::before { content: ''; position: absolute; z-index: -1; inset: -0.55em -0.9em; background: linear-gradient(var(--metal) 0 0) 0 16.6em / 0.35em 3.2em, linear-gradient(var(--metal) 0 0) 0 23em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 0 30.9em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 100% 25.4em / 0.35em 9.8em; background-repeat: no-repeat; }
+.glass { position: relative; box-sizing: border-box; height: 100%; padding: 12.4em 2.2em 0; border-radius: 6.1em; background: var(--page); overflow: hidden; }
+[data-short] .glass { padding-top: 7em; }
+.glass::after { content: ''; position: absolute; bottom: 0.8em; left: 50%; width: 13.9em; height: 0.5em; margin-left: -6.95em; border-radius: 1em; background: var(--ink); }
+.status b, .status i, .status svg { position: absolute; }
+.status b { left: 0; top: 1.4em; width: 8.05em; font: 600 1.72em/1 -apple-system, BlinkMacSystemFont, var(--sans); text-align: center; }
+.status i { top: 1.4em; left: 50%; width: 12.5em; height: 3.7em; margin-left: -6.25em; border-radius: 2em; background: radial-gradient(circle at 10.6em 50%, #26304a 0 0.28em, #10131c 0.34em 0.62em, transparent 0.7em), #000; }
+.status svg { top: 2.6em; right: 3em; width: 7.8em; height: 1.3em; fill: currentColor; }
+/* What the app has at the top of a text on a phone. */
+.bar { position: absolute; top: 6em; left: 1.6em; right: 1.6em; display: flex; justify-content: space-between; }
+.bar i { display: flex; align-items: center; justify-content: center; gap: 2.4em; min-width: 4.4em; height: 4.4em; border-radius: 2.2em; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 0.6em 1.6em -0.6em var(--falls); }
+.bar i + i { min-width: 8.8em; }
+.bar svg { width: 1.9em; height: 1.9em; }
+.bar [data-of] { stroke-width: 2.4; }
+[data-short] .bar { display: none; }
+.say .glass strong { margin: 0 0 0.35em; font: 400 3.4em/1.4 var(--large); letter-spacing: 0; }
+.say .glass p { margin: 0; color: var(--ink); font: 500 2.3em/1.8 var(--written); }
+.say .glass p + p { margin-top: 0.5em; }
+:lang(en) .glass p { font-weight: 400 !important; line-height: 1.5 !important; }
+.glass > :is(strong, p) { transition: opacity 500ms; }
+[data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
+[data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
+
+/* What shares it, as it is in the app. */
+.lend { position: relative; z-index: 1; width: min(384px, 28vw); min-width: 328px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; transform-origin: 32px 0; }
+.lend button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lend .menu, .lend-people { margin: 0; padding: 0; list-style: none; }
+.lend svg { flex: none; width: 16px; height: 16px; }
+.lend-ask { display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-radius: 9px; background: var(--hover); }
+.lend-ask:focus-within { background: var(--page); box-shadow: var(--shadow-focus); }
+.lend-ask input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; user-select: text; }
+.lend-ask input::placeholder { color: var(--ink-3); opacity: 1; }
+.lend-ask input:placeholder-shown + button { display: none; }
+.lend-ask button { height: 28px; padding: 0 10px; border-radius: 7px; background: var(--ink); color: var(--page); font-size: 14px; font-weight: 510; }
+.lend-people { padding-top: 6px !important; }
+.lend-people li { height: 40px; overflow: hidden; transition: height 420ms var(--ease), opacity 420ms; }
+.lend-people [data-lent]:not([data-in]) { height: 0; opacity: 0; visibility: hidden; }
+.lend-one { display: flex; align-items: center; gap: 12px; height: 40px; }
+.lend-face { flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
+.lend .lend-face svg { display: block; width: 100%; height: 100%; }
+.lend .lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
+.lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lend-name b { font-weight: 500; }
+.lend-name span { margin-left: 8px; color: var(--ink-3); transition: opacity 300ms; }
+[data-came] .lend-name span { opacity: 0; }
+.lend-fixed { padding-right: 4px; color: var(--ink-3); }
+.lend-may { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 8px; border-radius: 7px; color: var(--ink-2) !important; white-space: nowrap; }
+.lend .lend-may svg { width: 12px; height: 12px; color: var(--ink-3); }
+.lend-may[aria-expanded='true'] { background: var(--hover) !important; color: var(--ink) !important; }
+.lend-mark { display: grid; flex: none; place-items: center; width: 24px; color: var(--ink-2); }
+.lend .lend-mark svg { width: 18px; height: 18px; }
+.lend-foot { display: flex; justify-content: flex-end; margin: 6px -12px -4px; padding: 8px 12px 0; border-top: var(--hair) solid var(--line); transition: opacity 200ms; }
+.lend[data-unlinked] .lend-foot { display: none; }
+.lend-foot button { display: grid; margin-right: -4px; padding: 0 8px; height: 28px; border-radius: 7px; color: var(--ink-2) !important; }
+.lend-foot span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 7px; transition: opacity 200ms; }
+.lend-foot span + span, .lend-foot [data-done] span { opacity: 0; }
+.lend-foot [data-done] span + span { opacity: 1; }
+.lend .menu { position: absolute; z-index: 2; right: 12px; min-width: 168px; padding: 4px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); }
+.menu button { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; }
+.menu button:not([data-on], [data-set='gone']) svg { opacity: 0; }
+.menu li:has([data-set='gone']) { margin-top: 5px; padding-top: 4px; border-top: var(--hair) solid var(--line); }
+.menu [data-set='gone'] { color: var(--danger) !important; }
+@media (hover: hover) { .lend-may:hover, .lend-foot button:hover, .menu button:hover { background: var(--hover) !important; color: var(--ink); } }
+.pinned .stage .say .lend { opacity: 0; visibility: hidden; scale: 0.96; translate: none; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; transition-delay: 0s; }
+.pinned .stage[data-step='friends'] .say .lend[data-open] { opacity: 1; visibility: visible; scale: none; pointer-events: auto; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s; }
+.say[data-act='friends'] { z-index: 3; }
+
+/* The last line is whoever's who reads this. */
+.yours { min-height: 2.1em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; }
+.yours:empty::before { content: attr(data-empty); opacity: 0.36; }
+.yours:empty:not(:focus)::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 0.12em; vertical-align: -0.22em; background: currentColor; animation: blinks 1.15s steps(1) infinite; }
+.pinned .yours { opacity: 0; visibility: hidden; }
+.pinned .stage:is([data-step='friends'], [data-step='publish']) .yours[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
+.pinned .stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0.6; }
+
+/* The site: its own name and address, and the mountain behind all of it. */
+.pinned .site { inset: 0; z-index: 5; opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+.pinned .stage[data-step='site'] .site { opacity: 1; visibility: visible; transition: opacity 600ms 100ms, visibility 0s; }
+.site-top { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--left) 0; font-size: 15px; }
+.site-top b { font-weight: 550; }
+.site-top span { display: flex; gap: 32px; }
+.site-top i { color: var(--ink-2); font-style: normal; }
+.address { position: absolute; top: calc(22px + env(safe-area-inset-top)); left: 50%; display: grid; place-items: center; min-width: min(380px, 31vw); height: 40px; padding: 0 20px; border-radius: 20px; background: color-mix(in srgb, var(--raise) 72%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent), 0 8px 24px -14px var(--falls); font-size: 15px; white-space: nowrap; text-autospace: no-autospace; }
+.address span { grid-area: 1 / 1; display: flex; align-items: center; gap: 7px; transition: opacity 400ms, translate 500ms var(--ease); }
+.address i { margin-left: -7px; color: var(--ink-3); font-style: normal; }
+.address span + span, [data-live] .address span:first-child { opacity: 0; translate: 0 8px; }
+[data-live] .address span:first-child { translate: 0 -8px; }
+/* It comes from the button that was pressed. */
+.pinned .address { transform: translate(-50%, 0); }
+.pinned .stage:not([data-step='site']) .address { translate: var(--away, 0 40px); background: var(--ink); color: var(--page); }
+.pinned .stage[data-step='site'] .address { translate: none; transition: translate 900ms var(--ease), background-color 500ms 500ms, color 500ms 500ms; }
+[data-live] .address span + span { opacity: 1; translate: none; }
+.post { position: absolute; left: var(--left); top: var(--from); width: min(34vw, 33em); font: 500 clamp(15px, min(1.18vw, 2vh), 20px)/2 var(--written); }
+:lang(en) .post { font-weight: 400; line-height: 1.7; }
+/* What does not fit goes on further down, as on any page. */
+.pinned .post { box-sizing: border-box; max-height: calc(100vh - var(--from) - 96px); max-height: calc(100svh - var(--from) - 96px - env(safe-area-inset-bottom)); padding-bottom: 40px; overflow: hidden; -webkit-mask: linear-gradient(#000 calc(100% - 56px), transparent calc(100% - 8px)); mask: linear-gradient(#000 calc(100% - 56px), transparent calc(100% - 8px)); }
+.post strong { display: block; margin-left: -0.03em; font: 400 var(--size)/1.22 var(--large); letter-spacing: 0.01em; white-space: nowrap; }
+:lang(en) .post strong { line-height: 1.02; letter-spacing: -0.022em; }
+.post .by { display: flex; gap: 14px; margin-block: 14px 30px; color: var(--ink-2); font: 400 15px/24px var(--sans); }
+.post .lead { color: var(--ink-2); }
+.post p + p { margin-top: 0.5em; }
+.post .is, [data-taken] .post .was, .post [data-out]:empty, [data-barred~='mate'] .post [data-said-by='mate'], [data-barred~='guest'] .post [data-said-by='guest'] { display: none; }
+[data-barred~='mate'] .types[data-who='mate'] .caret, [data-barred~='guest'] .types[data-who='guest'] .caret { visibility: hidden; }
+[data-taken] .post .is { display: inline; }
+.looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 18px; color: var(--ink-2); font-size: 15px; }
+.looks .one-of { backdrop-filter: blur(12px); }
+/* Three of the themes that come with it, on the same text. */
+.post, .post * { transition: opacity 300ms; }
+[data-look='blog'] .post { font: 400 16px/1.85 var(--sans); width: min(34vw, 560px); }
+[data-look='blog'] .post strong { margin: 0; font: 600 34px/1.35 var(--sans); letter-spacing: -0.012em; }
+[data-look='blog'] .post .by { margin-block: 8px 26px; font-size: 14px; }
+[data-look='blog'] .post .lead { display: none; }
+[data-look='blog'] .post p + p + p + p { margin-top: 1em; }
+[data-look='photos'] .post { font: 400 14.5px/1.8 var(--sans); width: 236px; }
+[data-look='photos'] .post strong { margin: 0; font: 600 20px/30px var(--sans); letter-spacing: 0; white-space: normal; }
+[data-look='photos'] .post .by { flex-direction: column; gap: 0; margin-block: 6px 20px; font-size: 14px; line-height: 22px; }
+[data-look='photos'] .post p:not(.by, .lead, [data-out]) { display: none; }
+
+/* The note stands where the sheet stood, and the page comes around it. */
+.pinned .piece { --room: clamp(28px, 3.4vw, 60px); left: calc(var(--second) - var(--room)); top: 50%; width: calc(40vw + var(--room) * 1.6); padding: calc(var(--room) * 0.95) var(--room); translate: 0 -48%; opacity: 0; pointer-events: none; transition: opacity 500ms, translate 700ms var(--ease); }
+.pinned .piece::before { content: ''; position: absolute; inset: 0; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 40px 80px -36px var(--falls); opacity: 0; scale: 0.985; transition: opacity 600ms, scale 900ms var(--ease); }
+.pinned .stage[data-step='kinds'] .piece { opacity: 1; translate: 0 -50%; transition-delay: 160ms; }
+.pinned .piece[data-set]::before { opacity: 1; scale: 1; }
+.pinned .set { position: relative; }
+.pinned .raw { position: absolute; inset: 0; display: block; font: 400 14.5px/1.75 var(--sans); text-align: left; letter-spacing: 0; }
+.raw span { display: block; white-space: nowrap; }
+.pinned h3 .raw { font: 600 21px/1.5 var(--sans); }
+.pinned .facts .raw { display: grid; align-content: center; color: var(--ink-2); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
+.pinned .set > * { transition: opacity 450ms, translate 800ms var(--ease), filter 450ms; transition-delay: calc(var(--at) * 70ms); }
+.pinned .done { opacity: 0; translate: 0 6px; }
+.pinned [data-set] .done { opacity: 1; translate: none; }
+.pinned [data-set] .raw { opacity: 0; translate: 0 -6px; }
+.set:nth-child(1) { --at: 0; } .set:nth-child(2) { --at: 1; } .set:nth-child(3) { --at: 2; } .set:nth-child(4) { --at: 3; } .set:nth-child(5) { --at: 4; } .set:nth-child(6) { --at: 5; }
+/* Of the two lines, the one that is seen now. */
+.pinned [data-act='kinds'] .line { transition: color 700ms; }
+.pinned [data-act='kinds']:not(:has(~ [data-set])) .line + .line, .pinned [data-act='kinds']:has(~ [data-set]) .line:first-child { color: light-dark(#c9c6c0, #55534e); }
+
+/* Whoever else is here: a pointer, a name, and now and then a word. */
+.pinned .hands { display: block; z-index: 7; inset: 0; pointer-events: none; }
+/* What is said on a colour is white, so by night it is hardly lighter than by day. ChatGPT's is black by day and white by night. */
+.hands { --mate: light-dark(#47735c, #4d7e65); --guest: light-dark(#75587f, #80618b); --claude: #c15f3c; }
+.hand:is([data-hand='chatgpt'], [data-hand^='reader']) .tag { color: var(--page); }
+.hand { --whose: var(--ink); position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
+.hand[data-seen] { visibility: visible; }
+.hand[data-hand='mate'] { --whose: var(--mate); }
+.hand[data-hand='guest'] { --whose: var(--guest); }
+.hand[data-hand='claude'] { --whose: var(--claude); }
+.hand[data-hand='chatgpt'] { --whose: var(--chatgpt); }
+.arrow { position: absolute; left: -3px; top: -3px; overflow: visible; fill: var(--whose); stroke: light-dark(#fff, #191918); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 5px var(--falls)); }
+.tag { position: absolute; left: 19px; top: 22px; display: grid; justify-items: start; gap: 5px; color: #fff; font: 500 15px/20px var(--sans); white-space: nowrap; }
+.tag b { transition: opacity 250ms; }
+[data-quiet] .tag b { opacity: 0; }
+.tag > * { padding: 6px 13px; border-radius: 16px; background: var(--whose); box-shadow: 0 6px 18px -6px var(--falls); }
+.tag b { display: flex; align-items: center; gap: 7px; font-weight: 550; }
+.tag svg { fill: currentColor; }
+.tag b:has(svg) { padding: 8px 15px 8px 10px; border-radius: 18px; }
+.tag [data-says-when] { position: absolute; top: calc(100% + 5px); border-radius: 5px 16px 16px; opacity: 0; scale: 0.6; transform-origin: 0 0; transition: opacity 160ms, scale 160ms ease-in; }
+.tag [data-on] { opacity: 1; scale: 1; transition: opacity 160ms, scale 380ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+.hand[data-hand='you'] .tag b { background: var(--raise); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
+.hand[data-hand^='reader'] .tag b { background: light-dark(rgb(255 255 255 / 0.94), #2c2c2a); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
+.hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
+.pinned [data-kinds] .line { width: fit-content; cursor: pointer; }
+.pinned .stage[data-step='kinds'] [data-kinds] { pointer-events: auto; }
+@media (hover: hover) { .pinned .stage [data-kinds] .line:hover { color: var(--ink-3) !important; } }
+
+/* The stone at the end is the way in, and how far it is filled is how near that is. */
+.pinned .last { left: calc(50% + 0.086 * var(--last)); top: calc(var(--last-y) - 0.179 * var(--last)); width: 0; height: 0; opacity: 0; visibility: hidden; mix-blend-mode: difference; transition: opacity 200ms, visibility 0s 200ms; }
+.pinned .stage[data-step='last'] .last { opacity: 1; visibility: visible; transition: opacity 300ms 200ms, visibility 0s; }
+.pinned .fill { position: absolute; width: calc(1.372 * var(--last)); height: calc(1.372 * var(--last)); translate: -50% -50%; border-radius: 50%; color: #fff; opacity: calc(1 - 2.4 * var(--sunk, 0)); }
+.fill:focus-visible { outline-color: #fff; outline-offset: -14px; border-radius: 50%; }
+.fill > * { transition: opacity 250ms; }
+.pinned .fill [data-says='ready'] { display: none; }
+.pinned .fill .by-hand { display: block; grid-area: 1 / 1; width: calc(1.1 * var(--last)); fill: currentColor; }
+.by-hand mask path, .sum mask path { fill: none; stroke: #fff; stroke-linecap: butt; stroke-linejoin: round; }
+.by-hand mask path { stroke-width: 42; }
+[data-going] .fill .by-hand { opacity: 0; }
+.fill small { margin-top: 0.4em; color: light-dark(#b4b4b4, #f4f4f4); font-size: 15px; }
+[data-going] .fill small { opacity: 0; }
+.pinned .last .trouble { top: calc(0.36 * var(--last)); left: 0; width: calc(1.1 * var(--last)); margin: 0 !important; translate: -50% 0; color: #31acaf !important; text-align: center; text-wrap: balance; white-space: normal; }
+.last:has(.trouble:not(:empty)) small { opacity: 0; }
+/* Where nothing can draw the water, the ink rises all the same. */
+.stone i { position: absolute; left: calc(50% + 0.036 * 100%); top: calc(50% - 0.075 * 100%); width: 57.6%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #11100f; clip-path: inset(calc(100% - 100% * var(--full, 0)) 0 0); }
+.pinned .foot { inset: auto 0 0; opacity: 0; visibility: hidden; transition: opacity 400ms, visibility 0s 400ms; }
+.pinned .stage[data-step='last'] .foot { opacity: 1; visibility: visible; transition: opacity 700ms 500ms, visibility 0s; }
+.pinned[data-going] .stage :is(.top, .foot) { opacity: 0; transition: opacity 300ms; }
+.pinned[data-going] .stage[data-step='hello'] .hello > * { opacity: 0; transition: opacity 260ms 60ms; }
+
+/* --- On a phone: the same line down the left, and what is seen below what is said --- */
+@media (max-width: 760px) {
+  .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(48px, 15.4vw, 72px); --from: calc(104px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); }
+  @supports (height: 1svh) { .landing { --mid-y: max(100svh, 396px + 91vw); } }
+  .wide-only { display: none !important; }
+  .arrow { width: 22px; height: 24px; }
+  .tag { left: 15px; top: 18px; font-size: 13px; line-height: 18px; }
+  .tag > * { padding: 4px 10px; }
+  .tag b:has(svg) { padding: 5px 11px 5px 7px; gap: 5px; }
+  .tag b svg { width: 17px; height: 17px; }
+  .top { margin-top: calc(14px + env(safe-area-inset-top)); }
+  .landing .top nav { gap: 26px; }
+  .say p { margin-top: 14px; font-size: 16px; }
+  .hello > p { margin-top: 18px; font-size: min(16px, 4.05vw); }
+  /* A phone comes closer to letters smaller than these. */
+  .hello > p:focus { font-size: 16px; }
+  .ways { margin-top: 28px; }
+  .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 112px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 1.9; }
+  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 108px); font-size: 16px; line-height: 1.55; }
+  :lang(ja).pinned .stage > .sheet { font-size: min(18px, calc((100vw - 56px) / 21.2)); }
+  .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
+  .pinned .piece { --room: 20px; left: 14px; right: 14px; top: calc(var(--from) + var(--size) * 2.44 + 62px); width: auto; padding: 24px 18px; translate: 0 14px; font-size: 13.5px; line-height: 1.7; }
+  .pinned .stage[data-step='kinds'] .piece { translate: none; }
+  .pinned .raw { font-size: 13px; line-height: 1.65; }
+  .pinned h3 .raw { font-size: 17px; }
+  .pinned .facts .raw { font-size: 12px; }
+  .tries { margin-top: 14px; gap: 10px; }
+  /* There it is the other way round: this is the phone, and the other one looks in from below. */
+  .pinned .far { position: absolute; left: var(--left); right: var(--right); top: calc(100vh - var(--from) - 104px); top: calc(100svh - var(--from) - 104px - env(safe-area-inset-bottom)); right: auto; display: block; width: calc(100vw - 56px); margin: 0; }
+  .state { font-size: 13px; }
+  .say .far-name { display: flex; justify-content: space-between; padding: 0 0 8px; font-size: 13px; line-height: 20px; }
+  .far-name b span:first-child { display: none; }
+  .far-name b span + span { display: block; }
+  .far-how { justify-items: end; }
+  .far-screen { top: 0; width: auto; height: 82px; margin-bottom: -90px !important; padding: 5px 5px 0; border: 0; border-radius: 15px 15px 0 0; background: #070707; box-shadow: 0 0 0 1px light-dark(#a19d96, #55524d); font-size: 5px; }
+  .glass { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 12px 8px !important; border-radius: 10px 10px 0 0; }
+  .far-screen::before, .glass::after, .status :is(b, svg), .bar, .glass strong, .glass [data-far] span + span { display: none; }
+  /* What goes up under the notch fades. */
+  .status { position: absolute; z-index: 1; inset: 0 0 auto; height: 24px; background: linear-gradient(var(--page) 40%, transparent); }
+  .status i { top: 0; width: 58px; height: 9px; margin-left: -29px; border-radius: 0 0 6px 6px; background: #070707; }
+  .say .glass p { flex: none; font-size: 12.5px; }
+  .lend { width: calc(100vw - 56px); min-width: 0; margin-top: 8px; }
+  .lend-ask input { font-size: 16px; }
+  .tries:has(.publish) { margin-top: 14px; }
+  .yours { min-height: 0; font-size: max(16px, 1em); }
+  .site-top { margin-top: calc(14px + env(safe-area-inset-top)); }
+  .site-top span { gap: 22px; }
+  /* As in a phone's own browser, the address is at the bottom. */
+  .address { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); min-width: calc(100vw - 56px); height: 44px; border-radius: 22px; }
+  .looks { left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); flex-direction: column; gap: 10px; }
+  .looks > span { display: none; }
+  .post { width: auto; right: var(--right); font-size: 15px; }
+  .post .by { margin-block: 8px 14px; font-size: 14px; }
+  .post p:not(.by, .lead, [data-out]) { display: none; }
+  [data-look='blog'] .post { width: auto; font-size: 15px; }
+  [data-look='blog'] .post strong { font-size: 28px; }
+  [data-look='blog'] .post p:nth-of-type(3) { display: block; }
+  .foot { flex-direction: column; gap: 2px; padding-top: 0; }
+  .landing .foot nav { gap: 26px; }
+}
+/* With the bars of a browser around it, or a small phone. */
+@media (max-width: 760px) and (max-height: 750px) {
+  .landing { --from: calc(84px + env(safe-area-inset-top)); --mid-y: max(100vh, 380px + 91vw); }
+  .hello > p { margin-top: 14px; }
+  .ways { margin-top: 24px; }
+  .pinned .piece { padding-block: 18px; font-size: 13px; line-height: 1.6; }
+  .piece h3 { font-size: 1.75em; }
+  .piece h3 + .by { margin: 0.2em 0 1em; }
+  .set + .set { margin-top: 0.8em; }
+  .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); font-size: min(15.5px, calc((100vw - 56px) / 19.7)); line-height: 1.75; }
+  .pinned .far { margin-top: 14px; }
+  .far-screen { height: 68px; }
+  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 104px); font-size: 15px; line-height: 1.45; }
+  .pinned .sheet p + p { margin-top: 0.5em; }
+}
+/* All of the text and another device beside it are too much for these. */
+@media (max-width: 760px) and (max-height: 700px) { :lang(en) .far { display: none !important; } }
+@media (max-width: 760px) and (max-height: 600px) {
+  .landing { --from: calc(70px + env(safe-area-inset-top)); }
+  .pinned .stage > .sheet { font-size: 15px; line-height: 1.65; }
+  .far { display: none !important; }
+}
+@media (max-width: 400px) { .one-of button { padding: 0 14px; } .tries .one-of svg { display: none; } }
+/* A low window: whoever writes a line there sees it on the site. */
+@media (min-width: 761px) and (max-height: 760px) {
+  .landing { --from: 22vh; }
+  .post:has([data-out]:not(:empty)) p:is(:nth-of-type(4), :nth-of-type(5)) { display: none; }
+}

@@ -4,7 +4,8 @@
 
 import { beginningOf } from '#core/shared/speech-begins.ts';
 
-const chinese = (lang: string) => /^zh/iu.test(lang);
+const SAYS = { zh: ['进度', '速度', '暂停', '播放'], ja: ['再生位置', '速度', '一時停止', '再生'], en: ['Position', 'Speed', 'Pause', 'Play'] } as const;
+const saysIn = (lang: string) => SAYS[/^zh/iu.test(lang) ? 'zh' : /^ja/iu.test(lang) ? 'ja' : 'en'];
 const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
 const LOOK = `
 :host{display:flex;align-items:center;gap:14px;box-sizing:border-box;padding:10px 12px 10px 10px;border-radius:14px;color:inherit;background:color-mix(in srgb,currentColor 6%,var(--ink-paper,Canvas));font:14px/20px var(--ink-font,system-ui,sans-serif);font-variant-numeric:tabular-nums}
@@ -51,7 +52,7 @@ function upgrade(figure: HTMLElement): void {
   const parts = (() => { try { return JSON.parse(figure.dataset.speech ?? '') as [number, number, string][]; } catch { return null; } })();
   if (!sound || !parts?.length) return;
   figure.dataset.upgraded = '';
-  const zh = chinese(figure.closest('[lang]')?.getAttribute('lang') ?? '');
+  const [position, speed, pause, start] = saysIn(figure.closest('[lang]')?.getAttribute('lang') ?? '');
   const label = figure.querySelector('figcaption')?.textContent ?? '';
   const whole = parts.at(-1)![1];
   const box = document.createElement('div');
@@ -61,8 +62,8 @@ function upgrade(figure: HTMLElement): void {
   const [go, time, bar, fast] = [find<HTMLButtonElement>('.go'), find('.time'), find<HTMLInputElement>('input'), find<HTMLButtonElement>('.fast')];
   find('.label').textContent = label;
   bar.max = String(whole);
-  bar.setAttribute('aria-label', zh ? '进度' : 'Position');
-  fast.setAttribute('aria-label', zh ? '速度' : 'Speed');
+  bar.setAttribute('aria-label', position);
+  fast.setAttribute('aria-label', speed);
   let places: (Element | null)[] | null = null;
   let lit: Element | null = null;
   const show = () => {
@@ -71,7 +72,7 @@ function upgrade(figure: HTMLElement): void {
     if (go.dataset.plays !== String(plays)) {
       go.dataset.plays = String(plays);
       go.innerHTML = plays ? PAUSE : PLAY;
-      go.setAttribute('aria-label', plays ? (zh ? '暂停' : 'Pause') : (zh ? '播放' : 'Play'));
+      go.setAttribute('aria-label', plays ? pause : start);
     }
     time.textContent = now > 0 ? `${clock(now)} / ${clock(whole)}` : clock(whole);
     bar.value = String(now);

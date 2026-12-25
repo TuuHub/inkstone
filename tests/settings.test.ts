@@ -51,7 +51,8 @@ async function agent(name: string, leave: object) {
 
 test('only what is known and good is taken in', () => {
   expect(prefsTrouble({ size: 18, leading: 1.4, font: null, accent: '#4c62b8', opens: 'new', author: null })).toBeNull();
-  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['list', 1], ['dense', true], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
+  expect(prefsTrouble({ opens: 'spaces', dates: 'iso' })).toBeNull();
+  for (const [name, value] of [['size', 40], ['size', '18'], ['size', Number.NaN], ['leading', 1], ['font', 'comic'], ['accent', 'red'], ['opens', 'settings'], ['dates', 'long'], ['list', 1], ['dense', true], ['author', ''], ['colour', 'x'], ['constructor', true]] as const) {
     expect([name, prefsTrouble({ [name]: value })]).toEqual([name, expect.stringContaining(name)]);
   }
   // Kept by a version that knew other things, or by hand.
@@ -107,8 +108,8 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   const wren = await agent('Wren', { may: 'publish' });
   const { can_set: properties } = await wren('tools/call', { name: 'read', arguments: { setup: 'preferences' } });
   // Every one of them has a name there.
-  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent`, `code` and `sheet`.
-  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 6);
+  // Without what is remembered by itself: `desk`, `touch`, `folds`, `recent`, `code`, `maths` and `sheet`.
+  expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 7);
   // And one for whoever is asked whether they may be changed.
   expect(Object.keys(properties).filter((name) => !GIVEN_NAMES[name])).toEqual([]);
   const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });

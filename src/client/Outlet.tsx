@@ -1,23 +1,28 @@
-// The repository of a site that is built from files: Hugo, Hexo and the like.
-// Two fields connect it; the rest is found out, and can be put right.
+// Where a site has its posts from: the repository of one that is built from
+// files, such as Hugo and Hexo, or its Ghost. Two fields connect either; the
+// rest is found out, and can be put right.
 
 import * as React from 'react';
 
 import { relay, t } from '#core/shared/words.ts';
-import { api, Refused, type Generator, type Outlet, type OutletForm } from './api.ts';
+import { api, Refused, type Generator, type Outlet, type OutletForm, type SiteLinks } from './api.ts';
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
 import { sure } from '#ui/Over.tsx';
 import { Button, say, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
+type Host = 'repository' | 'ghost';
+const HOSTS: Record<Host, string> = { repository: t('Repository'), ghost: 'Ghost' };
 const NAMES: Record<Generator, string> = { hugo: 'Hugo', hexo: 'Hexo', other: t('Another') };
 
-function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Outlet | null; onDone: () => void; onLeave: () => void }) {
-  const [form, setForm] = React.useState<OutletForm>(() => ({ address: '', branch: '', generator: '', place: '', front: '', ...outlet, key: '' }));
+function Connect({ space, outlet, ghost, onDone, onLeave }: { space: string; outlet: Outlet | null; ghost: string | null; onDone: () => void; onLeave: () => void }) {
+  const [form, setForm] = React.useState<OutletForm>(() => ({ address: ghost ?? '', branch: '', generator: '', place: '', front: '', ...outlet, key: '' }));
+  const [host, setHost] = React.useState<Host>(ghost ? 'ghost' : 'repository');
   const [busy, setBusy] = React.useState(false);
   const [trouble, setTrouble] = React.useState<{ field: string; said: string } | null>(null);
   const id = React.useId();
+  const connected = Boolean(outlet || ghost);
   const set = (change: Partial<OutletForm>) => { setForm({ ...form, ...change }); if (trouble && trouble.field in change) setTrouble(null); };
   const field = (name: 'address' | 'key' | 'branch' | 'place' | 'front', label: string, rest: React.InputHTMLAttributes<HTMLInputElement> = {}) => {
     const bad = trouble?.field === name ? trouble.said : null;
@@ -36,7 +41,7 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
     setBusy(true);
     setTrouble(null);
     try {
-      await api.connectOutlet(space, form);
+      await api.connectOutlet(space, { ...form, host });
       say(t('Connected, posts are published there'));
       onDone();
     } catch (error) {
@@ -47,8 +52,9 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
   };
   return (
     <form className="set-key" ref={showWhole} onSubmit={(event) => void connect(event)}>
-      {field('address', t('Repository'), { autoFocus: !outlet, inputMode: 'url', placeholder: 'https://github.com/ada/blog' })}
-      {field('key', t('Access token'), { type: 'password', autoComplete: 'new-password', placeholder: outlet ? t('Unchanged') : '' })}
+      {!connected && <Tabs label={t('Repository or Ghost')} value={host} options={Object.entries(HOSTS) as [Host, string][]} onChange={(next) => { setHost(next); setTrouble(null); }} />}
+      {field('address', host === 'ghost' ? t('Address') : t('Repository'), { autoFocus: !connected, inputMode: 'url', placeholder: host === 'ghost' ? 'https://example.com' : 'https://github.com/ada/blog' })}
+      {field('key', host === 'ghost' ? 'Admin API key' : t('Access token'), { type: 'password', autoComplete: 'new-password', placeholder: connected ? t('Unchanged') : '' })}
       {outlet && (
         <>
           {field('branch', t('Branch'))}
@@ -63,32 +69,34 @@ function Connect({ space, outlet, onDone, onLeave }: { space: string; outlet: Ou
       )}
       <div>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : outlet ? t('Save') : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : connected ? t('Save') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );
 }
 
-export function OutletRow({ space, outlet, onLinks }: { space: string; outlet: Outlet | null; onLinks: () => void }) {
+export function OutletRow({ space, links: { outlet, ghost }, onLinks }: { space: string; links: Pick<SiteLinks, 'outlet' | 'ghost'>; onLinks: () => void }) {
   const [open, setOpen] = React.useState(false);
   const [sending, setSending] = React.useState(false);
+  const address = outlet?.address ?? ghost;
+  const drop = ghost ? t('Disconnect Ghost?') : t('Disconnect the repository?');
   const send = async () => {
     setSending(true);
     await api.sendAll(space).then(({ sent, error }) => (error ? say(relay(error), { bad: true }) : say(t('{n} post sent|{n} posts sent', { n: sent }))), failed);
     setSending(false);
   };
   const leave = async () => {
-    if (await sure(t('Disconnect the repository?'), t('Disconnect'), t('Files already there stay'))) await api.leaveOutlet(space).then(onLinks, failed);
+    if (await sure(drop, t('Disconnect'), ghost ? t('Posts already there stay') : t('Files already there stay'))) await api.leaveOutlet(space).then(onLinks, failed);
   };
   return (
     <>
-      <Row name={t('Repository')} icon="code">
-        {outlet && <span className="set-aside" data-tip={outlet.address}>{outlet.address.replace(/^https?:\/\/(?:github\.com\/)?/u, '')}</span>}
-        {!open && outlet && <Button disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
-        {!open && <Button kind={outlet ? undefined : 'plain'} onClick={() => setOpen(true)}>{outlet ? t('Change@bucket') : t('Connect@bucket')}</Button>}
-        {!open && outlet && <Button icon="trash" label={t('Disconnect the repository?')} onClick={() => void leave()} />}
+      <Row name={ghost ? 'Ghost' : outlet ? t('Repository') : t('Repository or Ghost')} icon="code">
+        {address && <span className="set-aside" data-tip={address}>{address.replace(/^https?:\/\/(?:github\.com\/)?/u, '')}</span>}
+        {!open && address && <Button disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
+        {!open && <Button kind={address ? undefined : 'plain'} onClick={() => setOpen(true)}>{address ? t('Change@bucket') : t('Connect@bucket')}</Button>}
+        {!open && address && <Button icon="trash" label={drop} onClick={() => void leave()} />}
       </Row>
-      <Unfold open={open}><Connect space={space} outlet={outlet} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} /></Unfold>
+      <Unfold open={open}><Connect space={space} outlet={outlet} ghost={ghost} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} /></Unfold>
     </>
   );
 }

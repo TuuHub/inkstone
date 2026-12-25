@@ -97,7 +97,8 @@ const orNone = (description: string, more: object = {}) => ({ type: ['string', '
 /** How the owner alone sees it, on every screen of theirs. */
 const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
-  opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'all', 'waiting', 'new'] })],
+  opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'spaces', 'all', 'waiting', 'new'] })],
+  dates: ['dates', string('How the app writes days: Dec 24, 12/24 or 2026-12-24.', { enum: ['words', 'figures', 'iso'] })],
   help_buttons: ['asks', flag('The question marks that open the manual.')],
   sidebar_hides: ['hidden', { type: 'array', items: { type: 'string' }, description: 'What is left out of the sidebar, all of it: waiting, drafts, deferred, published, pages, unlisted, archived, tags, trash, site, github, or the id of a space.' }],
   insert_menu_hides: ['out', { type: 'array', items: { type: 'string' }, description: 'What is left out of the insert menu, all of it, such as gallery, video, h4, table, html, mark- and the name of a block, or code- and a language. Typing the name after / still finds it.' }],
@@ -157,7 +158,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   /** By its title. Of one that is gone, or that this agent does not see, there is nothing to say. */
   const templateIn = ({ begins = '' }: Space): string => (!begins || isBuiltIn(begins) ? begins : pageAt(begins) ? store.get('post', begins)?.title ?? '' : '');
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, ghost: sites.links(space.id).ghost, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
     ...toldOf(conventionsOf(store, texts, space.id)),
     template: templateIn(space),
@@ -220,13 +221,13 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         space: string('Id or name of the site\'s space. The first site when left out.'),
         site: string(`The site's own address, such as https://example.com: it is asked what it says of itself, which then stands for all that save_space leaves empty. It says that in ${SAYS_AT}, a public file of JSON: ${Object.keys(SAID).join(', ')}, all optional. The addresses begin with / and have the blanks of save_space (drafts is its draft); draws and fields are as there. Asked again after each release. Empty to go by it no longer.`),
         hook: string('A deploy hook or any address that takes a POST. Empty for none.'),
-        repository: string('Address of the site\'s repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog. Empty to stop writing there; the pages stay.'),
-        repository_key: string('An access token that may write there. Can be left out to change something else about the same repository.'),
+        repository: string('Address of the site\'s repository at GitHub, Gitea or Forgejo, such as https://github.com/ada/blog, or of its Ghost. Empty to stop writing there; what is there stays.'),
+        repository_key: string('An access token that may write there, or an Admin API key of Ghost. Can be left out to change something else about the same one.'),
         branch: string('The usual one of the repository when left out.'),
         generator: string('What the site is built with. Found out when left out.', { enum: [...GENERATORS] }),
         place: string('Where a post goes, such as content/posts/{slug}.{lang}.md. The site\'s usual language does without the {lang} part.'),
         front: string(`The lines on top of a page, in YAML, as the site's theme wants them. Blanks: ${BLANKS.map((name) => `{${name}}`).join(' ')}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out.`),
-        send_all: flag('Writes every published post to the repository, in one commit. For after connecting it or changing how pages are written.'),
+        send_all: flag('Writes every published post there. For after connecting it or changing how pages are written.'),
         notify: string('An address that is told when a post is out, and unlike the hook only once readers have it: a Slack, Discord, Feishu or Lark webhook gets a line for each new post, any other a signed event for each new, changed or unpublished one. Its secret is given this once. Those there stay.'),
         stop_notifying: string('Id of one of notifies, to take it away.'),
         try_notifying: string('Id of one of notifies: sends it a line to see whether it comes through.'),

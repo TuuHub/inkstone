@@ -815,6 +815,12 @@
       "branch"
      ]
     },
+    "ghost": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
     "notifies": {
      "type": "array",
      "items": {
@@ -2694,7 +2700,16 @@
       "all",
       "last",
       "new",
+      "spaces",
       "waiting"
+     ]
+    },
+    "dates": {
+     "type": "string",
+     "enum": [
+      "figures",
+      "iso",
+      "words"
      ]
     },
     "help_buttons": {
@@ -3028,6 +3043,12 @@
         "null"
        ]
       },
+      "spaces": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
       "status": {
        "type": [
         "string",
@@ -3088,6 +3109,7 @@
    "required": [
     "accent",
     "opens",
+    "dates",
     "help_buttons",
     "sidebar_hides",
     "insert_menu_hides",

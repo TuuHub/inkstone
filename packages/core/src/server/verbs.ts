@@ -132,7 +132,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
-        widget: [string('Instead: the code of a widget, by the address the text has for it.'), 'read_widget'],
+        widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
         guide: [string('Instead: how to write a block, for set_up, or a widget, for attach. Read it before the first one.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
       },
       steps: (input) => {

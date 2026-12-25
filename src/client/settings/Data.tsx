@@ -170,7 +170,7 @@ function Export() {
 function Runs() {
   const { data } = useQuery(ask.runs);
   return data && (
-    <Group name={t('Version')} about={<Ask of="server" at={t('Update')} />}>
+    <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
       <Row name={data.now} icon="tag">
         {data.newer
           ? <Button kind="plain" onClick={() => void window.open(data.newer!.url, '_blank', 'noopener')}>{t('{version} is out', { version: data.newer.version })}<Icon name="out" /></Button>

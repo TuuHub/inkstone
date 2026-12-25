@@ -10,10 +10,11 @@ import type { App } from '#core/server/app.ts';
 import { OWNER } from '#core/server/auth.ts';
 import { takeBlock } from '#core/shared/blocks/file.ts';
 import { bodyId, dayOf, MAIN, NEW_REMARK, SETTINGS, type Post, type Writable } from '#core/shared/model.ts';
+import type { Tongue } from '#core/shared/words.ts';
 import type { Picture } from '#text/cards.ts';
 import { findWords, makePlace } from '#text/places.ts';
 import { linkTo } from '#core/shared/text/posts.ts';
-import { AGENT, AGENT_ASKS, AGENT_DOES, authorsHere, CLUB_SAYS, CONVENTIONS, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
+import { AGENT, AGENT_ASKS, AGENT_DOES, authorsHere, calledIn, CLUB_SAYS, CONVENTIONS, FIRST, fortyDays, FRIEND, GUEST, LISTENER, MORE_AGENTS, nameOf, OWNER_HERE, PLAYED, READINGS, REPOSITORY, SETTINGS_HERE, SONGS, SPACES, SPEECH_HERE, TAGS, THREADS } from './library.ts';
 import { blockIn, chosenIn } from './blocks.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
@@ -55,7 +56,7 @@ function read(path: string): { front: Front; text: string } {
   return { front: parse(front) as Front, text: text!.trim().replace('{{forty days}}', fortyDays) };
 }
 
-/** `slug.md` is a post, `slug.en.md` the same in English, a folder is a space of its own. */
+/** `slug.md` is a post, `slug.en.md` the same in English, `slug.ja.md` in Japanese, a folder is a space of its own. */
 export function demoPosts(bench = false): DemoPost[] {
   const files = [POSTS, ...(bench ? [BENCH] : [])].flatMap((from) => readdirSync(from, { recursive: true, encoding: 'utf8' }).filter((path) => path.endsWith('.md')).sort().map((path) => {
     const { dir, name } = parts(path);
@@ -75,7 +76,10 @@ const LARGE = 'waterfall.jpg';
  * Gives where each file from `media` is found in it. `spoken`: what whoever comes in reads.
  * It comes first in posts, and notes have only that one. `bench`: with what is there to work on Inkstone.
  */
-export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false } = {}): Promise<Map<string, string>> {
+export async function fill(app: App, tongue: Tongue = 'zh', { bench = false } = {}): Promise<Map<string, string>> {
+  // For Japanese there is the one that everybody begins in. The others are the English ones.
+  const spoken = tongue === 'ja' ? 'en' : tongue;
+  const spokenIn = (post: unknown) => (post === FIRST ? tongue : spoken);
   const { store, texts, files, releases, auth, people, agents, speech, notices, config } = app;
   if (store.list('post').length) throw new Error('There are posts in it already');
 
@@ -123,9 +127,9 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
 
   for (const song of SONGS) store.db.query('INSERT INTO songs (key, song, at) VALUES (?, ?, ?)').run(`:${song.id}`, JSON.stringify(song), Date.now());
   store.db.query('INSERT INTO films (id, film, at) VALUES (?, ?, ?)').run('aqz-KE-bpKQ', JSON.stringify({ title: 'Big Buck Bunny', channel: 'Blender', channelUrl: 'https://www.youtube.com/@BlenderOfficial' }), Date.now());
-  put('settings', SETTINGS, { ...SETTINGS_HERE, languages: spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'], authors: [...authorsHere(spoken), ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: one[spoken], url: '', avatar: '', bio: '', person }))] }, 'update');
+  put('settings', SETTINGS, { ...SETTINGS_HERE, languages: [...(tongue === 'ja' ? ['ja'] : []), ...(spoken === 'en' ? ['en', 'zh'] : ['zh', 'en'])], authors: [...authorsHere(spoken), ...Object.entries(PLAYED).map(([person, one]) => ({ id: one.author, name: calledIn(person, tongue), url: '', avatar: '', bio: '', person }))] }, 'update');
   auth.setPerson(OWNER, OWNER_HERE[spoken], OWNER_HERE.email, find(OWNER_HERE.avatar));
-  for (const [person, { email, avatar }] of Object.entries(PLAYED)) store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(person, nameOf(person, spoken), email, '2026-06-01T09:00:00+08:00', store.last(), avatar);
+  for (const [person, { email, avatar }] of Object.entries(PLAYED)) store.db.query("INSERT INTO people (id, name, email, created_at, may, let_in, avatar) VALUES (?, ?, ?, ?, 'write', ?, ?)").run(person, nameOf(person, tongue), email, '2026-06-01T09:00:00+08:00', store.last(), avatar);
   // They have been here: nobody signs in with this, it only says when.
   for (const person of Object.keys(PLAYED)) store.db.query("INSERT INTO sessions (hash, expires_at, device, created_at, seen_at, person) VALUES (?1, ?2, '', ?3, ?3, ?4)").run(crypto.randomUUID(), Date.now() + 366 * 86_400_000, new Date().toISOString(), person);
   for (const { id, en, set } of Object.values(SPACES)) put('space', id, { ...set, ...(en && spoken === 'en' ? { name: en } : {}) });
@@ -144,7 +148,8 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
   // --- Posts ---------------------------------------------------------------------------
 
   const posts = demoPosts(bench).map((post) => {
-    const { en, ...others } = post.others;
+    const { en, ja, ...others } = post.others;
+    if (tongue === 'ja' && ja) return { ...post, front: { ...post.front, ...ja.front, lang: 'ja' }, text: ja.text, others: {} };
     if (!en) return post;
     const { instead, ...front } = en.front;
     const alone = instead || post.front.keptAs || SPACES[post.folder]?.set.kind === 'notes';
@@ -163,7 +168,7 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
       .replace(/(?:\.\.\/)+widgets\/([\w.-]+)/gu, (_, name: string) => code.get(name)!)
       .replace(/(?:\.\.\/)+media\/([\w.-]+)/gu, (_, name: string) => find(name))
       .replace(/(?:\.\.\/)+posts\/([\w-]+)\.md/gu, (_, slug: string) => linkTo(config.origin, posts.find((post) => post.slug === slug)!.front.id!))
-      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => linkTo(config.origin, id) + (lang === spoken ? '' : `/${lang}`))
+      .replace(/(?:\.\.\/)+p\/([\w-]+)/gu, (_, id: string) => linkTo(config.origin, id) + (lang === spoken || lang === 'ja' ? '' : `/${lang}`))
       .replace(/(?:\.\.\/)+docs\/([\w-]+)\.md/gu, (_, doc: string) => `${config.origin}/docs/${lang}/${doc}`);
   };
   /** Markdown says nothing of sizes, and a page without them jumps. */
@@ -220,15 +225,15 @@ export async function fill(app: App, spoken: 'zh' | 'en' = 'zh', { bench = false
 
   // --- What others did ----------------------------------------------------------------
 
-  for (const one of AGENT_DOES) if (!one.spoken || one.spoken === spoken) await ask(one.name, one.arguments, one.by);
+  for (const one of AGENT_DOES) if (!one.spoken || one.spoken === spokenIn(one.arguments.post)) await ask(one.name, one.arguments, one.by);
   auth.allowAgent(helpers.get(AGENT)!.id, { asks: ['publish', 'delete', 'manage'] });
   helpers.set(AGENT, auth.agent(helpers.get(AGENT)!.id)!);
   store.db.query('UPDATE agents SET seen_at = ?').run(new Date().toISOString());
   for (const { name, arguments: given } of AGENT_ASKS) await ask(name, given);
   const inBoth = (post: string, lang: string) => store.get('post', post)!.lang === lang || store.get('post', post)!.langs.includes(lang);
   for (const { by, post, lang, on, text } of ASKS) if (inBoth(post, lang)) app.remarks.add(store.get('post', post)!, lang, on, text, by);
-  for (const { post, on, says: [[by, text], ...answers] } of THREADS.filter((thread) => thread.spoken === spoken)) {
-    const thread = app.remarks.add(store.get('post', post)!, spoken, on, text, by);
+  for (const { post, on, says: [[by, text], ...answers] } of THREADS.filter((thread) => thread.spoken === spokenIn(thread.post))) {
+    const thread = app.remarks.add(store.get('post', post)!, spokenIn(post), on, text, by);
     for (const [who, answer] of answers) app.remarks.reply(thread, answer, who);
   }
   const beside = (post: string, { on, text }: { on: string; text: string }) => {

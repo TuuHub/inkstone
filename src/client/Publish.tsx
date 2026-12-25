@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import type { Issue } from '#core/shared/checks.ts';
 import { slugFor, type Post } from '#core/shared/model.ts';
-import { listed, relay, t } from '#core/shared/words.ts';
+import { BROUGHT, listed, relay, t } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
@@ -131,6 +131,8 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   if (standing === 'archived') return null;
   const address = publicUrl(world, { ...post, slug });
   const { due } = post;
+  /** Sending the same once more would not do. */
+  const brought = release?.kind === 'publish' && release.state === 'failed' && release.error === BROUGHT;
   const canSend = !due && (!post.live || standing === 'news');
   const schedule = (at: string) => act(async () => {
     if (!post.slug) sync.update('post', post.id, { slug }, true);
@@ -188,7 +190,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
             </>
           ) : canSend ? (
             <>
-              {slug && what}
+              {brought ? <p className="publish-what">{relay(BROUGHT)}</p> : slug && what}
               {issues.length > 0 && <Issues issues={issues} onIssue={onIssue} />}
               <Still post={post} seeing={seeing} onDone={close} />
               <div className="publish-foot">
@@ -204,7 +206,9 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               <Progress post={post} />
               <div className="publish-foot">
                 <Button className="take-down" disabled={busy || status === 'offline'} onClick={() => { close(); void takeDown(post); }}>{t('Unpublish')}</Button>
-                {standing === 'trouble' && <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>{t('Try again')}</Button>}
+                {standing === 'trouble' && (brought
+                  ? <Button kind="main" disabled={held} onClick={() => void publish()}>{t('Update')}</Button>
+                  : <Button kind="main" disabled={busy} onClick={() => void act(() => api.retry(release!.id))}>{t('Try again')}</Button>)}
                 {standing === 'live' && <Button kind="plain" onClick={() => { close(); window.open(publicUrl(world, post), '_blank', 'noopener'); }}>{t('Open page')}</Button>}
               </div>
             </>
