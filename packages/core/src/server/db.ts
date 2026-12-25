@@ -4,6 +4,9 @@
 import about from '../../../../package.json' with { type: 'json' };
 import { BLOCKS } from '../shared/protocol.ts';
 
+/** Of what a row may hold, so much is left for what else stands in it. */
+export const BESIDE = 64 * 1024;
+
 export interface Query<Row, Given extends unknown[]> {
   all(...given: Given): Row[];
   get(...given: Given): Row | null;
@@ -11,6 +14,8 @@ export interface Query<Row, Given extends unknown[]> {
 }
 
 export interface Database {
+  /** So many bytes one row may hold, where there is a limit, as there is at the edge. */
+  readonly most?: number;
   query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
   /** All of it, or none. */
   transaction<Result>(work: () => Result): () => Result;
@@ -34,6 +39,7 @@ export function watch(db: Database): Watched {
   // What was undone, or may be anything.
   let all = 0;
   const it: Watched = {
+    most: db.most,
     query<Row, Given extends unknown[]>(sql: string): Query<Row, Given> {
       const query = db.query<Row, Given>(sql);
       let tables = changed.get(sql);
@@ -141,6 +147,14 @@ CREATE TABLE IF NOT EXISTS published (
   slug TEXT NOT NULL,
   content TEXT NOT NULL,
   at TEXT NOT NULL
+) STRICT;
+
+/* What went out of a post in several rows, when it is too large for the one. */
+CREATE TABLE IF NOT EXISTS published_pieces (
+  post TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  piece TEXT NOT NULL,
+  PRIMARY KEY (post, n)
 ) STRICT;
 
 /* Posts that were deleted, with what was said beside them, as they stood in records.

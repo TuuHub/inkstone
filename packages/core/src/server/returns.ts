@@ -13,6 +13,7 @@ import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { together } from './together.ts';
 import type { UnreadEdits } from './unread.ts';
+import { contentOf } from './out.ts';
 
 /** A node of Lexical, which Ghost keeps its texts in. */
 export interface Lexical { type: string; children?: Lexical[]; text?: string; format?: number | string; [more: string]: unknown }
@@ -167,7 +168,9 @@ export class Returns {
   /** A post that readers find at an address, as a text here names it. */
   linkOf(address: string): string | null {
     const [at, hash = ''] = address.split(/(?=#)/u) as [string, string?];
-    const found = this.store.db.query<{ post: string; content: string }, [string]>('SELECT post, content FROM published WHERE instr(content, ?)').all(JSON.stringify(at)).find(({ content }) => Object.values((JSON.parse(content) as Published).texts).some(({ url }) => url === at));
+    // One in pieces does not have its words in this row, so it is looked at in any case.
+    const found = this.store.db.query<{ post: string; content: string }, [string]>(`SELECT post, content FROM published WHERE instr(content, ?) OR instr(content, '{"pieces":') = 1`).all(JSON.stringify(at))
+      .find(({ post, content }) => Object.values((JSON.parse(contentOf(this.store.db, post, content)) as Published).texts).some(({ url }) => url === at));
     return found ? linkTo(this.origin, found.post) + hash : null;
   }
 

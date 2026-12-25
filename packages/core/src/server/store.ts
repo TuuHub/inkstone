@@ -12,10 +12,11 @@ import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
-import { watch, type Database, type Watched } from './db.ts';
+import { BESIDE, watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
 import type { Change } from './lines.ts';
+import { Mistake } from './mistake.ts';
 import { Away, type Missed } from './missed.ts';
 
 type Fields = Record<string, unknown>;
@@ -790,10 +791,17 @@ export class Store {
     return last !== null && isPerson(last.by) && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
   }
 
+  /** Throws where so much would not fit into a row, before anything is done with it. */
+  room(bytes: number): void {
+    const { most } = this.db;
+    if (most && bytes > most - BESIDE) throw new Mistake(`That is ${(bytes / 1024 / 1024).toFixed(1)} MB in one change, and here one can be ${most / 1024 / 1024} MB at most. Make it in several smaller ones.`);
+  }
+
   /** Adds a change to a text and passes it on. Null when its post is gone. `at`: when it was written, if that was before now. */
   write(body: string, data: Uint8Array, by = OWNER, from: unknown = null, at = ''): number | null {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return null;
+    this.room(data.length);
     // Throws on bytes that are not an update, before they reach the disk.
     const { ds } = Y.decodeUpdate(data);
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;

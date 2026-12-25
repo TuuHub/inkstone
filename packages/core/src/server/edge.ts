@@ -46,12 +46,16 @@ interface Env extends Record<string, unknown> {
 
 // --- The database ----------------------------------------------------------------------
 
+/** A row in the storage of an object holds no more. */
+const ROW = 8 * 1024 * 1024;
+
 function database(storage: State['storage']): Database {
   const plain = (row: Record<string, unknown>) => {
     for (const [name, value] of Object.entries(row)) if (value instanceof ArrayBuffer) row[name] = new Uint8Array(value);
     return row;
   };
   return {
+    most: ROW,
     query: <Row, Given extends unknown[]>(text: string) => {
       const ask = (given: Given) => storage.sql.exec(text, ...given);
       return {

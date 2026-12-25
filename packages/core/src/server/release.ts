@@ -13,7 +13,7 @@ import type { Audio } from '../shared/speech.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
-import type { Out } from './out.ts';
+import { contentOf, type Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -141,11 +141,12 @@ export class Releases {
   private async catchUp(): Promise<void> {
     const revisions = this.store.revisions();
     for (const { post: id, content: was } of this.store.db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
-      const content = JSON.parse(was) as Published;
+      const all = contentOf(this.store.db, id, was);
+      const content = JSON.parse(all) as Published;
       const post = this.store.get('post', id);
       if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
       await this.ready(post);
-      if (JSON.stringify(this.out.whole(id)) === was) this.out.change(id, this.compose(post, content.release, content.updatedAt));
+      if (JSON.stringify(this.out.whole(id)) === all) this.out.change(id, this.compose(post, content.release, content.updatedAt));
     }
   }
 
@@ -289,7 +290,8 @@ export class Releases {
 
   /** Posts that are out and would look different by the blocks, or the one, as defined now. */
   private outdated(only?: string): { row: { post: string; space: string }; content: Published }[] {
-    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: was, ...row }) => {
+    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: kept, ...row }) => {
+      const was = contentOf(this.store.db, row.post, kept);
       const content = JSON.parse(was) as Published;
       const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text, only)])) };
       return JSON.stringify(next) === was ? [] : [{ row, content: next }];
@@ -333,7 +335,7 @@ export class Releases {
   /** What readers have to hear, beside what there is: `same`, `other` or `none`. Null while the text here is not theirs. */
   heard(post: Post, lang: string): 'none' | 'same' | 'other' | null {
     const row = post.live && this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post.id);
-    const text = row ? (JSON.parse(row.content) as Published).texts[lang] : null;
+    const text = row ? (JSON.parse(contentOf(this.store.db, post.id, row.content)) as Published).texts[lang] : null;
     const body = bodyId(post, lang);
     if (!text || this.store.revOf(body) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
     const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
@@ -348,7 +350,8 @@ export class Releases {
     await this.ready(out.post, out.texts);
     const row = this.store.db.query<{ space: string; content: string }, [string]>('SELECT space, content FROM published WHERE post = ?').get(id);
     if (!row) return false;
-    const content = JSON.parse(row.content) as Published;
+    const was = contentOf(this.store.db, id, row.content);
+    const content = JSON.parse(was) as Published;
     // Something else went out while this was put together, and it takes its own.
     if (content.release !== before!.live!.release) return false;
     const shown = this.speech.choice.player === 'start';
@@ -356,7 +359,7 @@ export class Releases {
       const node = out.texts.find((one) => one.lang === lang)?.node;
       return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
     })) };
-    if (JSON.stringify(next) === row.content) return false;
+    if (JSON.stringify(next) === was) return false;
     this.out.change(id, next);
     const trouble = await this.outlets.send(row.space, [id], `Read out: ${out.post.title || out.post.slug}`) ?? await this.call(row.space, { event: 'speech', posts: [{ id, slug: content.slug }] });
     if (trouble) console.error('speech', trouble);
