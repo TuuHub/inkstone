@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 
 import { createApp, type App, type Line, type Pages } from './app.ts';
 import { LINK_MINUTES } from './auth.ts';
-import { configFrom, type ConfigFile } from './config.ts';
+import { configFrom, WrongSetting, type Config, type ConfigFile } from './config.ts';
 import { prepare, TooNew, type Database } from './db.ts';
 import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
 
@@ -42,8 +42,6 @@ interface Env extends Record<string, unknown> {
   ASSETS: Fetcher;
   /** What `config.json` holds on a machine. */
   CONFIG?: ConfigFile | string;
-  /** Asks for a link to sign in with, where there is no command line to ask. */
-  LINK_KEY?: string;
 }
 
 // --- The database ----------------------------------------------------------------------
@@ -152,29 +150,62 @@ function pagesFrom(assets: Fetcher): Pages {
 
 // --- The object --------------------------------------------------------------------------------
 
+const away = (words: string) => new Response(`${words}\n`, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+
+/** Where the browser is. Cloudflare has HTTPS for every address, also when somebody came without. */
+export function opened(address: string): string {
+  const url = new URL(address);
+  if (!/^(?:localhost|127\.\d+\.\d+\.\d+|\[::1\])$/u.test(url.hostname)) url.protocol = 'https:';
+  return url.origin;
+}
+
 /** Often enough that what is under way is not put to sleep. */
 const AWAKE_MS = 20_000;
 
 export class Inkstone {
   private app!: App;
-  /** Why the library was not opened. */
+  private db: Database;
+  /** Why it does not run, and what to do about it. */
   private trouble = '';
+  /** The address it goes by is the one it has for good. */
+  private isHome = false;
   private known = new WeakMap<EdgeSocket, Line>();
 
   constructor(private state: State, private env: Env) {
-    const config = configFrom(typeof env.CONFIG === 'string' ? JSON.parse(env.CONFIG) as ConfigFile : env.CONFIG ?? {}, env as Record<string, string | undefined>);
-    const db = database(state.storage);
+    this.db = database(state.storage);
     try {
-      state.storage.transactionSync(() => { prepare(db); });
+      state.storage.transactionSync(() => { prepare(this.db); });
+      // Without one of its own it stays where it was. Before that, whoever comes says where it is.
+      const origin = env.ORIGIN || this.db.query<{ home: string | null }, []>('SELECT home FROM about').get()?.home;
+      if (origin) this.open(this.config(origin as string));
+      else this.config();
     } catch (error) {
-      if (!(error instanceof TooNew)) throw error;
-      this.trouble = error.message;
-      return;
+      if (error instanceof TooNew) this.trouble = `${error.message} Deploy that version again.`;
+      else if (error instanceof WrongSetting) this.trouble = `${error.message}. Change it at Cloudflare, under Settings of this Worker.`;
+      else throw error;
     }
-    this.app = createApp(config, { db, ground: new BoundBucket(env.MEDIA), pages: pagesFrom(env.ASSETS) });
+  }
+
+  private config(origin = ''): Config {
+    const { CONFIG = {} } = this.env;
+    return configFrom(typeof CONFIG === 'string' ? JSON.parse(CONFIG) as ConfigFile : CONFIG, { ...this.env as Record<string, string | undefined>, ORIGIN: origin });
+  }
+
+  private open(config: Config): void {
+    this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA), pages: pagesFrom(this.env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
-    for (const socket of state.getWebSockets()) this.line(socket);
+    for (const socket of this.state.getWebSockets()) this.line(socket);
     this.app.resume();
+  }
+
+  /** Until somebody has an account nothing hangs on the address, so it is the one that was opened. */
+  private settle(request: Request): void {
+    if (this.isHome) return;
+    this.isHome = Boolean(this.env.ORIGIN) || (Boolean(this.app) && !this.app.auth.isNew());
+    const origin = opened(request.url);
+    if (this.isHome || this.app?.config.origin === origin) return;
+    this.app?.close();
+    this.open(this.config(origin));
   }
 
   private line(socket: EdgeSocket): Line {
@@ -202,8 +233,10 @@ export class Inkstone {
   }
 
   async fetch(request: Request): Promise<Response> {
-    if (this.trouble) return new Response(`${this.trouble} Deploy that version again.\n`, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+    if (this.trouble) return away(this.trouble);
+    this.settle(request);
     const { pathname } = new URL(request.url);
+    if (!this.app.config.linkKey && this.app.auth.isNew()) return away('Nobody can sign in yet. Add a secret named LINK_KEY at Cloudflare, under Settings of this Worker: 12 characters or more, that you make up. Then open this page again.');
     if (pathname === '/link' && request.method === 'POST') return this.link(request);
     const answer = await this.app.fetch(request, {
       upgrade: (session) => {
@@ -222,10 +255,10 @@ export class Inkstone {
 
   /** What `bun run link` prints on a machine. */
   private link(request: Request): Response {
-    const key = this.env.LINK_KEY ?? '';
-    const digest = (text: string) => createHash('sha256').update(text).digest('hex');
-    if (key.length < 24) return new Response('Set LINK_KEY to 24 letters or more first.\n', { status: 503 });
-    if (digest(request.headers.get('authorization') ?? '') !== digest(`Bearer ${key}`)) return new Response('Not the key.\n', { status: 401 });
+    if (!this.app.config.linkKey) return away('Set the secret LINK_KEY first, to 12 characters or more.');
+    const fits = this.app.auth.fits((request.headers.get('authorization') ?? '').replace(/^Bearer /u, ''));
+    if (!fits) return new Response('Not the key.\n', { status: 401 });
+    if (fits !== true) return new Response(`Too many tries. Wait ${Math.ceil(fits.wait / 1000)} seconds.\n`, { status: 429 });
     const minutes = Math.min(24 * 60, Math.max(1, Number(new URL(request.url).searchParams.get('minutes')) || LINK_MINUTES));
     return new Response(`Good once, for ${minutes} minutes: ${this.app.auth.makeLink(minutes)}\n`, { headers: { 'Cache-Control': 'no-store' } });
   }
@@ -252,7 +285,7 @@ export class Inkstone {
   }
 
   async alarm(): Promise<void> {
-    if (this.trouble) return;
+    if (this.trouble || !this.app) return;
     await this.app.keepTime();
     await this.stayAwake();
   }
@@ -260,7 +293,6 @@ export class Inkstone {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (!env.ORIGIN) return new Response('Set ORIGIN to the address of this Inkstone, such as https://write.example.com.\n', { status: 503 });
     const { pathname } = new URL(request.url);
     // Most of what readers ask for is a file in the bound bucket, and needs no more than that.
     const name = pathname.startsWith('/media/') ? pathname.slice(7) : '';

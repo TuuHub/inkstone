@@ -19,7 +19,7 @@ settled();
 const live = opened(() => new Live(readConfig, undefined, { dist: join(import.meta.dir, '../../dist') }));
 const { app, server } = live;
 console.log(`${app.store.settings.name} is on ${app.config.origin} (port ${server.port})`);
-if (!app.auth.passkeys() && !app.auth.passwords()) console.log(`Sign in within ten minutes: ${app.auth.makeLink()}`);
+if (app.auth.isNew()) console.log(`Sign in within ten minutes: ${app.auth.makeLink()}`);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

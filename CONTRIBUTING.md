@@ -35,7 +35,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 ## A release
 
-`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. It carries `inkstone-cloudflare.tgz`, which `bun run build:edge` makes, and `cloudflare` deploys. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
 
 The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inkstone`, under the same version. That in the `package.json` of `packages/core` and `packages/kit` is never used, and `private` there keeps anybody from publishing them by themselves. `bun packages/publish.ts` does it, and only on the commit the tag is on. A trial version is what `npm install` gives until there is a stable one, and later goes by `@beta`. A new package goes up by hand once, with the same command. After that, let npm trust `release.yml`: `npx npm@12 trust github <name> --file release.yml --repo TuuHub/inkstone --allow-publish`. If the workflow does not publish within two days, npm forgets that and has to be told again.
 
@@ -47,6 +47,8 @@ The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inks
 | `packages/core/src/server` | The server. `machine.ts` is what is only true with Bun and a disk, `edge.ts` what is only true on Cloudflare |
 | `src/client` | The app |
 | `src/server` | What starts the server: on a machine, on Cloudflare, and for a link to sign in |
+| `cloudflare` | What the button Deploy to Cloudflare copies into somebody's own repository. It builds nothing and takes a release, so whatever it needs of a new version has to come with that |
+| `install.sh` | Puts Inkstone on a machine with Docker, in one line |
 | `src/parts` | What lies beside the built app: letters for PDF, scripts for other sites, licences |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of, with how they look. It knows nothing of the app |
 | `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
