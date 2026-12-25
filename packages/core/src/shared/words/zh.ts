@@ -1520,6 +1520,7 @@ export const zh = {
   'Version': '版本',
   'Up to date': '已是最新',
   '{version} is out': '{version} 已发布',
+  'Log': '日志',
   'Template': '模板',
   'Templates': '模板',
   'Snippet': '片段',

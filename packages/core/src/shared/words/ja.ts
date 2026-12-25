@@ -1524,6 +1524,7 @@ export const ja = {
   'Version': 'バージョン',
   'Up to date': '最新です',
   '{version} is out': '{version}が公開されています',
+  'Log': 'ログ',
   'Template': 'テンプレート',
   'Templates': 'テンプレート',
   'Snippet': 'スニペット',
