@@ -4,6 +4,7 @@
 
 import * as React from 'react';
 
+import { plain } from '#core/shared/find.ts';
 import { isByHand, isLent, type Post, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { newBlank } from './actions.ts';
@@ -53,9 +54,9 @@ function Choose({ space, onDone }: { space: Space; onDone: () => void }) {
   const posts = usePosts();
   const spaces = useSpaces();
   const [query, setQuery] = React.useState('');
-  const words = query.trim().toLowerCase();
+  const words = plain(query).trim();
   const used = new Set(spaces.map(({ conventions }) => conventions));
-  const found = posts.filter((post) => post.title && !post.archivedAt && titleOf(post).toLowerCase().includes(words))
+  const found = posts.filter((post) => post.title && !post.archivedAt && plain(titleOf(post)).includes(words))
     .sort((a, b) => Number(used.has(b.id)) - Number(used.has(a.id)) || b.updatedAt.localeCompare(a.updatedAt)).slice(0, 30);
   return (
     <Picker

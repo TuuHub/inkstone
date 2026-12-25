@@ -114,7 +114,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const store = new Store(db);
   const texts = new Texts(config.songSources);
   const sites = new Sites(store, config);
-  const cards = new Cards(store, config);
+  const cards = new Cards(store, config, (space) => sites.zone(space));
   const songs = new Songs(db, config, sites);
   const shelf = new Shelf(store, texts, config, songs, new Films(db));
   const files = new Files(db, ground, config.bucket, config.origin);
@@ -135,17 +135,17 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
   const given = (space: string, posts?: string[]): string => {
     const kept = posts ? null : store.get('space', space);
-    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}`;
+    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}.${sites.zone(space)}`;
   };
   const drafts = new Drafts(db, store, releases, sites, config, (post, lang) => {
     const whole = outside(cards.give(shelf.give(post, { draws: new Set() })));
     const { title, html, seo: { description } } = whole.texts[lang]!;
     // A site that is given files makes its page of the Markdown in them.
     const isFiled = sites.links(store.get('post', post.id)!.space).outlet !== null;
-    return { title, html: isFiled ? shownBy(outside(shelf.whole(post.texts[lang]!), lang)) : html, description, publishedAt: whole.publishedAt, shareImage: whole.shareImage, lang };
+    return { title, html: isFiled ? shownBy(outside(shelf.whole(post.texts[lang]!), lang)) : html, description, publishedAt: whole.publishedAt, zone: sites.zone(store.get('post', post.id)!.space), shareImage: whole.shareImage, lang };
   });
   const exports = new Exports(store, texts, config, files);
-  const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
+  const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin, (space) => sites.zone(space));
   const unread = new UnreadEdits(store);
   const widgets = new Widgets(db, files, pages, config.origin);
   shelf.heights = (name) => widgets.known(name);

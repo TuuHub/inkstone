@@ -4,6 +4,7 @@
 import { settled } from '../../../../typst/src/setup.ts';
 import { toTypst, type Source } from '../../../../typst/src/write.ts';
 import { underCover } from '../../shared/caption.ts';
+import { dayIn } from '../../shared/card.ts';
 import { langsOf, inLang, type Post } from '../../shared/model.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
@@ -50,7 +51,7 @@ function kindOf(bytes: Uint8Array): string | null {
 const NOTHING = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#f1f0ed"/></svg>';
 
 export class Sheets {
-  constructor(private store: Store, private releases: Releases, private shelf: Shelf, private links: Links, private files: Files, private outside: (post: Published) => Published, private origin: string) {}
+  constructor(private store: Store, private releases: Releases, private shelf: Shelf, private links: Links, private files: Files, private outside: (post: Published) => Published, private origin: string, private zone: (space: string) => string) {}
 
   /** What the file is called: as the post is, since a person will look for it. */
   name(post: Post, lang: string, ending: string): string {
@@ -70,7 +71,7 @@ export class Sheets {
     const text = now.texts[lang] ?? now.texts[now.lang]!;
     const note = this.store.kindOf(post) !== 'site';
     const authors = note ? [] : now.authors.map(({ name }) => name).filter(Boolean);
-    const day = new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(post.publishedAt ?? post.updatedAt));
+    const day = dayIn(post.publishedAt ?? post.updatedAt, lang, this.zone(post.space));
     return {
       title: text.title,
       about: post.visibility === 'page' ? '' : [...authors, day].join(' · '),

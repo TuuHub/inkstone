@@ -93,3 +93,16 @@ test('what is selected is looked for as long as it is on one line', () => {
   pick(5, 13);
   expect(selectedWords(view.state)).toBe('');
 });
+
+test('the other way of writing Chinese is found, and is left alone where both are there', () => {
+  const view = open(line(text('後來，皇后')), line(text('后来')));
+  lookFor(view, '后来', 0);
+  expect(foundIn(view.state).places).toHaveLength(2);
+  lookFor(view, '后', 0);
+  expect(foundIn(view.state).places).toHaveLength(3);
+  expect(replaceAll(view, '候')).toBe(2);
+  expect(said(view)).toEqual(['後來，皇候', '候来']);
+  lookFor(view, '后来', 0);
+  expect(replaceAll(view, '然后')).toBe(1);
+  expect(said(view)).toEqual(['然后，皇候', '候来']);
+});

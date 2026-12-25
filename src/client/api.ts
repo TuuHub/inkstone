@@ -319,6 +319,8 @@ export const api = {
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  /** Readers get again what they had before that. */
+  putBack: (id: string) => post(`posts/${id}/put-back`),
   /** Out of the trash, with what went there along with it. */
   bringBack: (id: string) => post(`trash/${id}`),
   forget: (id: string) => ask('DELETE', `trash/${id}`),

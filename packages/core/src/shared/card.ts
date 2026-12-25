@@ -47,5 +47,5 @@ export function cardAddress({ card, cardTheme }: Card, facts: CardFacts): string
   return url.href;
 }
 
-/** A day the way the language of the text says it. */
-export const cardDay = (date: string, lang: string): string => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(date));
+/** A day the way the language of the text says it. `zone`: where it is that day, or else here. */
+export const dayIn = (date: string, lang: string, zone?: string): string => new Intl.DateTimeFormat(lang, { dateStyle: 'long', timeZone: zone }).format(new Date(date));

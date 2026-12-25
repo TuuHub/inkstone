@@ -1,5 +1,6 @@
 // Where each setting is, for the list beside them and for finding one by name.
 
+import { plain } from '#core/shared/find.ts';
 import { t } from '#core/shared/words.ts';
 import type { IconName } from '#ui/icons.tsx';
 import { allows, type World } from './library.tsx';
@@ -75,6 +76,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
   ['site', t('Colour'), 'accent color colour yanse 颜色 强调色'],
   ['site', t('Post address'), 'address url link domain time zone wangzhi yuming shiqu duijie 网址 域名 时区 对接'],
+  ['site', t('Also public on Inkstone'), 'read reader public private copy feed rss gongkai yuedu 公开 阅读页 关闭 订阅'],
   ['site', t('Draft preview'), 'draft preview yulan 预览'],
   ['site', t('Deploy after publishing'), 'deploy hook webhook build bushu gouzi 部署'],
   ['site', t('Share images'), 'og ogis share card cover fenxiang fengmian 分享 封面 卡片'],
@@ -114,9 +116,9 @@ const ROWS: [Section, string, string, string?][] = [
 const fits = (name: string) => name !== t('Top bar') || !isNarrow();
 
 export function findSettings(world: World, query: string): Found[] {
-  const words = query.trim().toLowerCase();
+  const words = plain(query).trim();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => opensTo(world, section) && fits(name) && `${name} ${SECTION_NAMES[section]} ${more}`.toLowerCase().includes(words))
+  return ROWS.filter(([section, name, more]) => opensTo(world, section) && fits(name) && plain(`${name} ${SECTION_NAMES[section]} ${more}`).includes(words))
     .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 

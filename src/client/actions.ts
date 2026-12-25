@@ -60,8 +60,9 @@ export async function removePost(world: World, post: Post): Promise<void> {
   const { sync } = world;
   // The server keeps what readers can still see.
   if (below(sync.posts, post.id).some(({ live }) => live)) { say(t('Unpublish its subpages first'), { bad: true }); return; }
-  if (post.live) {
-    // Readers lose the page at once. Undo brings the post back, as a draft.
+  const wasLive = Boolean(post.live);
+  if (wasLive) {
+    // Readers lose the page at once, and have it again as it was when this is undone.
     if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'), t('Readers can no longer open it'))) return;
     try {
       await api.unpublish(post.id);
@@ -83,7 +84,10 @@ export async function removePost(world: World, post: Post): Promise<void> {
   remove(sync, 'post', post.id, {
     along,
     said: along.length ? t('Moved to the trash, with {n} page under it|Moved to the trash, with {n} pages under it', { n: along.length }) : post.title.trim() ? t('Moved to the trash') : undefined,
-    back: () => { if (here) go(to.post(post.id)); },
+    back: () => {
+      if (here) go(to.post(post.id));
+      if (wasLive) void api.putBack(post.id).then(() => say(t('Published again')), () => say(t('Restored as a draft'), { bad: true }));
+    },
   });
 }
 

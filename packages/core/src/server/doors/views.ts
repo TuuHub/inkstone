@@ -25,7 +25,7 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
@@ -35,7 +35,7 @@ export const views = ({ config, store, releases, ready, given, drafts, sheets, g
   function show(published: Published, lang: string): Response {
     const post = whole(published);
     const text = post.texts[lang];
-    return text ? html(renderPost(post, lang, text, config, store.settings, true), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
+    return text ? html(renderPost(post, lang, text, config, store.settings, true, sites.zone(store.get('post', published.id)?.space ?? MAIN)), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
   /** The draft on a page of the site it is for. */
@@ -47,11 +47,11 @@ export const views = ({ config, store, releases, ready, given, drafts, sheets, g
   const { out } = releases;
   const read = (request: Request, id: string, slug?: string, lang?: string): Response => {
     const space = store.get('space', id);
-    if (!space) return nothing();
+    if (!space || !sites.reader(id)) return nothing();
     const settings = () => ({ ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) });
     const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
     const list = (name: string, headers: Record<string, string>, make: () => string) => ready.open(request, `read ${id} ${name}`, () => given(id), () => ({ headers, body: make() }));
-    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`));
+    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`, sites.zone(id)));
     if (slug === FEED) return list(FEED, XML('application/atom+xml'), () => feedOf(latest(releases.listed(id)).map((post) => outside(shelf.give(releases.whole(post.id, id)!, { draws: new Set(), plain: true }))), { name: settings().name, home, feed: `${home}/${FEED}` }));
     if (slug === MAP) return list(MAP, XML('application/xml'), () => mapOf(releases.listed(id)));
     const whose = out.whose(slug, id);
@@ -63,7 +63,7 @@ export const views = ({ config, store, releases, ready, given, drafts, sheets, g
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings), of: [...led] };
+      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, false, sites.zone(id)), of: [...led] };
     });
   };
 

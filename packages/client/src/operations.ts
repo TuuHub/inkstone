@@ -106,6 +106,7 @@ export interface Space {
   steps: boolean;
   icon: string;
   time_zone?: string;
+  reader?: boolean;
   draws?: string[];
   card?: string;
   card_theme?: string;
@@ -812,6 +813,8 @@ export interface Operations {
     address?: string;
     /** For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC. */
     time_zone?: string;
+    /** Whether anybody can also read the posts of a site elsewhere here, under /read. Yes when never set. */
+    reader?: boolean;
     /** For a site: the same for a translation, with {lang} in it too. */
     translation?: string;
     /** For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts. */

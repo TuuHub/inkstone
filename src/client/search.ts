@@ -1,13 +1,7 @@
 // Finding a post again by what somebody remembers of it: words in any order,
-// with or without accents, in the title, the text and the tags.
+// in simplified or traditional characters, in the title, the text and the tags.
 
-/** Letters as they are looked for. Each stays in its place, so that a find can be shown in the text itself. */
-export const plain = (text: string): string => text.toLowerCase().length === text.length
-  ? text.toLowerCase().replace(/[^\p{ASCII}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu, (letter) => {
-    const bare = letter.normalize('NFKD').replace(/\p{M}/gu, '');
-    return bare.length === letter.length ? bare : letter;
-  })
-  : [...text].map((letter) => (letter.toLowerCase().length === letter.length ? letter.toLowerCase() : letter)).join('');
+import { plain } from '#core/shared/find.ts';
 
 export interface Searched {
   /** Its titles and address, in every language. */

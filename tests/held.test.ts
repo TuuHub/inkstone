@@ -176,7 +176,7 @@ test('the words of texts are found, and what leads where, after each change', ()
   say('post-a:zh', '屋顶上的雨。');
   say('post-b', 'Snow, 100% of it_');
   expect(found('roof')).toEqual(['post-a']);
-  expect(found('雨')).toEqual(['post-a:zh']);
+  expect(found('雨')).toEqual(['post-a']);
   expect(found('0% of it_')).toEqual(['post-b']);
   const leads = (post: string, words = all) => { const { known, unread } = words.leadingTo(post); expect(unread).toEqual([]); return known; };
   expect(leads('post-b')).toEqual(['post-a']);

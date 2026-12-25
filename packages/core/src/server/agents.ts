@@ -10,9 +10,9 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
-import { placesOf } from '../shared/says.ts';
 import type { Presence, Thrown, Tx } from '../shared/protocol.ts';
 import { mergeRecord, pick } from '../shared/merge.ts';
 import { readBlock } from '../shared/blocks/file.ts';
@@ -170,7 +170,7 @@ function latest(posts: Post[], most: number): Post[] {
   return first;
 }
 const inFields = (post: Post): string => {
-  const said = saidBy.get(post) ?? Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' ').toLowerCase();
+  const said = saidBy.get(post) ?? folded(Object.entries(post).filter(([key]) => /^(?:title|slug|excerpt)/u.test(key)).map(([, value]) => value).join(' '));
   saidBy.set(post, said);
   return said;
 };
@@ -415,7 +415,7 @@ export class Agents {
   }
   private blanksIn({ authors, space }: Pick<Post, 'authors' | 'space'>, lang: string) {
     const home = this.store.get('space', space);
-    return blanksFor({ authors }, this.store.settings, lang, home ? placesOf(home).zone : '');
+    return blanksFor({ authors }, this.store.settings, lang, home ? this.sites.zone(space) : '');
   }
 
   /** `sheet` holds how a text lies on paper and all that goes with it. What is left out stays. */
@@ -657,7 +657,7 @@ export class Agents {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
           if (Number.isNaN(since)) throw new Mistake('changed_since is not a time. Give it such as 2026-05-01T09:00:00Z.');
-          const words = String(input.query ?? '').toLowerCase().split(/\s+/u).filter(Boolean).map((word) => ({ word, texts: this.words.holding(word) }));
+          const words = folded(String(input.query ?? '')).split(/\s+/u).filter(Boolean).map((word) => ({ word, texts: this.words.holding(word) }));
           const posts = this.posts(agent)
             .filter((post) => post.keptAs === input.kept_as)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))

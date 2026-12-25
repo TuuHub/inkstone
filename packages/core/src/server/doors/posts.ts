@@ -66,6 +66,7 @@ export const posts = (house: House) => {
     })
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
+    .post('/posts/:id/put-back', publishes, out, (c) => { const back = releases.putBack(c.req.param('id'), c.get('me').id); return back ? json(back) : no(409, 'gone'); })
     .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
     .post('/posts/:id/share', publishes, out, (c) => share(c, 'post'))
     // All of it, and all that will be in it: for whoever decides who gets in.

@@ -7,6 +7,7 @@ import { isIP } from 'node:net';
 
 import { SAYS_AT } from '../shared/says.ts';
 import type { LinkFace } from '../../../text/src/cards.ts';
+import { signed } from './asking.ts';
 import { readSays, type Heard } from './says.ts';
 
 const TIMEOUT = 6_000;
@@ -180,11 +181,11 @@ export async function readFace(html: string, address: string): Promise<LinkFace>
   };
 }
 
-/** Asks for what is at an address out in the world, however often it sends one on, and never for anything in here. */
-export async function fetchOut(address: string, signal: AbortSignal, headers: Record<string, string>): Promise<{ response: Response; at: string } | null> {
+/** Asks for what is at an address out in the world, however often it sends one on, and never for anything in here. `own`: what else goes along to this one. */
+export async function fetchOut(address: string, signal: AbortSignal, headers: Record<string, string>, own: (address: string) => Record<string, string> = () => ({})): Promise<{ response: Response; at: string } | null> {
   let at = address;
   for (let hop = 0; hop < HOPS; hop += 1) {
-    const response = await askOut(at, { signal, headers: { 'User-Agent': AS, ...headers } });
+    const response = await askOut(at, { signal, headers: { 'User-Agent': AS, ...headers, ...own(at) } });
     if (!response) return null;
     const next = response.headers.get('location');
     if (response.status < 300 || response.status >= 400 || !next) return { response, at };
@@ -198,9 +199,10 @@ export async function fetchOut(address: string, signal: AbortSignal, headers: Re
 export const wanted = (languages: readonly string[]): string => [...new Set([...languages.flatMap((lang) => (lang === 'zh' ? ['zh-CN', 'zh'] : [lang])), 'en'])]
   .slice(0, 9).map((lang, index) => (index ? `${lang};q=${(1 - index / 10).toFixed(1)}` : lang)).join(',');
 
-export async function faceOf(address: string, languages: readonly string[]): Promise<LinkFace | null> {
+/** `keyAt`: the key of a site that is written for here, which its own pages are asked for with. */
+export async function faceOf(address: string, languages: readonly string[], keyAt: (address: string) => string | null = () => null): Promise<LinkFace | null> {
   try {
-    const found = await fetchOut(address, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': wanted(languages) });
+    const found = await fetchOut(address, AbortSignal.timeout(TIMEOUT), { Accept: 'text/html,application/xhtml+xml', 'Accept-Language': wanted(languages) }, (at) => { const key = keyAt(at); return key ? signed(at, key) : {}; });
     if (!found) return null;
     const { response, at } = found;
     const type = response.headers.get('content-type') ?? '';

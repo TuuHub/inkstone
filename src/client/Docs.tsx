@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { plain } from '#core/shared/find.ts';
 import { relay, t, tellIn, type Words } from '#core/shared/words.ts';
 import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
@@ -175,9 +176,9 @@ interface Hit { id: string; at: string; name: string; page: string }
 
 /** Where the words are: first the headings that have them, then the texts. */
 async function find(query: string): Promise<Hit[]> {
-  const words = query.trim().toLowerCase();
+  const words = plain(query).trim();
   const all = await Promise.all(DOCS.map(async ([id, page]) => (await load(id)).parts.map((part) => ({ ...part, id, page }))));
-  const has = (text: string) => text.toLowerCase().includes(words);
+  const has = (text: string) => plain(text).includes(words);
   const parts = all.flat();
   return [...parts.filter(({ name }) => has(name)), ...parts.filter(({ name, text }) => !has(name) && has(text))].map(({ id, at, name, page }) => ({ id, at, name: at ? name : page, page }));
 }

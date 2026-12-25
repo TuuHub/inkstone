@@ -9,6 +9,7 @@ These parts are not under the TuuHub License. Each keeps its own.
 | Names and shapes of controls for widgets, `packages/widgets/parts/ui.tsx` | [shadcn/ui](https://github.com/shadcn-ui/ui), copyright (c) 2023 shadcn | MIT |
 | Marks of Next.js, Astro, Hugo, Hexo and MCP, `src/client/signs.tsx` | [Simple Icons](https://github.com/simple-icons/simple-icons). The marks belong to their projects | CC0 |
 | Styles for formulas, `packages/text/src/maths-style.ts` | [Temml](https://github.com/ronkok/Temml), copyright (c) 2020 Ron Kok | MIT |
+| Pairs of traditional and simplified characters, `packages/core/src/shared/han.ts` | [OpenCC](https://github.com/BYVoid/OpenCC), copyright (c) Carbo Kuo and contributors. Put into another form, one simplified character for each | Apache License 2.0 |
 | Pictures, film and sound of the demo, `demo/media`, and where they appear in `.github/images` | Named one by one in [`demo/media/credits.ts`](demo/media/credits.ts) | [Unsplash](https://unsplash.com/license), [Pexels](https://www.pexels.com/license/), CC0 |
 
 The MIT licence:

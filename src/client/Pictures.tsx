@@ -5,6 +5,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import * as React from 'react';
 import { flushSync } from 'react-dom';
 
+import { plain } from '#core/shared/find.ts';
 import type { Photo } from '#core/shared/outside.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
@@ -160,8 +161,8 @@ function useUsed(words: string): Photo[] {
   const { sync } = useWorld();
   const seen = useGlimpses();
   const all = React.useMemo(() => usedBefore(sync.posts, seen), [sync, seen]);
-  const asked = words.toLowerCase();
-  return all.filter(({ alt, title }) => `${alt}\n${title}`.toLowerCase().includes(asked))
+  const asked = plain(words);
+  return all.filter(({ alt, title }) => plain(`${alt}\n${title}`).includes(asked))
     .map(({ src, w, h, alt, title, post }) => ({ src, w: w ?? 0, h: h ?? 0, alt, color: 'var(--fill)', by: { name: title || t('Untitled'), url: `/p/${post}` } }));
 }
 

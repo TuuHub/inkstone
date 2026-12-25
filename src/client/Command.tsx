@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { isLent, MAIN, langsOf, postOfBody, type Post } from '#core/shared/model.ts';
-import { saidMaths } from '#text/maths.ts';
+import { plain, saidIn } from '#core/shared/find.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';
@@ -47,7 +47,7 @@ export function Command({ onClose }: { onClose: () => void }) {
   const kept = [...useKeptPosts('template'), ...useKeptPosts('snippet')];
   const [query, setQuery] = React.useState('');
   const here = route.page === 'post' ? posts.find((post) => post.id === route.id) : undefined;
-  const words = query.trim().toLowerCase();
+  const words = plain(query).trim();
 
   const writes = here !== undefined && allows(world, 'write', here);
   const placed = here !== undefined && !isLent(here.space);
@@ -90,7 +90,7 @@ export function Command({ onClose }: { onClose: () => void }) {
     ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     // What a space is like is on a panel of its own, which its menu opens.
     ...(words && allows(world, 'manage', 'all') ? spacesOf(world).filter(({ id }) => !isLent(id)).map((space): Act => ({
-      id: `space:${space.id}`, name: 'gear', label: `${spaceName(space)} › ${MANNERS.slice(space.id === MAIN ? 1 : 0).find((name) => name.toLowerCase().includes(words)) ?? t('Settings')}`,
+      id: `space:${space.id}`, name: 'gear', label: `${spaceName(space)} › ${MANNERS.slice(space.id === MAIN ? 1 : 0).find((name) => plain(name).includes(words)) ?? t('Settings')}`,
       words: 'space settings sort order status template conventions kongjian paixu zhuangtai muban yueding shezhi 空间 设置',
       run: () => setSpace(space.id),
     })) : []),
@@ -111,8 +111,7 @@ export function Command({ onClose }: { onClose: () => void }) {
       for (const [body, rev] of copies) {
         // Only what is new: with a thousand of them, reading all for each that comes in would never end.
         if (rev !== null && seen.current.get(body)?.rev === rev) continue;
-        // A space where a block ends, or two words would be one.
-        const text = await sync.glance(body, (doc) => { const node = read(doc); return node.textBetween(0, node.content.size, ' ', (leaf) => (leaf.type.name === 'math' ? saidMaths(String(leaf.attrs.tex)) : ' ')); });
+        const text = await sync.glance(body, (doc) => saidIn(read(doc)));
         seen.current.set(body, { rev, text });
         if (!current) return;
       }
@@ -144,10 +143,10 @@ export function Command({ onClose }: { onClose: () => void }) {
   const markOf = (post: Post) => (post.keptAs ? <Icon name={post.keptAs} /> : <PostDot post={post} />);
   // Nothing is called that yet. Where all that is new begins as a template, the template gives the title.
   const make = room && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
-  const actions = acts.filter((act) => !words || `${act.label} ${act.words}`.toLowerCase().includes(words));
+  const actions = acts.filter((act) => !words || plain(`${act.label} ${act.words}`).includes(words));
   const choices: Choice[] = [
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, ...(here && { group: titleOf(here) }) }))),
-    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !titleOf(post).toLowerCase().includes(words) ? post.slug : undefined, group: t('Posts') })),
+    ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !plain(titleOf(post)).includes(words) ? post.slug : undefined, group: t('Posts') })),
     ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
     ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
     ...(make ? [make] : []),

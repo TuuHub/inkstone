@@ -67,8 +67,10 @@ export interface SpaceFields {
   order: number;
   /** Where its posts end up: `https://example.com/blog/{slug}`, also with `{year}`, `{month}` and `{day}`. Empty for this server's own pages. */
   address: string;
-  /** Where on earth those days begin and end. Empty for UTC. */
+  /** Where on earth those days begin and end. Empty for UTC in the address, and for where the owner is in what readers see. */
   zone: string;
+  /** Whether this server's own pages show its posts too, once they are somewhere else. Missing for yes. */
+  reader?: boolean;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
   /** Where its pages are, such as an About: `https://example.com/{slug}`. Empty for the address of its posts. */
@@ -240,6 +242,8 @@ export interface ReleaseFields {
   liveAt: string | null;
   /** Whether readers had it in their lists before this. */
   before?: boolean;
+  /** Nobody is told of it: there is no hook and no repository. The site has to look by itself. */
+  quiet?: boolean;
   /** The agent that had asked for it, where somebody else sent it out. */
   asker?: string;
 }
@@ -520,7 +524,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

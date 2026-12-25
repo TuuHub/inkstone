@@ -3,6 +3,7 @@
 // the release id so that Inkstone can see it arrived.
 
 import { underCover } from '../shared/caption.ts';
+import { dayIn } from '../shared/card.ts';
 import { dirOf, isLatin, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { coloured } from './coloured.ts';
@@ -11,7 +12,6 @@ import { WIDTHS } from './files.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
-const day = (date: string, lang: string) => new Intl.DateTimeFormat(lang, { dateStyle: 'long' }).format(new Date(date));
 
 /** Cloudflare's Rocket Loader puts itself before a page's scripts unless they say no, and the rules of our pages do not let it run. Goes before `src`. */
 export const AS_IT_IS = 'data-cfasync="false"';
@@ -127,7 +127,7 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false, zone?: string): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -150,7 +150,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const caption = underCover(post, lang);
   const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
-  const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${day(post.publishedAt, lang)}</time>`}${others}`;
+  const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${dayIn(post.publishedAt, lang, zone)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
@@ -158,7 +158,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
 export const renderNothing = (settings: SettingsFields, home: string): string =>
   page(settings.languages[0]!, settings, `<title>404 · ${escape(settings.name)}</title><meta name="robots" content="noindex">`, `<h1>404</h1><p class="meta"><a href="${escape(home)}">${escape(settings.name)}</a></p>`);
 
-export function renderList(posts: Published[], settings: SettingsFields, feed: string): string {
+export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string): string {
   const { name, languages } = settings;
   const shown = posts.filter((post) => post.visibility === 'public');
   const link = ({ lang, texts }: Published) => `<a href="${escape(texts[lang]!.url ?? '')}">${escape(texts[lang]!.title)}</a>`;
@@ -166,7 +166,7 @@ export function renderList(posts: Published[], settings: SettingsFields, feed: s
   // One that lies under a post kept out of lists stands at the top.
   const laid = shown.some(({ under }) => under !== undefined) && shown.filter(({ under }) => !shown.some(({ id }) => id === under)).map((post) => `<li>${link(post)}${tree(post.id)}</li>`).join('');
   const rows = laid || shown.sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
-    .map((post) => `<li>${link(post)}<time>${day(post.publishedAt, post.lang)}</time></li>`).join('');
+    .map((post) => `<li>${link(post)}<time>${dayIn(post.publishedAt, post.lang, zone)}</time></li>`).join('');
   const pages = posts.filter((post) => post.visibility === 'page').sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).map(link).join('');
   return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
 }

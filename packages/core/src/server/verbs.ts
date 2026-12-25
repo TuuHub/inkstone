@@ -8,6 +8,7 @@
 // at who may, and tests/verbs.test.ts sees that none is out of reach.
 
 import type { Offer } from './agents.ts';
+import { plain } from '../shared/find.ts';
 import { TRASH_DAYS } from '../shared/model.ts';
 import { Mistake } from './mistake.ts';
 import { flag, list, string, type Input } from './tool.ts';
@@ -316,7 +317,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, and leaves what you do not name. Only when the owner asked for it. What each means and how it stands: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how all of this is set up, leaving what you do not name. Only when the owner asked for it. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out, a space or tag is made new, and a site is the first.'), 'save_space', 'save_tag', 'connect_site'],
@@ -435,8 +436,8 @@ export function toldInVerbs(value: unknown): unknown {
 }
 /** Of what a list gave, only the entries with all these words in them. */
 export function withWords(value: unknown, words: string): unknown {
-  const wanted = words.toLowerCase().split(/\s+/u).filter(Boolean);
-  const has = (entry: unknown) => { const text = JSON.stringify(entry).toLowerCase(); return wanted.every((word) => text.includes(word)); };
+  const wanted = plain(words).split(/\s+/u).filter(Boolean);
+  const has = (entry: unknown) => { const text = plain(JSON.stringify(entry)); return wanted.every((word) => text.includes(word)); };
   return Object.fromEntries(Object.entries(value as object).map(([name, entries]) => [name,
     Array.isArray(entries) ? entries.filter(has) : typeof entries === 'object' && entries ? Object.fromEntries(Object.entries(entries).filter(has)) : entries]));
 }

@@ -3,6 +3,7 @@
 // address opens one post for some hours, and is all that whoever has it can do.
 // A site with no page for drafts lends one of a post it already has: borrow.ts.
 
+import { askSite } from './asking.ts';
 import { hash, secret } from './auth.ts';
 import { borrow, type Said } from './borrow.ts';
 import type { Config } from './config.ts';
@@ -69,10 +70,10 @@ export class Drafts {
     for (const [key, { at }] of this.pages) if (now - at > FRESH_MS) this.pages.delete(key);
     const kept = this.pages.get(url);
     if (kept) return kept.page;
-    const page = fetch(url, { headers: { Accept: 'text/html', 'User-Agent': 'inkstone' }, signal: AbortSignal.timeout(TIMEOUT) }).then(async (response) => {
+    const page = askSite(url, this.sites.keyAt(url), { headers: { Accept: 'text/html' }, signal: AbortSignal.timeout(TIMEOUT) }).then(async ({ response, url: at }) => {
       if (!response.ok || !response.headers.get('content-type')?.startsWith('text/html')) return null;
       const text = await response.text();
-      return text.length < LIMIT ? { page: text, url: response.url || url } : null;
+      return text.length < LIMIT ? { page: text, url: at } : null;
     }).catch(() => null);
     this.pages.set(url, { at: now, page });
     return page;

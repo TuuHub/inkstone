@@ -4,13 +4,14 @@
 
 import type { Node } from '@tiptap/pm/model';
 
+import { plain, saidIn } from '../shared/find.ts';
 import { postOfBody } from '../shared/model.ts';
 import { linkedIn } from '../shared/text/posts.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
 /** To be counted up when the words of a text are found in another way. All of them are read anew then. */
-const HOW = 1;
+const HOW = 2;
 /** Of more than so many that nobody read yet it is not worth waiting for. */
 const FEW = 50;
 /** So long somebody who looks for a word waits for texts that were read before and changed since. */
@@ -75,7 +76,7 @@ export class Words {
         if (this.isRead(body) || !this.store.has('post', postOfBody(body))) continue;
         const { rev, state } = this.store.body(body);
         const node = this.nodeOf(state);
-        db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, node?.textContent.toLowerCase() ?? '');
+        db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, node ? plain(saidIn(node)) : '');
         db.query('DELETE FROM leads WHERE body = ?').run(body);
         if (node) for (const post of linkedIn(node, this.origin).keys()) db.query('INSERT INTO leads (post, body) VALUES (?, ?)').run(post, body);
         revs.set(body, rev);
@@ -85,14 +86,14 @@ export class Words {
     return bodies.slice(at);
   }
 
-  /** Texts with this in them, which is given in small letters. */
+  /** Posts with this in a text of theirs, which is given as it is looked for. */
   holding(word: string): Set<string> {
     const revs = this.revs();
     const old = this.old();
     this.look(old.filter((body) => !revs.has(body)));
     // While very many write, one of these may be found by what it said a moment ago.
     this.look(old.filter((body) => revs.has(body)), performance.now() + A_WHILE_MS);
-    return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => body));
+    return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => postOfBody(body)));
   }
 
   /** Texts that lead to this post. `unread`: any of these may as well, as too many were not read. */
