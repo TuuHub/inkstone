@@ -68,18 +68,19 @@ test('a temporary file that cannot be removed does not fail the upload', async (
   try { expect(await library(r2).files.keep(sent(filled(9 * MB, 2)))).toMatchObject({ size: 9 * MB }); } finally { console.error = said; }
 });
 
-test('once a day what was left on its way in goes, and what nothing was written of is written down', async () => {
+test('once a day what was left on its way in goes, and nothing else is touched or taken for its own', async () => {
   const at = library();
   at.r2.page = 2;
-  const orphan = nameOf(filled(10, 3));
-  for (const [key, age] of [['coming/old-one', 2 * DAY], ['coming/old-two', 2 * DAY], ['coming/new', 60_000], [orphan, 0], ['not-ours.txt', 9 * DAY]] as const) {
+  // It may be that of another Inkstone with the same bucket.
+  const other = nameOf(filled(10, 3));
+  for (const [key, age] of [['coming/old-one', 2 * DAY], ['coming/old-two', 2 * DAY], ['coming/new', 60_000], [other, 9 * DAY], ['not-ours.txt', 9 * DAY]] as const) {
     at.r2.objects.set(key, { bytes: filled(10, 3), uploaded: new Date(Date.now() - age) });
   }
   for (let n = 0; n < 3; n += 1) await at.object.fetch(new Request(`${HOME}/health`));
   await Bun.sleep(50);
-  expect(stays(at.r2)).toEqual([orphan, 'coming/new', 'not-ours.txt'].sort());
-  expect(at.rows()).toEqual([orphan]);
-  expect(at.r2.asked.filter((what) => what === 'list').length).toBe(3);
+  expect(stays(at.r2)).toEqual([other, 'coming/new', 'not-ours.txt'].sort());
+  expect(at.rows()).toEqual([]);
+  expect(at.r2.asked.filter((what) => what === 'list').length).toBe(2);
   // Woken again the same day, it does not look once more.
   at.r2.asked = [];
   const again = new Inkstone((at.object as any).state, at.env as never);

@@ -24,7 +24,7 @@ interface Upload {
 }
 interface R2 {
   createMultipartUpload(key: string): Promise<Upload>;
-  list(options?: { cursor?: string }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
+  list(options: { prefix: string; cursor?: string }): Promise<{ objects: { key: string; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
   head(key: string): Promise<{ size: number } | null>;
   get(key: string, options?: { range: { offset: number; length: number } }): Promise<R2Body | null>;
   put(key: string, body: ReadableStream | Uint8Array, options?: { httpMetadata: { contentType: string; cacheControl?: string } }): Promise<unknown>;
@@ -179,18 +179,19 @@ class BoundBucket implements Ground {
     return this.r2.delete(key).catch((error: unknown) => console.error('drop', key, error instanceof Error ? error.message : error));
   }
 
-  /** Takes away what was left on its way in, and names all else there is. */
-  async sweep(): Promise<string[]> {
-    const names: string[] = [];
+  /**
+   * Takes away what was left on its way in. What else lies there without being
+   * written down stays as it is: the bucket may be that of another Inkstone too,
+   * and what is written down here can be thrown out here.
+   */
+  async sweep(): Promise<void> {
     let cursor: string | undefined;
     do {
-      const page = await this.r2.list(cursor ? { cursor } : {});
-      const old = page.objects.filter(({ key, uploaded }) => key.startsWith(PASSING) && uploaded.getTime() < Date.now() - DAY_MS).map(({ key }) => key);
+      const page = await this.r2.list({ prefix: PASSING, cursor });
+      const old = page.objects.filter(({ uploaded }) => uploaded.getTime() < Date.now() - DAY_MS).map(({ key }) => key);
       if (old.length) await this.r2.delete(old);
-      names.push(...page.objects.map(({ key }) => key).filter((key) => !key.startsWith(PASSING)));
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
-    return names;
   }
 
   async put(name: string, coming: Coming, type: string): Promise<void> {
@@ -419,7 +420,7 @@ export class Inkstone {
       const last = Number(await this.state.storage.get('tidied') ?? 0);
       if (Date.now() - last < DAY_MS) { this.tidied = last; return; }
       await this.state.storage.put('tidied', this.tidied);
-      await this.app.files.adopt(await new BoundBucket(this.env.MEDIA).sweep());
+      await new BoundBucket(this.env.MEDIA).sweep();
     } catch (error) {
       console.error('tidy', error instanceof Error ? error.message : error);
     }

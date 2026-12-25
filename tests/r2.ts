@@ -68,9 +68,9 @@ export class FakeR2 {
     for (const key of all) this.objects.delete(key);
   }
 
-  async list({ cursor }: { cursor?: string } = {}) {
+  async list({ prefix = '', cursor }: { prefix?: string; cursor?: string } = {}) {
     this.asked.push('list');
-    const keys = [...this.objects.keys()].sort().filter((key) => !cursor || key > cursor);
+    const keys = [...this.objects.keys()].sort().filter((key) => key.startsWith(prefix) && (!cursor || key > cursor));
     const objects = keys.slice(0, this.page).map((key) => ({ key, uploaded: this.objects.get(key)!.uploaded }));
     return { objects, truncated: keys.length > objects.length, cursor: objects.at(-1)?.key };
   }

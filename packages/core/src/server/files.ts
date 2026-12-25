@@ -276,11 +276,6 @@ export class Files {
     return null;
   }
 
-  /** Writes down what lies here and nothing was written of: a server stopped between the two. */
-  async adopt(names: string[]): Promise<void> {
-    for (const name of names) await this.find(name);
-  }
-
   // --- In and out --------------------------------------------------------------------
 
   /** A picture larger than a page needs is made smaller first. `asIs`: not this one, as earlier versions kept them. */
