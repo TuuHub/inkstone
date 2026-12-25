@@ -15,6 +15,8 @@ const HOW = 1;
 const FEW = 50;
 /** So long somebody who looks for a word waits for texts that were read before and changed since. */
 const A_WHILE_MS = 100;
+/** And for no more of them than this. At the edge the clock stands still while a program works, so no time runs out there. */
+export const AT_ONCE = 2000;
 
 export class Words {
   /** Which revision of each text was read. */
@@ -91,7 +93,7 @@ export class Words {
     const old = this.old();
     this.look(old.filter((body) => !revs.has(body)));
     // While very many write, one of these may be found by what it said a moment ago.
-    this.look(old.filter((body) => revs.has(body)), performance.now() + A_WHILE_MS);
+    this.look(old.filter((body) => revs.has(body)).slice(0, AT_ONCE), performance.now() + A_WHILE_MS);
     return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => body));
   }
 

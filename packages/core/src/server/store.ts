@@ -28,6 +28,13 @@ const STAY_LOOSE = 50;
 const OPEN = 4;
 /** A post, and what is said beside it. */
 const WITH_POST = "((model = 'post' AND id = ?1) OR (model = 'remark' AND fields ->> 'post' = ?1))";
+/**
+ * The texts of a post: its own, and that in each other language, `id:lang`. A
+ * range, as `;` comes right after `:`. With LIKE an `_` in an id would stand for
+ * any letter and a capital for a small one, and at the edge it takes no pattern
+ * longer than 50 bytes.
+ */
+export const TEXTS_OF = "(body = ?1 OR (body > ?1 || ':' AND body < ?1 || ';'))";
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 /** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
 const FRESH_MS = 24 * 60 * 60_000;
@@ -382,7 +389,7 @@ export class Store {
   private isBlank(id: string): boolean {
     const text = (body: string) => { const doc = this.doc(body); const is = doc.getXmlFragment('default').toString(); doc.destroy(); return is; };
     return !Object.entries(this.get('post', id)!).some(([key, value]) => (WRITTEN.test(key) || key === 'cover' || key === 'shareImage') && value)
-      && !this.db.query("SELECT 1 FROM versions WHERE body = ?1 OR body LIKE ?1 || ':%'").get(id)
+      && !this.db.query(`SELECT 1 FROM versions WHERE ${TEXTS_OF}`).get(id)
       && !this.by('remark', 'post', id).length
       && Object.keys(this.newest(id)).every((body) => !text(body).replace(/<\/?paragraph>/gu, ''));
   }
@@ -426,7 +433,7 @@ export class Store {
     this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
     this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
     this.db.query('DELETE FROM late WHERE post = ?').run(id);
-    for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+    for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE ${TEXTS_OF}`).run(id);
   }
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
