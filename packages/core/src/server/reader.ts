@@ -31,6 +31,15 @@ const JAPANESE = `${GOTHIC}
 :root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
 em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
+/** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
+const CHINESE = `:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
+/**
+ * The last two characters of a paragraph stay on one line, so that none is left
+ * on the last one alone. `text-wrap: pretty` would do it too, but Safari's own
+ * way of it breaks every line of Han a tenth short of the edge.
+ */
+const END = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}[、。」』》】！），：；？—’”…]*(?=\s*(?:<\/(?:a|em|strong|mark|s|u)>\s*)*<\/(?:p|li|td|figcaption|blockquote)>)/gu;
+export const heldEnds = (html: string): string => html.replace(END, '<span class="together">$&</span>');
 /** Latin letters are low: the larger they are, the closer their lines stand, and a line of them is shorter. The same numbers as in the editor (styles.css). */
 const LATINS = `:root[data-latin]{--long:640px}[data-latin] .prose>:is(p,ul,ol,blockquote){letter-spacing:-.011em}[data-latin] h1{line-height:1.22;letter-spacing:-.02em}[data-latin] :where(.prose) h2{line-height:1.3;letter-spacing:-.018em}[data-latin] :where(.prose) h3{line-height:1.4;letter-spacing:-.014em}
 [data-latin] :is(h1,h2,h3,h4){text-wrap:balance}[data-latin] p{text-wrap:pretty}[data-latin] .prose :is(pre,code,math){letter-spacing:0}[data-latin]:not([data-font=sans]) :is(.prose>:is(p,ul,ol,blockquote),h1,h2,h3){letter-spacing:0}[data-latin]:is([data-font=serif],[data-font=kai]) .prose{font-size:17px}`;
@@ -68,6 +77,7 @@ li>p{margin:0 0 .25em}
 .prose .task-list-item>input:checked::after{content:'';display:block;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 6.8l2.4 2.4L10 4.2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
 p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}
 ${JAPANESE}
+${CHINESE}.together{white-space:nowrap}
 ${LATINS}
 blockquote{margin-inline:0;padding-inline-start:18px;border-inline-start:1px solid color-mix(in oklab,var(--ink) 32%,transparent);color:var(--ink-2)}blockquote>p{margin:0 0 .6em}blockquote>p:last-child{margin:0}
 code{padding:.12em .36em;border-radius:5px;background:var(--fill);font:.875em var(--code)}
@@ -135,7 +145,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
-  const html = coloured(withFootnotes(text.html));
+  const html = heldEnds(coloured(withFootnotes(text.html)));
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
   const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';

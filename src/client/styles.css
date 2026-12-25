@@ -1224,9 +1224,9 @@ textarea.title::placeholder { opacity: 0.45; }
 :is(.prose, .doc) :is(a, u):lang(ja) { text-underline-offset: 0.3em; }
 /* Between phrases, where nobody is typing. Elsewhere lines would move under the hand. */
 .doc :is(h1, h2, h3):lang(ja) { word-break: auto-phrase; text-wrap: balance; }
-.doc :is(p, li):lang(ja) { hanging-punctuation: allow-end; text-wrap: pretty; }
+.doc :is(p, li):is(:lang(zh), :lang(ja)) { hanging-punctuation: allow-end; text-wrap: pretty; }
 /* Safari's own way of pretty gives a Japanese paragraph lines it does not need (WebKit 332074). */
-@supports (hanging-punctuation: first) { .doc :is(p, li):lang(ja) { text-wrap: wrap; } }
+@supports (hanging-punctuation: first) { .doc :is(p, li):is(:lang(zh), :lang(ja)) { text-wrap: wrap; } }
 /* It breaks Chinese a tenth short of the edge, on every line. */
 @supports (hanging-punctuation: first) { :is(.entry-title:has(> :is(:lang(zh), :lang(ja))), .ed-link-text > :is(b, span):is(:lang(zh), :lang(ja))) { text-wrap-style: auto; } }
 /* One on its way: where its lines will be. */

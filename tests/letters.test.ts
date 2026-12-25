@@ -2,6 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
+import { heldEnds } from '#core/server/reader.ts';
 import { isLatin, LATIN } from '#core/shared/model.ts';
 
 const SHEETS = ['packages/ui/src/tokens.css', 'packages/ui/src/base.css', 'src/client/styles.css', 'packages/theme/src/styles/page.css', 'packages/theme/src/styles/essays.css'];
@@ -26,4 +27,10 @@ test('Han and kana keep Safari from breaking them short of the edge', async () =
     const css = await Bun.file(file).text();
     expect([file, /@supports \(hanging-punctuation: first\) \{[^}]*:lang\(zh\)/u.test(css)]).toEqual([file, true]);
   }
+});
+
+test('a paragraph of Han never ends with one character on a line of its own', () => {
+  expect(heldEnds('<p>最后加盐。</p><li><p>都<strong>擦干。</strong></p></li>')).toBe('<p>最后<span class="together">加盐。</span></p><li><p>都<strong><span class="together">擦干。</span></strong></p></li>');
+  // Nothing in the middle of one, nor in Latin letters or code.
+  for (const html of ['<p>一行<br>two</p>', '<p>The end.</p>', '<pre><code>// 完了</code></pre>', '<h2>最后加盐</h2>']) expect(heldEnds(html)).toBe(html);
 });

@@ -219,7 +219,8 @@
 /* No line begins with a small kana or ー, Latin letters stand a little apart, and nothing is slanted. */
 :root:lang(ja), [lang|='ja'] { line-break: strict; text-autospace: normal; font-synthesis-style: none; }
 :is(pre, code, kbd):lang(ja) { text-autospace: no-autospace; text-spacing-trim: space-all; }
-em:lang(ja) { font-style: normal; font-weight: 500; }
+/* Neither Han nor kana have an italic: a browser would only slant them. */
+em:is(:lang(zh), :lang(ja)) { font-style: normal; font-weight: 500; }
 /* Kana as wide as they are drawn, for what is large. */
 :is(h1, h2, h3, h4):lang(ja) { font-feature-settings: 'palt'; }
 
