@@ -2483,7 +2483,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
   .agent-bar .button:not(.button-icon) { --sides: var(--space-3); flex: none; }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
-  .agent-bar:not(.agent-open) .agent-said p { font-size: 13px; }
+  /* One size for the whole line. What changed is darker, and nothing in it is heavier. */
+  .agent-bar:not(.agent-open) .agent-said p { font: var(--font-touch-second); }
+  .agent-bar .entry-rest { color: var(--ink-2); }
+  .part-who time { font: var(--font-touch-note); }
   .part-foot { gap: 0; }
   .part-foot .button-icon { width: 30px; }
 }

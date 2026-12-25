@@ -1005,22 +1005,30 @@ test.describe('on a phone', () => {
   test('a post that moves in has its words on it from the first moment', async ({ inside: page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     // This browser has it by then.
-    await page.goto('/p/demo-lake');
-    await expect(textOf(page)).toContainText('in the woods');
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('works offline');
     await page.goto('/all');
-    const row = page.locator('.entry-title > a', { hasText: 'Walden' });
+    const row = page.locator('.entry-title > a', { hasText: 'Write here' });
     await expect(row).toBeVisible();
     await page.evaluate(() => {
       const start = document.startViewTransition.bind(document);
       document.startViewTransition = (how) => {
         const pass = start(how);
-        void pass.ready.then(() => { (window as { seen?: string }).seen = document.querySelector('.prose')?.textContent ?? ''; });
+        void pass.ready.then(() => {
+          const text = document.querySelector('.prose')!;
+          (window as { seen?: object }).seen = { words: text.textContent, at: text.children[2]!.getBoundingClientRect().top, editor: text.matches('[contenteditable]') };
+        });
         return pass;
       };
     });
     await row.tap();
-    await expect(page).toHaveURL(/\/p\/demo-lake/u);
-    await expect.poll(() => page.evaluate(() => (window as { seen?: string }).seen)).toContain('in the woods');
+    await expect(page).toHaveURL(/\/p\/demo-start/u);
+    const seen = () => page.evaluate(() => (window as { seen?: { words: string; at: number; editor: boolean } }).seen);
+    await expect.poll(async () => (await seen())?.words).toContain('works offline');
+    // The editor is built once the page is on its way, and moves nothing.
+    expect((await seen())!.editor).toBe(false);
+    await expect(textOf(page)).toHaveAttribute('contenteditable', 'true');
+    expect(await textOf(page).locator('> :nth-child(3)').evaluate((block) => block.getBoundingClientRect().top)).toBeCloseTo((await seen())!.at, 0);
   });
 
   test('a row of the list says who waits with a face, and how far along a post is with a sign behind its title', async ({ inside: page }) => {

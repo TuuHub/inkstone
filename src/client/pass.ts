@@ -34,23 +34,41 @@ if (CAN) window.addEventListener('popstate', (event) => { seen = (event as { has
 /** Two frames so close after one another, and the page has nothing left to do that would hold up the next. */
 const CLOSE_MS = 34;
 const HOLD_MS = 250;
+const isPass = ({ effect }: Animation): boolean => effect instanceof KeyframeEffect && Boolean(effect.pseudoElement?.startsWith('::view-transition'));
+/** Of the page itself. One that never ends, as the sign that something is being waited for, goes on. */
+const isOwn = (one: Animation): boolean => one instanceof CSSAnimation && !isPass(one) && one.effect?.getComputedTiming().endTime !== Infinity;
+let begun: Promise<void> = Promise.resolve();
+/** Once what moves is on its way. What takes long waits for that: before, it would hold up the finger, and from then on the browser moves the page by itself. */
+export const onWay = (): Promise<void> => begun;
 /**
  * The clock of a movement runs from the moment it is asked for, also while the new page is still being drawn. In Safari it
  * then began a third of the way in, or was over before anything was seen. So it waits at its beginning until frames come.
  */
 function hold(pass: ViewTransition): ViewTransition {
+  let begin = () => undefined as void;
+  begun = new Promise((resolve) => { begin = resolve; });
+  // A page that comes in moves as one: what would open, rise or fade in on it by itself is there already.
+  const settle = ({ target }: Event) => { if (target instanceof Element) for (const one of target.getAnimations()) if (isOwn(one)) one.finish(); };
+  document.addEventListener('animationstart', settle, true);
   pass.ready.then(() => {
-    const all = document.getAnimations().filter(({ effect }) => effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition'));
-    for (const one of all) one.pause();
+    const all: Animation[] = [];
+    for (const one of document.getAnimations()) if (isPass(one)) { one.pause(); all.push(one); } else if (isOwn(one)) one.finish();
     let [first, last] = [0, 0];
     const look = (now: number) => {
-      if (last && (now - last < CLOSE_MS || now - first > HOLD_MS)) { for (const one of all) one.play(); return; }
+      if (last && (now - last < CLOSE_MS || now - first > HOLD_MS)) {
+        for (const one of all) one.play();
+        // Safari hands it on with the next picture, and nothing holds it up from then on.
+        requestAnimationFrame(() => setTimeout(begin));
+        return;
+      }
       first ||= now;
       last = now;
       requestAnimationFrame(look);
     };
     requestAnimationFrame(look);
-  }, () => undefined);
+  }, begin);
+  const end = () => { document.removeEventListener('animationstart', settle, true); begin(); };
+  pass.finished.then(end, end);
   return pass;
 }
 if (CAN) {
@@ -90,7 +108,7 @@ export const passes = CAN && {
 /** What a page has to have before it moves: see `readyWith`. */
 let ready: ((post: string, lang: string | undefined) => Promise<unknown> | undefined) | undefined;
 /** Longer than this a finger does not wait for a page to move. */
-const WAIT_MS = 120;
+const WAIT_MS = 50;
 export const readyWith = (get: typeof ready): void => { ready = get; };
 /** Only where it moves. Elsewhere somebody may be typing already, and the page is there as soon as it can be. */
 export const readied = (post: string, lang: string | undefined): Promise<void> | undefined => {

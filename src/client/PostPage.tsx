@@ -11,6 +11,7 @@ import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
+import { First } from './editor/First.tsx';
 import { placesOf } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -31,6 +32,8 @@ import { usePrefs } from './prefs.ts';
 import { useQuiet } from './quiet.ts';
 import { Paper } from './paper/Paper.tsx';
 import { Setup } from './paper/Setup.tsx';
+import { cameBy, isPassing, onWay } from './pass.ts';
+import { lastIn } from './places.ts';
 import { openPreview, Preview, type View } from './Preview.tsx';
 import { hueOf } from './others.ts';
 import { Publish } from './Publish.tsx';
@@ -89,6 +92,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
+  /** The page still moves in, and its editor has yet to be built. Not where the text has to be at a certain place first. */
+  const [comes, setComes] = React.useState(() => isPassing() && cameBy() === 'in' && !lastIn(bodyId(post, lang)));
+  React.useEffect(() => {
+    if (!comes) return undefined;
+    let here = true;
+    void onWay().then(() => { if (here) setComes(false); });
+    return () => { here = false; };
+  }, [comes]);
   // The page is for writing. Only who opens the properties themselves finds them open the next time.
   const [stays, setStays] = useKept('properties', false);
   const [side, setSide] = React.useState<Side | 'none'>(stays ? 'panel' : 'none');
@@ -201,12 +212,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   const body = bodyId(post, lang);
   const threads = useThreads(body);
+  // Words that somebody proposes stand in the text, and only the editor draws them.
+  const first = comes && !threads.some(({ first: { edit } }) => edit);
   const [active, setActive] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   /** Wanted beside the text, however little room that leaves it. */
   const [asked, setAsked] = React.useState(false);
   const sideShown = side !== 'none' && !view;
-  const fits = useFits(desk, ROOM_FOR_NOTES + (sideShown ? aside : 0));
+  const fits = useFits(narrow ? null : desk, ROOM_FOR_NOTES + (sideShown ? aside : 0));
   /** Level with their words beside the text. Where there is no room for that, one at a time right under them. */
   const notes = narrow || !(threads.length || draft) ? undefined : (fits || asked) && !split && !besideOpen ? 'beside' : 'over';
   const showNotes = () => { if (view) setView(null); if (notes === 'over') { setSide('none'); setAsked(true); } };
@@ -292,7 +305,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const bare = !note && writes && !post.shareImage;
   const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(text && opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
-  const changes = { post, lang, editor, called, onLook: setLooking, seeing };
+  const changes = { post, lang, editor, comes: comes || (!editor && Boolean(text && opens)), called, onLook: setLooking, seeing };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   useQuiet(`${sideOpen} ${side} ${view}`);
   /** Whether it stands in the line above, and not under More. A note that others see always says so. */
@@ -379,7 +392,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
             {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
-            {text && opens && (
+            {text && opens && first && <First doc={text.doc} lang={lang} numbered={Boolean(post.numbering)} />}
+            {text && opens && !first && (
               <Writing
                 key={bodyId(post, lang)}
                 body={bodyId(post, lang)}

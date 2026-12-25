@@ -182,10 +182,19 @@ export const useAllows = (need: Permission | Ability, where?: string | Post): bo
 export const isMe = ({ library }: World, by: string): boolean => by === (library.person?.id ?? OWNER);
 export const nameOf = ({ library, sync }: World, by: string): string => (isPerson(by) ? library.people?.[by] || (by === OWNER ? sync.settings.name : t('Somebody')) : by);
 
+/** One clock for all: a long list has a day in every row, and each with a clock of its own is slow to leave. */
+const ticked = new Set<() => void>();
+const told = () => { for (const listener of ticked) listener(); };
+let clock = 0;
 const tick = (listener: () => void) => {
-  const timer = window.setInterval(listener, 60_000);
-  document.addEventListener('visibilitychange', listener);
-  return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', listener); };
+  // React may hand the same one over twice.
+  const own = () => listener();
+  if (!ticked.size) { clock = window.setInterval(told, 60_000); document.addEventListener('visibilitychange', told); }
+  ticked.add(own);
+  return () => {
+    ticked.delete(own);
+    if (!ticked.size) { window.clearInterval(clock); document.removeEventListener('visibilitychange', told); }
+  };
 };
 /** The day it is, also on a page left open over midnight. */
 export const useToday = (): string => React.useSyncExternalStore(tick, () => dayOf());

@@ -97,12 +97,16 @@ class Lens {
     [...this.#row.children].slice(1).forEach((tab, place) => tab.toggleAttribute('data-lit', place === at));
   }
 
+  put(at: number): void {
+    this.at = at;
+    this.#say(at);
+  }
+
   go(at: number, pxPerSecond = 0): void {
     const cell = this.#row.offsetWidth / this.#many;
     const from = this.#middle() - cell / 2;
     const way = at * cell - from;
-    this.at = at;
-    this.#say(at);
+    this.put(at);
     if (Math.abs(way) < 1 || still()) return;
     // As it is now, wherever that is: it may have been on its way.
     const { scale } = getComputedStyle(this.#lens);
@@ -206,7 +210,8 @@ export function GlassBar({ label, tabs, current, page, boxes, away, action }: {
     const one = lens.current = new Lens(row.current!, at);
     return () => one.end();
   }, []);
-  React.useLayoutEffect(() => { if (lens.current!.at !== at) lens.current!.go(at); }, [at]);
+  // Nobody sees it go where the bar has left. To measure the way costs the page that comes now a layout of its own.
+  React.useLayoutEffect(() => { if (lens.current!.at !== at) lens.current![away ? 'put' : 'go'](at); }, [at, away]);
   // What was chosen may lead nowhere else.
   const back = useLatest(() => { if (lens.current!.at !== at) lens.current!.go(at); });
   const choose = (place: number) => {

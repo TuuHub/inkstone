@@ -1,6 +1,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
+import { isPassing, onWay } from './pass.ts';
 import { leaveTo, type Place } from './route.ts';
 import { onScroll } from './scroll.ts';
 import { useShell } from './shell.ts';
@@ -50,15 +51,17 @@ export function Middled({ name, ...rest }: { name: string } & React.HTMLAttribut
   const span = React.useRef<HTMLSpanElement>(null);
   React.useLayoutEffect(() => {
     const element = span.current!;
-    const again = () => fit(element, name);
-    again();
+    let here = true;
+    const again = () => { if (here) fit(element, name); };
     // The room it has, not what it takes of it. Other letters may still come, and are wider or narrower.
     const around = element.parentElement!;
-    let wide = around.clientWidth;
+    let wide = 0;
     const watch = new ResizeObserver(() => { if (around.clientWidth !== wide) { wide = around.clientWidth; again(); } });
-    watch.observe(around);
+    const begin = () => { if (!here) return; wide = around.clientWidth; again(); watch.observe(around); };
+    // A page that moves in begins at its top, where this is not seen yet, and to measure it would hold that page up.
+    if (isPassing()) { element.textContent = name; void onWay().then(begin); } else begin();
     document.fonts.addEventListener('loadingdone', again);
-    return () => { watch.disconnect(); document.fonts.removeEventListener('loadingdone', again); };
+    return () => { here = false; watch.disconnect(); document.fonts.removeEventListener('loadingdone', again); };
   }, [name]);
   return <span ref={span} {...rest} />;
 }
