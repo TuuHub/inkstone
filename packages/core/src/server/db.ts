@@ -534,7 +534,51 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
   client TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) STRICT;
+
+/* What follows waits only minutes, or a day at most, for somebody to come back. It is here and not in memory because
+   at the edge the object sleeps after ten quiet seconds. A machine starts without it: PASSING. */
+
+/* What a passkey was asked to sign, and until when. */
+CREATE TABLE IF NOT EXISTS challenges (
+  challenge TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Wrong passwords and keys in a row, by the hash of what they were for, and when the next may come. */
+CREATE TABLE IF NOT EXISTS tries (
+  what TEXT PRIMARY KEY,
+  wrong INTEGER NOT NULL,
+  until INTEGER NOT NULL
+) STRICT;
+
+/* What an app was handed to come back with, after the owner said yes. */
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  hash TEXT PRIMARY KEY,
+  client TEXT NOT NULL,
+  redirect TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* What guests did of late, so that nobody does too much of it. */
+CREATE TABLE IF NOT EXISTS paces (
+  what TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Pictures that were found at Unsplash, by address: what to say of one, and what to call when it is used. */
+CREATE TABLE IF NOT EXISTS photos_found (
+  name TEXT PRIMARY KEY,
+  photo TEXT NOT NULL,
+  used TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
 `;
+
+/** Of a day at most, and nothing that a machine keeps over a restart. */
+export const PASSING = ['challenges', 'tries', 'oauth_codes', 'paces', 'photos_found'];
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
@@ -595,7 +639,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
-  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug)');
+  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);
@@ -603,4 +647,4 @@ export function prepare<Of extends Database>(db: Of): Of {
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key', 'link_key'];
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key', 'link_key', ...PASSING];

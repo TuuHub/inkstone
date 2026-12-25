@@ -12,7 +12,7 @@ import { AvifWriter } from './avif.ts';
 import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
-import { prepare, type Database } from './db.ts';
+import { PASSING, prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, WIDTHS, type Coming, type Finer, type Ground } from './files.ts';
 import { inFewer } from './lines.ts';
 import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
@@ -480,6 +480,8 @@ interface With { folder?: string; db?: Database; dist?: string | null; times?: {
 /** `dist`: the folder of the app's own pages. Without them there is only what programs ask for. */
 export function start(config: Config, { folder = DATA, db = openDatabase(join(folder, 'inkstone.db')), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(join(folder, 'media')), port = config.port, backups }: With = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(listsIn(folder));
+  // What waits for somebody to come back ends with the process, as it would in memory.
+  for (const table of PASSING) db.exec(`DELETE FROM ${table}`);
   const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
   ground.sweep();
   app.files.learn(ground.list());

@@ -17,6 +17,8 @@ const TIMEOUT = 8_000;
 /** Searches are counted by the hour, and the same words find the same pictures. */
 const FRESH_MS = 60 * 60_000;
 const MOST_KEPT = 200;
+/** How long after a search a picture may be chosen from it. */
+const DAY_MS = 24 * 60 * 60_000;
 const WIDTH = 2000;
 const FROM = 'utm_source=inkstone&utm_medium=referral';
 
@@ -34,10 +36,12 @@ interface UnsplashPhoto {
 /** A picture by its address, however it was sized. */
 const nameOf = (src: string) => URL.parse(src)?.pathname ?? src;
 
+interface Found { photo: Photo; used: string }
+
 export class Photos {
   private kept = new Map<string, { at: number; answer: PhotosAnswer }>();
-  /** What was found here: the picture, and what to call when it is used. */
-  private found = new Map<string, { photo: Photo; used: string }>();
+  /** What was found here: the picture, and what to call when it is used. Those of Unsplash are in the library too, as this may be made anew before one is chosen. */
+  private found = new Map<string, Found>();
 
   constructor(private config: Pick<Config, 'unsplash' | 'ready'>, private db?: Database, private lock?: Lock) {}
 
@@ -125,7 +129,8 @@ export class Photos {
       if (!response.ok) return { ok: false, reason: 'unavailable' };
       const data = (await response.json()) as UnsplashPhoto[] | { results: UnsplashPhoto[]; total_pages: number };
       const list = Array.isArray(data) ? data : data.results;
-      const answer: PhotosAnswer = { ok: true, photos: list.map(this.read), more: Array.isArray(data) ? list.length === PER_PAGE : page < data.total_pages };
+      const answer = { ok: true as const, photos: list.map(this.read), more: Array.isArray(data) ? list.length === PER_PAGE : page < data.total_pages };
+      this.keep(answer.photos);
       this.kept.set(key, { at: Date.now(), answer });
       if (this.kept.size > MOST_KEPT) this.kept.delete(this.kept.keys().next().value!);
       return answer;
@@ -134,14 +139,34 @@ export class Photos {
     }
   }
 
+  private keep(photos: Photo[]): void {
+    const { db } = this;
+    db?.transaction(() => {
+      db.query('DELETE FROM photos_found WHERE expires_at <= ?').run(Date.now());
+      for (const { src } of photos) {
+        const name = nameOf(src);
+        const { photo, used } = this.found.get(name)!;
+        db.query('INSERT OR REPLACE INTO photos_found (name, photo, used, expires_at) VALUES (?, ?, ?, ?)').run(name, JSON.stringify(photo), used, Date.now() + DAY_MS);
+      }
+    })();
+  }
+
+  private foundAs(src: string): Found | null {
+    const name = nameOf(src);
+    const here = this.found.get(name);
+    if (here) return here;
+    const row = this.db?.query<{ photo: string; used: string }, [string, number]>('SELECT photo, used FROM photos_found WHERE name = ? AND expires_at > ?').get(name, Date.now());
+    return row ? { photo: JSON.parse(row.photo) as Photo, used: row.used } : null;
+  }
+
   /** A picture found here, by its address. */
   about(src: string): Photo | null {
-    return this.found.get(nameOf(src))?.photo ?? null;
+    return this.foundAs(src)?.photo ?? null;
   }
 
   /** Tells Unsplash that a picture found here is now in a post. */
   use(src: string): void {
-    const found = this.found.get(nameOf(src));
+    const found = this.foundAs(src);
     if (found?.used && this.canAsk) void this.ask(found.used).then((response) => response.body?.cancel(), () => undefined);
   }
 
