@@ -67,8 +67,11 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
   canvas.width = w;
   canvas.height = h;
   canvas.getContext('2d')!.drawImage(bitmap, 0, 0, w, h);
-  const blob = await new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, 'image/webp', QUALITY); });
-  // Safari may answer with a PNG; a small original is often better than either.
+  const as = (type: string, quality: number) => new Promise<Blob | null>((resolve) => { canvas.toBlob(resolve, type, quality); });
+  let blob = await as('image/webp', QUALITY);
+  // Safari may answer with a PNG, which is many times as large for a photo. The server makes a WebP of the JPEG.
+  if (blob?.type !== 'image/webp' && (file.type === 'image/jpeg' || isHeic(file))) blob = await as('image/jpeg', 0.92);
+  // A small original is often better than either.
   const known = /^image\/(?:webp|png|jpeg|avif)$/u.test(file.type);
   if (blob && (!known || scale < 1 || blob.size < file.size)) return { blob, w, h };
   // Drawn anew it says nothing of where it was taken. The file itself does.

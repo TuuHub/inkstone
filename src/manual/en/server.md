@@ -31,6 +31,10 @@ On Cloudflare, download everything under **Settings, Data** first: nothing is co
 
 **Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once a day at most, and tells them nothing of your library. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
 
+### When something goes wrong
+
+**Log** beside the version copies what happened in this browser lately, to go with a [report on GitHub](https://github.com/TuuHub/inkstone/issues): which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy it.
+
 ### Back to the version before
 
 With Docker, write the version you had into `.env`, such as `INKSTONE_VERSION=1.2.0`, and run `docker compose up -d`. Usually that is all, and nothing you wrote is lost. Take the line out again to go on with the newest. On Cloudflare it is a variable of the build, and then the last build once more.

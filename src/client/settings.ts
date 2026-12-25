@@ -107,6 +107,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Cloud drive'), 'dropbox onedrive google drive webdav nextcloud jianguoyun backup yunpan beifen 云盘 网盘 坚果云 备份'],
   ['data', t('Import'), 'import wordpress ghost markdown html daoru'],
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
+  ['data', t('Log'), 'log debug error bug problem trace rizhi cuowu guzhang 日志 错误 故障 ログ'],
 ];
 
 /** A phone has no room to choose what stands over a text. */

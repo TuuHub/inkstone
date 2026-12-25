@@ -8,11 +8,12 @@ import { open, rename, unlink } from 'node:fs/promises';
 import { dirname, join, normalize } from 'node:path';
 
 import type { Part } from '../shared/crop.ts';
+import { AvifWriter } from './avif.ts';
 import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
 import { configFrom, type Config, type ConfigFile } from './config.ts';
 import { prepare, type Database } from './db.ts';
-import { MEDIA_LIMIT, WIDTHS, type Coming, type Ground } from './files.ts';
+import { MEDIA_LIMIT, WIDTHS, type Coming, type Finer, type Ground } from './files.ts';
 import { inFewer } from './lines.ts';
 import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
 import { keepListIn } from './outside.ts';
@@ -24,6 +25,13 @@ const MOST_PIXELS = 50_000_000;
 const PAGE_WIDTH = 1600;
 /** Of a picture on a page, for the sharpest screens. */
 const LONG_EDGE = 2400;
+/** As many pictures may wait to become AVIF. Those of a whole import are made when somebody looks at them. */
+const MOST_WAITING = 40;
+/** A screenshot as long as a whole page stays a WebP. */
+const MOST_AVIF_PIXELS = 4_000_000;
+/** Writing one of those takes nearly 400 MB. A machine that has not got them would stop the whole server instead. */
+const AVIF_ROOM = 450 * 1024 * 1024;
+const hasRoom = () => Math.min(process.availableMemory(), process.constrainedMemory() - process.memoryUsage.rss()) > AVIF_ROOM;
 /** So long texts are read for their words, and how often. */
 const [READ_MS, READ_EVERY_MS] = [15, 250];
 
@@ -73,6 +81,18 @@ async function sure(path: string): Promise<void> {
 function isMoving(picture: Uint8Array): boolean {
   const begin = Buffer.from(picture.subarray(0, 4096)).toString('latin1');
   return begin.startsWith('RIFF') ? begin.slice(12, 16) === 'VP8X' && (picture[20]! & 2) > 0 : begin.startsWith('\x89PNG') && begin.includes('acTL');
+}
+
+/** Of a PNG, which says so at its start. */
+function pixelsOf(png: Uint8Array): number {
+  const view = new DataView(png.buffer, png.byteOffset);
+  return view.getUint32(16) * view.getUint32(20);
+}
+
+/** What is no picture, or none that can be opened here, stays as it is. Anything else that goes wrong is told. */
+function unopened(error: unknown): null {
+  if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
+  return null;
 }
 
 /** A folder for the files, and for those on their way through. */
@@ -134,22 +154,24 @@ export class Folder implements Ground {
   remove(name: string): Promise<void> { return unlink(join(this.folder, name)); }
 
   async forget(name: string): Promise<void> {
-    await Promise.all(WIDTHS.map((width) => unlink(join(this.folder, '.small', `${name}.${width}.webp`)).catch(() => undefined)));
+    for (const [path, { of }] of this.waiting) if (of === name) this.waiting.delete(path);
+    await Promise.all([...WIDTHS.flatMap((width) => [`${width}.webp`, `${width}.avif`]), 'whole.avif'].map((end) => unlink(join(this.folder, '.small', `${name}.${end}`)).catch(() => undefined)));
+  }
+
+  /** One after another: each needs the room of a whole picture. */
+  private turn: Promise<unknown> = Promise.resolve();
+  private inTurn<Made>(make: () => Promise<Made>): Promise<Made> {
+    const next = this.turn.then(make, make);
+    this.turn = next.catch(() => undefined);
+    return next;
   }
 
   /** As the app makes them on their way in. */
   async lean(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer> | null> {
     if (isMoving(picture)) return null;
-    try {
-      return await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(LONG_EDGE, LONG_EDGE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).bytes() as Uint8Array<ArrayBuffer>;
-    } catch (error) {
-      if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
-      return null;
-    }
+    return this.inTurn(() => new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(LONG_EDGE, LONG_EDGE, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 86 }).bytes() as Promise<Uint8Array<ArrayBuffer>>).catch(unopened);
   }
 
-  /** One after another: each needs the room of a whole picture. */
-  private smaller: Promise<unknown> = Promise.resolve();
   small(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null> {
     const folder = join(this.folder, '.small');
     const path = join(folder, `${name}.${width}.webp`);
@@ -160,23 +182,71 @@ export class Folder implements Ground {
       const picture = await whole();
       if (isMoving(picture)) return null;
       try {
-        const out = await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(width, undefined, { withoutEnlargement: true }).webp({ quality: 82 }).bytes();
-        mkdirSync(folder, { recursive: true });
-        const coming = `${path}.${crypto.randomUUID()}`;
-        await Bun.write(coming, out as Uint8Array<ArrayBuffer>);
-        await rename(coming, path);
-        return Bun.file(path);
+        return await this.lay(path, await new Bun.Image(picture, { maxPixels: MOST_PIXELS }).resize(width, undefined, { withoutEnlargement: true }).webp({ quality: 82 }).bytes());
       } catch (error) {
-        if (!String((error as { code?: string }).code).startsWith('ERR_IMAGE_')) throw error;
-        return null;
+        return unopened(error);
       }
     };
-    return kept().then((known) => {
-      if (known) return known;
-      const next = this.smaller.then(make, make);
-      this.smaller = next.catch(() => undefined);
-      return next;
-    });
+    return kept().then((known) => known ?? this.inTurn(make));
+  }
+  /** Under its name only once it is whole. */
+  private async lay(path: string, bytes: Uint8Array): Promise<Blob> {
+    mkdirSync(dirname(path), { recursive: true });
+    const coming = `${path}.${crypto.randomUUID()}`;
+    await Bun.write(coming, bytes as Uint8Array<ArrayBuffer>);
+    await rename(coming, path);
+    return Bun.file(path);
+  }
+
+  // What is to become AVIF, by where it will lie. Whoever is asked for it does not wait.
+  private avif = new AvifWriter();
+  private waiting = new Map<string, { of: string; make: () => Promise<Uint8Array | null> }>();
+  private making: string | null = null;
+
+  async finer(name: string, width: number | null, whole: () => Promise<Uint8Array<ArrayBuffer>>, ahead = false): Promise<Finer> {
+    const path = join(this.folder, '.small', `${name}.${width ?? 'whole'}.avif`);
+    const known = Bun.file(path);
+    // One without anything in it says that there is nothing to gain.
+    if (await known.exists()) return known.size ? known : 'never';
+    if (!this.making && !hasRoom()) return 'never';
+    if (this.making === path || (ahead && (this.waiting.has(path) || this.waiting.size >= MOST_WAITING))) return 'later';
+    const make = async (): Promise<Uint8Array | null> => {
+      const nothing = new Uint8Array();
+      // A bucket that is away for a moment says nothing of the picture.
+      const picture = await whole().catch(() => null);
+      if (!picture) return null;
+      if (isMoving(picture)) return nothing;
+      const png = await this.inTurn(() => {
+        const image = new Bun.Image(picture, { maxPixels: MOST_PIXELS });
+        const sized = width ? image.resize(width, undefined, { withoutEnlargement: true }) : image.resize(LONG_EDGE, LONG_EDGE, { fit: 'inside', withoutEnlargement: true });
+        return sized.png({ compressionLevel: 1 }).bytes();
+      }).catch(unopened);
+      if (!png || pixelsOf(png) > MOST_AVIF_PIXELS) return nothing;
+      const instead = width ? (await this.small(name, width, () => Promise.resolve(picture)))?.size ?? 0 : picture.length;
+      const made = await this.avif.write(png);
+      return made.length < instead ? made : nothing;
+    };
+    // At the end, whether it waited before or not: from there the next one is taken.
+    this.waiting.delete(path);
+    this.waiting.set(path, { of: name, make });
+    if (!this.making) void this.makeThem();
+    return 'later';
+  }
+  private async makeThem(): Promise<void> {
+    for (;;) {
+      // Those a reader asked for last are most likely asked for next.
+      const next = [...this.waiting].at(-1);
+      // They are asked for again, and until then the WebP is there.
+      if (!next || !hasRoom()) break;
+      const [path, { of, make }] = next;
+      this.making = path;
+      // Written down as nothing to gain, so that one that cannot be made is not tried with every visit.
+      const made = await make().catch((error: unknown) => { console.error('avif', of, error instanceof Error ? error.message : error); return new Uint8Array(); });
+      // Taken away in the meantime, it leaves nothing behind.
+      if (this.waiting.delete(path) && made) await this.lay(path, made).catch((error: unknown) => console.error('avif', of, error instanceof Error ? error.message : error));
+    }
+    this.making = null;
+    this.waiting.clear();
   }
 
   async forWord(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null> {

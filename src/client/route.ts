@@ -7,7 +7,8 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
-import { passes, passing, readied, stepped, type Way } from './pass.ts';
+import { note } from './log.ts';
+import { goesFurther, passes, passing, passingUnlessSaid, readied, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
@@ -58,6 +59,30 @@ export const pages = {
   authorize: createRoute({ getParentRoute, path: '/authorize' }),
 };
 
+// --- What is gone -----------------------------------------------------------------
+
+/** Whether nothing is at a place any more: a post, a tag or a space that was deleted. */
+let isGone = (_: Route): boolean => false;
+export const knowGone = (is: (route: Route) => boolean): void => { isGone = is; };
+const goneAt = (path: string): boolean => isGone(routeAt(path));
+
+/** A step back or forward does not end where nothing is. The router never hears of that place, so it is not shown on the way either. */
+function stepPast(event: PopStateEvent): void {
+  const index = (event.state as { __TSR_index?: number } | null)?.__TSR_index;
+  if (index === undefined || !goneAt(window.location.pathname)) return;
+  event.stopImmediatePropagation();
+  note('nothing there any more');
+  goesFurther();
+  let next = index - 1;
+  while (next > 0 && trail[next] !== undefined && goneAt(trail[next]!)) next -= 1;
+  // Where it was the first one, the list takes its place, and the router hears of that by itself.
+  if (next >= 0) window.history.go(next - index); else window.history.replaceState(event.state, '', addressOf(to.shelf()));
+}
+// The window calls them in the order they came in, and the router is made below.
+if (typeof document !== 'undefined') window.addEventListener('popstate', stepPast);
+
+// --- The router -------------------------------------------------------------------
+
 export const router = createRouter({
   routeTree: root.addChildren(pages),
   scrollRestoration: true,
@@ -71,7 +96,16 @@ export const router = createRouter({
   stringifySearch: ({ text }) => text ?? '',
 });
 // Before the router itself hears of it. Outside a browser it has none.
-if (typeof document !== 'undefined') router.history.subscribe(({ action }) => stepped(action.type));
+if (typeof document !== 'undefined') {
+  router.history.subscribe(({ action, location }) => { note(action.type.toLowerCase(), location.state.__TSR_index, location.pathname); stepped(action.type); });
+  // Whoever goes on from where nothing is any more leaves nothing to come back to.
+  const { push, replace } = router.history;
+  router.history.push = (path, state, options) => {
+    if (!goneAt(router.history.location.pathname)) return push(path, state, options);
+    passingUnlessSaid('in');
+    replace(path, state, options);
+  };
+}
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
 // Safari on a phone shows the page before under a finger that swipes back, but a blank one where the router alone
 // says how far down it was. Both know, and say the same. The router takes it back when a page is shown again.
@@ -144,6 +178,8 @@ export function read(match: Match | undefined): Route {
     default: return { page: 'posts', space: MAIN, shelf: 'all' };
   }
 }
+/** The place at an address. */
+export const routeAt = (href: string): Route => read(router.matchRoutes(router.buildLocation({ href } as Parameters<typeof router.buildLocation>[0])).at(-1));
 export function useRoute(): Route {
   const match = useMatches({ select: (matches) => matches.at(-1) });
   return React.useMemo(() => read(match), [match]);
@@ -180,10 +216,27 @@ router.subscribe('onBeforeNavigate', ({ fromLocation }) => {
   if (!from.startsWith('/settings')) before.settings = from;
 });
 /** Back to where this was opened from. For a post that is any list, not only the one it is in. */
-export const leaveTo = (place: Place): void => {
-  const last = behind();
+export const leaveTo = (place: Place): void => { if (leadsTo(place, behind())) router.history.back(); else go(place, 'push', 'out'); };
+const leadsTo = (place: Place, last: string | undefined): boolean => {
   const path = router.buildLocation(place).pathname;
-  if (last !== undefined && (last === path || (isList(path) && isList(last)))) router.history.back(); else go(place, 'push', 'out');
+  return last !== undefined && (last === path || (isList(path) && isList(last)));
+};
+/** `/p/x` of `/p/x/en`. */
+const stem = (path: string): string => path.split('/', 3).join('/');
+let leaving: string | null = null;
+router.subscribe('onResolved', ({ toLocation: { pathname } }) => { leaving = null; note('at', pathname); });
+/** What a page is about. Deleted from there, it is still shown until the page before is back. */
+export function useUntilLeft<T>(path: string, there: T | undefined): T | undefined {
+  const last = React.useRef(there);
+  if (there) last.current = there;
+  return there ?? (leaving === path ? last.current : undefined);
+}
+/** The same from what is deleted with it: nothing is to lead there again, in none of its languages or parts. */
+export const leaveGone = (place: Place): void => {
+  leaving = stem(router.history.location.pathname);
+  let steps = 1;
+  while (trail[stepsIn() - steps] !== undefined && stem(trail[stepsIn() - steps]!) === leaving) steps += 1;
+  if (leadsTo(place, trail[stepsIn() - steps])) router.history.go(-steps); else go(place, 'replace', 'out');
 };
 export const leaveSettings = (): void => { if (behind()?.match(/^\/(?!settings|docs)/u)) router.history.back(); else { passing('out'); void router.navigate({ href: before.settings }); } };
 export const leaveDocs = () => { passing('out'); void router.navigate({ href: before.docs }); };

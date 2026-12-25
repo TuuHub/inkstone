@@ -9,7 +9,7 @@
   "keywords": ["cms", "headless", "blog", "mcp"],
   "type": "module",
   "exports": { ".": { "types": "./dist/types/packages/core/src/index.d.ts", "default": "./dist/index.js" } },
-  "files": ["dist/index.js", "dist/licences.txt", "dist/types/packages/core/src/index.d.ts"],
+  "files": ["dist/index.js", "dist/beside", "dist/licences.txt", "dist/types/packages/core/src/index.d.ts"],
   "publishConfig": { "access": "public" },
   "engines": { "bun": ">=1.5.0" },
   "scripts": {

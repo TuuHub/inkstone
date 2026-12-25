@@ -141,10 +141,12 @@ async function picture(w: number, h: number): Promise<Uint8Array<ArrayBuffer>> {
 test('a picture is made smaller where it lies, and nobody has to call it anything else', async () => {
   const jpeg = await picture(3000, 2000);
   expect(jpeg.length).toBeGreaterThan(800_000);
-  const { url } = await (await fetch(`${at.origin}/api/media`, { method: 'POST', headers: { origin: at.origin, cookie: at.cookie, 'content-type': 'image/jpeg' }, body: jpeg })).json() as { url: string };
+  const { files, store } = app();
+  // From before pictures were made smaller as they came in.
+  const kept = await files.keep(new Response(jpeg, { headers: { 'content-type': 'image/jpeg' } }), undefined, true) as { url: string };
+  const url = at.origin + kept.url;
   post('post-photo');
   show('post-photo', url);
-  const { files, store } = app();
   const rev = store.body('post-photo').rev;
   const [size] = [files.all().find(({ name }) => name === nameOf(url))!.size];
   expect((await look()).advice.pictures).toEqual({ files: 1, bytes: size });

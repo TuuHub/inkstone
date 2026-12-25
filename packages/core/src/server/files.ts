@@ -38,8 +38,11 @@ export const MEDIA_NAME = /^[a-f0-9]{32}\.(\w+)$/u;
 const IN_SIZES = /\.(?:webp|png|jpg)$/u;
 /** From how many bytes on a picture is worth another look: a JPEG as large as this was made by a camera, not for a page. */
 const HEAVY: Record<string, number> = { jpg: 800_000, png: 300_000, webp: 1_500_000 };
+/** On its way in, one that a phone made for sending is looked at too. One that was made for a page gains too little, and stays. */
+const COMING: Record<string, number> = { ...HEAVY, jpg: 200_000 };
 /** What has to be gained by it. */
 const GAIN = 0.2;
+const isWorth = (size: number, before: number) => size <= before * (1 - GAIN);
 /** A file nobody names may still be on its way into a text: a browser that was offline remembers it for so long. */
 const REST_MS = TRASH_DAYS * 24 * 60 * 60_000;
 export const HERE = 'here';
@@ -78,15 +81,20 @@ export interface Ground {
   remove(name: string): Promise<void>;
   /** The same picture as a WebP no larger than a page needs. Null for one that has to stay as it is. */
   lean?(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer> | null>;
-  /** Lets go of what `small` made of it. */
+  /** Lets go of what `small` and `finer` made of it. */
   forget?(name: string): Promise<void>;
   /** Cuts a picture down, where there is something that can open one. Null for a kind it cannot. `choose` is told the measures and gives the part in pixels. */
   /** The same picture no wider than this, made the first time it is asked for. Null for one that has to stay as it is. */
   small?(name: string, width: number, whole: () => Promise<Uint8Array<ArrayBuffer>>): Promise<Blob | null>;
+  /** The same as AVIF, in this width or whole. Takes seconds, so it is made in the background once it was asked for. `ahead`: nobody waits for it yet, so it may also be put off. */
+  finer?(name: string, width: number | null, whole: () => Promise<Uint8Array<ArrayBuffer>>, ahead?: boolean): Promise<Finer>;
   /** As Word can show it: JPEG or PNG, upright, and no larger than a page needs. Null for one that cannot be opened. */
   forWord?(picture: Uint8Array<ArrayBuffer>): Promise<Uint8Array | null>;
   cut?(picture: Uint8Array<ArrayBuffer>, choose: (w: number, h: number) => Part): Promise<{ picture: Response; w: number; h: number } | null>;
 }
+
+/** An AVIF; or not yet; or never, as nothing would be gained or this machine is too small. */
+export type Finer = Blob | 'later' | 'never';
 
 /** All of it, or nothing when there is more than that. */
 async function upTo(body: ReadableStream<Uint8Array>, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -244,7 +252,7 @@ export class Files {
   }
 
   all(): FileRow[] { return this.db.query<FileRow, []>('SELECT name, size, place, at, lean FROM files').all(); }
-  private isHeavy = (name: string, size: number) => IN_SIZES.test(name) && size >= HEAVY[name.split('.')[1]!]! && size <= PICTURE_LIMIT;
+  private isHeavy = (name: string, size: number, from = HEAVY) => IN_SIZES.test(name) && size >= from[name.split('.')[1]!]! && size <= PICTURE_LIMIT;
 
   private async find(name: string): Promise<FileRow | null> {
     if (!typeOf(name)) return null;
@@ -260,7 +268,8 @@ export class Files {
 
   // --- In and out --------------------------------------------------------------------
 
-  async keep({ headers, body }: Request | Response, limit = MEDIA_LIMIT): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
+  /** A picture larger than a page needs is made smaller first. `asIs`: not this one, as earlier versions kept them. */
+  async keep({ headers, body }: Request | Response, limit = MEDIA_LIMIT, asIs = false): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const type = headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const ending = TYPES[type];
     if (!ending) return { error: 'type', status: 415 };
@@ -270,7 +279,23 @@ export class Files {
     if (!bytes?.length) return { error: 'size', status: 413 };
     const file = new Blob([bytes], { type });
     const bare = await clean(file).catch(() => file);
-    return this.store(type, ending, new Headers({ 'content-length': String(bare.size) }), bare.stream(), limit);
+    const less = !asIs && this.ground.lean && this.isHeavy(`.${ending}`, bare.size, COMING) ? await this.ground.lean(new Uint8Array(await bare.arrayBuffer())) : null;
+    const kept = less && isWorth(less.length, bare.size) ? new Blob([less], { type: 'image/webp' }) : bare;
+    return this.store(kept.type, TYPES[kept.type]!, new Headers({ 'content-length': String(kept.size) }), kept.stream(), limit);
+  }
+
+  /** Has the AVIFs of a picture that just came in made before the first reader asks. */
+  prepare(url: string): void {
+    const name = url.split('/').at(-1)!;
+    const { finer } = this.ground;
+    if (!finer || !IN_SIZES.test(name)) return;
+    void (async () => { for (const width of [null, ...WIDTHS]) await this.ground.finer!(name, width, () => this.whole(name), true); })().catch((error: unknown) => console.error('avif', name, error));
+  }
+
+  private async whole(name: string): Promise<Uint8Array<ArrayBuffer>> {
+    const file = await this.open(name);
+    if (!file) throw new Error(`${name} is gone`);
+    return new Response(await file.stream()).bytes();
   }
 
   /** Something the server made, or read before it kept it. Gives its address. */
@@ -306,14 +331,32 @@ export class Files {
     try {
       const file = await this.find(name);
       const place = file && this.at(file.place);
-      const width = Number(new URL(request.url).searchParams.get('w'));
-      if (place && WIDTHS.includes(width) && this.ground.small && IN_SIZES.test(name)) {
-        const small = await this.ground.small(name, width, async () => new Uint8Array(await new Response(await place.read(name)).arrayBuffer()));
-        if (small) return await answerWith(request, 'image/webp', small.size, (part) => Promise.resolve(part ? small.slice(part[0], part[1] + 1) : small));
+      const asked = Number(new URL(request.url).searchParams.get('w'));
+      const width = WIDTHS.includes(asked) ? asked : null;
+      const whole = async () => new Uint8Array(await new Response(await place!.read(name)).arrayBuffer());
+      const asBlob = (blob: Blob, type: string) => answerWith(request, type, blob.size, (part) => Promise.resolve(part ? blob.slice(part[0], part[1] + 1) : blob));
+      const comesFiner = place && this.ground.finer && IN_SIZES.test(name);
+      // Only browsers ask for one, for a picture on a page. A program gets the file that is there.
+      const finer = comesFiner && request.headers.get('accept')?.includes('image/avif') ? await this.ground.finer!(name, width, whole) : null;
+      const said = (answer: Response): Response => {
+        if (comesFiner) answer.headers.set('Vary', 'Accept');
+        // Before long there is a better one.
+        if (finer === 'later') answer.headers.set('Cache-Control', 'public, max-age=60');
+        return answer;
+      };
+      if (finer instanceof Blob) {
+        const answer = said(await asBlob(finer, 'image/avif'));
+        // Not every cache between here and the reader minds `Vary`, and one that does not would give this to those who cannot open it.
+        answer.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
+        return answer;
+      }
+      if (place && width && this.ground.small && IN_SIZES.test(name)) {
+        const small = await this.ground.small(name, width, whole);
+        if (small) return said(await asBlob(small, 'image/webp'));
       }
       // While it is being made smaller, what was written down of it may be a moment old.
       const size = place && (file.lean === 'now' ? await place.size(name) : file.size);
-      return place && size !== null ? await answerWith(request, typeIn(file), size, (part) => place.read(name, part)) : new Response(null, { status: 404 });
+      return place && size !== null ? said(await answerWith(request, typeIn(file), size, (part) => place.read(name, part))) : new Response(null, { status: 404 });
     } catch (error) {
       if (!(error instanceof BucketTrouble)) throw error;
       console.error('bucket', name, error.message);
@@ -547,7 +590,7 @@ export class Files {
     const picture = new Uint8Array(await new Response(body).arrayBuffer());
     const less = await this.ground.lean!(picture);
     const note = this.db.query('UPDATE files SET lean = ? WHERE name = ?');
-    const coming = less && less.length <= picture.length * (1 - GAIN) && await this.ground.take(new Response(less).body!, Infinity, less.length);
+    const coming = less && isWorth(less.length, picture.length) && await this.ground.take(new Response(less).body!, Infinity, less.length);
     if (!coming) { note.run('no', name); return 0; }
     try {
       // Taken away in the meantime, it must not come back.

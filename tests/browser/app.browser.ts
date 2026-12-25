@@ -1114,6 +1114,98 @@ test.describe('on a phone', () => {
     expect(behind).toBeLessThan(16);
   });
 
+  test.describe('nothing leads back to a post that was deleted', () => {
+    const at = (page: Page) => page.evaluate(() => `${window.location.pathname} ${(window.history.state as { __TSR_index: number }).__TSR_index}`);
+    const entry = (page: Page, id: string) => page.locator(`.entry a[href="/p/${id}"]`).first();
+    const remove = async (page: Page) => {
+      await page.getByRole('button', { name: 'More', exact: true }).tap();
+      await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await expect(page.getByText('Moved to the trash')).toBeVisible();
+    };
+    /** Every page that was there for a moment, too. */
+    const watch = (page: Page) => page.evaluate(() => {
+      const seen: string[] = [];
+      new MutationObserver(() => { const said = document.querySelector('.blank')?.textContent; if (said) seen.push(said); }).observe(document.body, { childList: true, subtree: true });
+      Object.assign(window, { seen });
+    });
+    const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+
+    test('from its own page', async ({ inside: page }) => {
+      await page.goto('/drafts');
+      await entry(page, 'demo-lake').tap();
+      await expect(textOf(page)).toBeVisible();
+      await watch(page);
+      await remove(page);
+      // Back where it was opened from, and not one step further.
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+      await expect(entry(page, 'demo-lake')).toHaveCount(0);
+      // Nor does a step forward lead there.
+      await page.evaluate(() => window.history.forward());
+      await page.waitForTimeout(300);
+      expect(await at(page)).toBe('/drafts 0');
+      await page.locator('.entry a').first().tap();
+      await expect(textOf(page)).toBeVisible();
+      await page.goBack();
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+      expect(await seen(page)).toEqual([]);
+    });
+
+    test('and back with it, where that is taken back', async ({ inside: page }) => {
+      await page.goto('/drafts');
+      await entry(page, 'demo-lake').tap();
+      await remove(page);
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+      await page.getByRole('button', { name: 'Undo' }).tap();
+      await expect.poll(() => at(page)).toBe('/p/demo-lake 1');
+      await expect(textOf(page)).toBeVisible();
+      await page.goBack();
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+    });
+
+    test('elsewhere, while it was open here', async ({ inside: page }) => {
+      await page.goto('/drafts');
+      await entry(page, 'demo-lake').tap();
+      await expect(textOf(page)).toBeVisible();
+      const other = await page.context().newPage();
+      await other.goto('/p/demo-lake');
+      await expect(textOf(other)).toBeVisible();
+      await remove(other);
+      await other.close();
+      // It is said where it was open, and can be had back there.
+      await expect(page.getByText(/is in the trash|No such post/u)).toBeVisible();
+      await page.getByRole('button', { name: 'Open sidebar' }).tap();
+      await page.locator('.side a[href="/drafts"], .side a[href="/"]').first().tap();
+      await expect(page.locator('.entry').first()).toBeVisible();
+      await page.goBack();
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+    });
+
+    test('elsewhere, after it was open here', async ({ inside: page }) => {
+      await page.goto('/drafts');
+      await entry(page, 'demo-lake').tap();
+      await expect(textOf(page)).toBeVisible();
+      await page.keyboard.press('g');
+      await page.keyboard.press('a');
+      await expect.poll(() => at(page)).toMatch(/ 2$/u);
+      const other = await page.context().newPage();
+      await other.goto('/p/demo-lake');
+      await remove(other);
+      await other.close();
+      await expect(entry(page, 'demo-lake')).toHaveCount(0);
+      await watch(page);
+      await page.goBack();
+      await expect.poll(() => at(page)).toBe('/drafts 0');
+      expect(await seen(page)).toEqual([]);
+    });
+
+    test('where the app was opened with it', async ({ inside: page }) => {
+      await page.goto('/p/demo-lake');
+      await expect(textOf(page)).toBeVisible();
+      await remove(page);
+      await expect.poll(() => at(page)).toMatch(/^\/ 0$/u);
+    });
+  });
+
   test('in Safari a tap under a text goes on writing above the keyboard', async ({ inside: page }) => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await page.goto('/p/demo-trip');
@@ -2148,4 +2240,31 @@ test.describe('in Japanese', () => {
     await expect(page).toHaveTitle('プライバシーポリシー - Inkstone');
     await expect(page.getByRole('link', { name: '日本語' })).toHaveAttribute('aria-current', 'page');
   });
+});
+
+test('what happened here lately can be copied, without a word that was written', async ({ inside: page, context }) => {
+  const kept = () => page.evaluate(() => localStorage.getItem('log'));
+  // A visitor to a demo has none.
+  await page.goto('/settings/data');
+  await expect(page.getByRole('heading', { name: 'Export' })).toBeVisible();
+  await expect(page.locator('[data-name=Log]')).toHaveCount(0);
+  expect(await kept()).toBeNull();
+  // Everybody else does.
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); const { demo: _, ...rest } = await answer.json() as Record<string, unknown>; await route.fulfill({ response: answer, json: rest }); });
+  await page.evaluate(() => localStorage.removeItem('library'));
+  await page.goto('/drafts');
+  await page.locator('.entry a[href="/p/demo-lake"]').first().click();
+  await expect(textOf(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.entry').first()).toBeVisible();
+  await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('No "secret words" here') })); });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/settings/data');
+  await expect(page.locator('[data-name=Log]')).toBeVisible();
+  await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByText('Copied')).toBeVisible();
+  const log = await page.evaluate(() => navigator.clipboard.readText());
+  for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
+  expect(log).toMatch(/ error TypeError No … here/u);
+  expect(log).not.toMatch(/Walden|secret/u);
 });

@@ -8,4 +8,5 @@ data
 tests
 demo/serve.js
 demo/landing/client.js
+demo/beside
 .wrangler

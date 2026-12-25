@@ -5,7 +5,7 @@ import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
 import { allows, homeUrl, type World } from './library.tsx';
 import { prefs } from './prefs.ts';
-import { go, to } from './route.ts';
+import { leaveGone, to } from './route.ts';
 import { shareSpace } from './Share.tsx';
 import { KEYS } from './shortcuts.ts';
 import { setSpace } from './SpaceSettings.tsx';
@@ -39,7 +39,7 @@ export function spaceMenu(world: World, space: Space, { named = true, left = fal
     space.id !== MAIN && {
       id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, disabled: mine.length > 0, hint: mine.length ? t('Not empty') : undefined,
       run: () => {
-        if (left) go(to.shelf());
+        if (left) leaveGone(to.shelf());
         for (const { id, keptAs } of inside) if (keptAs) sync.update('post', id, { space: MAIN }, true);
         remove(sync, 'space', space.id);
       },

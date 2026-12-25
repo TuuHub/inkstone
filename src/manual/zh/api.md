@@ -48,6 +48,8 @@ parent.postMessage('inkstone:ready', editor);
 
 `/media/` 下的图片有几种较小的尺寸。`html` 里已经写好 `srcset`，手机不会下载用不到的大图。自己排封面的话，在地址后加 `?w=480`、`?w=800` 或 `?w=1320`。得到的图片不会比原图宽，写别的数字时给的是原图。
 
+同一个地址，浏览器支持 AVIF 就返回 AVIF，不支持就返回 WebP；不指定宽度时返回原文件。网页不用改。响应带有 `Vary: Accept`。Inkstone 前面如果有缓存，可能所有浏览器拿到的都是 WebP。要用上 AVIF，缓存得按 `Accept` 分开保存：Cloudflare 上可以为 `/media/` 建一条 Cache Rule，在里面设置 **Vary**。
+
 矢量图和动图只有原样。放在有公开地址的存储桶里的图片，以及部署在 Cloudflare 上时的所有图片，也只有原样。
 
 ## 目录

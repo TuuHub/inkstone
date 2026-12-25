@@ -18,7 +18,13 @@ let way: Way | null = null;
 /** Safari shows the page before under a finger that swipes back. It has been seen by then, and does not come twice. */
 let seen = false;
 
+/** A step on from where nothing is any more. The finger brought the page to there, and the browser says nothing of it for the rest of the way. */
+let further = false;
+
 export const passing = (next: Way): void => { said = next; };
+/** The same, where nobody has said anything yet. */
+export const passingUnlessSaid = (next: Way): void => { said ??= next; };
+export const goesFurther = (): void => { further = true; };
 /** How the page that is there now has come. */
 export const cameBy = (): Way | null => way;
 
@@ -30,7 +36,10 @@ export function stepped(kind: string): void {
 }
 
 const CAN = typeof document !== 'undefined' && 'startViewTransition' in document && CSS.supports('selector(:active-view-transition-type(a))');
-if (CAN) window.addEventListener('popstate', (event) => { seen = (event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true; }, { capture: true });
+if (CAN) window.addEventListener('popstate', (event) => {
+  seen = (event as { hasUAVisualTransition?: boolean }).hasUAVisualTransition === true || (further && seen);
+  further = false;
+}, { capture: true });
 /** Two frames so close after one another, and the page has nothing left to do that would hold up the next. */
 const CLOSE_MS = 34;
 const HOLD_MS = 250;
