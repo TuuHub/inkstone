@@ -47,6 +47,8 @@ export interface Config {
   bucket: Bucket | null;
   /** Whether it may be asked if there is a newer version. */
   updates: boolean;
+  /** Who brings a newer version here when the owner says so: an address that is called, or a file that is made for somebody outside to find. */
+  updater: { address: string; token: string | null } | { file: string } | null;
   /** Who reads texts out, and what in this network may be asked to. */
   speech: Reach & Required<Pick<Reach, 'mayAsk'>>;
   /** Lets its owner in on the first day, and gives out links to sign in with, where there is no command line to ask. */
@@ -96,6 +98,7 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     siteToken: env.SITE_TOKEN || null,
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
     updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
+    updater: updaterFrom(env.UPDATE_HOOK?.trim(), env.UPDATE_TOKEN?.trim()),
     speech: {
       gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
       mayAsk: outOr((env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
@@ -126,6 +129,13 @@ function keyFrom(said: string | undefined): string | null {
   const key = said?.trim();
   if (key && key.length < LEAST_KEY) throw new WrongSetting(`LINK_KEY has to be ${LEAST_KEY} characters or more`);
   return key || null;
+}
+
+function updaterFrom(said: string | undefined, token: string | undefined): Config['updater'] {
+  if (!said) return null;
+  if (said.startsWith('/')) return { file: said };
+  if (!/^https?:\/\//iu.test(said) || !URL.canParse(said)) throw new WrongSetting('UPDATE_HOOK has to be an address that begins with https://, or a file such as /data/update');
+  return { address: said, token: token || null };
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');

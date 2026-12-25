@@ -19,6 +19,14 @@ export const places = ({ sites, outlets, files, usage, notices, store, updates }
 
   return new Hono<Env>()
     .get('/version', runs, async () => json(await updates.look()))
+    .post('/version', owner, async () => {
+      try {
+        return await updates.bring() ? json(await updates.look()) : no(409);
+      } catch (error) {
+        console.error('update', error);
+        return no(502);
+      }
+    })
     .get('/sites', runs, () => json({ sites: sites.all().map(({ space }) => links(space)) }))
     /** What is known of a site that is not here yet. */
     .post('/sites/look', runs, async (c) => {

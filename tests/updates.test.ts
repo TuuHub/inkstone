@@ -2,9 +2,10 @@
 // than need be, and nobody hears of it when that comes to nothing.
 
 import { afterAll, expect, setSystemTime, test } from 'bun:test';
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { configFrom } from '#core/server/config.ts';
 import { openDatabase } from '#core/server/machine.ts';
 import { latest, Updates } from '#core/server/updates.ts';
 import { HOME, isNewer, isReleased } from '#core/shared/version.ts';
@@ -32,7 +33,7 @@ test('it is looked up once an hour, and after a failure not for an hour', async 
   const after = (hours: number) => setSystemTime(new Date(start + hours * HOUR));
   const newer = { version: '1.3.0', url: url('1.3.0') };
 
-  expect(await Promise.all([updates.look(), updates.look()])).toEqual([{ now: '1.2.0', newer, asked: true }, { now: '1.2.0', newer, asked: true }]);
+  expect(await Promise.all([updates.look(), updates.look()])).toEqual([{ now: '1.2.0', newer, asked: true, update: null }, { now: '1.2.0', newer, asked: true, update: null }]);
   // Started again, it still knows.
   updates = make();
   after(0.9);
@@ -42,19 +43,19 @@ test('it is looked up once an hour, and after a failure not for an hour', async 
   // Nobody answers. What was known stands, and there is no saying that it is the latest.
   after(1.1);
   answer = () => Promise.reject(new Error('Nobody there'));
-  expect(await updates.look()).toEqual({ now: '1.2.0', newer, asked: false });
+  expect(await updates.look()).toEqual({ now: '1.2.0', newer, asked: false, update: null });
   await updates.look();
   expect(asked).toBe(2);
   updates.now = '1.3.0';
-  expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: false });
+  expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: false, update: null });
   after(2.5);
   answer = async () => null;
-  expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: true });
+  expect(await updates.look()).toEqual({ now: '1.3.0', newer: null, asked: true, update: null });
   expect(asked).toBe(3);
 
   // Told not to, in a demo, or built from what is no release: not a word goes out.
   after(99);
-  expect(await make({ updates: false }).look()).toEqual({ now: '1.2.0', newer: null, asked: false });
+  expect(await make({ updates: false }).look()).toEqual({ now: '1.2.0', newer: null, asked: false, update: null });
   expect(await make({ updates: true, demo: { hours: 1, site: '' } } as { updates: boolean }).look()).toBeNull();
   expect(await make(undefined, '0.0.0').look()).toBeNull();
   expect(asked).toBe(3);
@@ -88,7 +89,7 @@ test('one on trial hears of the next on trial, until there is a finished one, an
   expect(await latest('1.0.0-beta.4')).toEqual({ version: '1.0.0-beta.10', url: url('1.0.0-beta.10') });
   const updates = new Updates(openDatabase(':memory:'), { updates: true });
   updates.now = '1.0.0-beta.4';
-  expect(await updates.look()).toEqual({ now: '1.0.0-beta.4', newer: { version: '1.0.0-beta.10', url: url('1.0.0-beta.10') }, asked: true });
+  expect(await updates.look()).toEqual({ now: '1.0.0-beta.4', newer: { version: '1.0.0-beta.10', url: url('1.0.0-beta.10') }, asked: true, update: null });
   updates.now = '1.0.0-beta.10';
   expect((await updates.look())!.newer).toBeNull();
 
@@ -104,6 +105,74 @@ test('one on trial hears of the next on trial, until there is a finished one, an
   globalThis.fetch = real;
 });
 
+test('the owner asks for the newer one, and whoever stands outside finds a file until it is there', async () => {
+  const at = new Place();
+  writeFileSync(join(at.folder, 'index.html'), '<title></title>');
+  await at.start();
+  const file = join(at.folder, 'update');
+  const through = async () => { await Bun.sleep(50); writeFileSync(`${file}.done`, ''); };
+  const press = async (cookie = at.cookie) => { const answer = await real(`${at.origin}/api/version`, { method: 'POST', headers: { origin: at.origin, cookie } }); return [answer.status, (await answer.json() as { update?: string }).update]; };
+  const { app } = at.up!;
+  const { updates } = app;
+  updates.now = '1.2.0';
+  updates.ask = async () => ({ version: '1.3.0', url: url('1.3.0') });
+  // Nobody is there to do it, so it is not offered.
+  expect((await updates.look())!.update).toBeNull();
+  expect(await press()).toEqual([409, undefined]);
+
+  app.config.updater = { file };
+  expect((await updates.look())!.update).toBe('ready');
+  // Somebody who runs everything here, but is not the owner.
+  expect((await press((await at.invite({ may: 'publish' })).cookie))[0]).toBe(403);
+  expect(existsSync(file)).toBe(false);
+  expect(await press()).toEqual([200, 'under way']);
+  expect(readFileSync(file, 'utf8')).toBe('1.3.0\n');
+  // Through, however it went.
+  await through();
+  expect((await updates.look())!.update).toBe('ready');
+  // Nobody came for it.
+  await Bun.sleep(50);
+  expect(await press()).toEqual([200, 'under way']);
+  utimesSync(`${file}.done`, new Date(), new Date(Date.now() - 2 * HOUR));
+  utimesSync(file, new Date(), new Date(Date.now() - HOUR));
+  expect((await updates.look())!.update).toBe('ready');
+  expect(await press()).toEqual([200, 'under way']);
+
+  // Nothing newer, nothing to ask for.
+  updates.now = '1.3.0';
+  const { mtimeMs } = statSync(file);
+  expect((await press())[0]).toBe(409);
+  expect(statSync(file).mtimeMs).toBe(mtimeMs);
+  at.stop();
+});
+
+test('or an address is called, which only the environment names', async () => {
+  const db = openDatabase(':memory:');
+  const heard: [string, RequestInit][] = [];
+  let status = 500;
+  globalThis.fetch = (async (address: string, init: RequestInit) => { heard.push([address, init]); return new Response(null, { status }); }) as unknown as typeof fetch;
+  const make = (now = '1.2.0') => { const made = new Updates(db, { updates: true, updater: { address: 'https://host.example/deploy?uuid=1', token: 'rain' } }, async () => ({ version: '1.3.0', url: url('1.3.0') })); made.now = now; return made; };
+  await expect(make().bring()).rejects.toThrow('500');
+  expect((await make().look())!.update).toBe('ready');
+  status = 200;
+  expect(await make().bring()).toBe(true);
+  expect(heard.at(-1)).toMatchObject(['https://host.example/deploy?uuid=1', { method: 'POST', headers: { Authorization: 'Bearer rain' } }]);
+  // Known after a restart, and not asked for twice.
+  expect((await make().look())!.update).toBe('under way');
+  expect(await make().bring()).toBe(true);
+  expect(heard).toHaveLength(2);
+  // It is here, or it never came.
+  expect((await make('1.3.0').look())!).toMatchObject({ newer: null, update: 'ready' });
+  setSystemTime(new Date(Date.now() + HOUR / 2));
+  expect((await make().look())!.update).toBe('ready');
+  setSystemTime();
+  globalThis.fetch = real;
+
+  const of = (UPDATE_HOOK?: string, UPDATE_TOKEN?: string) => configFrom({}, { UPDATE_HOOK, UPDATE_TOKEN }).updater;
+  expect([of(), of('/data/update'), of(' https://host.example/x ', 'rain')]).toEqual([null, { file: '/data/update' }, { address: 'https://host.example/x', token: 'rain' }]);
+  for (const wrong of ['on', 'data/update', 'ftp://host.example']) expect(() => of(wrong)).toThrow('UPDATE_HOOK');
+});
+
 test('those who run it are told, and so are agents', async () => {
   const at = new Place();
   writeFileSync(join(at.folder, 'index.html'), '<title></title>');
@@ -114,7 +183,7 @@ test('those who run it are told, and so are agents', async () => {
   expect(await (await get()).json()).toBeNull();
   updates.now = '1.2.0';
   updates.ask = async () => ({ version: '1.3.0', url: url('1.3.0') });
-  expect(await (await get()).json()).toEqual({ now: '1.2.0', newer: { version: '1.3.0', url: url('1.3.0') }, asked: true });
+  expect(await (await get()).json()).toEqual({ now: '1.2.0', newer: { version: '1.3.0', url: url('1.3.0') }, asked: true, update: null });
   expect((await get((await at.invite({ may: 'write' })).cookie)).status).toBe(403);
   const { key } = await (await real(`${at.origin}/api/agents`, { method: 'POST', headers: { origin: at.origin, cookie: at.cookie }, body: JSON.stringify({ name: 'Quill' }) })).json() as { key: string };
   const settings = await (await real(`${at.origin}/v1/get_settings`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{}' })).json();
