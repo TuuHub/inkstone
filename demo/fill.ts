@@ -104,7 +104,7 @@ export async function fill(app: App, tongue: Tongue = 'zh', { bench = false } = 
     const file = Bun.file(join(HERE, 'media', name));
     const kept = await files.keep(name === LARGE
       ? new Response(await new Bun.Image(await file.bytes()).resize(3200).jpeg({ quality: 92 }).bytes() as Uint8Array<ArrayBuffer>, { headers: { 'content-type': file.type } })
-      : new Response(file));
+      : new Response(file), undefined, name === LARGE);
     if ('error' in kept) throw new Error(`${name}: ${kept.error}`);
     const address = new URL(kept.url, config.origin).href;
     media.set(name, address);
