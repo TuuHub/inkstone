@@ -1,0 +1,584 @@
+{
+ "sql": {
+  "like50": {
+   "is": 0
+  },
+  "like51": {
+   "threw": "Error: LIKE or GLOB pattern too complex: SQLITE_ERROR"
+  },
+  "likeWide": {
+   "threw": "Error: LIKE or GLOB pattern too complex: SQLITE_ERROR"
+  },
+  "likeLit51": {
+   "threw": "Error: LIKE or GLOB pattern too complex: SQLITE_ERROR"
+  },
+  "likeCol": {
+   "is": 0
+  },
+  "likeEsc": {
+   "threw": "Error: LIKE or GLOB pattern too complex: SQLITE_ERROR"
+  },
+  "glob51": {
+   "threw": "Error: LIKE or GLOB pattern too complex: SQLITE_ERROR"
+  },
+  "instrLong": {
+   "is": 0
+  },
+  "chain100": {
+   "is": 100
+  },
+  "chain101": {
+   "threw": "Error: Expression tree is too large (maximum depth 100): SQLITE_ERROR"
+  },
+  "fewParams": {
+   "threw": "Error: Wrong number of parameter bindings for SQL query."
+  },
+  "manyParams": {
+   "threw": "Error: Wrong number of parameter bindings for SQL query."
+  },
+  "stmt100000": {
+   "threw": "Error: statement too long: SQLITE_TOOBIG"
+  },
+  "stmt100001": {
+   "threw": "Error: statement too long: SQLITE_TOOBIG"
+  },
+  "stmt102500": {
+   "threw": "Error: statement too long: SQLITE_TOOBIG"
+  },
+  "cols100": {
+   "is": "ok"
+  },
+  "cols101": {
+   "threw": "Error: too many columns on c101: SQLITE_ERROR"
+  },
+  "select101": {
+   "threw": "Error: too many columns in result set: SQLITE_ERROR"
+  },
+  "args32": {
+   "is": 1
+  },
+  "args33": {
+   "is": 1
+  },
+  "blob1900k": {
+   "is": "ok"
+  },
+  "blob2500k": {
+   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+  },
+  "blob9m": {
+   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+  },
+  "str9m": {
+   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+  },
+  "row2x": {
+   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+  },
+  "userVersion": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "tableInfo": {
+   "is": 1
+  },
+  "foreignKeys": {
+   "is": []
+  },
+  "journal": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "busy": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "attach": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "vacuum": {
+   "threw": "Error: cannot VACUUM from within a transaction: SQLITE_ERROR"
+  },
+  "begin": {
+   "threw": "Error: To execute a transaction, please use the state.storage.transaction() or state.storage.transactionSync() APIs instead of the SQL BEGIN TRANSACTION or SAVEPOINT statements. The JavaScript API is "
+  },
+  "savepoint": {
+   "threw": "Error: To execute a transaction, please use the state.storage.transaction() or state.storage.transactionSync() APIs instead of the SQL BEGIN TRANSACTION or SAVEPOINT statements. The JavaScript API is "
+  },
+  "temp": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "trigger": {
+   "is": 2
+  },
+  "fts5": {
+   "is": "ok"
+  },
+  "json": {
+   "is": 1
+  },
+  "changes": {
+   "is": 2
+  },
+  "insertIndexed": {
+   "is": 3
+  },
+  "updateOne": {
+   "is": 2
+  },
+  "updateNone": {
+   "is": 0
+  },
+  "updatePlain": {
+   "is": 1
+  },
+  "textKey": {
+   "is": 2
+  },
+  "noRowid": {
+   "is": 1
+  },
+  "ignored": {
+   "is": 0
+  },
+  "returning": {
+   "is": [
+    [
+     {
+      "a": "y"
+     }
+    ],
+    2
+   ]
+  },
+  "selectWritten": {
+   "is": 0
+  },
+  "blobType": {
+   "is": "[object ArrayBuffer]"
+  },
+  "boolBind": {
+   "is": "true"
+  },
+  "undefinedBind": {
+   "is": null
+  },
+  "bigintBind": {
+   "threw": "TypeError: Cannot convert a BigInt value to a number"
+  },
+  "objectBind": {
+   "is": "[object Object]"
+  },
+  "bigInt": {
+   "is": 9007199254740992
+  },
+  "multiBind": {
+   "is": 1
+  },
+  "numbered": {
+   "is": [
+    {
+     "a": 7,
+     "b": 7
+    }
+   ]
+  },
+  "named": {
+   "is": [
+    {
+     "a": 7
+    }
+   ]
+  },
+  "rollback": {
+   "is": 0
+  },
+  "nested": {
+   "is": 1
+  },
+  "params100in": {
+   "is": 1
+  },
+  "params101in": {
+   "threw": "Error: too many SQL variables at offset 226: SQLITE_ERROR"
+  },
+  "len99999": {
+   "is": 99985
+  },
+  "len100000": {
+   "is": 99986
+  },
+  "len100001": {
+   "threw": "Error: statement too long: SQLITE_TOOBIG"
+  },
+  "typeInt": {
+   "is": {
+    "a": "real",
+    "b": 2.5,
+    "c": "real"
+   }
+  },
+  "typeBig": {
+   "is": {
+    "a": "real",
+    "b": "real"
+   }
+  },
+  "storedInt": {
+   "is": {
+    "a": "real",
+    "b": "1.0",
+    "c": "integer"
+   }
+  },
+  "deleteIndexed": {
+   "is": 1
+  },
+  "sameValue": {
+   "is": 2
+  },
+  "unindexed": {
+   "is": 1
+  },
+  "indexed": {
+   "is": 2
+  },
+  "replace": {
+   "is": 2
+  },
+  "upsert": {
+   "is": 1
+  },
+  "cascade": {
+   "is": 3
+  },
+  "fkViolation": {
+   "threw": "Error: FOREIGN KEY constraint failed: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_FOREIGNKEY)"
+  },
+  "fkOff": {
+   "is": [
+    {
+     "foreign_keys": 1
+    }
+   ]
+  },
+  "trailing": {
+   "is": 1
+  },
+  "comment": {
+   "threw": "Error: SQL code did not contain a statement."
+  },
+  "sqliteVersion": {
+   "threw": "Error: not authorized to use function: sqlite_version at offset 7: SQLITE_ERROR"
+  },
+  "txAfterAwait": {
+   "is": 5
+  },
+  "asyncTx": {
+   "is": "object"
+  }
+ },
+ "storage": {
+  "delWhere": {
+   "is": 1
+  },
+  "delIndexCol": {
+   "is": 1
+  },
+  "delNone": {
+   "is": 0
+  },
+  "delAll": {
+   "is": 1
+  },
+  "auto": {
+   "is": 2
+  },
+  "pk2": {
+   "is": [
+    2,
+    1,
+    1
+   ]
+  },
+  "ddl": {
+   "is": 2
+  },
+  "pragma table_list": {
+   "is": "ok"
+  },
+  "pragma table_info(d)": {
+   "is": "ok"
+  },
+  "pragma table_xinfo(d)": {
+   "is": "ok"
+  },
+  "pragma index_list(d)": {
+   "is": "ok"
+  },
+  "pragma index_info(d_b)": {
+   "is": "ok"
+  },
+  "pragma foreign_key_list(d)": {
+   "is": "ok"
+  },
+  "pragma foreign_key_check": {
+   "is": "ok"
+  },
+  "pragma defer_foreign_keys = ON": {
+   "is": "ok"
+  },
+  "pragma quick_check": {
+   "is": "ok"
+  },
+  "pragma integrity_check": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma optimize": {
+   "is": "ok"
+  },
+  "pragma case_sensitive_like = 1": {
+   "is": "ok"
+  },
+  "pragma recursive_triggers = 1": {
+   "is": "ok"
+  },
+  "pragma legacy_alter_table = 1": {
+   "is": "ok"
+  },
+  "pragma page_size": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma page_count": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma data_version": {
+   "is": "ok"
+  },
+  "pragma synchronous = FULL": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma application_id": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma secure_delete = ON": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma wal_checkpoint(TRUNCATE)": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma database_list": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma schema_version": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "pragma cache_size = 10": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "master": {
+   "is": "number"
+  },
+  "cf": {
+   "threw": "Error: not authorized: SQLITE_AUTH"
+  },
+  "lastRowid": {
+   "is": "number"
+  },
+  "totalChanges": {
+   "is": "number"
+  },
+  "random": {
+   "is": "string"
+  },
+  "unixepoch": {
+   "is": "number"
+  },
+  "alarmNone": {
+   "is": null
+  },
+  "alarmSet": {
+   "is": [
+    true,
+    null
+   ]
+  },
+  "alarmBad": {
+   "threw": "TypeError: setAlarm() cannot be called with an alarm time <= 0"
+  },
+  "alarmDate": {
+   "is": "number"
+  }
+ },
+ "other": {
+  "fixedExact": {
+   "is": "abcd"
+  },
+  "fixedFew": {
+   "threw": "TypeError: FixedLengthStream did not see all expected bytes before close()."
+  },
+  "fixedMany": {
+   "threw": "TypeError: Attempt to write too many bytes through a FixedLengthStream."
+  },
+  "r2putUnknown": {
+   "threw": "TypeError: Provided readable stream must have a known length (request/response body or readable half of FixedLengthStream)"
+  },
+  "r2putIdentity": {
+   "threw": "TypeError: Provided readable stream must have a known length (request/response body or readable half of FixedLengthStream)"
+  },
+  "r2putFixed": {
+   "is": 10
+  },
+  "r2putShort": {
+   "threw": "TypeError: FixedLengthStream did not see all expected bytes before close()."
+  },
+  "r2afterShort": {
+   "is": null
+  },
+  "r2putResponse": {
+   "is": 3
+  },
+  "r2head": {
+   "is": [
+    10,
+    null,
+    null
+   ]
+  },
+  "r2range": {
+   "is": [
+    10,
+    "234"
+   ]
+  },
+  "r2rangeOver": {
+   "is": "89"
+  },
+  "r2rangeSuffix": {
+   "is": "789"
+  },
+  "r2rangeAtEnd": {
+   "threw": "Error: get: Unspecified error (0)"
+  },
+  "r2rangeZero": {
+   "threw": "Error: get: The requested range is not satisfiable (10039)"
+  },
+  "r2delete": {
+   "is": [
+    null,
+    null
+   ]
+  },
+  "r2delete1001": {
+   "is": "ok"
+  },
+  "r2list": {
+   "is": [
+    [
+     "l/Z",
+     "l/a"
+    ],
+    true,
+    [
+     "l/b",
+     "l/c/d",
+     "l/é"
+    ],
+    false,
+    [
+     "l/c/"
+    ]
+   ]
+  },
+  "r2longKey": {
+   "threw": "Error: put: The specified object name is not valid. (10020)"
+  },
+  "r2bodyTwice": {
+   "is": true
+  }
+ },
+ "socket": {
+  "attachNone": {
+   "is": null
+  },
+  "attach16000": {
+   "is": "ok"
+  },
+  "attach16380": {
+   "threw": "Error: A WebSocket 'attachment' cannot be larger than 16384 bytes.'attachment' was 16385 bytes."
+  },
+  "attach16385": {
+   "threw": "Error: A WebSocket 'attachment' cannot be larger than 16384 bytes.'attachment' was 16391 bytes."
+  },
+  "attachCopy": {
+   "is": {
+    "a": 1
+   }
+  },
+  "attachFunction": {
+   "threw": "DataCloneError: f() {} could not be cloned."
+  },
+  "attachMap": {
+   "is": true
+  }
+ },
+ "keys": {
+  "kv": {
+   "is": [
+    1,
+    true,
+    2,
+    true,
+    true,
+    false
+   ]
+  },
+  "kvCopy": {
+   "is": 1
+  },
+  "kvNull": {
+   "is": null
+  },
+  "kvUndefined": {
+   "threw": "TypeError: put() called with undefined value."
+  },
+  "kvBig": {
+   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+  },
+  "kvFunction": {
+   "threw": "DataCloneError: () => 1 could not be cloned."
+  }
+ },
+ "uploads": {
+  "one": {
+   "is": 3
+  },
+  "three": {
+   "is": 10485767
+  },
+  "small": {
+   "threw": "Error: completeMultipartUpload: Your proposed upload is smaller than the minimum allowed object size. (10011)"
+  },
+  "uneven": {
+   "threw": "Error: completeMultipartUpload: There was a problem with the multipart upload. (10048)"
+  },
+  "lastLarger": {
+   "threw": "Error: completeMultipartUpload: There was a problem with the multipart upload. (10048)"
+  },
+  "nothingSeen": {
+   "is": [
+    null,
+    0
+   ]
+  },
+  "abortedThen": {
+   "threw": "Error: uploadPart: The specified multipart upload does not exist. (10024)"
+  },
+  "abortTwice": {
+   "is": "ok"
+  },
+  "completeTwice": {
+   "threw": "Error: completeMultipartUpload: The specified multipart upload does not exist. (10024)"
+  },
+  "listDates": {
+   "is": true
+  }
+ }
+}

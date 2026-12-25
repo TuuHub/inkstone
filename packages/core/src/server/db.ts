@@ -549,7 +549,7 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
   expires_at INTEGER NOT NULL
 ) STRICT;
 
-/* What follows waits only minutes, or a day at most, for somebody to come back. It is here and not in memory because
+/* What follows waits for somebody to come back, most of it for minutes only. It is here and not in memory because
    at the edge the object sleeps after ten quiet seconds. A machine starts without it: PASSING. */
 
 /* What a passkey was asked to sign, and until when. */
@@ -589,10 +589,22 @@ CREATE TABLE IF NOT EXISTS photos_found (
   used TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) STRICT;
+
+/* What went wrong when a text was read out last, until it is tried again. */
+CREATE TABLE IF NOT EXISTS speech_troubles (
+  body TEXT PRIMARY KEY,
+  trouble TEXT NOT NULL
+) STRICT;
+
+/* Models that would not read, and until when they are left alone. */
+CREATE TABLE IF NOT EXISTS speech_refusing (
+  model TEXT PRIMARY KEY,
+  until INTEGER NOT NULL
+) STRICT;
 `;
 
-/** Of a day at most, and nothing that a machine keeps over a restart. */
-export const PASSING = ['challenges', 'tries', 'oauth_codes', 'paces', 'photos_found'];
+/** Nothing that a machine keeps over a restart. */
+export const PASSING = ['challenges', 'tries', 'oauth_codes', 'paces', 'photos_found', 'speech_troubles', 'speech_refusing'];
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {

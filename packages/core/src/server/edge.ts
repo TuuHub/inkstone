@@ -303,7 +303,11 @@ export class Inkstone {
   private open(config: Config): void {
     this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA), pages: pagesFrom(this.env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
-    for (const socket of this.state.getWebSockets()) this.line(socket);
+    for (const socket of this.state.getWebSockets()) {
+      this.line(socket);
+      const { run } = socket.deserializeAttachment() as { run?: string };
+      if (run) this.app.store.goOn(run);
+    }
     // A Worker cannot fetch its own address, so what it serves there it asks of itself.
     this.app.releases.atHome = async (request) => this.app.fetch(request, { upgrade: (): Response | null => null, wait: () => undefined });
     this.app.resume();
@@ -355,7 +359,7 @@ export class Inkstone {
       upgrade: (session) => {
         if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return null;
         const { 0: browser, 1: socket } = new WebSocketPair();
-        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, many: false, here: null, awake: 0 });
+        socket.serializeAttachment({ session, id: crypto.randomUUID(), ready: false, many: false, here: null, awake: 0, run: this.app.store.run });
         this.state.acceptWebSocket(socket);
         this.line(socket);
         return new Response(null, { status: 101, webSocket: browser } as ResponseInit);

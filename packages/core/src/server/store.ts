@@ -116,6 +116,15 @@ export class Store {
     return id;
   }
 
+  /**
+   * Goes on with a life that did not end: at the edge the object sleeps while its lines stay open. As another
+   * one, it would take what they hear meanwhile for changes that were never made here. Not one that this copy
+   * of the library knows nothing of.
+   */
+  goOn(run: string): void {
+    if (this.db.query('SELECT 1 FROM runs WHERE id = ?').get(run)) this.begun ??= run;
+  }
+
   /** Whether a page has seen changes that this copy of the library never made. */
   strayed({ run, sync, rev = 0 }: { run?: string; sync: number; rev?: number }): boolean {
     if (sync > this.last()) return true;
