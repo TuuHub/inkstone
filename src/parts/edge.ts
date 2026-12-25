@@ -27,6 +27,6 @@ cpSync(join(root, 'dist'), join(folder, 'dist'), { recursive: true });
 for (const file of ['LICENSE', 'THIRD_PARTY.md']) cpSync(join(root, file), join(folder, file));
 
 // The name, the bucket and the settings belong to whoever deploys it.
-const { $schema: _, name: _name, vars: _vars, r2_buckets: _buckets, ...needed } = ours;
+const { $schema: _, name: _name, keep_vars: _keep, r2_buckets: _buckets, ...needed } = ours;
 writeFileSync(join(folder, 'wrangler.json'), JSON.stringify({ ...needed, main: 'edge.js', no_bundle: true, find_additional_modules: false }));
 run('tar', '-czf', 'build/inkstone-cloudflare.tgz', '-C', 'build/edge', '.');

@@ -29,7 +29,7 @@
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/licences.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
     "build:edge": "bun src/parts/edge.ts",
-    "deploy": "vite build && bun run parts && bunx wrangler deploy",
+    "deploy": "vite build && bun run parts && bunx wrangler@4.177.0 deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",
     "back": "bun build/server/back.js",

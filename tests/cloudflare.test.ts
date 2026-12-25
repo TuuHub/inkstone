@@ -6,7 +6,9 @@ import { join } from 'node:path';
 
 // @ts-expect-error It runs by itself, without a build.
 import { fitting } from '../cloudflare/get.js';
+import button from '../cloudflare/package.json';
 import its from '../cloudflare/wrangler.jsonc';
+import app from '../package.json';
 import ours from '../wrangler.jsonc';
 
 const trials = ['1.0.0-beta.4', '1.0.0-beta.10', '1.0.0-beta.9'];
@@ -29,4 +31,24 @@ test('it holds the same things under the same names as one from the source', () 
   expect(its).toMatchObject({ durable_objects, migrations, r2_buckets, compatibility_date });
   // Nobody may be handed a key that everybody knows.
   expect(readFileSync(join(import.meta.dir, '../cloudflare/.dev.vars.example'), 'utf8')).toBe('LINK_KEY=\n');
+});
+
+test('a deploy from the source leaves alone what was set at Cloudflare', () => {
+  expect(ours).toMatchObject({ keep_vars: true });
+  expect(ours).not.toHaveProperty('vars');
+});
+
+test('it asks for its own pages as anybody would, and not past the network', () => {
+  expect(ours.compatibility_flags).toContain('global_fetch_strictly_public');
+});
+
+test('every way to deploy takes the same wrangler', () => {
+  const [, tried] = /'wrangler@([\d.]+)'/u.exec(readFileSync(join(import.meta.dir, '../src/parts/edge.ts'), 'utf8'))!;
+  expect(app.scripts.deploy).toContain(`wrangler@${tried} deploy`);
+  expect(button.dependencies.wrangler).toBe(`^${tried}`);
+});
+
+test('what never reaches the app says for itself what the app would', () => {
+  const lines = readFileSync(join(import.meta.dir, '../public/_headers'), 'utf8').split('\n').map((line) => line.trim());
+  expect(lines).toEqual(expect.arrayContaining(['/assets/*', 'Cache-Control: public, max-age=31536000, immutable', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']));
 });
