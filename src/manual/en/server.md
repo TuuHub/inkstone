@@ -29,7 +29,7 @@ Where you used the script, running it again in the same place does both.
 
 On Cloudflare, download everything under **Settings, Data** first: nothing is copied there by itself. Then open your Worker in the dashboard and run its last build again, which takes the newest 1.x. If you deployed from the source, it is `git pull`, `bun install` and `bun run deploy`.
 
-**Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once a day at most, and tells them nothing of your library. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
+**Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once an hour at most, and tells them nothing of your library. While you run a trial version, such as `1.0.0-beta.4`, it also tells you of the next trial. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
 
 ### When something goes wrong
 
