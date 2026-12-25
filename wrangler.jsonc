@@ -15,7 +15,9 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/*", "!/assets/*"]
+    // All there is in dist but /assets, which nobody has to wait for the app for. That is not said with "!/assets/*":
+    // what is missing there would then never come to the app, and be kept for a year as missing.
+    "run_worker_first": ["/index.html", "/faces/*", "/favicon.ico", "/files.json", "/icon*", "/licences.txt", "/parts/*", "/speech.js", "/sw.js", "/theme.js", "/widgets.js"]
   },
   "durable_objects": { "bindings": [{ "name": "INKSTONE", "class_name": "Inkstone" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inkstone"] }],

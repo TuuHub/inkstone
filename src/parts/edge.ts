@@ -3,7 +3,7 @@
 //
 //   bun run build:edge
 
-import { cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ours from '../../wrangler.jsonc';
@@ -17,6 +17,11 @@ const run = (...command: string[]) => {
   const { exitCode } = Bun.spawnSync(command, { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
   if (exitCode) throw new Error(`${command.slice(0, 3).join(' ')} failed`);
 };
+
+// What is not named there goes out without what the app says of its files.
+const first = ours.assets.run_worker_first.map((path: string) => new Bun.Glob(path.replace(/\/\*$/u, '')));
+const beside = readdirSync(join(root, 'dist')).filter((name) => name !== 'assets' && name !== '_headers' && !first.some((path: InstanceType<typeof Bun.Glob>) => path.match(`/${name}`)));
+if (beside.length) throw new Error(`wrangler.jsonc has to name what else is in dist, under run_worker_first: ${beside.join(', ')}`);
 
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });

@@ -52,3 +52,8 @@ test('what never reaches the app says for itself what the app would', () => {
   const lines = readFileSync(join(import.meta.dir, '../public/_headers'), 'utf8').split('\n').map((line) => line.trim());
   expect(lines).toEqual(expect.arrayContaining(['/assets/*', 'Cache-Control: public, max-age=31536000, immutable', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']));
 });
+
+test('what is missing comes to the app, which lets nobody keep that', () => {
+  // A path after a "!" is only looked for among the files.
+  expect(ours.assets.run_worker_first.filter((path: string) => path.startsWith('!') || path === '/*' || path.startsWith('/assets'))).toEqual([]);
+});
