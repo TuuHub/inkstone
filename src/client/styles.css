@@ -256,7 +256,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   overflow: hidden;
   font-weight: 550;
   text-align: center;
-  text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0;
   translate: 0 4px;
@@ -798,7 +797,7 @@ form.set-row { scroll-margin: 24px; }
 .site-on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--added); }
 .site-new > input { width: 100%; height: 56px; padding: 0 var(--space-4); font: var(--font-lead); }
 .site-end { justify-content: flex-end; }
-.pic:has(> span > img) > span { height: auto; aspect-ratio: 1200 / 630; }
+.pic > span:has(> img) { height: auto; aspect-ratio: 1200 / 630; }
 .pic > span > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.site-face, .site-letter, .site-emoji) { flex: none; width: 40px; height: 40px; border-radius: var(--radius-s); }
 .site-letter, .site-emoji { display: grid; place-items: center; background: var(--press); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink-2); }
@@ -912,7 +911,7 @@ a.use:hover { background: var(--hover); }
 .block-in .set-row > div:has(> .area) { width: 260px; }
 .block-in .set-row > div > .area { padding: 5px 9px; }
 .block-in .set-row:has(> div > .area.field) { align-items: flex-start; }
-.block-in .set-row:has(> div > .area.field) > span { padding-top: 8px; }
+.block-in .set-row > span:has(~ div > .area.field) { padding-top: 8px; }
 .code { position: relative; border-radius: 10px; background: var(--hover); font: 12.5px/20px var(--code); }
 .code > pre, .code > .area { margin: 0; padding: 12px 14px; font: inherit; tab-size: 2; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code > pre { min-height: 44px; color: var(--ink-2); }
@@ -953,8 +952,8 @@ a.use:hover { background: var(--hover); }
 .set-key textarea.set-code { height: auto; padding-block: 8px; font: 13px/1.6 var(--code); resize: vertical; white-space: pre; }
 .set-bad { margin-left: 10px; color: var(--danger); }
 /* What is wrong is read first, and a long name gives way. */
-.set-row:has(> div > .set-bad) > div { flex: none; max-width: 65%; }
-.set-row:has(> div > .set-bad) > span:not([class]) { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-row > div:has(> .set-bad) { flex: none; max-width: 65%; }
+.set-row > span:not([class]):has(~ div > .set-bad) { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-key .set-into { align-items: center; gap: 12px; }
 .set-into > .button { background: var(--page); }
 .set-key .set-check { display: flex; align-items: center; gap: 8px; }
@@ -1182,6 +1181,10 @@ textarea.title::placeholder { opacity: 0.45; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
 .ed { position: relative; }
+/* Its lines break where they will in the editor, which brings these along only once there is one. */
+.prose.ed-first { white-space: break-spaces; overflow-wrap: break-word; font-variant-ligatures: none; font-feature-settings: 'liga' 0; }
+.prose.ed-first [contenteditable='false'] { white-space: normal; }
+.prose.ed-first :is(h1, h2, h3, p) { text-wrap-style: auto; }
 /* Its own edge reaches the text, so nothing lies between the two. */
 .ed-insert { position: absolute; z-index: 5; right: 100%; display: flex; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1); translate: 0 -50%; animation: appear var(--quick) 60ms both; }
 /* Not over the arrow that opens it. */
@@ -2118,6 +2121,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .voices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .set-token { display: flex; align-items: center; gap: 6px; }
 .set-token .field { width: 240px; }
+.set-row:has(> div > :is(.set-token, .face-own)) { padding-inline-end: var(--end); }
 .voice { display: flex; align-items: center; min-width: 0; padding-left: 10px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow-edge); transition: box-shadow var(--fade-out); }
 .voice:hover { box-shadow: var(--shadow-edge-2); transition-duration: 0ms; }
 .voice[data-on] { box-shadow: var(--shadow-target); }
@@ -2126,7 +2130,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .voice small, .tries small { font-size: 12px; line-height: 18px; color: var(--ink-3); }
 .manner > .area { min-height: 72px; padding: 14px 16px 8px; font-size: 14px; line-height: 24px; }
 .manner > .pills { padding: 0 14px 14px; }
-.manner-try { display: flex; align-items: center; gap: 8px; padding: 9px 10px 9px 16px; border-top: var(--hair) solid var(--line); }
+.manner-try { display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 16px; border-top: var(--hair) solid var(--line); }
+@media (pointer: coarse) { .manner-try { padding: 8px 8px 8px 16px; } }
 .manner-try input { flex: 1; text-overflow: ellipsis; }
 .tries li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 14px 8px 16px; border-top: var(--hair) solid var(--line); }
 .tries li:first-child { border-top: 0; }
@@ -2188,7 +2193,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-row:has(> div > .set-token) { flex-wrap: wrap; }
   .set-row > div:has(> .set-token), .set-token { display: contents; }
   .set-token > a { order: 1; margin-left: auto; }
-  .set-token > .field { order: 2; flex: 1 1 calc(100% - 7 * var(--space-4)); width: 0; }
+  .set-token > .field { order: 2; flex: 1 1 calc(100% - 6 * var(--space-4)); width: 0; margin-inline-start: calc(var(--end) - var(--space-4)); }
   .set-token > button { order: 3; }
   .under .panel[data-of='speech'] { display: flex; flex-direction: column; height: calc(0.82 * var(--tall)); overflow: hidden; }
   .under .speech { flex: 1; width: auto; min-height: 0; }
@@ -2269,7 +2274,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .head:has(> .head-end > .button:nth-of-type(2)) { --taken: calc(2 * var(--size-touch)); }
   .head-middle { position: absolute; inset: 0 calc(var(--space-5) + var(--taken) + var(--space-2)) var(--space-half); display: grid; align-items: center; text-align: center; }
   .head-middle > * { min-width: 0; }
-  .head-now, .head-post > span { overflow: hidden; font: var(--font-touch-head); text-overflow: ellipsis; white-space: nowrap; }
+  /* No `text-overflow`: `Middled` cuts them, and Safari would measure no further than the browser's own dots. */
+  .head-now, .head-post > span { overflow: hidden; font: var(--font-touch-head); white-space: nowrap; }
   .head-post { display: grid; grid-template-rows: 0fr auto; grid-template-columns: minmax(0, 1fr); transition: grid-template-rows var(--base) var(--ease); }
   .head-post[data-named] { grid-template-rows: 1fr auto; }
   .head-post > span { min-height: 0; opacity: 0; transition: opacity var(--base); }
@@ -2342,7 +2348,12 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .write-new { --icon: 22px; position: fixed; z-index: 30; right: max(20px, env(safe-area-inset-right)); bottom: calc(20px + var(--foot)); display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--ink); color: var(--page); box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); animation: write-in 260ms var(--ease); transition: scale 160ms var(--ease); }
   .write-new:active { scale: .94; }
   @keyframes write-in { from { opacity: 0; scale: .8; } }
-  :root:has(.write-new) .said { bottom: calc(88px + var(--foot)); }
+  /* What just happened is told on one line with it, from the edge the words begin at, and as high. */
+  :root:not([data-tabs]):has(.write-new) .said {
+    right: calc(max(20px, env(safe-area-inset-right)) + 56px + var(--space-3)); bottom: calc(var(--low) + 20px + var(--foot)); left: max(20px, env(safe-area-inset-left));
+    & .note { --round: 28px; --pad: 10px; width: 100%; min-height: 56px; }
+    & .note p { flex: 1; }
+  }
 
   /* Opened from the home screen there are no bars of the browser's to draw back. What is read then scrolls in a box of its own, and nothing beside it moves:
      Safari pushes a whole page up for the caret, and with it the line at its top. And while one page passes into another it leaves the whole of it where it was scrolled to. */
@@ -2363,7 +2374,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   }
   .app[data-side] ~ .glass-bar { --under: var(--ground); }
   :root[data-tabs] :is(.write-new, .side .side-search), :root[data-tabs][data-keys] .glass-bar { display: none; }
-  :root[data-tabs] .said { bottom: calc(var(--glass-room) + 6px); }
+  :root[data-tabs]:not([data-keys]):has(.glass-bar:not([data-away])) .said { bottom: var(--glass-room); }
   :root[data-tabs] .sheet:not(:has(> .desk, .docs)) > .scroll { padding-bottom: var(--glass-room); }
   :root[data-tabs] .side { right: 0; width: auto; box-shadow: none; translate: none; opacity: 0; transition: opacity 180ms, visibility 0s 180ms; }
   :root[data-tabs] .side nav { padding-bottom: var(--glass-room); overflow-y: auto; overscroll-behavior: none; scrollbar-width: none; }
@@ -2474,7 +2485,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .column { transition: padding-bottom var(--slow) var(--ease); }
   :root:has(.dock:not(.leaving)) .column { padding-bottom: 60lvh; transition: none; }
   /* One line: who, what, and the way to it. What is done about it comes once it has been seen. */
-  .agent-bar:not(.agent-open) { min-height: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); }
+  .agent-bar:not(.agent-open) { min-height: 0; padding: var(--space-2) var(--space-2) var(--space-2) 14px; }
   .agent-bar:not(.agent-open) .whose { --face: 24px; --over: 8px; }
   .agent-bar:not(.agent-open) .whose > .mark-letter { font-size: 11px; }
   .agent-bar .whose > :nth-child(n + 3) { display: none; }
@@ -2483,7 +2494,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
   .agent-bar .button:not(.button-icon) { --sides: var(--space-3); flex: none; }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
-  .agent-bar:not(.agent-open) .agent-said p { font-size: 13px; }
+  /* One size for the whole line. What changed is darker, and nothing in it is heavier. */
+  .agent-bar:not(.agent-open) .agent-said p { font: var(--font-touch-second); }
+  .agent-bar .entry-rest { color: var(--ink-2); }
+  .part-who time { font: var(--font-touch-note); }
   .part-foot { gap: 0; }
   .part-foot .button-icon { width: 30px; }
 }

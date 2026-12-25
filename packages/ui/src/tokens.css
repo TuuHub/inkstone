@@ -194,6 +194,14 @@
     --radius-sheet: calc(var(--radius-card) + var(--space-2));
   }
 }
+/* A phone has one set of steps. What is said by its name for a desk takes the step that stands beside it here, so that no line has two. */
+@media (max-width: 860px) and (pointer: coarse) {
+  :root {
+    --font-note: var(--font-touch-note);
+    --font-ui: 400 max(12px, calc(13px * var(--type))) / calc(20px * var(--type)) var(--sans);
+    --font-row: var(--font-touch-second);
+  }
+}
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
 

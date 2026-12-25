@@ -68,7 +68,7 @@ Safari bends no light behind an element, so the glass is blur, colour and a lit 
 
 1. **Say a value once.** Colours, room, corners, letters, shadows, layers and time are in `tokens.css`. A part takes them by name.
 2. **Room goes in steps of 4.** 2px is only for inside a control.
-3. **Corners inside corners.** What lies inside is less round, by just the room between them. Put `.nest` on what holds the others, set `--round` and `--pad`, and the rest is worked out.
+3. **Corners inside corners.** What lies inside is less round, by just the room between them. Put `.nest` on what holds the others, set `--round` and `--pad`, and the rest is worked out. In a card of rows, what is pressed at the end of one is as far from the side as from the line above it: 8 under a finger, 10 on a desk. Words end at 16, where all words end.
 4. **One part for every screen.** A menu hangs on its button on a desk and on a tablet, and comes up from below on a phone (`SHEET`, up to 640px). What can be pressed on a phone is at least `--size-touch` high.
 5. **An icon follows the words beside it.** It takes `--icon`, a quarter larger than their letters, and an arrow after a name (`small`) takes `--icon-small`. No icon has a size of its own. Where one stands alone, its place sets `--icon`.
 6. **Say it once, and with a sign where a sign is enough.** A word takes several times the room of an icon. In a row of a list a face stands for a name, a sign for a state, and what the heading over it says is left out. The words are said while the pointer rests on it (`signOf`), and to whoever listens.

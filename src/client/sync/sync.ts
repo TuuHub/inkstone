@@ -574,6 +574,12 @@ export class Sync {
     };
   }
 
+  /** A text that is open and here, so that whoever shows it need not wait. */
+  opened(body: string): Y.Doc | null {
+    const text = this.texts.get(body);
+    return text?.ready ? text.doc : null;
+  }
+
   /**
    * Whether an open text only looks empty: others wrote in it, and none of that has come yet. Until the server says
    * what it has, that holds for one it had more of the last time, and for any whose post it knows and this browser never read.
