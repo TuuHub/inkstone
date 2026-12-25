@@ -470,6 +470,8 @@ export const zh = {
   'Formatting': '文字格式',
   'Text style': '段落样式',
   'Link address': '链接地址',
+  'Link selected text': '选中文字加链接',
+  'Insert link': '插入链接',
   'Invalid address': '地址无效',
   'Gallery': '图集',
   'Video': '视频',
