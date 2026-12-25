@@ -23,11 +23,12 @@ let coming: Promise<void> | null = null;
 const views = new Set<EditorView>();
 const key = new PluginKey<DecorationSet>('code');
 /** Asked for once, and every text that is open then gets its colours. */
-const fetchGrammars = () => {
+export const fetchGrammars = (): Promise<void> => {
   coming ??= import('#core/shared/text/code.ts').then((module) => {
     partsOf = module.partsOf;
     for (const view of views) view.dispatch(view.state.tr.setMeta(key, true).setMeta('addToHistory', false));
   }, () => { coming = null; });
+  return coming;
 };
 
 /** A block that did not change is not read again. */
@@ -43,7 +44,7 @@ function colour(doc: ProseMirrorNode): DecorationSet {
   doc.descendants((node, at) => {
     if (node.type.name === 'codeBlock' && languageOf(node.attrs.language)) {
       if (partsOf) for (const { from, to, kind } of partsIn(node)) all.push(Decoration.inline(at + 1 + from, at + 1 + to, { class: `ink-${kind}` }));
-      else fetchGrammars();
+      else void fetchGrammars();
     }
     return !node.isTextblock;
   });
