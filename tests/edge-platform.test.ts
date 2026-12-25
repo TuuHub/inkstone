@@ -16,10 +16,8 @@ const RECORD = join(import.meta.dir, 'edge-workerd.json');
 
 /** Where the mock goes by the documents and the workerd that was asked does not. */
 const DOCUMENTED = new Set([
-  'keys.kvBig', // 8 MB for key and value; this workerd stops at 2 MB
   'sql.likeCol', // the mock refuses a long pattern though no row is compared with it
   'sql.args32', 'sql.args33', // 32 arguments at most; workerd takes 33
-  'sql.blob2500k', // 8 MB; this workerd stops at 2 MB
   'other.r2rangeAtEnd', // (10039); workerd says "Unspecified error (0)"
   'other.r2delete1001', // 1000 keys at most; workerd takes 1001
   'storage.ddl', // what making a table counts is not copied
@@ -47,8 +45,9 @@ async function real(miniflare: string): Promise<Answers> {
   const folder = mkdtempSync(join(tmpdir(), 'inkstone-workerd-'));
   const probes = join(folder, 'probes.js');
   writeFileSync(probes, new Bun.Transpiler({ loader: 'ts' }).transformSync(readFileSync(join(import.meta.dir, 'edge-probes.ts'), 'utf8')));
-  const run = Bun.spawn(['node', join(import.meta.dir, 'edge-workerd.mjs'), miniflare, probes], { stdout: 'pipe', stderr: 'ignore' });
-  const said = await new Response(run.stdout).text();
+  const run = Bun.spawn(['node', join(import.meta.dir, 'edge-workerd.mjs'), miniflare, probes], { stdout: 'pipe', stderr: 'pipe' });
+  const [said, wrong] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text()]);
+  if (await run.exited) throw new Error(wrong);
   return JSON.parse(said.trim().split('\n').at(-1)!) as Answers;
 }
 

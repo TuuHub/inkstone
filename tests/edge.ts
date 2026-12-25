@@ -25,7 +25,7 @@ export const LIMITS = {
   statementBytes: 100_000, // "100 KB". workerd: 100,000 passes and 100,001 does not
   columns: 100, // workerd: the same
   depth: 100, // of an expression; no page names it, workerd: 100 terms pass and 101 do not
-  valueBytes: 8 * 1000 * 1000, // "8 MB" string, BLOB or row. The workerd that is here still stops at 2 MB
+  valueBytes: 8 * 1000 * 1000, // "8 MB" string, BLOB or row. workerd stops a little later
   // https://developers.cloudflare.com/durable-objects/best-practices/websockets/#websocketserializeattachment
   attachmentBytes: 16_384, // workerd: the same
   // https://developers.cloudflare.com/durable-objects/platform/limits/ (received messages)
@@ -241,7 +241,7 @@ function statements(all: Token[]): Token[][] {
 }
 
 /** workerd: what is let through. Anything else is "not authorized". */
-const PRAGMAS = new Set(['table_list', 'table_info', 'table_xinfo', 'index_list', 'index_info', 'index_xinfo', 'foreign_key_list', 'foreign_key_check', 'foreign_keys', 'defer_foreign_keys', 'quick_check', 'optimize', 'case_sensitive_like', 'recursive_triggers', 'legacy_alter_table', 'ignore_check_constraints', 'reverse_unordered_selects', 'data_version']);
+const PRAGMAS = new Set(['table_list', 'table_info', 'table_xinfo', 'index_list', 'index_info', 'index_xinfo', 'foreign_key_list', 'foreign_key_check', 'foreign_keys', 'defer_foreign_keys', 'quick_check', 'optimize', 'case_sensitive_like', 'recursive_triggers', 'legacy_alter_table', 'ignore_check_constraints', 'reverse_unordered_selects', 'data_version', 'page_size']);
 const bytes = (value: unknown) => (typeof value === 'string' ? Buffer.byteLength(value) : ArrayBuffer.isView(value) ? value.byteLength : 8);
 const sqlError = (message: string) => new Error(message);
 const tooBig = () => sqlError('string or blob too big: SQLITE_TOOBIG');

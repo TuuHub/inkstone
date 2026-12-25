@@ -64,7 +64,7 @@
    "is": "ok"
   },
   "blob2500k": {
-   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+   "is": "ok"
   },
   "blob9m": {
    "threw": "Error: string or blob too big: SQLITE_TOOBIG"
@@ -344,7 +344,7 @@
    "is": "ok"
   },
   "pragma page_size": {
-   "threw": "Error: not authorized: SQLITE_AUTH"
+   "is": "ok"
   },
   "pragma page_count": {
    "threw": "Error: not authorized: SQLITE_AUTH"
@@ -540,7 +540,7 @@
    "threw": "TypeError: put() called with undefined value."
   },
   "kvBig": {
-   "threw": "Error: string or blob too big: SQLITE_TOOBIG"
+   "is": "ok"
   },
   "kvFunction": {
    "threw": "DataCloneError: () => 1 could not be cloned."

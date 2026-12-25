@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const [miniflare, probes] = process.argv.slice(2);
-const { Miniflare } = await import(pathToFileURL(miniflare).href);
+const { Miniflare, convertV4MiniflareOptions } = await import(pathToFileURL(miniflare).href);
 const worker = `
 import { sqlProbes, storageProbes, otherProbes, socketProbes, keyProbes, uploadProbes, run } from './probes.js';
 export class D {
@@ -25,11 +25,13 @@ export class D {
 }
 export default { fetch: (request, env) => env.D.get(env.D.idFromName(new URL(request.url).pathname)).fetch(request) };
 `;
-const mf = new Miniflare({
+const given = {
   modules: [{ type: 'ESModule', path: 'worker.js', contents: worker }, { type: 'ESModule', path: 'probes.js', contents: readFileSync(probes, 'utf8') }],
   compatibilityDate: '2026-07-30', compatibilityFlags: ['nodejs_compat'],
   durableObjects: { D: { className: 'D', useSQLite: true } }, r2Buckets: ['MEDIA'], port: 0,
-});
+};
+// Said as version 4 wants it. Version 5 has a way from there.
+const mf = new Miniflare(convertV4MiniflareOptions ? convertV4MiniflareOptions(given) : given);
 const url = await mf.ready;
 const out = {};
 for (const what of ['sql', 'storage', 'other', 'socket', 'keys', 'uploads']) out[what] = await (await fetch(new URL(what, url))).json();
