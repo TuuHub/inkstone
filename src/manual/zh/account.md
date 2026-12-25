@@ -36,7 +36,7 @@
 docker compose exec inkstone bun build/server/link.js
 ```
 
-如果部署在 Cloudflare，用部署时自己定的 `LINK_KEY` 来取：
+如果部署在 Cloudflare，用部署时自己定的 `LINK_KEY` 来取，在哪台电脑上运行都行：
 
 ```sh
 curl -X POST https://write.example.com/link -H 'Authorization: Bearer <LINK_KEY>'

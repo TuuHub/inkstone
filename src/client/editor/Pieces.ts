@@ -61,7 +61,7 @@ const nameOf = (text: string) => text.match(/^\s*\[!([a-z][a-z0-9-]*)/iu)?.[1]?.
 
 type Way = Pick<Piece, 'name' | 'asks'>;
 /** What a block of the text is drawn as, if it is something of its own. */
-function wayOf(node: ProseMirrorNode, host: PieceHost, asked: boolean): Way | null {
+export function wayOf(node: ProseMirrorNode, host: PieceHost, asked = false): Way | null {
   const { grammar, code, blocks: { all, theirs }, previews, draws } = host;
   const type = node.type.name;
   const way = (name: string): Way | null => {
@@ -111,7 +111,7 @@ function findPieces(doc: ProseMirrorNode, before: Piece[], host: PieceHost | nul
 }
 
 /** What Inkstone makes of a piece by itself. One with nothing filled in yet is only its name. */
-function drawn({ node, name }: Piece, { blocks, markup }: EditorHost): Drawing | null {
+export function drawn({ node, name }: Pick<Piece, 'node' | 'name'>, { blocks, markup }: EditorHost): Drawing | null {
   const block = blocks.all.get(name);
   if (!block) return null;
   const css = new Map<string, string>();

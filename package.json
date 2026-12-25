@@ -1,6 +1,6 @@
 {
   "name": "inkstone",
-  "version": "1.0.0-beta.4",
+  "version": "1.0.0-beta.5",
   "private": true,
   "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
@@ -28,6 +28,7 @@
     "build:demo": "bun build demo/landing/client.ts --target=browser --minify --outdir=demo/landing && bun build demo/serve.ts --target=bun --outdir=demo --asset-naming='beside/[name]-[hash].[ext]'",
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/licences.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
+    "build:edge": "bun src/parts/edge.ts",
     "deploy": "vite build && bun run parts && bunx wrangler deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",

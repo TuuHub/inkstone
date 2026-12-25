@@ -1,0 +1,21 @@
+{
+  "name": "inkstone",
+  "private": true,
+  "description": "Inkstone in your own Cloudflare account",
+  "type": "module",
+  "scripts": {
+    "build": "node get.js",
+    "deploy": "wrangler deploy --config app/wrangler.json"
+  },
+  "dependencies": {
+    "wrangler": "^4.177.0"
+  },
+  "engines": { "node": ">=22" },
+  "cloudflare": {
+    "bindings": {
+      "LINK_KEY": { "description": "Make up a password of 12 characters or more. Inkstone asks for it once, when you open it for the first time, so that nobody else can take it. Keep it: it also lets you back in if you are ever locked out." },
+      "MEDIA": { "description": "Holds your pictures and other files." },
+      "INKSTONE": { "description": "Holds your posts." }
+    }
+  }
+}

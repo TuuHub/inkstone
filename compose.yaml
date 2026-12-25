@@ -15,6 +15,9 @@ services:
     environment:
       # Where your browser reaches it. Passkeys belong to this address.
       ORIGIN: ${ORIGIN:-http://localhost:4680}
+      # Optional: a key of 12 characters or more that you make up. The first page then asks for it, and no link to
+      # sign in with has to be printed. For hosts where you cannot run commands.
+      LINK_KEY: ${LINK_KEY:-}
       # Optional: the site that shows the posts.
       SITE_HOOK: ${SITE_HOOK:-}
       SITE_TOKEN: ${SITE_TOKEN:-}
@@ -30,5 +33,15 @@ services:
       UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
       UNSPLASH_ACCESS_KEY_BASE64: ${UNSPLASH_ACCESS_KEY_BASE64:-}
 
+  # HTTPS for ORIGIN, on a machine where nothing else answers on ports 80 and 443. COMPOSE_PROFILES=https in .env starts it.
+  https:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${ORIGIN:-localhost} --to inkstone:4680
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["https:/data"]
+
 volumes:
   data:
+  https:

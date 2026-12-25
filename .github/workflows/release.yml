@@ -60,14 +60,22 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun packages/publish.ts
 
-  # Running ones look for this to say that a newer version is out, so it comes after the rest.
+  # Running ones look for this to say that a newer version is out, so it comes after the rest. With it goes
+  # Inkstone built for Cloudflare, which `cloudflare/get.js` takes from there.
   notes:
     needs: [image, npm]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run build:edge
       - name: Make the release, unless somebody wrote one
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,4 +83,6 @@ jobs:
         run: |
           how=(--generate-notes --verify-tag)
           [[ $GITHUB_REF_NAME != *-* ]] || how+=(--prerelease)
-          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" "${how[@]}"
+          built=build/inkstone-cloudflare.tgz
+          if gh release view "$GITHUB_REF_NAME"; then gh release upload "$GITHUB_REF_NAME" "$built" --clobber
+          else gh release create "$GITHUB_REF_NAME" "${how[@]}" "$built"; fi

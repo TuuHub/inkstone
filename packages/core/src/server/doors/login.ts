@@ -10,12 +10,22 @@ import { json, no, sent, type Env } from './door.ts';
 export const login = ({ config, store, auth, people, whoIs }: House) => {
   const letIn = (request: Request, person: string) => json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
 
+  /** The first one in most likely writes in the language they browse in. */
+  const letInFirst = (request: Request, person: string) => {
+    const { createdAt, updatedAt } = store.settings;
+    const tongue = /^[a-z]{2,3}/u.exec(request.headers.get('accept-language')?.toLowerCase() ?? '')?.[0];
+    if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
+    return letIn(request, person);
+  };
+  const later = (wait: number) => json({ error: 'wait', seconds: Math.ceil(wait / 1000) }, 429);
+
   return new Hono<Env>()
     .get('/me', ({ req }) => {
       const me = whoIs(req.raw);
       const { name, logo, logoInk } = store.settings;
       return json({
         in: Boolean(me), owner: me?.id === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: name !== NEW_SETTINGS.name, name, logo, logoInk,
+        ...(!me && config.linkKey && auth.isNew() ? { key: true } : {}),
         ...(me ? {
           person: auth.person(me.id),
           ways: auth.passkeys(me.id),
@@ -37,12 +47,14 @@ export const login = ({ config, store, auth, people, whoIs }: House) => {
     .post('/login/link', async (c) => {
       const { code } = await sent<{ code: string }>(c);
       const person = auth.useLink(String(code ?? ''));
-      if (!person) return no(401, 'link');
-      // The first one in most likely writes in the language they browse in.
-      const { createdAt, updatedAt } = store.settings;
-      const tongue = /^[a-z]{2,3}/u.exec(c.req.header('accept-language')?.toLowerCase() ?? '')?.[0];
-      if (createdAt === updatedAt && tongue) store.set('settings', SETTINGS, { languages: [tongue] }, 'owner');
-      return letIn(c.req.raw, person);
+      return person ? letInFirst(c.req.raw, person) : no(401, 'link');
+    })
+    .post('/login/key', async (c) => {
+      const { key } = await sent<{ key: string }>(c);
+      // Later on it only gives out links, to whoever can ask for one by hand.
+      const fits = auth.isNew() && auth.fits(String(key ?? ''));
+      if (!fits) return no(401, 'key');
+      return fits === true ? letInFirst(c.req.raw, OWNER) : later(fits.wait);
     })
     .post('/login/options', async () => json(await auth.loginOptions()))
     .post('/login/passkey', async (c) => {
@@ -53,7 +65,7 @@ export const login = ({ config, store, auth, people, whoIs }: House) => {
       const { email, password } = await sent<{ email: string; password: string }>(c);
       const known = await auth.knows(String(email ?? ''), String(password ?? ''));
       if (!known) return no(401, 'password');
-      if ('wait' in known) return json({ error: 'wait', seconds: Math.ceil(known.wait / 1000) }, 429);
+      if ('wait' in known) return later(known.wait);
       return letIn(c.req.raw, known.person);
     });
 };
