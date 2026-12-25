@@ -111,7 +111,7 @@ export const passes = CAN && {
 /** What a page has to have before it moves: see `readyWith`. */
 let ready: ((post: string, lang: string | undefined) => Promise<unknown> | undefined) | undefined;
 /** Longer than this a finger does not wait for a page to move. */
-const WAIT_MS = 50;
+const WAIT_MS = 120;
 export const readyWith = (get: typeof ready): void => { ready = get; };
 /** Only where it moves. Elsewhere somebody may be typing already, and the page is there as soon as it can be. */
 export const readied = (post: string, lang: string | undefined): Promise<void> | undefined => {

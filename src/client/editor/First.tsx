@@ -28,36 +28,43 @@ export function First({ doc, lang, space, numbered, said, onShort }: { doc: Y.Do
   const [about, short] = [React.useRef(said), React.useRef(onShort)];
   React.useLayoutEffect(() => {
     const serializer = DOMSerializer.fromSchema(schema);
-    const some = document.createDocumentFragment();
-    const views: PieceView[] = [];
-    let left = LETTERS;
-    let whole = true;
-    for (const block of read(doc).children) {
-      if (left <= 0) break;
-      const words = block.textContent;
-      left -= words.length + 40;
-      whole = !about.current.some((one) => words.includes(one.split('\n')[0]!));
-      if (!whole) break;
-      const element = serializer.serializeNode(block) as HTMLElement;
-      const way = wayOf(block, { ...host, draws });
-      if (way && !way.asks) {
-        element.classList.add('ed-source');
-        const view = new PieceView(lang);
-        views.push(view);
-        view.show(block.toJSON() as object, false, drawn({ node: block, name: way.name }, host));
-        some.append(element, view.dom);
-        continue;
+    let views: PieceView[] = [];
+    const clear = () => { for (const view of views) view.destroy(); views = []; };
+    const draw = () => {
+      clear();
+      const some = document.createDocumentFragment();
+      let left = LETTERS;
+      let whole = true;
+      for (const block of read(doc).children) {
+        if (left <= 0) break;
+        const words = block.textContent;
+        left -= words.length + 40;
+        whole = !about.current.some((one) => words.includes(one.split('\n')[0]!));
+        if (!whole) break;
+        const element = serializer.serializeNode(block) as HTMLElement;
+        const way = wayOf(block, { ...host, draws });
+        if (way && !way.asks) {
+          element.classList.add('ed-source');
+          const view = new PieceView(lang);
+          views.push(view);
+          view.show(block.toJSON() as object, false, drawn({ node: block, name: way.name }, host));
+          some.append(element, view.dom);
+          continue;
+        }
+        whole = !way && isPlain(block) && !/\[[!^]/u.test(words) && !(numbered && block.type.name === 'heading');
+        if (!whole) break;
+        // An empty line is as high as one with a word in it, and a box to tick is there to be ticked.
+        if (block.isTextblock && !block.childCount) element.append(document.createElement('br'));
+        for (const box of element.querySelectorAll('input')) { const label = document.createElement('label'); box.disabled = false; box.replaceWith(label); label.append(box); }
+        some.append(element);
       }
-      whole = !way && isPlain(block) && !/\[[!^]/u.test(words) && !(numbered && block.type.name === 'heading');
-      if (!whole) break;
-      // An empty line is as high as one with a word in it, and a box to tick is there to be ticked.
-      if (block.isTextblock && !block.childCount) element.append(document.createElement('br'));
-      for (const box of element.querySelectorAll('input')) { const label = document.createElement('label'); box.disabled = false; box.replaceWith(label); label.append(box); }
-      some.append(element);
-    }
-    text.current!.replaceChildren(some);
-    if (!whole && text.current!.getBoundingClientRect().bottom < window.innerHeight) short.current();
-    return () => { for (const view of views) view.destroy(); };
+      text.current!.replaceChildren(some);
+      if (!whole && text.current!.getBoundingClientRect().bottom < window.innerHeight) short.current();
+    };
+    draw();
+    // A slow disk or the server may bring the words only now.
+    doc.on('update', draw);
+    return () => { doc.off('update', draw); clear(); };
   }, [doc, lang, read, schema, host, draws, numbered]);
   React.useEffect(() => followFirst(text.current!, () => flushSync(() => short.current())), []);
   return <div className="ed"><div className="ed-host"><div ref={text} className="tiptap ProseMirror prose ed-first" lang={lang} dir={dirOf(lang)} /></div></div>;

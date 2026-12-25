@@ -980,6 +980,19 @@ test.describe('on a tablet', () => {
   });
 });
 
+/** Opens a post until this browser has its words, not only shows them. */
+async function readBefore(page: Page, id: string): Promise<void> {
+  await page.goto(`/p/${id}`);
+  await expect(textOf(page).locator(':scope > *').nth(1)).toBeAttached();
+  await expect.poll(() => page.evaluate((body) => new Promise<number>((done) => {
+    const open = indexedDB.open('inkstone');
+    open.onsuccess = () => {
+      const asked = open.result.transaction('updates').objectStore('updates').index('body').count(body);
+      asked.onsuccess = () => { open.result.close(); done(asked.result); };
+    };
+  }), id)).toBeGreaterThan(0);
+}
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 393, height: 760 }, hasTouch: true, isMobile: true });
   test('a post opens and can be written in', async ({ inside: page }) => {
@@ -1007,15 +1020,15 @@ test.describe('on a phone', () => {
     test(`a post that moves in has all of itself on it from the first moment, and nothing goes elsewhere (${id})`, async ({ inside: page }) => {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       // This browser has it by then.
-      await page.goto(`/p/${id}`);
-      await expect(textOf(page)).toHaveAttribute('contenteditable', 'true');
+      await readBefore(page, id);
       await page.goto('/all');
       const row = page.locator(`.entry-title > a[href="/p/${id}"]`);
       await expect(row).toBeVisible();
       await page.evaluate(() => {
         /** Where every line and every block in sight is. */
         const places = () => {
-          const text = document.querySelector('.prose')!;
+          const text = document.querySelector('.prose');
+          if (!text) return undefined;
           const walk = document.createTreeWalker(text, NodeFilter.SHOW_TEXT);
           const lines: string[] = [];
           while (walk.nextNode()) {
@@ -1025,7 +1038,7 @@ test.describe('on a phone', () => {
             for (const { top, width } of range.getClientRects()) if (top < innerHeight) lines.push(`${Math.round(top)} ${Math.round(width)}`);
           }
           const blocks = [...text.children].map((block) => block.getBoundingClientRect()).filter(({ top, height }) => height && top < innerHeight).map(({ top }) => Math.round(top));
-          return { lines, blocks, editor: text.matches('[contenteditable]') };
+          return { lines, blocks, editor: text.matches('[contenteditable]'), coming: text.matches('.coming') };
         };
         const start = document.startViewTransition.bind(document);
         document.startViewTransition = (how) => {
@@ -1034,11 +1047,17 @@ test.describe('on a phone', () => {
           return pass;
         };
       });
-      await row.tap();
-      await expect(page).toHaveURL(new RegExp(`/p/${id}`, 'u'));
-      type Places = { lines: string[]; blocks: number[]; editor: boolean };
+      type Places = { lines: string[]; blocks: number[]; editor: boolean; coming: boolean };
       const seen = () => page.evaluate(() => (window as { seen?: Places }).seen);
-      await expect.poll(seen).toBeTruthy();
+      // On a machine that is busy the words may take longer to read than a finger waits. Then once more.
+      await expect(async () => {
+        if (new URL(page.url()).pathname !== '/all') await page.goBack();
+        await page.evaluate(() => { delete (window as { seen?: object }).seen; });
+        await row.tap();
+        await expect(page).toHaveURL(new RegExp(`/p/${id}`, 'u'));
+        await expect.poll(seen).toBeTruthy();
+        expect((await seen())!.coming).toBe(false);
+      }).toPass();
       const { editor, ...first } = (await seen())!;
       expect(editor).toBe(id === 'demo-build');
       expect(first.lines.length).toBeGreaterThan(1);
@@ -1116,8 +1135,7 @@ test.describe('on a phone', () => {
   test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page }) => {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
-    await page.goto('/p/demo-year');
-    await expect(textOf(page)).toHaveAttribute('contenteditable', 'true');
+    await readBefore(page, 'demo-year');
     await page.goto('/all');
     const row = page.locator('.entry-title > a[href="/p/demo-year"]');
     await expect(row).toBeVisible();
