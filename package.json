@@ -1,6 +1,6 @@
 {
   "name": "inkstone",
-  "version": "1.0.0-beta.5",
+  "version": "1.0.0-beta.6",
   "private": true,
   "description": "An open source app for writing with people and agents, also offline, serverless or on your own server, that publishes to the site you already have",
   "license": "SEE LICENSE IN LICENSE",
