@@ -13,7 +13,7 @@ import { done, json, no, owner, runs, sent, type Env } from './door.ts';
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
-export const places = ({ sites, outlets, files, usage, notices, store, updates }: House) => {
+export const places = ({ drafts, sites, outlets, files, usage, notices, store, updates }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
   const known: MiddlewareHandler<Env, '/:id'> = async (c, next) => (sites.get(c.req.param('id')) ? next() : no(404));
 
@@ -53,6 +53,8 @@ export const places = ({ sites, outlets, files, usage, notices, store, updates }
       return json({ says: heard && 'says' in heard ? heard.says : null, wrong: heard && 'wrong' in heard ? heard.wrong : null });
     })
     .delete('/sites/:id/says', runs, known, ({ req }) => { sites.forget(req.param('id')); return done(); })
+    /** What its drafts are shown on. */
+    .get('/sites/:id/look', runs, known, async ({ req }) => json(await drafts.look(req.param('id'))))
     // Whoever is told when something is out.
     .post('/sites/:id/notices', runs, known, async (c) => {
       const address = String((await sent<{ url: string }>(c)).url ?? '').trim();

@@ -1025,9 +1025,12 @@ export class Agents {
         needs: 'read',
         properties: { post: POST, lang: LANG },
         required: ['post'],
-        run: (input) => {
+        run: async (input) => {
           const post = this.outgoing(input, agent);
-          return { url: this.drafts.open(post.id, this.lang(input, post)) };
+          const url = this.drafts.open(post.id, this.lang(input, post));
+          const look = await this.drafts.look(post.space);
+          if (look.by !== 'reader' || look.why === 'new') return { url };
+          return { url, note: `It has the built-in look, not that of the site: ${look.why === 'shut' ? `${look.url} did not open for the user agent "inkstone"` : `the post was not found in what ${look.url} sent`}. The manual says what to do: https://inkstone.tuuhub.com/docs/sites` };
         },
       },
       {

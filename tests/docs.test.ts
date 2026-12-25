@@ -30,7 +30,7 @@ describe('the manual', () => {
   });
 
   test('a question mark finds its heading in both languages', () => {
-    for (const [page, heading] of [['notes.md', 'Share by link'], ['write.md', 'The way you like it']] as const) {
+    for (const [page, heading] of [['notes.md', 'Share by link'], ['write.md', 'The way you like it'], ['sites.md', 'When the preview is not like your site']] as const) {
       const at = (tongue: string) => readDoc(source(tongue, page)).parts.map((part) => part.at);
       expect(at('en')).toContain(placeOf(heading));
       expect(at('zh')).toContain(placeOf(zh[heading]));

@@ -42,6 +42,7 @@ import { Share, Sharers, useShared } from './Share.tsx';
 import { SpeechPanel } from './SpeechPanel.tsx';
 import { KEYS, usePageKeys } from './shortcuts.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
+import { tellUnlike, useUnlike } from './unlike.ts';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
 import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
@@ -517,6 +518,12 @@ function Byline({ post, fixed }: { post: Post; /** Only to be read here. */ fixe
   );
 }
 
+/** Said where it is seen. */
+function Unlike({ post }: { post: Post }) {
+  const space = useSpaces().find(({ id }) => id === post.space);
+  return useUnlike(space) ? <Button icon="warn" label={t('Built-in look, not that of your site')} onClick={tellUnlike} /> : null;
+}
+
 /** How wide to look at it, and where. */
 function Views({ post, view, wide, note, onView, onOpen, onTake }: { post: Post; view: View; wide: boolean; note: boolean; onView: (view: View | null) => void; onOpen: () => void; onTake: () => void }) {
   return (
@@ -528,6 +535,7 @@ function Views({ post, view, wide, note, onView, onOpen, onTake }: { post: Post;
         <button type="button" aria-pressed={view === 'paper'} onClick={() => onView('paper')}><Icon name="file" />PDF</button>
       </div>}
       {view === 'paper' && <Setup post={post} />}
+      {!note && view !== 'paper' && <Unlike post={post} />}
       {view === 'paper' ? <Button icon="down-tray" label={t('Download')} onClick={onTake} /> : <Button icon="out" label={t('Open in new tab')} onClick={onOpen} />}
       <Button icon="close" label={t('Back to writing')} onClick={() => onView(null)} />
     </div>

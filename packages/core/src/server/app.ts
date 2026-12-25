@@ -16,6 +16,7 @@ import { watch, type Database } from './db.ts';
 import { no, type Hold } from './doors/door.ts';
 import { doors } from './doors/index.ts';
 import { Drafts } from './drafts.ts';
+import { shownBy } from './pages.ts';
 import { Events } from './events.ts';
 import { Exports } from './export.ts';
 import { Sheets } from './sheets/index.ts';
@@ -136,7 +137,13 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     const kept = posts ? null : store.get('space', space);
     return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}`;
   };
-  const drafts = new Drafts(db, store, releases, sites, config);
+  const drafts = new Drafts(db, store, releases, sites, config, (post, lang) => {
+    const whole = outside(cards.give(shelf.give(post, { draws: new Set() })));
+    const { title, html, seo: { description } } = whole.texts[lang]!;
+    // A site that is given files makes its page of the Markdown in them.
+    const isFiled = sites.links(store.get('post', post.id)!.space).outlet !== null;
+    return { title, html: isFiled ? shownBy(outside(shelf.whole(post.texts[lang]!), lang)) : html, description, publishedAt: whole.publishedAt, shareImage: whole.shareImage, lang };
+  });
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin);
   const unread = new UnreadEdits(store);
