@@ -29,6 +29,7 @@ import { isPicture, keepPicture, PICTURES, whyNotSent } from '../sync/files.ts';
 import { sure } from '#ui/Over.tsx';
 import { Button, Menu, Pop, say, Switch, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { remove } from '../undo.ts';
+import { tellUnlike, useUnlike } from '../unlike.ts';
 import { AddSite, saidWrong, SiteKey } from './AddSite.tsx';
 import { Authors } from './Authors.tsx';
 import { Accents } from './Look.tsx';
@@ -153,6 +154,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
   const { says } = space;
   const { address } = placesOf(space);
   const asked = useQuery({ ...ask.says(space.id), enabled: Boolean(says) });
+  const unlike = useUnlike(space);
   const [looking, setLooking] = React.useState('');
   /** A site knows where its posts are, or its feed shows it. */
   const look = async (site: string) => {
@@ -180,6 +182,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
       )}
       <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(says?.pages ?? (address || usual.post))} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
       <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly(says?.draft ?? ((main && library.draft) || `${library.origin}/draft/{key}/{lang}`))} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      {unlike && <p className="set-note">{t('Could not read the posts at {host}, so the preview has the built-in look', { host: new URL(unlike).host })}<Button kind="plain" onClick={tellUnlike}>{t('What to do')}</Button></p>}
       {says && (
         <Row name={t('Set by the site')} icon="globe">
           <span className="set-aside">{shortly(says.at)}</span>

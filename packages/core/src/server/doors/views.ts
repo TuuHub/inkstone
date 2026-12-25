@@ -6,9 +6,8 @@ import { Hono } from 'hono';
 
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
-import { borrow, WEAR, type Said } from '../borrow.ts';
+import { WEAR } from '../borrow.ts';
 import { feedOf, latest, mapOf } from '../feed.ts';
-import { shownBy } from '../pages.ts';
 import { scriptsFor, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
@@ -26,7 +25,7 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
@@ -39,26 +38,10 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     return text ? html(renderPost(post, lang, text, config, store.settings, true), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
-  const saidOf = (post: Published, lang: string): Said => {
-    const { title, html, seo: { description } } = post.texts[lang]!;
-    return { title, html, description, publishedAt: post.publishedAt, shareImage: post.shareImage, lang };
-  };
-  /** The draft on a page of the site it is for. Null when there is none to be had. */
+  /** The draft on a page of the site it is for. */
   async function lent(published: Published, lang: string, here: string): Promise<Response | null> {
-    const { space } = store.get('post', published.id)!;
-    const filed = sites.links(space).outlet !== null;
-    // A site that is given files makes its page of the Markdown in them.
-    const said = (post: Published, code: string) => {
-      const out = saidOf(whole(post), code);
-      return filed ? { ...out, html: shownBy(outside(shelf.whole(post.texts[code]!), code)) } : out;
-    };
-    const now = said(published, lang);
-    const end = scriptsFor(now.html, config.origin);
-    for await (const { page, url, post, lang: code } of drafts.lent(published.id, lang)) {
-      const body = borrow(page, url, here, said(post, code), now, end);
-      if (body) return html(body, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(url).origin), 'X-Robots-Tag': 'noindex' });
-    }
-    return null;
+    const found = await drafts.onSite(published, lang, here, (text) => scriptsFor(text, config.origin));
+    return found && html(found.page, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(found.url).origin), 'X-Robots-Tag': 'noindex' });
   }
 
   const { out } = releases;

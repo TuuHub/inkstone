@@ -35,3 +35,10 @@ export const placesOf = ({ address, translation, pages, draft, zone, says }: Say
   draft: draft || says?.draft || '',
   zone: zone || says?.zone || '',
 });
+
+/**
+ * What the drafts of a site are shown on: a page the site has for them, a page
+ * of a post that is out, or the built-in reader. `why` nothing was borrowed:
+ * there is no such post yet, its page did not come, or one came that the post is not in.
+ */
+export type Look = { by: 'site' } | { by: 'post'; url: string } | { by: 'reader'; why: 'new' } | { by: 'reader'; why: 'shut' | 'other'; url: string };
