@@ -2059,6 +2059,26 @@ test('over a text there is a way back, and under its title only who and how far'
   await expect(page).toHaveURL(/\/drafts$/u);
 });
 
+test('what has an edge that one sees stands with it at the edge of what is over and under it', async ({ inside: page }) => {
+  const from = async (of: Locator, end = false) => { const box = (await of.boundingBox())!; return end ? box.x + box.width : box.x; };
+  for (const width of [1280, 834, 393]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto('/p/demo-build');
+    await expect(page.locator('.meta > button').first()).toBeVisible();
+    expect(await from(page.locator('.meta > button').first())).toBeCloseTo(await from(textOf(page)), 0);
+  }
+  await page.goto('/spaces');
+  await expect(page.locator('.room-sheet').first()).toBeVisible();
+  expect(await from(page.locator('.room-sheet').first())).toBeCloseTo(await from(page.locator('.head').getByRole('button').first()), 0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/p/demo-build');
+  const head = page.locator('.head');
+  await expect(page.locator('.margin-top')).toBeVisible();
+  expect(await from(page.locator('.margin-top'), true)).toBeCloseTo(await from(head.locator('.publish-button'), true), 0);
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect.poll(async () => await from(page.locator('.strip button').first()) - await from(page.locator('.panel .trait-is .icon, .panel .trait-is .dot').first())).toBeCloseTo(0, 0);
+});
+
 test('drafts can do without saying how far along they are, and say it again', async ({ inside: page }) => {
   await page.goto('/p/demo-letter');
   await page.locator('.meta-state').click();
