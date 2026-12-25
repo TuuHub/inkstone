@@ -6,8 +6,9 @@
 import { createHash } from 'node:crypto';
 
 import { createApp, type App, type Line, type Pages } from './app.ts';
-import { LINK_MINUTES } from './auth.ts';
-import { configFrom, WrongSetting, type Config, type ConfigFile } from './config.ts';
+import { Auth, LINK_MINUTES } from './auth.ts';
+import { changing, note, noted } from './bookmarks.ts';
+import { configFrom, LEAST_KEY, WrongSetting, type Config, type ConfigFile } from './config.ts';
 import { prepare, TooNew, type Database } from './db.ts';
 import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
 
@@ -28,7 +29,11 @@ interface State {
     transactionSync<Result>(work: () => Result): Result;
     getAlarm(): Promise<number | null>;
     setAlarm(at: number): Promise<void>;
+    getCurrentBookmark?(): Promise<string>;
+    onNextSessionRestoreBookmark?(bookmark: string): Promise<string>;
   };
+  blockConcurrencyWhile(work: () => Promise<void>): unknown;
+  abort?(reason: string): void;
   acceptWebSocket(socket: EdgeSocket): void;
   getWebSockets(): EdgeSocket[];
 }
@@ -169,6 +174,12 @@ export function opened(address: string): string {
   return url.origin;
 }
 
+/** So long a wrong key holds up the next, where the library cannot count tries. */
+const SLOWED_MS = 5000;
+
+/** So long the answer has to get out before the object is started again. */
+const LEAVING_MS = 500;
+
 /** Often enough that what is under way is not put to sleep. */
 const AWAKE_MS = 20_000;
 
@@ -181,16 +192,32 @@ export class Inkstone {
   private isHome = false;
   private known = new WeakMap<EdgeSocket, Line>();
 
+  /** Until when the next try waits, where the library cannot count them. */
+  private slowed = 0;
+
   constructor(private state: State, private env: Env) {
     this.db = database(state.storage);
+    const change = state.storage.getCurrentBookmark && changing(this.db);
+    if (!change) { this.start(); return; }
+    // Nothing else is heard until this is done.
+    state.blockConcurrencyWhile(async () => {
+      // Where it runs on your own machine to be tried out, Cloudflare has none. It goes on without.
+      let bookmark: string | null = null;
+      try { bookmark = await state.storage.getCurrentBookmark!(); } catch (error) { console.error('No way back was noted:', error); }
+      this.start(bookmark === null ? undefined : () => note(this.db, change.was, bookmark));
+    });
+  }
+
+  private start(noting?: () => void): void {
+    const { state, env } = this;
     try {
-      state.storage.transactionSync(() => { prepare(this.db); });
+      state.storage.transactionSync(() => { prepare(this.db); noting?.(); });
       // Without one of its own it stays where it was. Before that, whoever comes says where it is.
       const origin = env.ORIGIN || this.db.query<{ home: string | null }, []>('SELECT home FROM about').get()?.home;
       if (origin) this.open(this.config(origin as string));
       else this.config();
     } catch (error) {
-      if (error instanceof TooNew) this.trouble = `${error.message} Deploy that version again.`;
+      if (error instanceof TooNew) this.trouble = `${error.message} Deploy that version again${noted(this.db).length ? ', or go back to before the update, as the manual says' : ''}.`;
       else if (error instanceof WrongSetting) this.trouble = `${error.message}. Change it at Cloudflare, under Settings of this Worker.`;
       else throw error;
     }
@@ -243,9 +270,11 @@ export class Inkstone {
   }
 
   async fetch(request: Request): Promise<Response> {
+    const { pathname } = new URL(request.url);
+    // Before all else: it is for when something is wrong.
+    if (pathname === '/back' && request.method === 'POST') return this.back(request);
     if (this.trouble) return away(this.trouble);
     this.settle(request);
-    const { pathname } = new URL(request.url);
     if (!this.app.config.linkKey && this.app.auth.isNew()) return away('Nobody can sign in yet. Add a secret named LINK_KEY at Cloudflare, under Settings of this Worker: 12 characters or more, that you make up. Then open this page again.');
     if (pathname === '/link' && request.method === 'POST') return this.link(request);
     const answer = await this.app.fetch(request, {
@@ -261,6 +290,51 @@ export class Inkstone {
     });
     await this.stayAwake();
     return answer;
+  }
+
+  /**
+   * As `Auth.fits` for POST /link, and counted with it in the library. It asks nothing of the address, which may
+   * be what is wrong. A library that was never opened may have nowhere to count: then a wrong key holds up the next.
+   */
+  private tries(key: string, said: string): boolean | { wait: number } {
+    try {
+      return new Auth(this.db, 'http://localhost', key).fits(said);
+    } catch (error) {
+      console.error('The tries could not be counted in the library:', error);
+      const wait = this.slowed - Date.now();
+      if (wait > 0) return { wait };
+      const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+      const fits = hash(said.trim()) === hash(key);
+      if (!fits) this.slowed = Date.now() + SLOWED_MS;
+      return fits;
+    }
+  }
+
+  /** The way back to how the library was before an update, as `back.ts` is on a machine. See bookmarks.ts. */
+  private async back(request: Request): Promise<Response> {
+    const said = (words: string, status = 200) => new Response(`${words}\n`, { status, headers: { 'Cache-Control': 'no-store' } });
+    const key = typeof this.env.LINK_KEY === 'string' ? this.env.LINK_KEY.trim() : '';
+    if (key.length < LEAST_KEY) return away(`Set the secret LINK_KEY first, to ${LEAST_KEY} characters or more.`);
+    const fits = this.tries(key, (request.headers.get('authorization') ?? '').replace(/^Bearer /u, ''));
+    if (!fits) return said('Not the key.', 401);
+    if (fits !== true) return said(`Too many tries. Wait ${Math.ceil(fits.wait / 1000)} seconds.`, 429);
+
+    const to = new URL(request.url).searchParams.get('to');
+    if (!to) {
+      const all = noted(this.db).map(({ at, was, becomes, bookmark }) => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC, as ${was ?? 'an earlier version'} left it before ${becomes}:\n  ${bookmark}`);
+      return said(all.length ? `${all.join('\n')}\n\nDeploy the version you want to have first. Then ask for /back?to= and one of these.` : 'No update of the last 30 days was noted.');
+    }
+    const { storage } = this.state;
+    if (!storage.onNextSessionRestoreBookmark || !this.state.abort) return said('There is no way back here.', 501);
+    if (!/^[\w-]{1,200}$/u.test(to)) return said('That is no bookmark.', 400);
+    let undo: string;
+    try { undo = await storage.onNextSessionRestoreBookmark(to); } catch (error) {
+      return said(`Cloudflare did not take it: ${error instanceof Error ? error.message : String(error)}`, 400);
+    }
+    this.trouble = 'The library is going back to an earlier time. Open this page again in a minute.';
+    // Not at once: the answer holds the only way to undo this.
+    setTimeout(() => this.state.abort!('going back'), LEAVING_MS);
+    return said(`Going back. To undo it, within 30 days, ask for:\n  /back?to=${undo}`);
   }
 
   /** What `bun run link` prints on a machine. */
