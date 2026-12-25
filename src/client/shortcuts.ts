@@ -73,7 +73,7 @@ export const PARTS: Part[] = [
     { label: t('Highlight'), of: ['highlight'], words: 'highlight mark gaoliang' },
     { label: t('Strikethrough'), of: ['strike'], words: 'strike shanchuxian' },
     { label: t('Inline code'), of: ['inline'], words: 'code daima' },
-    { label: t('Link'), of: ['link'], words: 'link lianjie' },
+    { label: t('Link selected text'), of: ['link'], words: 'link lianjie' },
     { label: t('Comment@margin'), of: ['comment'], words: 'comment pizhu' },
     { label: t('Heading'), of: ['heading1', 'heading2', 'heading3'], words: 'heading biaoti' },
     { label: t('Bulleted list'), of: ['bullets'], words: 'list bullet liebiao' },

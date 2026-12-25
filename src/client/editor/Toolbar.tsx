@@ -7,6 +7,7 @@ import * as React from 'react';
 import { LINED } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
+import { pressed } from '#ui/keys.ts';
 import { KEYS } from '../shortcuts.ts';
 import { Menu, Pop, tip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
@@ -335,6 +336,8 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
       onMouseDown={(event) => {
         if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
       }}
+      // The same keys once more lead on to the commands. These give the focus back to where it was, and this field is gone by then.
+      onKeyDown={(event) => { if (pressed(KEYS.commands, event.nativeEvent)) editor.view.focus(); }}
     >
       {mode === 'name' && keep ? <NameField editor={editor} keep={keep} onDone={() => setMode('marks')} /> : mode === 'link' ? (
         <LinkField editor={editor} targets={targets} onDone={() => setMode('marks')} />

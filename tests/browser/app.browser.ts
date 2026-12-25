@@ -289,6 +289,77 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await expect(textOf(page)).toBeFocused();
 });
 
+test('a dialog that closes gives back the caret, and what was chosen', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked');
+  for (const [keys, more] of [['ControlOrMeta+k', ' along'], ['ControlOrMeta+/', ' the river.']] as const) {
+    await page.keyboard.press(keys);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(text).toBeFocused();
+    await page.keyboard.type(more);
+  }
+  await expect(text).toHaveText('We walked along the river.');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
+});
+
+test('the same keys make a link of chosen words, and once more lead to everything else', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked along the river.');
+  await page.keyboard.press('Shift+Home');
+  await expect(page.getByRole('toolbar')).toBeVisible();
+  const chosen = () => page.evaluate(() => getSelection()?.toString());
+  const address = page.getByRole('combobox', { name: 'Link address' });
+  const search = page.getByRole('combobox', { name: 'Search posts and actions' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(address).toBeFocused();
+  // The same keys once more lead on to everything else, and from there back to the words.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await expect(address).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await expect.poll(chosen).toBe('We walked along the river.');
+  // An address given there is for the words as well.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(address).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await search.fill('https://example.com/river');
+  await expect(page.getByRole('option')).toHaveText(['Insert link']);
+  await page.keyboard.press('Enter');
+  await expect(text.locator('a[href="https://example.com/river"]')).toHaveText('We walked along the river.');
+  // With nothing chosen it goes where the caret is, and writing goes on after it.
+  await expect(text).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('See ');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await search.fill('https://example.com/map');
+  await page.keyboard.press('Enter');
+  await expect(text).toBeFocused();
+  await page.keyboard.type(' for the way.');
+  await expect(text.locator('a[href="https://example.com/map"]')).toHaveText('https://example.com/map');
+  await expect(text).toContainText('See https://example.com/map for the way.');
+  // Away from a text an address is nothing to put anywhere.
+  await page.getByRole('textbox', { name: 'Title', exact: true }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+  await search.fill('https://example.com/map');
+  await expect(page.getByRole('option', { name: 'Insert link' })).toHaveCount(0);
+});
+
 test('texts still on their way are found as they come in', async ({ inside: page }) => {
   // A new device, whose texts are held up until somebody has asked for them.
   const held: (() => void)[] = [];

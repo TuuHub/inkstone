@@ -476,6 +476,8 @@ export const ja = {
   'Formatting': '書式',
   'Text style': '段落スタイル',
   'Link address': 'リンク先のURL',
+  'Link selected text': '選択したテキストにリンク',
+  'Insert link': 'リンクを挿入',
   'Invalid address': '無効なURLです',
   'Gallery': 'ギャラリー',
   'Video': '動画',
