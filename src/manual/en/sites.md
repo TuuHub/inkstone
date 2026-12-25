@@ -69,7 +69,7 @@ Then Inkstone could not read your posts there, and shows the draft in its built-
 - **Something keeps programs out**, such as bot protection. Let requests with the user agent `inkstone` through, in Cloudflare with a custom rule that skips the others. Inkstone also needs that to see whether a post is live.
 - **The page is only made in the browser**, by scripts. Inkstone does not run them.
 
-Or give your site a page for drafts. It does without borrowing, shows every detail as readers will get it, and follows what you type. For [Astro](astro.md#see-drafts-in-your-own-design) and [Next.js](nextjs.md#see-drafts-in-your-own-design) the code is ready. For anything else that makes pages when they are asked for, hand this to a coding agent in your site's repository, with the address of your Inkstone in it:
+Or give your site a page for drafts. It does without borrowing, shows every detail as readers will get it, and follows what you type. For [Astro](astro.md#see-drafts-in-your-own-design) and [Next.js](nextjs.md#see-drafts-in-your-own-design) the code is ready. For anything else that makes pages when they are asked for, hand this to a coding agent in your site's repository. The address in it has to be that of your Inkstone:
 
 ```text
 I write my posts in Inkstone at https://write.example.com. Give this site a page
