@@ -1119,6 +1119,74 @@ test.describe('on a phone', () => {
   });
 });
 
+test('a formula is written in LaTeX or in Typst, and the keys lead in and out of it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const drawn = text.locator('annotation');
+  const [tex, typst] = [page.getByRole('textbox', { name: 'Formula in LaTeX' }), page.getByRole('textbox', { name: 'Formula in Typst' })];
+  await text.click();
+  // Chinese has no blank before one, and money is none.
+  await page.keyboard.type('面积是$\\pi r^2$，US$5$');
+  await expect(drawn).toHaveText(['\\pi r^2']);
+  await expect(text.locator('p').first()).toContainText('，US$5$');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('$$');
+  await page.keyboard.press('Enter');
+  await expect(tex).toBeFocused();
+  // Brackets come in twos, Tab leads out of them, and what is half written does not take the drawing away.
+  await page.keyboard.type('\\frac{a}{\\sqrt{b');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(tex).toHaveValue('\\frac{a}{\\sqrt{b}}');
+  await page.keyboard.type(' + \\foo');
+  await expect(page.getByRole('status').filter({ hasText: 'Unknown command: \\foo' })).toBeVisible();
+  await expect(text.locator('.ed-equation math')).toHaveCount(1);
+  for (let count = 0; count < 7; count += 1) await page.keyboard.press('Backspace');
+  await page.getByRole('button', { name: 'TeX' }).click();
+  await expect(typst).toHaveValue('a/sqrt(b)');
+  await expect(typst).toBeFocused();
+  await page.keyboard.type(' + x_(1$$');
+  await expect(typst).toHaveValue('a/sqrt(b) + x_(1$$)');
+  for (let count = 0; count < 2; count += 1) await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('$$');
+  await expect(typst).toHaveCount(0);
+  await expect(drawn.last()).toHaveText('\\frac{a}{\\sqrt{b}} + x_1');
+  // The next one is read the way the last was written.
+  await page.keyboard.type('so $c/d$');
+  await expect(drawn.last()).toHaveText('\\frac{c}{d}');
+  // The key that deletes chooses it first, and any other keeps it.
+  await page.keyboard.press('Backspace');
+  await expect(typst).toHaveValue('c/d');
+  await page.keyboard.type('+e');
+  await page.keyboard.press('Enter');
+  await expect(drawn.last()).toHaveText('\\frac{c}{d} + e');
+  await page.keyboard.press('Backspace');
+  await expect(typst).toBeFocused();
+  await page.keyboard.press('Backspace');
+  await expect(drawn).toHaveCount(2);
+  // It is there again as it was written, for whoever opens the text later.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await text.locator('.ed-equation').click();
+  await expect(typst).toHaveValue('a/sqrt(b) + x_(1)');
+  // One of several lines goes there too, and a copy is what it was copied from.
+  await page.getByRole('button', { name: 'Typst', exact: true }).click();
+  await tex.fill("\\begin{aligned}\nf''(x) &= a \\\\\n &= b\n\\end{aligned}");
+  await page.getByRole('button', { name: 'TeX', exact: true }).click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(text.locator('.ed-equation')).toHaveCount(2);
+  await text.locator('.ed-equation').last().click();
+  await expect(typst).toHaveValue("f'' (x) &= a \\\n&= b");
+});
+
 test('a new block of code begins in the language chosen last', async ({ inside: page }) => {
   const block = textOf(page).locator('.ed-code', { hasText: 'as it is' });
   const kind = block.locator('.ed-code-kind');
