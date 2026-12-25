@@ -20,3 +20,17 @@ export const byTemml: Drawing = (tex, display) => {
   }
   return drawn;
 };
+
+/** What keeps it from being drawn, where that can be said in a word: a command nobody knows, or a sign that is missing. */
+export function wrongIn(tex: string): { unknown: string } | { missing: string } | null {
+  try {
+    temml.renderToString(tex, { throwOnError: true, trust: false, maxExpand: 1000 });
+    return null;
+  } catch (error) {
+    const said = String(error instanceof Error ? error.message : error);
+    const unknown = /^\s*(?:Unsupported function name: |No such environment: )(\\?[\p{L}*@]+)/u.exec(said)?.[1];
+    if (unknown) return { unknown };
+    const missing = /[Ee]xpected '(\}|\]|\\right)'/u.exec(said)?.[1];
+    return missing ? { missing } : null;
+  }
+}

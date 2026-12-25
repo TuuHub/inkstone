@@ -4,6 +4,7 @@ import { expect, test } from 'bun:test';
 
 import { texOf } from '../src/read-maths.ts';
 import { fromTypst } from '../src/read.ts';
+import { typstOf } from '../src/say-maths.ts';
 import { toTypst } from '../src/write.ts';
 
 test('what a page is in Typst reads back as the same text', () => {
@@ -30,11 +31,33 @@ test('formulas of Typst, as LaTeX', () => {
   for (const [typst, tex] of [
     ['frac(a, b) + (a+b)/(2 c)', '\\frac{a}{b} + \\frac{a + b}{2 c}'], ['sum_(i=1)^n x_i^2', '\\sum_{i = 1}^n x_i^2'], ['a &= b \\ &<= c', '\\begin{aligned} a & = b \\\\ & \\leq c \\end{aligned}'],
     ['cases(1 "if" x > 0, 0 "else")', '\\begin{cases} 1 \\text{ if } x > 0 \\\\ 0 \\text{ else} \\end{cases}'], ['mat(delim: "[", 1, 2; 3, 4)', '\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}'],
-    ['x in RR, norm(v), hat(x)', 'x \\in \\mathbb{R} , \\left\\| v \\right\\| , \\hat{x}'], ['lim_(x -> oo) sin(x)/x', '\\lim_{x \\to \\infty} \\frac{\\sin(x)}{x}'], ['integral_0^1 f dif x', '\\int_0^1 f \\mathrm{d} x'],
+    ['x in RR, norm(v), hat(x)', 'x \\in \\mathbb{R} , \\left\\| v \\right\\| , \\hat{x}'], ['lim_(x -> oo) sin(x)/x', '\\lim_{x \\to \\infty} \\frac{\\sin(x)}{x}'], ['integral_0^1 f dif x', '\\int_0^1 f \\, \\mathrm{d} x'],
   ] as const) expect(texOf(typst)).toBe(tex);
   // Whatever it is, it comes to an end.
   for (const odd of ['(', ')', 'mat(', '_', '^^', '/', '"', '#', 'a_', 'frac(', '\\', '&', 'f(;,']) expect(typeof texOf(odd)).toBe('string');
   for (const odd of ['#', '#(', '#let', '#let x', '#let f(', '#f[', '[', ']', '#{', '#if', '#for', '#for x in', '#show', '#set', '$', '`', '*', '_', '@', '<a>', '#table(', '#figure', '#let f(x) = f(x)\n#f[a]', '= ', '- ', '#a.b.c(', '\\', '\\u{', '#"', '/ a', '#import "x.typ": *', '#include "main.typ"']) expect(fromTypst(`Words\n${odd}`).length).toBeLessThanOrEqual(1);
+});
+
+test('formulas go from LaTeX to Typst and back', () => {
+  for (const [tex, typst, back] of [
+    ['\\frac{a}{\\sqrt{b}}', 'a/sqrt(b)', '\\frac{a}{\\sqrt{b}}'],
+    ['\\sum_{i=1}^n x_i', 'sum_(i = 1)^n x_i', '\\sum_{i = 1}^n x_i'],
+    ['\\prod_{k} \\alpha_k \\otimes \\beta', 'product_k alpha_k times.circle beta', '\\prod_k \\alpha_k \\otimes \\beta'],
+    ['x \\notin \\mathbb{Q}', 'x in.not QQ', 'x \\notin \\mathbb{Q}'],
+    ['\\begin{aligned}\na &= b \\\\\n &= c\n\\end{aligned}', 'a &= b \\ &= c', '\\begin{aligned} a & = b \\\\ & = c \\end{aligned}'],
+    ['\\int\\limits_0^1 f', 'limits(integral)_0^1 f', '\\int\\limits_0^1 f'],
+    ["f''(x) + x'^2", "f'' (x) + x'^2", "f'' (x) + x'^2"], ['x^10', 'x^1 0', 'x^1 0'], ['x^{10}', 'x^10', 'x^{10}'],
+    ['\\left\\langle x, y \\right\\rangle', 'lr(chevron.l x, y chevron.r)', '\\left\\langle x , y \\right\\rangle'],
+    ['\\left. x \\right|_0', 'lr(x|)_0', '\\left. x \\right|_0'],
+    ['\\sum_{\\substack{i < n \\\\ j < m}} a', 'sum_(i < n \\ j < m) a', '\\sum_{\\substack{i < n \\\\ j < m}} a'],
+  ] as const) {
+    expect(typstOf(tex)).toBe(typst);
+    expect(texOf(typst)).toBe(back);
+  }
+  // What Typst has no word for is not made up.
+  for (const odd of ['\\ce{H2O}', '\\boxed{x}', '\\color{red} x', '\\foo', '\\frac{a}{']) expect(typstOf(odd)).toBeNull();
+  // Its other names for signs.
+  for (const [typst, tex] of [['prod_i x', '\\prod_i x'], ['a times.o b', 'a \\otimes b'], ['gradient f', '\\nabla f'], ['upright(bold(x))', '\\mathbf{x}']] as const) expect(texOf(typst)).toBe(tex);
 });
 
 test('of several files those are texts that no other takes in', () => {

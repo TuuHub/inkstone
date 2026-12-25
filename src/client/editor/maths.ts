@@ -1,9 +1,9 @@
 // Formulas as they are shown in the text, and the numbers of everything that
 // has one. What draws formulas comes with the first there is.
 
-import { Extension, InputRule } from '@tiptap/core';
+import { Extension, InputRule, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { NodeSelection, Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
 import { AROUND, MATHS } from '#text/maths-style.ts';
@@ -11,15 +11,20 @@ import { bringMaths, drawMaths, hasMaths, isMaths, kindOf, SIGNS, type Kind } fr
 import { askedIn, typedIn, wordsAround, type Numbering } from '#text/numbering.ts';
 import { EquationNode, keysOf, MathNode, Paper } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
+import { prefs } from '../prefs.ts';
 import { late } from '../sync/renew.ts';
+import { bringTypst } from './typst.ts';
 
 // --- Drawing ------------------------------------------------------------------------
 
 const shown = new Set<() => void>();
 let coming: Promise<void> | null = null;
+/** Says what is wrong with one, once what draws them is here. */
+export let wrongIn: typeof import('#text/temml.ts').wrongIn = () => null;
 const fetchMaths = () => {
-  coming ??= late(() => import('#text/temml.ts')).then(({ byTemml }) => {
+  coming ??= late(() => import('#text/temml.ts')).then(({ byTemml, wrongIn: why }) => {
     bringMaths(byTemml);
+    wrongIn = why;
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(`@layer maths{${MATHS}${AROUND.replace(/(?<=^|\})(?=[a-z]*\.math)/gu, '.prose ')}}`);
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
@@ -31,10 +36,16 @@ const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
   let now = node;
   const dom = document.createElement(display ? 'div' : 'span');
   dom.className = display ? 'ed-block math ed-equation' : 'math ed-math';
+  /** While somebody writes in it. */
+  let open = false;
+  let isDrawn = false;
   const draw = () => {
     const tex = String(now.attrs.tex);
     const blank = !tex.trim();
     const wrong = !blank && hasMaths() && !isMaths(tex);
+    // Half a command is no mistake yet: what was there stays until there is more, so that nothing jumps under the hand.
+    if (wrong && open && isDrawn) return;
+    isDrawn = !blank && !wrong && hasMaths();
     dom.toggleAttribute('data-blank', blank);
     dom.toggleAttribute('data-bad', wrong);
     dom.title = wrong ? t('This formula cannot be drawn') : '';
@@ -54,12 +65,55 @@ const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
       if (!same) draw();
       return true;
     },
+    selectNode: () => { open = true; dom.classList.add('ProseMirror-selectednode'); },
+    deselectNode: () => { open = false; dom.classList.remove('ProseMirror-selectednode'); draw(); },
     ignoreMutation: () => true,
     destroy: () => { shown.delete(draw); },
   };
 };
 export const Maths = MathNode.extend({ addNodeView: () => viewOf(false) as never });
 export const Equation = EquationNode.extend({ addNodeView: () => viewOf(true) as never });
+
+// --- Going in and out ---------------------------------------------------------------
+
+/** The key that led into a formula, for as long as it takes to get there. */
+let led = { key: '', at: 0 };
+export const ledIn = (): string => (performance.now() - led.at < 200 ? led.key : '');
+
+/** The formula right before the caret, or right after it. */
+function beside({ selection: { $from, empty }, doc }: EditorState, back: boolean): number | null {
+  if (!empty || !$from.parent.isTextblock) return null;
+  const near = back ? $from.nodeBefore : $from.nodeAfter;
+  if (near) return near.type.name === 'math' ? $from.pos - (back ? near.nodeSize : 0) : null;
+  // At the edge of a line that has something in it. An empty one goes, as it does beside anything else.
+  if (!$from.parent.content.size || $from.parentOffset !== (back ? 0 : $from.parent.content.size)) return null;
+  const at = doc.resolve(back ? $from.before() : $from.after());
+  const next = back ? at.nodeBefore : at.nodeAfter;
+  return next?.type.name === 'equation' ? at.pos - (back ? next.nodeSize : 0) : null;
+}
+
+/** A formula is not gone at one key: the first chooses it, and shows what would go. */
+export const MathKeys = Extension.create({
+  name: 'mathKeys',
+  // Before anything else that a line does with these keys.
+  priority: 950,
+
+  onCreate() { if (prefs().maths === 'typst') void bringTypst(); },
+
+  addKeyboardShortcuts() {
+    const choose = (back: boolean) => ({ editor: { state, view } }: { editor: Editor }) => {
+      const pos = beside(state, back);
+      if (pos === null) return false;
+      view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)).scrollIntoView());
+      return true;
+    };
+    return { Backspace: choose(true), Delete: choose(false) };
+  },
+
+  addProseMirrorPlugins: () => [new Plugin({
+    props: { handleDOMEvents: { keydown: (_view, { key }) => { led = { key, at: performance.now() }; return false; } } },
+  })],
+});
 
 // --- Numbers ------------------------------------------------------------------------
 

@@ -39,7 +39,7 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `---` | A divider |
 | `==word==` | A highlight |
 | `$x^2$` | A formula |
-| `$$` and a space | A formula on its own line |
+| `$$` and a space or Enter | A formula on its own line |
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
@@ -64,7 +64,13 @@ Press `@`, or type `[[`, and a part of its title. For words that are there alrea
 
 ## Write a paper
 
-Formulas are written in LaTeX and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
+Formulas are written in LaTeX or Typst and drawn as you type. Click one to change it. An `equation` or `align` copied from a paper can be pasted as it is.
+
+- **LaTeX or Typst**: the button beside a formula says which it is written in. Click it, and the formula is there in the other. New ones begin in the one you used last.
+- **Brackets** come in twos. `Tab` leads out of them, one after the other, and then out of the formula. `$` at its end leaves it too, or `$$` where it has a line of its own.
+- **Delete** a formula by pressing `⌫` twice. After the first you can still go on writing in it.
+
+Sites, exports and agents always get a formula in LaTeX.
 
 - **References**: press `@` and paste a DOI, an arXiv number or a link. The work is looked up, joins the list at the end and is cited where you are. Look it over: a page may not say who wrote it. BibTeX can be pasted into the text as it is. After that, press `@` and find it by author, year or title. Works you do not cite are not published.
 - **Numbers**: pictures, galleries, videos, widgets and formulas have a `#` that numbers them. For a table it is in the menu at the left of its first row, where its caption is too. Refer to one with `@`, and it gets its number by itself.

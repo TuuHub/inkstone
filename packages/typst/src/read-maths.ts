@@ -18,8 +18,13 @@ const USUAL: Record<string, string> = {
   'arrow.r': '\\to', arrow: '\\to', 'arrow.r.double': '\\Rightarrow', 'arrow.l': '\\leftarrow', 'arrow.l.r': '\\leftrightarrow', 'arrow.l.r.double': '\\Leftrightarrow', 'arrow.r.bar': '\\mapsto', 'arrow.r.long': '\\longrightarrow', epsilon: '\\varepsilon', 'epsilon.alt': '\\epsilon', phi: '\\varphi', 'phi.alt': '\\phi',
   'dots.h': '\\ldots', dots: '\\ldots', 'dots.h.c': '\\cdots', 'dots.c': '\\cdots', 'dots.v': '\\vdots', dot: '\\cdot', 'dot.op': '\\cdot', 'dot.c': '\\cdot', times: '\\times', plus: '+', minus: '-', eq: '=', lt: '<', gt: '>', 'eq.not': '\\neq', 'lt.eq': '\\leq', 'gt.eq': '\\geq',
   'angle.l': '\\langle', 'angle.r': '\\rangle', 'chevron.l': '\\langle', 'chevron.r': '\\rangle', bar: '|', 'bar.v': '|', 'bar.v.double': '\\|', 'paren.l': '(', 'paren.r': ')', 'bracket.l': '[', 'bracket.r': ']', 'brace.l': '\\{', 'brace.r': '\\}', comma: ',', colon: ':', semi: ';', slash: '/', 'plus.minus': '\\pm', 'minus.plus': '\\mp',
-  oo: '\\infty', infinity: '\\infty', diff: '\\partial', partial: '\\partial', nothing: '\\emptyset', emptyset: '\\emptyset', without: '\\setminus', approx: '\\approx', prop: '\\propto', degree: '^\\circ', percent: '\\%', dif: '\\mathrm{d}', Dif: '\\mathrm{D}', prime: "'", hash: '\\#', dollar: '\\$', planck: '\\hbar', 'planck.reduce': '\\hbar', union: '\\cup', sect: '\\cap', inter: '\\cap', 'union.big': '\\bigcup', 'sect.big': '\\bigcap', 'inter.big': '\\bigcap', tilde: '\\sim', 'tilde.op': '\\sim', ell: '\\ell',
+  oo: '\\infty', infinity: '\\infty', diff: '\\partial', partial: '\\partial', nothing: '\\emptyset', emptyset: '\\emptyset', without: '\\setminus', approx: '\\approx', prop: '\\propto', degree: '^\\circ', percent: '\\%', dif: '\\mathrm{d}', Dif: '\\mathrm{D}', prime: '\\prime', hash: '\\#', dollar: '\\$', planck: '\\hbar', 'planck.reduce': '\\hbar', union: '\\cup', sect: '\\cap', inter: '\\cap', 'union.big': '\\bigcup', 'sect.big': '\\bigcap', 'inter.big': '\\bigcap', tilde: '\\sim', 'tilde.op': '\\sim', ell: '\\ell',
   integral: '\\int', 'integral.double': '\\iint', 'integral.triple': '\\iiint', 'integral.cont': '\\oint', sum: '\\sum', product: '\\prod', mod: '\\bmod', quad: '\\quad', wide: '\\qquad', thin: '\\,', med: '\\:', thick: '\\;', space: '\\ ', limsup: '\\limsup', liminf: '\\liminf',
+  prod: '\\prod', top: '\\top', gradient: '\\nabla', laplace: '\\Delta', 'planck.bar': '\\hbar', aleph: '\\aleph', beth: '\\beth', 'kappa.alt': '\\varkappa', ohm: '\\Omega', angstrom: '\\AA',
+  'plus.circle': '\\oplus', 'plus.o': '\\oplus', 'minus.o': '\\ominus', 'times.o': '\\otimes', 'times.circle': '\\otimes', 'dot.o': '\\odot', 'dot.circle': '\\odot', ast: '\\ast', 'ast.op': '\\ast', star: '\\star', 'star.op': '\\star', compose: '\\circ', convolve: '\\ast', xor: '\\oplus', tack: '\\vdash',
+  'angle.right': '∟', square: '\\square', 'square.stroked': '\\square', 'square.filled': '\\blacksquare', 'circle.stroked': '\\bigcirc', 'circle.filled': '●', 'circle.stroked.tiny': '\\circ', 'triangle.filled.t': '\\blacktriangle', 'diamond.stroked': '\\Diamond', 'diamond.filled': '◆', 'star.stroked': '☆', 'star.filled': '\\bigstar', lozenge: '\\lozenge',
+  'equiv.not': '\\not\\equiv', 'approx.not': '\\not\\approx', 'tilde.eq.not': '\\not\\simeq', 'in.rev.not': '\\not\\ni', 'arrow.r.double.bar': '⤇', 'arrow.t.bar': '↥', 'arrow.b.bar': '↧', 'arrow.r.dashed': '\\dashrightarrow', 'arrow.l.dashed': '\\dashleftarrow', 'arrow.ccw': '↺', 'arrow.cw': '↻', 'arrow.r.open': '⇾',
+  'dots.up': '⋰', 'dots.l': '\\ldots', excl: '!', quest: '?', amp: '\\&', at: '@', hyph: '\\text{-}', 'dash.en': '\\text{–}', 'dash.em': '\\text{—}',
 };
 const OPERATORS = /^(?:arccos|arcsin|arctan|arg|cosh?|coth?|csc|deg|det|dim|exp|gcd|hom|inf|ker|lg|lim|liminf|limsup|ln|log|max|min|Pr|sec|sinh?|sup|tanh?)$/u;
 const OTHER_OPERATORS = /^(?:lcm|id|im|tr|sech|csch|sinc|ctg|tg)$/u;
@@ -27,13 +32,29 @@ const SHORT: [string, string][] = [['<==>', '\\Longleftrightarrow'], ['|->', '\\
 /** What is written over, under or as another letter, with one thing in it. */
 const ONE: Record<string, string> = {
   hat: '\\hat', tilde: '\\tilde', macron: '\\bar', dot: '\\dot', 'dot.double': '\\ddot', 'dot.triple': '\\dddot', acute: '\\acute', grave: '\\grave', breve: '\\breve', caron: '\\check', arrow: '\\vec', circle: '\\mathring', overline: '\\overline', underline: '\\underline', cancel: '\\cancel', sqrt: '\\sqrt',
-  bold: '\\boldsymbol', upright: '\\mathrm', italic: '\\mathit', serif: '\\mathrm', sans: '\\mathsf', mono: '\\mathtt', cal: '\\mathcal', scr: '\\mathscr', frak: '\\mathfrak', bb: '\\mathbb', class: '', stretch: '', scripts: '', limits: '', overbracket: '\\overbracket', underbracket: '\\underbracket',
+  bold: '\\boldsymbol', upright: '\\mathrm', italic: '\\mathit', serif: '\\mathrm', sans: '\\mathsf', mono: '\\mathtt', cal: '\\mathcal', scr: '\\mathscr', frak: '\\mathfrak', bb: '\\mathbb', class: '', stretch: '', overbracket: '\\overbracket', underbracket: '\\underbracket',
 };
 const OPEN: Record<string, string> = { '(': '(', '[': '[', '{': '\\{' };
 const CLOSED: Record<string, string> = { ')': ')', ']': ']', '}': '\\}' };
 const ENVIRONMENT: Record<string, string> = { '(': 'pmatrix', '[': 'bmatrix', '{': 'Bmatrix', '|': 'vmatrix', '||': 'Vmatrix' };
 const words = (text: string) => text.replace(/[\\{}$%&#_^~]/gu, (sign) => ({ '\\': '\\backslash ', '^': '\\^{}', '~': '\\~{}' }[sign] ?? `\\${sign}`));
 
+/** Between lines that stand under a sign, until the rest is read. */
+const LINE = '\uE000';
+const FIRST = /^(?:[([|]|\\[{|]|\\(?:langle|lfloor|lceil)(?![a-z]))/u;
+const LAST = /(?:[)\]|]|\\[}|]|\\(?:rangle|rfloor|rceil))$/u;
+/** Brackets as high as what is in them. One may be missing: `x|` in `lr`. */
+function tall(tex: string): string {
+  if (tex.startsWith('\\left')) return tex;
+  const [first, last] = [FIRST.exec(tex)?.[0], LAST.exec(tex)?.[0]];
+  if (first && last && tex.length > first.length + last.length) return `\\left${first} ${tex.slice(first.length, -last.length).trim()} \\right${last}`;
+  const count = (sign: RegExp) => tex.match(sign)?.length ?? 0;
+  const [opened, closed] = [count(/[([]|\\(?:\{|langle|lfloor|lceil)/gu), count(/[)\]]|\\(?:\}|rangle|rfloor|rceil)/gu)];
+  const odd = count(/\|/gu) % 2 === 1;
+  if (last && (last.endsWith('|') ? odd : closed > opened)) return `\\left. ${tex.slice(0, -last.length).trim()} \\right${last}`;
+  if (first && (first.endsWith('|') ? odd : opened > closed)) return `\\left${first} ${tex.slice(first.length).trim()} \\right.`;
+  return tex;
+}
 const held = (tex: string) => (/^[\p{L}\p{N}]$/u.test(tex) ? tex : `{${tex}}`);
 
 interface Part { tex: string; /** Without the brackets it stood in, which a fraction or a raised part leaves off. */ bare?: string }
@@ -70,6 +91,10 @@ class Maths {
       if (this.takes(/\\(?=\s|$)/uy) !== null) { all.push('\\\\'); continue; }
       if (this.takes(/&/uy) !== null) { all.push('&'); continue; }
       const isText = this.next === '"';
+      const isDif = /(?:dif|Dif)(?![\p{L}\p{N}.])/uy;
+      isDif.lastIndex = this.at;
+      // It stands a little apart from what comes before it.
+      if (all.length && all.at(-1) !== '&' && isDif.test(this.text)) all.push('\\,');
       part = this.whole(ends);
       // Words keep the space around them.
       if (isText && part.tex.startsWith('\\text{')) part.tex = `\\text{${gap && all.length ? ' ' : ''}${part.tex.slice(6, -1)}${/^\s+(?=[^\s])/u.test(this.text.slice(this.at)) ? ' ' : ''}}`;
@@ -91,7 +116,8 @@ class Maths {
       const sign = this.takes(/\s*[_^]\s*/uy)?.trim();
       if (!sign) break;
       const { tex, bare } = this.one(ends);
-      if (sign === '_') low = bare ?? tex; else high = bare ?? tex;
+      const said = (bare ?? tex).replace(/^(?!.*\\begin)(.*\\\\.*)$/su, (lines) => `\\substack{${lines.replaceAll('\\\\', LINE)}}`);
+      if (sign === '_') low = said; else high = said;
     }
     if (!marks && low === null && high === null) return base;
     return { tex: `${base.tex}${marks}${low === null ? '' : `_${held(low)}`}${high === null ? '' : `^${held(high)}`}` };
@@ -99,6 +125,7 @@ class Maths {
 
   private one(ends: string): Part {
     const { next } = this;
+    if (next === "'") return { tex: this.takes(/'+/uy)!.replaceAll("'", '\\prime ').trim() };
     if (next === '"') {
       const said = this.takes(/"(?:\\.|[^"\\])*"?/suy)!;
       return { tex: `\\text{${words(said.replace(/^"|"$/gu, '').replace(/\\(.)/gsu, '$1'))}}` };
@@ -175,10 +202,11 @@ class Maths {
         case 'floor': return `\\left\\lfloor ${one} \\right\\rfloor`;
         case 'ceil': return `\\left\\lceil ${one} \\right\\rceil`;
         case 'round': return `\\left\\lfloor ${one} \\right\\rceil`;
-        case 'lr': return one.startsWith('\\left') ? one : one.replace(/^([([|]|\\[{|]|\\langle)(.*?)([)\]|]|\\[}|]|\\rangle)$/su, '\\left$1 $2 \\right$3');
+        case 'lr': return tall(all.map((row) => row.join(' , ')).join(' ; '));
         case 'mid': return `\\mid`;
         case 'op': return `\\operatorname${named.limits === '#true' ? '*' : ''}{${one.replace(/^\\text\{(.*)\}$/su, '$1')}}`;
         case 'text': return one;
+        case 'limits': case 'scripts': return `${/^\\[a-z]+$/iu.test(one) ? one : `\\mathop{${one}}`}\\${name === 'limits' ? 'limits' : 'nolimits'}`;
         case 'display': return `\\displaystyle ${one}`;
         case 'inline': return `\\textstyle ${one}`;
         case 'accent': return `${ONE[raw[1]?.replace(/^[a-z.]+\.(?=[a-z])/u, '') ?? ''] || ({ '->': '\\vec', '^': '\\hat', '~': '\\tilde' }[raw[1] ?? ''] ?? '\\vec')}{${one}}`;
@@ -202,6 +230,9 @@ class Maths {
     if (!(name in ONE)) return null;
     const { all } = this.given();
     const said = all.map((row) => row.join(', ')).join('; ');
+    // LaTeX has one word for both, in either order.
+    const both = name === 'upright' ? /^\\boldsymbol\{([^{}]*)\}$/u.exec(said) : name === 'bold' ? /^\\mathrm\{([^{}]*)\}$/u.exec(said) : null;
+    if (both) return `\\mathbf{${both[1]}}`;
     return ONE[name] ? `${ONE[name]}{${said}}` : said;
   }
   private other(text: string): string { return new Maths(text, this.know).row(); }
@@ -210,5 +241,6 @@ class Maths {
 /** `know`: what a name in the document stands for. */
 export function texOf(typst: string, know: (name: string) => string | undefined = () => undefined): string {
   const tex = new Maths(typst.trim(), know).row();
-  return /(?:^|[^\\])&|\\\\(?!.*\\end)/u.test(tex.replace(/\\begin\{(\w+)\}.*?\\end\{\1\}/gsu, '')) ? `\\begin{aligned} ${tex} \\end{aligned}` : tex;
+  const whole = /(?:^|[^\\])&|\\\\(?!.*\\end)/u.test(tex.replace(/\\begin\{(\w+)\}.*?\\end\{\1\}/gsu, '')) ? `\\begin{aligned} ${tex} \\end{aligned}` : tex;
+  return whole.replaceAll(LINE, '\\\\');
 }

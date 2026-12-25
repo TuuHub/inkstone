@@ -1349,8 +1349,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-cite { color: var(--accent); cursor: default; }
 .ed-cite::before { content: attr(data-said); }
 .ed-cite[data-bad] { color: var(--danger); }
-.ed-math { cursor: pointer; border-radius: var(--radius-xs); }
-.ed-equation { margin: 1.3em 0; padding: var(--space-half) 0; border-radius: var(--radius-s); cursor: pointer; }
+/* A block in the line, so that its colour is as high as a fraction is. */
+.ed-math { display: inline-block; cursor: pointer; border-radius: var(--radius-xs); }
+/* Room for its colour, which the lines around it do not notice. */
+.ed-equation { margin: calc(1.3em - var(--space-2)) 0; padding: calc(var(--space-2) + var(--space-half)) 0; border-radius: var(--radius-s); cursor: pointer; }
 .ed-equation[data-number]::after { content: attr(data-number); font-variant-numeric: tabular-nums; }
 :is(.ed-math, .ed-equation):hover { background: var(--hover); }
 :is(.ed-math, .ed-equation, .ed-cite).ProseMirror-selectednode { border-radius: var(--radius-xs); background: var(--accent-soft); outline: 0; }
@@ -1359,8 +1361,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(.ed-math, .ed-equation)[data-bad] code { color: var(--danger); }
 :is(.ed-math, .ed-equation)[data-blank] { padding-inline: var(--space-2); background: var(--hover); color: var(--ink-3); font: 450 0.86em var(--sans); }
 .prose .ed-equation[data-blank] { display: block; padding-block: var(--space-3); font-size: 14px; text-align: center; }
-.ed-formula { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-1); width: min(480px, calc(100vw - 24px)); padding: var(--space-1); }
-.ed-formula > .area { flex: 1; min-width: 0; max-height: 40vh; padding: var(--space-1) var(--space-2); overflow: auto; font: 13px/20px var(--code); }
+/* One in a line is short, and the lines under it are to be seen. */
+.ed-formula { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-1); width: min(320px, calc(100vw - 24px)); padding: var(--space-1); }
+.ed-formula > .area { --h: var(--size-m); flex: 1; min-width: 0; max-height: 40vh; padding: calc((var(--h) - 1lh) / 2) var(--space-2); overflow: auto; font: 13px/20px var(--code); }
+.ed-formula-alone { width: min(480px, calc(100vw - 24px)); }
+@media (pointer: coarse) { .ed-formula > .area { --h: var(--size-finger); } }
+.ed-formula-tools { display: flex; gap: var(--space-half); }
+/* As wide for the one as for the other, so that nothing moves when it changes. */
+.ed-formula-as { min-width: 52px; color: var(--ink-3); }
 .ed-formula > p { flex-basis: 100%; margin: 0; padding: 0 var(--space-2) var(--space-1); font-size: 12px; line-height: 18px; color: var(--danger); }
 .ed-references .references { margin: 0; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
 .ed-references ol.references { padding-inline-start: 2.4em; list-style: none; counter-reset: reference; }
@@ -2023,7 +2031,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .remark-who { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .remark-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .remark-who time { flex: none; color: var(--ink-3); }
-.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; text-wrap: pretty; line-height: 21px; }
+.remark-text { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 21px; }
 .remark-text a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 .remark-text code { padding: 1px var(--space-1); border-radius: var(--radius-xs); background: var(--hover); font: 12px var(--code); }
 .remark-entry + .remark-entry { margin-top: var(--space-2); }

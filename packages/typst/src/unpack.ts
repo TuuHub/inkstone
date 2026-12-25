@@ -4,7 +4,8 @@
 // @ts-expect-error: it says nothing of its types.
 import woff2 from 'wawoff2/build/decompress_binding.js';
 
-const ready = new Promise<void>((then) => { woff2.onRuntimeInitialized = then; });
+// It may have started before this line is read, and then it says nothing more.
+const ready = new Promise<void>((then) => { if (woff2.calledRun) then(); else woff2.onRuntimeInitialized = then; });
 
 export async function unpack(packed: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
   await ready;
