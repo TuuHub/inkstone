@@ -81,6 +81,7 @@ export const ja = {
   'Password': 'パスワード',
   'Sign in': 'ログイン',
   'Trouble signing in?': 'ログインできない場合',
+  'Ask whoever invited you for a link, or run {command}': '招待した人に新しいリンクを依頼するか、{command}を実行してください',
   'Ask whoever invited you for a link, or run {command} on the server': '招待した人に新しいリンクを依頼するか、サーバーで{command}を実行してください',
   'Wrong email or password': 'メールアドレスまたはパスワードが正しくありません',
   'Too many tries. Wait {n} second|Too many tries. Wait {n} seconds': '試行回数が多すぎます。{n}秒後にもう一度お試しください',

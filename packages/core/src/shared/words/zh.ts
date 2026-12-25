@@ -77,6 +77,7 @@ export const zh = {
   'Password': '密码',
   'Sign in': '登录',
   'Trouble signing in?': '无法登录？',
+  'Ask whoever invited you for a link, or run {command}': '请向邀请你的人索取新的登录链接，或运行 {command}',
   'Ask whoever invited you for a link, or run {command} on the server': '请向邀请你的人索取新的登录链接，或在服务器上运行 {command}',
   'Wrong email or password': '邮箱或密码不正确',
   'Too many tries. Wait {n} second|Too many tries. Wait {n} seconds': '尝试次数过多，请 {n} 秒后再试',

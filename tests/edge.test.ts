@@ -67,6 +67,9 @@ test('it needs no address, and keeps the one its owner made an account at', asyn
     expect((await ask('https://other.example.com/api/me', undefined, { cookie })).data.origin).toBe('https://ink.example.workers.dev');
     // The key is for the first day, and for whoever asks by hand.
     expect((await ask('https://other.example.com/api/me')).data.key).toBeUndefined();
+    // Whoever cannot get in is told of the way that there is here.
+    expect((await ask('https://other.example.com/api/me')).data.edge).toBe(true);
+    expect((await ask('https://ink.example.workers.dev/api/me', undefined, { cookie })).data.edge).toBeUndefined();
     expect((await ask('https://other.example.com/api/login/key', { key: LINK_KEY })).status).toBe(401);
     expect((await ask('https://ink.example.workers.dev/link', {}, { authorization: `Bearer ${LINK_KEY}` })).text).toContain('https://ink.example.workers.dev/login#');
   }

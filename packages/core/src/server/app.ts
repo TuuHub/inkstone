@@ -468,7 +468,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
   return {
     config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
-    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
+    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }
 
