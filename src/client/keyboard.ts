@@ -348,12 +348,12 @@ let touched = { x: 0, y: 0, at: 0 };
  */
 export const touch = (event: Pick<TouchEvent, 'touches'>) => { const { clientX: x, clientY: y } = event.touches[0]!; touched = { x, y, at: now() }; };
 type Lifted = Pick<TouchEvent, 'touches' | 'changedTouches' | 'preventDefault'>;
-/** Whether this chooses a field that nobody was in, in the browser this is all for. */
-const chooses = (event: Lifted, field: HTMLElement): boolean => {
+export const isTap = (event: Lifted): boolean => {
   const finger = event.changedTouches[0]!;
-  return field !== document.activeElement && isPhoneSafari() && (window.visualViewport?.scale ?? 1) <= 1.01
-    && !event.touches.length && now() - touched.at <= TAP_MOST_MS && Math.hypot(finger.clientX - touched.x, finger.clientY - touched.y) <= TAP_MOST_PX;
+  return !event.touches.length && now() - touched.at <= TAP_MOST_MS && Math.hypot(finger.clientX - touched.x, finger.clientY - touched.y) <= TAP_MOST_PX;
 };
+/** Whether this chooses a field that nobody was in, in the browser this is all for. */
+const chooses = (event: Lifted, field: HTMLElement): boolean => field !== document.activeElement && isPhoneSafari() && (window.visualViewport?.scale ?? 1) <= 1.01 && isTap(event);
 const choose = (event: Lifted, field: HTMLElement) => {
   if (!chooses(event, field)) return;
   event.preventDefault();

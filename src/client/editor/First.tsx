@@ -3,6 +3,7 @@
 
 import { DOMSerializer, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as React from 'react';
+import { flushSync } from 'react-dom';
 import type * as Y from 'yjs';
 
 import { dirOf } from '#core/shared/model.ts';
@@ -10,6 +11,7 @@ import { useDraws, useWorld } from '../library.tsx';
 import { useHost } from './host.ts';
 import { PieceView } from './piece.ts';
 import { drawn, wayOf } from './Pieces.ts';
+import { followFirst } from './tap.ts';
 
 /** What looks the same in the editor. Everything else has a view of its own there. */
 const PLAIN = new Set(['paragraph', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'horizontalRule', 'hardBreak', 'text']);
@@ -57,5 +59,6 @@ export function First({ doc, lang, space, numbered, said, onShort }: { doc: Y.Do
     if (!whole && text.current!.getBoundingClientRect().bottom < window.innerHeight) short.current();
     return () => { for (const view of views) view.destroy(); };
   }, [doc, lang, read, schema, host, draws, numbered]);
+  React.useEffect(() => followFirst(text.current!, () => flushSync(() => short.current())), []);
   return <div className="ed"><div className="ed-host"><div ref={text} className="tiptap ProseMirror prose ed-first" lang={lang} dir={dirOf(lang)} /></div></div>;
 }
