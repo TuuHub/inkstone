@@ -424,7 +424,7 @@ export function rise(event: Lifted, field: HTMLElement, { top, bottom }: { top: 
     const more = by - (box.scrollHeight - box.clientHeight - box.scrollTop);
     // At its end a text has nothing left to scroll. There will be, once the keyboard has made the box smaller.
     if (more > 0) box.style.paddingBottom = `${(Number.parseFloat(box.style.paddingBottom) || 0) + more}px`;
-    // Not `scrollBy`, see `scrollOn`.
+    // Not `scrollBy`, see `glide`.
     box.scrollTop += by;
     up += by;
   };

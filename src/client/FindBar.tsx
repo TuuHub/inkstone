@@ -9,7 +9,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { foundIn, goBy, lookFor, replaceAll, replaceOne, selectedWords, takingBack } from './editor/find.ts';
 import { turn, useTurned } from './prefs.ts';
-import { frameOf, scrollOn } from './scroll.ts';
+import { frameOf, glide } from './scroll.ts';
 import { pressed } from '#ui/keys.ts';
 import { KEYS } from './shortcuts.ts';
 import { Button, composing, say, useLatest } from './ui/ui.tsx';
@@ -63,14 +63,11 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
       // Drawn as something else, it shows where that is.
       while (seen && !seen.getClientRects().length) seen = seen.nextElementSibling ?? seen.parentElement;
       if (!seen) return;
+      const block = seen;
       const frame = frameOf(scroller);
-      const { top, bottom } = seen.getBoundingClientRect();
-      const way = top - frame.top - frame.height * 0.35;
-      // A long way is no use to watch.
-      const slow = Math.abs(way) < frame.height * 1.5 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (top < frame.top + 96 || bottom > frame.bottom - 48) scrollOn(scroller, way, slow ? 'smooth' : 'auto');
-      if (seen !== at) {
-        const block = seen;
+      const { top, bottom } = block.getBoundingClientRect();
+      if (top < frame.top + 96 || bottom > frame.bottom - 48) glide(scroller, () => { const { top: from, height } = frameOf(scroller); return block.isConnected ? block.getBoundingClientRect().top - from - height * 0.35 : 0; });
+      if (block !== at) {
         block.classList.add('ed-found');
         window.setTimeout(() => block.classList.remove('ed-found'), 1400);
       }
