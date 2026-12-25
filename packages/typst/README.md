@@ -83,12 +83,13 @@ What a text says of itself goes under its title with `facts: [{ name: 'Course', 
 ## Typst as Markdown
 
 ```ts
-import { fromTypst, texOf } from '@tuuhub/inkstone/typst';
+import { fromTypst, texOf, typstOf } from '@tuuhub/inkstone/typst';
 
 const [paper] = fromTypst({ 'main.typ': source, 'parts/one.typ': more, 'refs.bib': works });
 // { path, title, authors, description, lang, markdown, setup, numbering, … }
 
 texOf('sum_(i=1)^n x_i/2'); // \sum_{i = 1}^n \frac{x_i}{2}
+typstOf('\\frac{a}{\\sqrt{b}}'); // a/sqrt(b), or null where Typst has no word for something
 ```
 
 It is a reader and no compiler. It follows `#let`, `#include`, `#show` and functions of one's own as far as they put words around words. Of a function it does not know, the words stay. Drawings made by code are lost. What `toTypst` wrote reads back as the same text.
