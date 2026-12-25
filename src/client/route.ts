@@ -35,6 +35,8 @@ export const pages = {
     getParentRoute, path: '/s/$space/{-$shelf}',
     params: { parse: ({ space, shelf }) => ({ space, ...shelfFrom({ shelf }) }), stringify: ({ space, shelf }) => ({ space, ...shelfTo({ shelf }) }) },
   }),
+  /** Every space at once. */
+  spaces: createRoute({ getParentRoute, path: '/spaces' }),
   post: createRoute({ getParentRoute, path: '/p/$id/{-$lang}' }),
   tags: createRoute({ getParentRoute, path: '/tags' }),
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
@@ -85,6 +87,7 @@ export const to = {
   shelf: (shelf: Shelf = 'all', space: string = MAIN): Place => (space === MAIN
     ? linkOptions({ to: '/{-$shelf}', params: { shelf } })
     : linkOptions({ to: '/s/$space/{-$shelf}', params: { space, shelf } })),
+  spaces: (): Place => linkOptions({ to: '/spaces' }),
   post: (id: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id } }),
   /** In one of its languages. The one it began in is not written out. */
   text: ({ id, lang: own }: Pick<Post, 'id' | 'lang'>, lang: string): Place => linkOptions({ to: '/p/$id/{-$lang}', params: { id, lang: lang === own ? undefined : lang } }),
@@ -115,6 +118,7 @@ export const Link = ({ to: place, ...rest }: { to: Place } & React.AnchorHTMLAtt
 export type Route =
   | { page: 'posts'; space: string; shelf: Shelf }
   | { page: 'post'; id: string; lang: string | null }
+  | { page: 'spaces' }
   | { page: 'tags' }
   | { page: 'tag'; id: string }
   | { page: 'templates' }
@@ -128,6 +132,7 @@ export function read(match: Match | undefined): Route {
   switch (match?.routeId) {
     case '/s/$space/{-$shelf}': return { page: 'posts', ...match.params };
     case '/p/$id/{-$lang}': return { page: 'post', id: match.params.id, lang: match.params.lang ?? null };
+    case '/spaces': return { page: 'spaces' };
     case '/tags': return { page: 'tags' };
     case '/tags/$id': return { page: 'tag', ...match.params };
     case '/templates': return { page: 'templates' };

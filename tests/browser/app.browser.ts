@@ -1446,6 +1446,77 @@ test('a space is dragged to where somebody wants it', async ({ inside: page }) =
   await expect.poll(order).toEqual(before);
 });
 
+test('all spaces lie side by side, are worked in there, and are the first page for who wants that', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'All spaces' }).click();
+  await expect(page).toHaveURL(/\/spaces$/u);
+  const room = (name: string) => page.getByRole('region', { name, exact: true });
+  const titles = (name: string) => room(name).getByRole('heading', { level: 3 }).allTextContents();
+  await expect(room('Notes').getByRole('heading', { level: 3 }).first()).toBeVisible();
+  await expect(page.locator('.side')).toBeHidden();
+  // The names of the spaces are where the sidebar has them, and nothing is wider than the window.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  // Each has its day.
+  await expect(room('Diary').locator('.room-row time')).toHaveCount(await room('Diary').getByRole('listitem').count());
+  // The cover of a post is there for the pointer, and in nobody's way.
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await room('Posts').locator('[data-cover]').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toBeVisible();
+  // A note goes into another space by hand, and it is shown where it will lie.
+  const [moved] = await titles('Notes');
+  await room('Notes').getByRole('listitem').first().hover();
+  await expect(page.locator('.hover-cover.is-visible')).toHaveCount(0);
+  await page.mouse.down();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await room('Diary').getByRole('heading', { level: 2 }).hover();
+  await expect(room('Diary').locator('.room-row[data-drop]')).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(() => titles('Diary')).toContain(moved!);
+  expect(await titles('Notes')).not.toContain(moved!);
+  // Whether it is said how they begin is up to each space.
+  const says = (name: string) => room(name).locator('.room-text p:not([data-unread])');
+  const say = async (name: string, what = 'Show excerpts') => {
+    await room(name).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitemcheckbox', { name: what }).click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  };
+  await expect(says('Posts')).toHaveCount(0);
+  await say('Posts');
+  await expect(says('Posts').first()).toBeVisible();
+  await expect(says('Notes').first()).toBeVisible();
+  await say('Notes');
+  await expect(says('Notes')).toHaveCount(0);
+  await say('Notes', 'Show dates');
+  await expect(room('Notes').locator('time')).toHaveCount(0);
+  await expect(room('Posts').locator('time').first()).toBeVisible();
+  // Escape folds it up, and the keys unfold it again.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.side')).toBeVisible();
+  await expect(page).not.toHaveURL(/\/spaces$/u);
+  await page.keyboard.press('g');
+  await page.keyboard.press('h');
+  await expect(page).toHaveURL(/\/spaces$/u);
+  // A new one is named where it lies.
+  await page.getByRole('main').getByRole('button', { name: 'New space' }).click();
+  await page.getByRole('menuitem', { name: 'Notes' }).click();
+  await page.keyboard.type('Recipes');
+  await page.keyboard.press('Enter');
+  await expect(room('Recipes')).toBeVisible();
+  // A day is written as whoever is here likes it.
+  await page.goto('/settings/look');
+  await page.locator('[data-name="Date format"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: /^\d{4}-\d\d-\d\d$/u }).click();
+  await page.goto('/spaces');
+  await expect(room('Posts').locator('time').first()).toHaveText(/^\d{4}-\d\d-\d\d$/u);
+  // From now on it is what Inkstone opens with.
+  await page.locator('.head').getByRole('button', { name: 'Ada' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Use as home' }).click();
+  await page.goto('about:blank');
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/spaces$/u);
+  await expect(room('Recipes')).toBeVisible();
+});
+
 test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
   const side = page.locator('.side');
   const drafts = side.getByRole('link', { name: 'Drafts' });

@@ -184,6 +184,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-naming .line-bad { left: 0; }
 .side-row > .row-label ~ .icon { color: var(--ink-3); }
 .side-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.slip { position: fixed; top: -200px; left: 0; overflow: hidden; max-width: 260px; height: var(--size-l); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow-edge-2); color: var(--ink); font: var(--font-row); line-height: var(--size-l); text-overflow: ellipsis; white-space: nowrap; }
+[data-carrying] { opacity: 0.4; }
 [data-drop='in'] > .side-row { background: var(--press); box-shadow: var(--shadow-focus); }
 :is([data-drop='before'], [data-drop='after'])::after { content: ''; position: absolute; z-index: 1; top: -0.5px; left: var(--space-2); right: var(--space-1); height: 1px; background: var(--focus); }
 [data-drop='after']::after { top: auto; bottom: -0.5px; }
@@ -759,6 +761,8 @@ form.set-row { scroll-margin: 24px; }
   .entries[data-list='titles'] .entry[data-far] { contain-intrinsic-height: auto 24px; }
   .entries[data-list='titles'] .entry-date { flex-direction: row; align-items: baseline; gap: var(--space-1); }
   .entries[data-list='titles'] .entry-date b { min-width: 18px; font: var(--font-row); letter-spacing: 0; }
+  /* Written in figures the year would come last. */
+  .entries[data-list='titles'] .entry-date:is([data-dates='figures'], [data-dates='iso']) span { display: none; }
   .entries[data-list='titles'] .entry:not(.chapter) .entry-more { top: calc(50% - 15px); }
   /* It makes room for the button. */
   .entries[data-list='titles'] .entry:not(.chapter) .entry-foot { transition: translate var(--base) var(--ease); }

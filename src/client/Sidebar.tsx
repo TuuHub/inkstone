@@ -165,7 +165,7 @@ function Group({ space }: { space: Space }) {
   }, 'space');
   const titles = isByHand(space) ? <Tree space={space} /> : space.kind === 'notes' && <Latest space={space} posts={mine} />;
   return (
-    <li className="side-group" {...sort}>
+    <li className="side-group" style={{ '--room': `room-${space.id}` } as React.CSSProperties} {...sort}>
       <div className="side-space" {...rowKeys(() => items, spaceName(space))} onContextMenu={(event) => openMenu(event, items, spaceName(space))} {...drop}>
         {naming ? <Naming space={space} onDone={() => nameSpace(null)} /> : (
           <>
@@ -192,7 +192,7 @@ function Shared({ posts }: { posts: Post[] }) {
   const at = posts[0]!.space;
   const spaces = useSpaces();
   return (
-    <li className="side-group">
+    <li className="side-group" style={{ '--room': 'room-lent' } as React.CSSProperties}>
       <div className="side-space">
         <Link to={to.shelf('all', at)} className="side-row" aria-current={route.page === 'posts' && isLent(route.space) ? 'page' : undefined} draggable={false}><Icon name="people" /><span className="row-label">{t('Shared with you')}</span></Link>
         <Fold open={!folded} onTurn={() => turn([LENT.notes])} />
@@ -207,7 +207,7 @@ function Shared({ posts }: { posts: Post[] }) {
 const MARKS = ['📝', '📌', '📚', '📰', '💡', '🌱', '🍃', '☕', '🎧', '📷', '🎬', '🎨', '✈️', '🏠', '💼', '🧪', '🛠️', '💬', '⭐', '❤️', '🌙', '🌧️', '🌊', '🔒'];
 
 /** Its name where it stands, and its mark beside it, which is changed by itself. An emoji typed in front of the name becomes the mark. */
-function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
+export function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
   const world = useWorld();
   const route = useRoute();
   const left = React.useRef(false);
@@ -261,6 +261,16 @@ function Naming({ space, onDone }: { space: Space; onDone: () => void }) {
   );
 }
 
+/** What one can begin as. It is there with that name, which can be changed right away. */
+export function NewSpace({ button }: { button: React.ComponentProps<typeof Pop>['button'] }) {
+  const world = useWorld();
+  return (
+    <Pop label={t('New space')} placement="bottom-start" button={button}>
+      {(close) => <Menu onDone={close} items={STARTS.map(({ id, name, icon, set }) => ({ id, label: name, icon, run: () => nameSpace(openSpace(world, name, set)) }))} />}
+    </Pop>
+  );
+}
+
 function Library({ onHide }: { onHide: () => void }) {
   const world = useWorld();
   const { library } = world;
@@ -280,7 +290,7 @@ function Library({ onHide }: { onHide: () => void }) {
     // Only when another is opened, or has just arrived: it can be folded again after that.
   }, [open, posts.some(({ id }) => id === open)]);
   const [first] = authorsOf({ authors: [] }, settings);
-  const { hidden } = usePrefs();
+  const { hidden, opens } = usePrefs();
   const shows = (id: string) => !hidden.includes(id);
   const whole = spaces.filter(({ id }) => !isLent(id));
   const lent = posts.filter((post) => isLent(post.space) && spaces.some(({ id }) => id === post.space));
@@ -291,7 +301,8 @@ function Library({ onHide }: { onHide: () => void }) {
   return (
     <>
       <div className="side-top">
-        <Link to={to.shelf()} className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
+        <Link to={opens === 'spaces' ? to.spaces() : to.shelf()} className="side-name"><Logo of={settings} /><span>{settings.name}</span></Link>
+        <Button icon="unfold" label={t('All spaces')} shortcut={KEYS.spaces} onClick={() => go(to.spaces())} />
         <Hide onHide={onHide} />
       </div>
       <button type="button" className="side-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
@@ -300,14 +311,7 @@ function Library({ onHide }: { onHide: () => void }) {
           {lent.length > 0 && <Shared posts={lent} />}
           {whole.filter(({ id }) => shows(id)).map((space) => <Group key={space.id} space={space} />)}
           {allows(world, 'manage', 'all') && <li>
-            <Pop label={t('New space')} placement="bottom-start" button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>}>
-              {(close) => (
-                <Menu
-                  onDone={close}
-                  items={STARTS.map(({ id, name, icon, set }) => ({ id, label: name, icon, run: () => nameSpace(openSpace(world, name, set)) }))}
-                />
-              )}
-            </Pop>
+            <NewSpace button={(props) => <button type="button" className="side-row side-new" {...props}><Icon name="plus" /><span className="row-label">{t('New space')}</span></button>} />
           </li>}
         </ul>
         <ul className="side-more">

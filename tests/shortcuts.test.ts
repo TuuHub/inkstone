@@ -67,7 +67,7 @@ describe('keys of one\'s own', () => {
   });
   test('two do not have the same, nor one the beginning of another', () => {
     expect(holders('italic', '⌘B', {})).toEqual(['bold']);
-    expect(holders('pin', 'G', {})).toEqual(['all', 'waiting', 'drafts', 'published', 'tags', 'settings']);
+    expect(holders('pin', 'G', {})).toEqual(['all', 'spaces', 'waiting', 'drafts', 'published', 'tags', 'settings']);
     expect(holders('all', 'P X', {})).toEqual(['pin']);
     expect([keysClash({ bold: '⌘I' }), keysClash({ bold: '⌘I', italic: '⌘B' }), keysClash({ link: '⌘⌥K', commands: '⌘⌥K' })]).toEqual([['bold', 'italic'], null, null]);
   });
