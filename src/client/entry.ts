@@ -5,9 +5,12 @@ import './plain.ts';
 import '@fontsource-variable/geist-mono/index.css';
 import '@fontsource-variable/inter/index.css';
 import './fonts/font-maths.css';
+import '@bunizao/blocks/face.css';
 import '#ui/style.css';
 import './styles.css';
 import './ui/pass.css';
+import '@bunizao/blocks/hover-cover.css';
+import './ui/rooms.css';
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');
 else void import('./main.tsx');

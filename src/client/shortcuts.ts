@@ -36,6 +36,7 @@ export const PARTS: Part[] = [
   ] },
   { id: 'go', name: t('Go to'), list: [
     { label: t('All posts'), of: ['all'], words: 'all go quanbu' },
+    { label: t('All spaces'), of: ['spaces'], words: 'home spaces overview shouye kongjian zonglan' },
     { label: t('For you'), of: ['waiting'], words: 'waiting go' },
     { label: t('Drafts'), of: ['drafts'], words: 'drafts go caogao' },
     { label: t('Published'), of: ['published'], words: 'published go fabu' },
@@ -202,10 +203,25 @@ function step(by: 1 | -1): boolean {
   const rows = [...document.querySelectorAll<HTMLElement>('.sheet [data-row]')];
   if (!rows.length) return false;
   const from = row?.element ? rows.indexOf(row.element) : -1;
-  const next = rows[from < 0 ? (by > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, from + by))]!;
+  goTo(rows[from < 0 ? (by > 0 ? 0 : rows.length - 1) : Math.min(rows.length - 1, Math.max(0, from + by))]!);
+  return true;
+}
+
+function goTo(next: HTMLElement): void {
   rest(true);
   next.querySelector<HTMLElement>('a[href]')?.focus({ preventScroll: true });
-  next.scrollIntoView({ block: 'nearest' });
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** Where rows stand beside one another, to the one across: in the nearest column on that side, at about the same height. */
+function across(by: 1 | -1): boolean {
+  const here = row?.element?.closest('.rooms') ? row.element.getBoundingClientRect() : null;
+  if (!here) return document.querySelector('.rooms') !== null && step(1);
+  const beside = [...document.querySelectorAll<HTMLElement>('.rooms [data-row]')].map((element) => ({ element, box: element.getBoundingClientRect() }))
+    .filter(({ box }) => (by > 0 ? box.left >= here.right - 1 : box.right <= here.left + 1));
+  const near = Math.min(...beside.map(({ box }) => Math.abs(box.left - here.left)));
+  const [next] = beside.filter(({ box }) => Math.abs(box.left - here.left) < near + 40).sort((a, b) => Math.abs(a.box.top - here.top) - Math.abs(b.box.top - here.top));
+  if (next) goTo(next.element);
   return true;
 }
 
@@ -268,6 +284,10 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
 
       if (!typing && !held && !event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || lead === 'J' || lead === 'K')) {
         if (step(event.key === 'ArrowDown' || lead === 'J' ? 1 : -1)) event.preventDefault();
+        return;
+      }
+      if (!typing && !held && !event.shiftKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft') && across(event.key === 'ArrowRight' ? 1 : -1)) {
+        event.preventDefault();
         return;
       }
       // A link or a button that has the focus takes Enter for itself.

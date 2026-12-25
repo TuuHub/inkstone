@@ -14,6 +14,7 @@ const PATHS = {
   tag: 'M2.7 7.3V3.7c0-.6.4-1 1-1h3.6c.3 0 .5.1.7.3l5 5a1 1 0 0 1 0 1.4l-3.6 3.6a1 1 0 0 1-1.4 0L3 8a1 1 0 0 1-.3-.7ZM5.6 5.6h.01',
   gear: 'M2.5 5h5.3M11.2 5h2.3M2.5 11h2.3M8.2 11h5.3M9.5 6.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4ZM6.5 12.7a1.7 1.7 0 1 0 0-3.4 1.7 1.7 0 0 0 0 3.4Z',
   panel: 'M4.2 3h7.6c.9 0 1.7.8 1.7 1.7v6.6c0 .9-.8 1.7-1.7 1.7H4.2c-.9 0-1.7-.8-1.7-1.7V4.7C2.5 3.8 3.3 3 4.2 3ZM10 3v10',
+  unfold: 'M3.4 2.5h2.6a0.9 0.9 0 0 1 0.9 0.9v4.6a0.9 0.9 0 0 1-0.9 0.9h-2.6a0.9 0.9 0 0 1-0.9-0.9v-4.6a0.9 0.9 0 0 1 0.9-0.9ZM3.4 11h2.6a0.9 0.9 0 0 1 0.9 0.9v0.7a0.9 0.9 0 0 1-0.9 0.9h-2.6a0.9 0.9 0 0 1-0.9-0.9v-0.7a0.9 0.9 0 0 1 0.9-0.9ZM10 2.5h2.6a0.9 0.9 0 0 1 0.9 0.9v0.7a0.9 0.9 0 0 1-0.9 0.9h-2.6a0.9 0.9 0 0 1-0.9-0.9v-0.7a0.9 0.9 0 0 1 0.9-0.9ZM10 7.1h2.6a0.9 0.9 0 0 1 0.9 0.9v4.6a0.9 0.9 0 0 1-0.9 0.9h-2.6a0.9 0.9 0 0 1-0.9-0.9v-4.6a0.9 0.9 0 0 1 0.9-0.9Z',
   sidebar: 'M4.2 3h7.6c.9 0 1.7.8 1.7 1.7v6.6c0 .9-.8 1.7-1.7 1.7H4.2c-.9 0-1.7-.8-1.7-1.7V4.7C2.5 3.8 3.3 3 4.2 3ZM6 3v10',
   right: 'M6.5 4.5 10 8l-3.5 3.5',
   left: 'M9.5 4.5 6 8l3.5 3.5',
@@ -131,6 +132,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS;
 export const ICONS = Object.keys(PATHS) as IconName[];
+
+/** The same as markup, for what is not made by React. */
+export const iconMarkup = (name: IconName): string => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
 /** As large as the letters beside it ask for: `--icon` in tokens.css. `small` for an arrow, or a sign after a name. */
 export function Icon({ name, small }: { name: IconName; small?: boolean }) {

@@ -2,8 +2,9 @@
 // own, or `/face/<number>.svg` for a drawn one. An author who is a person here
 // has that person's face, so nobody is asked for theirs twice.
 
+import { isFace, newFaces } from '@bunizao/blocks/face';
+
 import type { Author } from '../model.ts';
-import { isFace, newFaces } from './number.ts';
 
 export const drawnAt = (face: number): string => `/face/${face}.svg`;
 

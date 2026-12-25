@@ -7,10 +7,10 @@
 // in. It can be read without a script and without a second request. Only the demo
 // has it; whoever runs Inkstone for themselves comes to their own door.
 
+import { drawFace } from '@bunizao/blocks/face';
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { drawFace } from '#core/shared/face/draw.ts';
 import { tellIn, TONGUES, type Words as Said } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
