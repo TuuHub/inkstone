@@ -288,3 +288,27 @@ together('a board opened while its picture was still on the way replaces it, and
   await expect(textOf(page).locator('.ed-figure img')).toBeVisible();
   await expect(textOf(page).locator('iframe')).toHaveCount(0);
 });
+
+together('words with more spaces and line breaks in the drawing than are shown come onto the board whole', async ({ signedIn: page, own }) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="160">
+    <rect x="10" y="10" width="280" height="60" fill="#eef4ff" stroke="#3b82f6"/>
+    <text x="150" y="45" text-anchor="middle">
+      Visits  100,000
+    </text>
+    <rect x="10" y="90" width="280" height="60" fill="#eef4ff" stroke="#3b82f6"/>
+    <text x="150" y="125" text-anchor="middle">
+      <tspan>Signed  up</tspan>
+      <tspan>18,000</tspan>
+    </text>
+  </svg>`;
+  const { markdown } = await agent(own, 'attach', { svg });
+  const { id: post } = await agent(own, 'write', { title: 'Spaced', markdown });
+  const drawn = await addressIn(own, post);
+  await page.goto(`/p/${post}`);
+  await takeApart(page, [10, 10, 290, 150]);
+  // Moved there and back, so that there is something to save.
+  for (const key of ['ControlOrMeta+a', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key);
+  await saveOf(page).click();
+  await expect(boardOf(page)).toBeHidden();
+  expect(wordsOf(await thingsOn(own, await newAddress(own, post, drawn)))).toEqual(['Visits 100,000', 'Signed up 18,000']);
+});

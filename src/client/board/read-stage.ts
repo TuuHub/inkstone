@@ -108,7 +108,8 @@ function tidy(text: Element) {
   if (text.closest('[*|space="preserve"]')) return;
   const nodes: Text[] = [];
   const walk = (node: Node) => {
-    if (node instanceof Text) nodes.push(node);
+    // By its type: these are the stage's own nodes, not instances of this window's `Text`.
+    if (node.nodeType === Node.TEXT_NODE) nodes.push(node as Text);
     else node.childNodes.forEach(walk);
   };
   walk(text);
