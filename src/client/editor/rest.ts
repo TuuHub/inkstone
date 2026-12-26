@@ -44,19 +44,19 @@ export function useRest<T>({ text, on, keep, beside }: Rest<T>): { kept: T | nul
       const y = event.clientY;
       later(() => { if (next.isConnected) show(keeps(next, y)); }, box.current ? LEAVE_MS : AFTER_MS);
     };
-    const pressed = (event: Event) => { if (!box.current?.contains(event.target as Node)) close(); };
+    const elsewhere = (event: Event) => { if (!box.current?.contains(event.target as Node)) close(); };
     document.addEventListener('pointerover', over);
     document.documentElement.addEventListener('pointerleave', close);
-    document.addEventListener('pointerdown', pressed, true);
+    document.addEventListener('pointerdown', elsewhere, true);
     document.addEventListener('keydown', close, true);
-    document.addEventListener('scroll', close, { capture: true, passive: true });
+    document.addEventListener('scroll', elsewhere, { capture: true, passive: true });
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('pointerover', over);
       document.documentElement.removeEventListener('pointerleave', close);
-      document.removeEventListener('pointerdown', pressed, true);
+      document.removeEventListener('pointerdown', elsewhere, true);
       document.removeEventListener('keydown', close, true);
-      document.removeEventListener('scroll', close, { capture: true });
+      document.removeEventListener('scroll', elsewhere, { capture: true });
     };
   }, [text, meant, keeps]);
 

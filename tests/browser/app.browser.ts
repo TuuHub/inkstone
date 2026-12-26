@@ -788,6 +788,42 @@ test('a footnote stands right behind its word, and Enter leads back to it', asyn
   await expect(text.locator('p').last()).toHaveText('More');
 });
 
+test('the number of a footnote says all of its note, also while the caret is beside it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rains /footnote');
+  await page.getByRole('option', { name: 'Footnote' }).click();
+  const long = 'Since May, and on every day of it. '.repeat(40);
+  await text.evaluate((_, words) => document.execCommand('insertText', false, words), `${long}The end, `);
+  await page.keyboard.type('**in bold**.');
+  const mark = text.locator('.ed-reference');
+  const note = page.getByRole('note');
+  await expect(mark).toHaveAttribute('data-number', '1');
+  const rest = async () => { 
+    await mark.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.mouse.move(0, 0);
+    // The number is drawn over the line and has no height that a test could find.
+    const { x, y, width, height } = (await mark.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect));
+    await page.mouse.move(x + width / 2, y + (height ? height / 2 : -8));
+  };
+  await expect(async () => { await rest(); await expect(note).toContainText(`${long}The end, in bold.`, { timeout: 2000 }); }).toPass();
+  await expect(note).not.toContainText('[^1]');
+  await expect(note.locator('strong')).toHaveText('in bold');
+  // What does not fit is scrolled to, and the note stays for that.
+  await note.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(note.locator('strong')).toBeInViewport();
+  await page.mouse.move(0, 0);
+  await expect(note).toHaveCount(0);
+
+  await page.keyboard.press('Enter');
+  await expect(mark).not.toHaveAttribute('data-number');
+  await expect(async () => { await rest(); await expect(note).toContainText('Since May', { timeout: 2000 }); }).toPass();
+  await page.keyboard.type('.');
+  await expect(note).toHaveCount(0);
+});
+
 test('a block that is dragged lands on the half it is let go over, also from the margin', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   const text = textOf(page);

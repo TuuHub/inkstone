@@ -389,7 +389,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
+      {ready && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Alternatives editor={editor} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={itemsIn} onKey={slashKey} />}
