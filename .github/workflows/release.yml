@@ -10,7 +10,12 @@ permissions:
   contents: read
 
 jobs:
+  # What does not pass goes to nobody.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   image:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -45,6 +50,7 @@ jobs:
             --label "org.opencontainers.image.version=$version"
 
   npm:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -54,7 +60,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
+        # Nothing that another run left behind goes into a release.
+        with: { bun-version-file: package.json, no-cache: true }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, registry-url: 'https://registry.npmjs.org', package-manager-cache: false }
       - run: bun install --frozen-lockfile
@@ -72,7 +79,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
+        # Nothing that another run left behind goes into a release.
+        with: { bun-version-file: package.json, no-cache: true }
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run build:edge

@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "What stands for a key in the manual"
+regexes = ['''YOUR_LINK_KEY''', '''\$\{?LINK_KEY''']
+
+[[allowlists]]
+description = "Unsplash's ID of the app, which is public, and the made up keys of a test"
+paths = ['''packages/core/src/server/photos\.ts''', '''tests/reminders\.test\.ts''']
