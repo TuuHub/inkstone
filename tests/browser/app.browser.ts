@@ -310,6 +310,25 @@ test('a dialog that closes gives back the caret, and what was chosen', async ({ 
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
 });
 
+test('what is typed right after a dialog closes is all there, however busy the browser is', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Keys come before what was put off, and here that takes its time.
+  await page.evaluate(() => {
+    const { setTimeout } = window;
+    window.setTimeout = ((work: () => void, ms = 0) => setTimeout(work, ms + 1500)) as typeof window.setTimeout;
+  });
+  await page.keyboard.press('Escape');
+  await expect(text).toBeFocused();
+  await page.keyboard.type(' along the river.');
+  await expect(text).toHaveText('We walked along the river.');
+});
+
 test('the same keys make a link of chosen words, and once more lead to everything else', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
