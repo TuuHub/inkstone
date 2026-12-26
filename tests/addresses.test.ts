@@ -15,7 +15,8 @@ writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title
 const port = 4787;
 const origin = `http://localhost:${port}`;
 const { app, server } = start(readConfig({ PORT: String(port), ORIGIN: origin, SITE_TOKEN: 'secret' }, folder), { db: openDatabase(':memory:'), dist: folder });
-afterAll(() => void server.stop(true));
+// Whether a page is there yet is asked for as long as the app is open, also while the tests of another file run.
+afterAll(() => { app.close(); void server.stop(true); });
 
 let made = 0;
 const apply = (op: 'create' | 'update' | 'delete', record: string, set: Record<string, unknown> = {}, model: 'post' | 'space' = 'post') =>
