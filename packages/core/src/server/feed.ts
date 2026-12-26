@@ -1,6 +1,7 @@
 // What the built-in pages tell machines: a feed for whoever follows them, and a
-// map for search engines. A site of one's own has its own.
+// map for search engines and one for agents. A site of one's own has its own.
 
+import { indexOf } from '../../../markdown/src/page.ts';
 import type { Published } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`)
@@ -37,4 +38,12 @@ export function mapOf(posts: Published[]): string {
     return all.map(([, { url }]) => `<url><loc>${escape(url!)}</loc><lastmod>${escape(post.updatedAt)}</lastmod>${others}</url>`);
   });
   return `<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${pages.join('')}</urlset>`;
+}
+
+/** The posts and pages for agents, each where its Markdown is. `home`: where the built-in pages begin. */
+export function listFor(posts: Published[], name: string, home: string): string {
+  const found = posts.filter((post) => post.visibility !== 'unlisted' && !post.noindex);
+  const of = (kind: Published['visibility']) => found.filter(({ visibility }) => visibility === kind)
+    .map(({ slug, lang, texts }) => ({ title: texts[lang]!.title, url: `${home}/${encodeURIComponent(slug)}.md`, description: texts[lang]!.seo.description }));
+  return indexOf({ title: name, parts: [{ title: 'Posts', pages: of('public') }, { title: 'Pages', pages: of('page') }] });
 }

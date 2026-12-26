@@ -4,10 +4,12 @@
 import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 
+import { forAgents } from '../../../../reach.ts';
+import { headersOf, wantsMarkdown } from '../../../../markdown/src/page.ts';
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { WEAR } from '../borrow.ts';
-import { feedOf, latest, mapOf } from '../feed.ts';
+import { feedOf, latest, listFor, mapOf } from '../feed.ts';
 import { scriptsFor, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
@@ -20,7 +22,9 @@ const DRAFT_POLICY = (origin: string) => `${READER_POLICY(origin)}; script-src $
 // No post can be called one of these: there is no dot in an address.
 const FEED = 'feed.xml';
 const MAP = 'sitemap.xml';
-
+/** What agents look for: a list of the posts, and each of them at its own address with this at its end. */
+const LIST = 'llms.txt';
+const MARKDOWN = '.md';
 
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
@@ -47,25 +51,42 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   }
 
   const { out } = releases;
-  const read = (request: Request, id: string, slug?: string, lang?: string): Response => {
+  const read = (request: Request, id: string, ...asked: (string | undefined)[]): Response => {
     const space = store.get('space', id);
     if (!space || !sites.reader(id)) return nothing();
+    const hasMarkdown = space.markdown !== false;
+    const isNamed = hasMarkdown && Boolean(asked.findLast(Boolean)?.endsWith(MARKDOWN));
+    const [slug, lang] = isNamed ? asked.map((part, index) => (index === asked.findLastIndex(Boolean) ? part!.slice(0, -MARKDOWN.length) : part)) : asked;
+    const wantsIt = isNamed || (hasMarkdown && wantsMarkdown(request.headers.get('accept')));
+    // What is at an address depends on what somebody wants there, and whoever keeps it for others has to know.
+    const page = hasMarkdown ? { ...PAGE, Vary: 'Accept' } : PAGE;
     const settings = () => ({ ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) });
     const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
     const list = (name: string, headers: Record<string, string>, make: () => string) => ready.open(request, `read ${id} ${name}`, () => given(id), () => ({ headers, body: make() }));
-    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`, sites.zone(id)));
+    if (hasMarkdown && (slug === LIST || (!slug && wantsIt))) {
+      return ready.give(request, `read ${id} ${LIST}`, () => given(id), () => { const body = listFor(releases.listed(id), settings().name, home); return { headers: { ...headersOf(body), 'Cache-Control': 'no-cache' }, body }; });
+    }
+    if (!slug) return list('', page, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`, sites.zone(id), hasMarkdown ? `${home}/${LIST}` : ''));
     if (slug === FEED) return list(FEED, XML('application/atom+xml'), () => feedOf(latest(releases.listed(id)).map((post) => outside(shelf.give(releases.whole(post.id, id)!, { draws: new Set(), plain: true }))), { name: settings().name, home, feed: `${home}/${FEED}` }));
     if (slug === MAP) return list(MAP, XML('application/xml'), () => mapOf(releases.listed(id)));
     const whose = out.whose(slug, id);
     const post = whose === null ? null : out.get(whose)!;
     if (!post) return nothing(settings(), home);
-    if (post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}`, 'Cache-Control': 'no-cache' } });
+    if (post.slug !== slug) return new Response(null, { status: 301, headers: { Location: `${home}/${encodeURIComponent(post.slug)}${lang ? `/${encodeURIComponent(lang)}` : ''}${isNamed ? MARKDOWN : ''}`, 'Cache-Control': 'no-cache' } });
     const said = lang ?? post.lang;
     if (!Object.hasOwn(post.texts, said)) return nothing(settings(), home);
+    const markdown = hasMarkdown ? `${home}/${encodeURIComponent(post.slug)}${said === post.lang ? '' : `/${encodeURIComponent(said)}`}${MARKDOWN}` : '';
+    if (wantsIt) {
+      return ready.give(request, `markdown ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
+        const led = new Set([post.id]);
+        const { body, headers } = forAgents(outside(cards.give(shelf.clean(releases.whole(post.id, id)!)), undefined, led), said)!;
+        return { headers: { ...headers, 'Cache-Control': 'no-cache' }, body, of: [...led] };
+      });
+    }
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id) }), of: [...led] };
+      return { headers: page, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id), markdown }), of: [...led] };
     });
   };
 
@@ -74,6 +95,8 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     .get('/read/:space{~[^/]+}/:slug?/:lang?', ({ req }) => read(req.raw, req.param('space').slice(1), req.param('slug'), req.param('lang')))
     .get('/read/:slug?/:lang?', ({ req }) => read(req.raw, MAIN, req.param('slug'), req.param('lang')))
     .get('/read/*', () => nothing())
+    // Where agents look for it first.
+    .get(`/${LIST}`, ({ req }) => read(req.raw, MAIN, LIST))
     // A post by the key to it, as the reader will show it once it is out.
     .get('/draft/:key/:lang?', async ({ req }) => {
       const as = req.query('as');

@@ -121,6 +121,28 @@ const { Content } = await render(post);
 ---
 ```
 
+## 给 Agent 的文章
+
+这一步可以不做。做了以后，文章网址后面加上 `.md`，就是[给 Agent](sites.md#给-agent-的文章) 的 Markdown。新建 `src/pages/blog/[...slug].md.ts`：
+
+```ts
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { markdownOf } from '@tuuhub/inkstone/astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+export const GET = ({ props }: { props: { post: CollectionEntry<'blog'> } }) => markdownOf(props.post);
+```
+
+在文章页的 `<head>` 里加一行，让 Agent 知道有这个网址，`id` 是这篇文章在集合里的 `id`：
+
+```astro
+<link rel="alternate" type="text/markdown" href={`/blog/${id}.md`} />
+```
+
 ## 用自己的样式预览草稿
 
 这一步可以不做。草稿页是打开时才生成的，所以网站要装了[适配器](https://docs.astro.build/zh-cn/guides/on-demand-rendering/)才行。做法写在[这个包的说明](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme)里。

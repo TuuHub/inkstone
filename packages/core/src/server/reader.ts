@@ -147,7 +147,7 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone }: { draft?: boolean; sizes?: boolean; zone?: string } = {}): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; zone?: string; markdown?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -156,6 +156,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     hidden ? '<meta name="robots" content="noindex">' : '',
     `<link rel="canonical" href="${escape(post.canonical || text.url || '')}">`,
     ...Object.entries(post.texts).map(([other, { url }]) => `<link rel="alternate" hreflang="${escape(other)}" href="${escape(url ?? '')}">`),
+    markdown && `<link rel="alternate" type="text/markdown" href="${escape(markdown)}">`,
     '<meta property="og:type" content="article">',
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
@@ -178,7 +179,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
 export const renderNothing = (settings: SettingsFields, home: string): string =>
   page(settings.languages[0]!, settings, `<title>404 · ${escape(settings.name)}</title><meta name="robots" content="noindex">`, `<h1>404</h1><p class="meta"><a href="${escape(home)}">${escape(settings.name)}</a></p>`);
 
-export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string): string {
+export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string, index = ''): string {
   const { name, languages } = settings;
   const shown = posts.filter((post) => post.visibility === 'public');
   const link = ({ lang, texts }: Published) => `<a${lang === languages[0] ? '' : ` lang="${escape(lang)}" dir="auto"`} href="${escape(texts[lang]!.url ?? '')}">${escape(texts[lang]!.title)}</a>`;
@@ -188,5 +189,5 @@ export function renderList(posts: Published[], settings: SettingsFields, feed: s
   const rows = laid || shown.sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li>${link(post)}<time>${dayIn(post.publishedAt, post.lang, zone)}</time></li>`).join('');
   const pages = posts.filter((post) => post.visibility === 'page').sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).map(link).join('');
-  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
+  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">${index && `<link rel="alternate" type="text/markdown" href="${escape(index)}">`}`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
 }

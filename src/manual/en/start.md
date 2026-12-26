@@ -26,6 +26,8 @@ To see everything at once, unfold the sidebar with the button at its top, or pre
 
 What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**. All spaces can be your front page that way. **Date format** beside it is for the app alone: your site writes its dates as before.
 
+With an icon of your own, the tab of Inkstone has a small ring in the corner, in your accent colour, so you can tell it from the tab of your site. **Settings, Appearance, Tab badge** takes it away.
+
 Drag a space to where you want it, for everybody who writes here.
 
 What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place, and so are the buttons at the top right of a text: those not ticked are under `⋯`.
