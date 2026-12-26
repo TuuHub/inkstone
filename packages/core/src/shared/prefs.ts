@@ -11,6 +11,8 @@ export type Remind = (typeof REMINDS)[number];
 export interface Prefs {
   /** Null as the library has it, empty for ink. */
   accent: string | null;
+  /** The ring in the corner of the site's icon, which tells this tab from the site's. */
+  badge: boolean;
   /** What is there when Inkstone is opened anew. */
   opens: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
 
@@ -79,7 +81,7 @@ export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
 export const NEW_PREFS: Prefs = {
-  accent: null, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
+  accent: null, badge: true, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true,
@@ -108,6 +110,7 @@ const screen: Check = {
 };
 export const PREFS: Record<keyof Prefs, Check> = {
   accent: { is: '#rrggbb, empty for ink, or null for the library\'s', good: (value) => value === null || value === '' || /^#[\da-f]{6}$/u.test(String(value)) },
+  badge: yes,
   opens: one('last', 'spaces', 'all', 'waiting', 'new'),
   dates: one('words', 'figures', 'iso'),
   hidden: names(200), out: names(200, 128), more: names(20),

@@ -98,7 +98,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, suggestions too, not those of readers.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin and suggestions, not readers\'.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('In posts: words in the title, slug or text. In photos: what to show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],

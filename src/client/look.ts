@@ -85,5 +85,6 @@ export function useLook(settings: SettingsFields, prefs: Prefs): void {
     root.dataset.focus = prefs.focus;
   }, [prefs]);
   React.useEffect(() => void writeIn(font), [font]);
-  React.useEffect(() => markTab({ logo, logoInk }), [logo, logoInk]);
+  const { badge } = prefs;
+  React.useEffect(() => markTab({ logo, logoInk, accent, badge }), [logo, logoInk, accent, badge]);
 }

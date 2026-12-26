@@ -63,7 +63,7 @@ export function Look() {
   const theme = useTheme();
   const scale = useScale();
   const prefs = usePrefs();
-  const { accent } = useSettings();
+  const { accent, logo } = useSettings();
   return (
     <>
       <Pics label={t('Theme')} inRow={3}>
@@ -71,6 +71,7 @@ export function Look() {
       </Pics>
       <Group>
         <Row name={t('Accent')} icon="brush"><Accents label={t('Accent')} value={prefs.accent ?? accent} onChange={(colour) => prefer({ accent: colour })} /></Row>
+        {logo && <SwitchRow name={t('Tab badge')} icon="screen" on={prefs.badge} onChange={(badge) => prefer({ badge })} />}
         <Row name={t('Interface size')} icon="text"><Tabs label={t('Interface size')} value={scale} options={SCALES} onChange={setScale} /></Row>
         <Row name={t('Interface language')} icon="tongue">
           <Choose<Tongue | 'system'> label={t('Interface language')} value={chosenTongue() ?? 'system'} options={[['system', t('System')], ...TONGUES]} onChange={(next) => { told('tongue', next); chooseTongue(next === 'system' ? null : next); }} />
