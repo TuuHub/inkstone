@@ -61,6 +61,8 @@ export interface Published {
   /** The same with its links. What went out before there were any has none. */
   shareImageCaptionHtml?: string;
   shareImageBy: PictureBy | null;
+  /** Whether its cover is drawn on, where the post says so itself. Not for the site: see cards.ts. */
+  cardOver?: boolean;
   canonical: string;
   noindex: boolean;
   comments: Post['comments'];
@@ -256,6 +258,7 @@ export class Releases {
       shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
       shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
       shareImageBy: post.shareImageBy,
+      ...(typeof post.cardOver === 'boolean' ? { cardOver: post.cardOver } : {}),
       canonical: firstOf(post.canonical, this.url(post, post.lang)),
       noindex: post.noindex,
       comments: post.comments,

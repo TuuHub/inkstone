@@ -194,13 +194,13 @@ body {
 
 ## 分享时的图片
 
-没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
+没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。打开**封面上显示标题**，有封面的文章也会画。这个服务会收到标题、摘要、作者、第一个标签、日期、要画在上面的封面，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
 
-OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixelFont=zpix`。
+在**图上内容**里关掉的不会发送。这些都写在地址里，OGIS 的其他选项也可以：`https://og.example.com/api/og?pixelFont=zpix&date=` 指定字体，并去掉日期。
 
-别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`，以及每一版都会变的 `{ts}`。
+别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`、代表封面的 `{image}`，以及每一版都会变的 `{ts}`。
 
-网页的 `og:image` 用正文的 `seo.image`：有封面是封面，没有就是这张图，也可能是空的。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
+网页的 `og:image` 用正文的 `seo.image`：是封面或者这张图，也可能是空的。自己拿 `shareImage` 另做一张，就和属性里的分享卡片不一样了。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
 
 ## 网址里的日期
 

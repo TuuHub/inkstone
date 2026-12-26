@@ -178,7 +178,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
   /** By its title. Of one that is gone, or that this agent does not see, there is nothing to say. */
   const templateIn = ({ begins = '' }: Space): string => (!begins || isBuiltIn(begins) ? begins : pageAt(begins) ? store.get('post', begins)?.title ?? '' : '');
   const describe = (space: Space) => ({
-    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', reader: sites.reader(space.id), markdown: space.markdown !== false, draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, ghost: sites.links(space.id).ghost, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
+    space: space.id, name: nameOf(store, space), kind: space.kind, sort: isByHand(space) ? 'hand' as const : 'date' as const, steps: hasSteps(space), icon: space.icon, ...(space.kind === 'site' ? { ...addresses(space), time_zone: placesOf(space).zone || 'UTC', reader: sites.reader(space.id), markdown: space.markdown !== false, draws: drawsWith(space), card: space.card ?? '', card_theme: space.cardTheme ?? '', card_over: space.cardOver === true, fields: fieldsWith(space), ...(space.says ? { says_itself: space.says } : {}), hook: sites.links(space.id).hook, key: sites.links(space.id).key, repository: sites.links(space.id).outlet, ghost: sites.links(space.id).ghost, notifies: notices.all(space.id).map(({ id, name, address, trouble }) => ({ id, name, address, ...(trouble ? { trouble } : {}) })) } : {}),
     holds: posts(agent).filter((entry) => entry.space === space.id && !entry.archivedAt).length,
     ...toldOf(conventionsOf(store, texts, space.id)),
     template: templateIn(space),
@@ -207,8 +207,9 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         reader: flag('Whether anybody can also read the posts of a site elsewhere here, under /read. Yes when never set.'),
         markdown: flag('Whether agents get its posts as Markdown. Yes when never set.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
-        card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
+        card: string(`For a site: what draws the picture of shared links where there is no cover: an OGIS (?date= leaves the date off), or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang}, {image} or {ts}. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
+        card_over: flag('Also over covers.'),
         fields: list('For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind.', {
           type: 'object', required: ['key', 'label', 'type'],
           properties: { key: string('What the site knows it by: small latin letters, digits and -.'), label: string('What the writer sees.'), type: string('What it takes.', { enum: [...FIELD_TYPES] }), required: flag('A post cannot go out without it.'), options: list('For a choice.'), min: number('For a number.'), max: number('For a number.'), start: string('What the site gets when it is empty. For a switch: on.') },
@@ -220,8 +221,8 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         return page !== undefined;
       },
       run: (input) => {
-        const { space: name, card_theme: cardTheme, time_zone: zone, conventions_page: page, template, ...rest } = input;
-        const set = { ...rest, ...(template === undefined ? {} : { begins: templateAt(String(template)) }), ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
+        const { space: name, card_theme: cardTheme, card_over: cardOver, time_zone: zone, conventions_page: page, template, ...rest } = input;
+        const set = { ...rest, ...(template === undefined ? {} : { begins: templateAt(String(template)) }), ...(page === undefined ? {} : { conventions: page ? pageAt(page) : '' }), ...(zone === undefined ? {} : { zone }), ...(cardTheme === undefined ? {} : { cardTheme }), ...(cardOver === undefined ? {} : { cardOver }), ...(typeof input.card === 'string' ? { card: readCard(input.card.trim()) ?? input.card } : {}) };
         if (input.fields !== undefined && !BLOCK_CHECKS.fields(input.fields)) throw new Mistake(`fields: ${whyNot('fields', input.fields)}.`);
         if (name !== undefined) {
           const { id } = spaceOf(store, name, agent);
@@ -373,7 +374,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       name: 'save_tag',
       description: 'Makes a tag, or changes the one given wherever it is used.',
       needs: 'write',
-      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.'), image: string('The address of the picture that a site puts behind its name, or empty for none. Readers see it at once, so it takes the permission to publish.'), image_by: BY },
+      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.'), image: string('The picture a site puts behind its name, by its address. Empty for none. It takes the permission to publish.'), image_by: BY },
       run: (input) => {
         const set: Record<string, unknown> = {};
         if (input.image !== undefined || input.image_by !== undefined) {

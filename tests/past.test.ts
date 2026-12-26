@@ -87,7 +87,7 @@ test('a text has the words in its own language', async () => {
 
 test('what is taken off any field can be brought back, or is plain to see where it stands', () => {
   // Where it lies, how far it is and how it looks on paper: chosen from a few, and chosen again as fast.
-  const PLAIN = ['space', 'under', 'order', 'status', 'stage', 'deferred', 'archivedAt', 'lang', 'sheet', 'numbering', 'follows'];
+  const PLAIN = ['space', 'under', 'order', 'status', 'stage', 'deferred', 'archivedAt', 'lang', 'sheet', 'numbering', 'follows', 'cardOver'];
   const kept = Object.keys(NEW_POST).filter((field) => {
     const was = field === 'shareImageBy' ? { name: 'Ada' } : field === 'facts' ? [{ name: 'Course', value: 'History' }] : Array.isArray(NEW_POST[field as never]) ? ['one'] : field === 'featured' || field === 'noindex' ? true : 'one';
     return pastOf({ ...NEW_POST, id: 'post-field' } as never, 'post-field', [{ sync: 1, by: 'owner', at: '2026-03-01T08:00:00Z', was: { [field]: was } }]).length > 0;

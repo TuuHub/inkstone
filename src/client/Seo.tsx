@@ -2,6 +2,7 @@ import * as React from 'react';
 
 import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '#core/shared/checks.ts';
 import { firstOf, inLang, langField, said, type Post, type PostFields } from '#core/shared/model.ts';
+import { drawsOver, takesCover } from '#core/shared/card.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { Card, cardOf } from './Card.tsx';
@@ -43,6 +44,7 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
   const url = URL.parse(publicUrl(world, post, lang));
   const path = url ? decodeURIComponent(url.pathname).split('/').filter(Boolean) : [];
   const card = cardOf(world, settings, post, lang, seen.description);
+  const space = sync.spaces.find(({ id }) => id === post.space);
   const hidden = post.noindex || post.visibility === 'unlisted';
 
   return (
@@ -74,12 +76,18 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
         </figcaption>
         <div className="share" lang={lang}>
           <button type="button" className="share-image" data-field="shareImage" aria-label={post.shareImage ? t('Change cover') : t('Choose a cover')} onClick={() => setPicking(true)}>
-            {post.shareImage ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <Card src={card}><Icon name="image" />{t('Choose a cover')}</Card>}
+            {post.shareImage && !card ? <img src={atWidth(post.shareImage, 800)} alt="" referrerPolicy="no-referrer" /> : <Card src={card}><Icon name="image" />{t('Choose a cover')}</Card>}
           </button>
           <span className="share-text"><span>{url?.host}</span><b>{seen.title || t('Title')}</b></span>
         </div>
       </figure>
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
+      {post.shareImage && space?.kind === 'site' && takesCover(space) && (
+        <Row name={t('Title on cover')} field="cardOver">
+          {/* The same as its site is no choice of its own, and changes with that. */}
+          <Switch label={t('Title on cover')} on={drawsOver(space, post.cardOver)} onChange={(on) => set({ cardOver: on === Boolean(space.cardOver) ? null : on })} />
+        </Row>
+      )}
       {post.shareImage && (
         <div className="prop prop-tall" data-field="shareImageAlt">
           <span className="prop-name">{t('Cover alt text')}</span>
