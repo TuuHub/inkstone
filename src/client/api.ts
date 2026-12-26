@@ -318,7 +318,7 @@ export const api = {
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
   /** By the model behind the server. `places`: how many changes it lays beside what is there. */
-  translate: (id: string, lang: string) => post<{ done: 'written' } | { done: 'suggested'; places: number }>(`posts/${id}/translate`, { lang }),
+  translate: (id: string, lang: string) => post<{ done: 'written' } | { done: 'suggested'; places: number; marks: string }>(`posts/${id}/translate`, { lang }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
   /** Readers get again what they had before that. */

@@ -1161,9 +1161,29 @@ textarea.title::placeholder { opacity: 0.45; }
 /* Where something is still to be said. */
 .facts .fact-value:placeholder-shown, .facts .fact-value:empty { min-width: 4em; border-color: var(--line-2); }
 .facts textarea:focus { outline: 0; border-color: var(--ink-3); }
-.translate { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: calc(var(--space-2) * -1) 0 var(--space-5); color: var(--ink-3); }
-.translate button { color: var(--accent); }
-.translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.translate { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 0 var(--space-6); }
+.translate .button { --h: var(--size-l); }
+.translate-waits { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--size-l); margin-right: var(--space-2); color: var(--ink-2); font: var(--font-ui); }
+/* It stands where the words will, and there is nothing to write in until they are there. */
+.prose p.translate-waits { display: flex; margin: 0 0 var(--space-3); font: var(--font-ui); }
+.translate-comes + .ed { display: none; }
+.translate-card { margin: 0 0 var(--space-6); padding: var(--space-2); border-radius: var(--radius-card); background: var(--hover); font: var(--font-ui); }
+.translate-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.translate-line > :first-child { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2); min-height: var(--size-m); padding: 0 var(--space-2); text-align: start; }
+.translate-line > :first-child > i { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
+.translate-what > .icon { color: var(--ink-3); transition: rotate var(--quick); }
+.translate-what[aria-expanded='true'] > .icon { rotate: 180deg; }
+.translate-changed { overflow-y: auto; overscroll-behavior: contain; max-height: min(320px, 40vh); display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-1) 22px; color: var(--ink-2); }
+.translate-changed li { padding-left: var(--space-3); border-left: var(--hair) solid var(--line-2); overflow-wrap: anywhere; }
+.translate-changed [data-gone] { color: var(--ink-3); }
+
+/* Under all of it, or right under what it is about where the buttons have a line of their own. */
+.translate-more { flex: 1 0 100%; }
+@container page (max-width: 600px) {
+  .translate-line:has(> .button + .button) > :first-child { flex-basis: 100%; }
+  .translate-line:has(> .button + .button) > .button { flex: 1; order: 1; }
+  .translate-line > .translate-waits { padding-left: var(--space-2); }
+}
 
 /* One of the languages behind it has fallen behind. */
 button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }

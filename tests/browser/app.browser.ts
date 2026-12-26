@@ -2476,7 +2476,7 @@ test('what is copied from the original does not take the place of what was writt
   await page.getByText('Add Japanese').click();
   await expect(page.getByRole('button', { name: 'Copy from English' })).toBeVisible();
   await page.evaluate(() => {
-    document.querySelector<HTMLButtonElement>('.translate button')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('.translate button')].find((one) => one.textContent.startsWith('Copy from'))!.click();
     document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!.editor.commands.insertContent('私の言葉');
   });
   // The title comes after the text would have.
@@ -2504,13 +2504,13 @@ test('with no agent, the model of the server translates, and says so when it can
   await page.locator('.head').getByRole('button', { name: /^Language / }).click();
   await page.getByText('Add Japanese').click();
   const have = page.getByRole('button', { name: 'Have AI translate it' });
-  const busy = page.getByRole('button', { name: 'Translating' });
+  const busy = page.getByText('AI is translating');
   await have.click();
-  await expect(busy).toBeDisabled();
+  await expect(busy).toBeVisible();
   await expect.poll(() => { answers(502); return busy.count(); }).toBe(0);
   await expect(page.getByText('No answer, try again')).toBeVisible();
   await have.click();
-  await expect(busy).toBeDisabled();
+  await expect(busy).toBeVisible();
   await expect.poll(() => { answers(200); return busy.count(); }).toBe(0);
   await expect(have).toBeEnabled();
 });
@@ -2580,7 +2580,7 @@ test('a translation says when its original has changed, and stops once it has ca
   await textOf(page).click();
   await page.keyboard.type('インクストーン');
   await expect(page.getByRole('button', { name: 'Copy from English' })).toHaveCount(0);
-  const line = page.locator('.translate');
+  const line = page.getByRole('region', { name: 'Translation' });
   await expect(line).toHaveCount(0);
   // It is noted a moment after the first word.
   await page.waitForFunction(() => document.querySelector('.kept')?.getAttribute('data-at') === 'saved');
@@ -2595,14 +2595,21 @@ test('a translation says when its original has changed, and stops once it has ca
   await now.click();
   await expect(page.getByText(/日本語\s*Original changed/u).first()).toBeVisible();
   await page.getByText('日本語').click();
-  await expect(line).toContainText('The original has changed in 1 place');
+  // What it is that has changed is behind that.
+  const what = line.getByRole('button', { name: 'The original has changed in 1 place' });
+  await expect(line).not.toContainText('And one thing more.');
+  await what.click();
+  await expect(line.getByRole('listitem')).toContainText('And one thing more.');
+  await what.click();
+  await expect(line.getByRole('listitem')).toHaveCount(0);
 
   // An agent can be asked, once.
   await line.getByRole('button', { name: /^Have .+ update it$/u }).click();
   await expect(line.getByRole('button', { name: /^Have / })).toHaveCount(0);
+  await expect(line).toContainText(/Waiting for \S+/u);
   await expect(page.getByText('Bring this translation up to date with the original')).toBeVisible();
 
-  await line.getByRole('button', { name: 'It is up to date' }).click();
+  await line.getByRole('button', { name: 'Mark as up to date' }).click();
   await expect(line).toHaveCount(0);
   await expect(textOf(page)).toHaveText('インクストーン');
 
@@ -2615,6 +2622,57 @@ test('a translation says when its original has changed, and stops once it has ca
   await now.click();
   await expect(page.getByText('日本語', { exact: true })).toBeVisible();
   await expect(page.getByText('Tell me when the original changes')).toHaveCount(0);
+});
+
+test('once each suggestion of the model has a yes, the translation is up to date', async ({ inside: page }) => {
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await page.evaluate(async () => {
+    const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+    for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+  });
+  // The page comes with what it knew last, and learns of the model after that.
+  const told = page.waitForResponse('**/api/me');
+  await page.goto('/p/demo-start');
+  await told;
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await page.goto('/p/demo-start/zh');
+  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  const now = page.locator('.head').getByRole('button', { name: /^Language / });
+  await now.click();
+  await page.getByText('Tell me when the original changes').click();
+  await now.click();
+  await page.getByText('English', { exact: true }).click();
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' And more.');
+  await expect(now).toHaveAttribute('data-behind', 'true');
+  // What the model would lay beside it, by one who goes by its name and is gone again.
+  await page.route('**/api/posts/*/translate', async (route) => {
+    const marks = await page.evaluate(async () => {
+      const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
+      const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
+      const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
+      const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
+      const [first] = markdown.split('\n\n');
+      await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
+      await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
+      return 'made.from.this';
+    });
+    await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
+  });
+  await now.click();
+  await page.getByText('中文', { exact: true }).click();
+  const line = page.getByRole('region', { name: 'Translation' });
+  await line.getByRole('button', { name: 'Have AI update it' }).click();
+  await expect(line).toContainText('AI suggests 1 change');
+  await line.getByRole('button', { name: 'Accept all' }).click();
+  await expect(textOf(page)).toContainText('还有。');
+  // From now on it is held against what the answer said it was made from, which here is nothing the original has.
+  const all = line.getByRole('button', { name: /has changed in \d{2,} places$/u });
+  await expect(all).toBeVisible();
+  await page.reload();
+  await expect(all).toBeVisible();
 });
 
 test('a translation can stay in while the original goes out', async ({ inside: page }) => {

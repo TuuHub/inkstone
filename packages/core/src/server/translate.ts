@@ -18,7 +18,7 @@ import type { Texts } from './text.ts';
 const LONGEST = 60_000;
 const PATIENCE = 5 * TIMEOUT;
 
-export type Translated = { done: 'written' } | { done: 'suggested'; places: number } | { trouble: 'empty' | 'long' | 'begun' | 'answer' };
+export type Translated = { done: 'written' } | { done: 'suggested'; places: number; /** The original they were made from. */ marks: string } | { trouble: 'empty' | 'long' | 'begun' | 'answer' };
 
 const TASK = `You translate a post for the person who wrote it. It is Markdown, with some marks of the editor it was written in.
 
@@ -79,7 +79,7 @@ export class Translator {
       // One that is there already may be laid out in another way, and on purpose.
       const wrong = !made ? 'This is not whole, or not in the form that was asked for.'
         : isNew && kindsOf(node!) !== kindsOf(original) ? `The blocks are not those of the original.\nThe original: ${kindsOf(original)}\nThis: ${kindsOf(node!)}` : null;
-      if (!wrong) return isNew ? this.write(post.id, lang, made!.title, node!, marksOf(post.title, original)) : this.lay(post.id, lang, behindOf(madeFrom(post, lang), post.title, original)?.title ? made!.title : '', made!.text);
+      if (!wrong) return isNew ? this.write(post.id, lang, made!.title, node!, marksOf(post.title, original)) : this.lay(post.id, lang, behindOf(madeFrom(post, lang), post.title, original)?.title ? made!.title : '', made!.text, marksOf(post.title, original));
       if (!left) return { trouble: 'answer' };
       turns.push({ role: 'assistant', content: said }, { role: 'user', content: `${wrong}\n\nGive all of it again.` });
     }
@@ -118,7 +118,7 @@ export class Translator {
   }
 
   /** `title`: where that of the original is another by now. */
-  private lay(id: string, lang: string, title: string, text: string): Translated {
+  private lay(id: string, lang: string, title: string, text: string, marks: string): Translated {
     const post = this.store.get('post', id);
     if (!post || post.lang === lang) return { trouble: 'begun' };
     const there = this.read(bodyId(post, lang));
@@ -132,6 +132,6 @@ export class Translator {
       this.store.beside(id, langField(post, 'title', lang), title, MODEL);
       places += 1;
     }
-    return { done: 'suggested', places };
+    return { done: 'suggested', places, marks };
   }
 }

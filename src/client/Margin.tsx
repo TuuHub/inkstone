@@ -62,7 +62,7 @@ function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
 }
 
 /** Whether it can be taken or left with a click. */
-const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
+export const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
 
 function takeWish({ sync }: World, { id, post, wish }: Remark): void {
   const { field, words } = wish!;
@@ -72,7 +72,7 @@ function takeWish({ sync }: World, { id, post, wish }: Remark): void {
   say(t('Changed'), { action: undoing(sync, () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); }) });
 }
 
-function take(world: World, editor: Editor | null, all: Thread[]): void {
+export function take(world: World, editor: Editor | null, all: Thread[]): void {
   const { sync } = world;
   for (const { first } of all) if (first.wish) takeWish(world, first);
   const threads = all.filter(({ first }) => first.edit);

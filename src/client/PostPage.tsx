@@ -402,7 +402,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} marks={reading.marks} />}
-            {text && writes && !main && !info?.empty && info?.behind && <FallenBehind post={post} lang={lang} behind={info.behind} marks={reading.marks} />}
+            {text && writes && !main && !info?.empty && info?.behind && <FallenBehind post={post} lang={lang} editor={editor} behind={info.behind} marks={reading.marks} />}
             {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}

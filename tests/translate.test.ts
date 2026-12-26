@@ -14,7 +14,7 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { readTranslation } = await import('#core/server/translate.ts');
-const { behindOf, madeFrom, MODEL } = await import('#core/shared/behind.ts');
+const { behindOf, madeFrom, marksOf, MODEL } = await import('#core/shared/behind.ts');
 
 type Turn = { role: string; content: string };
 let heard: Turn[][] = [];
@@ -123,7 +123,7 @@ test('beside one that is there it only suggests, and what was written by hand st
   write(id, 'One\n\nTwo and more');
   store.set('post', id, { title: 'Heavy rain' }, 'owner');
   says = [answer('大雨', '一\n\n二，还有更多')];
-  expect(await translate(id)).toEqual({ status: 200, done: 'suggested', places: 2 });
+  expect(await translate(id)).toMatchObject({ status: 200, done: 'suggested', places: 2, marks: marksOf('Heavy rain', texts.read(store.doc(id))) });
   expect(read(`${id}:zh`)).toBe('一\n\n二');
   expect(post(id)['title:zh']).toBe('雨');
   expect(heard[1]![1]!.content).toContain('New or changed in the original:\n\nTwo and more');
@@ -132,7 +132,7 @@ test('beside one that is there it only suggests, and what was written by hand st
   expect(read(`${id}:zh`)).toBe('一\n\n二，还有更多');
   expect(post(id)['title:zh']).toBe('大雨');
   says = [answer('大雨', '一\n\n二，还有更多')];
-  expect(await translate(id)).toEqual({ status: 200, done: 'suggested', places: 0 });
+  expect(await translate(id)).toMatchObject({ status: 200, done: 'suggested', places: 0 });
   expect(open(id)).toEqual([]);
 });
 
