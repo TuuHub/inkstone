@@ -31,7 +31,11 @@ export const stays = ((input, init) => fetch(input, { ...init, redirect: 'manual
 
 /** What stands before what is asked for, however much of the address somebody pasted. */
 export const beforeOf = (address: string, path: string): string => {
-  const bare = address.trim().replace(/\/+$/u, '');
+  const typed = address.trim();
+  // Looked for from the end: a pattern takes the square of the time for a long row of them with something after it.
+  let end = typed.length;
+  while (typed.endsWith('/', end)) end -= 1;
+  const bare = typed.slice(0, end);
   return bare.endsWith(path) ? bare.slice(0, -path.length) : bare;
 };
 

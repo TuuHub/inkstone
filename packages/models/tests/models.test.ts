@@ -2,6 +2,7 @@ import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { z } from 'zod';
 
 import { fill, forLog, say, troubleFrom, type Model } from '../src/index.ts';
+import { beforeOf } from '../src/makers.ts';
 
 const KEY = 'a-key-that-nobody-may-see';
 let answer: () => Response | Promise<Response>;
@@ -48,4 +49,11 @@ test('the key is not sent on to somewhere else', async () => {
   answer = () => Response.redirect('/elsewhere', 307);
   expect(troubleFrom(await wrong(at('/v1')))).toMatchObject({ kind: 'other', said: 'HTTP 307' });
   expect(asked).toHaveLength(1);
+});
+
+test('an address is cut down to what stands before the path, and takes no time over it', () => {
+  for (const address of ['https://a.example/v1', ' https://a.example/v1// ', 'https://a.example/v1/chat/completions/']) expect(beforeOf(address, '/chat/completions')).toBe('https://a.example/v1');
+  expect(beforeOf('///', '/chat/completions')).toBe('');
+  const long = `${'/'.repeat(300_000)}x`;
+  expect(beforeOf(long, '/chat/completions')).toBe(long);
 });
