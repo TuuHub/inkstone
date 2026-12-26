@@ -203,7 +203,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
         address: string('For a site: where its posts end up, such as https://example.com/blog/{slug}. {year}, {month} and {day} are the day it was published. Empty for pages of this server.'),
         time_zone: string('For a site with the day in its addresses: where that day begins and ends, such as Asia/Shanghai. Empty for UTC.'),
         reader: flag('Whether anybody can also read the posts of a site elsewhere here, under /read. Yes when never set.'),
-        markdown: flag('Whether agents get posts as Markdown. Yes if never set.'),
+        markdown: flag('Whether agents get its posts as Markdown. Yes when never set.'),
         translation: string('For a site: the same for a translation, with {lang} in it too.'), pages: string('For a site: where its pages are, those posts with visibility page, such as https://example.com/{slug}. Empty for among its posts.'), draft: string('For a site: its page for a post that is not out yet, such as https://example.com/draft/{key}/{lang}.'), draws: list('For a site: names of the blocks it draws in its own way, `cards` for galleries, link cards and the like, or `*` for all. It gets those as they were written, and every other block finished.'), order: { type: 'number', description: 'The lowest stands first.' },
         card: string(`For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. ${CARD_SERVICE} when never set. Empty for none.`),
         card_theme: string(`For a site with an OGIS: the look, one of ${CARD_THEMES.map(([id]) => id).join(', ')}.`),
