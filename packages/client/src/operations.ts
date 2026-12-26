@@ -872,7 +872,7 @@ export interface Operations {
     lang?: string;
     /** The last part of its address. */
     slug?: string;
-    /** The address of the picture that a site puts behind its name, or empty for none. Readers see it at once, so it takes the permission to publish. */
+    /** The picture a site puts behind its name, by its address. Empty for none. It takes the permission to publish. */
     image?: string;
     /** Comes by itself from find_photos. */
     image_by?: {

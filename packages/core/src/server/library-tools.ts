@@ -374,7 +374,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       name: 'save_tag',
       description: 'Makes a tag, or changes the one given wherever it is used.',
       needs: 'write',
-      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.'), image: string('The address of the picture that a site puts behind its name, or empty for none. Readers see it at once, so it takes the permission to publish.'), image_by: BY },
+      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.'), image: string('The picture a site puts behind its name, by its address. Empty for none. It takes the permission to publish.'), image_by: BY },
       run: (input) => {
         const set: Record<string, unknown> = {};
         if (input.image !== undefined || input.image_by !== undefined) {
