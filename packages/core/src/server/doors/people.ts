@@ -3,18 +3,20 @@
 import { Hono } from 'hono';
 
 import type { House } from '../app.ts';
+import { LENDS } from '../../shared/may.ts';
 import type { Leave, Permission } from '../auth.ts';
 import type { PersonLeave } from '../people.ts';
 import type { AskedFor } from '../oauth.ts';
 import { done, json, no, owner, sent, type Env } from './door.ts';
 
-export const people = ({ store, auth, people: everybody, oauth, events, wants, agents, linesOf, introduce, shut }: House) => {
+export const people = ({ store, auth, people: everybody, oauth, events, wants, knocks, agents, linesOf, introduce, shut }: House) => {
   const shown = (id: string) => everybody.all().find((person) => person.id === id);
   /** They come straight back, and are given what is theirs now. Whoever else sees the same is to know. */
   const moved = (id: string) => { shut(linesOf(id), 4409, 'let into something else'); introduce(); };
   const sendAway = (id: string) => {
     const lines = linesOf(id);
     if (!everybody.remove(id)) return false;
+    knocks.changed();
     shut(lines, 4401, 'signed out');
     introduce();
     return true;
@@ -63,6 +65,17 @@ export const people = ({ store, auth, people: everybody, oauth, events, wants, a
       if (spaces?.length === 0 && !Object.keys(places).length) sendAway(id); else moved(id);
       return done();
     })
+
+    // Whoever opened a link that does not open by itself, and asks to be let in.
+    .post('/knocks/:id/yes', owner, async (c) => {
+      const { may } = await sent<{ may: Permission }>(c);
+      if (may !== undefined && !LENDS.includes(may)) return no(400, 'leave');
+      const came = knocks.yes(c.req.param('id'), may ?? 'write');
+      if (!came) return no(404);
+      moved(came.person);
+      return json({ person: shown(came.person) });
+    })
+    .post('/knocks/:id/no', owner, ({ req }) => (knocks.no(req.param('id')) ? done() : no(404)))
 
     .get('/agents', owner, () => json({ agents: auth.agents() }))
     .post('/agents', owner, async (c) => {

@@ -1,5 +1,6 @@
 // The interface in its other languages.
 
+import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
 import { firstOf, tellIn, TONGUES, type Words } from '#core/shared/words.ts';
@@ -64,4 +65,12 @@ describe('Japanese', () => {
     expect(found('ひょう')).toEqual(['table']);
     expect(found('image')).toEqual(['image']);
   });
+});
+
+test('the titles at the door have all their letters', async () => {
+  const { lettersOfTitles } = await import('../src/parts/titles.ts');
+  const css = await Bun.file(join(import.meta.dir, '../src/client/fonts/font-title.css')).text();
+  const [there, needed] = [new Set(css.match(/U\+[0-9A-F]+/gu)), await lettersOfTitles()];
+  expect(needed.length).toBeGreaterThan(20);
+  expect(needed.filter((letter) => !there.has(`U+${letter.codePointAt(0)!.toString(16).toUpperCase()}`)), 'after `bun run letters` they are').toEqual([]);
 });

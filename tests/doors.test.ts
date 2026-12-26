@@ -43,7 +43,7 @@ test('every address of the app says who may, and lets nobody else in', async () 
 /** What an agent asks for instead, by the names of agents.ts. Whoever adds an address says so here, or below why it is for people alone. */
 const SAME: Record<string, string> = {
   'POST /api/posts/:id/publish': 'publish_post', 'POST /api/posts/:id/schedule': 'publish_post', 'POST /api/posts/:id/unschedule': 'publish_post', 'POST /api/posts/:id/adopt': 'publish_post',
-  'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/put-back': 'publish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/spaces/:id/share': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'GET /api/sites/:id/look': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
+  'POST /api/posts/:id/unpublish': 'unpublish_post', 'POST /api/posts/:id/put-back': 'publish_post', 'POST /api/posts/:id/share': 'share_note', 'POST /api/spaces/:id/share': 'share_note', 'POST /api/posts/:id/link': 'share_note', 'POST /api/spaces/:id/link': 'share_note', 'POST /api/posts/:id/draft': 'preview_post', 'GET /api/sites/:id/look': 'preview_post', 'POST /api/releases/:id/retry': 'retry_release',
   'GET /api/posts/:id/links': 'read_post', 'GET /api/posts/:id/beside': 'add_comment', 'POST /api/posts/:id/take-back': 'undo_changes', 'GET /api/versions/:body': 'list_versions', 'GET /api/versions/:version{[0-9]+}': 'read_version', 'POST /api/versions/:version{[0-9]+}': 'restore_version', 'PUT /api/versions/:version{[0-9]+}': 'name_version', 'PUT /api/versions/:body': 'name_version',
   'POST /api/trash/:id': 'restore_post', 'GET /api/export': 'export_all', 'GET /api/export/:id': 'export_post', 'GET /api/pages/:id': 'export_post', 'GET /api/pages/:id/picture': 'export_post', 'GET /api/account/prefs': 'set_preferences', 'PATCH /api/account/prefs': 'set_preferences', 'GET /api/backups': 'set_backups', 'PATCH /api/backups': 'set_backups', 'POST /api/drive/copies': 'set_backups',
   'GET /api/sites': 'list_spaces', 'POST /api/sites/look': 'save_space', 'POST /api/sites/feed': 'save_space', 'POST /api/sites/:id/says': 'connect_site', 'DELETE /api/sites/:id/says': 'connect_site', 'PATCH /api/sites/:id': 'connect_site', 'POST /api/sites/:id/notices': 'connect_site', 'POST /api/sites/:id/notices/:listener/test': 'connect_site', 'DELETE /api/sites/:id/notices/:listener': 'connect_site', 'POST /api/sites/:id/key': 'connect_site', 'DELETE /api/sites/:id/key': 'connect_site',
@@ -54,7 +54,7 @@ const SAME: Record<string, string> = {
   'GET /api/blocks': 'list_blocks', 'POST /api/blocks/redraw': 'redraw_blocks', 'GET /api/blocks/skill': 'how_to_make_a_block', 'GET /api/widgets/:name': 'read_widget', 'POST /api/widgets': 'make_widget', 'GET /api/widgets': 'how_to_make_a_widget',
 };
 const PEOPLE: [RegExp, string][] = [
-  [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|agents|oauth)/u, 'who gets in, and how'],
+  [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|knocks|agents|oauth)/u, 'who gets in, and how'],
   [/ \/api\/reminders/u, 'where a person is reached, which an agent could otherwise write to'],
   [/^POST \/api\/version$/u, 'which version runs, after which everything restarts'],
   [/ \/api\/wants\//u, 'the word an agent waits for'],

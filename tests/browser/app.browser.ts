@@ -769,7 +769,7 @@ test('every list opens', async ({ inside: page }) => {
   }
 });
 
-test('a post is shared with somebody by name, and by link with a code', async ({ inside: page }) => {
+test('a post is shared with somebody by name, and by link with a code', async ({ inside: page, browser }) => {
   await page.locator('.head').getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Share' }).click();
   const panel = page.getByRole('dialog', { name: 'Share' });
@@ -784,20 +784,44 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await expect(panel.getByRole('button', { name: 'Lin Comment' })).toBeVisible();
   await expect(who).toHaveValue('');
 
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  // The link is there before it opens to anybody, and stays the same whatever it is for.
+  const copied = async () => { await panel.getByRole('button', { name: 'Copy link', exact: true }).click(); return await page.evaluate(() => navigator.clipboard.readText()); };
   const link = panel.getByRole('button', { name: /^Anyone with the link/u });
-  await link.click();
-  await page.getByRole('menuitemradio', { name: 'Read' }).click();
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toBeInViewport();
-  await link.click();
-  const code = page.getByRole('menuitemcheckbox', { name: 'Access code' });
+  await expect(link).toHaveAccessibleName('Anyone with the link Needs approval');
+  const code = panel.getByRole('switch', { name: 'Access code' });
+  await expect(code).toHaveCount(0);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  const first = await copied();
+  expect(first).toContain('/n/');
+  for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
+    await link.click();
+    await page.getByRole('menuitemradio', { name: level }).click();
+    await expect(link).toHaveAccessibleName(`Anyone with the link ${level}`);
+    expect(await copied()).toBe(first);
+  }
   await code.click();
   await expect(code).toBeChecked();
-  await page.keyboard.press('Escape');
-  await expect(panel.getByRole('button', { name: 'Copy Access code' })).toBeVisible();
-  await link.click();
-  await page.getByRole('menuitemradio', { name: 'No access' }).click();
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  const said = (await panel.getByRole('button', { name: 'Copy Access code' }).textContent())!;
+
+  // Somebody else types it, and the last letter opens the page.
+  const guest = await (await browser.newContext({ locale: 'en-US' })).newPage();
+  await guest.goto(first);
+  const field = guest.getByRole('textbox', { name: 'Enter the access code' });
+  await expect(field).toBeFocused();
+  await guest.keyboard.type('22 2222');
+  await expect(guest.getByRole('alert')).toHaveText('Wrong access code');
+  await expect(field).toHaveValue('');
+  await guest.keyboard.type(said.toUpperCase());
+  await expect(guest.locator('.guest .title')).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Ask to edit' })).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Reset link' }).click();
+  await page.getByRole('dialog', { name: 'Reset the link?' }).getByRole('button', { name: 'Reset link' }).click();
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).not.toBe(first);
+  await guest.goto(first);
+  await expect(guest.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+  await guest.context().close();
 });
 
 test('what stands beside a post opens', async ({ inside: page }) => {

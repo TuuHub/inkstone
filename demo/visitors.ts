@@ -312,7 +312,7 @@ export class Visitors {
 
   /** The links to what they share, so that others find it with them. */
   private learnLinks({ id, app }: Visitor): void {
-    for (const { shared } of [...app.store.list('post'), ...app.store.list('space')]) if (shared && this.behind(shared.key) !== id) this.keep(shared.key, id);
+    for (const key of app.guests.keys()) if (this.behind(key) !== id) this.keep(key, id);
   }
 
   private rests = ({ app, going, backups }: Visitor) => !going && !app.lines.size && !app.busy && !backups.drive?.state().busy;

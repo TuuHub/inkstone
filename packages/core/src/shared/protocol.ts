@@ -108,6 +108,9 @@ export interface Want {
   at: string;
 }
 
+/** Somebody who has the link to a place and asks to be let in. */
+export interface Knock { id: string; /** A space or a post. */ place: string; name: string; /** What they look like: shared/face/address.ts. */ avatar: string; at: string }
+
 /** Who the person at this screen is here, and what the others go by. It comes before anything else, and again when it changes. */
 export interface You {
   id: string;
@@ -166,6 +169,8 @@ export type FromServer =
   | { type: 'prefs'; prefs: Prefs }
   /** All that waits for the owner's word, whenever that changes. Nobody else is told. */
   | { type: 'wants'; wants: Want[] }
+  /** All who wait to be let in, for the owner alone too. */
+  | { type: 'knocks'; knocks: Knock[] }
   /** The deleted posts they could have back, the latest first, whenever that changes. */
   | { type: 'trash'; trash: Thrown[] };
 
@@ -272,8 +277,25 @@ export interface GuestRemark extends Pick<Remark, 'id' | 'parent' | 'quote' | 't
   /** Where it stands in the text given here. Null when it is about the whole, or `lost` when its words are gone. */
   at: { from: number; to: number } | 'lost' | null;
 }
+type House = Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
+/** How it stands with somebody who asked to be let in. */
+export type Asks = 'waits' | 'yes' | 'no';
+/** Where a link leads that does not open by itself: it takes a code, a name, or the owner's yes. */
+export interface GuestDoor {
+  error: 'code' | 'join' | 'ask';
+  of: House;
+  /** Whose it is, and what they look like. */
+  host: { name: string; avatar: string };
+  kind: 'post' | 'space';
+  /** What it is called, only for whoever may come in. */
+  title?: string;
+  /** What they called themselves here before, and whether that is an account. */
+  me: string | null;
+  isIn: boolean;
+  asked: Asks | null;
+}
 export interface GuestNote {
-  of: Pick<SettingsFields, 'name' | 'logo' | 'logoInk' | 'accent' | 'font'>;
+  of: House;
   note: { title: string; lang: string; numbering: string; updatedAt: string };
   text: object;
   /** The space, where all of one was shared. */
@@ -286,4 +308,6 @@ export interface GuestNote {
   me: string | null;
   /** Null where nothing can be said. */
   remarks: GuestRemark[] | null;
+  /** Whether they asked to write in it. */
+  asked: Asks | null;
 }

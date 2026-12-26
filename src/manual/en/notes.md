@@ -38,14 +38,20 @@ Drag it there, or press `M`. Pages under it come along if that space is in manua
 
 ## Share by link
 
-Open a post or a page, press **Share** and set **Anyone with the link** to **Read** or **Comment**. Whoever has the link can read it, without an account. To write together with somebody, see [People](people.md#share-one-post-or-one-space).
+Open a post or a page, press **Share** and press **Copy link**. The link is always the same one. What **Anyone with the link** may do is chosen beside it:
+
+- **Needs approval**: they give a name and ask. You answer in the same panel or under **For you**, and choose how far they may go. Their page opens by itself once you approve.
+- **Read**: they read it, without an account.
+- **Comment**: they also write in the margin under a name they type. Nobody checks that name.
+- **Edit**: they type a name and write in it with you, without an account. Anybody who gets the link can do that, so set it back once everybody is in.
+
+Whoever came in by the link or was approved stands in the list, and stays in it whatever the link is changed to. Change what they may do there, or remove them. While reading, somebody can press **Ask to edit**.
 
 - They see it as it is now, with every change you make later.
-- In the same menu, **Include all pages under it** is there to share a whole book or manual. Readers get a table of contents and go from page to page. Pages added later are included, and one you move elsewhere is not. A link to a page they cannot open is shown as plain words.
-- A whole space in manual order is shared the same way: right-click it in the sidebar and choose **Share**. Everything in it is included, except [writing conventions](agents.md#writing-conventions).
-- With **Access code** in that menu the link opens only with a code, which is shown at the bottom. Click the code to copy it. Turned off and on again, it is a new one.
-- With **Comment**, they can write in the margin under a name they type. Nobody checks that name.
-- Set it to **No access** and the link leads nowhere. Opened again, it gets a new link.
+- With **Include all pages under it** you share a whole book or manual for reading. Readers get a table of contents and go from page to page. Pages added later are included, and one you move elsewhere is not. A link to a page they cannot open is shown as plain words.
+- A whole space in manual order is shared the same way: right-click it in the sidebar and choose **Share**. For reading, everything in it is included except [writing conventions](agents.md#writing-conventions).
+- With **Access code** on, the link opens only with a code of six letters. Click the code to copy it.
+- **Reset link** makes a new link and a new code. The old link stops working, and people already in stay.
 
 ## Delete a space
 

@@ -53,6 +53,8 @@ export const ask = {
   me: queryOptions({ queryKey: ['me'], queryFn: () => api.me().then(({ person }) => person ?? null) }),
   devices: queryOptions({ queryKey: ['devices'], queryFn: api.devices }),
   reminders: queryOptions({ queryKey: ['reminders'], queryFn: api.reminders }),
+  /** The key of its link, which is there before it opens to anybody. */
+  linkTo: (what: 'post' | 'space', id: string) => queryOptions({ queryKey: ['link to', id], queryFn: () => api.linkTo(what, id) }),
   people: queryOptions({ queryKey: ['people'], queryFn: api.people }),
   agents: queryOptions({ queryKey: ['agents'], queryFn: api.agents }),
   sites: queryOptions({ queryKey: ['sites'], queryFn: api.sites }),
