@@ -20,7 +20,12 @@ export const test = base.extend<{ inside: Page }>({
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
-    const fine = (words: string) => /^Failed to load resource/u.test(words) || FINE[browserName]!.test(words);
+    // Firefox does not say why it could not connect: that is fine only once a test has cut the line itself.
+    let wasCut = false;
+    const context = page.context();
+    const setOffline = context.setOffline.bind(context);
+    context.setOffline = (off) => { wasCut ||= off; return setOffline(off); };
+    const fine = (words: string) => /^Failed to load resource/u.test(words) || FINE[browserName]!.test(words) || (browserName === 'firefox' && wasCut && /can’t establish a connection to the server at ws:/u.test(words));
     page.on('pageerror', ({ message }) => { if (!fine(message)) wrong.push(message); });
     // React says here what broke a part of the page. An address that is not there is for the test to notice, and so is a network that is not.
     page.on('console', (said) => { if (said.type() === 'error' && !fine(said.text())) wrong.push(said.text()); });
