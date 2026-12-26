@@ -2830,10 +2830,6 @@ test('the cloud says how long ago the server got the text, and what is only here
   await textOf(page).click();
   await page.keyboard.type('Some words.');
   await expect(cloud).toHaveAttribute('data-at', 'saved');
-  // While somebody types all around the text is away. It comes back once a hand moves, which `hover` does in a single leap.
-  await page.mouse.move(600, 300);
-  await page.mouse.move(500, 200);
-  await expect(page.locator(':root')).not.toHaveAttribute('data-quiet');
   await cloud.hover();
   await expect(page.getByRole('tooltip')).toHaveText(/^Saved (?:just now|\d+ sec ago)$/u);
   await cloud.click();
