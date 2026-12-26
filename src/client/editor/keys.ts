@@ -9,6 +9,7 @@ import { asLast } from '../prefs.ts';
 import { isShownFirst, openPost, router } from '../route.ts';
 import { handOn, meantInText } from '../shortcuts.ts';
 import { alignAt, setAlign } from './align.ts';
+import { addAlternative } from './asides.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
@@ -42,6 +43,7 @@ const DOES: Record<Exclude<TextKeyName, 'link' | 'comment'>, (editor: Editor) =>
   block: makesCode,
   raise: move(-1),
   lower: move(1),
+  alternative: addAlternative,
 };
 
 /** Whether nothing stands above this line: in a list only its first item, in a table any cell of the first row. */

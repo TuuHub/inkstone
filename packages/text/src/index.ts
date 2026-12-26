@@ -1,5 +1,6 @@
 // The text of a post: what it may hold, and the same as Markdown, HTML and JSON.
 
+export { forReaders, type ForReaders } from './aside.ts';
 export type { FileOptions, Picture, Width } from './cards.ts';
 export { checkDirective, songRule, writeMark, type AttributeRule, type DirectiveCheck, type Rule, type Rules } from './directives.ts';
 export { withFootnotes } from './footnotes.ts';

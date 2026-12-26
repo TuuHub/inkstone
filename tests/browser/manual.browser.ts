@@ -45,6 +45,8 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
     for (const id of pages) {
       test(`${id} looks the same while it is written in`, async ({ page }) => {
         await page.goto(`/docs/zh/${id}`);
+        // Without Chinese letters it stays hidden until ours are there (`fitted`): that is the first picture.
+        await expect(page.locator('.manual')).toBeVisible();
         const came = await page.evaluate(linesOf);
         await expect(page.locator('[data-of]')).toHaveCount(0);
         const read = await page.evaluate(linesOf);

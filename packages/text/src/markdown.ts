@@ -4,6 +4,7 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { ASIDES, forReaders } from './aside.ts';
 import type { CalloutColor } from './cards.ts';
 import { CJK } from '../../tiptap/src/cjk.ts';
 import { placed, saidMaths } from './maths.ts';
@@ -337,7 +338,7 @@ function parted(node: JSONContent): JSONContent {
   if (marks && marks.length < node.marks!.length) return parted({ ...node, marks });
   if (!marks || marks.length < 2 || !marks.some(({ type }) => type === 'code')) return node;
   const link = marks.some(({ type }) => type === 'link');
-  return { ...node, marks: marks.filter(({ type }) => (type === 'code') !== link) };
+  return { ...node, marks: marks.filter(({ type }) => ASIDES.has(type) || (type === 'code') !== link) };
 }
 
 /** The line under a table that begins with a colon is what stands over it. */
@@ -383,7 +384,7 @@ const withMaths = (node: JSONContent): JSONContent => (node.type === 'math' ? { 
 /** The first lines a reader gets, for lists and search results. */
 export function openingOf(node: ProseMirrorNode, length = 120): string {
   let text = '';
-  node.forEach((block) => {
+  forReaders(node).node.forEach((block) => {
     if (text.length >= length) return;
     // Between two lines that are said, the formula they speak of.
     if (block.type.name === 'equation' && text) text += `${saidMaths(String(block.attrs.tex))} `;
@@ -397,4 +398,5 @@ export function openingOf(node: ProseMirrorNode, length = 120): string {
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
 }
 
-export const wordsIn = (node: ProseMirrorNode) => countWords(node.textBetween(0, node.content.size, '\n', '').replace(/^\s*\[![^\n]*\]\s*$/gmu, ''));
+const saidIn = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, '\n', '');
+export const wordsIn = (node: ProseMirrorNode) => countWords(saidIn(forReaders(node).node).replace(/^\s*\[![^\n]*\]\s*$/gmu, ''));

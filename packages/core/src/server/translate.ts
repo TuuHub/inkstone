@@ -5,6 +5,7 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { forLog, troubleFrom } from '../../../models/src/trouble.ts';
+import { forReaders } from '../../../text/src/aside.ts';
 import { translate } from '../../../translate/src/translate.ts';
 import type { ModelTrouble } from '../shared/models.ts';
 import { behindOf, madeFrom, marksOf, MODEL } from '../shared/behind.ts';
@@ -42,7 +43,7 @@ export class Translator {
   private read = (body: string): ProseMirrorNode => this.texts.read(this.store.doc(body));
 
   private async make(post: Post, lang: string): Promise<Translated> {
-    const original = this.read(post.id);
+    const original = forReaders(this.read(post.id)).node;
     if (isBare(original)) return { trouble: 'empty' };
     const markdown = this.texts.toMarkdown(original);
     if (markdown.length > LONGEST) return { trouble: 'long' };

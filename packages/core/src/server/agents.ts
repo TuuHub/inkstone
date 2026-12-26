@@ -83,7 +83,7 @@ Working on a text:
 - Read it before you edit it, and prefer small find/replace edits: the owner may be typing in it at the same moment. When you send all of it, give the version it was made from. What they wrote since stays; where you both changed the same words theirs stand, and yours go beside them as a suggestion.
 - Asked to write or change something: write does it at once. Asked for a review, a proofread or your opinion: comment leaves it to the owner to take, each matter by itself, with a short why unless it is plain. Without write, every change goes as a suggestion in comment.
 - Before you call a post done, look at its issues, which read and write give, and fix what says stop.${credits ? ' If you wrote or rewrote a good part of it, add yourself to its credits.' : ''}
-- Move a draft to another stage only when the owner asks, or when you are writing it yourself. A deferred one is put off on purpose: do not suggest working on it.
+- Move a draft to another stage only when the owner asks, or when you write it yourself. A deferred one is put off on purpose: do not suggest working on it.
 
 Comments:
 - find in comments with for_me has what is put to you. Do what it asks, answer in a line, and close it with done when nothing is left to decide. What is put to another agent is theirs.
@@ -95,7 +95,7 @@ Texts are Markdown:
 - The title is a field, not a heading. Headings are ## to ####. A footnote is [^1] and a paragraph "[^1]: note". Chinese needs no space around **bold**, links or code. <u> and <mark> work. Link to a post with its link.
 - A picture is ![what it shows](address "caption").${music ? ' A song is a line of its own: [!music id=<Apple Music song id>].' : ''}
 - Other blocks open with ::: and a name and close with a line of :::. :::gallery holds a picture per line, an empty line and one caption for all. :::video {src="…"}, :::embed {src="…"}, :::bookmark {url="…" title="…" description="…" image="…"} and :::widget {src="…" title="…"}, which attach gives, hold a caption, :::audio {src="…"} and :::file, which attach gives, their title. :::callout 💡 {color="blue"} holds a short note, :::toggle Title what it hides, :::button {href="…"} its words.
-- Leave a fenced block marked "html raw" alone unless asked.`;
+- Leave a block "html raw", <span hidden> and <span data-alternatives> alone unless asked.`;
 
 interface Edit { find?: unknown; replace?: unknown; why?: unknown }
 /** Why they cannot be made in this text, or null. */
