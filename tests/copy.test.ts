@@ -122,15 +122,17 @@ describe('the manual', () => {
     'Add to Home Screen', 'Bark', 'Webhook', 'PDF', 'Word', 'Typst', 'Markdown', 'Dropbox and OneDrive', 'Google Drive', 'Desktop app', 'WebDAV', 'S3', 'Claude', 'ChatGPT', 'Claude Code',
     'Aa', 'Watch, Custom, Releases', 'Settings, Builds, Deploy Hooks', 'Settings, Integrations',
   ]);
-  const chinese = Map.groupBy(Object.entries(zh).flatMap(([key, said]) => key.replace(/@\w+$/u, '').split('|').map((one) => [one, said] as const)), ([one]) => one);
+  /** `Publish … as well` in a page is `Publish {language} as well` in the interface. */
+  const open = (said: string) => said.replaceAll(/ ?\{\w+\} ?/gu, '…');
+  const chinese = Map.groupBy(Object.entries(zh).flatMap(([key, said]) => key.replace(/@\w+$/u, '').split('|').map((one) => [open(one), open(said)] as const)), ([one]) => one);
 
   test('calls everything what the interface calls it, in both languages', async () => {
     const wrong: string[] = [];
     for (const file of files) {
       const [en, other] = await Promise.all(['en', 'zh'].map((tongue) => Bun.file(`src/manual/${tongue}/${file}`).text()));
-      const theirs = new Set(bold(other!).flatMap((said) => said.split(' › ')));
+      const theirs = new Set(bold(other!).flatMap((said) => said.split(' › ')).map((said) => said.replaceAll(/ ?… ?/gu, '…')));
       for (const said of new Set(bold(en!).filter((one) => !ELSE.has(one)))) {
-        for (const name of chinese.has(said) ? [said] : said.split(', ')) {
+        for (const name of chinese.has(said) ? [said] : said.replaceAll(/ ?… ?/gu, '…').split(', ')) {
           const called = chinese.get(name.replace(/^\p{Ll}/u, (first) => first.toUpperCase()))?.map(([, one]) => one);
           if (!called) wrong.push(`${file}: “${name}” is not in the interface`);
           else if (!called.some((one) => theirs.has(one))) wrong.push(`${file}: “${name}” is ${called.join(' or ')} there, and not in the Chinese page`);

@@ -3,6 +3,7 @@
 // somebody made and not something that came along.
 
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 
 import { NEW_SETTINGS, NEW_SPACE } from '#core/shared/model.ts';
 import { NEW_PREFS, ON_SCREEN } from '#core/shared/prefs.ts';
@@ -84,9 +85,9 @@ describe('what the privacy policy has to say', () => {
   });
 });
 
-describe('packages', async () => {
+describe('packages', () => {
   type Listed = { private?: boolean; dependencies?: Record<string, string>; devDependencies?: Record<string, string>; peerDependencies?: Record<string, string> };
-  const app = await Bun.file('package.json').json() as Listed;
+  const app = JSON.parse(readFileSync('package.json', 'utf8')) as Listed;
   const [run, build] = [Object.keys(app.dependencies!), Object.keys(app.devDependencies!)];
 
   test('no more than there are', () => {
@@ -97,7 +98,7 @@ describe('packages', async () => {
   });
 
   test('the app has exact versions, and what is published has ranges', async () => {
-    expect(Object.entries({ ...app.dependencies, ...app.devDependencies }).filter(([, version]) => !/^\d+\.\d+\.\d+(?:-[\w.]+)?$/u.test(version))).toEqual([]);
+    expect(Object.entries({ ...app.dependencies, ...app.devDependencies }).filter(([, version]) => !/^(?:npm:@?[\w/-]+@)?\d+\.\d+\.\d+(?:-[\w.]+)?$/u.test(version))).toEqual([]);
     for (const [file, text] of await read('packages/*/package.json')) {
       expect([file, Object.entries((JSON.parse(text) as Listed).dependencies ?? {}).filter(([, version]) => !version.startsWith('^'))]).toEqual([file, []]);
     }
