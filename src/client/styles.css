@@ -1839,7 +1839,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--line-long) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
+.outline { position: absolute; z-index: var(--z-over); top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--line-long) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
 @container page (min-width: 900px) { .outline { display: block; } }
 .outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }
@@ -2106,7 +2106,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* The cards end where the button over them does. */
 .margin { --card: calc(var(--notes) - var(--space-4)); position: relative; z-index: 2; width: var(--notes); margin-left: min(100%, 50% + var(--column) / 2); animation: appear var(--slow) var(--ease); }
 /* Where there is no room beside the text, over it and under the words it is about. */
-.desk[data-notes='over'] .margin { width: 100%; margin-left: 0; pointer-events: none; }
+.desk[data-notes='over'] .margin { z-index: var(--z-over); width: 100%; margin-left: 0; pointer-events: none; }
 .desk[data-notes='over'] .margin-in > .remark { width: 320px; box-shadow: var(--shadow); background: var(--raise); pointer-events: auto; }
 .desk[data-notes='over'] :is(.margin-top, .margin-in > .remark:not([data-active])) { display: none; }
 .margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: var(--space-1); width: var(--card); padding: var(--space-2) 0; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }

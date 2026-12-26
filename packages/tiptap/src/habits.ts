@@ -181,7 +181,7 @@ export const MarkdownHabits = Extension.create({
     return [new Plugin({
       key: new PluginKey('markdownHabits'),
       props: {
-        // Around chosen words, ` and * are marks. Alone they would take the place of the words.
+        // Around chosen words, `, * and _ are marks. Alone they would take the place of the words.
         handleTextInput(view, from, to, text) {
           const { state } = view;
           const $from = state.doc.resolve(from);
@@ -193,7 +193,7 @@ export const MarkdownHabits = Extension.create({
             view.dispatch(state.tr.insertText(text, from - back.length, to).scrollIntoView());
             return true;
           }
-          if (from === to || (text !== '`' && text !== '*') || !$from.sameParent(state.doc.resolve(to)) || $from.parent.type.spec.code) return false;
+          if (from === to || !/^[`*_]$/u.test(text) || !$from.sameParent(state.doc.resolve(to)) || $from.parent.type.spec.code) return false;
           if (!/[\p{L}\p{N}]/u.test(state.doc.textBetween(from, to))) return false;
           const all = (mark: typeof bold) => { let every = Boolean(mark); state.doc.nodesBetween(from, to, (node) => { if (node.isText && !mark!.isInSet(node.marks)) every = false; }); return every; };
           const { tr } = state;
