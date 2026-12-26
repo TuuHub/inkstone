@@ -2,7 +2,9 @@
 // `bun run gallery`. The names are read from tokens.css, so none is forgotten here.
 
 import '@fontsource-variable/geist-mono/index.css';
+import '@fontsource-variable/geist-mono/wght-italic.css';
 import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/inter/wght-italic.css';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 

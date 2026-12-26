@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { page as published, renderList } from '../../packages/core/src/server/reader.ts';
 import type { Published } from '../../packages/core/src/server/release.ts';
 import { dirOf, NEW_SETTINGS } from '../../packages/core/src/shared/model.ts';
-import { expect, test } from './page.ts';
+import { expect, test, textOf } from './page.ts';
 
 const JOINED = { ar: 'Noto Sans Arabic', fa: 'Noto Sans Arabic', he: 'Noto Sans Hebrew', hi: 'Noto Sans Devanagari', bn: 'Noto Sans Bengali', ta: 'Noto Sans Tamil', th: 'Noto Sans Thai' };
 const LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'ko', ...Object.keys(JOINED)];
@@ -15,7 +15,7 @@ const text = '<h2>A</h2><p>A <em>b</em></p><ul><li><p>c</p></li></ul><blockquote
 const styleOf = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => {
   const s = getComputedStyle(element);
   return {
-    family: s.fontFamily, style: s.fontStyle, weight: s.fontWeight, spacing: s.letterSpacing, align: s.textAlign, breaks: s.wordBreak, bidi: s.unicodeBidi,
+    family: s.fontFamily, style: s.fontStyle, slant: s.getPropertyValue('font-synthesis-style'), weight: s.fontWeight, spacing: s.letterSpacing, align: s.textAlign, breaks: s.wordBreak, bidi: s.unicodeBidi,
     leading: parseFloat(s.lineHeight) / parseFloat(s.fontSize),
     barLeft: s.borderLeftWidth, barRight: s.borderRightWidth, roomLeft: parseFloat(s.paddingLeft), roomRight: parseFloat(s.paddingRight),
   };
@@ -40,7 +40,7 @@ test('each language has its faces, its side and its room in the editor', async (
     expect(title.spacing, lang).toMatch(/^(?:normal|0px)$/u);
     expect((await of(lang, 'h2')).spacing, lang).toMatch(/^(?:normal|0px)$/u);
     if (lang !== 'he') expect(title.leading, lang).toBeGreaterThanOrEqual(1.5);
-    expect(await of(lang, 'em'), lang).toMatchObject({ style: 'normal', weight: '600' });
+    expect(await of(lang, 'em'), lang).toMatchObject({ style: 'italic', slant: 'none', weight: '600' });
   }
   for (const lang of ['ar', 'fa', 'he']) {
     expect(await of(lang, 'blockquote'), lang).toMatchObject({ barRight: '1px', barLeft: '0px' });
@@ -60,7 +60,7 @@ test('each language has its faces, its side and its room in the editor', async (
     expect((await of('ko', what)).breaks, what).toBe('keep-all');
     expect((await of('ja', what)).family, what).toContain('Hiragino Sans');
   }
-  expect(await of('ko', 'em')).toMatchObject({ style: 'normal', weight: '500' });
+  expect(await of('ko', 'em')).toMatchObject({ style: 'italic', slant: 'none', weight: '500' });
 
   await page.evaluate(() => { document.documentElement.dataset.font = 'serif'; });
   expect((await of('zh-Hant', 'p')).family).toContain('Songti TC');
@@ -79,7 +79,7 @@ test('and on the public page', async ({ page }) => {
     expect(title.family, lang).toContain(face);
     expect([title.spacing, h2.spacing], lang).toEqual(['normal', 'normal']);
     if (lang !== 'he') expect(title.leading, lang).toBeGreaterThanOrEqual(1.49);
-    expect(em, lang).toMatchObject({ style: 'normal', weight: '600' });
+    expect(em, lang).toMatchObject({ style: 'italic', slant: 'none', weight: '600' });
   }
   const arabic = await read('ar');
   expect(arabic.quote).toMatchObject({ barRight: '1px', barLeft: '0px' });
@@ -94,4 +94,61 @@ test('and on the public page', async ({ page }) => {
   const korean = await read('ko');
   expect(korean.p.family).toContain('Apple SD Gothic Neo');
   expect(korean.p.breaks).toBe('keep-all');
+});
+
+/** Whether words in italics are drawn otherwise than the same ones upright, as heavy as they are. */
+async function slants(page: Page, lang: string, words: string, around = ''): Promise<boolean> {
+  const place = page.locator('#slant');
+  await place.evaluate((element, [of, html]) => { element.setAttribute('lang', of!); element.innerHTML = html!; }, [lang, `<p>${around && `<${around}>`}<em>${words}</em>${around && `</${around}>`}</p>`]);
+  const em = place.locator('em');
+  // The first look asks for the letters.
+  await em.boundingBox();
+  await page.evaluate(() => document.fonts.ready);
+  const slanted = await place.screenshot();
+  await em.evaluate((element) => { element.style.fontWeight = getComputedStyle(element).fontWeight; element.style.fontStyle = 'normal'; });
+  return !slanted.equals(await place.screenshot());
+}
+const place = '<div id="slant" class="prose" style="position:fixed;inset:0 auto auto 0;z-index:9999;width:300px;height:60px;background:#fff"></div>';
+
+for (const [where, open] of [
+  ['the editor', async (page: Page) => {
+    await page.goto('/docs/start');
+    await expect(page.locator('.prose').first()).toBeVisible();
+    await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), place);
+  }],
+  ['the public page', async (page: Page, lang: string) => {
+    // From an address of the server, which has the letters, and where no app wants to begin.
+    await page.goto('/faces/face-sans.css');
+    await page.setContent(published(lang, { accent: '', font: 'sans' }, '', place));
+  }],
+] as const) {
+  test(`italics are to be seen in every language in ${where}`, async ({ page }) => {
+    for (const [lang, own] of [['zh', '召唤'], ['zh-Hant', '召喚'], ['ja', 'かな'], ['ko', '한글'], ['en', 'words'], ['ar', 'نص'], ['th', 'คำ']] as const) {
+      if (lang === 'zh' || where === 'the public page') await open(page, lang);
+      expect(await slants(page, lang, 'swarm it'), `Latin letters in ${lang}`).toBe(true);
+      expect(await slants(page, lang, 'swarm it', 'strong'), `bold ones in ${lang}`).toBe(true);
+      // Only what is in Chinese slants without an italic of its own.
+      expect(await slants(page, lang, own), own).toBe(/^(?:zh|en)/u.test(lang));
+    }
+    // Italics take nothing from what is bold already.
+    for (const lang of ['zh', 'ja', 'ko']) {
+      if (where === 'the public page') await open(page, lang);
+      await slants(page, lang, 'swarm it', 'strong');
+      const weights = await page.locator('#slant').evaluate((element) => ['strong', 'em'].map((name) => Number(getComputedStyle(element.querySelector(name)!).fontWeight)));
+      expect(weights[1], lang).toBe(weights[0]);
+    }
+  });
+}
+
+test('a word in a Chinese text slants when Italic is pressed, also where the app is in Japanese', async ({ inside: page }) => {
+  await page.evaluate(() => { document.documentElement.lang = 'ja'; });
+  await page.locator('.prose[lang]').first().evaluate((element) => element.setAttribute('lang', 'zh'));
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('swarm ');
+  await page.keyboard.press('ArrowLeft');
+  for (let i = 0; i < 5; i += 1) await page.keyboard.press('Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Italic' }).click();
+  await expect(textOf(page).locator('em', { hasText: 'swarm' }).first()).toHaveCSS('font-style', 'italic');
+  await expect(textOf(page).locator('em', { hasText: 'swarm' }).first()).toHaveCSS('font-synthesis-style', 'auto');
 });
