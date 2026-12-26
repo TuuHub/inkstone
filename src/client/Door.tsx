@@ -8,6 +8,7 @@ import { FacePicker, Portrait } from './face/FacePicker.tsx';
 import { calmly, glides } from './keyboard.ts';
 import { Maker } from './Maker.tsx';
 import { Logo } from './Marks.tsx';
+import { titles } from './titles.ts';
 import { Stone } from './ui/Stone.tsx';
 import { Button, Unfold } from './ui/ui.tsx';
 
@@ -15,7 +16,15 @@ import { Button, Unfold } from './ui/ui.tsx';
 const FACE_PX = 30;
 /** For a title in its own letters. After that the machine's own will do. */
 const TITLE_WAIT_MS = 600;
-const TITLE_FACE = `500 34px "Source Serif 4 Variable"${tongue === 'ja' ? '' : ', "Noto Serif SC Variable"'}`;
+/** Whether a name has letters that are not among them. */
+const isFar = (words: string) => tongue !== 'ja' && /[\u2e80-\uffff]/u.test(words);
+/** A Mac has those itself, elsewhere they are fetched. */
+const lettersOf = async (words: string) => {
+  const own = await new FontFace('Here', 'local("Songti SC Regular"), local("STSongti-SC-Regular"), local("Songti SC")').load().catch(() => null);
+  if (own) return;
+  await import('./fonts/font-serif.css');
+  await document.fonts.load('500 34px "Noto Serif SC Variable"', words);
+};
 /** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
 const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const GLIDES = { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
@@ -47,16 +56,17 @@ export function Door({ ink, open = false, busy, well, form, onTongue, children }
 
 const wideness = (name: string) => [...name].reduce((sum, letter) => sum + (letter > '\u2e80' ? 2 : 1), 0);
 
-/** Comes once the letters for `of` are there, so that they are not seen to change. */
-export function Title({ of, children = of }: { of: string; children?: React.ReactNode }) {
-  const [here, setHere] = React.useState(false);
+/** Comes once its letters are there, so that they are not seen to change. With `children`, `of` is a name, which can have any letters. */
+export function Title({ of, children }: { of: string; children?: React.ReactNode }) {
+  const named = children !== undefined;
+  const [here, setHere] = React.useState(titles.drawn && !(named && isFar(of)));
   React.useEffect(() => {
     const show = () => setHere(true);
     const timer = window.setTimeout(show, TITLE_WAIT_MS);
-    void import('./fonts/font-serif.css').then(() => document.fonts.load(TITLE_FACE, of)).then(show, show);
+    void Promise.all([titles.load(), named && isFar(of) && lettersOf(of)]).then(show, show);
     return () => window.clearTimeout(timer);
-  }, [of]);
-  return <h1 id="door-title" tabIndex={-1} data-here={here || undefined}>{children}</h1>;
+  }, [of, named]);
+  return <h1 id="door-title" tabIndex={-1} data-here={here || undefined}>{children ?? of}</h1>;
 }
 export const Large = ({ children }: { children: string }) => <b style={{ fontSize: SIZES.find(([most]) => wideness(children) <= most)![1] }}>{children}</b>;
 

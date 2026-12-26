@@ -129,8 +129,9 @@ function Who({ of: key, door, onAgain, known }: Step & { known: boolean }) {
     <Door ink={busy ? INK_SENT : INK} form={form} busy={busy}>
       <form className="door-ask" ref={form} noValidate aria-labelledby="door-title" onSubmit={submit}>
         <header>
-          <Host look={door.host.avatar}>{door.error === 'join' ? t('{name} invites you to write', { name: door.host.name }) : door.host.name}</Host>
+          <Host look={door.host.avatar}>{t(door.error === 'join' ? '{name} invites you to write' : '{name} decides who joins', { name: door.host.name })}</Host>
           {door.error === 'join' ? <Title of={what}><Large>{what}</Large></Title> : <Title of={t('Ask to join')} />}
+          {!joins && door.isIn && door.me && <p>{t('Asking as {name}', { name: door.me })}</p>}
         </header>
         {!known && !door.isIn && <You name={name} wrong={wrong?.at === 'name' ? wrong.words : null} onName={(value) => { setWrong(null); setName(value); }} avatar={avatar} files={false} onAvatar={setAvatar} />}
         <Mistake>{wrong?.at === 'all' ? wrong.words : null}</Mistake>
@@ -151,7 +152,7 @@ function Waits({ door, onAgain }: Step) {
   return (
     <Door ink={0.6}>
       <div className="door-ask" role="status">
-        <header><Host look={door.host.avatar}>{door.host.name}</Host><Title of={t('Waiting for approval')} /><p>{t('Opens by itself once {name} approves', { name: door.host.name })}</p></header>
+        <header><Host look={door.host.avatar}>{t('Sent to {name}', { name: door.host.name })}</Host><Title of={t('Waiting for approval')} /><p>{t('Opens by itself once approved')}</p></header>
       </div>
     </Door>
   );
