@@ -10,7 +10,7 @@ import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } fr
 import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
-import { Cover, CoverPicker } from './Cover.tsx';
+import { Cover, coverAt, CoverPicker } from './Cover.tsx';
 import { First } from './editor/First.tsx';
 import { comeTo } from './editor/remarks.ts';
 import { useWhole } from './editor/whole.ts';
@@ -96,7 +96,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
-  const whole = useWhole(text?.doc, writes);
+  const whole = useWhole(text?.doc, writes, coverAt(post));
   /** The page still moves in, and its editor has yet to be built. Not where the text has to be at a certain place first. */
   const [comes, setComes] = React.useState(() => isPassing() && cameBy() === 'in' && !lastIn(bodyId(post, lang)));
   const [began] = React.useState(comes);

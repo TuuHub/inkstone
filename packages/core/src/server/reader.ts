@@ -86,7 +86,7 @@ a{color:inherit;text-decoration:underline 1px color-mix(in oklab,var(--accent) 5
 :focus-visible{outline:1px solid var(--accent);outline-offset:2px;border-radius:3px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:8px 0 28px;font:450 13px/20px var(--sans);color:var(--ink-3);font-variant-numeric:tabular-nums}h1+.prose{margin-top:28px}
 .meta a{text-decoration:none}.meta a:hover{color:var(--ink)}.by{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}.face{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--fill);font-size:9px;font-style:normal;font-weight:600;line-height:1;color:var(--ink-2);object-fit:cover}
-.cover{margin:0 0 24px}.cover img{display:block;width:100%;aspect-ratio:2.35;border-radius:10px;background:var(--fill);object-fit:cover}
+.cover{--most:max(60vh,360px);margin:0 0 24px}.cover img{display:block;width:100%;height:auto;max-height:var(--most);margin-inline:auto;border-radius:10px;object-fit:contain}.cover img[style]{width:min(100%,var(--most)*var(--shape));aspect-ratio:var(--shape);background:var(--fill)}
 figcaption{margin:10px 0 0;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center;text-wrap:balance}figcaption a{text-decoration:underline 1px var(--line);text-underline-offset:3px}
 :where(.prose)>*{margin:0 0 .9em}
 :where(.prose) :is(h2,h3,h4){scroll-margin-top:24px;font-weight:600;line-height:1.45}
@@ -125,7 +125,7 @@ audio::-webkit-media-controls-enclosure{background:none}.kg-audio-card{font-fami
 .notes{margin:3em 0 0;padding-top:1.5em;border-top:var(--hair) solid var(--line);font-size:14px;line-height:1.7;color:var(--ink-2)}sup{line-height:0;font-size:.72em;vertical-align:.42em}sup a{padding:0 .15em;color:var(--accent);text-decoration:none}
 caption{display:block;margin-bottom:6px;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center}:is(caption,figcaption) strong{color:var(--ink-2);font-weight:600}.cite a{color:var(--accent);text-decoration:none}.prose .references{font-size:.9em}:target{scroll-margin-top:24px}
 nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:860px){main{padding:28px 20px 80px}}
+@media(max-width:860px){main{padding:28px 20px 80px}}@media(max-width:560px){.cover{--most:78vh}}
 `;
 
 /** The same in the page itself, before anything of it is drawn. */
@@ -156,7 +156,7 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; zone?: string; markdown?: string } = {}): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, shape = null, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; shape?: number | null; zone?: string; markdown?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -178,7 +178,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const html = heldEnds(coloured(withFootnotes(text.html)));
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
-  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
+  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''}${shape ? ` style="--shape:${Number(shape.toFixed(4))}"` : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${dayIn(post.publishedAt, lang, zone)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
