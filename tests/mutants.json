@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-js/master/packages/core/schema/stryker-schema.json",
   "testRunner": "command",
-  "commandRunner": { "command": "bun test --bail ./packages/merge/tests ./tests/may-grants.test.ts ./tests/needs.test.ts" },
+  "commandRunner": { "command": "bun test --bail ./packages/merge/tests ./tests/may.test.ts ./tests/may-grants.test.ts ./tests/needs.test.ts" },
   "mutate": ["packages/core/src/shared/may.ts", "packages/core/src/shared/needs.ts", "packages/merge/src/lost.ts", "packages/merge/src/words.ts"],
   "ignorePatterns": ["dist", "build", "data", "drives", "demo", "packages/theme", "packages/astro", "public", "tests/model"],
   "reporters": ["clear-text", "json"],

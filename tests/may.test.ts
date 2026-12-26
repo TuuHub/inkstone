@@ -5,7 +5,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Ability, type Permission, type Reach, type There } from '#core/shared/may.ts';
+import { ABILITIES, ASKABLE, LENDS, levelIn, LEVELS, may, mayAt, mayIn, maySome, seesPost, seesSpace, way, withLeave, type Ability, type Permission, type Reach, type There } from '#core/shared/may.ts';
 
 const NEEDS: (Permission | Ability)[] = ['read', ...ABILITIES];
 const RANK: Record<string, number> = { read: 0, suggest: 1, write: 2, publish: 3, delete: 3, manage: 3 };
@@ -58,4 +58,31 @@ test('an id that every object has a property by is not thereby shared', () => {
   for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
     expect([id, seesSpace(reach, id), seesPost(reach, { id, space: id }), mayIn(reach, 'read', id), mayAt(reach, 'write', { id, space: id })]).toEqual([id, false, false, false, false]);
   }
+});
+
+test('what somebody may do alone, only after asking, or not at all', () => {
+  expect([LEVELS, ABILITIES, ASKABLE, LENDS]).toEqual([['read', 'suggest', 'write', 'publish'], ['suggest', 'write', 'publish', 'delete', 'manage'], ['publish', 'delete', 'manage'], ['read', 'suggest', 'write']]);
+  const wrong: string[] = [];
+  for (const grant of grants) for (const asks of [undefined, null, ...subsets(ASKABLE)]) for (const need of NEEDS) {
+    const alone = RANK[grant.may]! >= RANK[need]! && (need === 'read' || !grant.without.includes(need));
+    const writes = RANK[grant.may]! >= RANK.write! && !grant.without.includes('write');
+    const asked = asks ? asks.includes(need as Ability) : need === 'publish' && writes;
+    if (way({ ...grant, asks }, need) !== (alone ? 'do' : asked ? 'ask' : 'no')) wrong.push(`${need} ${JSON.stringify({ ...grant, asks })}`);
+  }
+  expect(wrong.slice(0, 3)).toEqual([]);
+});
+
+test('leave for one thing lets that through, and nothing else', () => {
+  const wrong: string[] = [];
+  for (const grant of grants) for (const leave of ABILITIES) for (const need of NEEDS) {
+    if (may(withLeave(grant, leave), need) !== (need === leave || may(grant, need))) wrong.push(`${leave} ${need} ${JSON.stringify(grant)}`);
+  }
+  expect(wrong.slice(0, 3)).toEqual([]);
+});
+
+test('reading cannot be taken out of a level, and the most somebody may do in a space is said', () => {
+  expect(may({ may: 'read', without: ['read' as Ability] }, 'read')).toBe(true);
+  const reach: Reach = { may: 'publish', without: [], spaces: ['a'], places: { b: { may: 'suggest', since: '' } } };
+  expect(['a', 'b', 'c'].map((space) => levelIn(reach, space))).toEqual(['publish', 'suggest', 'read']);
+  expect(levelIn({ ...reach, without: ['publish'] }, 'a')).toBe('write');
 });
