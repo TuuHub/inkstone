@@ -8,7 +8,7 @@ import { t, tongue } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
-import { GuestDoor } from './Guest.tsx';
+import { GuestPage } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
@@ -180,7 +180,7 @@ minds(document);
 catchStray(window);
 createRoot(document.getElementById('root')!, { onCaughtError: (error) => { console.error(error); noteError(error, 'page broke'); } }).render(
   <QueryClientProvider client={answers}>
-    {lent ? <GuestDoor of={lent} /> : <RouterProvider router={router} />}
+    {lent ? <GuestPage of={lent} /> : <RouterProvider router={router} />}
     <Over />
     <Notes />
   </QueryClientProvider>,

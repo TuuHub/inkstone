@@ -551,19 +551,21 @@ test('a link to one text opens it for others, and nothing else', async () => {
   for (const reader of [stranger, other]) {
     expect(await (await reader.ask('GET', `/n/${link}`)).text()).toContain('Lent out');
     const note = await (await reader.ask('GET', `/api/note/${link}`)).text();
-    expect([note.includes('Only this'), note.includes('"own"')]).toEqual([true, false]);
+    expect(note).toContain('Only this');
     expect(await (await reader.ask('GET', '/v1/list_posts')).json()).toMatchObject({ error: 'key' });
   }
-  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('"own"');
+  expect(await (await one.ask('GET', `/api/note/${link}`)).json()).toEqual({ to: { post: id } });
   // A guest who says something says it there.
   expect((await stranger.ask('POST', `/api/note/${link}/remarks`, { id: crypto.randomUUID(), name: 'Guest', text: 'Well said' })).status).toBe(201);
-  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('Well said');
+  expect(await (await other.ask('GET', `/api/note/${link}`)).text()).toContain('Well said');
   // A widget of theirs is seen in its frame, never as a page of its own.
   const { src } = await (await one.ask('POST', '/api/widgets', { code: '<!doctype html><p>mine</p>', title: 'W' })).json() as { src: string };
   const seen = async (to: string) => (await stranger.ask('GET', new URL(src).pathname.replace('/media/', '/widget/'), undefined, { 'sec-fetch-dest': to, 'sec-fetch-site': to === 'iframe' ? 'same-origin' : 'none' })).status;
   expect([await seen('iframe'), await seen('document')]).toEqual([200, 404]);
+  // Nobody comes in to write here: a browser is in one copy, which is its own.
+  for (const way of ['ask', 'join']) expect(await (await stranger.ask('POST', `/api/note/${link}/${way}`, { name: 'Guest' })).json()).toEqual({ error: 'demo' });
   await share(false);
-  expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
+  expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(403);
   // The same for a whole space, page after page.
   const { shared } = await (await one.ask('POST', '/api/spaces/demo-guide/share', { open: true })).json() as { shared: { key: string } };
   const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };

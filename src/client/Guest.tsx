@@ -6,10 +6,12 @@ import * as React from 'react';
 import { NEW_PREFS } from '#core/shared/prefs.ts';
 import { wordsIn } from '#text/markdown.ts';
 import { t } from '#core/shared/words.ts';
-import { api, Refused } from './api.ts';
+import type { GuestDoor as Door } from '#core/shared/protocol.ts';
+import { api, patiently } from './api.ts';
 import { comeTo } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
-import { GuestRoom, NOTE } from './guest.ts';
+import { goInside, GuestRoom, NOTE } from './guest.ts';
+import { AtDoor, doorTrouble, Gone } from './GuestDoor.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { useWorld, WorldProvider, type World } from './library.tsx';
 import { useLook, useMeasure, writeIn } from './look.ts';
@@ -18,15 +20,16 @@ import { Logo } from './Marks.tsx';
 import { lengthOf } from './parts.tsx';
 import type { Post } from '#core/shared/model.ts';
 import { callTab } from './tab.ts';
-import { Ago, Button, NARROW, useLatest, useMedia } from './ui/ui.tsx';
+import { Ago, Button, NARROW, Pop, say, useLatest, useMedia } from './ui/ui.tsx';
 
 const addressOf = (key: string, page = '') => `/n/${key}${page && `/${page}`}`;
 /** The page of a link that the address asks for. */
 const asked = () => /^\/n\/[\w-]+\/([\w-]+)/u.exec(window.location.pathname)?.[1] ?? '';
 
-export function GuestDoor({ of: key }: { of: string }) {
+/** Whatever a link leads to: the text, a door, or the app for whoever is in already. */
+export function GuestPage({ of: key }: { of: string }) {
   const [page, setPage] = React.useState(asked);
-  const [world, setWorld] = React.useState<World | 'gone' | 'code' | null>(null);
+  const [found, setFound] = React.useState<World | { door: Door } | 'gone' | null>(null);
   const [tries, setTries] = React.useState(0);
   React.useEffect(() => {
     const back = () => setPage(asked());
@@ -37,20 +40,22 @@ export function GuestDoor({ of: key }: { of: string }) {
   React.useEffect(() => {
     let here = true;
     let room: GuestRoom | null = null;
-    GuestRoom.enter(key, page).then(async (found) => {
-      if (found && found !== 'code') { await writeIn(found.sync.settings.font); room = found.guest ?? null; }
-      if (here) setWorld(found ?? 'gone'); else room?.leave();
-    }, () => { if (here) setWorld('gone'); });
+    patiently(() => GuestRoom.enter(key, page)).then(async (came) => {
+      if (came && 'to' in came) { if (here) goInside(came.to); return; }
+      if (came && 'guest' in came) { await writeIn(came.sync.settings.font); room = came.guest ?? null; }
+      if (here) setFound(came ?? 'gone'); else room?.leave();
+    }, () => { if (here) setFound('gone'); });
     return () => { here = false; room?.leave(); };
   }, [key, page, tries]);
   const turn = React.useCallback((to: string, hash = '') => {
     if (to !== asked() || hash) window.history.pushState(null, '', addressOf(key, to) + hash);
     setPage(to);
   }, [key]);
-  if (!world) return null;
-  if (world === 'gone') return <Gone />;
-  if (world === 'code') return <CodeDoor of={key} onIn={() => setTries(tries + 1)} />;
-  return <WorldProvider key={world.guest!.page} value={world}><Note onTurn={turn} /></WorldProvider>;
+  const again = React.useCallback(() => setTries((before) => before + 1), []);
+  if (!found) return null;
+  if (found === 'gone') return <Gone />;
+  if ('door' in found) return <AtDoor of={key} door={found.door} onAgain={again} />;
+  return <WorldProvider key={found.guest!.page} value={found}><Note onTurn={turn} /></WorldProvider>;
 }
 
 type Turn = (page: string, hash?: string) => void;
@@ -99,33 +104,26 @@ function Near({ pages, now, onTurn }: { pages: Pages; now: string; onTurn: Turn 
   );
 }
 
-/** Before a link that asks for a code. */
-function CodeDoor({ of: key, onIn }: { of: string; onIn: () => void }) {
-  const [code, setCode] = React.useState('');
-  const [wrong, setWrong] = React.useState('');
+/** From reading on to writing, where that is not what the link is for: the owner is asked. */
+function AskToWrite({ room }: { room: GuestRoom }) {
+  const asked = React.useSyncExternalStore(room.subscribe, () => room.knocked);
+  const [name, setName] = React.useState('');
   const [busy, setBusy] = React.useState(false);
-  const submit = (event: React.FormEvent) => {
-    event.preventDefault();
-    if (busy || !code.trim()) return;
-    setBusy(true);
-    api.openNote(key, code).then(onIn, (error: unknown) => {
-      const said = error instanceof Refused ? error.data.error : null;
-      setWrong(said === 'code' ? t('Wrong access code') : said === 'pace' ? t('Too fast, wait a minute') : t('Failed, try again'));
-    }).finally(() => setBusy(false));
-  };
+  const doing = (work: Promise<unknown>) => { setBusy(true); work.catch((error: unknown) => say(doorTrouble(error), { bad: true })).finally(() => setBusy(false)); };
+  if (asked === 'yes') return <Button kind="main" disabled={busy} onClick={() => doing(api.joinNote(room.key).then((at) => goInside(at, true)))}>{t('Start writing')}</Button>;
+  if (asked) return <span className="head-told" role="status">{asked === 'waits' ? t('Waiting for approval') : t('Request declined')}</span>;
+  if (room.name) return <Button disabled={busy} onClick={() => doing(room.ask())}>{t('Ask to edit')}</Button>;
   return (
-    <main className="login">
-      <h1>{t('Enter the access code')}</h1>
-      <form className="login-code" onSubmit={submit} noValidate>
-        <input className="field" value={code} aria-label={t('Access code')} aria-invalid={wrong ? true : undefined} aria-describedby="code-wrong" maxLength={24} autoFocus autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(event) => { setWrong(''); setCode(event.target.value); }} />
-        <Button kind="main" type="submit" aria-disabled={busy || undefined}>{t('Open')}</Button>
-      </form>
-      <p role="alert" id="code-wrong">{wrong}</p>
-    </main>
+    <Pop label={t('Ask to edit')} placement="bottom-end" className="lend" button={(props) => <Button {...props}>{t('Ask to edit')}</Button>}>
+      {(close) => (
+        <form className="lend-ask field" noValidate onSubmit={(event) => { event.preventDefault(); if (!busy && name.trim()) doing(room.ask(name).then(close)); }}>
+          <input value={name} autoFocus placeholder={t('Your name')} aria-label={t('Your name')} maxLength={80} autoComplete="name" onChange={(event) => setName(event.target.value)} />
+          <Button kind="main" type="submit" disabled={busy || !name.trim()}>{t('Send')}</Button>
+        </form>
+      )}
+    </Pop>
   );
 }
-
-const Gone = () => <main className="login"><h1>{t('This link no longer works')}</h1></main>;
 
 function Note({ onTurn }: { onTurn: Turn }) {
   const world = useWorld();
@@ -180,7 +178,7 @@ function Note({ onTurn }: { onTurn: Turn }) {
         <Logo of={settings} />
         <span className="head-title">{settings.name}</span>
         <span className="head-space" />
-        {room.own && <Button onClick={() => window.location.assign(`/p/${room.own}`)}>{t('Open in the editor')}</Button>}
+        <AskToWrite room={room} />
         {speaks && (!narrow || threads.length > 0) && (
           <Button icon="comment" label={t('Comments@margin')} aria-pressed={beside || docked} onClick={() => { if (!narrow) setWanted(!beside); else if (docked) undock(); else goTo(threads[0]!.first.id); }}>{threads.length || undefined}</Button>
         )}

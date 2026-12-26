@@ -12,6 +12,7 @@ import { Help } from './Help.tsx';
 import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
+import { KnockCalls } from './Knocks.tsx';
 import { PostPage } from './PostPage.tsx';
 import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
@@ -174,6 +175,7 @@ export function App() {
   return (
     <ShellContext.Provider value={shell}>
       <Tab />
+      <KnockCalls />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div className="app" data-side={sideOpen || undefined} data-laid={laid || undefined} data-peek={peek || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}

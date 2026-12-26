@@ -36,7 +36,7 @@ export const withLeave = <Of extends Grant>(grant: Of, need: Ability): Of =>
 // --- And where ---------------------------------------------------------------------
 
 /** One space or one post that was shared with somebody, and how far. */
-export interface Lent { may: Permission; /** Since when: what a post was before then stays with whoever wrote it. */ since: string }
+export interface Lent { may: Permission; /** Since when: what a post was before then stays with whoever wrote it. */ since: string; /** They came in by its link, and nobody asked them by name. */ link?: true }
 export const LENDS: readonly Permission[] = ['read', 'suggest', 'write'];
 /** `spaces`: where the level and what it goes without hold, null for everywhere. `places`: what was shared one by one, by its id. */
 export interface Reach extends Grant { spaces: readonly string[] | null; places: Readonly<Record<string, Lent>> }
