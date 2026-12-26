@@ -120,6 +120,7 @@ const orNone = (description: string, more: object = {}) => ({ type: ['string', '
 /** How the owner alone sees it, on every screen of theirs. */
 const LIKES = {
   accent: ['accent', orNone('#rrggbb, empty for plain ink, or null for the one of the library.')],
+  tab_badge: ['badge', flag('A ring over the site\'s icon in the browser tab.')],
   opens: ['opens', string('What is there when Inkstone is opened.', { enum: ['last', 'spaces', 'all', 'waiting', 'new'] })],
   dates: ['dates', string('How the app writes days: Dec 24, 12/24 or 2026-12-24.', { enum: ['words', 'figures', 'iso'] })],
   help_buttons: ['asks', flag('The question marks that open the manual.')],

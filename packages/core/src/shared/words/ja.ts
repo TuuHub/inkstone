@@ -293,6 +293,7 @@ export const ja = {
   'Theme': 'テーマ',
   'System': 'システム',
   'Accent': 'アクセントカラー',
+  'Tab badge': 'タブのバッジ',
   'Writing font': '本文のフォント',
   'Appearance': '外観',
   'Site': 'サイト',

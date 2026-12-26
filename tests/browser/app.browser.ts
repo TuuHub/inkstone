@@ -774,6 +774,13 @@ test('the tab of a site with an icon of its own is told from that site by the ri
   expect((await at([49, 45]))[0]).toBe('0,0,0,0');
   await page.context().setOffline(false);
   await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
+  // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
+  await page.goto('/settings/look');
+  await page.getByRole('button', { name: 'Indigo' }).click();
+  await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
+  await page.getByRole('switch', { name: 'Tab badge' }).click();
+  await expect(icon).toHaveAttribute('href', '/icon-180.png');
+  await page.goto('/settings/sites');
   await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
   await expect(icon).toHaveAttribute('href', '/icon.svg');
 });

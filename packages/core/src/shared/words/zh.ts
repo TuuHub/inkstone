@@ -289,6 +289,7 @@ export const zh = {
   'Theme': '主题',
   'System': '跟随系统',
   'Accent': '强调色',
+  'Tab badge': '标签页角标',
   'Writing font': '正文字体',
   'Appearance': '外观',
   'Site': '站点',
