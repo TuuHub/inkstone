@@ -1012,6 +1012,8 @@ export interface Operations {
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
+    /** Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $. */
+    full_width_signs?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
     /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
@@ -1040,6 +1042,7 @@ export interface Operations {
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
+    full_width_signs: boolean;
     floating_tools: boolean;
     reminders: ('agents' | 'comments' | 'due')[];
     shortcuts: {

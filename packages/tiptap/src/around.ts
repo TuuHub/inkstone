@@ -6,7 +6,7 @@ import type { Mark, Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { AllSelection, Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
-import { isWords, pairOf } from './pairs.ts';
+import { isWords, pairOf, placed, takeTurns } from './pairs.ts';
 
 const textIn = (doc: ProseMirrorNode, from: number, to: number) => doc.textBetween(from, to, undefined, '\ufffc');
 
@@ -67,8 +67,18 @@ export const Around = Extension.create<AroundOptions>({
       const [$from, $to] = [doc.resolve(from), doc.resolve(to)];
       const marks = marksAround(doc, from, to);
       const code = $from.parent.type.spec.code || $to.parent.type.spec.code || marks.some((mark) => mark.type.spec.code);
-      const [open, close] = pairOf(typed, !code && curly(textIn(doc, $from.start(), from)))!;
-      const there = $from.parentOffset > 0 && $to.parentOffset < $to.parent.content.size && textIn(doc, from - 1, from) === open && textIn(doc, to, to + 1) === close;
+      const before = textIn(doc, $from.start(), from);
+      const pair = pairOf(typed, !code && curly(before))!;
+      const { pair: [open, close], off: there, turn } = code ? { pair, off: before.endsWith(pair[0]) && textIn(doc, to, $to.end()).startsWith(pair[1]), turn: false } : placed(pair, before, textIn(doc, from, to), textIn(doc, to, $to.end()));
+      // Each sign for one as long, so that nothing moves.
+      if (turn) doc.nodesBetween(from, to, (node, pos) => {
+        if (node.type.spec.code) return false;
+        if (!node.isText || node.marks.some((mark) => mark.type.spec.code)) return true;
+        const [start, end] = [Math.max(from, pos), Math.min(to, pos + node.nodeSize)];
+        const [was, now] = [textIn(doc, start, end), takeTurns(textIn(doc, start, end), open)];
+        for (let at = 0; at < was.length; at += 1) if (was[at] !== now[at]) tr.replaceWith(start + at, start + at + 1, doc.type.schema.text(now[at]!, node.marks));
+        return false;
+      });
       if (there) tr.delete(to, to + 1).delete(from - 1, from);
       else tr.insert(to, doc.type.schema.text(close, marks)).insert(from, doc.type.schema.text(open, marks));
       const [start, end] = there ? [from - 1, to - 1] : [from + 1, to + 1];

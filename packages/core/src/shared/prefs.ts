@@ -46,6 +46,8 @@ export interface Prefs {
   spell: boolean;
   /** Curly quotes, dashes and ellipses for the straight ones typed. */
   quotes: boolean;
+  /** Full-width signs count as the ones Markdown and formulas have: ～～ as ~~, ￥ as $. */
+  wide: boolean;
   /** What comes up by itself: the bar over selected words, the + and the handle beside a line. */
   tools: boolean;
   /** The question marks that open the manual. */
@@ -86,7 +88,7 @@ export const NEW_PREFS: Prefs = {
   accent: null, badge: true, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', count: true, spell: true, quotes: true,
+  focus: 'off', count: true, spell: true, quotes: true, wide: true,
   tools: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
@@ -119,7 +121,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
-  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes,
+  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes, wide: yes,
   tools: yes, asks: yes, remind: { is: `any of ${REMINDS.join(', ')}`, good: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every((each) => REMINDS.includes(each as Remind)) }, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, maths: one('tex', 'typst'), stacked: yes, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };

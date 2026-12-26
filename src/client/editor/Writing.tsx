@@ -26,7 +26,7 @@ import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
-import { prefer, used, usePrefs } from '../prefs.ts';
+import { prefer, prefs, used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -75,6 +75,7 @@ import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
 /** What a block says that is not in its text, for a place that takes words alone. */
 const saidBeside = ({ type: { name }, attrs }: ProseMirrorNode): string => String((name === 'toggle' ? attrs.summary : name === 'table' ? attrs.caption : name === 'bookmark' ? attrs.url : name === 'embed' ? attrs.src : '') ?? '');
+const isWide = () => prefs().wide;
 const refuse = () => Promise.reject(new Error('Nowhere to keep it'));
 
 export interface WritingProps {
@@ -194,7 +195,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       }),
       Music.configure({ sources: songSources }),
       ...cards(files),
-      CjkTyping, MarkdownHabits, LinkTyping,
+      CjkTyping.configure({ wide: isWide }), MarkdownHabits.configure({ wide: isWide }), LinkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
@@ -208,7 +209,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Heard,
       Remarks.configure({ document: doc, begins, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
-      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, faceOf: async (address) => (bare ? null : (await api.face(address).catch(() => null))?.title || null), takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,

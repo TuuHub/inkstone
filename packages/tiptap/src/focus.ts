@@ -5,15 +5,14 @@ import type { Node as ProseMirrorNode, ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type DecorationAttrs } from '@tiptap/pm/view';
 
+import { sentencesIn } from './sentences.ts';
+
 /** The sentence around a place in a line of text. */
 function sentenceAt($at: ResolvedPos, sentences: Intl.Segmenter, now: DecorationAttrs): Decoration | null {
-  const { parent, parentOffset } = $at;
-  const text = parent.textBetween(0, parent.content.size, undefined, '\ufffc');
-  if (!text) return null;
-  const all = [...sentences.segment(text)];
+  const all = sentencesIn($at.parent, sentences);
   // At the end of one it is still that one, until there is more.
-  const { index, segment } = all.findLast(({ index: from }) => from < parentOffset) ?? all[0]!;
-  return Decoration.inline($at.start() + index, $at.start() + index + segment.length, now);
+  const it = all.findLast(({ from }) => from < $at.parentOffset) ?? all[0];
+  return it ? Decoration.inline($at.start() + it.from, $at.start() + it.next, now) : null;
 }
 
 function nowIn(state: EditorState, mode: 'sentence' | 'paragraph', sentences: Intl.Segmenter, now: DecorationAttrs): DecorationSet {

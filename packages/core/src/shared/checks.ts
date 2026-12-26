@@ -10,6 +10,7 @@ import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, isKeptBack, said, type Post } from './model.ts';
 import type { Picture } from '../../../text/src/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
+import { owedIn, owesWords } from './text/owed.ts';
 import { linkedIn } from './text/posts.ts';
 import { findProblems } from './text/problems.ts';
 import { readsLike } from './text/reads.ts';
@@ -90,6 +91,9 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
       if ((type === 'bookmark' && !child.attrs.url) || (/^(?:video|audio|file|embed|widget|figure)$/u.test(type) && !child.attrs.src)) add('stop', lang, name(t('A block is not filled in')), { at });
       return !child.isTextblock;
     });
+    const owed = owedIn(node);
+    const owes = owed.length + owesWords(inLang(post, 'title', lang)).length;
+    if (owes) add('warn', lang, name(t('{n} placeholder left|{n} placeholders left', { n: owes })), owed.length ? { at: owed[0] } : { field: 'title' });
     if (bare.length) add('warn', lang, name(t('{n} picture has no alt text|{n} pictures have no alt text', { n: bare.length })), { at: bare[0] });
 
     const waiting = library ? [...linkedIn(node, library.origin)].filter(([id]) => { const other = id === post.id ? undefined : library.posts(id); return !told.has(id) && other !== undefined && !other?.live; }) : [];

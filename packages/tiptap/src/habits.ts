@@ -9,7 +9,14 @@ import { Extension, InputRule, textblockTypeInputRule, wrappingInputRule, type E
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 
+import { whileWide } from './cjk.ts';
+
 const TASK = /^\s*(?:\[([ xX])?\]|【([ xX])?】)\s$/u;
+
+export interface MarkdownHabitsOptions {
+  /** Whether full-width brackets do what the usual ones do, asked at each key. */
+  wide: () => boolean;
+}
 
 /** An item of a list with bullets that turns out to be something to do. The others stay what they are. */
 function toTask(state: EditorState, tr: Transaction, checked: boolean): boolean {
@@ -133,12 +140,15 @@ function chooseCode(editor: Editor): boolean {
   return true;
 }
 
-export const MarkdownHabits = Extension.create({
+export const MarkdownHabits = Extension.create<MarkdownHabitsOptions>({
   name: 'markdownHabits',
   // Before a code block and a list have their way with Enter.
   priority: 200,
 
+  addOptions: () => ({ wide: () => true }),
+
   addInputRules() {
+    const { wide } = this.options;
     const { orderedList, heading, taskList, taskItem } = this.editor.schema.nodes;
     const { bold, italic } = this.editor.schema.marks;
     const levels = (this.editor.extensionManager.extensions.find(({ name }) => name === 'heading')?.options as { levels?: number[] } | undefined)?.levels ?? [1, 2, 3, 4, 5, 6];
@@ -157,6 +167,7 @@ export const MarkdownHabits = Extension.create({
         new InputRule({
           find: TASK,
           handler: ({ state, range, match }) => {
+            if (/【/u.test(match[0]) && !wide()) return null;
             const { tr } = state;
             const $at = tr.doc.resolve(range.from);
             if ($at.depth < 3 || $at.node(-1).type.name !== 'listItem') return null;
@@ -164,7 +175,7 @@ export const MarkdownHabits = Extension.create({
             return toTask(state, tr, /x/iu.test(match[1] ?? match[2] ?? '')) ? undefined : null;
           },
         }),
-        wrappingInputRule({ find: /^\s*【([ xX])?】\s$/u, type: taskItem, getAttributes: (match) => ({ checked: /x/iu.test(match[1] ?? '') }) }),
+        whileWide(wide, wrappingInputRule({ find: /^\s*【([ xX])?】\s$/u, type: taskItem, getAttributes: (match) => ({ checked: /x/iu.test(match[1] ?? '') }) })),
       ] : []),
     ];
   },

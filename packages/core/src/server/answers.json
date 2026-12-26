@@ -2846,6 +2846,9 @@
     "smart_punctuation": {
      "type": "boolean"
     },
+    "full_width_signs": {
+     "type": "boolean"
+    },
     "floating_tools": {
      "type": "boolean"
     },
@@ -3180,6 +3183,7 @@
     "length",
     "spelling",
     "smart_punctuation",
+    "full_width_signs",
     "floating_tools",
     "reminders",
     "shortcuts",
