@@ -191,8 +191,13 @@ export type ByLanguage = (typeof BY_LANGUAGE)[number];
 export interface TagFields {
   slug: string;
   name: string;
+  /** What a site puts behind its name. Readers see another one at once, and no post has to go out again for it. */
+  image: string;
+  imageBy: PictureBy | null;
   [byLanguage: `name:${string}`]: string;
 }
+/** What of a tag is with readers as soon as it is changed, so it takes the permission to publish. */
+export const AT_ONCE = ['image', 'imageBy'] as const;
 
 export const FONTS = ['sans', 'serif', 'kai', 'mono'] as const;
 export type Font = (typeof FONTS)[number];
@@ -369,7 +374,7 @@ export const NEW_POST: PostFields = {
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '', image: '', imageBy: null }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
   block: { ...NEW_BLOCK },
 };
 
@@ -506,6 +511,8 @@ const author = (value: unknown): boolean => {
   return typeof id === 'string' && ID.test(id) && text(80)(name) && address(url) && address(avatar) && text(500)(bio) && (person === undefined || isPerson(person)) && !Object.keys(more).length;
 };
 
+const pictureBy: Check = (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url));
+
 const CHECKS: Record<Writable, Record<string, Check>> = {
   post: {
     space: id,
@@ -527,7 +534,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     shareImage: address,
     shareImageAlt: text(1000),
     shareImageCaption: text(1000),
-    shareImageBy: (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url)),
+    shareImageBy: pictureBy,
     canonical: address,
     noindex: flag,
     comments: oneOf('open', 'verified', 'closed'),
@@ -545,7 +552,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     madeFrom: (value) => typeof value === 'string' && value.length <= 100_000 && /^[\da-z.]*$/u.test(value),
     own: text(5000),
   },
-  tag: { slug, name: text(80) },
+  tag: { slug, name: text(80), image: address, imageBy: pictureBy },
   space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, markdown: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
   block: BLOCK_CHECKS,
   settings: {

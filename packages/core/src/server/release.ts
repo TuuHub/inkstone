@@ -52,7 +52,8 @@ export interface Published {
   visibility: Post['visibility'];
   featured: boolean;
   authors: Omit<Author, 'id'>[];
-  tags: { slug: string; name: string; names: Record<string, string> }[];
+  /** `image`: what stands behind its name, put in as it is read out: see cards.ts. */
+  tags: { slug: string; name: string; names: Record<string, string>; image?: string; imageBy?: PictureBy | null }[];
   credits: Post['credits'];
   shareImage: string;
   shareImageAlt: string;
@@ -361,6 +362,15 @@ export class Releases {
     for (const space of new Set(all.map((one) => one.space))) {
       const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
       this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
+    }
+  }
+
+  /** Sites hear that these tags look different. What goes out as files has only their names in it. */
+  pictured(tags: string[]): void {
+    const slugs = new Set(tags.map((id) => this.store.get('tag', id)?.slug));
+    for (const { id: space, kind } of this.store.list('space')) {
+      const posts = kind === 'site' ? this.out.in(space).filter((post) => post.tags.some(({ slug }) => slugs.has(slug))).map(({ id, slug }) => ({ id, slug })) : [];
+      if (posts.length) this.alone(this.call(space, { event: 'tags', posts }).then((trouble) => { if (trouble) console.error('tags', trouble); }));
     }
   }
 

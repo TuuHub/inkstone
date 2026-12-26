@@ -11,6 +11,7 @@ import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import { builtIns } from '../shared/templates.ts';
 import type { LinkFace } from '../../../text/src/cards.ts';
 import { USUAL } from '../shared/keys.ts';
+import { may } from '../shared/may.ts';
 import { LEADINGS, REMINDS, SIZES, type Prefs } from '../shared/prefs.ts';
 import { drawsWith, fieldsWith, placesOf, SAID, SAYS_AT } from '../shared/says.ts';
 import type { Version } from '../shared/version.ts';
@@ -31,7 +32,7 @@ import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import type { Usage } from './usage.ts';
-import { flag, list, number, string, type Input, type Outcome, type Tool } from './tool.ts';
+import { BY, flag, list, number, string, type Input, type Outcome, type Tool } from './tool.ts';
 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
@@ -372,9 +373,15 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       name: 'save_tag',
       description: 'Makes a tag, or changes the one given wherever it is used.',
       needs: 'write',
-      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.') },
+      properties: { tag: string('The one to change: its name, slug or id. A new one when left out.'), name: string('What readers see, in the given language.'), lang: string('The first of the languages when left out.', { enum: languages }), slug: string('The last part of its address.'), image: string('The address of the picture that a site puts behind its name, or empty for none. Readers see it at once, so it takes the permission to publish.'), image_by: BY },
       run: (input) => {
         const set: Record<string, unknown> = {};
+        if (input.image !== undefined || input.image_by !== undefined) {
+          if (!may(agent, 'publish')) throw new Mistake('Readers see the picture of a tag at once, and you may not publish here.');
+          if (input.image !== undefined) set.image = input.image;
+          // Whose the last one was says nothing of this one.
+          set.imageBy = input.image_by ? { name: '', url: '', ...input.image_by as object } : null;
+        }
         if (input.name !== undefined) set[input.lang === undefined || input.lang === languages[0] ? 'name' : `name:${String(input.lang)}`] = String(input.name).trim();
         if (input.slug !== undefined) set.slug = input.slug;
         if (set.name === '') throw new Mistake('A tag needs a name.');
