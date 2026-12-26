@@ -58,6 +58,8 @@ A link to another post has that post's public address in `html` and `markdown`, 
 
 A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
 
+Each of a post's `tags` has the `image` that stands behind its name, or an empty one, and says in `imageBy` whose it is. It is the one the tag has now, also in posts that went out before. When it changes, the hook is called with `"event": "tags"` and the posts that have the tag.
+
 At each of these addresses a browser that takes AVIF gets AVIF, and any other a WebP, or the file itself where no width is asked for. Nothing in your page has to change for that. The answers say `Vary: Accept`. A cache in front of Inkstone may give every browser the WebP. For AVIF it has to keep one answer for each `Accept`: on Cloudflare, with **Vary** in a Cache Rule for `/media/`.
 
 Drawings and pictures that move come only as they are. So do those in a bucket with a public address, and all of them on Cloudflare.
@@ -192,13 +194,13 @@ Set them where the theme sets its own colours, or further in. One that is made o
 
 ## Pictures for shared links
 
-A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Sites. The service gets the title, description, author, first tag, date, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under All looks, Drawn by; turn Share images off to have none.
+A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Sites. With **Title on cover** on, it also draws on the cover of a post that has one. The service gets the title, description, author, first tag, date, the cover it draws on, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under All looks, Drawn by; turn Share images off to have none.
 
-Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
+What is switched off under **On the image** is not sent. All of it stands in the address, as can any other option of OGIS: `https://og.example.com/api/og?pixelFont=zpix&date=` sets the font and leaves the date off.
 
-Any other service will do whose address says what goes where: `https://img.example.com/{title}.png?by={author}`. The marks are `{title}`, `{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`, `{accent}`, `{lang}` and `{ts}`, which changes with every version.
+Any other service will do whose address says what goes where: `https://img.example.com/{title}.png?by={author}`. The marks are `{title}`, `{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`, `{accent}`, `{lang}`, `{image}` for the cover, and `{ts}`, which changes with every version.
 
-For your page's `og:image`, use `seo.image` of the text: the cover, or else this picture, or empty. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
+For your page's `og:image`, use `seo.image` of the text: the cover, or this picture, or empty. A picture you make from `shareImage` yourself is not the one the share card in the properties shows. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
 
 ## The day in an address
 

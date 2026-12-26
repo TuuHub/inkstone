@@ -85,6 +85,8 @@ export interface SpaceFields {
   card: string;
   /** The look it is asked for. Empty for its usual one. */
   cardTheme: string;
+  /** Whether it also draws over the cover of a post that has one. A post can say otherwise. */
+  cardOver: boolean;
   /** What the site wants to know of a post besides, see fields.ts. */
   fields: BlockField[];
   /** The page that says how things are written there, for agents to keep to: a post's id. Empty or missing for none. */
@@ -108,7 +110,7 @@ export const MAIN = 'default';
  */
 export const LENT = { site: 'shared-site', notes: 'shared-notes' } as const;
 export const isLent = (space: string): boolean => space === LENT.site || space === LENT.notes;
-export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', pages: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', fields: [] };
+export const NEW_SPACE: SpaceFields = { name: '', icon: '', kind: 'notes', order: 0, address: '', zone: '', translation: '', pages: '', draft: '', draws: [], card: CARD_SERVICE, cardTheme: '', cardOver: false, fields: [] };
 
 /** How far along a draft is, in the order it goes through them. Once it is out, the site tells. */
 export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
@@ -157,6 +159,8 @@ export interface PostFields {
   /** What is written under it. */
   shareImageCaption: string;
   shareImageBy: PictureBy | null;
+  /** Whether the picture for shared links is drawn over it. As its site has it when null. */
+  cardOver: boolean | null;
   /** Where this text first appeared, when that is elsewhere. */
   canonical: string;
   noindex: boolean;
@@ -191,8 +195,13 @@ export type ByLanguage = (typeof BY_LANGUAGE)[number];
 export interface TagFields {
   slug: string;
   name: string;
+  /** What a site puts behind its name. Readers see another one at once, and no post has to go out again for it. */
+  image: string;
+  imageBy: PictureBy | null;
   [byLanguage: `name:${string}`]: string;
 }
+/** What of a tag is with readers as soon as it is changed, so it takes the permission to publish. */
+export const AT_ONCE = ['image', 'imageBy'] as const;
 
 export const FONTS = ['sans', 'serif', 'kai', 'mono'] as const;
 export type Font = (typeof FONTS)[number];
@@ -363,13 +372,13 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
   slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], keptBack: [], credits: [],
-  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
+  shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, cardOver: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
 
 /** What each kind of record starts with, the server's part of it too. */
 export const NEW: Record<ModelName, Record<string, unknown>> = {
-  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '' }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
+  post: { ...NEW_POST, live: null, asked: null, due: null, unread: null, madeBy: null, shared: null }, tag: { slug: '', name: '', image: '', imageBy: null }, release: {}, settings: { ...NEW_SETTINGS }, remark: { ...NEW_REMARK, by: 'owner', guest: null, heard: null }, space: { ...NEW_SPACE, says: null, shared: null },
   block: { ...NEW_BLOCK },
 };
 
@@ -506,6 +515,8 @@ const author = (value: unknown): boolean => {
   return typeof id === 'string' && ID.test(id) && text(80)(name) && address(url) && address(avatar) && text(500)(bio) && (person === undefined || isPerson(person)) && !Object.keys(more).length;
 };
 
+const pictureBy: Check = (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url));
+
 const CHECKS: Record<Writable, Record<string, Check>> = {
   post: {
     space: id,
@@ -527,7 +538,8 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     shareImage: address,
     shareImageAlt: text(1000),
     shareImageCaption: text(1000),
-    shareImageBy: (value) => value === null || (typeof value === 'object' && text(200)((value as PictureBy).name) && address((value as PictureBy).url)),
+    shareImageBy: pictureBy,
+    cardOver: (value) => value === null || typeof value === 'boolean',
     canonical: address,
     noindex: flag,
     comments: oneOf('open', 'verified', 'closed'),
@@ -545,8 +557,8 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     madeFrom: (value) => typeof value === 'string' && value.length <= 100_000 && /^[\da-z.]*$/u.test(value),
     own: text(5000),
   },
-  tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, markdown: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
+  tag: { slug, name: text(80), image: address, imageBy: pictureBy },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, markdown: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), cardOver: flag, fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

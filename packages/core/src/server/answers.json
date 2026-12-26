@@ -753,6 +753,9 @@
     "card_theme": {
      "type": "string"
     },
+    "card_over": {
+     "type": "boolean"
+    },
     "fields": {
      "type": "array",
      "items": {
@@ -1670,6 +1673,9 @@
        "slug": {
         "type": "string"
        },
+       "image": {
+        "type": "string"
+       },
        "posts": {
         "type": "number"
        }
@@ -1677,6 +1683,7 @@
       "required": [
        "name",
        "slug",
+       "image",
        "posts"
       ]
      }
@@ -2048,6 +2055,12 @@
       },
       "canonical": {
        "type": "string"
+      },
+      "card_over": {
+       "type": [
+        "boolean",
+        "null"
+       ]
       },
       "comments": {
        "type": "string",
@@ -2519,6 +2532,27 @@
     "name": {
      "type": "string"
     },
+    "image": {
+     "type": "string"
+    },
+    "imageBy": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "url"
+     ]
+    },
     "id": {
      "type": "string"
     },
@@ -2533,6 +2567,8 @@
    "required": [
     "slug",
     "name",
+    "image",
+    "imageBy",
     "id"
    ]
   },

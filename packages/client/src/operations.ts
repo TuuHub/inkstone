@@ -113,6 +113,7 @@ export interface Space {
   draws?: string[];
   card?: string;
   card_theme?: string;
+  card_over?: boolean;
   fields?: Field[];
   says_itself?: {
     address?: string;
@@ -313,7 +314,7 @@ export interface Operations {
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
     /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -336,6 +337,8 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
+    /** Title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
@@ -558,7 +561,7 @@ export interface Operations {
   list_spaces(input?: Record<string, never>, how?: How): Promise<{ spaces: Space[] }>;
 
   /** The tags in use, with how many posts carry each. */
-  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; posts: number }[] }>;
+  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; image: string; posts: number }[] }>;
 
   /** The posts and notes that were deleted in the last 30 days, the latest first. After that they are gone for good. */
   list_trash(input?: Record<string, never>, how?: How): Promise<{
@@ -671,6 +674,7 @@ export interface Operations {
     linked_from: { id: string; title: string }[];
     release?: Release | null;
     canonical?: string;
+    card_over?: boolean | null;
     comments?: 'closed' | 'open' | 'verified';
     noindex?: boolean;
     share_image?: string;
@@ -831,10 +835,12 @@ export interface Operations {
     draws?: string[];
     /** The lowest stands first. */
     order?: number;
-    /** For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. https://og.tuuhub.com when never set. Empty for none. */
+    /** For a site: what draws the picture of shared links where there is no cover: an OGIS (?date= leaves the date off), or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang}, {image} or {ts}. https://og.tuuhub.com when never set. Empty for none. */
     card?: string;
     /** For a site with an OGIS: the look, one of pixel, modern, editorial, swiss, terminal, gallery, postcard, bauhaus, blueprint, oil, minimal. */
     card_theme?: string;
+    /** Also over covers. */
+    card_over?: boolean;
     /** For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind. */
     fields?: {
       /** What the site knows it by: small latin letters, digits and -. */
@@ -866,7 +872,24 @@ export interface Operations {
     lang?: string;
     /** The last part of its address. */
     slug?: string;
-  }, how?: How): Promise<{ slug: string; name: string; id: string; stands_now?: Record<string, unknown>; note?: string }>;
+    /** The picture a site puts behind its name, by its address. Empty for none. It takes the permission to publish. */
+    image?: string;
+    /** Comes by itself from find_photos. */
+    image_by?: {
+      /** Whose picture it is. */
+      name?: string;
+      /** Where they are found. */
+      url?: string;
+    } | null;
+  }, how?: How): Promise<{
+    slug: string;
+    name: string;
+    image: string;
+    imageBy: { name: string; url: string } | null;
+    id: string;
+    stands_now?: Record<string, unknown>;
+    note?: string;
+  }>;
 
   /** How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one. */
   set_backups(input?: {
@@ -918,7 +941,7 @@ export interface Operations {
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
     /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -941,6 +964,8 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
+    /** Title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */

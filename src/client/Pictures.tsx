@@ -6,14 +6,16 @@ import * as React from 'react';
 import { flushSync } from 'react-dom';
 
 import { plain } from '#core/shared/find.ts';
+import type { PictureBy } from '#core/shared/model.ts';
 import type { Photo } from '#core/shared/outside.ts';
 import { t } from '#core/shared/words.ts';
 import { ask, NoPhotos } from './answers.ts';
+import { api } from './api.ts';
 import { usedBefore } from './glimpses.ts';
 import { Icon } from '#ui/icons.tsx';
 import { useGlimpses, useWorld } from './library.tsx';
 import { openSetting } from './settings.ts';
-import { isPicture, PICTURES } from './sync/files.ts';
+import { isPicture, keepPicture, PICTURES, whyNotSent } from './sync/files.ts';
 import { Button, composing, Dialog, say, useLatest } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 import { Img, inSmall } from './ui/Img.tsx';
@@ -37,6 +39,25 @@ export interface PicturesProps {
   onClose: () => void;
   /** Several files at once. */
   many?: boolean;
+}
+
+/** For a place that holds one: what was chosen is there once its file is. */
+export function OnePicture({ label, onChoose, onClose }: Pick<PicturesProps, 'label' | 'onClose'> & { onChoose: (picture: { src: string; alt: string; by: PictureBy | null }) => void }) {
+  return (
+    <Pictures
+      label={label}
+      onClose={onClose}
+      onAddress={({ src, alt = '' }) => onChoose({ src, alt, by: null })}
+      onPhoto={({ src, alt, by }) => {
+        onChoose({ src, alt, by });
+        void api.usePhoto(src).catch(() => undefined);
+      }}
+      onFiles={([file]) => {
+        say(t('Uploading'));
+        keepPicture(file!).then((src) => onChoose({ src, alt: '', by: null }), (error: unknown) => say(whyNotSent(error), { bad: true }));
+      }}
+    />
+  );
 }
 
 export function Pictures({ label, onFiles, onPhoto, onAddress, onClose, many = false }: PicturesProps) {

@@ -1,8 +1,9 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
+import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
 import { copied, expect, letCopy, test, textOf } from './page.ts';
 
@@ -1296,6 +1297,49 @@ test('of its address only the last part of a post can be typed, and another site
   await expect(own).toHaveValue('some-rain');
 });
 
+test('the share card in the properties is the picture that goes out, drawn as the site and the post say', async ({ inside: page }) => {
+  const draw = async (route: Route) => { await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }); };
+  // The app asks for some pictures itself, and its service worker for others.
+  for (const asks of [page, page.context()]) await asks.route('https://og.tuuhub.com/**', draw);
+  const picture = page.locator('.share-image img');
+  const drawn = /og\.tuuhub\.com/u;
+  const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
+  const over = page.getByRole('switch', { name: 'Title on cover' });
+  await page.goto('/p/demo-trip');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Search and sharing' }).click();
+  await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible();
+  // The cover as it is, until this post asks for more.
+  await expect(picture).not.toHaveAttribute('src', drawn);
+  const cover = (await sent()).pathname;
+  await over.click();
+  await expect(picture).toHaveAttribute('src', drawn);
+  expect(new URL((await sent()).searchParams.get('image')!).pathname).toBe(cover);
+  expect((await sent()).searchParams.get('author')).toBeTruthy();
+  await over.click();
+  await expect(picture).not.toHaveAttribute('src', drawn);
+
+  await page.goto('/settings/sites');
+  // All looks are there, not only those that have room beside each other.
+  const looks = page.getByRole('group', { name: 'Share image look' });
+  const seen = 3;
+  await expect(looks.locator('[aria-pressed]')).toHaveCount(seen);
+  const rest = Number(await looks.getByRole('button', { name: 'All looks' }).locator('b').textContent());
+  await looks.getByRole('button', { name: 'All looks' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share image look' });
+  await expect(dialog.locator('.looks > button')).toHaveCount(CARD_THEMES.length);
+  expect(seen + rest).toBe(CARD_THEMES.length);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await over.click();
+  await page.getByRole('button', { name: 'On the image' }).click();
+  await page.getByRole('switch', { name: 'Author', exact: true }).click();
+  await page.goto('/p/demo-trip');
+  // The post said nothing of its own any more, so it goes by its site.
+  await expect(picture).toHaveAttribute('src', drawn);
+  await expect(over).toBeChecked();
+  expect((await sent()).searchParams.get('author')).toBe('');
+});
+
 test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {
   const head = page.locator('.head');
   const name = head.locator('.head-now');
@@ -2186,6 +2230,40 @@ test('the line under a cover is one text, whose picture it is included', async (
 test.describe('with pictures that are answered here', () => {
   // In WebKit a page with a service worker asks for them past the test.
   test.use({ serviceWorkers: 'block' });
+
+  test('a tag gets a background, another one, and none, and each can be taken back', async ({ inside: page }) => {
+    const body = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#468"/></svg>');
+    await page.route('https://pictures.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+    const choose = async (name: string) => {
+      const panel = page.getByRole('dialog', { name: 'Choose a background' });
+      await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.svg`);
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      await expect(panel).toBeHidden();
+    };
+    await page.goto('/tags');
+    const rows = page.locator('.tag-list li');
+    const row = rows.first();
+    await expect(row).toBeVisible();
+    // No column of empty places while no tag has one.
+    await expect(page.locator('.tag-picture')).toHaveCount(0);
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Choose a background' }).click();
+    await choose('sea');
+    await expect(row.locator('img.tag-picture')).toHaveAttribute('src', /sea/u);
+    await expect(page.locator('.tag-picture')).toHaveCount(await rows.count());
+
+    await row.getByRole('link').click();
+    const shown = page.locator('.tag-fields img.tag-picture');
+    await expect(shown).toHaveAttribute('src', /sea/u);
+    await page.getByRole('button', { name: 'Change background' }).click();
+    await choose('hill');
+    await expect(shown).toHaveAttribute('src', /hill/u);
+    await page.getByRole('button', { name: 'Remove background' }).click();
+    await expect(shown).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(shown).toHaveAttribute('src', /hill/u);
+  });
 
   test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
     /** Drawn here, so that it says how large it is and lies nowhere. */

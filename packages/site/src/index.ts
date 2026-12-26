@@ -22,7 +22,8 @@ export interface Entry {
   /** ISO 8601. */
   date: string;
   updated: string;
-  tags: { slug: string; name: string }[];
+  /** `image`: the picture behind its name, or empty. */
+  tags: { slug: string; name: string; image: string; imageBy: Post['shareImageBy'] }[];
   authors: Post['authors'];
   cover: string;
   coverAlt: string;
@@ -58,7 +59,7 @@ export interface Options {
   key: string;
 }
 /** What Inkstone calls about. */
-export interface Call { event: 'publish' | 'unpublish' | 'blocks' | 'speech'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
+export interface Call { event: 'publish' | 'unpublish' | 'blocks' | 'speech' | 'tags'; release?: string; post?: { id: string; slug: string; url: string | null }; posts?: { id: string; slug: string }[] }
 
 function entryOf(post: Post, lang: string): Entry {
   const text = post.texts[lang]!;
@@ -66,7 +67,7 @@ function entryOf(post: Post, lang: string): Entry {
     slug: post.slug, former: post.former ?? [], lang, langs: Object.keys(post.texts),
     title: text.title || text.seo.title, description: text.seo.description, excerpt: text.excerpt,
     date: post.publishedAt, updated: post.updatedAt,
-    tags: post.tags.map(({ slug, name, names }) => ({ slug, name: names[lang] || name })), authors: post.authors,
+    tags: post.tags.map(({ slug, name, names, image = '', imageBy = null }) => ({ slug, name: names[lang] || name, image, imageBy })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
     featured: post.featured, unlisted: post.visibility === 'unlisted', page: post.visibility === 'page', noindex: post.noindex || post.visibility === 'unlisted',
     canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url, fields: post.fields ?? {},

@@ -24,7 +24,7 @@ const CODE = ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}', 'packages/rea
 describe('settings', () => {
   const WHY = 'The right default is better than a choice. Ask first whether this is to be a setting. If it is, give it a default and a check, say it in the manual, and add it here.';
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
-  test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'], WHY));
+  test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'cardOver', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
     'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.

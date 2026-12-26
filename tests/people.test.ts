@@ -143,6 +143,10 @@ test('a change is looked at before it is written', () => {
   expect(ask('write', 'post', 'create', 'post-new-1', { space: 'space-shared' })).toBeNull();
   expect(ask('write', 'post', 'delete', 'post-shared')).toBe('may');
   expect(ask('publish', 'post', 'delete', 'post-shared')).toBeNull();
+  // Readers have the picture of a tag at once, and its name only when a post goes out.
+  expect(ask('write', 'tag', 'create', 'tag-new', { name: 'x' })).toBeNull();
+  expect(ask('write', 'tag', 'create', 'tag-new', { name: 'x', image: 'https://example.com/x.jpg' })).toBe('may');
+  expect(ask('publish', 'tag', 'create', 'tag-new', { name: 'x', image: 'https://example.com/x.jpg' })).toBeNull();
   expect(ask('suggest', 'remark', 'create', 'remark-new', { post: 'post-shared' })).toBeNull();
   expect(ask('read', 'remark', 'create', 'remark-new', { post: 'post-shared' })).toBe('may');
   expect(ask('publish', 'remark', 'create', 'remark-new', { post: 'post-secret' })).toBe('gone');

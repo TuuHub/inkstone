@@ -4,14 +4,12 @@ import { lineOf, readLine } from '#core/shared/caption.ts';
 import type { Post, PostFields } from '#core/shared/model.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
-import { api } from './api.ts';
 import { Caption, CaptionField } from './CaptionField.tsx';
 import { canCrop, Crop } from './Crop.tsx';
 import { Alt } from './editor/cards/parts.tsx';
 import { MOST_MS } from './editor/whole.ts';
 import { useWorld } from './library.tsx';
-import { Pictures } from './Pictures.tsx';
-import { keepPicture, whyNotSent } from './sync/files.ts';
+import { OnePicture } from './Pictures.tsx';
 import type { Sync } from './sync/sync.ts';
 import { Button, say } from './ui/ui.tsx';
 import { Img, shapeKnown, shapeOf } from './ui/Img.tsx';
@@ -41,21 +39,7 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
     sync.update('post', post.id, { ...NO_COVER, ...fields });
     if (was.shareImage && was.shareImage !== fields.shareImage) say(t('Cover replaced'), { action: undoing(sync, () => sync.update('post', post.id, was)) });
   };
-  return (
-    <Pictures
-      label={t('Choose a cover')}
-      onClose={onClose}
-      onAddress={({ src, alt = '' }) => void set({ shareImage: src, shareImageAlt: alt })}
-      onPhoto={(photo) => {
-        void set({ shareImage: photo.src, shareImageAlt: photo.alt, shareImageBy: photo.by });
-        void api.usePhoto(photo.src).catch(() => undefined);
-      }}
-      onFiles={([file]) => {
-        say(t('Uploading'));
-        keepPicture(file!).then((shareImage) => set({ shareImage }), (error: unknown) => say(whyNotSent(error), { bad: true }));
-      }}
-    />
-  );
+  return <OnePicture label={t('Choose a cover')} onClose={onClose} onChoose={({ src, alt, by }) => void set({ shareImage: src, shareImageAlt: alt, shareImageBy: by })} />;
 }
 
 /** The box of the first moment, before a picture has said how large it is: what most covers are drawn at. */

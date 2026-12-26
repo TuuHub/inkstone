@@ -38,7 +38,7 @@ export interface Post {
   visibility: 'public' | 'page' | 'unlisted';
   featured: boolean;
   authors: { name: string; url: string; avatar: string; bio: string }[];
-  tags: { slug: string; name: string; names: Record<string, string> }[];
+  tags: { slug: string; name: string; names: Record<string, string>; /** The picture behind its name, whole, or empty. */ image?: string; imageBy?: { name: string; url: string } | null }[];
   shareImage: string;
   shareImageAlt: string;
   shareImageCaption: string;
