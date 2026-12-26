@@ -485,7 +485,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
+  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, widgets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
   function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
@@ -500,7 +500,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, words, links, guests, knocks, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
+    config, store, texts, words, links, guests, knocks, releases, auth, people, agents, files, drafts, exports, sheets, widgets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); reminders.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

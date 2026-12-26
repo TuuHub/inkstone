@@ -21,7 +21,7 @@ const shown = new Set<() => void>();
 let coming: Promise<void> | null = null;
 /** Says what is wrong with one, once what draws them is here. */
 export let wrongIn: typeof import('#text/temml.ts').wrongIn = () => null;
-const fetchMaths = () => {
+const fetchMaths = (): Promise<void> => {
   coming ??= late(() => import('#text/temml.ts')).then(({ byTemml, wrongIn: why }) => {
     bringMaths(byTemml);
     wrongIn = why;
@@ -30,7 +30,10 @@ const fetchMaths = () => {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     for (const draw of shown) draw();
   }, () => { coming = null; });
+  return coming;
 };
+/** Nothing once they can be drawn. */
+export const mathsHere = (): Promise<void> | null => (hasMaths() ? null : fetchMaths());
 
 const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
   let now = node;
@@ -55,7 +58,7 @@ const viewOf = (display: boolean) => ({ node }: { node: ProseMirrorNode }) => {
   };
   shown.add(draw);
   draw();
-  if (!hasMaths()) fetchMaths();
+  if (!hasMaths()) void fetchMaths();
   return {
     dom,
     update: (next: ProseMirrorNode) => {

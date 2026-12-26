@@ -13,6 +13,7 @@ import { takeBegun, useSpeaksFor } from './conventions.tsx';
 import { Cover, CoverPicker } from './Cover.tsx';
 import { First } from './editor/First.tsx';
 import { comeTo } from './editor/remarks.ts';
+import { useWhole } from './editor/whole.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
 import {
@@ -93,8 +94,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
+  const whole = useWhole(text?.doc, writes);
   /** The page still moves in, and its editor has yet to be built. Not where the text has to be at a certain place first. */
   const [comes, setComes] = React.useState(() => isPassing() && cameBy() === 'in' && !lastIn(bodyId(post, lang)));
+  const [began] = React.useState(comes);
   React.useEffect(() => {
     if (!comes) return undefined;
     let here = true;
@@ -214,7 +217,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const body = bodyId(post, lang);
   const threads = useThreads(body);
   // Words that somebody proposes stand in the text, and only the editor draws them.
-  const first = comes && !threads.some(({ first: { edit } }) => edit);
+  const first = (comes || (began && !whole)) && !threads.some(({ first: { edit } }) => edit);
   const [active, setActive] = React.useState<string | null>(null);
   const [draft, setDraft] = React.useState<Draft | null>(null);
   /** Wanted beside the text, however little room that leaves it. */
@@ -387,10 +390,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
             {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
-            {!text && <Coming />}
+            {(!text || (opens && !whole && !first)) && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}
-            {text && opens && !first && (
+            {text && opens && whole && !first && (
               <Writing
                 key={bodyId(post, lang)}
                 body={bodyId(post, lang)}

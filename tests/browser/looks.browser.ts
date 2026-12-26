@@ -115,7 +115,7 @@ for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']]
       expect(made.status()).toBe(200);
       await page.addInitScript(watch);
       // As from far away: what comes late is seen to come.
-      await page.route('**/api/**', async (route) => { await new Promise((done) => { setTimeout(done, 400); }); await route.continue().catch(() => undefined); });
+      await page.route(/\/api\/|\?room$|\/temml/u, async (route) => { await new Promise((done) => { setTimeout(done, 400); }); await route.continue().catch(() => undefined); });
       const wrong: string[] = [];
       for (const at of SCREENS) {
         await page.goto(at);
