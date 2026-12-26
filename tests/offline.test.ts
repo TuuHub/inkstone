@@ -493,6 +493,101 @@ test('a browser that cannot keep things says so, and keeps them once it can', as
   expect(words(await next.text(id))).toBe('first|nowhere to put it');
 }, 10_000);
 
+test('what was still on its way to the disk when the page was left is there the next time', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  await settled(tab);
+  mine.goOffline();
+  await quiet();
+  const text = await tab.text(id);
+  tab.slow();
+  write(text, 'the last words');
+  tab.leave();
+  await quiet();
+  const next = await mine.open();
+  expect(words(await next.text(id))).toBe('first|the last words');
+  expect(next.sync.safety).toBe('here');
+  mine.goOnline();
+  await settled(next);
+  expect(at.text(id)).toBe('first|the last words');
+}, 10_000);
+
+test('the last words are kept too where the disk let go of the text, or began it anew, before they came', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [tab, other] = [await mine.open(), await mine.open()];
+  const id = await begin(tab);
+  await settled(tab, other);
+  const text = await tab.text(id);
+  write(text, 'second');
+  await settled(tab, other);
+  mine.goOffline();
+  await quiet();
+  tab.slow();
+  write(text, 'the last words');
+  // What the other tab does when the post is deleted: it has not heard of them.
+  const { disk } = other.sync as unknown as { disk: { dropBody(body: string): Promise<void> } };
+  await disk.dropBody(id);
+  tab.leave();
+  other.kill();
+  await quiet();
+  const next = await mine.open();
+  expect(words(await next.text(id))).toBe('first|second|the last words');
+  mine.goOnline();
+  await settled(next);
+  expect(at.text(id)).toBe('first|second|the last words');
+}, 10_000);
+
+test('a page that is shown again after it was left leaves nothing behind', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  await settled(tab);
+  const versions = () => at.store.versions(id).length as number;
+  const before = versions();
+  for (const word of ['one', 'two', 'three']) {
+    write(await tab.text(id), word);
+    window.dispatchEvent(new Event('pagehide'));
+  }
+  const disk = (tab.sync as unknown as { disk: { late: Map<string, unknown>; putLate: Set<string>; db: IDBDatabase } }).disk;
+  await until(() => !disk.late.size && !disk.putLate.size);
+  await settled(tab);
+  const next = await mine.open();
+  await settled(next);
+  expect(words(await next.text(id))).toBe('first|one|two|three');
+  expect(at.text(id)).toBe('first|one|two|three');
+  // The one that any writing begins with.
+  expect(versions()).toBe(before + 1);
+}, 10_000);
+
+test('it says since when the server has a post', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  await settled(tab);
+  const began = new Date().toISOString();
+  await Bun.sleep(5);
+  // The server writes the post itself anew once a minute at most.
+  write(await tab.text(id), 'a little later');
+  await settled(tab);
+  const saved = tab.sync.savedAt(id);
+  expect(saved > began).toBe(true);
+  mine.goOffline();
+  write(await tab.text(id), 'with no line');
+  await until(() => tab.sync.safety === 'here', 'the disk');
+  expect(tab.sync.savedAt(id)).toBe(saved);
+  const another = tab.sync.createPost({ title: 'Only here' });
+  expect(tab.sync.savedAt(another)).toBe('');
+  mine.goOnline();
+  await until(() => tab.sync.safety === 'saved', 'the server');
+  expect(tab.sync.savedAt(id) > saved).toBe(true);
+  expect(tab.sync.savedAt(another)).not.toBe('');
+}, 10_000);
+
 test('it says where the writing is, and never that it is saved before it is', async () => {
   const at = await place();
   const mine = browser(at);
