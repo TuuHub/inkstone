@@ -2545,6 +2545,29 @@ test('a note is in one language', async ({ inside: page }) => {
   await expect(page.getByRole('option', { name: /^(?:Add|Switch to) / }).first()).toBeVisible();
 });
 
+test('the first translation is found under more, and by its name in Chinese', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const languages = page.locator('.head').getByRole('button', { name: /^Language / });
+  await expect(textOf(page)).toBeVisible();
+  await expect(languages).toHaveCount(0);
+  for (const words of ['翻译', '译文', 'Chinese', '中文']) {
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.insertText(words);
+    await expect(page.getByRole('option', { name: 'Add Chinese' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByText('Add Chinese', { exact: true }).click();
+  await expect(page).toHaveURL(/\/zh$/u);
+  await expect(languages).toBeVisible();
+  // From there on it is behind that button.
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+  await expect(page.getByText(/^Add (?:Chinese|English)$/u)).toHaveCount(0);
+});
+
 test('a translation says when its original has changed, and stops once it has caught up', async ({ inside: page }) => {
   await page.goto('/settings/write');
   await page.getByRole('button', { name: 'Add translation' }).click();

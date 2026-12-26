@@ -17,7 +17,7 @@ import { comeTo } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type World, type Reading,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { useMeasure } from './look.ts';
@@ -347,7 +347,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
             {writes && (narrow ? view : over('preview')) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
             {narrow && publish}
-            <More post={post} here={here} narrow={narrow} over={over} first={[
+            <More post={post} here={here} narrow={narrow} over={over} speaks={writes && (!note || Boolean(post.keptAs))} first={[
               { id: 'panel', label: narrow ? t('Properties') : t('Side panel'), icon: 'panel', tile: true, keys: KEYS.properties, run: openSide },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(narrow && threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) goTo(threads[0]!.first.id); } }] satisfies MenuItem[] : []),
@@ -585,6 +585,18 @@ function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
   return <span className="around-one" {...signOf(t('{by} is here', { by: name }))} style={{ '--hue': hue } as React.CSSProperties}><ByMark by={by} size={22} /></span>;
 }
 
+/** The languages it could come in as well. */
+const toAdd = (sync: World['sync'], post: Post, languages: string[]): MenuItem[] => languages.filter((code) => !langsOf(post).includes(code)).map((code, index) => ({
+  id: `add-${code}`,
+  label: t('Add {language}', { language: languageName(code) }),
+  icon: 'plus',
+  apart: index === 0,
+  run: () => {
+    sync.update('post', post.id, { langs: [...post.langs, code] });
+    go(to.text(post, code));
+  },
+}));
+
 /** The language in sight. The others it comes in are behind it, and after them those it could come in. */
 function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: string; reading: Reading; writes: boolean; narrow: boolean }) {
   const { sync } = useWorld();
@@ -599,16 +611,7 @@ function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: 
       ...(code === post.lang ? {} : reading.texts[code]?.empty ? { hint: t('Not written yet') } : reading.texts[code]?.behind ? { hint: t('Original changed') } : isKeptBack(post, code) ? { hint: t('Kept back') } : {}),
       run: () => go(to.text(post, code)),
     })),
-    ...(writes ? languages.filter((code) => !all.includes(code)) : []).map((code, index) => ({
-      id: `add-${code}`,
-      label: t('Add {language}', { language: languageName(code) }),
-      icon: 'plus' as const,
-      apart: index === 0,
-      run: () => {
-        sync.update('post', post.id, { langs: [...post.langs, code] });
-        go(to.text(post, code));
-      },
-    })),
+    ...(writes ? toAdd(sync, post, languages) : []),
     // One from before this was noted, or brought in from elsewhere.
     ...(writes && lang !== post.lang && reading.texts[lang] && !reading.texts[lang].empty && !madeFrom(post, lang) ? [{
       id: 'watch', label: t('Tell me when the original changes'), icon: 'bell' as const, apart: true, run: () => sync.update('post', post.id, catchUp(lang, reading.marks)),
@@ -637,15 +640,19 @@ const ENDS = new Set(['down', 'archive', 'back', 'delete']);
 const partOf = ({ id }: MenuItem) => (ENDS.has(id) ? 2 : GOES_ON.has(id) ? 1 : 0);
 
 /** All else that can be done here, and first what the line above does not show: on a phone what it has no room for, elsewhere what somebody does not want there. */
-function More({ post, here, narrow, over, first }: { post: Post; here: Parameters<typeof postMenu>[2]; narrow: boolean; over: (id: BarButton) => boolean; first: MenuItem[] }) {
+function More({ post, here, narrow, over, first, speaks }: { post: Post; /** It may come in other languages. */ speaks: boolean; here: Parameters<typeof postMenu>[2]; narrow: boolean; over: (id: BarButton) => boolean; first: MenuItem[] }) {
   const world = useWorld();
+  const { languages } = useSettings();
   const shared = useShared(post);
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
   const close = () => setOpen(null);
   // What is in the line above needs no second place.
   const byHand = isByHand(useRoom(post));
-  const rest = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
+  const own = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
+  // With a second language there is a button for them over the text.
+  const adds = speaks && langsOf(post).length < 2 ? toAdd(world.sync, post, languages) : [];
+  const rest = [...own.filter((item) => !partOf(item)), ...adds, ...own.filter(partOf)];
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
   const near = [...first, ...(narrow || !post.keptAs ? share : [])];
