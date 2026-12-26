@@ -123,12 +123,13 @@ for (const [where, open] of [
   }],
 ] as const) {
   test(`italics are to be seen in every language in ${where}`, async ({ page }) => {
-    for (const [lang, own] of [['zh', '召唤'], ['zh-Hant', '召喚'], ['ja', 'かな'], ['ko', '한글'], ['en', 'words'], ['ar', 'نص'], ['th', 'คำ']] as const) {
+    for (const [lang, han] of [['zh', '召唤'], ['zh-Hant', '召喚'], ['ja'], ['ko'], ['en'], ['ar'], ['th']] as const) {
       if (lang === 'zh' || where === 'the public page') await open(page, lang);
       expect(await slants(page, lang, 'swarm it'), `Latin letters in ${lang}`).toBe(true);
       expect(await slants(page, lang, 'swarm it', 'strong'), `bold ones in ${lang}`).toBe(true);
-      // Only what is in Chinese slants without an italic of its own.
-      expect(await slants(page, lang, own), own).toBe(/^(?:zh|en)/u.test(lang));
+      // Only Han in Chinese slants without an italic of its own. A machine may have another face for upright kana than for others, so there a picture would not tell.
+      if (han) expect(await slants(page, lang, han), han).toBe(true);
+      expect((await styleOf(page, '#slant em')).slant, lang).toBe(han || lang === 'en' ? 'auto' : 'none');
     }
     // Italics take nothing from what is bold already.
     for (const lang of ['zh', 'ja', 'ko']) {
