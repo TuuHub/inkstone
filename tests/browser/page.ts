@@ -9,10 +9,12 @@ const FINE: Record<string, RegExp> = {
   chromium: /^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u,
   // 2152398850 is NS_BINDING_ABORTED.
   firefox: /downloadable font: download failed.*status=2152398850|A ServiceWorker intercepted the request and encountered an unexpected error|^error loading dynamically imported module/u,
-  webkit: /^Viewport argument key "interactive-widget" not recognized|^Cache API operation failed: Context is stopped|^TypeError: Importing a module script failed|^ResizeObserver loop completed/u,
+  webkit: /^FetchEvent\.respondWith received an error: TypeError: Load failed|^Fetch API cannot load|^Viewport argument key "interactive-widget" not recognized|^Cache API operation failed: Context is stopped|^TypeError: Importing a module script failed|^ResizeObserver loop completed/u,
 };
 export const test = base.extend<{ inside: Page }>({
   page: async ({ page, baseURL, browserName }, use) => {
+    // Without a window WebKit says of every place of the pointer that it is 0, 0 on the screen, so that it seems never to move.
+    if (browserName === 'webkit') await page.addInitScript(() => { for (const [name, of] of [['screenX', 'clientX'], ['screenY', 'clientY']] as const) Object.defineProperty(MouseEvent.prototype, name, { get(this: MouseEvent) { return this[of]; } }); });
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
@@ -40,8 +42,13 @@ export const test = base.extend<{ inside: Page }>({
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 
-/** What was copied, as somebody gets at it: by pasting it. To be asked for it is something only Chromium lets a test allow. */
+/** Chromium lets nobody copy in a test unless it is allowed to; the others know no such thing. */
+export async function letCopy(page: Page): Promise<void> {
+  if (isChromium(page)) await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+}
+/** What was copied. Only Chromium tells when it is asked; elsewhere it is pasted, as somebody would. */
 export async function copied(page: Page): Promise<string> {
+  if (isChromium(page)) return page.evaluate(() => navigator.clipboard.readText());
   await page.evaluate(() => { const field = Object.assign(document.createElement('textarea'), { id: 'pasted' }); document.body.append(field); field.focus(); });
   await page.keyboard.press('ControlOrMeta+v');
   const field = page.locator('#pasted');
@@ -50,3 +57,4 @@ export async function copied(page: Page): Promise<string> {
   await field.evaluate((element) => element.remove());
   return words;
 }
+const isChromium = (page: Page) => page.context().browser()?.browserType().name() === 'chromium';

@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
-import { copied, expect, test, textOf } from './page.ts';
+import { copied, expect, letCopy, test, textOf } from './page.ts';
 
 // The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
 const FRONT = { timeout: 40_000 };
@@ -581,8 +581,18 @@ test('a block that is dragged lands on the half it is let go over, also from the
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     const grip = page.locator('.ed-grip');
     await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
-    await grip.hover();
-    await page.mouse.down();
+    // WebKit without a window now and then takes a press for one that carries nothing.
+    await expect(async () => {
+      await grip.hover();
+      const { x, y, width, height } = (await grip.boundingBox())!;
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
+      try { await expect(page.locator('html')).toHaveAttribute('data-carried', { timeout: 1000 }); } catch (error) {
+        await page.mouse.up();
+        if (await page.getByRole('menu').or(page.locator('.hang')).count()) await page.keyboard.press('Escape');
+        throw error;
+      }
+    }).toPass();
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
     // A thin line where it would go, and what is dragged pales behind it without a frame.
@@ -2426,7 +2436,15 @@ test('what happened here lately can be copied, without a word that was written',
   await expect(page.locator('[data-name=Log]')).toHaveCount(0);
   expect(await kept()).toBeNull();
   // Everybody else does.
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); const { demo: _, ...rest } = await answer.json() as Record<string, unknown>; await route.fulfill({ response: answer, json: rest }); });
+  await page.addInitScript(() => {
+    const ask = window.fetch;
+    window.fetch = Object.assign(async (...of: Parameters<typeof ask>) => {
+      const answer = await ask(...of);
+      if (new URL(of[0] instanceof Request ? of[0].url : of[0], location.href).pathname !== '/api/me') return answer;
+      const { demo: _, ...rest } = await answer.json() as Record<string, unknown>;
+      return Response.json(rest);
+    }, ask);
+  });
   await page.evaluate(() => localStorage.removeItem('library'));
   await page.goto('/drafts');
   await page.locator('.entry a[href="/p/demo-lake"]').first().click();
@@ -2434,6 +2452,7 @@ test('what happened here lately can be copied, without a word that was written',
   await page.goBack();
   await expect(page.locator('.entry').first()).toBeVisible();
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('No "secret words" here') })); });
+  await letCopy(page);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
   await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();

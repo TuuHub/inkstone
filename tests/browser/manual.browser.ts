@@ -2,7 +2,7 @@
 
 import { readdirSync } from 'node:fs';
 
-import { copied, expect, test } from './page.ts';
+import { copied, expect, letCopy, test } from './page.ts';
 
 const pages = readdirSync('src/manual/en').map((file) => file.replace('.md', ''));
 
@@ -83,6 +83,7 @@ test('nothing moves or is gone for a moment when the editor comes, however far d
 });
 
 test('code can be copied while it is read', async ({ page }) => {
+  await letCopy(page);
   await page.goto('/docs/en/astro');
   await expect(page.locator('[data-of]')).toHaveCount(0);
   await page.locator('.ed-code', { hasText: 'npm install' }).getByRole('button', { name: 'Copy' }).click();
