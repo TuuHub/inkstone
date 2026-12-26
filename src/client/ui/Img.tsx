@@ -20,6 +20,33 @@ const known = new Map<string, string>();
 /** Seen since the app was opened. The browser still has them, though Safari needs a moment to say so. */
 const met = new Set<string>();
 
+/** How wide each one is for its height, as far as this browser has seen it in any size. */
+const shapes = new Map<string, number>();
+const shapeName = (src: string): string => OWN.exec(src)?.[1] ?? atWidth(src, 1);
+export const shapeOf = (src: string): number | null => shapes.get(shapeName(src)) ?? null;
+function noteShape(src: string, { naturalWidth: w, naturalHeight: h }: HTMLImageElement): number | null {
+  if (!w || !h) return null;
+  // A smaller one is a point off at most, so the first that is known stays: nothing moves for it.
+  if (!shapes.has(shapeName(src))) shapes.set(shapeName(src), w / h);
+  return shapeOf(src);
+}
+/** Known once the first of its bytes are here, long before all of it is. Null when it won't open. `src`: as it will be shown, so that it comes once. */
+export function shapeKnown(src: string): Promise<number | null> {
+  const known = shapeOf(src);
+  if (known) return Promise.resolve(known);
+  const image = new Image();
+  image.referrerPolicy = 'no-referrer';
+  image.src = src;
+  return new Promise((done) => {
+    const look = () => {
+      const shape = noteShape(src, image);
+      if (shape || image.complete) done(shape);
+      else window.setTimeout(look, 16);
+    };
+    look();
+  });
+}
+
 function pointsOf(name: string, src: string): Promise<string | null> {
   let asked = points.get(name);
   if (!asked) {
@@ -82,6 +109,7 @@ export function Img({ src, className = '', style, onLoad, ...rest }: React.ImgHT
       onLoad={(event) => {
         const { currentTarget } = event;
         met.add(src);
+        noteShape(src, currentTarget);
         // While pages pass, Safari leaves out pictures of a page on which something gets sharp.
         setState((now) => (now === 'coming' && !isPassing() ? 'arriving' : null));
         if (name) void pointsOf(name, src).then((url) => { if (url === null) leave(name, currentTarget); }, () => undefined);

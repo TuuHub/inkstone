@@ -7,10 +7,10 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { Caption } from './CaptionField.tsx';
+import { coverAt, CoverFigure } from './Cover.tsx';
 import { lineOf } from '#core/shared/caption.ts';
 import { bodyId, inLang, type Credit, type Fact, type PictureBy, type Post, type PostFields } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
-import { atWidth } from '#core/shared/pictures.ts';
 import { spellsOf, timesOf } from '#core/shared/spells.ts';
 import { listed, locale, t } from '#core/shared/words.ts';
 import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
@@ -295,10 +295,10 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     <article className="column version">
       {field === 'shareImage' && was.shareImage
         ? (
-          <figure className="cover">
-            <Img key={String(was.shareImage)} src={atWidth(String(was.shareImage), 1600)} alt={String(was.shareImageAlt ?? '')} referrerPolicy="no-referrer" />
+          <CoverFigure src={coverAt({ shareImage: String(was.shareImage) })}>
+            <Img key={String(was.shareImage)} src={coverAt({ shareImage: String(was.shareImage) })} alt={String(was.shareImageAlt ?? '')} referrerPolicy="no-referrer" />
             {caption.length > 0 && <figcaption className="ed-caption"><Caption line={caption} /></figcaption>}
-          </figure>
+          </CoverFigure>
         )
         : <><p className="past-name">{fieldName(past)}</p><p className="past-text" lang={lang}>{!isBlank(now[field]) && <ins className="ed-put">{words(now[field])}</ins>}<del className="ed-cut">{words(was[field])}</del></p></>}
     </article>

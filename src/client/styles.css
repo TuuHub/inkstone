@@ -1222,7 +1222,11 @@ textarea.title::placeholder { opacity: 0.45; }
 button[data-going] > .icon { animation: breathe 1.8s ease-in-out infinite alternate; }
 button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
-.cover { position: relative; margin-bottom: var(--space-6); }
+.cover { --most: max(60vh, 360px); position: relative; margin-bottom: var(--space-6); }
+/* As in the text: as wide as it is seen, and what lies on it stays on it. */
+.cover[style] { --seen: min(100%, var(--most) * var(--shape)); --beside: clamp(0px, (100% - var(--seen)) / 2, 100% - 380px); }
+/* For a moment nobody knows how high it is. Then all of it comes, and nothing is pushed away. */
+.cover[data-waits], .cover[data-waits] ~ * { opacity: 0; }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */
 .cover-add { --h: var(--size-s); position: absolute; top: var(--space-3); left: calc(56px - var(--sides) - var(--space-half)); }
 .cover-add + h1 { position: relative; }
@@ -1233,7 +1237,7 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 }
 /* In the corner, in the colour of the page for where the text comes close. */
 .length { position: absolute; z-index: 3; right: calc(var(--taken, 0px) + var(--space-3)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
-.cover img { --round: var(--radius-s); display: block; width: 100%; aspect-ratio: 2.35; border-radius: var(--round); background: var(--hover); object-fit: cover; }
+.cover img { --round: var(--radius-s); display: block; width: var(--seen, 100%); max-height: var(--most); aspect-ratio: var(--shape, auto); margin-inline: auto; border-radius: var(--round); object-fit: contain; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
 .ed { position: relative; }
@@ -2491,8 +2495,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(var(--tall) - 40px); max-height: none; margin: auto 0 0; border-radius: var(--round) var(--round) 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
   .wall { --row: 118px; gap: 6px; }
-  .cover { margin: -20px -20px 20px; }
-  .cover img { --round: 0px; aspect-ratio: 1.9; border-radius: 0; }
+  .cover { --most: 78vh; margin: -20px -20px 20px; }
+  .cover img { --round: 0px; border-radius: 0; }
   .cover figcaption { padding: 0 20px; }
   .ed-toggle-top { margin-inline-start: -4px; }
   .ed-link-image { width: 96px; }

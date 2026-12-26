@@ -19,6 +19,7 @@ import { Drafts } from './drafts.ts';
 import { shownBy } from './pages.ts';
 import { Events } from './events.ts';
 import { Exports } from './export.ts';
+import { Shapes } from './shapes.ts';
 import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
 import { Ghosts } from './ghost.ts';
@@ -125,6 +126,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const words = new Words(store, texts, config.origin);
   const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
+  const shapes = new Shapes(files, config.origin);
   const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
   const ghosts = new Ghosts(db, files, config.origin);
   const outlets = new Outlets(store, sites, shelf, outside, cards, ghosts);
@@ -482,7 +484,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, shapes, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }

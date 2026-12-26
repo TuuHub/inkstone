@@ -1926,6 +1926,53 @@ test('the line under a cover is one text, whose picture it is included', async (
   await expect(line).toHaveText('');
 });
 
+test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
+  /** Drawn here, so that it says how large it is and lies nowhere. */
+  const drawn = (w: number, h: number) => page.evaluate(([w, h]) => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+    canvas.getContext('2d')!.fillRect(0, 0, w!, h!);
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }, [w, h]);
+  const cover = page.locator('.cover img');
+  const seen = () => cover.evaluate((image: HTMLImageElement) => {
+    const { width, height } = image.getBoundingClientRect();
+    return { off: Math.abs(width / height / (image.naturalWidth / image.naturalHeight) - 1), width, height, room: image.parentElement!.clientWidth };
+  });
+  for (const [name, w, h] of [['wide', 1600, 840], ['band', 1500, 400], ['tall', 600, 1500]] as const) {
+    const body = Buffer.from(await drawn(w, h), 'base64');
+    // It takes its time, as one does that comes from far away.
+    await page.context().route(`https://pictures.example/${name}.png`, async (route) => { await new Promise((done) => { setTimeout(done, 250); }); await route.fulfill({ contentType: 'image/png', body }); });
+    await page.goto('/p/demo-build');
+    await cover.hover();
+    await page.locator('.cover').getByRole('button', { name: 'Replace' }).click();
+    const panel = page.getByRole('dialog', { name: 'Choose a cover' });
+    await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.png`);
+    await panel.getByRole('button', { name: 'Use', exact: true }).click();
+    await expect(cover).toHaveAttribute('src', new RegExp(name, 'u'));
+    await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+    const { width, height, room } = await seen();
+    if (name === 'tall') expect(height).toBeLessThanOrEqual(800 * 0.6 + 1);
+    else expect(width).toBeCloseTo(room, 0);
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+    // Opened anew, by a browser that has never seen it.
+    await page.addInitScript(() => {
+      const tops: number[] = [];
+      Object.assign(window, { tops });
+      const look = () => {
+        const title = document.querySelector('.column h1');
+        if (title && getComputedStyle(title).opacity === '1') tops.push(Math.round(title.getBoundingClientRect().top));
+        requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.reload();
+    await expect(textOf(page)).toBeVisible();
+    await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+    expect(await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)])).toHaveLength(1);
+  }
+});
+
 test('the key for a link works at once on a word just chosen', async ({ inside: page }) => {
   await page.goto('/p/demo-trip');
   const line = textOf(page).locator('p').nth(1);

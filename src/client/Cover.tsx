@@ -8,13 +8,18 @@ import { api } from './api.ts';
 import { Caption, CaptionField } from './CaptionField.tsx';
 import { canCrop, Crop } from './Crop.tsx';
 import { Alt } from './editor/cards/parts.tsx';
+import { MOST_MS } from './editor/whole.ts';
 import { useWorld } from './library.tsx';
 import { Pictures } from './Pictures.tsx';
 import { keepPicture, whyNotSent } from './sync/files.ts';
 import type { Sync } from './sync/sync.ts';
 import { Button, say } from './ui/ui.tsx';
-import { Img } from './ui/Img.tsx';
+import { Img, shapeKnown, shapeOf } from './ui/Img.tsx';
 import { undoing } from './undo.ts';
+
+const WIDTH = 1600;
+/** Where the page takes it from. */
+export const coverAt = ({ shareImage }: { shareImage: string }): string => shareImage && atWidth(shareImage, WIDTH);
 
 const NO_COVER: Partial<PostFields> = { shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null };
 const coverOf = ({ shareImage, shareImageAlt, shareImageCaption, shareImageBy }: Post) => ({ shareImage, shareImageAlt, shareImageCaption, shareImageBy });
@@ -28,7 +33,9 @@ export function removeCover(sync: Sync, post: Post): void {
 
 export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void }) {
   const { sync } = useWorld();
-  const set = (fields: Partial<PostFields>) => {
+  const set = async (fields: Partial<PostFields>) => {
+    // It goes in as high as it is.
+    await Promise.race([shapeKnown(coverAt({ shareImage: fields.shareImage! })), new Promise((done) => { setTimeout(done, MOST_MS); })]);
     // As it is by now: an upload may have taken a while.
     const was = coverOf(sync.posts.find(({ id }) => id === post.id) ?? post);
     sync.update('post', post.id, { ...NO_COVER, ...fields });
@@ -38,9 +45,9 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
     <Pictures
       label={t('Choose a cover')}
       onClose={onClose}
-      onAddress={({ src, alt = '' }) => set({ shareImage: src, shareImageAlt: alt })}
+      onAddress={({ src, alt = '' }) => void set({ shareImage: src, shareImageAlt: alt })}
       onPhoto={(photo) => {
-        set({ shareImage: photo.src, shareImageAlt: photo.alt, shareImageBy: photo.by });
+        void set({ shareImage: photo.src, shareImageAlt: photo.alt, shareImageBy: photo.by });
         void api.usePhoto(photo.src).catch(() => undefined);
       }}
       onFiles={([file]) => {
@@ -49,6 +56,28 @@ export function CoverPicker({ post, onClose }: { post: Post; onClose: () => void
       }}
     />
   );
+}
+
+/** The box of the first moment, before a picture has said how large it is: what most covers are drawn at. */
+const USUAL = 1200 / 630;
+
+/** How wide it is for its height. Undefined for a moment at first, while the page waits for it; null when it does not say. */
+function useShape(src: string): number | null | undefined {
+  const [shape, setShape] = React.useState(() => (src ? shapeOf(src) ?? undefined : null));
+  React.useLayoutEffect(() => {
+    if (!src) return undefined;
+    let here = true;
+    const timer = window.setTimeout(() => setShape((now) => (now === undefined ? USUAL : now)), MOST_MS);
+    void shapeKnown(src).then((found) => { if (here) setShape(found); });
+    return () => { here = false; window.clearTimeout(timer); };
+  }, [src]);
+  return shape;
+}
+
+/** The whole picture and never a part of it, whatever its shape. What is cut away is up to whoever chose it. */
+export function CoverFigure({ src, children, ref, ...rest }: React.ComponentProps<'figure'> & { src: string }) {
+  const shape = useShape(src);
+  return <figure {...rest} ref={ref} className="cover" data-waits={shape === undefined || undefined} style={shape ? { '--shape': shape } as React.CSSProperties : undefined}>{children}</figure>;
 }
 
 /** On top of the page, the way most sites show it. */
@@ -69,10 +98,10 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
   }, [touched]);
   if (!src) return null;
   return (
-    <figure ref={box} className="cover" data-touched={touched || undefined}>
+    <CoverFigure ref={box} src={coverAt(post)} data-touched={touched || undefined}>
       {bad === src
         ? <p className="cover-bad" data-tip={src}>{t('Cannot open the cover')}</p>
-        : <Img src={atWidth(src, 1600)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} onClick={() => setTouched(!touched)} />}
+        : <Img src={coverAt(post)} alt={post.shareImageAlt} referrerPolicy="no-referrer" onError={() => setBad(src)} onClick={() => setTouched(!touched)} />}
       {!fixed && <div className="ed-tools">
         <Alt value={post.shareImageAlt} onSave={(shareImageAlt) => sync.update('post', post.id, { shareImageAlt })} />
         {canCrop(src) && bad !== src && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}
@@ -94,6 +123,6 @@ export function Cover({ post, fixed, onChange, onDown }: { post: Post; fixed: bo
           )}
         </figcaption>
       )}
-    </figure>
+    </CoverFigure>
   );
 }

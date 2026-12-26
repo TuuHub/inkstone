@@ -79,7 +79,8 @@
 .prose > p:has(> img:only-child) { margin-block: 34px; }
 .prose :is(.kg-video-card video, .kg-embed-card iframe, .kg-widget-card iframe) { border-radius: 8px; }
 .prose .cover { margin-block: 36px; }
-.prose .cover img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+.prose .cover img { width: 100%; max-height: 76vh; margin-inline: auto; object-fit: contain; }
+.prose .cover img[style] { width: min(100%, 76vh * var(--shape)); aspect-ratio: var(--shape); }
 .prose figcaption { margin-block-start: 12px; font: var(--small)/22px var(--type); color: var(--soft); text-align: start; }
 .prose figcaption a { text-underline-offset: .2em; }
 .prose .kg-gallery-container, .prose .kg-gallery-row { gap: 8px; }
