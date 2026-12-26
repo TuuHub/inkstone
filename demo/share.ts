@@ -34,8 +34,8 @@ const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
     docs: 'Inkstone 文档',
   },
   ja: {
-    title: 'Inkstone - ノート、ブログ、論文のための執筆アプリ',
-    about: '思うままに書き、そのまま届ける。ノート、記事、論文を書いて、自分のサイトやナレッジベースに。仲間とも、AIエージェントとも一緒に書けて、オフラインでも使えます。Cloudflareでサーバーレスに、または自分のサーバーで。',
+    title: 'Inkstone - ノートとブログのための執筆アプリ',
+    about: 'Inkstoneは、ノートとブログを書くためのツール。仲間やAIも一緒に書けて、書き終えたらそのまま自分のサイトに公開できます。オフラインでも使えます。',
     docs: 'Inkstoneドキュメント',
   },
 };
