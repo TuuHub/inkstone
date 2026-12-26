@@ -210,7 +210,7 @@ export interface Operations {
     url?: string;
     /** The file itself in base64, instead of url. */
     data?: string;
-    /** A diagram in SVG to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; plain fills, no images or scripts. */
+    /** SVG diagram to edit as a board: rect, ellipse or polygon boxes with text in, marker-end arrows edge to edge; plain fills, no images/scripts. */
     svg?: string;
     /** With data: such as image/png. */
     type?: string;
