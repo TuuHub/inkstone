@@ -125,13 +125,13 @@ Hold `⌘` and click to select a whole sentence. `⌥↑` and `⌥↓` then move
 
 ## Several ways to say it
 
-Not sure how to put a sentence? With the caret in it, press `⌥↵`, or select some words and choose **Add alternative** under **Aa**. What was there is kept, and you write the new one in its place.
+Not sure how to put a sentence? With the caret in it, press `⌘⇧↵`, or select some words and choose **Add alternative** under **Aa**. What was there is kept, and you write the new one in its place.
 
-The number after it, such as `2/3`, says which one you are looking at. A click goes to the next, and resting on it lists them all. With the whole sentence selected, `⌥←` and `⌥→` do the same. Once you have decided, choose **Keep only this one**. Readers get only the one that shows.
+The number after it, such as `2/3`, says which one you are looking at. A click goes to the next, and resting on it lists them all. Once you have decided, choose **Keep only this one**. Readers get only the one that shows.
 
 ## Hide words from readers
 
-To keep words out of a post without deleting them, select them and press `⌥⌫`, or choose **Hide from readers** under **Aa**. They fade and stay where they are. The same again brings them back.
+To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa**. They fade and stay where they are. **Show to readers**, in the same place, brings them back.
 
 Hidden words are not counted, and are not on the page, behind a shared link, read out, translated or in the export of a post. Those who write with you and your agents do see them. Only words can be hidden, not a block such as a picture.
 

@@ -159,6 +159,12 @@ function dropIt({ state, view }: Editor, side: -1 | 1): boolean {
   return true;
 }
 
+const dropChosen = ({ state, view }: Editor): boolean => {
+  const it = chosenWhole(state);
+  if (it) leave(view, it, 'others');
+  return it !== null;
+};
+
 /** Where the numbers stand now, by what was drawn of them. */
 const places = new WeakMap<Element, () => number | undefined>();
 /** The sentence that a number stands after. */
@@ -199,18 +205,13 @@ export const Asides = Extension.create({
 
   addKeyboardShortcuts() {
     const { editor } = this;
-    const turn = (by: -1 | 1) => () => {
-      const it = chosenWhole(editor.state);
-      if (it) turnBy(editor.view, it, by);
-      return it !== null;
-    };
     return {
-      'Alt-Enter': () => addAlternative(editor),
-      'Alt-ArrowLeft': turn(-1),
-      'Alt-ArrowRight': turn(1),
-      'Alt-Backspace': () => toggleHidden(editor),
+      'Mod-Shift-Enter': () => addAlternative(editor),
       Backspace: () => dropIt(editor, -1),
       Delete: () => dropIt(editor, 1),
+      // A word, or a line, but what is chosen goes by any of them.
+      'Alt-Backspace': () => dropChosen(editor),
+      'Mod-Backspace': () => dropChosen(editor),
     };
   },
 

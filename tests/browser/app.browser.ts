@@ -3325,7 +3325,7 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   await still();
   await page.keyboard.press('Home');
   await still();
-  await page.keyboard.press('Alt+Enter');
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await expect(number).toContainText('2/2');
   await page.keyboard.type('Water fell.');
   // After its full stop another sentence begins.
@@ -3337,22 +3337,17 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   await page.keyboard.press('ControlOrMeta+z');
   expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
 
-  // Chosen from end to end, the keys turn to the next.
   await still();
   await page.keyboard.press('Home');
   await still();
-  await page.keyboard.press('Alt+Enter');
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await page.keyboard.type('The sky leaked.');
   await expect(number).toContainText('3/3');
   await still();
   await page.keyboard.press('Shift+Home');
   await still();
-  await page.keyboard.press('Alt+ArrowRight');
-  await expect(number).toContainText('1/3');
-  await page.keyboard.press('Alt+ArrowLeft');
-  await expect(number).toContainText('3/3');
-  // Deleted, it is only this one that goes.
-  await page.keyboard.press('Backspace');
+  // Deleted, by whichever key, it is only this one that goes.
+  await page.keyboard.press('Alt+Backspace');
   await expect(number).toContainText('2/2');
   expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
 
@@ -3377,7 +3372,7 @@ test('a sentence that is written over by an input method keeps its others', asyn
   const text = textOf(page);
   await text.click();
   await page.keyboard.insertText('下雨了。');
-  await page.keyboard.press('Alt+Enter');
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
   const keyboard = await page.context().newCDPSession(page);
   for (const word of ['天', '漏了']) {
     await keyboard.send('Input.imeSetComposition', { text: 'tian', selectionStart: 4, selectionEnd: 4 });
@@ -3399,11 +3394,14 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await text.click();
   await page.keyboard.type('It rained. Was it Tuesday? Nobody was out.');
   const line = text.locator('p').first();
+  await page.waitForTimeout(100);
   await page.keyboard.press('Home');
   for (let times = 0; times < 11; times += 1) await page.keyboard.press('ArrowRight');
   for (let times = 0; times < 16; times += 1) await page.keyboard.press('Shift+ArrowRight');
   await page.waitForTimeout(100);
-  await page.keyboard.press('Alt+Backspace');
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Hide from readers' }).click();
   await expect(line.locator('[data-hidden]')).toHaveText('Was it Tuesday? ');
   await page.keyboard.press('ControlOrMeta+a');
   await page.waitForTimeout(100);
@@ -3411,8 +3409,13 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   expect(await copied(page)).toBe('It rained. Nobody was out.');
 
   await line.locator('[data-hidden]').dblclick();
-  const bar = page.getByRole('toolbar', { name: 'Formatting' });
   await bar.getByRole('button', { name: 'Text style' }).click();
   await page.getByRole('menuitem', { name: 'Show to readers' }).click();
   await expect(line.locator('[data-hidden]')).toHaveCount(2);
+
+  // What deletes a word elsewhere deletes here too.
+  await line.locator('[data-hidden]').first().dblclick();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });

@@ -1636,7 +1636,6 @@ export const ja = {
   'Save as template': 'テンプレートとして保存',
   'Save as snippet': 'スニペットとして保存',
   'Add alternative': '別案を追加',
-  'Previous, next alternative': '前の案、次の案',
   'Hide from readers': '読者に非表示',
   'Show to readers': '読者に表示',
   'Alternatives': '別案',

@@ -1632,7 +1632,6 @@ export const zh = {
   'Save as template': '存为模板',
   'Save as snippet': '存为片段',
   'Add alternative': '添加备选',
-  'Previous, next alternative': '上一个、下一个备选',
   'Hide from readers': '对读者隐藏',
   'Show to readers': '对读者显示',
   'Alternatives': '备选',

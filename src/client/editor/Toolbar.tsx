@@ -315,8 +315,8 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     more: SIDES.map(({ id, label, icon, align }) => ({ id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); } })),
   }];
   const asides: MenuItem[] = [
-    { id: 'alternative', label: t('Add alternative'), icon: 'alternatives', keys: '⌥↵', apart: true, run: () => { addAlternative(editor); } },
-    { id: 'hidden', label: now.hidden ? t('Show to readers') : t('Hide from readers'), icon: now.hidden ? 'eye' : 'hidden', keys: '⌥⌫', run: () => { toggleHidden(editor); editor.view.focus(); } },
+    { id: 'alternative', label: t('Add alternative'), icon: 'alternatives', keys: KEYS.alternative, apart: true, run: () => { addAlternative(editor); } },
+    { id: 'hidden', label: now.hidden ? t('Show to readers') : t('Hide from readers'), icon: now.hidden ? 'eye' : 'hidden', run: () => { toggleHidden(editor); editor.view.focus(); } },
   ];
   const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[], more: MenuItem[] = []) => (
     <Pop
