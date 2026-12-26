@@ -49,7 +49,7 @@ canvas.getContext('bitmaprenderer').transferFromImageBitmap(bitmap);
 
 `pages` has the size of each in points. Typst runs in a worker, so the page never waits for it. It is 11 MB, fetched the first time somebody asks, and it goes away three minutes after the last. Files are named by what is in them, so a server may tell browsers to keep all but `letters.json` and `worker.js` for good.
 
-- **Fonts** come in slices of a few hundred letters. A page of English takes about 160 KB of them, a page of Chinese about 700 KB. `lacks` in the answer has the letters no font there knows.
+- **Fonts** come in slices of a few hundred letters. A page of English takes about 160 KB of them, a page of Chinese about 700 KB. Words drawn in an SVG picture are set with them too. `lacks` in the answer has the letters no font there knows.
 - **A picture from another site** has to allow yours to read it (CORS). One that cannot be read is a grey box, and the reason is in the console.
 - **A Content-Security-Policy** needs `'wasm-unsafe-eval'` in `script-src`, and `blob:` in `img-src` to show pages with an SVG on them.
 - **`openTypst(folder, { worker, idle })`**: `worker` starts it another way, such as `() => new Worker(new URL('@tuuhub/inkstone/typst/worker', import.meta.url), { type: 'module' })` where your bundler should have it, and `idle` is how long it stays, in milliseconds.

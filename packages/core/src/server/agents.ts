@@ -55,7 +55,7 @@ import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
 import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
-import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
+import { canChange, canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
 import { HEAR, type Said, type Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
@@ -665,7 +665,7 @@ export class Agents {
   /** Made anew each time: what is on offer follows the settings. */
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
-    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const LANG = string('Which language. The post\'s own when left out.', { enum: languages });
     const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
@@ -1410,8 +1410,14 @@ export class Agents {
       }
       if (name === 'comment' && values.length > 1) return { value: values, waits };
       const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
-      return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
+      return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : name === 'read' && input.board !== undefined ? this.board(value, offers) : value, waits };
     });
+  }
+
+  /** With how to change it, where there is something to change and this one may. */
+  private board(value: unknown, offers: Offer[]): unknown {
+    const can = canChange(offers);
+    return can && (value as { elements?: unknown }).elements ? { ...value as object, can_change: can } : value;
   }
 
   /** With what can be set there; and of several, only the one that was asked for. */
@@ -1430,7 +1436,7 @@ export class Agents {
     const error = (code: number, message: string) => ({ error: { code, message } });
     switch (method) {
       case 'tools/list':
-        return { result: { tools: verbs(this.offers(agent)).map(({ name, description, schema, hints }) => ({ name, description, inputSchema: schema, annotations: hints })) } };
+        return { result: { tools: verbs(this.offers(agent)).map(({ name, description, schema: { required, ...schema }, hints }) => ({ name, description, inputSchema: { ...schema, ...(required.length ? { required } : {}) }, annotations: hints })) } };
       case 'tools/call': {
         const done = await this.say(String(params.name), (params.arguments ?? {}) as Input, agent, signal);
         if ('wrong' in done && (done.why === 'unknown' || done.why === 'may')) return error(-32602, `No tool "${String(params.name)}"`);

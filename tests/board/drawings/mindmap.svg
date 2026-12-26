@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="640" viewBox="0 0 1000 640">
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    .branch { fill: none; stroke-width: 4; stroke-linecap: round; }
+    .twig { fill: none; stroke-width: 2; stroke-linecap: round; }
+    .b1 { stroke: #ef6c5b; } .b2 { stroke: #f2a93b; } .b3 { stroke: #3fae7a; } .b4 { stroke: #4a8fe7; }
+    .topic { font-size: 16px; font-weight: 700; fill: #fff; text-anchor: middle; }
+    .leaf { font-size: 14px; fill: #334155; }
+    .left { text-anchor: end; }
+  </style>
+  <rect width="1000" height="640" fill="#fffdf8"/>
+
+  <!-- 主干 -->
+  <path class="branch b1" d="M430,300 C380,290 390,170 320,160"/>
+  <path class="branch b2" d="M430,340 C380,350 390,470 320,480"/>
+  <path class="branch b3" d="M570,300 C620,290 610,170 680,160"/>
+  <path class="branch b4" d="M570,340 C620,350 610,470 680,480"/>
+
+  <!-- 中心 -->
+  <ellipse cx="500" cy="320" rx="96" ry="48" fill="#334155"/>
+  <text x="500" y="316" class="topic" style="font-size:19px">秋季读书会</text>
+  <text x="500" y="338" text-anchor="middle" font-size="12" fill="#cbd5e1">活动策划</text>
+
+  <rect x="200" y="140" width="120" height="40" rx="20" fill="#ef6c5b"/><text class="topic" x="260" y="166">选书</text>
+  <rect x="200" y="460" width="120" height="40" rx="20" fill="#f2a93b"/><text class="topic" x="260" y="486">场地</text>
+  <rect x="680" y="140" width="120" height="40" rx="20" fill="#3fae7a"/><text class="topic" x="740" y="166">宣传</text>
+  <rect x="680" y="460" width="120" height="40" rx="20" fill="#4a8fe7"/><text class="topic" x="740" y="486">现场流程</text>
+
+  <!-- 选书 -->
+  <path class="twig b1" d="M200,160 C170,160 180,90 140,90"/>
+  <path class="twig b1" d="M200,160 C170,160 170,160 140,160"/>
+  <path class="twig b1" d="M200,160 C170,160 180,230 140,230"/>
+  <text class="leaf left" x="132" y="95">自然文学专题</text>
+  <text class="leaf left" x="132" y="165">读者投票荐书</text>
+  <text class="leaf left" x="132" y="235">提前两周借阅</text>
+
+  <!-- 场地 -->
+  <path class="twig b2" d="M200,480 C170,480 180,420 140,420"/>
+  <path class="twig b2" d="M200,480 C170,480 170,480 140,480"/>
+  <path class="twig b2" d="M200,480 C170,480 180,540 140,540"/>
+  <text class="leaf left" x="132" y="425">二楼阅览室</text>
+  <text class="leaf left" x="132" y="485">户外草坪备选</text>
+  <text class="leaf left" x="132" y="545">茶点与座椅</text>
+
+  <!-- 宣传 -->
+  <path class="twig b3" d="M800,160 C830,160 820,90 860,90"/>
+  <path class="twig b3" d="M800,160 C830,160 830,160 860,160"/>
+  <path class="twig b3" d="M800,160 C830,160 820,230 860,230"/>
+  <text class="leaf" x="868" y="95">社区公告栏</text>
+  <text class="leaf" x="868" y="165">公众号推文</text>
+  <text class="leaf" x="868" y="235">手绘海报</text>
+
+  <!-- 流程 -->
+  <path class="twig b4" d="M800,480 C830,480 820,420 860,420"/>
+  <path class="twig b4" d="M800,480 C830,480 830,480 860,480"/>
+  <path class="twig b4" d="M800,480 C830,480 820,540 860,540"/>
+  <text class="leaf" x="868" y="425">签到与破冰</text>
+  <text class="leaf" x="868" y="485">分组讨论</text>
+  <text class="leaf" x="868" y="545">合影留言墙</text>
+
+  <text x="500" y="610" text-anchor="middle" font-size="12" fill="#94a3b8">预计参与 <tspan font-weight="bold" fill="#475569">40</tspan> 人 · 时长 <tspan font-weight="bold" fill="#475569">2</tspan> 小时</text>
+</svg>

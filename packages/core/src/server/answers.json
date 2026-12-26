@@ -1186,6 +1186,32 @@
     "taken"
    ]
   },
+  "change_board": {
+   "type": "object",
+   "properties": {
+    "address": {
+     "type": "string"
+    },
+    "markdown": {
+     "type": "string"
+    },
+    "added": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "note": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "address",
+    "markdown",
+    "added",
+    "note"
+   ]
+  },
   "check_post": {
    "type": "object",
    "properties": {
@@ -1921,6 +1947,69 @@
    "required": [
     "published"
    ]
+  },
+  "read_board": {
+   "type": "object",
+   "properties": {
+    "elements": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "type": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       },
+       "x": {
+        "type": "number"
+       },
+       "y": {
+        "type": "number"
+       },
+       "width": {
+        "type": "number"
+       },
+       "height": {
+        "type": "number"
+       },
+       "from": {
+        "type": "string"
+       },
+       "to": {
+        "type": "string"
+       },
+       "stroke": {
+        "type": "string"
+       },
+       "fill": {
+        "type": "string"
+       },
+       "frame": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "id",
+       "type",
+       "x",
+       "y",
+       "width",
+       "height"
+      ]
+     }
+    },
+    "note": {
+     "type": "string"
+    },
+    "svg": {
+     "type": "string"
+    }
+   }
   },
   "read_post": {
    "allOf": [

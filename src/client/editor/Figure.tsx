@@ -6,19 +6,26 @@ import { FigureNode } from '#text/nodes.ts';
 import type { Width } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../api.ts';
+import { redraw } from '../board/open.tsx';
 import { canCrop, Crop } from '../Crop.tsx';
 import { Pictures } from '../Pictures.tsx';
+import { isDrawing } from '../sync/files.ts';
 import { Button } from '../ui/ui.tsx';
 import type { GalleryOptions } from './cards/Gallery.tsx';
 import { Alt, Ask, Caption, isAddress, Numbered, State, Tools, useCard, useFile, Widths } from './cards/parts.tsx';
 import { Img } from '../ui/Img.tsx';
 
+/** `draws`: whether a drawing may be taken apart on a board, which takes somewhere to keep it. */
+type FigureOptions = GalleryOptions & { draws: boolean };
+
 function FigureView(props: NodeViewProps) {
-  const { node, selected, updateAttributes, extension } = props;
+  const { editor, getPos, node, selected, updateAttributes, extension } = props;
   const { src, alt, width, w, h, href } = node.attrs as { src: string; alt: string; width: Width; w: number | null; h: number | null; href: string };
-  const { take, keep, onTrouble } = extension.options as GalleryOptions;
+  const { take, keep, onTrouble, draws } = extension.options as FigureOptions;
   const card = useCard(props);
   const file = useFile(src);
+  const drawn = draws && card.live && isDrawing(src) && Boolean(file.url);
+  const draw = () => redraw(editor, getPos()!, src, keep);
   const [broken, setBroken] = React.useState<string | null>(null);
   const [picking, setPicking] = React.useState<'more' | 'other' | null>(null);
   const [cropping, setCropping] = React.useState(false);
@@ -44,16 +51,18 @@ function FigureView(props: NodeViewProps) {
               draggable={false}
               onError={() => setBroken(file.url)}
               onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}
+              onDoubleClick={drawn ? draw : undefined}
             />
           )}
         <State of={file} />
         {card.live && (
           <Tools>
+            {drawn && <Button icon="pencil" label={t('Edit board')} onClick={draw} />}
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
             <Alt value={alt} onSave={(next) => updateAttributes({ alt: next })} />
             <Ask label={t('Link')} placeholder={t('Paste a link')} value={href} check={isAddress} onSave={(next) => updateAttributes({ href: next })} button={(more) => <Button {...more} icon="link" label={t('Link')} aria-pressed={Boolean(href)} />} />
-            {canCrop(src) && file.url && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}
+            {canCrop(src) && !isDrawing(src) && file.url && <Button icon="crop" label={t('Crop')} onClick={() => setCropping(true)} />}
             <Button icon="swap" label={t('Replace')} onClick={() => setPicking('other')} />
             <Button icon="gallery" label={t('Add pictures')} onClick={() => setPicking('more')} />
           </Tools>
@@ -80,7 +89,7 @@ function FigureView(props: NodeViewProps) {
   );
 }
 
-export const Figure = FigureNode.extend<GalleryOptions>({
-  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), keep: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined }),
+export const Figure = FigureNode.extend<FigureOptions>({
+  addOptions: () => ({ take: () => Promise.reject(new Error('nowhere to put it')), keep: () => Promise.reject(new Error('nowhere to put it')), onTrouble: () => undefined, draws: false }),
   addNodeView: () => ReactNodeViewRenderer(FigureView),
 });

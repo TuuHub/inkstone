@@ -142,6 +142,14 @@ export function together(slices: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuf
   return built(0x00010000, kept);
 }
 
+/** Those of `needs` that no font has a shape for. A style sheet may name letters its file does not hold, so only the font tells. */
+export function unshaped(needs: string, fonts: Uint8Array<ArrayBuffer>[]): string {
+  const there = new Set(fonts.flatMap((font) => Array.from(mapped(viewOf(tablesOf(font).get('cmap')!)), ([letter]) => letter)));
+  const has = (letter: string) => there.has(letter.codePointAt(0)!);
+  // One that is not there as it is may be put together of its parts.
+  return [...needs].filter((letter) => !has(letter) && ![...letter.normalize('NFD')].every(has)).join('');
+}
+
 // --- Which ones ------------------------------------------------------------------------
 
 /** What a file is called, and which of the `cuts` it has. */
@@ -171,8 +179,28 @@ function byItself(main: string): { plain: string; bold: string } {
   return { plain: (/#(?:figure|ref)\(/u.test(main) ? places : '') + numbers, bold: (/^#outline\(/mu.test(main) ? contents : '') + numbers };
 }
 
-/** The faces that are named in the source, as far as it needs them. `lacks`: letters that none has. */
-export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string): { fonts: Font[]; lacks: string } {
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+/** An SVG piece by piece: a comment, words kept as they stand, a tag, another mark, or words. */
+const PIECE = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s/>!?]+)[^>]*?(\/?)>|<[^>]*>|([^<]+)/gu;
+const named = (said: string) => said.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/giu, (all, hex?: string, number?: string, name?: string) => {
+  const code = hex ? Number.parseInt(hex, 16) : Number(number);
+  return name ? ENTITIES[name.toLowerCase()]! : code <= 0x10FFFF ? String.fromCodePoint(code) : all;
+});
+/** What an SVG writes in its `<text>`. Typst sets that with the fonts of the page, so they need its letters too. */
+function writtenIn(svg: string): string {
+  let within = 0;
+  let written = '';
+  for (const [, kept, closing, tag, empty, words = ''] of svg.matchAll(PIECE)) {
+    if (tag === undefined) {
+      if (within > 0) written += kept ?? named(words);
+    } else if (/^(?:[\w-]+:)?text$/u.test(tag) && !empty) within += closing ? -1 : 1;
+  }
+  return written;
+}
+const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)/u;
+
+/** The faces that are named in the source, as far as it and the SVG pictures on its pages need them. `needs`: letters that have to have a shape. `lacks`: those no face claims. */
+export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string, svgs: string[] = []): { fonts: Font[]; needs: string; lacks: string } {
   const named = main.match(/#set text\(font: \((?:\(name: )?"([^"]+)"(?:, covers: "[^"]+"\))?, "([^"]+)"/u);
   const [latin, far] = [named?.[1] ?? 'Inter', named?.[2] ?? 'Noto Sans SC'];
   const fonts: Font[] = [];
@@ -180,7 +208,9 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   const has = (name: string, letter: number) => faces[name]?.['400']?.some((slice) => holds(slice, letter));
   // Formulas have letters of their own.
   const text = main.replace(/(?<!\\)\$[^$]*\$/gu, '');
-  const all = lettersOf(text);
+  const written = svgs.map(writtenIn);
+  const drawn = written.join('');
+  const all = lettersOf(text + drawn);
   // What Latin letters have is left to them, but for the marks both have.
   const others = (text: string) => [...lettersOf(text)].filter((letter) => letter > 0x7F && (letter >= 0x2000 || !has(latin, letter)));
   // One Latin slice alone keeps how its letters go together. Of several that are the same face Typst would take one, and that need not be the one with a to z.
@@ -198,14 +228,17 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   const heavy = parts(main, /^=+ .*$/gmu, /\*(?:\\.|[^*\\\n])+\*/gu, /#strong\[(?:\\.|[^\]\\])*\]/gu, /table\.header\(.*$/gmu, /weight: "bold"\)\[.*$/gmu, /^#set heading\(numbering: \(\.\.at\)[\s\S]*?^\}\)/gmu);
   apart(latin, latin === 'Geist Mono' ? ['400', '700'] : ['400', '700', '400i', '700i'], all);
   const more = byItself(main);
-  joined(far, '400', others(main + more.plain));
-  joined(far, '700', others(heavy + more.bold));
+  joined(far, '400', others(main + more.plain + drawn));
+  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => BOLD.test(svgs[index]!)).join('')));
   if (far !== 'LXGW WenKai') joined('LXGW WenKai', '400', others(parts(main, /_(?:\\.|[^_\\\n])+_/gu, /#emph\[(?:\\.|[^\]\\])*\]/gu)));
   const code = parts(main, /(`+)[\s\S]+?\1/gu, /#?raw\(.*$/gmu);
   if (code && latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));
   // It has the letters of code, and what the others have not.
-  if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', [...others(code), ...others(main).filter((letter) => !has(latin, letter) && !has(far, letter))]);
+  if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', [...others(code), ...others(main + drawn).filter((letter) => !has(latin, letter) && !has(far, letter))]);
   if (/(?<!\\)\$/u.test(main)) apart('STIX Two Math', ['400'], [0x61]);
-  const lacks = [...all].filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter))).map((letter) => String.fromCodePoint(letter)).filter((letter) => /\p{L}/u.test(letter)).join('');
-  return { fonts, lacks };
+  const only = (letters: Iterable<number>, what: RegExp) => [...letters].map((letter) => String.fromCodePoint(letter)).filter((letter) => what.test(letter));
+  // Emoji in the text become pictures. Those in an SVG do not.
+  const needs = [...only(all, /\p{L}/u), ...only(lettersOf(drawn), /\p{Extended_Pictographic}/u)];
+  const lacks = needs.filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter.codePointAt(0)!))).join('');
+  return { fonts, needs: needs.join(''), lacks };
 }

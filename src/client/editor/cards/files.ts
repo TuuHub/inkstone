@@ -28,6 +28,8 @@ const codeOf = async (file: File) => {
   if (isCode(file)) return await file.text();
   if (file.type !== 'image/svg+xml') return null;
   const text = await file.text();
+  // A saved board is a picture, whatever the words on it look like.
+  if (text.includes('<!-- payload-type:application/vnd.excalidraw+json -->')) return null;
   return /<script\b|<animate|@keyframes|\son\w+=/iu.test(text) ? text : null;
 };
 

@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 700" width="900" height="700">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 Z" fill="#475569"/>
+    </marker>
+  </defs>
+  <rect width="900" height="700" fill="#ffffff"/>
+  <text x="450" y="34" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="bold" fill="#111827">小区公共设施报修流程</text>
+
+  <!-- lanes -->
+  <rect x="30" y="56" width="280" height="620" fill="#f0f9ff" stroke="#cbd5e1"/>
+  <rect x="310" y="56" width="280" height="620" fill="#fefce8" stroke="#cbd5e1"/>
+  <rect x="590" y="56" width="280" height="620" fill="#f0fdf4" stroke="#cbd5e1"/>
+  <rect x="30" y="56" width="280" height="44" fill="#0284c7"/>
+  <rect x="310" y="56" width="280" height="44" fill="#ca8a04"/>
+  <rect x="590" y="56" width="280" height="44" fill="#16a34a"/>
+  <g font-family="sans-serif" font-size="16" font-weight="bold" fill="#ffffff" text-anchor="middle">
+    <text x="170" y="84">住户</text>
+    <text x="450" y="84">物业客服</text>
+    <text x="730" y="84">维修班组</text>
+  </g>
+
+  <g font-family="sans-serif" font-size="14" fill="#1f2937" text-anchor="middle">
+    <g transform="translate(170,150)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#0284c7" stroke-width="1.5"/>
+      <text y="5">在线提交报修单</text>
+    </g>
+    <g transform="translate(450,150)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#ca8a04" stroke-width="1.5"/>
+      <text y="5">受理并核实信息</text>
+    </g>
+    <g transform="translate(450,250)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#ca8a04" stroke-width="1.5"/>
+      <text y="5">判定紧急程度并派单</text>
+    </g>
+    <g transform="translate(730,250)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#16a34a" stroke-width="1.5"/>
+      <text y="5">接单并预约时间</text>
+    </g>
+    <g transform="translate(170,340)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#0284c7" stroke-width="1.5"/>
+      <text y="5">确认上门时间</text>
+    </g>
+    <g transform="translate(730,420)">
+      <rect x="-85" y="-30" width="170" height="60" rx="10" fill="#fff" stroke="#16a34a" stroke-width="1.5"/>
+      <text><tspan x="0" y="-3">现场检修</tspan><tspan x="0" y="17" font-size="12" fill="#6b7280">拍照记录处理结果</tspan></text>
+    </g>
+    <g transform="translate(170,510)">
+      <rect x="-85" y="-26" width="170" height="52" rx="10" fill="#fff" stroke="#0284c7" stroke-width="1.5"/>
+      <text y="5">验收并评价</text>
+    </g>
+    <g transform="translate(450,600)">
+      <rect x="-85" y="-26" width="170" height="52" rx="26" fill="#fef3c7" stroke="#ca8a04" stroke-width="1.5"/>
+      <text y="5">回访并归档工单</text>
+    </g>
+  </g>
+
+  <g fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)">
+    <line x1="255" y1="150" x2="365" y2="150"/>
+    <line x1="450" y1="176" x2="450" y2="224"/>
+    <line x1="535" y1="250" x2="645" y2="250"/>
+    <polyline points="730,276 730,340 255,340"/>
+    <polyline points="170,366 170,420 645,420"/>
+    <polyline points="730,450 730,510 255,510"/>
+    <polyline points="170,536 170,600 365,600"/>
+  </g>
+  <g font-family="sans-serif" font-size="12" fill="#475569" text-anchor="middle">
+    <text x="310" y="142">提交</text>
+    <text x="590" y="242">派单</text>
+    <text x="520" y="332">发送预约时间</text>
+    <text x="400" y="412">确认后上门</text>
+    <text x="520" y="502">完工通知</text>
+  </g>
+</svg>

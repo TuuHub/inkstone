@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="720" viewBox="0 0 960 720" font-family="'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif">
+  <defs>
+    <linearGradient id="nodeFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#eef2ff"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1e293b" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="960" height="720" fill="#f8fafc"/>
+  <text x="480" y="42" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">社区图书馆智能借阅系统 · 分层架构</text>
+
+  <!-- 接入层 -->
+  <g transform="translate(40, 68)">
+    <rect width="880" height="110" rx="14" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+    <text x="22" y="60" font-size="15" font-weight="700" fill="#1d4ed8">接入层</text>
+    <g filter="url(#shadow)" fill="url(#nodeFill)" stroke="#93c5fd">
+      <rect x="130" y="24" width="190" height="62" rx="10"/>
+      <rect x="385" y="24" width="190" height="62" rx="10"/>
+      <rect x="640" y="24" width="190" height="62" rx="10"/>
+    </g>
+    <g text-anchor="middle" fill="#0f172a" font-size="15" font-weight="600">
+      <text x="225" y="51">读者小程序</text>
+      <text x="480" y="51">馆员工作台</text>
+      <text x="735" y="51">自助借还机</text>
+    </g>
+    <g text-anchor="middle" fill="#64748b" font-size="12">
+      <text x="225" y="72">检索 · 预约 · 续借</text>
+      <text x="480" y="72">编目 · 盘点 · 报表</text>
+      <text x="735" y="72">扫码 · 感应识别</text>
+    </g>
+  </g>
+
+  <!-- 网关层 -->
+  <g transform="translate(40, 214)">
+    <rect width="880" height="90" rx="14" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+    <text x="22" y="50" font-size="15" font-weight="700" fill="#6d28d9">网关层</text>
+    <rect x="130" y="18" width="700" height="54" rx="10" fill="url(#nodeFill)" stroke="#c4b5fd" filter="url(#shadow)"/>
+    <text x="480" y="51" text-anchor="middle" font-size="15" fill="#0f172a"><tspan font-weight="600">API 网关</tspan><tspan dx="14" font-size="12" fill="#64748b">身份鉴权 / 访问限流 / 请求路由</tspan></text>
+  </g>
+
+  <!-- 服务层 -->
+  <g transform="translate(40, 340)">
+    <rect width="880" height="130" rx="14" fill="#ecfdf5" stroke="#a7f3d0" stroke-width="1.5"/>
+    <text x="22" y="70" font-size="15" font-weight="700" fill="#047857">服务层</text>
+    <g filter="url(#shadow)" fill="url(#nodeFill)" stroke="#6ee7b7">
+      <rect x="130" y="30" width="155" height="70" rx="10"/>
+      <rect x="312" y="30" width="155" height="70" rx="10"/>
+      <rect x="494" y="30" width="155" height="70" rx="10"/>
+      <rect x="676" y="30" width="155" height="70" rx="10"/>
+    </g>
+    <g text-anchor="middle">
+      <g font-size="15" font-weight="600" fill="#0f172a">
+        <text x="207.5" y="61">借阅服务</text>
+        <text x="389.5" y="61">书目服务</text>
+        <text x="571.5" y="61">通知服务</text>
+        <text x="753.5" y="61">推荐服务</text>
+      </g>
+      <g font-size="12" fill="#64748b">
+        <text x="207.5" y="83">借还 / 罚金</text>
+        <text x="389.5" y="83">编目 / 检索</text>
+        <text x="571.5" y="83">到期提醒</text>
+        <text x="753.5" y="83">阅读偏好</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- 数据层 -->
+  <g transform="translate(40, 506)">
+    <rect width="880" height="180" rx="14" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+    <text x="22" y="95" font-size="15" font-weight="700" fill="#c2410c">数据层</text>
+
+    <!-- 主库 -->
+    <g transform="translate(150, 36)">
+      <path d="M0,16 L0,96 C0,105 31,112 70,112 C109,112 140,105 140,96 L140,16" fill="#ffedd5" stroke="#f97316" stroke-width="1.5"/>
+      <ellipse cx="70" cy="16" rx="70" ry="16" fill="#fed7aa" stroke="#f97316" stroke-width="1.5"/>
+      <text x="70" y="66" text-anchor="middle" font-size="15" font-weight="600" fill="#7c2d12">借阅主库</text>
+      <text x="70" y="88" text-anchor="middle" font-size="12" fill="#9a3412">PostgreSQL</text>
+    </g>
+
+    <!-- 缓存 -->
+    <g transform="translate(345, 36)">
+      <path d="M0,16 v80 a70,16 0 0 0 140,0 v-80" fill="#fee2e2" stroke="#ef4444" stroke-width="1.5"/>
+      <ellipse cx="70" cy="16" rx="70" ry="16" fill="#fecaca" stroke="#ef4444" stroke-width="1.5"/>
+      <text x="70" y="66" text-anchor="middle" font-size="15" font-weight="600" fill="#7f1d1d">热点缓存</text>
+      <text x="70" y="88" text-anchor="middle" font-size="12" fill="#991b1b">Redis</text>
+    </g>
+
+    <g transform="translate(540, 54)">
+      <rect width="130" height="76" rx="10" fill="#fff" stroke="#fdba74" filter="url(#shadow)"/>
+      <text x="65" y="33" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">消息队列</text>
+      <text x="65" y="56" text-anchor="middle" font-size="12" fill="#64748b">异步事件</text>
+    </g>
+    <g transform="translate(700, 54)">
+      <rect width="130" height="76" rx="10" fill="#fff" stroke="#fdba74" filter="url(#shadow)"/>
+      <text x="65" y="33" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">对象存储</text>
+      <text x="65" y="56" text-anchor="middle" font-size="12" fill="#64748b">封面与扫描件</text>
+    </g>
+  </g>
+
+  <!-- 连接线 -->
+  <g stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#arrow)">
+    <line x1="265" y1="154" x2="265" y2="230"/>
+    <line x1="520" y1="154" x2="520" y2="230"/>
+    <line x1="775" y1="154" x2="775" y2="230"/>
+    <line x1="247.5" y1="286" x2="247.5" y2="368"/>
+    <line x1="429.5" y1="286" x2="429.5" y2="368"/>
+    <line x1="611.5" y1="286" x2="611.5" y2="368"/>
+    <line x1="793.5" y1="286" x2="793.5" y2="368"/>
+    <path d="M247.5,440 L247.5,488 L260,488 L260,540"/>
+    <path d="M429.5,440 L429.5,540"/>
+    <path d="M611.5,440 L611.5,558"/>
+    <path d="M793.5,440 L793.5,490 L805,490 L805,558"/>
+  </g>
+</svg>

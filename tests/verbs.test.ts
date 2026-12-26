@@ -8,6 +8,9 @@ import { join } from 'node:path';
 import type { Offer } from '#core/server/agents.ts';
 import type { App } from '#core/server/app.ts';
 import { verbs, type Verb } from '#core/server/verbs.ts';
+import { changeScene } from '#core/shared/board/change.ts';
+import { drawScene } from '#core/shared/board/draw.ts';
+import { LIMITS } from '#core/shared/board/scene.ts';
 import { guideFor } from '#core/shared/blocks/guide.ts';
 import { widgetGuide } from '#core/shared/text/widget-guide.ts';
 import { Place } from './fakes.ts';
@@ -87,10 +90,12 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   name_version: [['undo', { post: 'p', name: 'n', lang: 'en' }], ['undo', { to: 3, name: 'n' }]],
   restore_post: [['undo', { deleted: 'p' }]],
   delete: [['delete', { post: 'p', with_notes_under: true }]],
-  add_file: [['attach', { file: 'https://a.example/b.png', shows: 's', name: 'n', type: 'image/png' }], ['attach', { data: 'AA==', type: 'image/png' }]],
+  add_file: [['attach', { file: 'https://a.example/b.png', shows: 's', name: 'n', type: 'image/png' }], ['attach', { data: 'AA==', type: 'image/png' }], ['attach', { svg: '<svg/>', shows: 's' }]],
   make_link_card: [['attach', { link: 'https://a.example' }]],
   make_widget: [['attach', { code: '<p>', title: 't' }]],
   crop_picture: [['attach', { picture: '/media/a.png', shows: 's', part: { shape: '1:1' } }]],
+  read_board: [['read', { board: '/media/a.svg' }]],
+  change_board: [['attach', { board: '/media/a.svg', shows: 's', change: { remove: ['a'], add: [], set: [] } }]],
   save_space: [['set_up', { what: 'space', name: 's', set: { icon: 'x' } }]],
   save_tag: [['set_up', { what: 'tag', name: 't', set: { slug: 'x' } }]],
   save_block: [['set_up', { what: 'block', set: { file: 'x', was: 'y' } }]],
@@ -213,6 +218,81 @@ test('a text and its fields are written in one go, and it says how far it came',
   for (const [input, said] of [
     [{ post: 'ferry' }, 'Say what to change'], [{ markdown: 'x' }, 'A new one needs a title'], [{ title: 'x', edits: [] }, 'Say which post'], [{ post: 'ferry', colour: 'red' }, '"colour" is not something write takes. It takes: post, '],
   ] as const) expect((await wren.use('write', input)).no).toStartWith(said);
+});
+
+test('a drawing is handed over as it is written, and comes back as a picture', async () => {
+  const wren = await agentWith('Draws', { may: 'write' });
+  const svg = '<svg viewBox="0 0 90 40"><rect x="5" y="5" width="80" height="30"/><text x="45" y="24">雨 &amp; 檐沟</text></svg>';
+  const { address, markdown, no } = await wren.use('attach', { svg, shows: 'Rain' });
+  expect(no).toBeUndefined();
+  expect(address).toMatch(/\/media\/[a-f0-9]{32}\.svg$/u);
+  expect(markdown).toBe(`![Rain](${address})`);
+  const served = await fetch(address);
+  expect(served.headers.get('content-type')).toBe('image/svg+xml');
+  expect(served.headers.get('content-security-policy')).toContain('sandbox');
+  expect(await served.text()).toBe(svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
+  expect((await wren.use('attach', { svg: 'graph TD; A-->B' })).no).toStartWith('That is no SVG: ');
+  expect((await wren.use('attach', { svg, data: 'AA==' })).no).toBe('Give one of file, data, svg, link, code, picture or board.');
+  expect((await wren.use('add_file', { svg, url: address })).no).toBe('Give one of url, data or svg.');
+});
+
+test('a diagram that was edited as a board is read and changed piece by piece', async () => {
+  const wren = await agentWith('Boards', { may: 'write' });
+  const { scene } = changeScene({ elements: [], files: {}, appState: {} }, { add: [
+    { type: 'rectangle', id: 'a', text: 'Draft', x: 0, y: 0 }, { type: 'rectangle', id: 'b', text: 'Review', x: 320, y: 0 }, { type: 'arrow', id: 'ab', from: 'a', to: 'b' },
+  ] });
+  const { address } = await wren.use('attach', { svg: await drawScene(scene) });
+  const { elements, can_change: can } = await wren.use('read', { board: address });
+  expect(elements).toMatchObject([{ id: 'a', text: 'Draft', x: 0 }, { id: 'b', text: 'Review', x: 320 }, { id: 'ab', type: 'arrow', from: 'a', to: 'b' }]);
+  expect(Object.keys(can)).toEqual(['remove', 'add', 'set']);
+  // The address as a text may have it, without what comes before the path.
+  expect((await wren.use('read', { board: new URL(address).pathname })).elements).toEqual(elements);
+
+  const done = await wren.use('attach', { board: address, shows: 'Steps', change: {
+    set: [{ id: 'b', x: 320, y: 200, text: 'Ship 发布' }],
+    add: [{ type: 'ellipse', id: 'c', text: 'Done', x: 640, y: 0 }, { type: 'arrow', id: 'bc', from: 'b', to: 'c' }],
+  } });
+  expect(done.no).toBeUndefined();
+  expect(done.address).toMatch(/\/media\/[a-f0-9]{32}\.svg$/u);
+  expect(done.address).not.toBe(address);
+  expect(done.markdown).toBe(`![Steps](${done.address})`);
+  expect(done.added).toEqual(['c', 'bc']);
+  expect(done.note).toContain('in place of the old one');
+  const after = (await wren.use('read', { board: done.address })).elements;
+  expect(after).toMatchObject([{ id: 'a', ...elements[0] }, { id: 'b', text: 'Ship 发布', x: 320, y: 200 }, { id: 'ab', from: 'a', to: 'b' }, { id: 'c', text: 'Done', x: 640 }, { id: 'bc', from: 'b', to: 'c' }]);
+  // The one before stays as it was, for the history of a text that has it.
+  expect((await wren.use('read', { board: address })).elements).toEqual(elements);
+  const served = await fetch(done.address);
+  expect(served.headers.get('content-security-policy')).toContain('font-src data:; img-src data:;');
+  // It goes into the text in place of the old one, and undo brings the old one back.
+  await (await agentWith('Puts in', { may: 'write' })).use('write', { title: 'Plan', markdown: `![Steps](${address})` });
+  expect((await wren.use('write', { post: 'Plan', edits: [{ find: address, replace: done.address }] })).no).toBeUndefined();
+  await wren.use('undo', { post: 'Plan' });
+  expect((await wren.use('read', { post: 'Plan' })).markdown).toBe(`![Steps](${address})`);
+
+  // What cannot be done is said so that the next try can be another.
+  for (const [change, said] of [
+    [{ set: [{ id: 'zz', x: 1 }] }, 'No element with id zz'], [{ set: [{ id: 'a', colour: 'red' }] }, 'set knows nothing called "colour"'],
+    [{ set: [{ x: 1 }] }, 'needs the id'], [{ add: [{ type: 'rectangle', x: '10' }] }, 'x is out of range. It is a number'], [{ remove: 'a' }, 'remove is a list of ids'],
+    [{}, 'Say what to change'], [{ move: [] }, '"move" is not something'],
+  ] as const) expect((await wren.use('attach', { board: done.address, change })).no).toContain(said);
+  const source = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="8" height="8"/></svg>';
+  const drawn = (await wren.use('attach', { svg: source })).address;
+  const flat = await wren.use('read', { board: drawn });
+  // As it was sent, to go on from.
+  expect(flat).toEqual({ note: expect.stringContaining('attach a new svg'), svg: source });
+  expect((await wren.use('attach', { board: drawn, change: { remove: ['a'] } })).no).toBe(flat.note);
+  const dot = (await wren.use('attach', { data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', type: 'image/png' })).address;
+  for (const [board, said] of [[dot, 'only an SVG'], ['https://a.example/media/0123456789abcdef0123456789abcdef.svg', 'Only pictures kept here'], [`${at.origin}/media/0123456789abcdef0123456789abcdef.svg`, 'no picture at that address']] as const) {
+    expect((await wren.use('read', { board })).no).toContain(said);
+  }
+  // Told by its size, before all of it is read.
+  const huge = (await wren.use('attach', { svg: `<svg><!--${' '.repeat(LIMITS.svg)}--></svg>` })).address;
+  expect((await wren.use('read', { board: huge })).no).toContain('too large');
+  // One who may only look sees what is there, and is not told how to change it.
+  const peek = await agentWith('Peeks at boards', { may: 'read' });
+  expect(Object.keys(await peek.use('read', { board: address }))).toEqual(['elements']);
+  expect((await peek.use('change_board', { board: address, remove: ['a'] })).no).toBeDefined();
 });
 
 test('an earlier text is only brought back where it belongs', async () => {
