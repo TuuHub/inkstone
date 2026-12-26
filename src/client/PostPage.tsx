@@ -2,7 +2,8 @@ import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
-import { isEmpty, type Issue } from '#core/shared/checks.ts';
+import { madeFrom } from '#core/shared/behind.ts';
+import type { Issue } from '#core/shared/checks.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
@@ -45,6 +46,7 @@ import { spaceName, useSpaces } from './spaces.tsx';
 import { tellUnlike, useUnlike } from './unlike.ts';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
+import { catchUp, FallenBehind, Translate, useBegun } from './Translation.tsx';
 import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
@@ -309,6 +311,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const undock = () => { setActive(null); setDraft(null); };
 
   const info = reading.texts[lang];
+  useBegun(post, lang, editor, reading);
   const length = count && info?.words ? lengthOf(info.words, lang) : null;
   /** A cover could stand over it. */
   const bare = !note && writes && !post.shareImage;
@@ -398,7 +401,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {post.keptAs && <span>{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
-            {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
+            {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} marks={reading.marks} />}
+            {text && writes && !main && !info?.empty && info?.behind && <FallenBehind post={post} lang={lang} behind={info.behind} marks={reading.marks} />}
             {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}
@@ -592,7 +596,7 @@ function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: 
       id: code,
       label: ownName(code),
       checked: code === lang,
-      ...(code !== post.lang && reading.texts[code]?.empty ? { hint: t('Not written yet') } : {}),
+      ...(code === post.lang ? {} : reading.texts[code]?.empty ? { hint: t('Not written yet') } : reading.texts[code]?.behind ? { hint: t('Original changed') } : {}),
       run: () => go(to.text(post, code)),
     })),
     ...(writes ? languages.filter((code) => !all.includes(code)) : []).map((code, index) => ({
@@ -605,14 +609,20 @@ function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: 
         go(to.text(post, code));
       },
     })),
+    // One from before this was noted, or brought in from elsewhere.
+    ...(writes && lang !== post.lang && reading.texts[lang] && !reading.texts[lang].empty && !madeFrom(post, lang) ? [{
+      id: 'watch', label: t('Tell me when the original changes'), icon: 'bell' as const, apart: true, run: () => sync.update('post', post.id, catchUp(lang, reading.marks)),
+    }] : []),
   ];
-  const name = `${t('Language')} ${ownName(lang)}`;
+  /** Another one than that in sight, which says so itself. */
+  const isBehind = all.some((code) => code !== lang && reading.texts[code]?.behind) || undefined;
+  const name = [t('Language'), ownName(lang), ...(isBehind ? [t('Original changed')] : [])].join(' ');
   return (
     <Pop
       label={t('Language')}
       button={(props) => (narrow
-        ? <button type="button" aria-label={name} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>
-        : <Button icon="tongue" aria-label={name} {...props}><span lang={lang}>{ownName(lang)}</span></Button>)}
+        ? <button type="button" aria-label={name} data-behind={isBehind} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>
+        : <Button icon="tongue" aria-label={name} data-behind={isBehind} {...props}><span lang={lang}>{ownName(lang)}</span></Button>)}
     >
       {(close) => <Menu onDone={close} items={items} />}
     </Pop>
@@ -671,22 +681,4 @@ function Original({ post }: { post: Post }) {
 function Coming() {
   if (useStatus() === 'offline') return <p className="blank" data-late="">{t('Offline, not available')}</p>;
   return <div className="prose coming" role="status" aria-label={t('Downloading')}><p><i /><i /><i /><i /></p><p><i /><i /><i /></p></div>;
-}
-
-function Translate({ post, lang, editor }: { post: Post; lang: string; editor: Editor | null }) {
-  const { sync, read } = useWorld();
-  const from = async () => {
-    const held = sync.open(post.id);
-    await held.ready;
-    // Somebody may have begun to write while it was on its way.
-    if (editor && !editor.isDestroyed && isEmpty(editor.state.doc)) editor.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
-    held.release();
-    if (!inLang(post, 'title', lang)) sync.update('post', post.id, { [langField(post, 'title', lang)]: post.title }, true);
-    editor?.commands.focus('start');
-  };
-  return (
-    <p className="translate">
-      <button type="button" onClick={() => void from()}>{t('Copy from {language}', { language: languageName(post.lang) })}</button>
-    </p>
-  );
 }

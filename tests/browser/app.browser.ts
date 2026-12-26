@@ -2494,3 +2494,52 @@ test('a note is in one language', async ({ inside: page }) => {
   await page.keyboard.type('fanyi');
   await expect(page.getByRole('option', { name: /^(?:Add|Switch to) / }).first()).toBeVisible();
 });
+
+test('a translation says when its original has changed, and stops once it has caught up', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.getByRole('button', { name: 'Add translation' }).click();
+  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
+  await page.keyboard.press('Enter');
+  await page.goto('/p/demo-start');
+  const now = page.locator('.head').getByRole('button', { name: /^Language / });
+  await now.click();
+  await page.getByText('Add Japanese').click();
+  await textOf(page).click();
+  await page.keyboard.type('インクストーン');
+  await expect(page.getByRole('button', { name: 'Copy from English' })).toHaveCount(0);
+  const line = page.locator('.translate');
+  await expect(line).toHaveCount(0);
+  // It is noted a moment after the first word.
+  await page.waitForFunction(() => document.querySelector('.kept')?.getAttribute('data-at') === 'saved');
+
+  await now.click();
+  await page.getByText('English', { exact: true }).click();
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' And one thing more.');
+  await expect(now).toHaveAttribute('data-behind', 'true');
+  await now.click();
+  await expect(page.getByText(/日本語\s*Original changed/u).first()).toBeVisible();
+  await page.getByText('日本語').click();
+  await expect(line).toContainText('The original has changed in 1 place');
+
+  // An agent can be asked, once.
+  await line.getByRole('button', { name: /^Have .+ update it$/u }).click();
+  await expect(line.getByRole('button', { name: /^Have / })).toHaveCount(0);
+  await expect(page.getByText('Bring this translation up to date with the original')).toBeVisible();
+
+  await line.getByRole('button', { name: 'It is up to date' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(textOf(page)).toHaveText('インクストーン');
+
+  // One that was there before is watched once somebody wants it to be.
+  await now.click();
+  await page.getByText('中文', { exact: true }).click();
+  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  await now.click();
+  await page.getByText('Tell me when the original changes').click();
+  await now.click();
+  await expect(page.getByText('日本語', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tell me when the original changes')).toHaveCount(0);
+});

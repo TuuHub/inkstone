@@ -29,7 +29,7 @@ export function filled(node: JSONContent, blanks: Blanks): JSONContent {
 }
 
 /** What makes one post that one and no other, or says who had a hand in it. */
-const ITS_OWN = new Set(['authors', 'credits', 'canonical', 'space', 'under', 'order', 'slug', 'status', 'stage', 'deferred', 'publishedAt', 'archivedAt', 'keptAs', 'follows', 'lang', 'langs']);
+const ITS_OWN = new Set(['authors', 'credits', 'canonical', 'space', 'under', 'order', 'slug', 'status', 'stage', 'deferred', 'publishedAt', 'archivedAt', 'keptAs', 'follows', 'lang', 'langs', 'madeFrom']);
 
 /**
  * What a post begun as this one has from it, besides its text: every field that

@@ -132,7 +132,9 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 
 ## Another language
 
-Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, Writing**.
+Add a language to a post with `⌘K`, and write the two side by side. Which languages there are, and whether new posts start with them, is under **Settings, Writing**. The button with the language, over the text, leads from one to the other.
+
+Change the original later, and that button has a dot. The translation then says in how many places the original has changed. Ask an agent to update it, which changes only what no longer matches, or press **It is up to date** once you have seen to it yourself. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
 
 ## The way you like it
 

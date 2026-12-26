@@ -175,6 +175,8 @@ export interface PostFields {
   /** Kept to be used again, and no post: a template that others begin as, or a snippet that is put into them. Missing for all others, and never changed later. */
   keptAs?: KeptAs;
   [byLanguage: `${ByLanguage}:${string}`]: string;
+  /** What the original was when this language was last brought up to it: see behind.ts. */
+  [made: `madeFrom:${string}`]: string;
   /** The answer to a field its site has, one for every language. */
   [own: `own:${string}`]: string;
 }
@@ -521,6 +523,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoTitle: text(500),
     seoDescription: text(2000),
     keptAs: oneOf(...KEPT_AS),
+    madeFrom: (value) => typeof value === 'string' && value.length <= 100_000 && /^[\da-z.]*$/u.test(value),
     own: text(5000),
   },
   tag: { slug, name: text(80) },
@@ -552,7 +555,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     asks: (value) => value === null || (text(100)(value) && value !== ''),
   },
 };
-const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [], block: [] };
+const SPLIT: Record<Writable, readonly string[]> = { post: [...BY_LANGUAGE, 'madeFrom'], tag: ['name'], settings: [], remark: [], space: [], block: [] };
 
 /** Whether a browser or an agent may say it, rather than this server alone. */
 export const isField = (model: ModelName, key: string): boolean => isWritable(model) && Object.hasOwn(CHECKS[model], key.split(':', 1)[0]!);
@@ -595,7 +598,7 @@ export function said(post: Post, lang: string, opening = '') {
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
   const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, follows: _e, keptAs: _k, ...fields } = post;
-  return fields;
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith('madeFrom:'))) as Partial<PostFields>;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');

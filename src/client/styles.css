@@ -1161,9 +1161,12 @@ textarea.title::placeholder { opacity: 0.45; }
 /* Where something is still to be said. */
 .facts .fact-value:placeholder-shown, .facts .fact-value:empty { min-width: 4em; border-color: var(--line-2); }
 .facts textarea:focus { outline: 0; border-color: var(--ink-3); }
-.translate { margin: calc(var(--space-2) * -1) 0 var(--space-5); color: var(--ink-3); }
+.translate { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: calc(var(--space-2) * -1) 0 var(--space-5); color: var(--ink-3); }
 .translate button { color: var(--accent); }
 .translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* One of the languages behind it has fallen behind. */
+button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
 .cover { position: relative; margin-bottom: var(--space-6); }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */

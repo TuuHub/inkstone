@@ -63,6 +63,7 @@ export interface Post {
   featured?: boolean;
   authors?: string[];
   translations?: string[];
+  translations_behind?: string[];
   fields?: Record<string, string | number | boolean | string[]>;
   published_at?: string | null;
   url?: string | null;
@@ -654,6 +655,7 @@ export interface Operations {
     conventions_version?: string;
     conventions_page?: string;
     sheet?: Record<string, unknown>;
+    behind?: { title?: string; changed: string[]; taken_out?: number; moved?: boolean; what_to_do: string };
     reading: string;
     excerpt: string;
     seo_title: string;
@@ -956,6 +958,8 @@ export interface Operations {
       /** What it helped with, in a few words */
       note?: string;
     }[];
+    /** With lang: says all the original does. */
+    caught_up?: boolean;
     /** Put away, or brought back. */
     archived?: boolean;
     /** What for, in a few words of the owner's language. The very same for all of one matter: they see it, keep it or take it back as one. */

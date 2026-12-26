@@ -11,6 +11,7 @@ import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { blocksOf } from '#core/shared/blocks/draw.ts';
 import { fieldsOf } from '#core/shared/fields.ts';
 import { drawsWith, placesOf } from '#core/shared/says.ts';
+import { behindOf, madeFrom, marksOf, type Behind } from '#core/shared/behind.ts';
 import { checkPost, languageName, type CheckedText, type Issue } from '#core/shared/checks.ts';
 import { addressOf, bodyId, dayOf, hasNews, inLang, isLent, isPerson, langsOf, MAIN, NEW_SPACE, OWNER, type Block, type KeptAs, type Post, type Release, type SettingsFields, type Space, type SpaceFields, type Tag } from '#core/shared/model.ts';
 import { may, mayAt, mayIn, maySome, type Ability, type Permission } from '#core/shared/may.ts';
@@ -272,11 +273,14 @@ export function useText(body: string): { doc: Y.Doc } | null {
 
 export interface Reading {
   issues: Issue[];
-  texts: Record<string, { words: number; opening: string; empty: boolean }>;
+  /** `behind`: what the original says that this one does not yet. */
+  texts: Record<string, { words: number; opening: string; empty: boolean; behind: Behind | null }>;
+  /** What the original is now, to keep beside a translation of it. */
+  marks: string;
   /** Whether nothing of it is still on its way here. */
   whole: boolean;
 }
-const NOTHING: Reading = { issues: [], texts: {}, whole: true };
+const NOTHING: Reading = { issues: [], texts: {}, marks: '', whole: true };
 
 /** Every language of a post, read and checked again a moment after each change. */
 export function useReading(post: Post): Reading {
@@ -302,11 +306,15 @@ export function useReading(post: Post): Reading {
         const node = read(held.doc);
         return { lang, node, opening: openingOf(node) };
       });
+      const original = texts.find(({ lang }) => lang === latest.current.lang)?.node;
+      const many = original && open.length > 1 ? original : null;
       setReading({
         issues: checkPost(latest.current, texts, host.grammar, fields.current, { origin, languages: sync.settings.languages, posts: (id) => sync.posts.find((other) => other.id === id) }),
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
           words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
+          behind: many && behindOf(madeFrom(latest.current, lang), latest.current.title, many),
         }])),
+        marks: many ? marksOf(latest.current.title, many) : '',
         whole: here.length === open.length,
       });
     };
