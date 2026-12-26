@@ -3,7 +3,7 @@
 // which it lays down as much ink as PingFang, so that a text looks as heavy there
 // as on a Mac. Its size stays: the two are the same within a hundredth.
 //
-//   bun run parts      into dist/assets and dist/faces/face-han.css
+//   bun run parts      into dist/assets and dist/faces/face-han.css, and into dist/theme.js what asks for it
 //
 // None of it is in `files.json`, or everybody's offline mode would fetch it.
 
@@ -15,6 +15,8 @@ import { isMainThread } from 'node:worker_threads';
 
 // @ts-expect-error: it comes without types
 import subset from 'subset-font';
+
+import { fitted } from '#core/shared/fitted.ts';
 
 const root = join(import.meta.dir, '../..');
 const from = join(root, 'node_modules/@fontsource-variable/noto-sans-sc');
@@ -69,6 +71,8 @@ async function make(): Promise<void> {
     return `@font-face{font-family:'Chinese Fitted';font-display:swap;font-weight:${asked};src:url(../assets/${name}) format('woff2');unicode-range:${range}}`;
   });
   writeFileSync(join(root, 'dist/faces/face-han.css'), `${sheet.join('\n')}\n`);
+  const theme = readFileSync(join(root, 'public/theme.js'), 'utf8').trimEnd();
+  writeFileSync(join(root, 'dist/theme.js'), `${theme}\n\n// Chinese letters, where there are none.\n(${fitted.toString()})();\n`);
 }
 
 if (!isMainThread) globalThis.addEventListener('message', ({ data }: MessageEvent<Job>) => void cut(data).then(() => postMessage(null)));

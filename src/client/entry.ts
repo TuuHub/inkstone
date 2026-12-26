@@ -13,10 +13,7 @@ import './styles.css';
 import './ui/pass.css';
 import '@bunizao/blocks/hover-cover.css';
 import './ui/rooms.css';
-import { fitted } from '#core/shared/fitted.ts';
 import { titles } from './titles.ts';
-
-fitted();
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');
 else {

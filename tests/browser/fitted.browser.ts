@@ -37,6 +37,28 @@ for (const path of ['/docs/zh/start', '/read']) {
   });
 }
 
+test('where there are no Chinese letters at all, a page waits for them, but not for ever', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ userAgent: LINUX, baseURL });
+  // Boxes are narrower than letters.
+  await context.addInitScript(() => { CanvasRenderingContext2D.prototype.measureText = () => ({ width: 12 }) as TextMetrics; });
+  const page = await context.newPage();
+  let come = () => {};
+  await page.route('**/faces/face-han.css', async (route) => { await new Promise<void>((done) => { come = done; }); await route.continue().catch(() => undefined); });
+  const seen = page.locator('.prose').first();
+  for (const path of ['/docs/zh/start', '/docs/zh/write']) {
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(seen).toBeAttached();
+    await expect(seen).toBeHidden();
+    if (path.endsWith('start')) come();
+    await expect(seen).toBeVisible({ timeout: 6000 });
+  }
+  come();
+  // One in Latin letters has nothing to wait for.
+  await page.goto('/docs/en/start', { waitUntil: 'commit' });
+  await expect(seen).toBeVisible({ timeout: 2000 });
+  await context.close();
+});
+
 test('offline mode does not fetch them for everybody', async ({ request }) => {
   const files = await (await request.get('/files.json')).json() as string[];
   expect(files.length).toBeGreaterThan(50);
