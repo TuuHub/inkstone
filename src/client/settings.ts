@@ -130,18 +130,20 @@ export function findSettings(world: World, query: string): Found[] {
 /** Opens the page a setting is on and points at it for a moment. */
 export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
-  const point = (again = true) => {
+  const until = Date.now() + 5000;
+  let opened = false;
+  window.setTimeout(function point(): void {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);
-    if (!row) {
-      // It may be among those that a row of its own opens.
-      const over = [...document.querySelectorAll<HTMLElement>('.sets [data-holds][aria-expanded="false"]')].find(({ dataset }) => dataset.holds!.split('\n').includes(name));
-      if (over && again) { over.click(); window.setTimeout(() => point(false), 250); }
+    if (!row?.checkVisibility()) {
+      // It may be among those that a row of its own opens, or wait for the answer to what stands over it.
+      const over = !row && !opened && [...document.querySelectorAll<HTMLElement>('.sets [data-holds][aria-expanded="false"]')].find(({ dataset }) => dataset.holds!.split('\n').includes(name));
+      if (over) { over.click(); opened = true; }
+      if (Date.now() < until) window.setTimeout(point, over ? 250 : 60);
       return;
     }
     row.scrollIntoView({ block: 'center' });
     row.removeAttribute('data-found');
     void (row as HTMLElement).offsetWidth;
     row.setAttribute('data-found', '');
-  };
-  window.setTimeout(point, 60);
+  }, 60);
 }

@@ -48,7 +48,7 @@ const host: Bun.Server<undefined> = Bun.serve({ port: 0, async fetch(request): P
   return Response.json([...new Set(inside.map((one) => one.split('/')[0]!))].map((name) => ({ name, type: inside.includes(name) ? 'file' : 'dir', sha: '' })));
 } });
 
-const port = 4793;
+const port = 4783;
 const origin = `http://localhost:${port}`;
 const { app, server } = start(configFrom({}, { PORT: String(port), ORIGIN: origin, SITE_TOKEN: 'site' }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), times: { every: 20, late: 200 } });
 afterAll(() => { void server.stop(true); void host.stop(true); });

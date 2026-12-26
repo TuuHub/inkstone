@@ -55,6 +55,10 @@ export default defineConfig({
     'jsx-a11y/alt-text': 'off', 'jsx-a11y/anchor-has-content': 'off', 'jsx-a11y/click-events-have-key-events': 'off', 'jsx-a11y/control-has-associated-label': 'off', 'jsx-a11y/interactive-supports-focus': 'off', 'jsx-a11y/media-has-caption': 'off', 'jsx-a11y/no-autofocus': 'off', 'jsx-a11y/no-noninteractive-element-interactions': 'off', 'jsx-a11y/no-noninteractive-element-to-interactive-role': 'off', 'jsx-a11y/no-noninteractive-tabindex': 'off', 'jsx-a11y/no-static-element-interactions': 'off', 'jsx-a11y/prefer-tag-over-role': 'off',
   },
   overrides: [
+    // What a browser runs: a warning or an error stands in the log people can send, and anything else was forgotten there.
+    { files: ['src/client/**', 'packages/*/src/**'], rules: { 'no-console': ['error', { allow: ['warn', 'error'] }] } },
+    // A command answers there.
+    { files: ['packages/typst/src/bin.ts'], rules: { 'no-console': 'off' } },
     // It reads a file of its own that has comments in it.
     { files: ['cloudflare/get.js'], rules: { 'typescript/no-implied-eval': 'off' } },
     { files: ['**/tests/**'], rules: { 'typescript/no-implied-eval': 'off', 'typescript/require-array-sort-compare': 'off', 'typescript/no-this-alias': 'off', 'typescript/restrict-template-expressions': 'off' } },

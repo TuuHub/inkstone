@@ -26,7 +26,7 @@ import { Button, dayLines, Menu, moment, NARROW, Pop, shortDay, signOf, useMedia
 import { Img, inSmall } from './ui/Img.tsx';
 import { Knocks, useKnocks } from './Knocks.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
-import { useWants, Wants } from './Wants.tsx';
+import { useAsksCome, useWants, Wants } from './Wants.tsx';
 
 const EMPTY: Partial<Record<Shelf, string>> = { all: t('No posts'), drafts: t('No drafts'), published: t('Nothing published yet'), waiting: t('All caught up'), archived: t('Nothing archived') };
 const year = new Intl.DateTimeFormat(locale, { year: 'numeric' });
@@ -167,6 +167,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const needs = useNeeds();
   const wants = useWants(at);
   const knocks = useKnocks(at);
+  const comes = useAsksCome(at) && shelf === 'waiting';
   const today = useToday();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
@@ -187,7 +188,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const rows = (over: React.ReactNode) => (
     <div className="scroll">
       {over}
-      {shown.length || asked.length || come.length ? (
+      {comes ? null : shown.length || asked.length || come.length ? (
         <div className="entries" {...howListed(prefs)}>
           <Knocks knocks={come} />
           <Wants wants={asked} />

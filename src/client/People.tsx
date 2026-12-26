@@ -13,7 +13,7 @@ import { Icon, type IconName } from '#ui/icons.tsx';
 import { SwitchRow } from '#ui/Rows.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { Group, Levels, NoAnswer, SetRow, type Level } from './parts.tsx';
+import { Comes, Group, Levels, NoAnswer, SetRow, type Level } from './parts.tsx';
 import { Reach } from './Reach.tsx';
 import { Link, to } from './route.ts';
 import { showWhole } from './settings/parts.tsx';
@@ -130,7 +130,7 @@ export function Members() {
   };
   const close = React.useCallback(() => setInviting(false), []);
 
-  return (
+  return (<>
     <Group name={t('Members')} tail={<Button icon="plus" onClick={() => setInviting(true)}>{t('Invite')}</Button>}>
       <ul className="agents">
         <li className="agent">
@@ -155,5 +155,6 @@ export function Members() {
       <NoAnswer to={people} />
       {inviting && <Invite onClose={close} onMade={load} />}
     </Group>
-  );
+    <Comes of={people} />
+  </>);
 }

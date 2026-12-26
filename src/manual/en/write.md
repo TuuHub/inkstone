@@ -91,7 +91,7 @@ The name of the template under the title leads to the others, as does **Template
 
 ## Make a template
 
-Write a post the way you want the next ones to begin and choose **Template › Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+Write a post the way you want the next ones to begin and choose **Template, Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
 
 In a template, **Details** adds one more to ask for. Click its name to rename or remove it. How headings count and what the pages look like is set beside the PDF, as in any post.
 
@@ -178,7 +178,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 

@@ -521,6 +521,39 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await page.evaluate(async () => {
+    const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+    const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+    const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
+    // Two in one line. What it is told first is how things are written here.
+    const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+    const told = JSON.stringify(await call(change));
+    await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+  });
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const text = textOf(page);
+  const [was, is] = [text.locator('.ed-was'), text.locator('.ed-touched')];
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(is).toContainText('Inkstone wasis where theyyou write');
+  await expect(was).toHaveCount(0);
+  const way = bar.getByRole('button', { name: 'Paragraph by paragraph' });
+  await way.click();
+  await expect(way).toHaveAttribute('aria-pressed', 'true');
+  await expect(was).toContainText('Inkstone is where you write');
+  await expect(is).toContainText('Inkstone was where they write');
+  // Right over it.
+  await expect(text.locator('.ed-was + .ed-touched')).toHaveCount(1);
+  await bar.getByRole('button', { name: 'Collapse' }).click();
+  await expect(was).toHaveCount(0);
+  await expect(text).toContainText('Inkstone was where they write');
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(was).toHaveCount(1);
+  await way.click();
+  await expect(was).toHaveCount(0);
+});
+
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1280, height: 420 });
