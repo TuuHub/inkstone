@@ -19,7 +19,8 @@ const { hasNews } = await import('#core/shared/model.ts');
 
 const port = 4787;
 const { app, server } = start(configFrom({}, { PORT: String(port), ORIGIN: `http://localhost:${port}` }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')) });
-afterAll(() => { void server.stop(true); });
+// With its asking after what went out, which would go on into the tests of other files.
+afterAll(() => { app.close(); void server.stop(true); });
 app.store.set('settings', 'settings', { languages: ['en', 'zh', 'ja'] });
 let known = 0;
 const as = (may: 'write' | 'publish' = 'publish') => {
