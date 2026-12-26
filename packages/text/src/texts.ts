@@ -4,6 +4,7 @@ import { getSchema, type Extensions, type JSONContent } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 
+import { forReaders } from './aside.ts';
 import type { Picture } from './cards.ts';
 import { withFootnotes } from './footnotes.ts';
 import { markupOf, type Markup } from './html.ts';
@@ -56,9 +57,9 @@ export class Texts {
 
   fromJSON = (json: JSONContent): ProseMirrorNode => ProseMirrorNode.fromJSON(this.schema, json);
 
-  /** A whole text. */
+  /** A whole text, as readers get it. */
   html(node: ProseMirrorNode, { lang, numbering, footnotes = true }: HtmlOptions = {}): string {
-    const { content = [] } = node.toJSON() as JSONContent;
+    const { content = [] } = forReaders(node).node.toJSON() as JSONContent;
     const html = this.markup(content, readPaper(content, lang, numbering), true);
     return footnotes ? withFootnotes(html) : html;
   }

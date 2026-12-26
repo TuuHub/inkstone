@@ -93,3 +93,19 @@ test('quotes in code stay straight', () => {
   expect(pressed('<p>a <code>^word$</code> b</p>', ['"'], true)).toBe('<p>a “^<code>word$</code>” b</p>');
   expect(pressed('<pre><code>let a = ^b$;</code></pre>', ['"'], true)).toBe('<pre><code>let a = "^b$";</code></pre>');
 });
+
+test('a pair in a pair of its kind takes its turn', () => {
+  expect(pressed('<p>《论^雨天$读本》</p>', ['《'])).toBe('<p>《论〈^雨天$〉读本》</p>');
+  expect(pressed('<p>他说“今天^很冷$”</p>', ['“'])).toBe('<p>他说“今天‘^很冷$’”</p>');
+  expect(pressed('<p>「他说^好$」</p>', ['「'])).toBe('<p>「他说『^好$』」</p>');
+  expect(pressed('<p>《论〈^雨天$很长〉》</p>', ['《'])).toBe('<p>《论〈《^雨天$》很长〉》</p>');
+  // Around one that is there already, that one gives way, and comes back.
+  expect(pressed('<p>读^论《雨》$吧</p>', ['《'])).toBe('<p>读《^论〈雨〉$》吧</p>');
+  expect(pressed('<p>读^论《雨》$吧</p>', ['《', '《'])).toBe('<p>读^论《雨》$吧</p>');
+  expect(pressed('<p>《论^雨天$读本》</p>', ['《', '《'])).toBe('<p>《论^雨天$读本》</p>');
+  // An apostrophe is no quote, and one that was never closed is not around anything.
+  expect(pressed('<p>^he said “don’t”$ twice</p>', ['"'], true)).toBe('<p>“^he said ‘don’t’$” twice</p>');
+  expect(pressed('<p>“one ^two$</p>', ['“'])).toBe('<p>“one “^two$”</p>');
+  expect(pressed('<p>《a》和^b$，《c》</p>', ['《'])).toBe('<p>《a》和《^b$》，《c》</p>');
+  expect(pressed('<p>‘^雨$’</p>', ['“'])).toBe('<p>‘“^雨$”’</p>');
+});

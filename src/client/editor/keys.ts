@@ -4,10 +4,12 @@ import { Plugin, TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
 import type { TextKeyName } from '#core/shared/keys.ts';
+import { moveSentence } from '#tiptap/sentences.ts';
 import { asLast } from '../prefs.ts';
 import { isShownFirst, openPost, router } from '../route.ts';
 import { handOn, meantInText } from '../shortcuts.ts';
 import { alignAt, setAlign } from './align.ts';
+import { addAlternative } from './asides.ts';
 import { moveBlock } from './blocks.ts';
 
 export interface KeysOptions {
@@ -23,6 +25,9 @@ export interface KeysOptions {
 
 const heading = (level: 2 | 3 | 4) => (editor: Editor) => editor.commands.toggleHeading({ level });
 const makesCode = (editor: Editor) => editor.commands.toggleCodeBlock(editor.isActive('codeBlock') ? undefined : asLast());
+const langOf = ({ view }: Editor) => view.dom.lang || 'en';
+/** A sentence that is chosen whole goes past the next one, anything else goes with its block. */
+const move = (direction: -1 | 1) => (editor: Editor) => editor.commands.command(moveSentence(direction, langOf(editor))) || editor.commands.command(moveBlock(direction));
 /** What each of them does here. By the usual keys the parts of the text do it themselves. */
 const DOES: Record<Exclude<TextKeyName, 'link' | 'comment'>, (editor: Editor) => boolean> = {
   bold: (editor) => editor.commands.toggleBold(),
@@ -36,8 +41,9 @@ const DOES: Record<Exclude<TextKeyName, 'link' | 'comment'>, (editor: Editor) =>
   numbers: (editor) => editor.commands.toggleOrderedList(),
   quote: (editor) => editor.commands.toggleBlockquote(),
   block: makesCode,
-  raise: (editor) => editor.commands.command(moveBlock(-1)),
-  lower: (editor) => editor.commands.command(moveBlock(1)),
+  raise: move(-1),
+  lower: move(1),
+  alternative: addAlternative,
 };
 
 /** Whether nothing stands above this line: in a list only its first item, in a table any cell of the first row. */
@@ -61,8 +67,8 @@ export const Keys = Extension.create<KeysOptions>({
 
   addKeyboardShortcuts() {
     return {
-      'Alt-ArrowUp': () => this.editor.commands.command(moveBlock(-1)) || true,
-      'Alt-ArrowDown': () => this.editor.commands.command(moveBlock(1)) || true,
+      'Alt-ArrowUp': () => DOES.raise(this.editor) || true,
+      'Alt-ArrowDown': () => DOES.lower(this.editor) || true,
       'Mod-Shift-9': () => this.editor.commands.toggleOrderedList(),
       'Mod-Shift-x': () => this.editor.commands.toggleStrike(),
       'Mod-Shift-\\': () => makesCode(this.editor),

@@ -7,7 +7,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { patiently, Refused } from '../src/client/api.ts';
+import { answerOf, patiently, Refused } from '../src/client/api.ts';
 import { halfWritten, late, minds, whenLoaded } from '../src/client/sync/renew.ts';
 
 test('the page names everything it loads later', async () => {
@@ -93,4 +93,18 @@ test('a line that is not sent yet holds the new page off, but not for ever', () 
   // A field of the page itself keeps what it has when it is left.
   const title = types('Rain', null);
   expect([halfWritten(title), halfWritten(null)]).toEqual([true, false]);
+});
+
+test('an answer that breaks off on its way is not taken for an empty one', async () => {
+  const cut = (status: number) => new Response(new ReadableStream({
+    start: (body) => body.enqueue(new TextEncoder().encode('{"choice":')),
+    pull: (body) => body.error(new Error('gone')),
+  }), { status });
+  await expect(answerOf(cut(200))).rejects.toThrow('gone');
+  await expect(answerOf(new Response('<!doctype html>'))).rejects.toThrow();
+  // A no stands however little of it came.
+  await expect(answerOf(cut(403))).rejects.toMatchObject({ status: 403, data: {} });
+  await expect(answerOf(Response.json({ error: 'demo' }, { status: 403 }))).rejects.toMatchObject({ status: 403, data: { error: 'demo' } });
+  expect(await answerOf<object>(new Response(null, { status: 204 }))).toEqual({});
+  expect(await answerOf<object>(Response.json({ choice: 1 }))).toEqual({ choice: 1 });
 });

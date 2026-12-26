@@ -1,6 +1,7 @@
 // A text in another language than its own: how it begins, and how it keeps up with its original.
 
 import type { Editor } from '@tiptap/core';
+import pLimit from 'p-limit';
 import * as React from 'react';
 
 import type { ModelTrouble } from '#core/shared/models.ts';
@@ -82,8 +83,7 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
   setGoing([...going, ...langs.map((lang) => bodyId(post, lang))]);
   // Also that the letter is gone that opened the menu this was chosen in: with that in it, the text is not an empty one.
   await sync.handedOver();
-  const queue = [...langs];
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await one(next); }));
+  await pLimit(AT_ONCE).map(langs, one);
   const several = langs.length > 1;
   const named = (all: string[]) => listed(all.map(languageName));
   if (several && written.length) say(t('Translated: {languages}', { languages: named(written) }));

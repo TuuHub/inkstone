@@ -7,7 +7,7 @@ import { authorLook } from '#core/shared/face/address.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { mergeText } from '#merge/index.ts';
-import { isWords, pairOf } from '#tiptap/pairs.ts';
+import { isWords, pairOf, placed, takeTurns } from '#tiptap/pairs.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -268,21 +268,43 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
   // A quote or a bracket goes around what is chosen, as in a text.
   React.useEffect(() => {
     const element = field.current!;
-    const put = (event: InputEvent) => {
-      const { selectionStart: start, selectionEnd: end, selectionDirection, value: text } = element;
-      const words = text.slice(start, end);
-      const pair = event.inputType === 'insertText' && event.data && event.cancelable && !event.isComposing && isWords(words) ? pairOf(event.data, prefs().quotes) : null;
-      if (!pair) return;
-      event.preventDefault();
-      const there = text[start - 1] === pair[0] && text[end] === pair[1];
-      if (there) element.setSelectionRange(start - 1, end + 1);
+    const chosen = () => { const { selectionStart: start, selectionEnd: end, selectionDirection: way, value: text } = element; return { start, end, way, text, words: text.slice(start, end) }; };
+    type Chosen = ReturnType<typeof chosen>;
+    const pairFor = (typed: string | null, { words }: Chosen) => (typed && isWords(words) ? pairOf(typed, prefs().quotes) : null);
+    /** `end`: where what stands in the place of the words ends now. */
+    const around = (typed: [string, string], { start, way, text, words: were, end: was }: Chosen, end: number) => {
+      const { pair, off: there, turn } = placed(typed, text.slice(0, start), were, text.slice(was));
+      const words = turn ? takeTurns(were, pair[0]) : were;
+      element.setSelectionRange(there ? start - 1 : start, there ? end + 1 : end);
       // The only way to write that ⌘Z knows of.
       document.execCommand('insertText', false, there ? words : pair.join(words));
       const from = start + (there ? -1 : 1);
-      element.setSelectionRange(from, from + words.length, selectionDirection);
+      element.setSelectionRange(from, from + words.length, way);
+    };
+    const put = (event: InputEvent) => {
+      const now = chosen();
+      const pair = event.inputType === 'insertText' && event.cancelable && !event.isComposing ? pairFor(event.data, now) : null;
+      if (!pair) return;
+      event.preventDefault();
+      around(pair, now, now.end);
+    };
+    // Some keyboards compose even a sign. It takes the place of the words, and they come back once it is there.
+    let before: Chosen | null = null;
+    const begin = () => { before = chosen(); };
+    const end = ({ data }: CompositionEvent) => {
+      const was = before;
+      const pair = was && pairFor(data, was);
+      before = null;
+      if (pair) window.setTimeout(() => { if (element.value === was.text.slice(0, was.start) + data + was.text.slice(was.end)) around(pair, was, was.start + data.length); });
     };
     element.addEventListener('beforeinput', put);
-    return () => element.removeEventListener('beforeinput', put);
+    element.addEventListener('compositionstart', begin);
+    element.addEventListener('compositionend', end);
+    return () => {
+      element.removeEventListener('beforeinput', put);
+      element.removeEventListener('compositionstart', begin);
+      element.removeEventListener('compositionend', end);
+    };
   }, [field]);
   const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (

@@ -494,12 +494,15 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await page.keyboard.type('Read the rain');
   const line = text.locator('p').first();
   const keyboard = await page.context().newCDPSession(page);
+  const composeIn = async (sign: string) => {
+    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
+    await keyboard.send('Input.insertText', { text: sign });
+  };
   const compose = async (sign: string) => {
     // The bar is there once the editor knows what is chosen, and after what is one step with the last.
     await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
     await page.waitForTimeout(600);
-    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
-    await keyboard.send('Input.insertText', { text: sign });
+    await composeIn(sign);
   };
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
   await compose('“');
@@ -510,6 +513,117 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the 《rain》');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(line).toHaveText('Read the rain');
+  // All of a text, over two lines.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await compose('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
+  // And in a field.
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('On rain');
+  await title.press('End');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await composeIn('《');
+  await expect(title).toHaveValue('On 《rain》');
+  expect(await title.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('rain');
+  await composeIn('《');
+  await expect(title).toHaveValue('On rain');
+  // What is no sign takes the place of the words, as ever.
+  await composeIn('雨');
+  await expect(title).toHaveValue('On 雨');
+});
+
+test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  // Each arrives without a key, as input methods send it.
+  for (const sign of ['满', '￥', '100', '减', '￥', '20', '，', '￥', 'x', '……', '2', '￥', '，', '＝＝', '很冷', '＝', '＝', '，', '～～', '不冷', '～', '～', '。', '【', '……', '1', '】']) await page.keyboard.insertText(sign);
+  const line = text.locator('p').first();
+  await expect(line.locator('.ed-math')).toHaveCount(1);
+  await expect(line.locator('annotation')).toHaveText('x^2');
+  await expect(line.locator('mark')).toHaveText('很冷');
+  await expect(line.locator('s')).toHaveText('不冷');
+  await expect(line).toContainText('满￥100减￥20，');
+  await expect(line).toContainText('[^1]');
+  await page.keyboard.press('Enter');
+  for (const sign of ['【', '……', '1', '】', '：', '冬天']) await page.keyboard.insertText(sign);
+  await expect(text.locator('p.ed-note')).toHaveText('[^1]: 冬天');
+  await expect(line.locator('.ed-reference')).toHaveAttribute('data-number', '1');
+
+  // Whoever does not want that says so, and has them as they are.
+  await page.goto('/settings/write');
+  await page.locator('.set-row', { hasText: 'Typing aids' }).getByRole('button').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Full-width signs' }).click();
+  await page.keyboard.press('Escape');
+  await page.goBack();
+  await expect(text.locator('p.ed-note')).toBeVisible();
+  await text.locator('p').first().click();
+  await page.keyboard.press('Home');
+  for (const sign of ['～～', '不冷', '～', '～']) await page.keyboard.insertText(sign);
+  await expect(line).toContainText('～～不冷～～');
+});
+
+test('a sentence is chosen with one click, and goes past the next', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('One is here. Two is there. Three went home.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Below.');
+  const line = text.locator('p').first();
+  await line.click({ modifiers: ['ControlOrMeta'], position: { x: 20, y: 12 } });
+  const chosen = () => page.evaluate(() => String(getSelection()));
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. One is here. Three went home.', 'Below.']);
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. Three went home. One is here.', 'Below.']);
+  // Only a caret: the paragraph goes.
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Below.', 'Two is there. Three went home. One is here.']);
+});
+
+test('what was copied to be quoted is a quote with its source, and one step back what it was', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  await text.click();
+  await paste('https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  const quote = text.locator('blockquote p');
+  await expect(quote.first()).toHaveText('It rained all day.');
+  await expect(quote.last().locator('a')).toHaveAttribute('href', 'https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('blockquote')).toHaveCount(0);
+  await expect(text).toContainText('https://example.com/rain');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await paste('“It rained.”\n\nExcerpt From\nThe Rain Reader\nAda Lake\nThis material may be protected by copyright.');
+  await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
+});
+
+test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Rain');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained for TK days, says TK.');
+  await expect(text.locator('.ed-owed')).toHaveText(['TK', 'TK']);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('2 placeholders left')).toBeVisible();
 });
 
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
@@ -568,11 +682,27 @@ test('the version history shows what one version changed, line by line, and brin
   await expect.poll(async () => (await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } })).status()).toBe(200);
   await expect.poll(async () => (await page.request.get(`/api/versions/${id}`)).text()).toContain('First draft');
   await page.keyboard.type(' The driver sang.');
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Home');
+  // Right after typing the caret can be put back once where it was, so each key is pressed until it is where it should be.
+  const first = text.locator('p').first();
+  const goTo = (key: 'Home' | 'End') => expect(async () => {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    expect(await first.evaluate((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const { focusNode, focusOffset } = getSelection()!;
+      if (!focusNode || !line.contains(focusNode)) return 'elsewhere';
+      range.setEnd(focusNode, focusOffset);
+      const before = range.toString().length;
+      return before === 0 ? 'Home' : before === line.textContent.length ? 'End' : before;
+    })).toBe(key);
+  }).toPass();
+  await first.click();
+  await goTo('Home');
   await page.keyboard.type('Late, ');
-  await page.keyboard.press('End');
+  await goTo('End');
   await page.keyboard.type(' Cold, too.');
+  await expect(first).toHaveText('Late, We left at seven in the rain. Cold, too.');
   await page.locator('.head').getByRole('button', { name: /^More/u }).click();
   await page.getByRole('menuitem', { name: 'Version history' }).click();
   const history = page.getByRole('dialog', { name: 'Version history' });
@@ -594,17 +724,20 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+/** An agent changes two words in one line of the first post. */
+const letAgentChange = (page: Page) => page.evaluate(async () => {
+  const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+  const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+  const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
+  // Two in one line. What it is told first is how things are written here.
+  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  const told = JSON.stringify(await call(change));
+  await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+});
+
 test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
   await page.goto('/p/demo-start');
-  await page.evaluate(async () => {
-    const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
-    const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
-    const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-    // Two in one line. What it is told first is how things are written here.
-    const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
-    const told = JSON.stringify(await call(change));
-    await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
-  });
+  await letAgentChange(page);
   const bar = page.getByRole('region', { name: 'Agent changes' });
   const text = textOf(page);
   const [was, is] = [text.locator('.ed-was'), text.locator('.ed-touched')];
@@ -625,6 +758,57 @@ test('what an agent changed can be read paragraph by paragraph, and stays that w
   await expect(was).toHaveCount(1);
   await way.click();
   await expect(was).toHaveCount(0);
+});
+
+test('changes that are looked at before the changed text has come are counted once it has', async ({ inside: page }) => {
+  // The texts come in frames of bytes, and all else in words.
+  let come = () => { /* once there is something to let through */ };
+  let late = Promise.resolve();
+  await page.routeWebSocket(/./u, (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => server.send(said));
+    server.onMessage((said) => { if (typeof said === 'string') line.send(said); else void late.then(() => line.send(said)); });
+  });
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  late = new Promise((done) => { come = done; });
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(bar.getByRole('button', { name: 'Collapse' })).toBeVisible();
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  come();
+  await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+  await expect(bar.locator('.count-added')).toHaveText('+7');
+});
+
+test.describe('in the moment before the editor is there', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('changes that are asked for are counted once it is', async ({ inside: page }) => {
+    await letAgentChange(page);
+    let come = () => { /* once there is something to let through */ };
+    const late = new Promise<void>((done) => { come = done; });
+    await page.route('**/api/posts/*/without*', async (route) => { await late; await route.continue(); });
+    // Nobody is as quick as this, but a slow machine makes the moment long.
+    await page.addInitScript(() => {
+      new MutationObserver((_, watch) => {
+        const show = [...document.querySelectorAll<HTMLButtonElement>('.agent-bar .button:enabled')].find(({ textContent }) => textContent === 'Show changes');
+        if (!show) return;
+        watch.disconnect();
+        Object.assign(window, { early: !document.querySelector('.ProseMirror') });
+        show.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone was where they write');
+    expect(await page.evaluate(() => (window as unknown as { early: boolean }).early)).toBe(true);
+    come();
+    const bar = page.getByRole('region', { name: 'Agent changes' });
+    await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+    await expect(bar.locator('.count-added')).toHaveText('+7');
+  });
 });
 
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
@@ -928,41 +1112,51 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
-test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
-  await page.goto('/settings/sites');
-  const icon = page.locator('link[rel="icon"]');
-  await expect(icon).toHaveAttribute('href', '/icon.svg');
-  // The demo takes no files, so the answer is given here: a picture that is there.
-  await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
-  await (await choosing).setFiles('public/icon-180.png');
-  await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
-  const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
-    const image = new Image();
-    image.src = link.href;
-    await image.decode();
-    const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
-    pen.drawImage(image, 0, 0);
-    return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
-  }, spots);
-  // The icon, the ring's heavy side, and the empty well in it.
-  expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
-  // Without a net all of it fades, and the ring stays one.
-  await page.context().setOffline(true);
-  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
-  expect((await at([49, 45]))[0]).toBe('0,0,0,0');
-  await page.context().setOffline(false);
-  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
-  // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
-  await page.goto('/settings/look');
-  await page.getByRole('button', { name: 'Indigo' }).click();
-  await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
-  await page.getByRole('switch', { name: 'Tab badge' }).click();
-  await expect(icon).toHaveAttribute('href', '/icon-180.png');
-  await page.goto('/settings/sites');
-  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
-  await expect(icon).toHaveAttribute('href', '/icon.svg');
+test.describe('with a picture that is answered here', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
+    // To be without a net is not to have this line either: Firefox speaks of an error, and WebKit goes on with it.
+    let isCut = false;
+    await page.routeWebSocket('**/sync', (line) => { if (isCut) void line.close(); else line.connectToServer(); });
+    await page.goto('/settings/sites');
+    const icon = page.locator('link[rel="icon"]');
+    await expect(icon).toHaveAttribute('href', '/icon.svg');
+    // The demo takes no files, so the answer is given here: a picture that is there.
+    await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
+    const choosing = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await (await choosing).setFiles('public/icon-180.png');
+    await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
+    const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+      const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
+      pen.drawImage(image, 0, 0);
+      return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
+    }, spots);
+    // The icon, the ring's heavy side, and the empty well in it.
+    expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
+    // Without a net all of it fades, and the ring stays one.
+    isCut = true;
+    await page.context().setOffline(true);
+    await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
+    expect((await at([49, 45]))[0]).toBe('0,0,0,0');
+    isCut = false;
+    await page.context().setOffline(false);
+    await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
+    // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
+    await page.goto('/settings/look');
+    await page.getByRole('button', { name: 'Indigo' }).click();
+    await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
+    await page.getByRole('switch', { name: 'Tab badge' }).click();
+    await expect(icon).toHaveAttribute('href', '/icon-180.png');
+    await page.goto('/settings/sites');
+    await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    await expect(icon).toHaveAttribute('href', '/icon.svg');
+  });
 });
 
 test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
@@ -2950,6 +3144,25 @@ test('the languages of a post are behind the one in sight, and one more is begun
   await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
 });
 
+test('a translation that is still being read from the disk does not count as one that nobody has begun', async ({ inside: page }) => {
+  await comesIn(page, { ja: 'Japanese' });
+  // A disk that does not get to it.
+  await page.addInitScript(() => {
+    const all = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (this: IDBIndex, ...of: Parameters<typeof all>) {
+      const asked = all.apply(this, of);
+      return of[0] === 'demo-start:zh' ? {} as typeof asked : asked;
+    };
+  });
+  await page.goto('/p/demo-start');
+  await textOf(page).click();
+  // Whatever is written has all its languages looked at again, a quarter of a second later.
+  await page.keyboard.type('Rain. ');
+  await page.waitForTimeout(600);
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await expect(page.locator('[role^=menuitem]')).toHaveText(['English', '中文', 'Add translation']);
+});
+
 test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
   await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
@@ -3250,4 +3463,113 @@ test('a translation can stay in while the original goes out', async ({ inside: p
   await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
   await chinese.click();
   await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
+});
+
+test('a sentence can be said in several ways, and readers get the one that is shown', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Nobody was out.');
+  const line = text.locator('p').first();
+  const number = line.locator('.ed-nth');
+  // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
+  const still = () => page.waitForTimeout(100);
+  const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  await expect(number).toContainText('2/2');
+  await page.keyboard.type('Water fell.');
+  // After its full stop another sentence begins.
+  await page.keyboard.type(' Cold water.');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+  await number.click();
+  await expect(number).toContainText('1/2');
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  await page.keyboard.type('The sky leaked.');
+  await expect(number).toContainText('3/3');
+  await still();
+  await page.keyboard.press('Shift+Home');
+  await still();
+  // Deleted, by whichever key, it is only this one that goes.
+  await page.keyboard.press('Alt+Backspace');
+  await expect(number).toContainText('2/2');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  // Side by side, while the pointer rests on the number.
+  await page.mouse.move(5, 5);
+  await number.hover();
+  const list = page.getByRole('menu', { name: 'Alternatives' });
+  await expect(list.getByRole('menuitemradio')).toHaveText(['It rained.', 'Water fell.']);
+  await list.getByRole('menuitemradio', { name: 'It rained.' }).click();
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.mouse.move(5, 5);
+  await number.hover();
+  await list.getByRole('menuitem', { name: 'Keep only this one' }).click();
+  await expect(number).toHaveCount(0);
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+});
+
+test('a sentence that is written over by an input method keeps its others', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.insertText('下雨了。');
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  const keyboard = await page.context().newCDPSession(page);
+  for (const word of ['天', '漏了']) {
+    await keyboard.send('Input.imeSetComposition', { text: 'tian', selectionStart: 4, selectionEnd: 4 });
+    await keyboard.send('Input.insertText', { text: word });
+  }
+  const line = text.locator('p').first();
+  await page.keyboard.insertText('。');
+  await page.keyboard.insertText('街上没有人。');
+  await expect(line).toHaveText(/^天漏了。\u2060?2\/2街上没有人。$/u);
+  await line.locator('.ed-nth').click();
+  await expect(line).toHaveText(/^下雨了。\u2060?1\/2街上没有人。$/u);
+});
+
+test('words that are hidden stay in the text, and nobody else gets them', async ({ inside: page }) => {
+  await letCopy(page);
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Was it Tuesday? Nobody was out.');
+  const line = text.locator('p').first();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Home');
+  for (let times = 0; times < 11; times += 1) await page.keyboard.press('ArrowRight');
+  for (let times = 0; times < 16; times += 1) await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForTimeout(100);
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Hide from readers' }).click();
+  await expect(line.locator('[data-hidden]')).toHaveText('Was it Tuesday? ');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await copied(page)).toBe('It rained. Nobody was out.');
+
+  await line.locator('[data-hidden]').dblclick();
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Show to readers' }).click();
+  await expect(line.locator('[data-hidden]')).toHaveCount(2);
+
+  // What deletes a word elsewhere deletes here too.
+  await line.locator('[data-hidden]').first().dblclick();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });

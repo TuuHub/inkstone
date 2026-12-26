@@ -83,7 +83,7 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenc
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('If a space has conventions: the one read, or find in spaces, gave you, to say you have read them.');
+const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -130,7 +130,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers will see it, good for 12 h. file: Markdown with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        as: [string('preview: an address that shows the post as readers see it, good for 12 h. file: Markdown with the fields on top, or without a post everything as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
@@ -192,7 +192,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
+      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see it.',
       properties: {
         post: [POST],
         lang: [...LANG],

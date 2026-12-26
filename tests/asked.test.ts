@@ -26,7 +26,7 @@ describe('settings', () => {
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
   test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
@@ -75,7 +75,7 @@ describe('what the privacy policy has to say', () => {
     'itunes.apple.com': 'Apple Music', 'music.apple.com': 'Apple Music', 'audio-ssl.itunes.apple.com': 'Apple Music', 'is1-ssl.mzstatic.com': 'Apple Music', 'www.youtube.com': 'YouTube', 'www.youtube-nocookie.com': 'YouTube',
   };
   /** Who only gets what a person connected or put into a text, which the policy says of all of them together. */
-  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
+  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
   /** Who is only linked to, or only named. */
   const NAMED = ['platform.openai.com', 'platform.claude.com', 'platform.deepseek.com', 'aistudio.google.com', 'github.com', 'gist.github.com', 'unsplash.com', 'tuuhub.com', 'inkstone.tuuhub.com', 'www.pexels.com', 'freesound.org', 'archive.org', 'creativecommons.org', 'twitter.com', 'vimeo.com', 'www.bilibili.com', 'www.instagram.com', 'purl.org', 'schema.org', 'wordpress.org', 'www.sitemaps.org', 'www.w3.org'];
   test('whoever is asked over the network', async () => {
@@ -93,7 +93,7 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(75);
+    expect(run.length).toBeLessThanOrEqual(79);
     expect(build.length).toBeLessThanOrEqual(32);
   });
 

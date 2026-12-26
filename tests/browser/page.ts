@@ -7,14 +7,16 @@ export { expect, type Page };
 /** What a browser says of a page that is fine: what it does not know, and what it was still fetching for one that has just been left. */
 const FINE: Record<string, RegExp> = {
   chromium: /^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u,
-  // 2152398850 is NS_BINDING_ABORTED.
-  firefox: /downloadable font: download failed.*status=2152398850|A ServiceWorker intercepted the request and encountered an unexpected error|^error loading dynamically imported module/u,
+  // 2152398850 is NS_BINDING_ABORTED. A picture that broke off is fine from elsewhere: the app itself is at http: here.
+  firefox: /downloadable font: download failed.*status=2152398850|A ServiceWorker intercepted the request and encountered an unexpected error|^error loading dynamically imported module|"Image corrupt or truncated\." \{file: "https:/u,
   webkit: /^FetchEvent\.respondWith received an error: TypeError: Load failed|^Fetch API cannot load|^Viewport argument key "interactive-widget" not recognized|^Cache API operation failed: Context is stopped|^TypeError: Importing a module script failed|^ResizeObserver loop completed/u,
 };
 export const test = base.extend<{ inside: Page }>({
   page: async ({ page, baseURL, browserName }, use) => {
     // Without a window WebKit says of every place of the pointer that it is 0, 0 on the screen, so that it seems never to move.
     if (browserName === 'webkit') await page.addInitScript(() => { for (const [name, of] of [['screenX', 'clientX'], ['screenY', 'clientY']] as const) Object.defineProperty(MouseEvent.prototype, name, { get(this: MouseEvent) { return this[of]; } }); });
+    // Firefox says of an error only that it is an object.
+    if (browserName === 'firefox') await page.addInitScript(() => { const say = console.error; console.error = (...of: unknown[]) => { say(...of.map((one) => (one instanceof Error ? one.message : one))); }; });
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];

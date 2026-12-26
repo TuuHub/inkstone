@@ -1412,6 +1412,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
 /* Hangs in the gap under the paragraph, so coming and going moves nothing. */
 .ed-lint::after { content: attr(data-issue); position: absolute; top: calc(100% - 2px); left: 0; max-width: 100%; overflow: hidden; font: 450 12px/18px var(--sans); color: var(--danger); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* What is still to be written: TK. */
+.ed-owed { border-radius: 2px; background: color-mix(in oklab, var(--yellow) 24%, transparent); }
+/* Readers do not get it. */
+.prose [data-hidden] { opacity: 0.4; }
+.prose [data-hidden] [data-hidden] { opacity: 1; }
+/* Which way to say the sentence is shown, of how many. */
+.ed-nth { margin-inline: var(--space-half); font: var(--font-note); font-variant-numeric: tabular-nums; color: var(--ink-3); vertical-align: 0.4em; line-height: 0; white-space: nowrap; cursor: default; user-select: none; }
+.ed-nth:hover { color: var(--ink); }
 .ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
 .ed-note-label { color: var(--ink-3); }
 .ed-note-label[data-number] { font-size: 0; }
@@ -1818,6 +1826,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-bar .ed-bar-kind { gap: var(--space-1); }
 .ed-bar-kind .icon:last-child { color: var(--ink-3); }
 /* Where a link leads. The room between the two belongs to it, so that the pointer can go over. */
+.alternatives { max-width: min(400px, calc(100vw - 16px)); }
+.alternatives [role='menuitemradio'] { align-items: flex-start; }
+.alternatives [role='menuitemradio'] > .row-label { white-space: normal; }
 .lead { --round: var(--radius-m); --pad: var(--space-1); padding: var(--pad); }
 .lead::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--space-2) * -1) 0; }
 .lead > a { display: block; border-radius: calc(var(--round) - var(--pad)); font: var(--font-ui); }

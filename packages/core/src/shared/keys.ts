@@ -8,7 +8,7 @@ export const USUAL = {
   name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
   status: 'S', defer: 'D', pin: 'P', unlisted: 'U', move: 'M', export: '⇧E', archive: 'A', remove: '⌘⌫', find: '⌘F',
   bold: '⌘B', italic: '⌘I', underline: '⌘U', highlight: '⌘⇧H', strike: '⌘⇧X', inline: '⌘E', link: '⌘K', comment: '⌘⌥M',
-  heading1: '⌘⌥2', heading2: '⌘⌥3', heading3: '⌘⌥4', bullets: '⌘⇧8', numbers: '⌘⇧9', quote: '⌘⇧B', block: '⌘⇧\\', raise: '⌥↑', lower: '⌥↓',
+  heading1: '⌘⌥2', heading2: '⌘⌥3', heading3: '⌘⌥4', bullets: '⌘⇧8', numbers: '⌘⇧9', quote: '⌘⇧B', block: '⌘⇧\\', raise: '⌥↑', lower: '⌥↓', alternative: '⌘⇧↵',
 } as const;
 export type KeyName = keyof typeof USUAL;
 /** Those chosen instead. Null is the usual one again. */
@@ -16,7 +16,7 @@ export type OwnKeys = Partial<Record<KeyName, string | null>>;
 
 export const KEY_NAMES = Object.keys(USUAL) as KeyName[];
 /** What is done to a text while it is written, which needs its letters for itself. */
-const IN_TEXT = ['bold', 'italic', 'underline', 'highlight', 'strike', 'inline', 'link', 'comment', 'heading1', 'heading2', 'heading3', 'bullets', 'numbers', 'quote', 'block', 'raise', 'lower'] as const satisfies KeyName[];
+const IN_TEXT = ['bold', 'italic', 'underline', 'highlight', 'strike', 'inline', 'link', 'comment', 'heading1', 'heading2', 'heading3', 'bullets', 'numbers', 'quote', 'block', 'raise', 'lower', 'alternative'] as const satisfies KeyName[];
 export type TextKeyName = (typeof IN_TEXT)[number];
 export const isOfText = (name: KeyName): name is TextKeyName => (IN_TEXT as readonly KeyName[]).includes(name);
 /** Those that can be two keys, one after the other. */
