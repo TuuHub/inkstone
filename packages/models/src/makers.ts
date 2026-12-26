@@ -24,7 +24,10 @@ export interface Model {
   mayAsk?: (address: string) => boolean | Promise<boolean>;
 }
 
-const OPENROUTER = 'https://openrouter.ai/api/v1';
+/** Said here, or the AI SDK would take some of them from the environment, and the key would go there. */
+const AT: Record<Exclude<ModelMaker, 'custom'>, string> = {
+  openai: 'https://api.openai.com/v1', anthropic: 'https://api.anthropic.com/v1', google: 'https://generativelanguage.googleapis.com/v1beta', deepseek: 'https://api.deepseek.com', openrouter: 'https://openrouter.ai/api/v1',
+};
 
 /** Sent on, the key would go somewhere nobody said. */
 export const stays = ((input, init) => fetch(input, { ...init, redirect: 'manual' })) as typeof fetch;
@@ -61,7 +64,7 @@ const unkept: LanguageModelMiddleware = {
 const bare = (text: string) => text.trim().replace(/^```(?:json)?\s*/u, '').replace(/\s*```$/u, '');
 
 function askedOf({ maker, model, key = '', address = '', whole, mayAsk }: Model) {
-  const given = { apiKey: key, fetch: stays };
+  const given = { apiKey: key, fetch: stays, ...(maker === 'custom' ? {} : { baseURL: AT[maker] }) };
   switch (maker) {
     case 'openai': return createOpenAI(given)(model);
     case 'anthropic': return createAnthropic(given)(model);
@@ -69,7 +72,7 @@ function askedOf({ maker, model, key = '', address = '', whole, mayAsk }: Model)
     case 'deepseek': return createDeepSeek(given)(model);
     default: return createOpenAICompatible({
       name: maker, ...(key ? { apiKey: key } : {}),
-      ...(maker === 'custom' ? { baseURL: beforeOf(address, '/chat/completions'), fetch: guarded(address, mayAsk, whole) } : { baseURL: OPENROUTER, fetch: stays }),
+      ...(maker === 'custom' ? { baseURL: beforeOf(address, '/chat/completions'), fetch: guarded(address, mayAsk, whole) } : { baseURL: AT[maker], fetch: stays }),
     })(model);
   }
 }

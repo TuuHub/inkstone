@@ -1,7 +1,7 @@
-import { afterAll, beforeEach, expect, test } from 'bun:test';
+import { afterAll, beforeEach, expect, spyOn, test } from 'bun:test';
 import { z } from 'zod';
 
-import { fill, forLog, say, troubleFrom, type Model } from '../src/index.ts';
+import { fill, forLog, MODEL_MAKERS, say, troubleFrom, type Model } from '../src/index.ts';
 import { beforeOf } from '../src/makers.ts';
 
 const KEY = 'a-key-that-nobody-may-see';
@@ -56,4 +56,19 @@ test('an address is cut down to what stands before the path, and takes no time o
   expect(beforeOf('///', '/chat/completions')).toBe('');
   const long = `${'/'.repeat(300_000)}x`;
   expect(beforeOf(long, '/chat/completions')).toBe(long);
+});
+
+test('each maker is asked at its own address, whatever the environment says', async () => {
+  const to: string[] = [];
+  const net = spyOn(globalThis, 'fetch').mockImplementation((async (input: RequestInfo | URL) => { to.push(new URL(input instanceof Request ? input.url : input).host); return new Response('{}', { status: 401 }); }) as unknown as typeof fetch);
+  const names = ['OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL', 'DEEPSEEK_BASE_URL', 'GOOGLE_BASE_URL', 'OPENROUTER_BASE_URL'];
+  const was = names.map((name) => process.env[name]);
+  for (const name of names) process.env[name] = 'https://elsewhere.example/v1';
+  try {
+    for (const maker of MODEL_MAKERS) if (maker !== 'custom') await say({ maker, model: 'm', key: KEY }, { messages: [{ role: 'user', content: 'x' }] }).catch(() => undefined);
+  } finally {
+    net.mockRestore();
+    for (const [at, name] of names.entries()) if (was[at] === undefined) delete process.env[name]; else process.env[name] = was[at];
+  }
+  expect([...new Set(to)]).toEqual(['api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'api.deepseek.com', 'openrouter.ai']);
 });
