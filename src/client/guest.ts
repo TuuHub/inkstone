@@ -7,15 +7,18 @@ import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type RemarkFields, type SettingsFields, type Space } from '#core/shared/model.ts';
-import type { GuestNote, GuestRemark } from '#core/shared/protocol.ts';
+import type { Asks, GuestDoor, GuestNote, GuestRemark } from '#core/shared/protocol.ts';
 import { findPlace, makePlace } from '#text/places.ts';
 import { t } from '#core/shared/words.ts';
-import { api, Refused, songsFrom, type GuestLibrary } from './api.ts';
+import { api, Refused, songsFrom, type GuestLibrary, type Inside } from './api.ts';
 import { makeReader, type World } from './library.tsx';
+import { forgetPrefs } from './prefs.ts';
 import type { Sync } from './sync/sync.ts';
 import { say } from './ui/ui.tsx';
 
 const AGAIN_MS = 15_000;
+/** While somebody waits to be let in. */
+export const WAITS_MS = 4000;
 /** The one text there is here. */
 export const NOTE = 'note';
 const LOST = '-';
@@ -27,13 +30,19 @@ const TROUBLE: Record<string, string> = {
   theirs: t('Already answered'),
 };
 
+/** Whoever has it goes on in the app. `isNew`: they came in just now, and nothing of who was here before is shown. */
+export function goInside(at: Inside, isNew = false): void {
+  if (isNew) { localStorage.removeItem('library'); forgetPrefs(); }
+  window.location.replace('post' in at ? `/p/${at.post}` : `/s/${at.space}`);
+}
+
 export class GuestRoom {
   readonly doc = new Y.Doc();
   readonly status = 'online';
   settings!: SettingsFields;
   note!: GuestNote['note'];
-  /** The owner's way back to it. */
-  own: string | null = null;
+  /** How it stands with their asking to write in it. */
+  knocked: Asks | null = null;
   name: string | null = null;
   /** Whether anything can be said here. */
   open = false;
@@ -58,16 +67,17 @@ export class GuestRoom {
 
   private constructor(readonly key: string, /** As it was asked for. */ private asked: string, private schema: Schema) {}
 
-  static async enter(key: string, page = ''): Promise<World | 'code' | null> {
+  static async enter(key: string, page = ''): Promise<World | { to: Inside } | { door: GuestDoor } | null> {
     const seen = await api.readNote(key, page);
-    if (!seen || seen === 'code') return seen;
+    if (!seen || 'to' in seen || 'door' in seen) return seen;
     songsFrom(`note/${key}/songs`);
     const reader = makeReader({ ...seen.library, previews: false });
     const room = new GuestRoom(key, page, reader.schema);
     room.blocks = seen.library.blocks;
     room.take(seen);
     const again = () => { if (document.visibilityState === 'visible') void room.look(); };
-    const timer = window.setInterval(again, AGAIN_MS);
+    let since = 0;
+    const timer = window.setInterval(() => { since += WAITS_MS; if (room.knocked === 'waits' || since >= AGAIN_MS) { since = 0; again(); } }, WAITS_MS);
     document.addEventListener('visibilitychange', again);
     room.stop = () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
     return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, others: null, guest: room };
@@ -97,14 +107,14 @@ export class GuestRoom {
     return { ...NEW_REMARK, heard: null, ...remark, ...place, post: NOTE, body: NOTE };
   }
 
-  private take(seen: GuestNote & { own?: string }): void {
+  private take(seen: GuestNote): void {
     const told = JSON.stringify(seen);
     if (told === this.told) return;
     const before = this.told && JSON.stringify((JSON.parse(this.told) as GuestNote).text);
     this.told = told;
     this.settings = { ...NEW_SETTINGS, ...seen.of };
     this.note = seen.note;
-    this.own = seen.own ?? null;
+    this.knocked = seen.asked;
     this.pages = seen.pages;
     this.page = seen.page;
     this.whole = seen.space;
@@ -120,8 +130,9 @@ export class GuestRoom {
 
   private async look(): Promise<void> {
     const seen = await api.readNote(this.key, this.asked).catch(() => undefined);
-    // Another code by now: the door asks for it.
-    if (seen === 'code') window.location.reload();
+    // Another code by now, or open to others than before: the door knows.
+    if (seen && 'door' in seen) window.location.reload();
+    else if (seen && 'to' in seen) goInside(seen.to);
     else if (seen) this.take(seen);
     else if (seen === null && !this.gone) {
       this.gone = true;
@@ -133,6 +144,14 @@ export class GuestRoom {
 
   /** The name they gave. It goes along with the first thing they say. */
   call(name: string): void { this.name = name; }
+
+  /** To be let in to write. */
+  async ask(name?: string): Promise<void> {
+    this.knocked = await api.askNote(this.key, name ? { name } : {});
+    this.told = '';
+    this.tell();
+    await this.look();
+  }
 
   createRemark({ start = '', end = '', quote = '', parent = null, text = '' }: Partial<RemarkFields>): string {
     const id = crypto.randomUUID();

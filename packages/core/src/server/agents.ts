@@ -573,7 +573,7 @@ export class Agents {
     const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.by('post', 'under', post.id).length } : {};
     if (post.keptAs) return { ...common, kind: post.keptAs };
     if (space?.kind !== 'site') {
-      return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.code ? { code: post.shared.code } : {}) } };
+      return { ...common, kind: 'note' as const, ...(post.archivedAt ? { status: 'archived' as const } : {}), ...said, ...place, shared: post.shared && { url: linkTo(this.config, post.shared), comments: post.shared.remarks, ...(post.shared.write ? { edit: true } : {}), ...(post.shared.code ? { code: post.shared.code } : {}) } };
     }
     return {
       ...common,
@@ -1172,7 +1172,7 @@ export class Agents {
           return { ...this.describe(this.store.get('post', one.id)!), ...(one.along ? { notes_with_it: one.along } : {}) };
         },
       },
-      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), own: this.own, change: this.change }, agent),
+      ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), rekey: (model, id, by) => void this.guests.keyTo(model, id, true, by), own: this.own, change: this.change }, agent),
       ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),

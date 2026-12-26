@@ -24,6 +24,7 @@ import { openMenu } from '#ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, dayLines, Menu, moment, NARROW, Pop, shortDay, signOf, useMedia, type MenuItem } from './ui/ui.tsx';
 import { Img, inSmall } from './ui/Img.tsx';
+import { Knocks, useKnocks } from './Knocks.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 import { useWants, Wants } from './Wants.tsx';
 
@@ -165,10 +166,12 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const posts = all.filter((post) => post.space === at || (isLent(at) && isLent(post.space)));
   const needs = useNeeds();
   const wants = useWants(at);
+  const knocks = useKnocks(at);
   const today = useToday();
   const within = (id: Shelf) => (id === 'waiting' ? posts.filter((post) => needs.has(post.id)) : posts.filter((post) => inShelf(id, post, today)));
   const shown = within(shelf);
   const asked = shelf === 'waiting' ? wants : [];
+  const come = shelf === 'waiting' ? knocks : [];
   const jobs = shelf === 'waiting' ? wholes(shown.filter((post) => allows(world, 'write', post))) : [];
   const writes = allows(world, 'write', at);
   /** Where a new one would show. */
@@ -184,11 +187,12 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
   const rows = (over: React.ReactNode) => (
     <div className="scroll">
       {over}
-      {shown.length || asked.length ? (
+      {shown.length || asked.length || come.length ? (
         <div className="entries" {...howListed(prefs)}>
+          <Knocks knocks={come} />
           <Wants wants={asked} />
           <Jobs jobs={jobs} />
-          {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={asked.length + jobs.length > 0} />}
+          {shelf === 'all' && isByHand(space) && tellsState(space) && !isLent(at) ? <Contents space={space} /> : <Entries posts={shown} space={space} shelf={shelf} named={come.length + asked.length + jobs.length > 0} />}
         </div>
       ) : (
         <div className="blank blank-ink">
@@ -200,7 +204,7 @@ export function Posts({ space: at, shelf, sideOpen }: { space: string; shelf: Sh
       )}
     </div>
   );
-  const shelves = (['all', ...shelvesOf(space)] as Shelf[]).map((id) => ({ id, name: id === 'all' ? name : SHELF_NAMES[id], count: within(id).length + (id === 'waiting' ? wants.length : 0) })).filter(({ id, count }) => count || id === 'all' || id === shelf);
+  const shelves = (['all', ...shelvesOf(space)] as Shelf[]).map((id) => ({ id, name: id === 'all' ? name : SHELF_NAMES[id], count: within(id).length + (id === 'waiting' ? knocks.length + wants.length : 0) })).filter(({ id, count }) => count || id === 'all' || id === shelf);
   const more = items.length > 0 && (
     <Pop label={name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
       {(close) => <Menu items={items} onDone={close} />}

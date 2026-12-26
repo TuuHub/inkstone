@@ -10,6 +10,7 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 - **Your name** is optional. We do not ask for your email.
 - **Your browser** keeps a copy too, so that you can write offline. **Start over**, or clearing the site's data, removes it.
 - **Two cookies** find your copy again. They last 30 and 90 days, and beside them stands the kind of browser, such as Chrome on a Mac. If you comment on a page somebody shared, one more remembers you for a year.
+- **Your language** is kept in a cookie for a year, but only if you chose another one than your browser asks for. The docs then open in it.
 - **Your IP address** is held in memory for about an hour, only to limit how many copies one address can make.
 - **The people and agents you meet** follow a script. Nothing you write is sent to an AI model.
 

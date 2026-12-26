@@ -4,7 +4,7 @@ import type { CreditModel, PhotoKey, PhotosAnswer, PieceAnswer, Song, SongAnswer
 import type { Block, Part, Shared, ShareHow } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import type { GuestNote } from '#core/shared/protocol.ts';
+import type { Asks, GuestDoor, GuestNote } from '#core/shared/protocol.ts';
 import type { Look, Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
@@ -134,6 +134,8 @@ export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'publ
 
 /** What is said, and what can go into the text as it is. */
 export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'> & { blocks: Block[] };
+/** Where in the app a link leads somebody who is in. */
+export type Inside = { post: string } | { space: string };
 export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
@@ -306,10 +308,16 @@ export const api = {
 
   share: (id: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   shareAll: (space: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
-  /** A note by its link. Null when the link leads nowhere, or no longer does, and `code` when it asks for one. */
-  readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
-    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; if (error instanceof Refused && error.data.error === 'code') return 'code' as const; throw error; }),
+  /** What makes the link to it, which is there before it opens to anybody. `anew`: another one, and the one before leads nowhere. */
+  linkTo: (what: 'post' | 'space', id: string, anew = false) => post<{ key: string }>(`${what}s/${id}/link`, anew ? { anew } : {}).then(({ key }) => key),
+  approve: (knock: string, may: Permission) => post<{ person: Member }>(`knocks/${knock}/yes`, { may }),
+  decline: (knock: string) => post(`knocks/${knock}/no`),
+  /** A note by its link, or where else that leads: into the app, or to a door. Null when it leads nowhere, or no longer does. */
+  readNote: (key: string, page: string) => ask<GuestNote & { library: GuestLibrary } | { to: Inside }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
+    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; if (error instanceof Refused && error.data.of) return { door: error.data as unknown as GuestDoor }; throw error; }),
   openNote: (key: string, code: string) => post(`note/${key}/open`, { code }),
+  joinNote: (key: string, who: { name?: string; avatar?: string } = {}) => post<{ to: Inside }>(`note/${key}/join`, who).then(({ to }) => to),
+  askNote: (key: string, who: { name?: string; avatar?: string } = {}) => post<{ asked: Asks }>(`note/${key}/ask`, who).then(({ asked }) => asked),
   sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),
   changeOnNote: (key: string, page: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}${onPage(page)}`, { text }),
   removeOnNote: (key: string, page: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}${onPage(page)}`),

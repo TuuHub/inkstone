@@ -34,6 +34,7 @@ import { nameOf } from './library-tools.ts';
 import { Notices } from './notices.ts';
 import { People, Sight, type Member } from './people.ts';
 import type { Lock } from './lock.ts';
+import { Knocks } from './knocks.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
 import { Newcomers } from './newcomers.ts';
@@ -91,7 +92,7 @@ interface Under {
   /** How agents that wait at an address are told. */
   reach?: ConstructorParameters<typeof Events>[5];
   /** How people are, who are not looking. */
-  calls?: ConstructorParameters<typeof Reminders>[8];
+  calls?: ConstructorParameters<typeof Reminders>[9];
   /** Copies of the database, where there is somewhere to put them. */
   backups?: Backups;
   /** For a file that asks somebody outside for an update. */
@@ -299,7 +300,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
-  const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), lines, calls);
+  const knocks = new Knocks(db, store, people, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'knocks', knocks: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
+  const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), () => knocks.waiting(), lines, calls);
   wants.onNews = () => events.nudge();
   // Whoever asked for it to go out, or an agent that sent it itself, hears how it went.
   releases.onSettled = ({ asker, by, post, kind, state, url, error }) => {
@@ -401,7 +403,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       } else line.send(`${JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1)},"bodies":${sight.revisions()}}`);
       letters.join(line);
       answer({ type: 'agents', agents: sight.agents(events.states()) });
-      if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
+      if (me.id === OWNER) { answer({ type: 'wants', wants: wants.waiting() }); answer({ type: 'knocks', knocks: knocks.waiting() }); }
       tellTrash(line, trashOf(me));
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
@@ -476,14 +478,14 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
+  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
   function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
@@ -498,7 +500,7 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, words, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
+    config, store, texts, words, links, guests, knocks, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); reminders.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */

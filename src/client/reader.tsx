@@ -23,6 +23,9 @@ root.update({ component: Reader });
 const first = read(router.matchRoutes(router.latestLocation).at(-1));
 // The page may have come with the text in it. It is taken over once the same can be put there.
 if (first.page === 'docs') await ready(first.doc);
+// The rules for the rest of the app come after the text (demo/first.ts), and Safari doesn't wait for them by itself.
+const sheet = document.querySelector<HTMLLinkElement>('body > link[rel="stylesheet"]');
+if (sheet && !sheet.sheet) await new Promise((resolve) => { for (const end of ['load', 'error']) sheet.addEventListener(end, resolve, { once: true }); });
 // Before it has found its page the router draws nothing, and what came with the page would be gone for a moment.
 await router.load();
 createRoot(document.getElementById('root')!).render(<><RouterProvider router={router} /><Over /><Notes /></>);

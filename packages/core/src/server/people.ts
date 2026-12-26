@@ -8,7 +8,7 @@ import { isFace } from '@bunizao/blocks/face';
 
 import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
-import { drawnAt, newLook } from '../shared/face/address.ts';
+import { drawnAt, drawnIn, isLook, newLook } from '../shared/face/address.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
 import type { Database } from './db.ts';
@@ -37,7 +37,7 @@ export interface MemberInfo extends Member {
   email: string;
   createdAt: string;
   seenAt: string | null;
-  /** Until when the link they were given is good, when it has not been used. */
+  /** Until when the link they were given is good, when it has not been used, or the page they asked on lets them in. */
   waits: number | null;
 }
 interface Row { id: string; name: string; email: string; may: Permission; without: string | null; spaces: string | null; places: string | null; agents: number; let_in: number; created_at: string; seen_at: string | null; waits: number | null }
@@ -49,7 +49,7 @@ const toMember = ({ id, may: level, without, spaces, places, agents }: Row): Mem
 
 const COLUMNS = `id, name, email, may, without, spaces, places, agents, let_in, created_at,
   (SELECT MAX(seen_at) FROM sessions WHERE person = people.id) AS seen_at,
-  (SELECT MAX(expires_at) FROM links WHERE person = people.id AND expires_at > ?) AS waits`;
+  COALESCE((SELECT MAX(expires_at) FROM links WHERE person = people.id AND expires_at > ?), (SELECT ${Number.MAX_SAFE_INTEGER} FROM knocks WHERE person = people.id)) AS waits`;
 
 /** How an agent is told who said something. An agent and a guest go by what the log has for them. */
 export type Voice = { by: string } | { by: 'person'; name: string; /** What they may do here themselves, which is as far as their word goes. */ may: Ability[] };
@@ -187,17 +187,27 @@ export class People {
     return { id, isNew: true };
   }
 
+  /** Somebody who came by the link to a place, or asked there and was told yes. They have said who they are. */
+  letIn(place: string, { name, avatar }: { name: string; avatar: unknown }, level: Permission, link = false): string {
+    const id = this.add(name, '', { may: 'read', without: [], spaces: [] });
+    this.store.db.query('UPDATE people SET met = 1 WHERE id = ?').run(id);
+    // A picture of their own can wait until they are in.
+    this.auth.setLook(id, isLook(avatar) && drawnIn(avatar) !== null ? avatar : newLook());
+    this.lend(id, place, level, link);
+    return id;
+  }
+
   private isPlace = (id: string): boolean => ID.test(id) && Boolean(this.store.get('space', id) ?? this.store.get('post', id));
 
   /** Shares a place with somebody who is here, or takes it back. False when they, or it, are not. */
-  lend(id: string, place: string, level: Permission | null): boolean {
+  lend(id: string, place: string, level: Permission | null, link = false): boolean {
     const known = id === OWNER ? null : this.member(id);
     if (!known || (level && !(LENDS.includes(level) && this.isPlace(place)))) return false;
     const { [place]: before, ...others } = known.places;
     if (!level && !before) return false;
     // Those that are gone meanwhile are not kept. One in the trash may come back.
     const kept = Object.fromEntries(Object.entries(others).filter(([other]) => this.isPlace(other) || this.store.wasIn(other) !== null));
-    const next = level ? { ...kept, [place]: { may: level, since: before?.since ?? new Date().toISOString() } } : kept;
+    const next = level ? { ...kept, [place]: { may: level, since: before?.since ?? new Date().toISOString(), ...(before?.link || (link && !before) ? { link: true as const } : {}) } } : kept;
     this.store.db.query('UPDATE people SET places = ?, let_in = CASE WHEN ? THEN ? ELSE let_in END WHERE id = ?').run(JSON.stringify(next), before && level ? 0 : 1, this.store.last(), id);
     return true;
   }
@@ -239,7 +249,7 @@ export class People {
     if (id === OWNER || !this.row(id)) return false;
     const { db } = this.store;
     db.transaction(() => {
-      for (const table of ['sessions', 'links', 'passkeys', 'ways', 'reminded']) db.query(`DELETE FROM ${table} WHERE person = ?`).run(id);
+      for (const table of ['sessions', 'links', 'passkeys', 'ways', 'reminded', 'knocks']) db.query(`DELETE FROM ${table} WHERE person = ?`).run(id);
       db.query('UPDATE people SET left_at = ?, email = id, password = NULL WHERE id = ?').run(new Date().toISOString(), id);
     })();
     return true;
