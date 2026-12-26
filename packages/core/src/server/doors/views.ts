@@ -25,7 +25,9 @@ const MAP = 'sitemap.xml';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard, atEdge }: House) => {
+  // Nothing there makes a picture smaller.
+  const sizes = !atEdge;
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
@@ -35,7 +37,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   function show(published: Published, lang: string): Response {
     const post = whole(published);
     const text = post.texts[lang];
-    return text ? html(renderPost(post, lang, text, config, store.settings, true, sites.zone(store.get('post', published.id)?.space ?? MAIN)), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
+    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
   /** The draft on a page of the site it is for. */
@@ -63,7 +65,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, false, sites.zone(id)), of: [...led] };
+      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id) }), of: [...led] };
     });
   };
 

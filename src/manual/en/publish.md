@@ -87,7 +87,7 @@ Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engin
 
 An About or a list of friends is no post. Press **Everyone can read** in the properties, choose **Page**, and it is in no list and no feed, while search engines may still find it. Inkstone's own front page links to it at the top.
 
-If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
+If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Other addresses**, in **Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
 
 ## Take a post back
 

@@ -3,5 +3,9 @@
   "description": "Only so that the types of Astro are here. What is published is packages/kit",
   "devDependencies": {
     "astro": "^7.5.3"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
   }
 }

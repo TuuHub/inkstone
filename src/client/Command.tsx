@@ -15,7 +15,7 @@ import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { openTo, spaceName, spacesOf } from './spaces.tsx';
 import { setSpace } from './SpaceSettings.tsx';
-import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, languageName, ownName, roomOf, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
@@ -63,17 +63,19 @@ export function Command({ onClose }: { onClose: () => void }) {
   } } satisfies Act : null;
 
   const writes = here !== undefined && allows(world, 'write', here);
+  /** A note is in one language, as its page shows. */
+  const isNote = here !== undefined && !here.keptAs && roomOf(world, here).kind === 'notes';
   const placed = here !== undefined && !isLent(here.space);
   const [room] = openTo(world);
   const find = here && onPage('find');
   const acts: Act[] = [
     ...(here ? [
-      ...[...new Set([...langsOf(here), ...(writes ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
+      ...[...new Set([...langsOf(here), ...(writes && !isNote ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
         .map((lang): Act => ({
           id: `lang:${lang}`,
           name: 'split',
           label: langsOf(here).includes(lang) ? t('Switch to {language}', { language: languageName(lang) }) : t('Add {language}', { language: languageName(lang) }),
-          words: 'language translate yuyan qiehuan fanyi',
+          words: `language translate translation yuyan qiehuan fanyi 语言 翻译 译文 双语 言語 翻訳 ${lang} ${ownName(lang)} ${languageName(lang).replace('语', '文')}`,
           run: () => {
             if (!langsOf(here).includes(lang)) sync.update('post', here.id, { langs: [...here.langs, lang] });
             go(to.text(here, lang));

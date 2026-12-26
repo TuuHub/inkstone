@@ -32,9 +32,9 @@ const JAPANESE = `${GOTHIC}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
 em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
-const PINGFANG = ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'Chinese Gothic';src:local('PingFangSC-${name}'),local('PingFang SC ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
-const CHINESE = `${PINGFANG}
+const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
 :root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
@@ -46,13 +46,27 @@ export const heldEnds = (html: string): string => html.replace(END, '<span class
 /** Latin letters are low: the larger they are, the closer their lines stand, and a line of them is shorter. The same numbers as in the editor (styles.css). */
 const LATINS = `:root[data-latin]{--long:640px}[data-latin] .prose>:is(p,ul,ol,blockquote){letter-spacing:-.011em}[data-latin] h1{line-height:1.22;letter-spacing:-.02em}[data-latin] :where(.prose) h2{line-height:1.3;letter-spacing:-.018em}[data-latin] :where(.prose) h3{line-height:1.4;letter-spacing:-.014em}
 [data-latin] :is(h1,h2,h3,h4){text-wrap:balance}[data-latin] p{text-wrap:pretty}[data-latin] .prose :is(pre,code,math){letter-spacing:0}[data-latin]:not([data-font=sans]) :is(.prose>:is(p,ul,ol,blockquote),h1,h2,h3){letter-spacing:0}[data-latin]:is([data-font=serif],[data-font=kai]) .prose{font-size:17px}`;
+/** Scripts the faces before them do not have, sans and with serifs. The same names as in the editor (tokens.css, styles.css). */
+const SCRIPTS = "'Geeza Pro','Arial Hebrew','Kohinoor Devanagari','Kohinoor Bangla','Tamil Sangam MN',Thonburi,'Segoe UI','Nirmala UI','Leelawadee UI','Noto Sans Arabic','Noto Sans Hebrew','Noto Sans Devanagari','Noto Sans Bengali','Noto Sans Tamil','Noto Sans Thai'";
+const SERIF_SCRIPTS = "'Noto Naskh Arabic','Geeza Pro','Times New Roman','Noto Serif Hebrew','Noto Serif Devanagari','Devanagari MT','Noto Serif Bengali','Bangla MN','Noto Serif Tamil','Tamil MN','Noto Serif Thai',Thonburi";
+const HANT = ':is(:lang(zh-Hant),:lang(zh-TW),:lang(zh-HK),:lang(zh-MO))';
+const JOINED = ':is(:lang(ar),:lang(fa),:lang(he),:lang(hi),:lang(bn),:lang(ta),:lang(th))';
+/** What is not said by Chinese, Japanese or Latin letters, as in the editor. The last rules are for a list, where a title is in a language of its own. */
+const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
+:root${HANT}{--sans:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
+:root:lang(ko){--sans:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}:root:is([data-font=serif],[data-font=kai]):lang(ko){--writing:'Source Serif 4 Variable',AppleMyungjo,'Noto Serif CJK KR','Noto Serif KR',Batang,${SERIF_SCRIPTS},serif}
+:root${JOINED}{--sans:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}
+[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-style:normal;font-weight:500}em${JOINED}{font-style:normal;font-weight:600}
+:root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
+:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
+ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
 --sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
 :root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-:root[data-font=serif]{--writing:'Source Serif 4 Variable','Songti SC','Noto Serif SC Variable',serif}:root[data-font=serif]:lang(ja){--writing:'Source Serif 4 Variable','Hiragino Mincho ProN','Noto Serif CJK JP','Noto Serif JP','Yu Mincho',serif}:root[data-font=kai]{--writing:'LXGW WenKai','Kaiti SC',KaiTi,serif}:root[data-font=mono]{--writing:var(--code),var(--sans)}
+:root[data-font=serif]{--writing:'Source Serif 4 Variable','Songti SC','Noto Serif SC Variable',${SERIF_SCRIPTS},serif}:root[data-font=serif]:lang(ja){--writing:'Source Serif 4 Variable','Hiragino Mincho ProN','Noto Serif CJK JP','Noto Serif JP','Yu Mincho',${SERIF_SCRIPTS},serif}:root[data-font=kai]{--writing:'LXGW WenKai','Kaiti SC',KaiTi,serif}:root[data-font=mono]{--writing:var(--code),var(--sans)}
 :root[data-own]{--accent:light-dark(oklch(from var(--own) clamp(.38,l,.55) c h),oklch(from var(--own) clamp(.72,l,.84) min(c,.13) h));--on-accent:light-dark(#fff,#161615)}
 *,::before,::after{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:420 16px/1.75 var(--writing);overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;--ink-paper:var(--page);--ink-font:var(--sans);--ink-accent:var(--accent);--ink-on-accent:var(--on-accent);--ink-fill:var(--fill);--ink-line:var(--line);--ink-soft:var(--ink-3);--ink-space:1.6em}
@@ -78,7 +92,7 @@ li>p{margin:0 0 .25em}
 .prose .task-list-item>input{appearance:none;flex:none;width:16px;height:16px;margin:calc((1lh - 16px)/2) 0 0;font:inherit;border:1px solid color-mix(in oklab,var(--ink-3) 85%,transparent);border-radius:5px}
 .prose .task-list-item>input:checked{border-color:var(--accent);background:var(--accent)}
 .prose .task-list-item>input:checked::after{content:'';display:block;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13'%3E%3Cpath d='M3 6.8l2.4 2.4L10 4.2' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat}
-p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}
+p,h1,h2,h3,h4{unicode-bidi:plaintext}pre{direction:ltr;text-align:left}code{direction:ltr;unicode-bidi:isolate}
 ${JAPANESE}
 ${CHINESE}.together{white-space:nowrap}
 ${LATINS}
@@ -89,11 +103,12 @@ pre{padding:14px 16px;border-radius:10px;background:color-mix(in oklab,var(--pag
 :where(.prose)>.kg-code-card{margin-block:1.4em}.kg-code-card{border-radius:10px;background:color-mix(in oklab,var(--page),var(--ink) 4%);overflow:hidden}.kg-code-card>figcaption{margin:0 0 -5px;padding:10px 16px 0;font-weight:450;font-size:13px;color:var(--ink-2);text-align:start}.kg-code-card>pre{margin:0;border-radius:0;background:none}
 .ink-key{color:light-dark(#8a4a7d,#cfa0c6)}.ink-text{color:light-dark(#3c7350,#9cc7a6)}.ink-value{color:light-dark(#a05a26,#dda97c)}.ink-name{color:light-dark(#3f5fa8,#9db4e6)}.ink-type{color:light-dark(#2c7480,#8cc3cb)}.ink-mark{color:light-dark(#7a6424,#cdb987)}.ink-quiet{color:var(--ink-3)}.ink-added{color:light-dark(#3c7350,#93c3a0);background:light-dark(rgb(60 115 80/.12),rgb(147 195 160/.15))}.ink-removed{color:light-dark(#a8402f,#e29283);background:light-dark(rgb(168 64 47/.07),rgb(226 146 131/.1))}
 hr{margin:2em 0;border:0;border-top:var(--hair) solid var(--line)}
+${LETTERS}
 body{overflow-x:clip}img,video,iframe,svg{max-width:100%}img,video{height:auto}iframe{width:100%;border:0;border-radius:8px}
 :where(.prose)>:is(figure,.kg-card){margin:1.6em 0}
 .kg-image-card img{display:block;margin-inline:auto;border-radius:8px}.kg-image-card:not(.kg-width-wide,.kg-width-full) img{width:auto;max-height:78vh}.kg-image-card:is(.kg-width-wide,.kg-width-full) img{width:100%}
 @media(min-width:960px){.prose>.kg-width-wide{margin-inline:-80px}.prose>.kg-width-full{margin-inline:calc(var(--long)/2 + 24px - 50vw)}}
-table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:1.6;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}tbody{display:table;width:100%}td,th{min-width:84px;padding:8px 12px;border-bottom:var(--hair) solid var(--line);text-align:start;vertical-align:top}th{font-weight:600}:is(td,th)>p{margin:0}
+table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:1.6;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}tbody{display:table;width:100%}td,th{min-width:84px;padding:8px 12px;border-bottom:var(--hair) solid var(--line);text-align:start;vertical-align:top}th{font-weight:600}:is(td,th)>p{margin:0}:is(td,th)>p:dir(rtl){text-align:right}
 .prose .kg-callout-card{gap:14px;margin-block:1.3em;padding:13px 18px 13px 16px;border-radius:10px}.kg-callout-emoji{font-size:17px}.kg-callout-text>p{margin:0 0 .6em}.kg-callout-text>p:last-child{margin:0}
 .prose .kg-callout-card-blue{background:light-dark(#e9f1f8,#1e2830)}.prose .kg-callout-card-green{background:light-dark(#eaf3ea,#1f2a22)}.prose .kg-callout-card-yellow{background:light-dark(#f9f2dc,#2e2919)}.prose .kg-callout-card-red{background:light-dark(#faebe7,#30211e)}.prose .kg-callout-card-pink{background:light-dark(#f9ebf1,#2e2027)}.prose .kg-callout-card-purple{background:light-dark(#f0ecf8,#27222f)}
 .kg-toggle-content>p{margin:0 0 .7em}
@@ -126,11 +141,11 @@ const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {
  */
 export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(look)){name=look;document.documentElement.dataset.theme=look.slice(9)}};wear(name);addEventListener('message',({data})=>{if(data==='inkstone:changed')location.reload();else wear(data)});parent.postMessage('inkstone:ready','*')}";
 
-/** The other sizes of a picture that is kept here. One from elsewhere has only itself. */
+/** The other sizes of a picture that is kept here, where there are any: `sizes`. One from elsewhere has only itself. */
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, draft = false, zone?: string): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone }: { draft?: boolean; sizes?: boolean; zone?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -151,7 +166,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
   const html = heldEnds(coloured(withFootnotes(text.html)));
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
-  const cover = post.shareImage ? `<figure class="cover"><img${smaller(post.shareImage, config.origin)} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
+  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${dayIn(post.publishedAt, lang, zone)}</time>`}${others}`;
   return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
@@ -164,7 +179,7 @@ export const renderNothing = (settings: SettingsFields, home: string): string =>
 export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string): string {
   const { name, languages } = settings;
   const shown = posts.filter((post) => post.visibility === 'public');
-  const link = ({ lang, texts }: Published) => `<a href="${escape(texts[lang]!.url ?? '')}">${escape(texts[lang]!.title)}</a>`;
+  const link = ({ lang, texts }: Published) => `<a${lang === languages[0] ? '' : ` lang="${escape(lang)}" dir="auto"`} href="${escape(texts[lang]!.url ?? '')}">${escape(texts[lang]!.title)}</a>`;
   const tree = (under: string): string => { const rows = shown.filter((post) => post.under === under).map((post) => `<li>${link(post)}${tree(post.id)}</li>`).join(''); return rows && `<ul>${rows}</ul>`; };
   // One that lies under a post kept out of lists stands at the top.
   const laid = shown.some(({ under }) => under !== undefined) && shown.filter(({ under }) => !shown.some(({ id }) => id === under)).map((post) => `<li>${link(post)}${tree(post.id)}</li>`).join('');

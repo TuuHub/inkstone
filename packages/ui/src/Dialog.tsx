@@ -13,7 +13,11 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
     element.showModal();
     // The first button would be next to press, and some browsers draw a ring around it. Only a question wants an answer at once, and that by a key.
     if (document.activeElement instanceof HTMLButtonElement && (!element.classList.contains('dialog-sure') || window.matchMedia('(pointer: coarse)').matches)) element.focus();
-    return () => element.close();
+    return () => {
+      element.close();
+      // Safari, and Firefox now and then, forget on the way what was chosen in a text. Who draws the text knows, and can put it back.
+      document.activeElement?.dispatchEvent(new Event('givenback', { bubbles: true }));
+    };
   }, []);
   return createPortal(
     <dialog

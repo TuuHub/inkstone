@@ -334,6 +334,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           if (refused) throw say(refused);
         }
         if (input.move === true) files.move();
+        if (input.shrink === true && !files.canLighten) throw new Mistake('Nothing here can make pictures smaller. That needs Inkstone on a machine of its own.');
         if (input.shrink === true) files.lighten();
         const { bucket, leaning, saved, ...rest } = files.storage();
         const room = Object.keys(input).length ? null : await usage.look();

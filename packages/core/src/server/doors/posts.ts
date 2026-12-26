@@ -4,7 +4,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { encodeStateAsUpdate } from 'yjs';
 
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
-import { ID, isBody, langsOf, OWNER, postOfBody, type Post } from '../../shared/model.ts';
+import { ID, isBody, isLang, langsOf, MOST_LANGS, OWNER, postOfBody, type Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
 import { DOCX, isKind, type Kind } from '../sheets/index.ts';
@@ -19,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -76,6 +76,18 @@ export const posts = (house: House) => {
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/put-back', publishes, out, (c) => { const back = releases.putBack(c.req.param('id'), c.get('me').id); return back ? json(back) : no(409, 'gone'); })
     .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
+    .post('/posts/:id/translate', writes, written, async (c) => {
+      const post = store.get('post', c.req.param('id'))!;
+      const lang = String((await sent<{ lang: string }>(c)).lang ?? '');
+      if (!models.now) return no(404, 'model');
+      // One somebody has just added may not have come here yet. It is added with its text then.
+      if (lang === post.lang || !isLang(lang) || (!post.langs.includes(lang) && post.langs.length >= MOST_LANGS)) return no(400, 'lang');
+      // A long text takes minutes.
+      c.env.wait();
+      const made = await translator.translate(post, lang).catch((error: unknown) => { console.error('translate', error); return { trouble: 'answer' as const }; });
+      if ('why' in made && made.why) return json({ error: 'answer', why: made.why }, 502);
+      return 'done' in made ? json(made) : no({ empty: 400, long: 413, begun: 409, answer: 502 }[made.trouble], made.trouble);
+    })
     .post('/posts/:id/share', publishes, out, (c) => share(c, 'post'))
     // All of it, and all that will be in it: for whoever decides who gets in.
     .post('/spaces/:id/share', owner, (c) => share(c, 'space'))

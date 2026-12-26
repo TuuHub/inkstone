@@ -12,14 +12,14 @@ import { isNarrow } from './ui/ui.tsx';
 /** Whose each setting is: this person's, or everybody's who writes here. */
 export const SCOPES: { name: string; sections: [Section, string, IconName][] }[] = [
   { name: t('Personal'), sections: [['account', t('Account'), 'user'], ['look', t('Appearance'), 'brush'], ['write', t('Writing'), 'pencil'], ['keys', t('Shortcuts'), 'keyboard'], ['remind', t('Reminders'), 'bell']] },
-  { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
+  { name: t('Workspace'), sections: [['site', t('Sites'), 'globe'], ['blocks', t('Blocks'), 'block'], ['ai', 'AI', 'spark'], ['speech', t('Speech'), 'wave'], ['team', t('Members and agents'), 'people'], ['data', t('Data'), 'disk']] },
 ];
 /** The pages somebody may use: their own always, the library's with what it takes, and who gets in only as its owner. */
 export function opensTo(world: World, section: Section): boolean {
   if (section === 'account' || section === 'look' || section === 'write' || section === 'remind') return true;
   // There are none to press on a phone.
   if (section === 'keys') return KIND === 'desk' || !isNarrow();
-  if (section === 'team') return world.library.owner;
+  if (section === 'team' || section === 'ai') return world.library.owner;
   // Which spaces there are is not known yet when a page is opened by its address.
   return section === 'data' ? allows(world, 'write', 'all') || world.sync.spaces.some(({ id }) => allows(world, 'write', id)) : allows(world, 'manage', 'all');
 }
@@ -90,6 +90,9 @@ const ROWS: [Section, string, string, string?][] = [
   ['site', t('Notifications'), 'notifications webhook event slack discord feishu lark tongzhi 通知 飞书'],
   ['site', t('Drawn by the site'), 'blocks look own style kuai yangshi huafa 模块 样式'],
   ['blocks', t('Blocks'), 'block component shortcode syntax template css kuai zidingyi yufa mokuai 语法 组件 模板 自定义'],
+  ['ai', t('AI service'), 'ai model openai gpt chatgpt claude anthropic gemini google deepseek openrouter ollama api base url llm fanyi moxing jiekou 翻译 接口 大模型 人工智能'],
+  ['ai', 'API Token', 'ai key secret api miyao 密钥 密匙'],
+  ['ai', t('Model'), 'ai model llm moxing 大模型'],
   ['speech', t('Speech service'), 'speech tts voice gemini openai key token api base url langdu yuyin miyao 语音 朗读 密钥 接口'],
   ['speech', t('Voice'), 'voice speaker shengyin yinse 音色'],
   ['speech', t('Reading style'), 'prompt style tone pace langdu fengge yuqi tishici 提示词 语气 语速'],
@@ -125,12 +128,18 @@ export function findSettings(world: World, query: string): Found[] {
 /** Opens the page a setting is on and points at it for a moment. */
 export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
-  window.setTimeout(() => {
+  const point = (again = true) => {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);
-    if (!row) return;
+    if (!row) {
+      // It may be among those that a row of its own opens.
+      const over = [...document.querySelectorAll<HTMLElement>('.sets [data-holds][aria-expanded="false"]')].find(({ dataset }) => dataset.holds!.split('\n').includes(name));
+      if (over && again) { over.click(); window.setTimeout(() => point(false), 250); }
+      return;
+    }
     row.scrollIntoView({ block: 'center' });
     row.removeAttribute('data-found');
     void (row as HTMLElement).offsetWidth;
     row.setAttribute('data-found', '');
-  }, 60);
+  };
+  window.setTimeout(point, 60);
 }

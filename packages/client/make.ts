@@ -60,7 +60,7 @@ class Reader {
     }).flatMap(([name, is]) => (is ? [name] : []));
     return {
       ...(type.length ? { type: type.length === 1 ? type[0]! : type } : {}),
-      ...(words.length && !has(PLAIN) ? { enum: [...new Set(words.sort()), ...(has(Null) ? [null] : [])] } : {}),
+      ...(words.length && !has(PLAIN) ? { enum: [...new Set(words.sort((one, other) => (one < other ? -1 : Number(one > other)))), ...(has(Null) ? [null] : [])] } : {}),
       ...(lists.length ? { items: await this.read((await Promise.all(lists.map((list) => this.checker.getTypeArguments(list as never)))).flat()) } : {}),
       ...(objects.length ? await this.fields(objects) : {}),
     };

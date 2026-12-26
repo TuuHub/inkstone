@@ -6,6 +6,7 @@ import * as Y from 'yjs';
 
 import { postOfBody } from '../shared/model.ts';
 import type { Store } from './store.ts';
+import { contentOf, inPieces } from './out.ts';
 
 /** What else has an address here: links between posts, the built-in pages and drawn faces. */
 const OURS = ['p', 'read', 'face'];
@@ -97,8 +98,9 @@ export function moveIn(store: Store, origin: string): void {
   }
   // What went out goes on being the same release.
   for (const { post, content } of db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
-    const next = here(content);
-    if (next !== content) db.query('UPDATE published SET content = ? WHERE post = ?').run(next, post);
+    const was = contentOf(db, post, content);
+    const next = here(was);
+    if (next !== was) db.transaction(() => { db.query('UPDATE published SET content = ? WHERE post = ?').run(inPieces(db, post, next), post); })();
   }
   db.query('UPDATE about SET home = ?').run(origin);
 }

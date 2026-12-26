@@ -56,7 +56,7 @@ export function finderIn(posts: readonly Incoming[]): (name: string, folder?: st
 }
 
 /** Markdown whose links to other files lead where `to` says. One that leads nowhere is its words alone, or stays when it named a file that may be there. */
-export const relink = (markdown: string, to: (name: string) => string | null): string => besidesCode(markdown, (part) => part.replace(/(?<!!)\[((?:[^\[\]\\\n]|\\.)*)\]\((?:<([^>\n]+)>|([^\s)<]+))\)/gu, (all, said: string, held?: string, plain?: string) => {
+export const relink = (markdown: string, to: (name: string) => string | null): string => besidesCode(markdown, (part) => part.replace(/(?<!!)\[((?:[^[\]\\\n]|\\.)*)\]\((?:<([^>\n]+)>|([^\s)<]+))\)/gu, (all, said: string, held?: string, plain?: string) => {
   const name = (held ?? plain)!;
   if (name.startsWith(BY_NAME)) { const found = to(name.slice(BY_NAME.length)); return found ? `[${said}](${found})` : said; }
   if (/^[a-z][\w+.-]*:|^[/#]/iu.test(name) || !/\.(?:mdx?|markdown)(?:#|$)/iu.test(name)) return all;

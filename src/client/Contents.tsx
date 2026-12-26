@@ -40,7 +40,7 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
   const world = useWorld();
   const standing = useStanding(post);
   const needs = useNeeds().get(post.id) ?? [];
-  const drop = useDrop((id, where) => place(world, id, post, where), byHeight);
+  const drop = useDrop((id, where) => void place(world, id, post, where), byHeight);
   return (
     <div className="entry chapter" style={{ '--depth': depth } as CSSProperties} {...drop} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
       <span className="chapter-number">{number}</span>

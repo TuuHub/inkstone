@@ -4,6 +4,9 @@
 import about from '../../../../package.json' with { type: 'json' };
 import { BLOCKS } from '../shared/protocol.ts';
 
+/** Of what a row may hold, so much is left for what else stands in it. */
+export const BESIDE = 64 * 1024;
+
 export interface Query<Row, Given extends unknown[]> {
   all(...given: Given): Row[];
   get(...given: Given): Row | null;
@@ -11,6 +14,8 @@ export interface Query<Row, Given extends unknown[]> {
 }
 
 export interface Database {
+  /** So many bytes one row may hold, where there is a limit, as there is at the edge. */
+  readonly most?: number;
   query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
   /** All of it, or none. */
   transaction<Result>(work: () => Result): () => Result;
@@ -34,6 +39,7 @@ export function watch(db: Database): Watched {
   // What was undone, or may be anything.
   let all = 0;
   const it: Watched = {
+    most: db.most,
     query<Row, Given extends unknown[]>(sql: string): Query<Row, Given> {
       const query = db.query<Row, Given>(sql);
       let tables = changed.get(sql);
@@ -143,6 +149,14 @@ CREATE TABLE IF NOT EXISTS published (
   at TEXT NOT NULL
 ) STRICT;
 
+/* What went out of a post in several rows, when it is too large for the one. */
+CREATE TABLE IF NOT EXISTS published_pieces (
+  post TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  piece TEXT NOT NULL,
+  PRIMARY KEY (post, n)
+) STRICT;
+
 /* What was taken down not long ago, as readers had it, for whoever wants it back at once. */
 CREATE TABLE IF NOT EXISTS taken (
   post TEXT PRIMARY KEY,
@@ -150,6 +164,14 @@ CREATE TABLE IF NOT EXISTS taken (
   content TEXT NOT NULL,
   live TEXT NOT NULL,
   at TEXT NOT NULL
+) STRICT;
+
+/* The same for what is too large for the one row there. */
+CREATE TABLE IF NOT EXISTS taken_pieces (
+  post TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  piece TEXT NOT NULL,
+  PRIMARY KEY (post, n)
 ) STRICT;
 
 /* Posts that were deleted, with what was said beside them, as they stood in records.
@@ -336,6 +358,14 @@ CREATE TABLE IF NOT EXISTS speech_keys (
 CREATE TABLE IF NOT EXISTS locked_keys (
   name TEXT PRIMARY KEY,
   key TEXT NOT NULL
+) STRICT;
+
+/* The model that translates, answers and designs: which one was chosen, and whose keys there are, each locked where there is something to lock it with. Those are left out of every copy as well. */
+CREATE TABLE IF NOT EXISTS model (choice TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS model_keys (
+  maker TEXT PRIMARY KEY,
+  key TEXT NOT NULL,
+  locked INTEGER NOT NULL
 ) STRICT;
 
 /* Which models each maker offers, as it said last. */
@@ -568,7 +598,63 @@ CREATE TABLE IF NOT EXISTS oauth_tokens (
   client TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) STRICT;
+
+/* What follows waits for somebody to come back, most of it for minutes only. It is here and not in memory because
+   at the edge the object sleeps after ten quiet seconds. A machine starts without it: PASSING. */
+
+/* What a passkey was asked to sign, and until when. */
+CREATE TABLE IF NOT EXISTS challenges (
+  challenge TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Wrong passwords and keys in a row, by the hash of what they were for, and when the next may come. */
+CREATE TABLE IF NOT EXISTS tries (
+  what TEXT PRIMARY KEY,
+  wrong INTEGER NOT NULL,
+  until INTEGER NOT NULL
+) STRICT;
+
+/* What an app was handed to come back with, after the owner said yes. */
+CREATE TABLE IF NOT EXISTS oauth_codes (
+  hash TEXT PRIMARY KEY,
+  client TEXT NOT NULL,
+  redirect TEXT NOT NULL,
+  challenge TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* What guests did of late, so that nobody does too much of it. */
+CREATE TABLE IF NOT EXISTS paces (
+  what TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* Pictures that were found at Unsplash, by address: what to say of one, and what to call when it is used. */
+CREATE TABLE IF NOT EXISTS photos_found (
+  name TEXT PRIMARY KEY,
+  photo TEXT NOT NULL,
+  used TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+
+/* What went wrong when a text was read out last, until it is tried again. */
+CREATE TABLE IF NOT EXISTS speech_troubles (
+  body TEXT PRIMARY KEY,
+  trouble TEXT NOT NULL
+) STRICT;
+
+/* Models that would not read, and until when they are left alone. */
+CREATE TABLE IF NOT EXISTS speech_refusing (
+  model TEXT PRIMARY KEY,
+  until INTEGER NOT NULL
+) STRICT;
 `;
+
+/** Nothing that a machine keeps over a restart. */
+export const PASSING = ['challenges', 'tries', 'oauth_codes', 'paces', 'photos_found', 'speech_troubles', 'speech_refusing'];
 
 /** What a table made by an earlier version lacks. */
 const SINCE: Record<string, Record<string, string>> = {
@@ -630,7 +716,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
-  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug)');
+  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at)');
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);
@@ -638,4 +724,4 @@ export function prepare<Of extends Database>(db: Of): Of {
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key', 'link_key'];
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'model_keys', 'ways', 'reminders', 'push_key', 'link_key', ...PASSING];

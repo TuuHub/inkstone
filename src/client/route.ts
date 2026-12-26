@@ -13,7 +13,7 @@ import { goesFurther, passes, passing, passingUnlessSaid, readied, stepped, type
 /** The parts the list of posts comes in, each at an address of its own. */
 export const SHELVES = ['all', 'waiting', 'drafts', 'deferred', 'published', 'pages', 'unlisted', 'archived'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SECTIONS = ['account', 'look', 'write', 'keys', 'remind', 'site', 'blocks', 'speech', 'team', 'data'] as const;
+export const SECTIONS = ['account', 'look', 'write', 'keys', 'remind', 'site', 'blocks', 'ai', 'speech', 'team', 'data'] as const;
 export type Section = (typeof SECTIONS)[number];
 /** Pages that went into another one: their addresses still work. */
 const MOVED: Partial<Record<string, Section>> = {

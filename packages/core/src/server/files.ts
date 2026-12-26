@@ -182,6 +182,8 @@ export async function answerWith(request: Request, type: string, size: number, r
 interface Copy { size: number; coming: Promise<Coming>; timer?: ReturnType<typeof setTimeout> }
 type Out = { read(name: string, part?: [number, number]): Promise<BodyInit | null> };
 
+export class Gone extends Error {}
+
 export class Files {
   private clients = new Map<string, S3>();
   private moving: { done: number; of: number } | null = null;
@@ -266,6 +268,8 @@ export class Files {
     if (!typeOf(name)) return null;
     const known = this.db.query<FileRow, [string]>('SELECT * FROM files WHERE name = ?').get(name);
     if (known) return known;
+    // One that is on its way out is not there to be found, or it would be written down and then go.
+    await this.dropping;
     // The list can be older than the files, when the database came out of a backup.
     for (const place of [HERE, this.used?.id]) {
       const size = place ? await this.at(place)!.size(name) : null;
@@ -454,16 +458,16 @@ export class Files {
     return new Response(kept.bytes as Uint8Array<ArrayBuffer>, { headers: mediaHeaders(kept.type) });
   }
 
-  /** One file to read as often as needed, or null when it is gone. */
-  async open(name: string): Promise<{ stream(): Promise<ReadableStream<Uint8Array>> } | null> {
+  /** One file to read as often as needed, or null when it is gone. `look`: without it that is only found out when it is read, as Gone. */
+  async open(name: string, look = true): Promise<{ stream(): Promise<ReadableStream<Uint8Array>> } | null> {
     const file = await this.find(name);
     const place = file && this.at(file.place);
     if (!place) return null;
-    if (await place.size(name) === null) return null;
+    if (look && await place.size(name) === null) return null;
     return {
       stream: async () => {
         const body = await place.read(name);
-        if (!body) throw new Error(`${name} is gone`);
+        if (!body) throw new Gone(`${name} is gone`);
         return new Response(body).body!;
       },
     };
@@ -614,6 +618,9 @@ export class Files {
 
   // --- Room ---------------------------------------------------------------------------
 
+  /** Whether something here can make pictures smaller. */
+  get canLighten(): boolean { return Boolean(this.ground.lean); }
+
   /** Pictures that are larger than a page can show, where something here can make them smaller. */
   heavy(): FileRow[] {
     return this.ground.lean ? this.all().filter(({ name, size, lean }) => !lean && this.isHeavy(name, size)) : [];
@@ -673,7 +680,10 @@ export class Files {
       for (const table of ['files', 'previews']) this.db.query(`DELETE FROM ${table} WHERE name = ?`).run(name);
       return file ?? [];
     }))();
+    const before = this.dropping;
     this.dropping = (async () => {
+      // Behind those still on their way, so that who waits for the last one waits for all.
+      await before.catch(() => undefined);
       for (const { name, place } of gone) {
         await Promise.all([(this.at(place) as Ground | S3 | null)?.remove(name), this.ground.forget?.(name)]).catch((error: unknown) => console.error('drop', name, error instanceof Error ? error.message : error));
       }
