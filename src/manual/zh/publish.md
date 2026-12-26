@@ -87,7 +87,7 @@ Inkstone 自己的页面有 RSS，地址是 `/read/feed.xml`；给搜索引擎�
 
 「关于」和友情链接这类内容不算文章。在属性里点**所有人可见**，改成**页面**，它就不会出现在任何列表和 RSS 里，搜索引擎仍然可以收录。Inkstone 自己的首页会在顶部放上它的链接。
 
-如果你网站上页面和文章的地址不一样，在**设置 › 网站 › 页面地址**里填上，比如 `https://example.com/{slug}`。这样在 Hugo 和 Hexo 里，它会和网站自己的页面放在一起：`content/about.md`、`source/about/index.md`。菜单里的链接由你的主题决定。
+如果你网站上页面和文章的地址不一样，在**设置 › 网站 › 其他地址**的**页面地址**里填上，比如 `https://example.com/{slug}`。这样在 Hugo 和 Hexo 里，它会和网站自己的页面放在一起：`content/about.md`、`source/about/index.md`。菜单里的链接由你的主题决定。
 
 ## 取消发布
 

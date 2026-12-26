@@ -17,10 +17,11 @@ import { useWhole } from './editor/whole.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { useMeasure } from './look.ts';
+import { Languages, PickLanguage, useMoreLanguages } from './Languages.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
@@ -46,6 +47,7 @@ import { spaceName, useSpaces } from './spaces.tsx';
 import { tellUnlike, useUnlike } from './unlike.ts';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
+import { Comes, useBegun, useTranslating } from './Translation.tsx';
 import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
@@ -115,6 +117,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [scrolled, setScrolled] = React.useState(false);
   const [desk, setDesk] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);
+  /** The text that editor holds. */
+  const editing = React.useRef<string | null>(null);
   useTextHistory(editor, post.id);
   const [looking, setLooking] = React.useState<Looking | null>(null);
   const [called, setCalled] = React.useState(0);
@@ -183,7 +187,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     left.setData('text/plain', rest.trim());
     if (top) left.setData('text/html', page.body.innerHTML);
     toText();
-    const event = new ClipboardEvent('paste', { clipboardData: left });
+    // Firefox gives an event made here no data of its own accord, and then nothing would see that it is Markdown.
+    const event = Object.defineProperty(new ClipboardEvent('paste'), 'clipboardData', { value: left });
     if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
     return first.trim().replace(/^#\s+/u, '');
   };
@@ -196,21 +201,31 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     else { if (view) setView(null); setSide('panel'); setColumn('panel'); }
     setFocusField(field);
   };
+  /** Where to look once its language is in the editor. */
+  const [sought, setSought] = React.useState<Issue | null>(null);
   const showIssue = (issue: Issue) => {
     setPublishing(false);
     if (issue.lang !== lang) go(to.text(post, issue.lang));
-    // After the other language, or the panel, is there.
-    window.setTimeout(() => {
-      if (issue.field) openField(issue.field);
-      else if (issue.at && editor && issue.lang === lang) {
-        const dom = editor.view.nodeDOM(issue.at.from) ?? editor.view.domAtPos(issue.at.from).node;
+    setSought(issue);
+  };
+  React.useEffect(() => {
+    if (!sought || sought.lang !== lang) return undefined;
+    // The editor of the language before is still at hand for a moment.
+    if (!sought.field && (!editor || editing.current !== bodyId(post, lang))) return undefined;
+    // After the panel is there.
+    const soon = window.setTimeout(() => {
+      setSought(null);
+      if (sought.field) openField(sought.field);
+      else if (sought.at && editor) {
+        const dom = editor.view.nodeDOM(sought.at.from) ?? editor.view.domAtPos(sought.at.from).node;
         const block = dom instanceof HTMLElement ? dom : dom.parentElement;
         block?.scrollIntoView({ block: 'center' });
         block?.classList.add('ed-found');
         window.setTimeout(() => block?.classList.remove('ed-found'), 1400);
       } else editor?.commands.focus('end');
     }, 60);
-  };
+    return () => window.clearTimeout(soon);
+  }, [sought, lang, editor]);
 
   // --- What is said about the text ---
 
@@ -300,12 +315,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const undock = () => { setActive(null); setDraft(null); };
 
   const info = reading.texts[lang];
+  useBegun(post, lang, editor, reading);
+  const translating = useTranslating({ post, lang, editor, reading, writes });
   const length = count && info?.words ? lengthOf(info.words, lang) : null;
   /** A cover could stand over it. */
   const bare = !note && writes && !post.shareImage;
   const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(text && opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
-  const changes = { post, lang, editor, comes: comes || (!editor && Boolean(text && opens)), called, onLook: setLooking, seeing };
+  const changes = { post, lang, editor, comes: comes || (!editor && Boolean(text && opens)), called, onLook: setLooking, seeing, here: translating.bar };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   useQuiet(`${sideOpen} ${side} ${view}`);
   /** Whether it stands in the line above, and not under More. A note that others see always says so. */
@@ -335,7 +352,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
             {writes && (narrow ? view : over('preview')) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
             {narrow && publish}
-            <More post={post} here={here} narrow={narrow} over={over} first={[
+            <More post={post} here={here} narrow={narrow} over={over} speaks={writes && (!note || Boolean(post.keptAs))} first={[
               { id: 'panel', label: narrow ? t('Properties') : t('Side panel'), icon: 'panel', tile: true, keys: KEYS.properties, run: openSide },
               ...(writes && !view ? [{ id: 'preview', label: t('Preview'), icon: 'eye', tile: true, keys: KEYS.preview, run: () => setView(usual) }] satisfies MenuItem[] : []),
               ...(narrow && threads.length > 0 ? [{ id: 'comments', label: t('Comments@margin'), count: threads.length, icon: 'comment', tile: true, run: () => { if (!docked) goTo(threads[0]!.first.id); } }] satisfies MenuItem[] : []),
@@ -353,7 +370,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!narrow && (
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
-            {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
+            {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
             {writes && <KeptAt onHistory={() => setHistory(true)} />}
             <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
             <Around post={post} narrow={false} />
@@ -382,14 +399,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             /></h1>
             <p className="meta">
               <Byline post={post} fixed={!writes} />
-              {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
+              {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow />}
               {speaksFor.length > 0 && <span><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
               {post.keptAs && <span>{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
-            {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} />}
+            {translating.comes && <Comes />}
             {(!text || (opens && !whole && !first)) && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}
@@ -406,9 +423,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 before={looking?.before}
                 edit={looking?.edit}
                 stays={looking?.stays}
-                hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
+                hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : translating.hint}
+                starts={translating.starts}
                 goesOn={goesOn}
-                onEditor={setEditor}
+                onEditor={(next) => { editing.current = next && bodyId(post, lang); setEditor(next); }}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {
                   title.current?.focus();
@@ -572,34 +590,6 @@ function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
   return <span className="around-one" {...signOf(t('{by} is here', { by: name }))} style={{ '--hue': hue } as React.CSSProperties}><ByMark by={by} size={22} /></span>;
 }
 
-function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; reading: Reading; narrow: boolean }) {
-  const all = langsOf(post);
-  if (all.length < 2) return null;
-  if (narrow) {
-    return (
-      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>}>
-        {(close) => <Menu onDone={close} items={all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, run: () => go(to.text(post, code)) }))} />}
-      </Pop>
-    );
-  }
-  return (
-    <div className="tabs" role="group" aria-label={t('Language')}>
-      {all.map((code) => (
-        <button
-          key={code}
-          type="button"
-          lang={code}
-          aria-pressed={code === lang}
-          data-blank={(code !== post.lang && reading.texts[code]?.empty) || undefined}
-          onClick={() => go(to.text(post, code))}
-        >
-          {ownName(code)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** The title is there to press, publishing has a button of its own, and the rest is in the properties: the space too, unless its texts lie as somebody puts them. In a list all of it stays. */
 const NEARER = new Set(['name', 'hide', 'show', 'publish', 'status', 'defer']);
 /** What of a post's own menu belongs together there: the text, where it lies, and its end. */
@@ -608,15 +598,19 @@ const ENDS = new Set(['down', 'archive', 'back', 'delete']);
 const partOf = ({ id }: MenuItem) => (ENDS.has(id) ? 2 : GOES_ON.has(id) ? 1 : 0);
 
 /** All else that can be done here, and first what the line above does not show: on a phone what it has no room for, elsewhere what somebody does not want there. */
-function More({ post, here, narrow, over, first }: { post: Post; here: Parameters<typeof postMenu>[2]; narrow: boolean; over: (id: BarButton) => boolean; first: MenuItem[] }) {
+function More({ post, here, narrow, over, first, speaks }: { post: Post; /** It may come in other languages. */ speaks: boolean; here: Parameters<typeof postMenu>[2]; narrow: boolean; over: (id: BarButton) => boolean; first: MenuItem[] }) {
   const world = useWorld();
   const shared = useShared(post);
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
-  const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
+  const [open, setOpen] = React.useState<'menu' | 'share' | 'language' | null>(null);
   const close = () => setOpen(null);
+  const { item: language, pick } = useMoreLanguages(post, () => setOpen('language'));
   // What is in the line above needs no second place.
   const byHand = isByHand(useRoom(post));
-  const rest = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
+  const own = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
+  // With a second language there is a button for them over the text.
+  const adds = speaks && langsOf(post).length < 2 ? [language] : [];
+  const rest = [...own.filter((item) => !partOf(item)), ...adds, ...own.filter(partOf)];
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
   const near = [...first, ...(narrow || !post.keptAs ? share : [])];
@@ -628,6 +622,7 @@ function More({ post, here, narrow, over, first }: { post: Post; here: Parameter
       <Button ref={setAnchor} icon="more" label={t('More')} aria-haspopup="dialog" aria-expanded={open !== null} onClick={() => setOpen(open ? null : 'menu')} />
       {open === 'menu' && anchor && <Hang key="menu" anchor={anchor} label={t('More')} placement="bottom-end" onClose={close}><Menu items={items} onDone={close} /></Hang>}
       {open === 'share' && anchor && <Hang key="share" anchor={anchor} label={t('Share')} placement="bottom-end" className="lend" onClose={close}><Sharers post={post} onHelp={close} /></Hang>}
+      {open === 'language' && anchor && <Hang key="language" anchor={anchor} label={t('Add translation')} placement="bottom-end" className="hang-picker" onClose={close}><PickLanguage without={langsOf(post)} onPick={(code) => { close(); pick(code); }} /></Hang>}
     </>
   );
 }
@@ -652,21 +647,4 @@ function Original({ post }: { post: Post }) {
 function Coming() {
   if (useStatus() === 'offline') return <p className="blank" data-late="">{t('Offline, not available')}</p>;
   return <div className="prose coming" role="status" aria-label={t('Downloading')}><p><i /><i /><i /><i /></p><p><i /><i /><i /></p></div>;
-}
-
-function Translate({ post, lang, editor }: { post: Post; lang: string; editor: Editor | null }) {
-  const { sync, read } = useWorld();
-  const from = async () => {
-    const held = sync.open(post.id);
-    await held.ready;
-    editor?.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
-    held.release();
-    if (!inLang(post, 'title', lang)) sync.update('post', post.id, { [langField(post, 'title', lang)]: post.title }, true);
-    editor?.commands.focus('start');
-  };
-  return (
-    <p className="translate">
-      <button type="button" onClick={() => void from()}>{t('Copy from {language}', { language: languageName(post.lang) })}</button>
-    </p>
-  );
 }

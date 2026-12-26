@@ -12,10 +12,11 @@ import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
 import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
-import { watch, type Database, type Watched } from './db.ts';
+import { BESIDE, watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
 import type { Change } from './lines.ts';
+import { Mistake } from './mistake.ts';
 import { Away, type Missed } from './missed.ts';
 
 type Fields = Record<string, unknown>;
@@ -28,6 +29,13 @@ const STAY_LOOSE = 50;
 const OPEN = 4;
 /** A post, and what is said beside it. */
 const WITH_POST = "((model = 'post' AND id = ?1) OR (model = 'remark' AND fields ->> 'post' = ?1))";
+/**
+ * The texts of a post: its own, and that in each other language, `id:lang`. A
+ * range, as `;` comes right after `:`. With LIKE an `_` in an id would stand for
+ * any letter and a capital for a small one, and at the edge it takes no pattern
+ * longer than 50 bytes.
+ */
+export const TEXTS_OF = "(body = ?1 OR (body > ?1 || ':' AND body < ?1 || ';'))";
 const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 /** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
 const FRESH_MS = 24 * 60 * 60_000;
@@ -106,6 +114,15 @@ export class Store {
     const id = crypto.randomUUID();
     this.db.query('INSERT INTO runs (id, sync, rev) VALUES (?, ?, ?)').run(id, this.began.sync, this.began.rev);
     return id;
+  }
+
+  /**
+   * Goes on with a life that did not end: at the edge the object sleeps while its lines stay open. As another
+   * one, it would take what they hear meanwhile for changes that were never made here. Not one that this copy
+   * of the library knows nothing of.
+   */
+  goOn(run: string): void {
+    if (this.db.query('SELECT 1 FROM runs WHERE id = ?').get(run)) this.begun ??= run;
   }
 
   /** Whether a page has seen changes that this copy of the library never made. */
@@ -382,7 +399,7 @@ export class Store {
   private isBlank(id: string): boolean {
     const text = (body: string) => { const doc = this.doc(body); const is = doc.getXmlFragment('default').toString(); doc.destroy(); return is; };
     return !Object.entries(this.get('post', id)!).some(([key, value]) => (WRITTEN.test(key) || key === 'cover' || key === 'shareImage') && value)
-      && !this.db.query("SELECT 1 FROM versions WHERE body = ?1 OR body LIKE ?1 || ':%'").get(id)
+      && !this.db.query(`SELECT 1 FROM versions WHERE ${TEXTS_OF}`).get(id)
       && !this.by('remark', 'post', id).length
       && Object.keys(this.newest(id)).every((body) => !text(body).replace(/<\/?paragraph>/gu, ''));
   }
@@ -426,8 +443,8 @@ export class Store {
     this.db.query('DELETE FROM agent_edits WHERE post = ?').run(id);
     this.db.query('DELETE FROM addresses WHERE post = ?').run(id);
     this.db.query('DELETE FROM late WHERE post = ?').run(id);
-    this.db.query('DELETE FROM taken WHERE post = ?').run(id);
-    for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE body = ?1 OR body LIKE ?1 || ':%'`).run(id);
+    for (const table of ['taken', 'taken_pieces']) this.db.query(`DELETE FROM ${table} WHERE post = ?`).run(id);
+    for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE ${TEXTS_OF}`).run(id);
   }
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
@@ -784,10 +801,17 @@ export class Store {
     return last !== null && isPerson(last.by) && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
   }
 
+  /** Throws where so much would not fit into a row, before anything is done with it. */
+  room(bytes: number): void {
+    const { most } = this.db;
+    if (most && bytes > most - BESIDE) throw new Mistake(`That is ${(bytes / 1024 / 1024).toFixed(1)} MB in one change, and here one can be ${most / 1024 / 1024} MB at most. Make it in several smaller ones.`);
+  }
+
   /** Adds a change to a text and passes it on. Null when its post is gone. `at`: when it was written, if that was before now. */
   write(body: string, data: Uint8Array, by = OWNER, from: unknown = null, at = ''): number | null {
     const post = isBody(body) ? this.get('post', postOfBody(body)) : null;
     if (!post) return null;
+    this.room(data.length);
     // Throws on bytes that are not an update, before they reach the disk.
     const { ds } = Y.decodeUpdate(data);
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;

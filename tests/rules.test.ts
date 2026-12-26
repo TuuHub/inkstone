@@ -1,7 +1,7 @@
 // What went wrong here more than once, and can be seen by reading the code. Each of these
 // was looked for by hand before, some of them five or six times. What is said to people is in
 // copy.test.ts, what a screen looks like in browser/looks.browser.ts, and what there is only
-// on purpose in asked.test.ts.
+// on purpose in asked.test.ts. What a linter knows by itself is in oxlint.config.ts.
 
 import { expect, test } from 'bun:test';
 
@@ -68,15 +68,6 @@ const RULES: Record<string, Rule> = {
     left: 6,
     bad: ['editor.commands.focus();'],
     good: ['editor.view.focus();', 'editor.commands.focus(\'end\')'],
-  },
-  'a line left in the browser’s log': {
-    in: ['src/client/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
-    // A command answers there.
-    not: ['packages/typst/src/bin.ts'],
-    finds: /\bconsole\.(?:log|debug)\(|^\s*debugger\b/gmu,
-    why: 'Take it out, or say it where somebody looks: `console.warn` and `console.error` stand in the log people can send.',
-    bad: ['  console.log(post)', '  debugger;'],
-    good: ['console.error(error)'],
   },
   'languages in one `:lang()`': {
     in: SHEETS,

@@ -37,6 +37,7 @@ export function carryOver(from: string, to: string): void {
     db.query('ATTACH ? AS old').run(from);
     db.exec(`INSERT OR IGNORE INTO speech_keys (maker, key) SELECT maker, key FROM old.speech_keys;
       INSERT OR IGNORE INTO locked_keys (name, key) SELECT name, key FROM old.locked_keys;
+      INSERT OR IGNORE INTO model_keys (maker, key, locked) SELECT maker, key, locked FROM old.model_keys;
       INSERT OR IGNORE INTO ways SELECT * FROM old.ways WHERE person = 'owner';
       INSERT INTO push_key SELECT key FROM old.push_key;
       DELETE FROM link_key;

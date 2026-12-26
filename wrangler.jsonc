@@ -4,19 +4,20 @@
   "name": "inkstone",
   "main": "src/server/edge.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    // Only for an address of your own, such as https://write.example.com. Otherwise it is the one you first open.
-    "ORIGIN": "",
-    // What config.json holds on a machine.
-    "CONFIG": {}
-  },
+  // A page of its own, or of a site beside it on the same domain, is asked for as anybody would.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // What you set on Cloudflare's own pages stays when a new version is deployed. ORIGIN is one of them, only for an
+  // address of your own such as https://write.example.com, and CONFIG, for what config.json holds on a machine.
+  // Under "vars" here they would come before those.
+  "keep_vars": true,
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    "run_worker_first": ["/*", "!/assets/*"]
+    // All there is in dist but /assets, which nobody has to wait for the app for. That is not said with "!/assets/*":
+    // what is missing there would then never come to the app, and be kept for a year as missing.
+    "run_worker_first": ["/index.html", "/faces/*", "/favicon.ico", "/files.json", "/icon*", "/licences.txt", "/parts/*", "/speech.js", "/sw.js", "/theme.js", "/widgets.js"]
   },
   "durable_objects": { "bindings": [{ "name": "INKSTONE", "class_name": "Inkstone" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inkstone"] }],

@@ -268,6 +268,16 @@ export class Sync {
     return this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
   }
 
+  /** Once the server has what was written here, for whoever asks it to do something with that. It goes on without after a while. */
+  async handedOver(most = 5_000): Promise<void> {
+    if (!this.owes()) return;
+    await new Promise<void>((then) => {
+      const done = () => { window.clearTimeout(timer); leave(); then(); };
+      const timer = window.setTimeout(done, most);
+      const leave = this.subscribe(() => { if (!this.owes()) done(); });
+    });
+  }
+
   /** Whether anything here is nowhere else yet, whichever tab wrote it. */
   async unsent(): Promise<boolean> {
     const [pending, bodies, asides, shut] = await Promise.all([this.disk.pending(), this.disk.bodies(), this.disk.asides(), this.disk.shut()]);

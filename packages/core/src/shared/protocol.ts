@@ -124,6 +124,8 @@ export interface You {
   people: Record<string, string>;
   /** What each looks like: shared/face/address.ts. */
   faces: Record<string, string>;
+  /** Whether there is a model to ask, which the owner can bring in at any time. */
+  asks: boolean;
 }
 
 /** A post that was deleted and can still be had back. `along`: how many lay under it and went with it. */

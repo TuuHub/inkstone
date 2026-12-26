@@ -313,7 +313,7 @@ test('a search engine finds the first page and the manual in both languages, and
     const one = (pattern: RegExp) => pattern.exec(page)?.[1];
     return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
   };
-  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Writing app for notes, blogs and papers', at: `${site}/` });
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Writing app for notes and blogs', at: `${site}/` });
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });
@@ -381,7 +381,7 @@ test('the server asks only whom it knows', async () => {
   globalThis.fetch = (async (input: string) => { asked.push(String(input)); return new Response('ok'); }) as unknown as typeof fetch;
   try {
     onlyTo(['itunes.apple.com']);
-    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) expect(fetch(address)).rejects.toThrow('does not ask');
+    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) await expect(fetch(address)).rejects.toThrow('does not ask');
     await fetch('https://itunes.apple.com/search');
     expect(asked).toEqual(['https://itunes.apple.com/search']);
   } finally { globalThis.fetch = before; }

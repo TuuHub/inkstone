@@ -1,0 +1,16 @@
+import type { Mistakes } from '../models.ts';
+
+const GET = 'cloudflare/get.js';
+const CONFIG = 'packages/core/src/server/config.ts';
+
+export default {
+  mistakes: [
+    // `beta.10` is taken for older than `beta.9`.
+    { model: 'order.exhaust.ts', file: 'packages/core/src/shared/version.ts', right: 'if (isNumber && isOther) return Number(a) - Number(b);', wrong: 'if (isNumber && isOther) return a < b ? -1 : 1;', finds: 'not semver' },
+    { model: 'settle.exhaust.ts', file: GET, right: "'durable_objects', 'vars'].includes(key)", wrong: "'durable_objects', 'vars', 'assets'].includes(key)", finds: 'nothing-is-dropped-unsaid' },
+    { model: 'settle.exhaust.ts', file: GET, right: 'config.vars = { ...yours.vars, ...its.vars,', wrong: 'config.vars = { ...its.vars,', finds: 'a-variable-of-yours-is-lost' },
+    { model: 'settle.exhaust.ts', file: GET, right: 'bindings: [...bound, ...more]', wrong: 'bindings: [...bound]', finds: 'a-binding-of-yours-is-lost' },
+    // What is no regular expression gets through, and throws where nobody expects it.
+    { model: 'settings.fuzz.ts', file: CONFIG, right: "try { new RegExp(value as string, flags); } catch {", wrong: "try { void flags; } catch {", finds: 'throws at' },
+  ],
+} satisfies Mistakes;

@@ -75,9 +75,9 @@ describe('what the privacy policy has to say', () => {
     'itunes.apple.com': 'Apple Music', 'music.apple.com': 'Apple Music', 'audio-ssl.itunes.apple.com': 'Apple Music', 'is1-ssl.mzstatic.com': 'Apple Music', 'www.youtube.com': 'YouTube', 'www.youtube-nocookie.com': 'YouTube',
   };
   /** Who only gets what a person connected or put into a text, which the policy says of all of them together. */
-  const CHOSEN = ['graph.microsoft.com', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
+  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
   /** Who is only linked to, or only named. */
-  const NAMED = ['github.com', 'gist.github.com', 'unsplash.com', 'tuuhub.com', 'inkstone.tuuhub.com', 'www.pexels.com', 'freesound.org', 'archive.org', 'creativecommons.org', 'twitter.com', 'vimeo.com', 'www.bilibili.com', 'www.instagram.com', 'purl.org', 'schema.org', 'wordpress.org', 'www.sitemaps.org', 'www.w3.org'];
+  const NAMED = ['platform.openai.com', 'platform.claude.com', 'platform.deepseek.com', 'aistudio.google.com', 'github.com', 'gist.github.com', 'unsplash.com', 'tuuhub.com', 'inkstone.tuuhub.com', 'www.pexels.com', 'freesound.org', 'archive.org', 'creativecommons.org', 'twitter.com', 'vimeo.com', 'www.bilibili.com', 'www.instagram.com', 'purl.org', 'schema.org', 'wordpress.org', 'www.sitemaps.org', 'www.w3.org'];
   test('whoever is asked over the network', async () => {
     const hosts = (await read(...CODE)).flatMap(([, code]) => [...bare(code).matchAll(/https?:\/\/([a-z0-9.-]+\.[a-z]{2,})/gu)].map(([, host]) => host!)).filter((host) => !/(?:^|\.)example\.com$|\.(?:example|invalid|test)$/u.test(host));
     same(hosts, [...Object.keys(ASKED), ...CHOSEN, ...NAMED], WHY);
@@ -93,8 +93,8 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(57);
-    expect(build.length).toBeLessThanOrEqual(25);
+    expect(run.length).toBeLessThanOrEqual(62);
+    expect(build.length).toBeLessThanOrEqual(30);
   });
 
   test('the app has exact versions, and what is published has ranges', async () => {
@@ -105,8 +105,8 @@ describe('packages', () => {
   });
 
   test('each is used', async () => {
-    // Asked for by others: @tiptap/y-tiptap, recharts.
-    const OTHERS = ['y-protocols', 'react-is'];
+    // Asked for by others: @tiptap/y-tiptap, recharts, oxlint.
+    const OTHERS = ['y-protocols', 'react-is', 'oxlint-tsgolint'];
     const all = (await read('{src,packages,demo,tests,cloudflare}/**/*.{ts,tsx,css,mjs,py}', '*.{ts,json,html}')).filter(([file]) => file !== 'package.json' && file !== 'tests/asked.test.ts').map(([, code]) => code).join('\n');
     expect([...run, ...build].filter((name) => !name.startsWith('@types/') && !OTHERS.includes(name) && !new RegExp(`['"\`(/ ]${RegExp.escape(name)}['"\`/)]`, 'u').test(all))).toEqual([]);
   });

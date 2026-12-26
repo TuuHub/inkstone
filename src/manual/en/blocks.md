@@ -9,7 +9,7 @@ Settings, Blocks. Say what you would like, "a book with its cover, author and a 
 - **Any chat.** **Copy for an agent** puts your wish and all there is to know about blocks on the clipboard. Paste its answer back on the same page: you see the block before you take it, and what is wrong is said with its line.
 - **A connected agent.** Tell it what you want. It saves the block here by itself, with nothing to paste. It needs to be allowed to [change settings](agents.md#what-it-may-do).
 - **A coding agent** can keep it as a skill: `/api/blocks/skill` on your Inkstone is the file.
-- **In Inkstone itself**, when it has a model to ask ([`ASK_URL`](server.md#settings-from-outside)).
+- **In Inkstone itself**, when it has [a model to ask](ai.md).
 
 To make one yourself, press **Blank** and choose how it is written. A file from somebody else goes in with **Import**, or pasted on this page.
 

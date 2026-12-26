@@ -39,10 +39,12 @@ const BAR = 48;
 export function useThreads(body: string): Thread[] {
   const { sync } = useWorld();
   const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
-  return React.useMemo(() => {
-    const here = remarks.filter((remark) => remark.body === body).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    return here.filter((remark) => !remark.parent && !remark.closed).map((first) => ({ first, answers: here.filter((remark) => remark.parent === first.id) }));
-  }, [remarks, body]);
+  return React.useMemo(() => threadsIn(remarks, body), [remarks, body]);
+}
+
+export function threadsIn(remarks: Remark[], body: string): Thread[] {
+  const here = remarks.filter((remark) => remark.body === body).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return here.filter((remark) => !remark.parent && !remark.closed).map((first) => ({ first, answers: here.filter((remark) => remark.parent === first.id) }));
 }
 
 /** What the text marks: every thread with a place, and the one being written. */
@@ -62,7 +64,7 @@ function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
 }
 
 /** Whether it can be taken or left with a click. */
-const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
+export const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
 
 function takeWish({ sync }: World, { id, post, wish }: Remark): void {
   const { field, words } = wish!;
@@ -72,7 +74,7 @@ function takeWish({ sync }: World, { id, post, wish }: Remark): void {
   say(t('Changed'), { action: undoing(sync, () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); }) });
 }
 
-function take(world: World, editor: Editor | null, all: Thread[]): void {
+export function take(world: World, editor: Editor | null, all: Thread[]): void {
   const { sync } = world;
   for (const { first } of all) if (first.wish) takeWish(world, first);
   const threads = all.filter(({ first }) => first.edit);
@@ -644,13 +646,13 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     scroller.scrollTo({ top: went.current.to, behavior: still() ? 'auto' : 'smooth' });
   });
   React.useEffect(() => seek(), [shown, seek]);
+  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
+  const cut = React.useRef(false);
   if (!draft && !thread) return null;
   // A change says itself what it is about.
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
-  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
-  const cut = React.useRef(false);
   const halt = () => {
     const text = editor && scrollerOf(editor.view.dom);
     if (!text) return;

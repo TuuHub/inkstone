@@ -9,6 +9,7 @@ RUN bun run build && bun run build:demo
 
 # The demo for everybody, a library for each: `docker build --target demo`.
 FROM oven/bun:1.5.0-alpine AS demo
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=build /app/dist dist
 COPY --from=build /app/demo demo
@@ -45,6 +46,8 @@ COPY --from=rclone /made /
 COPY --from=restic /made /
 
 FROM oven/bun:1.5.0-alpine
+# What Alpine has mended since Bun made its image.
+RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=drives / /usr/local/
 COPY THIRD_PARTY.md ./

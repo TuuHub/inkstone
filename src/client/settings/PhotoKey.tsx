@@ -32,6 +32,7 @@ export function PhotoKey() {
           name="Access Key"
           there={data.from === 'app' ? t('Set@key') : source}
           fixed={Boolean(source)}
+          folds
           placeholder={t('Paste here')}
           saidOf={{ refused: t('Unsplash rejected the Access Key') }}
           onSave={save}

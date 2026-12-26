@@ -51,9 +51,9 @@ test('a draft follows what is written, for as long as it is open', async () => {
 
 test('not being able to read is an error, not an empty site', async () => {
   status = 500;
-  expect(ink.posts()).rejects.toThrow('answered 500');
-  expect(inkstone({ url, key: 'x' }).posts()).rejects.toThrow('does not know this site key');
-  expect(inkstone({ url: `${url}/no`, key: 'k' }).posts()).rejects.toThrow('There is no Inkstone at');
+  await expect(ink.posts()).rejects.toThrow('answered 500');
+  await expect(inkstone({ url, key: 'x' }).posts()).rejects.toThrow('does not know this site key');
+  await expect(inkstone({ url: `${url}/no`, key: 'k' }).posts()).rejects.toThrow('There is no Inkstone at');
 });
 
 test('only Inkstone is listened to', async () => {

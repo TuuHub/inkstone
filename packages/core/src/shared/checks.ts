@@ -4,9 +4,10 @@
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { behindOf, madeFrom } from './behind.ts';
 import type { BlockField } from './blocks/define.ts';
 import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
-import { inLang, said, type Post } from './model.ts';
+import { inLang, isKeptBack, said, type Post } from './model.ts';
 import type { Picture } from '../../../text/src/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { linkedIn } from './text/posts.ts';
@@ -31,7 +32,7 @@ export interface CheckedText {
   opening: string;
 }
 
-const isEmpty = (node: ProseMirrorNode) =>
+export const isEmpty = (node: ProseMirrorNode) =>
   node.childCount === 0 || (node.childCount === 1 && node.firstChild!.isTextblock && node.firstChild!.content.size === 0);
 /** What is said in it, without what is written for machines. */
 export const wordsOf = (node: ProseMirrorNode): string => {
@@ -62,10 +63,12 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
   for (const { lang, node, opening } of texts) {
     const main = lang === post.lang;
     const empty = isEmpty(node);
-    if (!main && empty) continue;
+    if (!main && (empty || isKeptBack(post, lang))) continue;
     const name = (message: string) => (main ? message : t('{language}: {message}', { language: languageName(lang), message }));
     if (!inLang(post, 'title', lang).trim()) add('stop', lang, name(t('No title')), { field: 'title' });
     if (empty) add('stop', lang, name(t('No text')));
+    const original = main ? undefined : texts.find((other) => other.lang === post.lang)?.node;
+    if (original && behindOf(madeFrom(post, lang), post.title, original)) add('warn', lang, name(t('The original has changed')));
     const like = library ? readsLike([...library.languages, lang], `${inLang(post, 'title', lang)}\n${wordsOf(node)}`) : null;
     // Which language is the original is not asked any more once there is another version.
     const alone = texts.every((other) => other.lang === lang || isEmpty(other.node));

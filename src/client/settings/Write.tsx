@@ -7,6 +7,7 @@ import { hasSteps, isLent, type Font } from '#core/shared/model.ts';
 import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
+import { PickLanguage } from '../Languages.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
@@ -14,7 +15,7 @@ import { prefer, setTextSize, usePrefs } from '../prefs.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
-import { Button, Pic, Picker, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
+import { Button, Pic, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
 import { RestorePrefs } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
@@ -69,27 +70,6 @@ function Sample({ focus }: { focus: Prefs['focus'] }) {
 }
 
 // --- What a new post begins with ----------------------------------------------------------
-
-const LANGUAGES = [
-  'zh', 'zh-Hant', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'ru', 'uk', 'pl', 'cs', 'sv', 'da', 'nb', 'fi', 'hu', 'ro', 'el', 'tr',
-  'ar', 'he', 'fa', 'hi', 'bn', 'ta', 'th', 'vi', 'id', 'ms', 'tl',
-];
-
-function PickLanguage({ without, onPick }: { without: string[]; onPick: (lang: string) => void }) {
-  const [query, setQuery] = React.useState('');
-  const words = query.trim().toLowerCase();
-  const found = LANGUAGES.filter((code) => !without.includes(code) && `${code} ${ownName(code)} ${languageName(code)}`.toLowerCase().includes(words));
-  return (
-    <Picker
-      placeholder={t('Search languages')}
-      query={query}
-      onQuery={setQuery}
-      note={found.length ? null : t('No results')}
-      choices={found.map((code) => ({ id: code, label: ownName(code), hint: ownName(code) === languageName(code) ? undefined : languageName(code) }))}
-      onPick={onPick}
-    />
-  );
-}
 
 /** These are the library's, and the same for everybody who writes in it. */
 function Languages() {

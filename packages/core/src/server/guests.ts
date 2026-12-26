@@ -48,8 +48,6 @@ const tidy = (value: unknown) => String(value ?? '').normalize('NFC').replace(/[
 export const tidyName = (value: unknown): string => tidy(value).slice(0, LONGEST_NAME);
 
 export class Guests {
-  private paces = new Map<string, number[]>();
-
   constructor(private db: Database, private store: Store, private texts: Texts, private links: Links, private origin: string) {}
 
   private get secure() { return this.origin.startsWith('https:'); }
@@ -179,13 +177,19 @@ export class Guests {
     return { guest, cookie: `${COOKIE}=${token}; Path=/api/note; HttpOnly; SameSite=Lax; Max-Age=${YEAR_S}${this.secure ? '; Secure' : ''}` };
   }
 
-  private tried = (key: string, [, span]: readonly [number, number]): number => (this.paces.get(key) ?? []).filter((at) => Date.now() - at < span).length;
-  private slow(key: string, [most, span]: readonly [number, number]): boolean {
+  private tried = (key: string, [, span]: readonly [number, number]): number =>
+    this.db.query<{ n: number }, [string, number]>('SELECT COUNT(*) AS n FROM paces WHERE what = ? AND at > ?').get(key, Date.now() - span)!.n;
+
+  private slow(key: string, pace: readonly [number, number]): boolean {
+    const [most, span] = pace;
     const now = Date.now();
-    const recent = (this.paces.get(key) ?? []).filter((at) => now - at < span);
-    if (this.paces.size > 5000) this.paces.clear();
-    this.paces.set(key, [...recent, now]);
-    return recent.length >= most;
+    this.db.query('DELETE FROM paces WHERE expires_at <= ?').run(now);
+    const recent = this.tried(key, pace);
+    if (this.db.query<{ n: number }, []>('SELECT COUNT(DISTINCT what) AS n FROM paces').get()!.n > 5000) this.db.query('DELETE FROM paces').run();
+    this.db.query('INSERT INTO paces (what, at, expires_at) VALUES (?, ?, ?)').run(key, now, now + span);
+    // No more than it takes to say that it is too much.
+    this.db.query('DELETE FROM paces WHERE rowid IN (SELECT rowid FROM paces WHERE what = ? ORDER BY at DESC, rowid DESC LIMIT -1 OFFSET ?)').run(key, most);
+    return recent >= most;
   }
 
   // --- The note as they see it --------------------------------------------------------

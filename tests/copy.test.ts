@@ -117,7 +117,7 @@ describe('the manual', () => {
   /** What is bold and not a word of the interface: names of others, what they call their own buttons, and what a paragraph begins with. */
   const ELSE = new Set([
     'With Docker', 'On Cloudflare', 'On Coolify', 'Anywhere else', 'Anything else', 'Access Key', 'Apply for Production', 'T', 'LaTeX or Typst', 'Brackets', 'Numbers', 'Headings count themselves', 'The look on paper',
-    'Add custom integration', 'API URL', 'Admin API key', 'Ghost', 'Hugo', 'Any chat', 'A connected agent', 'A coding agent', 'In Inkstone itself', 'Paste its code', 'Say what you want',
+    'Add custom integration', 'API URL', 'Admin API key', 'Ghost', 'Hugo', 'Any chat', 'AI', 'Translate', 'Have AI translate it', 'Answer', 'Make blocks and widgets', 'A connected agent', 'A coding agent', 'In Inkstone itself', 'Paste its code', 'Say what you want',
     'Reads the posts', 'Says which version it shows', 'Checks who calls', 'Vary', 'Only select repositories', 'Contents', 'Read and write', 'Something keeps programs out', 'The page is only made in the browser', 'Slack, Discord, Feishu, Lark',
     'Add to Home Screen', 'Bark', 'Webhook', 'PDF', 'Word', 'Typst', 'Markdown', 'Dropbox and OneDrive', 'Google Drive', 'Desktop app', 'WebDAV', 'S3', 'Claude', 'ChatGPT', 'Claude Code',
     'Aa', 'Watch, Custom, Releases', 'Settings, Builds, Deploy Hooks', 'Settings, Integrations',
@@ -132,7 +132,7 @@ describe('the manual', () => {
       const [en, other] = await Promise.all(['en', 'zh'].map((tongue) => Bun.file(`src/manual/${tongue}/${file}`).text()));
       const theirs = new Set(bold(other!).flatMap((said) => said.split(' › ')).map((said) => said.replaceAll(/ ?… ?/gu, '…')));
       for (const said of new Set(bold(en!).filter((one) => !ELSE.has(one)))) {
-        for (const name of chinese.has(said) ? [said] : said.replaceAll(/ ?… ?/gu, '…').split(', ')) {
+        for (const name of chinese.has(said) ? [said] : said.replaceAll(/ ?… ?/gu, '…').split(', ').filter((one) => !ELSE.has(one))) {
           const called = chinese.get(name.replace(/^\p{Ll}/u, (first) => first.toUpperCase()))?.map(([, one]) => one);
           if (!called) wrong.push(`${file}: “${name}” is not in the interface`);
           else if (!called.some((one) => theirs.has(one))) wrong.push(`${file}: “${name}” is ${called.join(' or ')} there, and not in the Chinese page`);

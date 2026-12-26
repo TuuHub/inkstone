@@ -284,7 +284,7 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     if (field === 'comments') return value === 'closed' ? t('Close') : value === 'verified' ? t('Verified people') : t('Everyone');
     if (field === 'publishedAt' && value) return moment(String(value));
     if (!Array.isArray(value)) return String(value ?? '');
-    if (field === 'langs') return listed((value as string[]).map(languageName));
+    if (field === 'langs' || field === 'keptBack') return listed((value as string[]).map(languageName));
     if (field === 'facts') return (value as Fact[]).map(({ name, value: text }) => t('{by}: {text}', { by: name, text })).join('\n');
     if (field === 'credits') return listed((value as Credit[]).map(({ ai, note }) => [ai.split('/').at(-1), note].filter(Boolean).join(' · ')));
     const all = field === 'tags' ? world.sync.tags : world.sync.settings.authors;

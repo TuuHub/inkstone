@@ -23,6 +23,8 @@ const LEAVES_MS = 1500;
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
+/** There is nowhere to run that at Cloudflare. There the key from the first day is asked with, from anywhere. */
+const ASKING = <code className="long">{`curl -X POST ${window.location.origin}/link -H 'Authorization: Bearer <LINK_KEY>'`}</code>;
 
 /** Whoever was invited needs a name and nothing else to begin: a way to come back with can wait. */
 const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew : Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password));
@@ -87,8 +89,8 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     setBusy(true);
     // Good once, so it should not stay in the address or the history.
     go(to.shelf(), 'replace');
-    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong({ at: 'all', words: <Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} /> }); });
-  }, [onIn]);
+    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong({ at: 'all', words: <Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: me.edge ? ASKING : COMMAND }} /> }); });
+  }, [onIn, me.edge]);
 
   React.useEffect(() => { if (open) return; markTab(me); callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
 
@@ -231,7 +233,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
               {byPassword && main(t('Sign in'))}
               {able && me.passkeys > 0 && key(t('Sign in with a passkey'), !byPassword)}
               {less(t('Trouble signing in?'), () => setLost(!lost), { 'aria-expanded': lost })}
-              <Unfold open={lost}><p><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p></Unfold>
+              <Unfold open={lost}><p>{me.edge ? <Rich of="Ask whoever invited you for a link, or run {command}" with={{ command: ASKING }} /> : <Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} />}</p></Unfold>
             </footer>
           </>
         )}
