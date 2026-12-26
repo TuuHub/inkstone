@@ -2,7 +2,7 @@
 
 import { readdirSync } from 'node:fs';
 
-import { expect, test } from './page.ts';
+import { copied, expect, test } from './page.ts';
 
 const pages = readdirSync('src/manual/en').map((file) => file.replace('.md', ''));
 
@@ -82,12 +82,11 @@ test('nothing moves or is gone for a moment when the editor comes, however far d
   expect(await page.locator('.scroll:has(> .doc-page)').evaluate((one) => one.scrollTop)).toBe(600);
 });
 
-test('code can be copied while it is read', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('code can be copied while it is read', async ({ page }) => {
   await page.goto('/docs/en/astro');
   await expect(page.locator('[data-of]')).toHaveCount(0);
   await page.locator('.ed-code', { hasText: 'npm install' }).getByRole('button', { name: 'Copy' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npm install @tuuhub/inkstone');
+  expect(await copied(page)).toBe('npm install @tuuhub/inkstone');
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
 });
 

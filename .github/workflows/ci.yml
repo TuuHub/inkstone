@@ -84,7 +84,7 @@ jobs:
           ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
       - run: docker build --target demo .
       # As a release makes it. What is run in it takes an ARM machine, or what acts as one.
-      - run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user-binfmt
       - run: docker build --platform linux/arm64 --tag inkstone:arm .
       - run: docker run --rm --platform linux/arm64 inkstone:arm sh -c 'uname -m && restic version && bun --version'
 

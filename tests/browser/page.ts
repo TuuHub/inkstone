@@ -3,14 +3,23 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 export { expect, type Page };
+
+/** What a browser says of a page that is fine: what it does not know, and what it was still fetching for one that has just been left. */
+const FINE: Record<string, RegExp> = {
+  chromium: /^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u,
+  // 2152398850 is NS_BINDING_ABORTED.
+  firefox: /downloadable font: download failed.*status=2152398850|A ServiceWorker intercepted the request and encountered an unexpected error|^error loading dynamically imported module/u,
+  webkit: /^Viewport argument key "interactive-widget" not recognized|^Cache API operation failed: Context is stopped|^TypeError: Importing a module script failed|^ResizeObserver loop completed/u,
+};
 export const test = base.extend<{ inside: Page }>({
-  page: async ({ page, baseURL }, use) => {
+  page: async ({ page, baseURL, browserName }, use) => {
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];
-    page.on('pageerror', (error) => wrong.push(error.message));
+    const fine = (words: string) => /^Failed to load resource/u.test(words) || FINE[browserName]!.test(words);
+    page.on('pageerror', ({ message }) => { if (!fine(message)) wrong.push(message); });
     // React says here what broke a part of the page. An address that is not there is for the test to notice, and so is a network that is not.
-    page.on('console', (said) => { if (said.type() === 'error' && !/^Failed to load resource|^WebSocket connection .*ERR_INTERNET_DISCONNECTED/u.test(said.text())) wrong.push(said.text()); });
+    page.on('console', (said) => { if (said.type() === 'error' && !fine(said.text())) wrong.push(said.text()); });
     await use(page);
     expect(wrong).toEqual([]);
   },
@@ -30,3 +39,14 @@ export const test = base.extend<{ inside: Page }>({
 
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
+
+/** What was copied, as somebody gets at it: by pasting it. To be asked for it is something only Chromium lets a test allow. */
+export async function copied(page: Page): Promise<string> {
+  await page.evaluate(() => { const field = Object.assign(document.createElement('textarea'), { id: 'pasted' }); document.body.append(field); field.focus(); });
+  await page.keyboard.press('ControlOrMeta+v');
+  const field = page.locator('#pasted');
+  await expect(field).not.toHaveValue('');
+  const words = await field.inputValue();
+  await field.evaluate((element) => element.remove());
+  return words;
+}
