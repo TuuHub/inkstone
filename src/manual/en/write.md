@@ -49,7 +49,7 @@ A code block shows its language in the corner: click it to choose another, and t
 
 With words selected, a backtick makes them code, `*` or `_` italic and `**` bold. A quote or a bracket goes around them, such as `"`, `(` or `《`, also in the title. The same key again takes it away. Inside a pair of the same kind they take turns: `〈〉` in `《》`, single quotes in double ones.
 
-On a Chinese keyboard `￥x^2￥` makes a formula too, `【……1】` a footnote's number and `＝＝word＝＝` a highlight. An amount such as ￥30 stays as it is.
+On a Chinese keyboard, full-width signs work like the usual ones: `～～word～～` is struck through, `＝＝word＝＝` a highlight, `￥x^2￥` a formula and `【……1】` a footnote's number. An amount such as ￥30 stays as it is. You can turn this off under **Settings, Writing**.
 
 A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
 
@@ -156,7 +156,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
 - **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
-- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. `⌘Z` right after brings back what you typed.
+- **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 

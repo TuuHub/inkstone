@@ -1516,6 +1516,7 @@ export const zh = {
   'Sites': '网站',
   'Small': '小',
   'Smart punctuation': '智能标点',
+  'Full-width signs': '全角符号',
   'Chinese–Latin spacing': '中英文间距',
   'Show@list': '显示',
   'Spell check': '拼写检查',

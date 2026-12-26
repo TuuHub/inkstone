@@ -12,6 +12,7 @@ import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
 import { closeGaps } from '#import/settle.ts';
+import { whileWide } from '#tiptap/cjk.ts';
 import { kindOf, runs } from '#widgets/code.ts';
 import { excerptIn, hostOf, quoted, type Excerpt } from '../outside/excerpt.ts';
 import { plainAs } from '../outside/plain.ts';
@@ -47,6 +48,8 @@ const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|
 /** What a Chinese keyboard sends for the signs a formula is written with. */
 const SENT: Record<string, string> = { '……': '^', '——': '_', '（': '(', '）': ')', '【': '[', '】': ']', '「': '{', '」': '}', '『': '{', '』': '}', '、': '\\', '，': ',', '；': ';', '：': ':', '｜': '|', '《': '<', '》': '>' };
 const plainSigns = (text: string) => text.replace(/……|——|[（）【】「」『』、，；：｜《》]/gu, (sign) => SENT[sign]!);
+
+const isWide = () => prefs().wide;
 
 const mathOf = (schema: Schema, said: string) => {
   const typst = prefs().maths === 'typst' && !/\\[a-z]/iu.test(said) ? typstHere() : null;
@@ -133,6 +136,7 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
       new InputRule({
         find: /^[!！][[【]([^\]】\n]*)[\]】][(（](https?:\/\/[^\s)）]+|\/[^\s)）]+)(?:\s+["“]([^"“”]*)["”])?[)）]$/u,
         handler: ({ state, range, match }) => {
+          if (/^！|^.【/u.test(match[0]) && !prefs().wide) return null;
           const { tr, schema } = state;
           tr.delete(range.from, range.to);
           insertBlock(schema.nodes.figure!.create({ src: match[2], alt: match[1] }, match[3] ? schema.text(match[3]) : null))({ tr, dispatch: () => undefined } as never);
@@ -149,27 +153,28 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
         },
       }),
       // `￥…￥`, as a Chinese keyboard has it. Nearly always that is money, so a formula it is only with nothing left open.
-      new InputRule({
+      whileWide(isWide, new InputRule({
         find: /(?<![\\￥¥\p{N}])[￥¥]([^\s￥¥](?:[^￥¥]*[^\s￥¥+\-*/=<>~])?)[￥¥]$/u,
         handler: ({ state, range, match }) => {
           const said = plainSigns(match[1]!);
           if (!isTex(said, true)) return null;
           state.tr.replaceWith(range.from, range.to, mathOf(state.schema, said));
         },
-      }),
+      })),
       // `【……1】` is `[^1]` there, and before a full-width colon at the beginning of its line it is the note.
-      new InputRule({
+      whileWide(isWide, new InputRule({
         find: /[【[](?:……|…|\^)([^\s…^【】[\]]{1,40})[】\]]$/u,
         handler: ({ state, range, match }) => { if (match[0].startsWith('[^') && match[0].endsWith(']')) return null; state.tr.insertText(`[^${match[1]!}]`, range.from, range.to); },
-      }),
-      new InputRule({
+      })),
+      whileWide(isWide, new InputRule({
         find: /^\[\^[^\]\s]+\]：$/u,
         handler: ({ state, range, match }) => { state.tr.insertText(`${match[0].slice(0, -1)}: `, range.from, range.to); },
-      }),
+      })),
       // `$$` alone on its line.
       new InputRule({
         find: /^(?:\$\$|[￥¥]{2})\s$/u,
-        handler: ({ state, range }) => {
+        handler: ({ state, range, match }) => {
+          if (!match[0].startsWith('$') && !prefs().wide) return null;
           const { tr } = state;
           tr.delete(range.from, range.to);
           insertBlock(state.schema.nodes.equation!.create())({ tr, dispatch: () => undefined } as never);

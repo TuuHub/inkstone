@@ -518,17 +518,30 @@ test('what a Chinese keyboard sends is a formula and the number of a note, and a
   const text = textOf(page);
   await text.click();
   // Each arrives without a key, as input methods send it.
-  for (const sign of ['满', '￥', '100', '减', '￥', '20', '，', '￥', 'x', '……', '2', '￥', '，', '＝＝', '很冷', '＝', '＝', '。', '【', '……', '1', '】']) await page.keyboard.insertText(sign);
+  for (const sign of ['满', '￥', '100', '减', '￥', '20', '，', '￥', 'x', '……', '2', '￥', '，', '＝＝', '很冷', '＝', '＝', '，', '～～', '不冷', '～', '～', '。', '【', '……', '1', '】']) await page.keyboard.insertText(sign);
   const line = text.locator('p').first();
   await expect(line.locator('.ed-math')).toHaveCount(1);
   await expect(line.locator('annotation')).toHaveText('x^2');
   await expect(line.locator('mark')).toHaveText('很冷');
+  await expect(line.locator('s')).toHaveText('不冷');
   await expect(line).toContainText('满￥100减￥20，');
   await expect(line).toContainText('[^1]');
   await page.keyboard.press('Enter');
   for (const sign of ['【', '……', '1', '】', '：', '冬天']) await page.keyboard.insertText(sign);
   await expect(text.locator('p.ed-note')).toHaveText('[^1]: 冬天');
   await expect(line.locator('.ed-reference')).toHaveAttribute('data-number', '1');
+
+  // Whoever does not want that says so, and has them as they are.
+  await page.goto('/settings/write');
+  await page.locator('.set-row', { hasText: 'Typing aids' }).getByRole('button').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Full-width signs' }).click();
+  await page.keyboard.press('Escape');
+  await page.goBack();
+  await expect(text.locator('p.ed-note')).toBeVisible();
+  await text.locator('p').first().click();
+  await page.keyboard.press('Home');
+  for (const sign of ['～～', '不冷', '～', '～']) await page.keyboard.insertText(sign);
+  await expect(line).toContainText('～～不冷～～');
 });
 
 test('a sentence is chosen with one click, and goes past the next', async ({ inside: page }) => {

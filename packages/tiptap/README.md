@@ -40,10 +40,13 @@ keyboard sends works:
 | --- | --- |
 | `今天**很冷**` `*也许*` `~~三十~~` | Marks right after a character, also around full-width punctuation |
 | `》` `1、` `1。` `＃＃` `···ts` | A quote, a list, a heading, a code block |
+| `～～三十～～` `＊＊很冷＊＊` `＝＝字＝＝` `｀bun｀` | The same marks in full-width signs |
 | `[这里](https://example.com)` | A link |
 
 It has rules only for what your editor has. A heading gets the first level that is
-switched on, so where headings begin at two, `#` makes one of those.
+switched on, so where headings begin at two, `#` makes one of those. Full-width signs count unless
+`CjkTyping.configure({ wide: () => false })` says that they do not, and it is asked at each key.
+`MarkdownHabits` takes the same option.
 
 ## MarkdownHabits
 

@@ -1520,6 +1520,7 @@ export const ja = {
   'Sites': 'サイト',
   'Small': '小',
   'Smart punctuation': 'スマート句読点',
+  'Full-width signs': '全角記号',
   'Chinese–Latin spacing': '和文と欧文の間隔',
   'Show@list': '表示',
   'Spell check': 'スペルチェック',
