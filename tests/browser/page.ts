@@ -2,7 +2,7 @@
 
 import { expect, test as base, type Page } from '@playwright/test';
 
-export { expect };
+export { expect, type Page };
 export const test = base.extend<{ inside: Page }>({
   page: async ({ page, baseURL }, use) => {
     // Whether others answer today says nothing about this.
