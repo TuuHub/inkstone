@@ -1012,7 +1012,7 @@ export interface Operations {
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
-    /** Full-width signs count as the ones Markdown and formulas have: ～～ as ~~, ＝＝ as ==, ￥ as $. */
+    /** Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $. */
     full_width_signs?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
