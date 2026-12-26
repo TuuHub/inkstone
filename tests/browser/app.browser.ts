@@ -2403,14 +2403,14 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   await handle.click();
   const last = page.getByRole('menuitem', { name: 'Delete column' });
   await last.hover();
-  const near = async () => { const [menu, on] = [(await page.locator('.hang').boundingBox())!, (await handle.boundingBox())!]; return [Math.round(menu.x - on.x), Math.round(menu.y - on.y - on.height)].join(' '); };
+  const near = () => page.evaluate(() => { const [menu, on] = ['.hang', '.ed-table-col'].map((name) => document.querySelector(name)!.getBoundingClientRect()); return [Math.round(menu!.x - on!.x), Math.round(menu!.y - on!.bottom)].join(' '); });
   await expect.poll(near).toBe('0 6');
   // Longer than the handles wait for a pointer that has left, then over a cell of another column.
   await page.waitForTimeout(400);
-  expect(await near()).toBe('0 6');
+  await expect.poll(near).toBe('0 6');
   await cells.last().hover();
   await page.waitForTimeout(400);
-  expect(await near()).toBe('0 6');
+  await expect.poll(near).toBe('0 6');
 
   const names = await cells.allInnerTexts();
   await last.click();
@@ -2654,90 +2654,148 @@ test('what is copied from the original does not take the place of what was writt
   await expect(textOf(page)).toHaveText('私の言葉');
 });
 
-test('with no agent, the model of the server translates, and says so when it cannot', async ({ inside: page }) => {
-  await withModel(page);
-  await page.evaluate(async () => {
-    const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
-    for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
-  });
-  let answers: (status: number) => void = () => {};
-  await page.route('**/api/posts/*/translate', async (route) => {
-    expect(route.request().postDataJSON()).toEqual({ lang: 'ja' });
-    const status = await new Promise<number>((resolve) => { answers = resolve; });
-    await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
-  });
-  await comesIn(page, { ja: 'Japanese' });
-  await page.goto('/p/demo-start');
-  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
-  await addIn(page, '日本語');
-  const busy = page.getByText('AI is translating');
-  const offers = saysThere(page);
-  await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
-  // Nothing stands between the title and the text but the text.
-  await expect(page.locator('article').getByRole('button', { name: /translate|Copy from/u })).toHaveCount(0);
-  await startWith(page, 'Have AI translate it');
-  await expect(busy).toBeVisible();
-  await expect.poll(() => { answers(502); return busy.count(); }).toBe(0);
-  await expect(page.getByText('No answer, try again')).toBeVisible();
-  // What opened the menu is gone, also on the server, or it would not take the text for an empty one.
-  await expect(textOf(page)).toHaveText('');
-  await startWith(page, 'Have AI translate it');
-  await expect(busy).toBeVisible();
-  await expect.poll(() => { answers(200); return busy.count(); }).toBe(0);
-  await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
-  // In a text that has something in it, `/` is for what goes into it.
-  await page.keyboard.type('私 /');
-  await expect(page.getByRole('option', { name: 'Picture' })).toBeVisible();
-  await expect(page.getByRole('option', { name: 'Have AI translate it' })).toHaveCount(0);
-});
+test.describe('with a model', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
 
-test('several languages are translated at once, each says how far it is, and any other can be added by its name', async ({ inside: page }) => {
-  await withModel(page);
-  await page.evaluate(async () => {
-    const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
-    for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+  test('with no agent, the model of the server translates, and says so when it cannot', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    let answers: (status: number) => void = () => {};
+    await page.route('**/api/posts/*/translate', async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ lang: 'ja' });
+      const status = await new Promise<number>((resolve) => { answers = resolve; });
+      await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
+    });
+    await comesIn(page, { ja: 'Japanese' });
+    await page.goto('/p/demo-start');
+    await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+    await addIn(page, '日本語');
+    const busy = page.getByText('AI is translating');
+    const offers = saysThere(page);
+    await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
+    // Nothing stands between the title and the text but the text.
+    await expect(page.locator('article').getByRole('button', { name: /translate|Copy from/u })).toHaveCount(0);
+    await startWith(page, 'Have AI translate it');
+    await expect(busy).toBeVisible();
+    await expect.poll(() => { answers(502); return busy.count(); }).toBe(0);
+    await expect(page.getByText('No answer, try again')).toBeVisible();
+    // What opened the menu is gone, also on the server, or it would not take the text for an empty one.
+    await expect(textOf(page)).toHaveText('');
+    await startWith(page, 'Have AI translate it');
+    await expect(busy).toBeVisible();
+    await expect.poll(() => { answers(200); return busy.count(); }).toBe(0);
+    await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
+    // Whoever was writing goes on: the caret is where it was before the text was out of sight.
+    await expect(textOf(page)).toBeFocused();
+    // In a text that has something in it, `/` is for what goes into it.
+    await page.keyboard.type('私 /');
+    await expect(page.getByRole('option', { name: 'Picture' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Have AI translate it' })).toHaveCount(0);
   });
-  const waiting = new Map<string, (status: number) => void>();
-  await page.route('**/api/posts/*/translate', async (route) => {
-    const { lang } = route.request().postDataJSON() as { lang: string };
-    const status = await new Promise<number>((resolve) => { waiting.set(lang, resolve); });
-    waiting.delete(lang);
-    await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
-  });
-  await comesIn(page, { ja: 'Japanese', fr: 'French' });
-  await page.goto('/p/demo-start');
-  await expect(textOf(page)).toContainText('Inkstone is where you write');
-  const now = page.locator('.head').getByRole('button', { name: /^Language / });
-  const row = (name: string) => page.getByRole('menuitemradio', { name });
-  await now.click();
-  await addIn(page, 'Have AI translate into all 2');
-  await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja']);
-  // It goes on while something else is looked at.
-  await now.click();
-  await expect(row('日本語')).toContainText('Translating');
-  await expect(row('Français')).toContainText('Translating');
-  await expect(page.getByRole('menuitem', { name: /^Have AI/u })).toHaveCount(0);
-  await row('日本語').click();
-  await expect(page.getByText('AI is translating')).toBeVisible();
-  waiting.get('ja')!(200);
-  await expect(page.getByText('AI is translating')).toHaveCount(0);
-  waiting.get('fr')!(502);
-  await expect(page.getByText('Translated: Japanese')).toBeVisible();
-  await expect(page.getByText('No answer: French')).toBeVisible();
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect.poll(() => [...waiting.keys()]).toEqual(['fr']);
-  waiting.get('fr')!(200);
 
-  // Korean is none of those the library comes in.
-  await now.click();
-  await addIn(page, 'Other languages…');
-  await page.getByRole('combobox', { name: 'Search languages' }).fill('Korean');
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/p\/demo-start\/ko$/u);
-  await now.click();
-  await page.getByRole('menuitem', { name: 'Have AI translate 3 languages' }).click();
-  await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja', 'ko']);
-  for (const answer of waiting.values()) answer(200);
+  test('several languages are translated at once, each says how far it is, and any other can be added by its name', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    const waiting = new Map<string, (status: number) => void>();
+    await page.route('**/api/posts/*/translate', async (route) => {
+      const { lang } = route.request().postDataJSON() as { lang: string };
+      const status = await new Promise<number>((resolve) => { waiting.set(lang, resolve); });
+      waiting.delete(lang);
+      await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
+    });
+    await comesIn(page, { ja: 'Japanese', fr: 'French' });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    const now = page.locator('.head').getByRole('button', { name: /^Language / });
+    const row = (name: string) => page.getByRole('menuitemradio', { name });
+    await now.click();
+    await addIn(page, 'Have AI translate into all 2');
+    await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja']);
+    // It goes on while something else is looked at.
+    await now.click();
+    await expect(row('日本語')).toContainText('Translating');
+    await expect(row('Français')).toContainText('Translating');
+    await expect(page.getByRole('menuitem', { name: /^Have AI/u })).toHaveCount(0);
+    await row('日本語').click();
+    await expect(page.getByText('AI is translating')).toBeVisible();
+    waiting.get('ja')!(200);
+    await expect(page.getByText('AI is translating')).toHaveCount(0);
+    waiting.get('fr')!(502);
+    await expect(page.getByText('Translated: Japanese')).toBeVisible();
+    await expect(page.getByText('No answer: French')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => [...waiting.keys()]).toEqual(['fr']);
+    waiting.get('fr')!(200);
+
+    // Korean is none of those the library comes in.
+    await now.click();
+    await addIn(page, 'Other languages…');
+    await page.getByRole('combobox', { name: 'Search languages' }).fill('Korean');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/p\/demo-start\/ko$/u);
+    await now.click();
+    await page.getByRole('menuitem', { name: 'Have AI translate 3 languages' }).click();
+    await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja', 'ko']);
+    for (const answer of waiting.values()) answer(200);
+  });
+
+  test('once each suggestion of the model has a yes, the translation is up to date', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    // The page comes with what it knew last, and learns of the model after that.
+    const told = page.waitForResponse('**/api/me');
+    await page.goto('/p/demo-start');
+    await told;
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    await page.goto('/p/demo-start/zh');
+    await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+    const now = page.locator('.head').getByRole('button', { name: /^Language / });
+    await now.click();
+    await page.getByText('Tell me when the original changes').click();
+    await now.click();
+    await page.getByText('English', { exact: true }).click();
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    await textOf(page).locator('p').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' And more.');
+    await expect(now).toHaveAttribute('data-behind', 'true');
+    // What the model would lay beside it, by one who goes by its name and is gone again.
+    await page.route('**/api/posts/*/translate', async (route) => {
+      const marks = await page.evaluate(async () => {
+        const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
+        const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
+        const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
+        const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
+        const [first] = markdown.split('\n\n');
+        await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
+        await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
+        return 'made.from.this';
+      });
+      await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
+    });
+    await now.click();
+    await page.getByText('中文', { exact: true }).click();
+    const line = page.getByRole('region', { name: 'Translation' });
+    await line.getByRole('button', { name: 'Have AI update it' }).click();
+    await expect(line).toContainText('AI suggests 1 change');
+    await line.getByRole('button', { name: 'Accept all' }).click();
+    await expect(textOf(page)).toContainText('还有。');
+    // From now on it is held against what the answer said it was made from, which here is nothing the original has.
+    const all = line.getByText(/has changed in \d{2,} places$/u);
+    await expect(all).toBeVisible();
+    await page.reload();
+    await expect(all).toBeVisible();
+  });
 });
 
 test('what is wrong in another language is shown where it is', async ({ inside: page }) => {
@@ -2849,57 +2907,6 @@ test('a translation says when its original has changed, and stops once it has ca
   await now.click();
   await expect(page.getByText('日本語', { exact: true })).toBeVisible();
   await expect(page.getByText('Tell me when the original changes')).toHaveCount(0);
-});
-
-test('once each suggestion of the model has a yes, the translation is up to date', async ({ inside: page }) => {
-  await withModel(page);
-  await page.evaluate(async () => {
-    const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
-    for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
-  });
-  // The page comes with what it knew last, and learns of the model after that.
-  const told = page.waitForResponse('**/api/me');
-  await page.goto('/p/demo-start');
-  await told;
-  await expect(textOf(page)).toContainText('Inkstone is where you write');
-  await page.goto('/p/demo-start/zh');
-  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
-  const now = page.locator('.head').getByRole('button', { name: /^Language / });
-  await now.click();
-  await page.getByText('Tell me when the original changes').click();
-  await now.click();
-  await page.getByText('English', { exact: true }).click();
-  await expect(textOf(page)).toContainText('Inkstone is where you write');
-  await textOf(page).locator('p').first().click();
-  await page.keyboard.press('End');
-  await page.keyboard.type(' And more.');
-  await expect(now).toHaveAttribute('data-behind', 'true');
-  // What the model would lay beside it, by one who goes by its name and is gone again.
-  await page.route('**/api/posts/*/translate', async (route) => {
-    const marks = await page.evaluate(async () => {
-      const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
-      const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
-      const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
-      const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
-      const [first] = markdown.split('\n\n');
-      await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
-      await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
-      return 'made.from.this';
-    });
-    await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
-  });
-  await now.click();
-  await page.getByText('中文', { exact: true }).click();
-  const line = page.getByRole('region', { name: 'Translation' });
-  await line.getByRole('button', { name: 'Have AI update it' }).click();
-  await expect(line).toContainText('AI suggests 1 change');
-  await line.getByRole('button', { name: 'Accept all' }).click();
-  await expect(textOf(page)).toContainText('还有。');
-  // From now on it is held against what the answer said it was made from, which here is nothing the original has.
-  const all = line.getByText(/has changed in \d{2,} places$/u);
-  await expect(all).toBeVisible();
-  await page.reload();
-  await expect(all).toBeVisible();
 });
 
 test('a translation can stay in while the original goes out', async ({ inside: page }) => {

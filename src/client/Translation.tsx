@@ -160,13 +160,26 @@ export function useTranslating({ post, lang, editor, reading, writes }: { post: 
     ...(lacks ? [{ id: 'set-up-ai', label: t('Set up AI translation'), words: ['translate', 'ai', 'fanyi', 'fy', '翻译'], icon: <Icon name="tongue" />, run: () => go(to.settings('ai')) }] : []),
     { id: 'copy-original', label: t('Copy from {language}', { language: from }), words: ['copy', 'original', 'fuzhi', 'fz', 'yuanwen', 'yw', '复制', '原文'], icon: <Icon name="copy" />, run: (into) => void copy(into) },
   ] : undefined), [isOn, asks, lacks, from, ask, copy]);
+  const comes = Boolean(isOn && info?.empty && translator?.own && translator.busy);
+  useHeld(editor, comes);
   if (!isOn) return { comes: false, bar: null };
-  const comes = Boolean(info?.empty && translator?.own && translator.busy);
   return {
     starts, comes,
     hint: asks ? t('Write, or press / to have {name} translate it', { name: asks }) : t('Write, or press / to copy from {language}', { language: from }),
     bar: info && ((info.empty && translator?.busy) || (!info.empty && info.behind)) ? <Bar key={body} {...{ post, lang, editor, marks, translator }} behind={info.empty ? null : info.behind ?? null} /> : null,
   };
+}
+
+/** What is out of sight loses the caret, and the next letters would go nowhere. Whoever had it there has it there again. */
+function useHeld(editor: Editor | null, away: boolean): void {
+  React.useLayoutEffect(() => {
+    if (!away || !editor?.view.hasFocus()) return undefined;
+    return () => {
+      const at = document.activeElement;
+      // With a finger nobody writes before the keyboard is there, and that comes with a tap.
+      if (!editor.isDestroyed && (!at || at === document.body || at === editor.view.dom) && !matchMedia('(pointer: coarse)').matches) editor.view.focus();
+    };
+  }, [editor, away]);
 }
 
 /** Where the words will be. It takes a while, and there is nothing to write in until they are there. */
