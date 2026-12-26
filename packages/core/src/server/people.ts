@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 
 import { isFace } from '@bunizao/blocks/face';
 
-import { authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
+import { AT_ONCE, authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
 import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
 import { drawnAt, drawnIn, isLook, newLook } from '../shared/face/address.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
@@ -295,11 +295,13 @@ export class People {
         const agent = this.auth.agents().find(({ name }) => name === set.asks);
         return agent && !hearsOf(member, agent) ? 'may' : at('write', post);
       }
-      case 'tag':
-        if (op === 'create') return says(maySome(member, 'write'));
+      case 'tag': {
+        const need = AT_ONCE.some((field) => (op === 'create' ? set[field] : field in set)) ? 'publish' : 'write';
+        if (op === 'create') return says(maySome(member, need));
         if (!new Sight(this.store, member).tag(record)) return 'gone';
         // The others have it on their posts too.
-        return says(op === 'delete' ? member.spaces === null && may(member, 'delete') : member.spaces === null ? may(member, 'write') : this.store.list('space').some(({ id: space }) => mayIn(member, 'write', space)));
+        return says(op === 'delete' ? member.spaces === null && may(member, 'delete') : member.spaces === null ? may(member, need) : this.store.list('space').some(({ id: space }) => mayIn(member, need, space)));
+      }
       default:
         // Spaces, blocks and settings are everybody's.
         return says(member.spaces === null && may(member, 'manage'));

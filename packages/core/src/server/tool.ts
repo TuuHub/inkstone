@@ -32,4 +32,6 @@ export type Done = { value: unknown; waits?: boolean } | { wrong: string; why: W
 export const string = (description: string, more: object = {}) => ({ type: 'string', description, ...more });
 export const flag = (description: string) => ({ type: 'boolean', description });
 export const number = (description: string) => ({ type: 'number', description });
+/** Whose a picture is. */
+export const BY = { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' };
 export const list = (description: string, items: object = { type: 'string' }) => ({ type: 'array', items, description });

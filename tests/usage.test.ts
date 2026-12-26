@@ -68,7 +68,7 @@ test('each post, each space and what belongs to neither', async () => {
 
 test('only what nobody can want any more goes', async () => {
   const kept = {
-    text: await file(), version: await file(), cover: await file(1000, 'image/png'), trash: await file(), thrownVersion: await file(), code: await file(), remark: await file(), face: await file(1000, 'image/png'), live: await file(), said: await file(), shown: await file(),
+    text: await file(), version: await file(), cover: await file(1000, 'image/png'), trash: await file(), thrownVersion: await file(), code: await file(), remark: await file(), face: await file(1000, 'image/png'), live: await file(), said: await file(), shown: await file(), tag: await file(1000, 'image/png'), tagBefore: await file(1000, 'image/png'),
   };
   const { store, files } = app();
   post('post-keeps', { shareImage: kept.cover });
@@ -78,6 +78,9 @@ test('only what nobody can want any more goes', async () => {
   show('post-keeps', kept.text);
   // A cover that was replaced can be had back from the history.
   store.apply({ id: 'tx-cover', model: 'post', record: 'post-keeps', op: 'update', set: { shareImage: '' }, at: new Date().toISOString() } as never);
+  // And so can what stood behind the name of a tag.
+  store.add('tag', 'tag-keeps', { name: 'Kept', slug: 'kept', image: kept.tagBefore });
+  store.apply({ id: 'tx-tag', model: 'tag', record: 'tag-keeps', op: 'update', set: { image: kept.tag }, at: new Date().toISOString() } as never);
   // Some blocks are text, with addresses in it.
   const doc = store.doc('post-keeps');
   const before = Y.encodeStateVector(doc);

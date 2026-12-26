@@ -1,9 +1,10 @@
 // The picture a shared link shows: the post's cover, or one drawn by the service
 // that the owner named for the site. Put in as a post is read out, so a
-// change of look also reaches posts that went out before.
+// change of look also reaches posts that went out before. So are the pictures of
+// its tags.
 
 import { dayIn, sharedImage } from '../shared/card.ts';
-import { MAIN } from '../shared/model.ts';
+import { MAIN, NEW, type TagFields } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Published } from './release.ts';
 import type { Store } from './store.ts';
@@ -35,6 +36,8 @@ export class Cards {
       });
       return [lang, { ...text, seo: { ...text.seo, image } }];
     });
-    return { ...post, texts: Object.fromEntries(texts) };
+    const known = new Map(post.tags.length ? this.store.list('tag').map((tag) => [tag.slug, tag]) : []);
+    const tags = post.tags.map((one) => { const { image, imageBy } = known.get(one.slug) ?? NEW.tag as unknown as TagFields; return { ...one, image: absolute(image), imageBy }; });
+    return { ...post, tags, texts: Object.fromEntries(texts) };
   }
 }

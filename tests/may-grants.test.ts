@@ -53,6 +53,23 @@ test('an agent kept to some spaces does not change the settings of the whole lib
   expect([app.store.settings.name, answer.bad]).toEqual([was, true]);
 });
 
+// Readers see it before anybody has said yes to it.
+test('the picture of a tag takes the permission to publish, and its name does not', async () => {
+  app.store.apply({ id: 'change-tag-dusk', model: 'tag', record: 'tag-dusk', op: 'create', set: { name: 'Dusk', slug: 'dusk' }, at: new Date().toISOString() }, 'owner');
+  const [plover, heron] = [agent('Plover'), agent('Heron')];
+  app.auth.allowAgent(plover.id, { without: ['publish'], asks: [] });
+  const image = 'https://example.com/dusk.jpg';
+  expect((await plover.use('save_tag', { tag: 'dusk', image })).bad).toBe(true);
+  expect((await plover.use('save_tag', { tag: 'dusk', name: 'Late dusk' })).bad).toBe(false);
+  expect(app.store.get('tag', 'tag-dusk')).toMatchObject({ name: 'Late dusk', image: '' });
+  expect((await heron.use('save_tag', { tag: 'dusk', image, image_by: { name: 'Lin' } })).bad).toBe(false);
+  expect(app.store.get('tag', 'tag-dusk')).toMatchObject({ image, imageBy: { name: 'Lin', url: '' } });
+  // Another picture is not by whoever the last one was.
+  await heron.use('save_tag', { tag: 'dusk', image: 'https://example.com/night.jpg' });
+  expect(app.store.get('tag', 'tag-dusk')).toMatchObject({ imageBy: null });
+  app.store.apply({ id: 'change-tag-dusk-2', model: 'tag', record: 'tag-dusk', op: 'delete', set: {}, at: new Date().toISOString() }, 'owner');
+});
+
 // A tag is on posts of every space, and a person needs all of them to delete one.
 test('an agent kept to some spaces does not delete a tag of the whole library', async () => {
   app.store.apply({ id: 'change-tag-soup', model: 'tag', record: 'tag-soup', op: 'create', set: { name: 'Soup', slug: 'soup' }, at: new Date().toISOString() }, 'owner');

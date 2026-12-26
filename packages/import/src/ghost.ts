@@ -18,7 +18,7 @@ interface GhostPost {
   visibility?: string;
 }
 interface GhostUser { id: string; name: string; website?: string | null; profile_image?: string | null; bio?: string | null }
-interface GhostTag { id: string; name: string; slug: string; visibility?: string }
+interface GhostTag { id: string; name: string; slug: string; visibility?: string; feature_image?: string | null }
 interface GhostMeta { post_id: string; og_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; meta_title?: string | null; meta_description?: string | null }
 interface GhostData { posts?: GhostPost[]; tags?: GhostTag[]; posts_tags?: { post_id: string; tag_id: string; sort_order?: number }[]; posts_meta?: GhostMeta[]; users?: GhostUser[]; posts_authors?: { post_id: string; author_id: string; sort_order?: number }[] }
 
@@ -81,7 +81,7 @@ export function readGhost(text: string): Shelf {
       page: post.type === 'page',
       featured: Boolean(post.featured),
       unlisted: mine.some((tag) => tag.name.toLowerCase() === '#unlisted'),
-      tags: mine.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(({ name, slug }) => ({ name, slug })),
+      tags: mine.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(({ name, slug, feature_image: image }) => ({ name, slug, ...(image ? { image } : {}) })),
       cover: { src: meta?.og_image || post.feature_image || '', alt: known?.feature_image_alt ?? '', caption, by },
       publishedAt: post.published_at ?? null,
       live: post.status === 'published' && !closed,

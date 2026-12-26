@@ -2231,6 +2231,40 @@ test.describe('with pictures that are answered here', () => {
   // In WebKit a page with a service worker asks for them past the test.
   test.use({ serviceWorkers: 'block' });
 
+  test('a tag gets a background, another one, and none, and each can be taken back', async ({ inside: page }) => {
+    const body = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#468"/></svg>');
+    await page.route('https://pictures.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+    const choose = async (name: string) => {
+      const panel = page.getByRole('dialog', { name: 'Choose a background' });
+      await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.svg`);
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      await expect(panel).toBeHidden();
+    };
+    await page.goto('/tags');
+    const rows = page.locator('.tag-list li');
+    const row = rows.first();
+    await expect(row).toBeVisible();
+    // No column of empty places while no tag has one.
+    await expect(page.locator('.tag-picture')).toHaveCount(0);
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Choose a background' }).click();
+    await choose('sea');
+    await expect(row.locator('img.tag-picture')).toHaveAttribute('src', /sea/u);
+    await expect(page.locator('.tag-picture')).toHaveCount(await rows.count());
+
+    await row.getByRole('link').click();
+    const shown = page.locator('.tag-fields img.tag-picture');
+    await expect(shown).toHaveAttribute('src', /sea/u);
+    await page.getByRole('button', { name: 'Change background' }).click();
+    await choose('hill');
+    await expect(shown).toHaveAttribute('src', /hill/u);
+    await page.getByRole('button', { name: 'Remove background' }).click();
+    await expect(shown).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(shown).toHaveAttribute('src', /hill/u);
+  });
+
   test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
     /** Drawn here, so that it says how large it is and lies nowhere. */
     const drawn = (w: number, h: number) => page.evaluate(([w, h]) => {

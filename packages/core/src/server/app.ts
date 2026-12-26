@@ -4,7 +4,7 @@
 import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
-import { MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
+import { AT_ONCE, MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, inPieces, partOfMany, readBody, writeBody, writeMany, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
@@ -140,7 +140,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
   const given = (space: string, posts?: string[]): string => {
     const kept = posts ? null : store.get('space', space);
-    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}.${sites.zone(space)}`;
+    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block', 'tag')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}.${sites.zone(space)}`;
   };
   const drafts = new Drafts(db, store, releases, sites, config, (post, lang) => {
     const whole = outside(cards.give(shelf.give(post, { draws: new Set() })));
@@ -297,6 +297,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       const end = actions.some(({ record }) => record === postOfBody(here.body!)) && endOf(line);
       if (end) hearHere(line, here, end);
     }
+  });
+  store.onActions((actions) => {
+    const tags = actions.filter(({ model, op, set }) => model === 'tag' && op === 'update' && AT_ONCE.some((field) => field in set)).map(({ record }) => record);
+    if (tags.length) releases.pictured(tags);
   });
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });

@@ -561,7 +561,7 @@ export interface Operations {
   list_spaces(input?: Record<string, never>, how?: How): Promise<{ spaces: Space[] }>;
 
   /** The tags in use, with how many posts carry each. */
-  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; posts: number }[] }>;
+  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; image: string; posts: number }[] }>;
 
   /** The posts and notes that were deleted in the last 30 days, the latest first. After that they are gone for good. */
   list_trash(input?: Record<string, never>, how?: How): Promise<{
@@ -872,7 +872,24 @@ export interface Operations {
     lang?: string;
     /** The last part of its address. */
     slug?: string;
-  }, how?: How): Promise<{ slug: string; name: string; id: string; stands_now?: Record<string, unknown>; note?: string }>;
+    /** The address of the picture that a site puts behind its name, or empty for none. Readers see it at once, so it takes the permission to publish. */
+    image?: string;
+    /** Comes by itself from find_photos. */
+    image_by?: {
+      /** Whose picture it is. */
+      name?: string;
+      /** Where they are found. */
+      url?: string;
+    } | null;
+  }, how?: How): Promise<{
+    slug: string;
+    name: string;
+    image: string;
+    imageBy: { name: string; url: string } | null;
+    id: string;
+    stands_now?: Record<string, unknown>;
+    note?: string;
+  }>;
 
   /** How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one. */
   set_backups(input?: {

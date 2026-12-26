@@ -687,6 +687,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-list li > a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-s); }
 .tag-list li > a:focus-visible { outline: 0; }
 .tag-list li > a:focus-visible::after { outline: var(--ring); }
+.tag-picture { display: grid; flex: none; place-items: center; width: 54px; height: 36px; border-radius: var(--radius-xs); background: var(--hover); color: var(--ink-3); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
 .tag-slug { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .tag-count { flex: none; margin-left: auto; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tag-list .button { z-index: 1; opacity: 0; }
@@ -703,6 +704,11 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-fields { max-width: 420px; padding-bottom: 12px; }
 /* On a page there is so much room that an answer stays by its name. */
 .tag-fields .prop-name { width: 7em; }
+.tag-fields .tag-picture { width: 126px; height: 84px; border-radius: var(--radius-s); }
+.tag-fields .prop-value:has(> .tag-change) { gap: var(--space-2); }
+.tag-change { margin-block: var(--space-1); border-radius: var(--radius-s); }
+.tag-by { min-width: 0; overflow: hidden; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.tag-by[href]:hover { color: var(--ink); }
 .tag-none { padding: 28px 0; border-top: var(--hair) solid var(--line); color: var(--ink-3); }
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
