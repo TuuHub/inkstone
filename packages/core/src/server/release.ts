@@ -22,6 +22,7 @@ import type { Speech } from './speech/index.ts';
 import { withAudio } from './speech/player.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import { forReaders } from '../../../text/src/aside.ts';
 
 export interface PublishedText {
   title: string;
@@ -91,7 +92,7 @@ type Read = CheckedText & { rev: number; gone: boolean };
 
 const isListed = (post: Post | null) => Boolean(post?.live && (post.live.fields.visibility ?? 'public') === 'public');
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
-const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
+const isBlank = ({ node }: CheckedText) => { const { textContent, childCount, firstChild } = forReaders(node).node; return textContent === '' && childCount <= 1 && !firstChild?.isAtom; };
 
 /** So long something that was taken down can be put back as it was. */
 const TAKEN_MS = 24 * 60 * 60_000;
@@ -182,7 +183,7 @@ export class Releases {
 
   /** Asks elsewhere for what the post needs to be composed whole. */
   ready = (post: Post, texts: CheckedText[] = this.read(post)): Promise<void> =>
-    Promise.all([this.shelf.ready(texts.map(({ node }) => node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
+    Promise.all([this.shelf.ready(texts.map(({ node }) => forReaders(node).node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
 
   private outgoing(id: string): Post | null {
     const post = this.store.get('post', id);
@@ -264,12 +265,13 @@ export class Releases {
       titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
       texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
         const main = lang === post.lang;
+        const seen = forReaders(node).node;
         return [lang, withAudio({
           title: (main ? post.title : post[`title:${lang}`]) ?? '',
           excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
           seo: said(post, lang, opening),
-          ...this.shelf.finish(node, lang, post.numbering),
-          markdown: this.texts.toMarkdown(node),
+          ...this.shelf.finish(seen, lang, post.numbering),
+          markdown: this.texts.toMarkdown(seen),
           words: this.texts.words(node),
           url: this.url(post, lang),
         } satisfies PublishedText as PublishedText, this.speech.audio(post, lang, node), lang, this.speech.choice.player === 'start')];

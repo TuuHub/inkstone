@@ -209,7 +209,7 @@ export interface Operations {
     url?: string;
     /** The file itself in base64, instead of url. */
     data?: string;
-    /** A diagram in SVG, for the owner to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; no gradients, filters, foreignObject, scripts, images. */
+    /** A diagram in SVG to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; plain fills, no images or scripts. */
     svg?: string;
     /** With data: such as image/png. */
     type?: string;
@@ -1091,11 +1091,13 @@ export interface Operations {
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
+    /** Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $. */
+    full_width_signs?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
     /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
     reminders?: ('due' | 'comments' | 'agents')[];
-    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
@@ -1119,10 +1121,12 @@ export interface Operations {
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
+    full_width_signs: boolean;
     floating_tools: boolean;
     reminders: ('agents' | 'comments' | 'due')[];
     shortcuts: {
       all?: string | null;
+      alternative?: string | null;
       archive?: string | null;
       block?: string | null;
       bold?: string | null;

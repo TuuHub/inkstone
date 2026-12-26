@@ -535,6 +535,97 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(title).toHaveValue('On 雨');
 });
 
+test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  // Each arrives without a key, as input methods send it.
+  for (const sign of ['满', '￥', '100', '减', '￥', '20', '，', '￥', 'x', '……', '2', '￥', '，', '＝＝', '很冷', '＝', '＝', '，', '～～', '不冷', '～', '～', '。', '【', '……', '1', '】']) await page.keyboard.insertText(sign);
+  const line = text.locator('p').first();
+  await expect(line.locator('.ed-math')).toHaveCount(1);
+  await expect(line.locator('annotation')).toHaveText('x^2');
+  await expect(line.locator('mark')).toHaveText('很冷');
+  await expect(line.locator('s')).toHaveText('不冷');
+  await expect(line).toContainText('满￥100减￥20，');
+  await expect(line).toContainText('[^1]');
+  await page.keyboard.press('Enter');
+  for (const sign of ['【', '……', '1', '】', '：', '冬天']) await page.keyboard.insertText(sign);
+  await expect(text.locator('p.ed-note')).toHaveText('[^1]: 冬天');
+  await expect(line.locator('.ed-reference')).toHaveAttribute('data-number', '1');
+
+  // Whoever does not want that says so, and has them as they are.
+  await page.goto('/settings/write');
+  await page.locator('.set-row', { hasText: 'Typing aids' }).getByRole('button').click();
+  await page.getByRole('menuitemcheckbox', { name: 'Full-width signs' }).click();
+  await page.keyboard.press('Escape');
+  await page.goBack();
+  await expect(text.locator('p.ed-note')).toBeVisible();
+  await text.locator('p').first().click();
+  await page.keyboard.press('Home');
+  for (const sign of ['～～', '不冷', '～', '～']) await page.keyboard.insertText(sign);
+  await expect(line).toContainText('～～不冷～～');
+});
+
+test('a sentence is chosen with one click, and goes past the next', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('One is here. Two is there. Three went home.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Below.');
+  const line = text.locator('p').first();
+  await line.click({ modifiers: ['ControlOrMeta'], position: { x: 20, y: 12 } });
+  const chosen = () => page.evaluate(() => String(getSelection()));
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. One is here. Three went home.', 'Below.']);
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. Three went home. One is here.', 'Below.']);
+  // Only a caret: the paragraph goes.
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Below.', 'Two is there. Three went home. One is here.']);
+});
+
+test('what was copied to be quoted is a quote with its source, and one step back what it was', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  await text.click();
+  await paste('https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  const quote = text.locator('blockquote p');
+  await expect(quote.first()).toHaveText('It rained all day.');
+  await expect(quote.last().locator('a')).toHaveAttribute('href', 'https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('blockquote')).toHaveCount(0);
+  await expect(text).toContainText('https://example.com/rain');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await paste('“It rained.”\n\nExcerpt From\nThe Rain Reader\nAda Lake\nThis material may be protected by copyright.');
+  await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
+});
+
+test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Rain');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained for TK days, says TK.');
+  await expect(text.locator('.ed-owed')).toHaveText(['TK', 'TK']);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('2 placeholders left')).toBeVisible();
+});
+
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');
@@ -591,11 +682,27 @@ test('the version history shows what one version changed, line by line, and brin
   await expect.poll(async () => (await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } })).status()).toBe(200);
   await expect.poll(async () => (await page.request.get(`/api/versions/${id}`)).text()).toContain('First draft');
   await page.keyboard.type(' The driver sang.');
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Home');
+  // Right after typing the caret can be put back once where it was, so each key is pressed until it is where it should be.
+  const first = text.locator('p').first();
+  const goTo = (key: 'Home' | 'End') => expect(async () => {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    expect(await first.evaluate((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const { focusNode, focusOffset } = getSelection()!;
+      if (!focusNode || !line.contains(focusNode)) return 'elsewhere';
+      range.setEnd(focusNode, focusOffset);
+      const before = range.toString().length;
+      return before === 0 ? 'Home' : before === line.textContent.length ? 'End' : before;
+    })).toBe(key);
+  }).toPass();
+  await first.click();
+  await goTo('Home');
   await page.keyboard.type('Late, ');
-  await page.keyboard.press('End');
+  await goTo('End');
   await page.keyboard.type(' Cold, too.');
+  await expect(first).toHaveText('Late, We left at seven in the rain. Cold, too.');
   await page.locator('.head').getByRole('button', { name: /^More/u }).click();
   await page.getByRole('menuitem', { name: 'Version history' }).click();
   const history = page.getByRole('dialog', { name: 'Version history' });
@@ -3308,4 +3415,113 @@ test('a translation can stay in while the original goes out', async ({ inside: p
   await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
   await chinese.click();
   await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
+});
+
+test('a sentence can be said in several ways, and readers get the one that is shown', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Nobody was out.');
+  const line = text.locator('p').first();
+  const number = line.locator('.ed-nth');
+  // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
+  const still = () => page.waitForTimeout(100);
+  const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  await expect(number).toContainText('2/2');
+  await page.keyboard.type('Water fell.');
+  // After its full stop another sentence begins.
+  await page.keyboard.type(' Cold water.');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+  await number.click();
+  await expect(number).toContainText('1/2');
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  await page.keyboard.type('The sky leaked.');
+  await expect(number).toContainText('3/3');
+  await still();
+  await page.keyboard.press('Shift+Home');
+  await still();
+  // Deleted, by whichever key, it is only this one that goes.
+  await page.keyboard.press('Alt+Backspace');
+  await expect(number).toContainText('2/2');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  // Side by side, while the pointer rests on the number.
+  await page.mouse.move(5, 5);
+  await number.hover();
+  const list = page.getByRole('menu', { name: 'Alternatives' });
+  await expect(list.getByRole('menuitemradio')).toHaveText(['It rained.', 'Water fell.']);
+  await list.getByRole('menuitemradio', { name: 'It rained.' }).click();
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.mouse.move(5, 5);
+  await number.hover();
+  await list.getByRole('menuitem', { name: 'Keep only this one' }).click();
+  await expect(number).toHaveCount(0);
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+});
+
+test('a sentence that is written over by an input method keeps its others', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.insertText('下雨了。');
+  await page.keyboard.press('ControlOrMeta+Shift+Enter');
+  const keyboard = await page.context().newCDPSession(page);
+  for (const word of ['天', '漏了']) {
+    await keyboard.send('Input.imeSetComposition', { text: 'tian', selectionStart: 4, selectionEnd: 4 });
+    await keyboard.send('Input.insertText', { text: word });
+  }
+  const line = text.locator('p').first();
+  await page.keyboard.insertText('。');
+  await page.keyboard.insertText('街上没有人。');
+  await expect(line).toHaveText(/^天漏了。\u2060?2\/2街上没有人。$/u);
+  await line.locator('.ed-nth').click();
+  await expect(line).toHaveText(/^下雨了。\u2060?1\/2街上没有人。$/u);
+});
+
+test('words that are hidden stay in the text, and nobody else gets them', async ({ inside: page }) => {
+  await letCopy(page);
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Was it Tuesday? Nobody was out.');
+  const line = text.locator('p').first();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Home');
+  for (let times = 0; times < 11; times += 1) await page.keyboard.press('ArrowRight');
+  for (let times = 0; times < 16; times += 1) await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForTimeout(100);
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Hide from readers' }).click();
+  await expect(line.locator('[data-hidden]')).toHaveText('Was it Tuesday? ');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await copied(page)).toBe('It rained. Nobody was out.');
+
+  await line.locator('[data-hidden]').dblclick();
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Show to readers' }).click();
+  await expect(line.locator('[data-hidden]')).toHaveCount(2);
+
+  // What deletes a word elsewhere deletes here too.
+  await line.locator('[data-hidden]').first().dblclick();
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });

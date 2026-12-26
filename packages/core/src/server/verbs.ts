@@ -129,12 +129,12 @@ function plans(offers: Map<string, Offer>): Plan[] {
       properties: {
         post: [POST],
         lang: [...LANG],
-        version: [{ type: 'integer', description: 'With post: an earlier text, by number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address showing it as readers will, for 12 h. file: Markdown with fields on top; without a post, a zip of everything. word, pdf: an address the owner fetches it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
+        as: [string('preview: an address that shows the post as readers see it, good for 12 h. file: Markdown with the fields on top, or without a post everything as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
-        board: [string('Instead: a diagram, by address.'), 'read_board'],
+        board: [string('Instead: a diagram\'s address.'), 'read_board'],
         guide: [string('Instead: how to write a block (set_up) or a widget (attach). Read before your first.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
       },
       steps: (input) => {
@@ -194,7 +194,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers and closes comments. Readers see none of it.',
+      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see it.',
       properties: {
         post: [POST],
         lang: [...LANG],
@@ -293,7 +293,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture', 'change_board'],
-      description: () => 'Gives Markdown for something write can put in: a file kept here, a card for a link, a widget, part of a picture, a changed diagram.',
+      description: () => 'Gives Markdown for something write can put in: a file kept here, a card for a link, a widget, part of a picture, a diagram.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to keep here.'), 'add_file'],
         data: [string('Or the file itself in base64, with type.'), 'add_file'],
@@ -307,7 +307,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
         board: [string('A diagram to change. Never redraw an edited one.'), 'change_board'],
-        change: [{ type: 'object', description: 'remove, add, set: see read with board.' }, 'change_board'],
+        change: [{ type: 'object', description: 'See read with board.' }, 'change_board'],
       },
       steps: (input) => {
         const about = ['file', 'data', 'svg', 'link', 'code', 'picture', 'board'].filter((name) => input[name] !== undefined);

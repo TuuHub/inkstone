@@ -26,7 +26,7 @@ describe('settings', () => {
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
   test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));

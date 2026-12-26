@@ -10,7 +10,7 @@ What you never use can be left out in **Settings, Appearance, Sidebar and menus*
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
-Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. Lines that a PDF has broken are paragraphs again. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
@@ -23,6 +23,8 @@ The panel for pictures begins with those your posts already show, the last used 
 Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
 
 The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
+
+On an empty line, a link to words on a page (**Copy Link with Highlight** in Safari, **Copy link to highlight** in Chrome) becomes a quote of them with the page under it. So does an excerpt copied from Apple Books, with its title and author. A link to a long passage only knows its first and last words, and stays a link.
 
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are. A drawing is changed on a board instead.
 
@@ -53,7 +55,9 @@ A code block shows its language in the corner: click it to choose another, and t
 
 `| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text.
 
-With words selected, a backtick makes them code, `*` or `_` italic and `**` bold. A quote or a bracket goes around them, such as `"`, `(` or `《`, also in the title. The same key again takes it away.
+With words selected, a backtick makes them code, `*` or `_` italic and `**` bold. A quote or a bracket goes around them, such as `"`, `(` or `《`, also in the title. The same key again takes it away. Inside a pair of the same kind they take turns: `〈〉` in `《》`, single quotes in double ones.
+
+On a Chinese keyboard, full-width signs work like the usual ones: `～～word～～` is struck through, `＝＝word＝＝` a highlight, `￥x^2￥` a formula and `【……1】` a footnote's number. An amount such as ￥30 stays as it is. You can turn this off under **Settings, Writing**.
 
 A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
 
@@ -117,9 +121,27 @@ To put it in, press `/` and type its name. What was put in is a copy: changing i
 
 Templates and snippets are never published and are in no list of posts. An agent can use and make them too.
 
+## Leave something for later
+
+Write `TK` where a number or a name is still missing, and write on. It is marked in the text, and before you publish you are told how many are left. 待补 does the same in Chinese.
+
 ## Move things around
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
+
+Hold `⌘` and click to select a whole sentence. `⌥↑` and `⌥↓` then move that sentence within its paragraph. A second click selects the paragraph.
+
+## Several ways to say it
+
+Not sure how to put a sentence? With the caret in it, press `⌘⇧↵`, or select some words and choose **Add alternative** under **Aa**. What was there is kept, and you write the new one in its place.
+
+The number after it, such as `2/3`, says which one you are looking at. A click goes to the next, and resting on it lists them all. Once you have decided, choose **Keep only this one**. Readers get only the one that shows.
+
+## Hide words from readers
+
+To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa**. They fade and stay where they are. **Show to readers**, in the same place, brings them back.
+
+Hidden words are not counted, and are not on the page, behind a shared link, read out, translated or in the export of a post. Those who write with you and your agents do see them. Only words can be hidden, not a block such as a picture.
 
 ## In the middle or at the right
 
@@ -154,7 +176,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
 - **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
-- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. `⌘Z` right after brings back what you typed.
+- **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 

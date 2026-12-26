@@ -3,6 +3,9 @@
 
 import { crc32 } from 'node:zlib';
 
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+
+import { forReaders } from '../../../text/src/aside.ts';
 import { writeBlock } from '../shared/blocks/file.ts';
 import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, langsOf, MAIN, NEW_POST, NEW_SPACE, type Post } from '../shared/model.ts';
@@ -40,8 +43,8 @@ export class Exports {
     return this.store.db.query<{ agent: string }, [string, number]>('SELECT agent FROM takeouts WHERE hash = ? AND expires_at > ?').get(hash(key), Date.now())?.agent ?? null;
   }
 
-  /** One text with a few lines about itself on top. */
-  markdown(post: Post, lang: string): string {
+  /** One text with a few lines about itself on top. `whole`: with what is hidden from readers, and every way to say a sentence. */
+  markdown(post: Post, lang: string, whole = false): string {
     const { settings } = this.store;
     const tags = this.store.list('tag');
     const main = lang === post.lang;
@@ -78,7 +81,12 @@ export class Exports {
       ...line('template', main ? post.follows : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
-    return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.texts.read(this.store.doc(bodyId(post, lang))))}\n`;
+    return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.text(post, lang, whole))}\n`;
+  }
+
+  private text(post: Post, lang: string, whole: boolean): ProseMirrorNode {
+    const text = this.texts.read(this.store.doc(bodyId(post, lang)));
+    return whole ? text : forReaders(text).node;
   }
 
   /** What is put in order lies in folders the way it lies there. */
@@ -104,8 +112,8 @@ export class Exports {
     return [...text.matchAll(new RegExp(`(?:${home})?/media/([a-f0-9]{32}\\.\\w+)`, 'gu'))].map((match) => match[1]!);
   }
 
-  /** `sight`: what of the rest goes with them. */
-  async entries(posts: Post[], withMedia: boolean, sight: Pick<Sight, 'settings' | 'tags'>): Promise<Entry[]> {
+  /** `sight`: what of the rest goes with them. `whole`: as `markdown` has it. */
+  async entries(posts: Post[], withMedia: boolean, sight: Pick<Sight, 'settings' | 'tags'>, whole = true): Promise<Entry[]> {
     const taken = new Set<string>();
     const media = new Set<string>();
     const local = (text: string, up: string) => {
@@ -121,15 +129,15 @@ export class Exports {
       let path = `${folder}/${this.name(post, lang)}`;
       if (taken.has(path.toLowerCase())) path = path.replace(/(\.[\w-]+)?\.md$/u, (end) => `-${post.id.slice(0, 6)}${end}`);
       taken.add(path.toLowerCase());
-      return { path, bytes: local(this.markdown(post, lang), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
+      return { path, bytes: local(this.markdown(post, lang, whole), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
     const settings = local(JSON.stringify(sight.settings()), '');
-    const whole = {
+    const all = {
       made: new Date().toISOString(),
       settings: JSON.parse(settings) as unknown,
       tags: sight.tags(),
       blocks: this.store.list('block'),
-      entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
+      entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.text(post, lang, whole).toJSON() as unknown])) })),
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       // Not looked at first: a bucket at Cloudflare may be asked a thousand times at a go, and each file is read anyway.
@@ -137,7 +145,7 @@ export class Exports {
       return file ? [{ path: `media/${this.files.called(name)}`, bytes: file }] : [];
     }));
     const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
-    return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(whole, null, 1), '') }, ...files.flat()];
+    return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(all, null, 1), '') }, ...files.flat()];
   }
 }
 

@@ -154,6 +154,7 @@ const LIKES = {
   length: ['count', flag('How long the text is, over it.')],
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
+  full_width_signs: ['wide', flag('Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
   reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
   shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
@@ -490,7 +491,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), svg: string('A diagram in SVG, for the owner to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; no gradients, filters, foreignObject, scripts, images.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('A paper\'s name, such as report.pdf.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), svg: string('A diagram in SVG to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; plain fills, no images or scripts.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('A paper\'s name, such as report.pdf.') },
       run: async (input) => {
         if (['url', 'data', 'svg'].filter((from) => input[from] !== undefined).length !== 1) throw new Mistake('Give one of url, data or svg.');
         let file: Response;

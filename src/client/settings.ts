@@ -62,6 +62,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Writing status'), 'status stage draft idea revising ready zhuangtai jindu 状态 进度 草稿'],
   ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],
+  ['write', t('Full-width signs'), 'full width half fullwidth markdown quanjiao banjiao 全角 半角 删除线 高亮', t('Typing aids')],
   ['write', t('Language'), 'language writing yuyan xiezuo 语言'],
   ['write', t('Translations'), 'translation bilingual fanyi 双语 翻译'],
   ['write', t('Offline mode'), 'offline airplane network cache download lixian duanwang wuwang 离线 断网 没网 无网 飞行模式 缓存'],

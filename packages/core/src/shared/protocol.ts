@@ -23,7 +23,7 @@ import type { Prefs } from './prefs.ts';
  * the highest that opened it, and a server that knows less leaves it alone: raise
  * this as well for any change to the tables that an earlier server would damage.
  */
-export const BLOCKS = 11;
+export const BLOCKS = 12;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
