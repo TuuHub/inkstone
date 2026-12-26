@@ -4,7 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { fill, say, troubleFrom, type Model } from '#core/server/model.ts';
+import { fill, say, troubleFrom, type Model } from '#models/index.ts';
 import type { ModelSettings } from '#core/shared/models.ts';
 import { z } from 'zod';
 import { Place } from './fakes.ts';
@@ -111,21 +111,28 @@ test('each maker is asked where it is and in its own way, and told of the form i
     for (const maker of ['openai', 'anthropic', 'google', 'deepseek', 'openrouter'] as const) {
       globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
         made[maker] = { url: String(input), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) };
-        return maker === 'anthropic'
-          ? Response.json({ type: 'message', id: 'm', model: 'm', role: 'assistant', content: [{ type: 'text', text: '{"title":"雨"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })
-          : Response.json({ choices: [{ message: { content: '{"title":"雨"}' }, finish_reason: 'stop' }] });
+        const said = '{"title":"雨"}';
+        return Response.json({
+          openai: { id: 'r', created_at: 1, model: 'm', output: [{ type: 'message', role: 'assistant', id: 'm', content: [{ type: 'output_text', text: said, annotations: [] }] }], usage: { input_tokens: 1, output_tokens: 1 } },
+          anthropic: { type: 'message', id: 'm', model: 'm', role: 'assistant', content: [{ type: 'text', text: said }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } },
+          google: { candidates: [{ content: { role: 'model', parts: [{ text: said }] }, finishReason: 'STOP' }] },
+          deepseek: { choices: [{ index: 0, message: { role: 'assistant', content: said }, finish_reason: 'stop' }] },
+          openrouter: { choices: [{ message: { content: `\`\`\`json\n${said}\n\`\`\`` }, finish_reason: 'stop' }] },
+        }[maker]);
       }) as typeof fetch;
       expect(await fill({ maker, address: '', key: KEY, model: maker === 'anthropic' ? 'claude-sonnet-5-6' : 'm' }, { instructions: 'Translate', messages: [{ role: 'user', content: 'Rain' }] }, Form)).toEqual({ title: '雨' });
     }
   } finally { globalThis.fetch = real; }
   expect(Object.values(made).map(({ url }) => url)).toEqual([
-    'https://api.openai.com/v1/chat/completions', 'https://api.anthropic.com/v1/messages', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-    'https://api.deepseek.com/v1/chat/completions', 'https://openrouter.ai/api/v1/chat/completions',
+    'https://api.openai.com/v1/responses', 'https://api.anthropic.com/v1/messages', 'https://generativelanguage.googleapis.com/v1beta/models/m:generateContent',
+    'https://api.deepseek.com/chat/completions', 'https://openrouter.ai/api/v1/chat/completions',
   ]);
-  expect(made.anthropic!.headers.get('x-api-key')).toBe(KEY);
-  for (const maker of ['openai', 'google']) expect(made[maker]!.body.response_format).toMatchObject({ type: 'json_schema' });
-  for (const maker of ['deepseek', 'openrouter']) {
-    expect(made[maker]!.body.response_format).toBeUndefined();
-    expect(made[maker]!.body.messages[0]).toMatchObject({ role: 'system', content: expect.stringMatching(/^Translate[^]*"title"/u) });
-  }
+  expect([made.anthropic!.headers.get('x-api-key'), made.google!.headers.get('x-goog-api-key'), made.openai!.headers.get('authorization')]).toEqual([KEY, KEY, `Bearer ${KEY}`]);
+  // What it was asked is not kept there.
+  expect(made.openai!.body).toMatchObject({ store: false, text: { format: { type: 'json_schema' } } });
+  expect(made.google!.body.generationConfig).toMatchObject({ responseMimeType: 'application/json' });
+  expect(made.deepseek!.body.response_format).toEqual({ type: 'json_object' });
+  expect(made.openrouter!.body.response_format).toBeUndefined();
+  for (const maker of ['deepseek', 'openrouter']) expect(JSON.stringify(made[maker]!.body.messages.filter(({ role }: { role: string }) => role === 'system'))).toContain('title');
+  expect(made.openrouter!.body.messages[0]).toMatchObject({ role: 'system', content: expect.stringMatching(/^Translate[^]*"title"/u) });
 });

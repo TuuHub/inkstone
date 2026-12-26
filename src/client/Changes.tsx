@@ -88,6 +88,15 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const show = () => run(read().then((all) => { looked.current = body; look(all, null, 0); }));
   React.useEffect(() => { if (called && unread && editor && !open) show(); }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = open !== null;
+  /** They are known of before the text that has them is here: then there is nothing to count until it comes. */
+  const early = open !== null && open.all.before !== null && open.all.edits === 0;
+  const [came, setCame] = React.useState(0);
+  React.useEffect(() => {
+    if (!early || !editor) return undefined;
+    const again = () => setCame((times) => times + 1);
+    editor.on('update', again);
+    return () => { editor.off('update', again); };
+  }, [early, editor]);
   // Somebody changed more, or something was decided: what is open goes along, and closes with the last of it.
   React.useEffect(() => {
     if (!looks) return undefined;
@@ -98,14 +107,14 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
       const by = now.parts.length > 1 && now.parts.some((part) => part.by === whose) ? whose : null;
       const { edits } = now.parts.find((part) => part.by === by) ?? now.all;
       // After one's own decision comes the first of what is left, and in another language the first there.
-      const goes = decided.current || looked.current !== body;
+      const goes = decided.current || early || looked.current !== body;
       decided.current = false;
       looked.current = body;
       look(now, by, goes ? 0 : Math.max(0, Math.min(edit, edits - 1)), !goes);
     }, () => { if (current) close(); });
     return () => { current = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unread?.at, unread?.by.join('\n'), body]);
+  }, [unread?.at, unread?.by.join('\n'), body, editor, came]);
 
   if (here && !open && !unread?.bodies.includes(body)) return here;
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
