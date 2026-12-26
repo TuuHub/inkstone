@@ -291,10 +291,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gives Markdown for write to put in: a file kept here, a card for a link, a widget, or part of a picture.',
+      description: () => 'Gives Markdown for write to put in: a file kept here, a link card, a widget, or part of a picture.',
       properties: {
-        file: [string('Address of a picture, sound, film or paper to fetch and keep here.'), 'add_file'],
-        data: [string('Or the file itself in base64, with type.'), 'add_file'],
+        file: [string('Address of a picture, sound, film or paper to fetch and keep.'), 'add_file'],
+        data: [string('Or the file in base64, with type.'), 'add_file'],
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],

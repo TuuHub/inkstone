@@ -337,7 +337,7 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Its title over the cover on shared links. */
+    /** Title over the cover on shared links. */
     card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
@@ -964,7 +964,7 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
-    /** Its title over the cover on shared links. */
+    /** Title over the cover on shared links. */
     card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
