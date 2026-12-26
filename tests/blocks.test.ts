@@ -372,7 +372,7 @@ test('a model behind it designs one, and gets to mend what is wrong once', async
   const good = writeBlock({ ...eatery, name: 'film', label: 'Film', example: '[!film name=Sea]' });
   let says = [good.replace('{{/if}}', ''), `Here:\n\`\`\`html\n${good}\`\`\``];
   const model = Bun.serve({ port: 0, fetch: async (request) => { heard.push(((await request.json()) as { messages: { role: string; content: string }[] }).messages); return Response.json({ choices: [{ message: { content: says[heard.length - 1] } }] }); } });
-  const config = { origin: 'https://ink.example', ask: { maker: 'server', address: `http://localhost:${model.port}/`, model: 'm', key: '' } } satisfies Asks;
+  const config = { origin: 'https://ink.example', ask: { maker: 'custom', whole: true, address: `http://localhost:${model.port}/`, model: 'm', key: '' } } satisfies Asks;
   expect(await designBlock({ wish: 'A film' }, config)).toBe(good);
   expect(heard[0]![0]!.content).toStartWith('A film\n\n');
   expect(heard[1]!.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);

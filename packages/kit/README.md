@@ -37,6 +37,8 @@ None of these know of Inkstone or need it.
 | [`@tuuhub/inkstone/typst`](https://github.com/TuuHub/inkstone/tree/main/packages/typst#readme) | A text on paper: HTML as Typst, a PDF made in the browser, and Typst read as Markdown | For the PDF [Typst and fonts](https://github.com/TuuHub/inkstone/tree/main/packages/typst#a-pdf-in-the-browser) |
 | [`@tuuhub/inkstone/widgets`](https://github.com/TuuHub/inkstone/tree/main/packages/widgets#readme) | The component a model wrote, as a page that runs by itself in a frame | |
 | [`@tuuhub/inkstone/speech`](https://github.com/TuuHub/inkstone/tree/main/packages/speech#readme) | A long text read out by Gemini, OpenAI or a service of your own, as one MP3 | |
+| [`@tuuhub/inkstone/translate`](https://github.com/TuuHub/inkstone/tree/main/packages/translate#readme) | A text in another language by a model, and what changed in the original since | |
+| [`@tuuhub/inkstone/models`](https://github.com/TuuHub/inkstone/tree/main/packages/models#readme) | A model of any maker asked in one way, and what went wrong in one word | |
 
 What a part also needs is not installed with this package, so that nobody gets React or an editor who asked for neither. Without it the import says what is missing.
 
