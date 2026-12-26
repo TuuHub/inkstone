@@ -83,6 +83,20 @@ What can be done here by an agent or a script is said once, in the operations of
 - A new setting gets a type, a default and a check in `packages/core/src/shared/model.ts`. Storing and syncing come with that.
 - Colours, corners, spacing and letters are custom properties in `packages/ui/src/tokens.css`. What only the app has is at the top of `src/client/styles.css`.
 - Demo and test content is made up. Nothing in it is about a real person or site.
+- What went wrong more than once and can be seen in the code is a rule in `tests/rules.test.ts`. Each says why, and what to write in its place. Some have a number of what is left from before: it only ever goes down. When a mistake comes back, add a rule there, with a line it has to find and one it must not.
+- A new operation can be used by an agent as well as by hand.
+- A new cookie, another outside host or anything new that is stored goes into the privacy policy in `demo/privacy`, in every language.
+
+## What no test sees
+
+Look at these yourself, in light and dark, in English and Chinese, and at the width of a phone:
+
+- Edges line up, also those of an icon with the letters beside it. What stands in the middle looks as if it does.
+- Every word is needed. It is short and written, not spoken, and the same thing is called the same everywhere.
+- There is one obvious thing to do. What few people need is in the settings, and a menu does not hide a second one.
+- A new setting that stays is asked about first: the right default is better than a choice.
+- Nothing jumps while a page loads, and nothing says "empty" before the answer is there.
+- See how the best apps do it before drawing something new.
 
 ## Licence of what you send
 

@@ -19,7 +19,7 @@ const { Texts } = await import('#core/server/text.ts');
 const { UnreadEdits } = await import('#core/server/unread.ts');
 const { hasNews } = await import('#core/shared/model.ts');
 
-const port = 4797;
+const port = 4784;
 const home = `http://localhost:${port}`;
 const config = configFrom({}, { PORT: String(port), ORIGIN: home, SITE_TOKEN: 'from-the-environment' });
 const { app, server } = start(config, { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')), times: { every: 40, late: 400 } });
