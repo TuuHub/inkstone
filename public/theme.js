@@ -5,6 +5,19 @@ try {
   const scale = localStorage.getItem('scale');
   if (scale === 'small' || scale === 'large') document.documentElement.dataset.scale = scale;
 } catch { /* the system's will do */ }
+// A page of the manual comes in the language the browser asks for. Another one may have been chosen here, which the server cannot
+// know (`tongue` in words.ts). Its page is gone to at once, and nothing is shown of this one.
+const { tongues } = document.documentElement.dataset;
+if (tongues) {
+  let chosen = null;
+  try { chosen = localStorage.getItem('tongue'); } catch { /* the browser's will do */ }
+  const told = tongues.split(' ');
+  const wanted = [chosen, ...navigator.languages.map((one) => one.toLowerCase().split('-')[0])].find((one) => told.includes(one)) ?? 'en';
+  if (wanted !== document.documentElement.lang) {
+    document.documentElement.style.visibility = 'hidden';
+    location.replace(`/docs/${wanted}/${location.pathname.split('/')[2] || 'start'}${location.search}${location.hash}`);
+  }
+}
 // An iPhone and an iPad say how large somebody wants letters, and only there: 17px unless it was changed. It can be changed while this is open.
 if (CSS.supports('font', '-apple-system-body') && CSS.supports('-webkit-touch-callout', 'none')) {
   const page = document.documentElement;
