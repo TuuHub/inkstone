@@ -30,6 +30,15 @@ describe('every language', () => {
   });
 });
 
+describe('Chinese', () => {
+  test('has a blank between a name that is filled in and what stands beside it, where one of them is Latin', () => {
+    const say = tellIn('zh');
+    expect([say('Sign in to {name}', { name: 'Inkstone' }), say('Sign in to {name}', { name: '西湖' })]).toEqual(['登录 Inkstone', '登录西湖']);
+    expect(say('Delete {title} for good?', { title: say('“{title}”', { title: 'Rain' }) })).toBe('彻底删除《Rain》？');
+    expect(tellIn('ja')('Sign in to {name}', { name: 'Inkstone' })).not.toContain(' ');
+  });
+});
+
 describe('Japanese', () => {
   test('has no blank between its own letters and others', () => {
     const own = '[\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Han}ー、。]';

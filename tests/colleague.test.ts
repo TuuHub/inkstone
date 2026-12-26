@@ -72,7 +72,7 @@ test.each(['zh', 'ja'] as const)('the first text goes on as it does on the page 
 test('they come with the visitor, write once, and leave with them', async () => {
   expect(others()).toEqual([]);
   goTo(CASE);
-  await until(() => said(CASE).includes('说：“你饿不饿？我煮碗面给你吃。”') && said(CASE).includes('是我。小雅，我是你姐姐。'));
+  await until(() => said(CASE).includes('说：「你饿不饿？我煮碗面给你吃。」') && said(CASE).includes('是我。小雅，我是你姐姐。'));
   expect(names()).toEqual([EMMA, GRACE, KATE].sort());
   expect(new Set(others().map((line) => line.here?.body))).toEqual(new Set([CASE]));
   leave();

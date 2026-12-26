@@ -703,6 +703,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
 .sets h1 { display: flex; align-items: center; gap: 4px; min-height: 36px; font: var(--font-title); letter-spacing: var(--track-title); }
+/* What waits for the answer over it. */
+.comes, .sets .comes ~ * { display: none !important; }
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 
@@ -1046,7 +1048,7 @@ a.use:hover { background: var(--hover); }
 /* One field, with a box drawn for each of its letters. It is typed into, and only the boxes are seen. */
 .door-code input { position: absolute; z-index: 1; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: text; }
 .door-code span { display: grid; place-items: center; height: 52px; font-size: 22px; font-weight: 500; text-transform: uppercase; }
-.door-code input:focus ~ span[data-next] { border-color: var(--edge-now); outline: 1px solid var(--edge-now); }
+.door-code input:focus ~ span[data-next] { border-color: var(--edge-now); outline: var(--hair) solid var(--edge-now); }
 /* Where the next letter goes. */
 .door-code input:focus ~ span[data-next]:empty::after { content: ''; width: 1px; height: 22px; background: var(--ink); animation: door-caret 1.1s steps(1) infinite; }
 @keyframes door-caret { 50% { opacity: 0; } }

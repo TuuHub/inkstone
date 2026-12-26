@@ -33,6 +33,11 @@ await fill(app, 'zh', { bench: true });
 globalThis.fetch = real;
 afterAll(async () => { await server.stop(true); rmSync(folder, { recursive: true, force: true }); });
 
+test('it is known how tall each widget is', () => {
+  // Open the demo in a browser, which looks at them, and take what /widget/<name>?room says into demo/widgets/sizes.json.
+  expect(app.widgets.waiting()).toEqual([]);
+});
+
 const { store, texts, releases } = app;
 const posts = store.list('post');
 const written = posts.flatMap((post) => langsOf(post).map((lang) => ({ post, lang, node: texts.read(store.doc(bodyId(post, lang))) })));

@@ -10,7 +10,7 @@ import { api, Refused, type Device, type Person } from '../api.ts';
 import { FacePicker } from '../face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { allows, useSettings, useWorld } from '../library.tsx';
-import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
+import { Comes, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { addPasskey } from '../passkey.ts';
 import { forgetPlaces } from '../places.ts';
 import { forgetPrefs } from '../prefs.ts';
@@ -97,7 +97,8 @@ export function Account() {
   const me = useQuery(ask.me);
   const person = me.data;
   const { sync, library } = useWorld();
-  const { data: seen } = useQuery(ask.devices);
+  const known = useQuery(ask.devices);
+  const { data: seen } = known;
   const [dialog, setDialog] = React.useState<'password' | 'link' | null>(null);
   const [all, setAll] = React.useState(false);
   const setPerson = (next: Person) => void heard(ask.me, next);
@@ -165,6 +166,7 @@ export function Account() {
           </Group>
         </>
       )}
+      <Comes of={known} />
       <Group name={t('Devices')} tail={others.length > 1 && <Button onClick={() => end(others)}>{t('Sign out others')}</Button>}>
         {shown.map((device) => (
           <div key={device.id} className="set-row set-tall">

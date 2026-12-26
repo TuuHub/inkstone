@@ -1,6 +1,6 @@
 # Reminders
 
-When a draft is due, a comment arrives or an agent requests approval, you are reminded even while Inkstone is closed. Reminders match what **For you** shows. Each person sets up their own under **Settings › Reminders**.
+When a draft is due, a comment arrives or an agent requests approval, you are reminded even while Inkstone is closed. Reminders match what **For you** shows. Each person sets up their own under **Settings, Reminders**.
 
 ## Channels
 

@@ -45,16 +45,22 @@ export function chooseTongue(next: Tongue | null): void {
 /** For dates and numbers. */
 export const locale: string = tongue === 'en' && inBrowser ? navigator.languages.find((lang) => lang.startsWith('en')) ?? 'en' : tongue;
 
-const fill = (text: string, values: Record<string, string | number>, numbers: string) => text.replace(/\{(\w+)\}/gu, (whole, key: string) => {
+/** Chinese has a blank between its own letters and others. Whether a name begins with one or the other is only known here, and nothing inside it is touched. */
+const HAN_THEN = /\p{Script=Han}$/u, THEN_HAN = /^\p{Script=Han}/u, OTHER_THEN = /[\p{Script=Latin}\p{N}]$/u, THEN_OTHER = /^[\p{Script=Latin}\p{N}]/u;
+const apart = (left: string, right: string) => ((HAN_THEN.test(left) && THEN_OTHER.test(right)) || (OTHER_THEN.test(left) && THEN_HAN.test(right)) ? ' ' : '');
+
+const fill = (to: Tongue, text: string, values: Record<string, string | number>, numbers: string) => text.replace(/\{(\w+)\}/gu, (whole, key: string, at: number) => {
   const value = values[key];
-  return value === undefined ? whole : typeof value === 'number' ? value.toLocaleString(numbers) : value;
+  if (value === undefined) return whole;
+  const said = typeof value === 'number' ? value.toLocaleString(numbers) : value;
+  return to === 'zh' && said ? `${apart(text.slice(0, at), said)}${said}${apart(said, text.slice(at + whole.length))}` : said;
 });
 
 type Values = Record<string, string | number>;
 const say = (to: Tongue, numbers: string, words: Words, values: Values): string => {
   const text = to === 'en' ? words.replace(/@\w+$/u, '') : BOOKS[to][words];
   const [one, many] = text.split('|') as [string, string | undefined];
-  return fill(many !== undefined && values.n !== 1 ? many : one, values, numbers);
+  return fill(to, many !== undefined && values.n !== 1 ? many : one, values, numbers);
 };
 export const t = (words: Words, values: Values = {}): string => say(tongue, locale, words, values);
 /** The same for somebody who is not looking: the server writes to each in their own. */

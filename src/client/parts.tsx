@@ -368,8 +368,13 @@ export function ChooseAny<Id extends string>({ label, on, options, named, always
   );
 }
 
+type Asked = Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'isFetching' | 'failureCount' | 'refetch'>;
+/** In the settings, where an answer will stand that is on its way: what is under it waits, so that it isn't pushed away from whoever looks at it. */
+export const Comes = ({ of: { data, isFetching, isPaused, failureCount } }: { of: Asked }) => data === undefined && isFetching && !isPaused && failureCount === 0 && <i className="comes" />;
+
 /** In place of what the server was asked and did not say. Without a network it comes by itself later. */
-export function NoAnswer({ to: asked }: { to: Pick<UseQueryResult, 'data' | 'isError' | 'isPaused' | 'refetch'> }) {
+export function NoAnswer({ to: asked }: { to: Asked }) {
+  if (asked.data === undefined && !asked.isPaused && !asked.isError) return <Comes of={asked} />;
   if (asked.data !== undefined || !(asked.isPaused || asked.isError)) return null;
   return <p className="set-note set-none">{asked.isPaused ? t('Offline') : <>{t('Did not load')}<Button kind="plain" onClick={() => void asked.refetch()}>{t('Try again')}</Button></>}</p>;
 }

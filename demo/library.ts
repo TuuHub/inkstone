@@ -110,7 +110,7 @@ export const AGENT_DOES: { by?: string; spoken?: Tongue; name: string; arguments
     ['zh', { 'demo-build': 'Docker 分层、测试分片、少传产物：三处改动，把构建从九分钟降到九十秒。', 'demo-books': '浮生六记、傲慢与偏见、瓦尔登湖、野草：四本旧书，每本一句话。', 'demo-year': '搬家、修屋顶、带爸妈出门：这一年记下来的事。' }],
     ['en', { 'demo-build': 'Docker layers, tests in four parts, fewer uploads: a build from nine minutes to ninety seconds.', 'demo-books': 'Shen Fu, Austen, Thoreau and Eliot, a sentence on each.', 'demo-year': 'A move, a roof and a trip with my parents: one year in short.' }],
   ] as const).flatMap(([spoken, all]) => Object.entries(all).map(([post, seo_description]) => ({ by: 'Barometer', spoken, name: 'set_post', arguments: { post, seo_description, why: { zh: '给草稿补上搜索描述', en: 'Search descriptions for the drafts' }[spoken] } }))),
-  { by: 'Eaves', spoken: 'zh', name: 'add_comment', arguments: { post: 'demo-recipe', text: '“二十五分钟”只算切和炒，擦锅的时间要不要也算进去？' } },
+  { by: 'Eaves', spoken: 'zh', name: 'add_comment', arguments: { post: 'demo-recipe', text: '「二十五分钟」只算切和炒，擦锅的时间要不要也算进去？' } },
   { by: 'Eaves', spoken: 'en', name: 'add_comment', arguments: { post: 'demo-recipe', text: 'Are the twenty-five minutes with or without washing the pot?' } },
   { spoken: 'zh', name: 'add_comment', arguments: { post: 'demo-build', on: '同一个端口', text: '可以写一下端口后来怎么分的，读者多半会遇到。' } },
   { spoken: 'en', name: 'add_comment', arguments: { post: 'demo-build', on: 'they shared a port', text: 'Say how the ports are given out now? Readers will run into the same.' } },
