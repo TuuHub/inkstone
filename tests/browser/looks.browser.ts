@@ -57,9 +57,9 @@ function wrongOn(): string[] {
     if (textOverflow === 'ellipsis' && around.clientWidth < 72 && around.scrollWidth > around.clientWidth * 2 && text.data.trim().length > 5) wrong.push(`squeezed: ${nameOf(around)} ${around.scrollWidth} in ${around.clientWidth}`);
   }
   // Edges that all but meet: of whatever stands first in its row.
-  const ends: { x: number; end: number; y: number; one: Element }[] = [];
+  const ends: { x: number; y: number; one: Element; now: () => number }[] = [];
   const known = new Set<Element>();
-  const add = ({ left, right, top, height }: DOMRect, one: Element) => { if (height && top > 0 && top < innerHeight) ends.push({ x: left, end: right, y: top + height / 2, one }); };
+  const add = (measure: () => DOMRect | undefined, one: Element) => { const box = measure(); if (box?.height && box.top > 0 && box.top < innerHeight) ends.push({ x: box.left, y: box.top + box.height / 2, one, now: () => measure()?.left ?? 0 }); };
   const inks = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (inks.nextNode()) {
     const around = inks.currentNode.parentElement!, row = around.closest('button, a, li, p, h1, h2, h3, label') ?? around;
@@ -67,11 +67,15 @@ function wrongOn(): string[] {
     known.add(row);
     const range = document.createRange();
     range.selectNodeContents(inks.currentNode);
-    if (range.getClientRects()[0]) add(range.getClientRects()[0]!, row);
+    add(() => range.getClientRects()[0], row);
   }
-  for (const one of document.querySelectorAll('.button, .set-box, .field, input, textarea, img')) if (shown(one)) add(one.getBoundingClientRect(), one);
-  const first = ends.filter(({ x, y, one }) => !one.closest('.skip, .pic, .key-own, .sites, .room-row') && !ends.some((other) => other.x < x - 4 && x - other.x < 400 && Math.abs(other.y - y) < 14 && !other.one.contains(one)));
-  for (const a of first) for (const b of first) if (a.y < b.y && b.y - a.y < 90 && Math.abs(a.x - b.x) >= 1.5 && Math.abs(a.x - b.x) <= 3.5 && Math.abs(a.end - b.end) > 1 && !a.one.contains(b.one) && !b.one.contains(a.one)) wrong.push(`edges ${Math.abs(a.x - b.x).toFixed(1)} px apart: ${nameOf(a.one)} and ${nameOf(b.one)}`);
+  for (const one of document.querySelectorAll('.button, .set-box, .field, input, textarea, img')) if (shown(one)) add(() => one.getBoundingClientRect(), one);
+  const starts = ends.filter(({ x, y, one }) => !one.closest('.skip, .pic, .key-own, .sites, .room-row') && !ends.some((other) => other.x < x - 4 && x - other.x < 400 && Math.abs(other.y - y) < 14 && !other.one.contains(one)));
+  // What is held from the right or the middle starts wherever its letters let it, and that is another place with every font.
+  const wider = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '* { letter-spacing: 0.6px !important; transition: none !important }' }));
+  const first = starts.filter(({ x, now }) => Math.abs(now() - x) < 0.1);
+  wider.remove();
+  for (const a of first) for (const b of first) if (a.y < b.y && b.y - a.y < 90 && Math.abs(a.x - b.x) >= 1.5 && Math.abs(a.x - b.x) <= 3.5 && !a.one.contains(b.one) && !b.one.contains(a.one)) wrong.push(`edges ${Math.abs(a.x - b.x).toFixed(1)} px apart: ${nameOf(a.one)} and ${nameOf(b.one)}`);
   // A sign and the letters beside it, and a sign by itself in its button.
   for (const icon of document.querySelectorAll('svg.icon, .icon')) {
     // The name of a shelf is so large that its sign goes by the small letters.
@@ -97,6 +101,7 @@ test('what is wrong with a screen is found', async ({ page }) => {
     <p style="width: 40px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-left: 200px">The name of a long post</p>
     <button class="button button-icon" aria-label="Off" style="position: absolute; left: 400px; top: 0; width: 28px; height: 28px; line-height: 0; text-align: left"><i class="icon"></i></button>
     <span style="position: absolute; left: 400px; top: 60px"><i class="icon" style="position: relative; top: 5px"></i>Sign</span>
+    <div style="position: absolute; left: 500px; top: 0; width: 200px; text-align: right"><a>Held from</a><br><a>the right</a></div>
     <div style="width: 2000px; height: 1px"></div>`);
   expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters']);
 });
