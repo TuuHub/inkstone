@@ -50,6 +50,7 @@ The addresses of translations, pages and drafts are under **Other addresses**. M
 | Translation address | The same for a translation, with `{lang}` as well. |
 | Page address | Where your site has its [pages](publish.md#pages), such as `https://example.com/{slug}`. Empty when they are among the posts. |
 | Also public on Inkstone | Whether anybody can also read your posts on Inkstone's own pages, under `/read`, with a feed. It is there once your site has an address of its own. |
+| Markdown for agents | Whether agents get your published posts [as Markdown](#posts-for-agents). |
 | Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
 | Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |
 | Repository or Ghost | Where Inkstone sends the posts: the repository of a site by Hugo, Hexo and the like, or your [Ghost](ghost.md). |
@@ -93,6 +94,20 @@ that shows a draft exactly like a published post.
 ```
 
 The site key is under **Access key**. Once the site is online again, open **Settings, Sites**, and the preview is your own page. A site that is only files, as by Hugo or Hexo, has nothing to make such a page with, and stays with the borrowed one.
+
+## Posts for agents
+
+An agent that reads a post for somebody, such as Claude Code or Cursor, gets it as Markdown: the text without the page around it, in standard Markdown. Numbers of figures and the works you cite are written out, a chat is who said what, and films and files are links. On top and at the end it says who wrote the post and where the original is.
+
+On Inkstone's own pages this is there already:
+
+- `/read/first-rain.md` is the post `first-rain`, and `/read/first-rain/zh.md` its Chinese translation. The page itself says so in its head.
+- An agent that asks the usual address for Markdown gets it there. Browsers get the page as before.
+- `/llms.txt` lists all posts and pages.
+
+A site of your own does the same with a few lines, for [Next.js](nextjs.md#posts-for-agents), [Astro](astro.md#posts-for-agents) or anything that reads [the API](api.md).
+
+Only published posts are given out, never drafts, notes or comments. Search engines are told that the page is the original. Agents without the link to an unlisted post do not hear of it. To give out none of this, turn off **Markdown for agents**.
 
 ## Fields of your own
 

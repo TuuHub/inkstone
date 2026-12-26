@@ -98,7 +98,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, suggestions too, not those of readers.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin and suggestions, not readers\'.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('In posts: words in the title, slug or text. In photos: what to show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -318,7 +318,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, leaving what you do not name. Only when the owner asked for it. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how all of this is set up, leaving what you do not name. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],

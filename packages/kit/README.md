@@ -32,6 +32,7 @@ None of these know of Inkstone or need it.
 | [`@tuuhub/inkstone/ui`](https://github.com/TuuHub/inkstone/tree/main/packages/ui#readme) | A calm design system: measures and colours as CSS, and parts for React | `react` 19, `react-dom` |
 | [`@tuuhub/inkstone/text`](https://github.com/TuuHub/inkstone/tree/main/packages/text#readme) | What a post is made of: its blocks, and the same as Markdown, HTML and JSON | Tiptap 3, [as below](#tiptap) |
 | [`@tuuhub/inkstone/tiptap`](https://github.com/TuuHub/inkstone/tree/main/packages/tiptap#readme) | Extensions for any editor made with Tiptap, such as Markdown typed in Chinese | `@tiptap/core`, `@tiptap/pm` |
+| [`@tuuhub/inkstone/markdown`](https://github.com/TuuHub/inkstone/tree/main/packages/markdown#readme) | A page of HTML as clean Markdown for agents, with what goes around it | |
 | [`@tuuhub/inkstone/merge`](https://github.com/TuuHub/inkstone/tree/main/packages/merge#readme) | What two people wrote apart, brought together | `yjs` for `merge/yjs` alone |
 | [`@tuuhub/inkstone/import`](https://github.com/TuuHub/inkstone/tree/main/packages/import#readme) | Posts out of an export of Ghost or WordPress, a feed, or a folder of Markdown | |
 | [`@tuuhub/inkstone/typst`](https://github.com/TuuHub/inkstone/tree/main/packages/typst#readme) | A text on paper: HTML as Typst, a PDF made in the browser, and Typst read as Markdown | For the PDF [Typst and fonts](https://github.com/TuuHub/inkstone/tree/main/packages/typst#a-pdf-in-the-browser) |

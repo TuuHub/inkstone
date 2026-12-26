@@ -5,6 +5,8 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { markdownOf } from '../../../markdown/src/index.ts';
+import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { cardStyles } from '../../../text/src/styles.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { betweenHeld, blocksOf, CARDS, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
@@ -118,6 +120,15 @@ export class Shelf {
       ...(cards ? [styles(CARDS, cards)] : []),
       ...betweenHeld(body, found),
     ]);
+  }
+
+  /** With each text also as Markdown for whoever reads it and knows none of the blocks. The same post where its site wants none. */
+  clean(post: Published): Published {
+    const { space = MAIN } = this.store.get('post', post.id) ?? {};
+    if (this.store.get('space', space)?.markdown === false) return post;
+    // The words and pictures that feeds get. What only the site can draw stays as it was written, for the site to say it.
+    const { texts } = this.give(post, { draws: this.now.theirs, plain: true });
+    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, { ...text, clean: markdownOf(withFootnotes(texts[lang]!.html)) }])) };
   }
 
   /** A part of a text as Markdown that any site reads the same way. */

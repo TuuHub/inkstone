@@ -188,6 +188,36 @@ if (!post) notFound();
 if (post.slug !== slug) permanentRedirect(`/blog/${post.slug}`);
 ```
 
+## Posts for agents
+
+This is optional. It gives [agents](sites.md#posts-for-agents) a post as Markdown, at its address with `.md` at the end. In `app/blog/[slug]/md/route.ts`:
+
+```ts
+import { ink } from '@/lib/inkstone';
+
+export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return ink.markdown((await params).slug);
+}
+```
+
+In `next.config.ts`, two more entries say where it is, and send there whoever asks a post for Markdown:
+
+```ts
+rewrites: async () => [{ source: '/blog/:slug.md', destination: '/blog/:slug/md' }],
+redirects: async () => [{
+  source: '/blog/:slug([^.]+)',
+  has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+  destination: '/blog/:slug.md',
+  permanent: false,
+}],
+```
+
+And in `generateMetadata` of `app/blog/[slug]/page.tsx`, one line tells agents of it:
+
+```ts
+alternates: { types: { 'text/markdown': `/blog/${post.slug}.md` } },
+```
+
 ## See drafts in your own design
 
 This is optional. In `app/draft/[key]/[lang]/page.tsx`:
@@ -227,7 +257,7 @@ export const getPost = unstable_cache((slug: string) => ink.post(slug), ['post']
 
 Leave out the lines with `ensureStatic` and `instant`. Everything else stays the same.
 
-With `output: 'export'` the site is only files, so leave out the route and the draft page too, and give Inkstone the deploy hook of your host.
+With `output: 'export'` the site is only files, so leave out the routes and the draft page too, and give Inkstone the deploy hook of your host.
 
 ## When something is wrong
 
