@@ -973,6 +973,8 @@ export interface Operations {
   set_preferences(input?: {
     /** #rrggbb, empty for plain ink, or null for the one of the library. */
     accent?: string | null;
+    /** A ring over the icon in the tab. */
+    tab_badge?: boolean;
     /** What is there when Inkstone is opened. */
     opens?: 'last' | 'spaces' | 'all' | 'waiting' | 'new';
     /** How the app writes days: Dec 24, 12/24 or 2026-12-24. */
@@ -1017,6 +1019,7 @@ export interface Operations {
     author?: string | null;
   }, how?: How): Promise<{
     accent: string | null;
+    tab_badge: boolean;
     opens: 'all' | 'last' | 'new' | 'spaces' | 'waiting';
     dates: 'figures' | 'iso' | 'words';
     help_buttons: boolean;
