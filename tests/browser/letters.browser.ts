@@ -117,9 +117,9 @@ for (const [where, open] of [
     await page.evaluate((html) => document.body.insertAdjacentHTML('beforeend', html), place);
   }],
   ['the public page', async (page: Page, lang: string) => {
-    // From an address of the server, which has the letters, and where no app wants to begin.
-    await page.goto('/faces/face-sans.css');
-    await page.setContent(published(lang, { accent: '', font: 'sans' }, '', place));
+    // At an address of the server, which has the letters. Its own answer there only lets run what it wrote itself.
+    await page.route('**/read', (route) => route.fulfill({ contentType: 'text/html; charset=utf-8', body: published(lang, { accent: '', font: 'sans' }, '', place) }));
+    await page.goto('/read');
   }],
 ] as const) {
   test(`italics are to be seen in every language in ${where}`, async ({ page }) => {
