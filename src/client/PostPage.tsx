@@ -419,6 +419,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 scroller={scroller}
                 before={looking?.before}
                 edit={looking?.edit}
+                each
                 stays={looking?.stays}
                 hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : translating.hint}
                 starts={translating.starts}

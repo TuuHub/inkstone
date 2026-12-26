@@ -1484,6 +1484,14 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-here::before { width: 2px; }
 :is(.ed-touched, .ed-put-block, .ed-cut-block):not(.ed-here)::before { opacity: 0.45; }
 .ed-put.ed-here { background: color-mix(in oklab, var(--added) 26%, transparent); }
+/* What an agent changed, one edit at a time: red for what went, then green for what came for it, and a frame around the one looked at. */
+.ed-each .ed-put { border-bottom: 1px solid color-mix(in oklab, var(--added) 55%, transparent); background: var(--added-soft); }
+.ed-each .ed-cut { background: var(--danger-soft); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
+.ed-each .ed-put + .ed-cut { margin-left: 0; }
+.ed-each .ed-cut + .ed-put { margin-left: var(--space-half); }
+.ed-each .ed-cut-block { text-decoration-color: color-mix(in oklab, var(--danger) 55%, transparent); }
+.ed-each .ed-cut-block::before { background: var(--danger); }
+.ed-each .ed-here { outline: 1px solid color-mix(in oklab, var(--ink) 45%, transparent); outline-offset: 2px; }
 
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 68px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }

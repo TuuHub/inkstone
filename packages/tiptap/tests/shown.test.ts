@@ -37,7 +37,12 @@ test('what changed is marked in the text, and what is gone is shown where it was
   show(before, 0);
   expect(changesShown(editor.state)).toBe(true);
   expect([marked(editor, 'del.my-cut'), marked(editor, 'ins.my-put'), marked(editor, '.my-cut-block'), marked(editor, '.my-here')]).toEqual([['drove'], ['walked'], ['Something'], ['We walkeddrove home in the rain.', 'walked', 'drove']]);
+  show(before, 0, { each: true });
+  expect([editor.view.dom.classList.contains('my-each'), marked(editor, '.my-here'), marked(editor, '.my-touched'), editor.view.dom.querySelector('p')!.textContent]).toEqual([true, ['drove', 'walked'], [], 'We drovewalked home in the rain.']);
+  show(before, 1, { each: true });
+  expect(marked(editor, '.my-here')).toEqual(['Something']);
   show(before);
+  expect(editor.view.dom.classList.contains('my-each')).toBe(false);
   expect([marked(editor, '.my-changed-text'), marked(editor, '.my-gone')]).toEqual([['walked'], ['Something']]);
   show(null);
   expect([changesShown(editor.state), editor.view.dom.querySelector('[class^="my-"]')]).toEqual([false, null]);
