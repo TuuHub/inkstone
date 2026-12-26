@@ -49,6 +49,7 @@ import { Songs } from './songs.ts';
 import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
+import { Translator } from './translate.ts';
 import { UnreadEdits } from './unread.ts';
 import { Updates, type Note } from './updates.ts';
 import { Usage } from './usage.ts';
@@ -296,6 +297,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
+  const translator = new Translator(store, texts, remarks, config);
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
@@ -476,7 +478,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates, translator,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

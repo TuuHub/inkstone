@@ -8,7 +8,7 @@ import { widgetPrompt, type WidgetWish } from '../shared/text/widget-guide.ts';
 import type { Config } from './config.ts';
 import type { Texts } from './text.ts';
 
-const TIMEOUT = 60_000;
+export const TIMEOUT = 60_000;
 const LIMIT = 4_000;
 
 /** What is said, and what can go into the text as it is. */
@@ -16,8 +16,8 @@ export type Part = { said: string } | { markdown: string; nodes: object[] };
 
 const TASK = `You help somebody who is writing in this editor and does not know how to write something in it. Answer the question in one or two short sentences, in the language it is asked in. When there is something to put into the text, give it whole after that, as one fenced block marked "insert" holding exactly what belongs in the text and nothing else, made from what they are writing when that is given. A fence inside it takes fewer backticks than the one around it. Use only what is described below. Say so when there is no way to do what they want.`;
 
-interface Turn { role: 'system' | 'user' | 'assistant'; content: string }
-async function ask({ address, key, model }: NonNullable<Config['ask']>, messages: Turn[], timeout = TIMEOUT): Promise<string> {
+export interface Turn { role: 'system' | 'user' | 'assistant'; content: string }
+export async function ask({ address, key, model }: NonNullable<Config['ask']>, messages: Turn[], timeout = TIMEOUT): Promise<string> {
   const response = await fetch(address, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) },

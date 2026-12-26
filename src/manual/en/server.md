@@ -101,7 +101,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | Variable | What it is for |
 | --- | --- |
 | `UNSPLASH_ACCESS_KEY` | Search for [pictures on Unsplash](#pictures-from-unsplash) |
-| `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help. Any service with an OpenAI-style chat address. |
+| `ASK_URL`, `ASK_KEY`, `ASK_MODEL` | A model that answers in the writing help and [translates](write.md#another-language). Any service with an OpenAI-style chat address. |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
 | `UPDATE_HOOK`, `UPDATE_TOKEN` | What the [Update button](#from-the-settings) calls: an address, with an optional token, or a file path |

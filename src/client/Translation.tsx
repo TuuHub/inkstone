@@ -3,23 +3,45 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { madeFrom, type Behind } from '#core/shared/behind.ts';
+import { madeFrom, MODEL, type Behind } from '#core/shared/behind.ts';
 import { isEmpty } from '#core/shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
+import { api, Refused } from './api.ts';
 import { languageName, useAgents, useWorld, type Reading } from './library.tsx';
 import { useThreads } from './Margin.tsx';
+import { say } from './ui/ui.tsx';
 
 /** From now on it is held against the original as it is now. */
 export const catchUp = (lang: string, marks: string) => ({ [`madeFrom:${lang}`]: marks });
 
 /** The agent to ask: whoever listens hears of it at once. */
 function useTranslator(post: Post, lang: string) {
-  const { sync } = useWorld();
+  const { sync, library } = useWorld();
   const agents = useAgents(post);
+  const body = bodyId(post, lang);
+  const [at, setAt] = React.useState('');
   const agent = agents.find(({ listens }) => listens) ?? agents[0];
-  const waits = useThreads(bodyId(post, lang)).some(({ first, answers }) => first.asks && !first.quote && !answers.length);
-  return agent && !waits ? { name: agent.name, ask: (text: string) => { sync.createRemark({ post: post.id, body: bodyId(post, lang), text, asks: agent.name }); } } : null;
+  const threads = useThreads(body);
+  const waits = threads.some(({ first, answers }) => first.asks && !first.quote && !answers.length);
+  // With no agent, the model the server was given. It writes, or lays beside what is there, by itself.
+  if (!agent && library.asks && !threads.some(({ first }) => first.by === MODEL)) {
+    const ask = async () => {
+      setAt(body);
+      try {
+        const made = await api.translate(post.id, lang);
+        if (made.done === 'suggested' && !made.places) say(t('It found nothing to change'));
+      } catch (error) {
+        const status = error instanceof Refused ? error.status : 0;
+        // Somebody has begun to write meanwhile, and that is there to be seen.
+        if (status !== 409) say(status === 413 ? t('This post is too long for that') : t('No answer, try again'), { bad: true });
+      } finally {
+        setAt((now) => (now === body ? '' : now));
+      }
+    };
+    return { name: MODEL, busy: at === body, ask: () => void ask() };
+  }
+  return agent && !waits ? { name: agent.name, busy: false, ask: (text: string) => { sync.createRemark({ post: post.id, body, text, asks: agent.name }); } } : null;
 }
 
 /** Over a translation nobody has begun. */
@@ -38,7 +60,7 @@ export function Translate({ post, lang, editor, marks }: { post: Post; lang: str
   return (
     <p className="translate">
       <button type="button" onClick={() => void from()}>{t('Copy from {language}', { language: languageName(post.lang) })}</button>
-      {translator && <button type="button" onClick={() => translator.ask(t('Translate this post into {language}', { language: languageName(lang) }))}>{t('Have {name} translate it', { name: translator.name })}</button>}
+      {translator && <button type="button" disabled={translator.busy} onClick={() => translator.ask(t('Translate this post into {language}', { language: languageName(lang) }))}>{translator.busy ? t('Translating') : t('Have {name} translate it', { name: translator.name })}</button>}
     </p>
   );
 }
@@ -51,7 +73,7 @@ export function FallenBehind({ post, lang, behind, marks }: { post: Post; lang: 
   return (
     <p className="translate" role="status">
       <span>{places ? t('The original has changed in {n} place|The original has changed in {n} places', { n: places }) : t('The original is in another order')}</span>
-      {translator && <button type="button" onClick={() => translator.ask(t('Bring this translation up to date with the original'))}>{t('Have {name} update it', { name: translator.name })}</button>}
+      {translator && <button type="button" disabled={translator.busy} onClick={() => translator.ask(t('Bring this translation up to date with the original'))}>{translator.busy ? t('Translating') : t('Have {name} update it', { name: translator.name })}</button>}
       <button type="button" onClick={() => sync.update('post', post.id, catchUp(lang, marks))}>{t('It is up to date')}</button>
     </p>
   );

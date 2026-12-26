@@ -101,7 +101,7 @@ docker compose up -d
 | 变量 | 用途 |
 | --- | --- |
 | `UNSPLASH_ACCESS_KEY` | 搜索 [Unsplash 的图片](#unsplash-图片) |
-| `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题的模型，兼容 OpenAI 聊天接口的服务都行 |
+| `ASK_URL`、`ASK_KEY`、`ASK_MODEL` | 在写作帮助里回答问题、也能[翻译](write.md#另一种语言)的模型，兼容 OpenAI 聊天接口的服务都行 |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
 | `UPDATE_HOOK`、`UPDATE_TOKEN` | [更新按钮](#在设置里更新)调用的地址（token 可选），或者文件路径 |

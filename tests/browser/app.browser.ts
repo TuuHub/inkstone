@@ -2484,6 +2484,37 @@ test('what is copied from the original does not take the place of what was writt
   await expect(textOf(page)).toHaveText('私の言葉');
 });
 
+test('with no agent, the model of the server translates, and says so when it cannot', async ({ inside: page }) => {
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await page.evaluate(async () => {
+    const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+    for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+  });
+  let answers: (status: number) => void = () => {};
+  await page.route('**/api/posts/*/translate', async (route) => {
+    expect(route.request().postDataJSON()).toEqual({ lang: 'ja' });
+    const status = await new Promise<number>((resolve) => { answers = resolve; });
+    await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
+  });
+  await page.goto('/settings/write');
+  await page.getByRole('button', { name: 'Add translation' }).click();
+  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
+  await page.keyboard.press('Enter');
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await page.getByText('Add Japanese').click();
+  const have = page.getByRole('button', { name: 'Have AI translate it' });
+  const busy = page.getByRole('button', { name: 'Translating' });
+  await have.click();
+  await expect(busy).toBeDisabled();
+  await expect.poll(() => { answers(502); return busy.count(); }).toBe(0);
+  await expect(page.getByText('No answer, try again')).toBeVisible();
+  await have.click();
+  await expect(busy).toBeDisabled();
+  await expect.poll(() => { answers(200); return busy.count(); }).toBe(0);
+  await expect(have).toBeEnabled();
+});
+
 test('what is wrong in another language is shown where it is', async ({ inside: page }) => {
   await page.goto('/p/demo-start/zh');
   await expect(textOf(page)).toContainText('Inkstone 是写作工具');

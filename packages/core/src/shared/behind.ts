@@ -6,6 +6,9 @@
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { langsOf, type Post } from './model.ts';
 
+/** By whom it is what the model behind the server wrote. It is nobody who could be asked. */
+export const MODEL = 'AI';
+
 export interface Behind {
   title: boolean;
   /** The blocks of the original, by their place, that are new or say something else now. */
