@@ -738,6 +738,9 @@
     "reader": {
      "type": "boolean"
     },
+    "markdown": {
+     "type": "boolean"
+    },
     "draws": {
      "type": "array",
      "items": {
@@ -2831,6 +2834,9 @@
       "null"
      ]
     },
+    "tab_badge": {
+     "type": "boolean"
+    },
     "opens": {
      "type": "string",
      "enum": [
@@ -3245,6 +3251,7 @@
    },
    "required": [
     "accent",
+    "tab_badge",
     "opens",
     "dates",
     "help_buttons",

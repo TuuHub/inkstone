@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 
 import { Caption } from './CaptionField.tsx';
 import { lineOf } from '#core/shared/caption.ts';
-import { bodyId, inLang, type Credit, type PictureBy, type Post, type PostFields } from '#core/shared/model.ts';
+import { bodyId, inLang, type Credit, type Fact, type PictureBy, type Post, type PostFields } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { spellsOf, timesOf } from '#core/shared/spells.ts';
@@ -285,6 +285,7 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     if (field === 'publishedAt' && value) return moment(String(value));
     if (!Array.isArray(value)) return String(value ?? '');
     if (field === 'langs' || field === 'keptBack') return listed((value as string[]).map(languageName));
+    if (field === 'facts') return (value as Fact[]).map(({ name, value: text }) => t('{by}: {text}', { by: name, text })).join('\n');
     if (field === 'credits') return listed((value as Credit[]).map(({ ai, note }) => [ai.split('/').at(-1), note].filter(Boolean).join(' · ')));
     const all = field === 'tags' ? world.sync.tags : world.sync.settings.authors;
     return listed((value as string[]).map((id) => all.find((one) => one.id === id)?.name ?? t('Deleted')));

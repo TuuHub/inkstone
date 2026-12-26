@@ -26,6 +26,8 @@ To see everything at once, unfold the sidebar with the button at its top, or pre
 
 What is there when you open Inkstone is up to you: **Settings, Appearance, Open at start**. All spaces can be your front page that way. **Date format** beside it is for the app alone: your site writes its dates as before.
 
+With an icon of your own, the tab of Inkstone has a small ring in the corner, in your accent colour, so you can tell it from the tab of your site. **Settings, Appearance, Tab badge** takes it away.
+
 Drag a space to where you want it, for everybody who writes here.
 
 What you never use can go: untick it in **Settings, Appearance, Sidebar and menus**. It is only gone from your sidebar, and search and shortcuts still lead there. What `/` offers is picked in the same place, and so are the buttons at the top right of a text: those not ticked are under `⋯`.
@@ -46,6 +48,6 @@ The library is kept in your browser too. Inkstone opens and takes what you write
 
 Until then what you wrote is in this browser alone, so do not clear its data or use a private window. Safari clears sites that you do not open for seven days.
 
-To take everything along, turn on **Offline mode** under **Settings › Writing**. This device then downloads the whole app with its fonts, and every picture, also those you have not looked at here. It says when it is ready, and keeps up with what is added. Film, sound and widgets still need a network, as do pictures from other sites that do not let themselves be copied. On an iPhone or in Safari, add Inkstone to the home screen or the Dock and turn it on there, since that copy is kept apart and is not cleared after seven days. Turning it off deletes the downloads and nothing you wrote.
+To take everything along, turn on **Offline mode** under **Settings, Writing**. This device then downloads the whole app with its fonts, and every picture, also those you have not looked at here. It says when it is ready, and keeps up with what is added. Film, sound and widgets still need a network, as do pictures from other sites that do not let themselves be copied. On an iPhone or in Safari, add Inkstone to the home screen or the Dock and turn it on there, since that copy is kept apart and is not cleared after seven days. Turning it off deletes the downloads and nothing you wrote.
 
 Signing out clears the browser's copy. If something has not been sent yet, you are asked first.

@@ -188,6 +188,36 @@ if (!post) notFound();
 if (post.slug !== slug) permanentRedirect(`/blog/${post.slug}`);
 ```
 
+## 给 Agent 的文章
+
+这一步可以不做。做了以后，文章网址后面加上 `.md`，就是[给 Agent](sites.md#给-agent-的文章) 的 Markdown。新建 `app/blog/[slug]/md/route.ts`：
+
+```ts
+import { ink } from '@/lib/inkstone';
+
+export async function GET(_: Request, { params }: { params: Promise<{ slug: string }> }) {
+  return ink.markdown((await params).slug);
+}
+```
+
+在 `next.config.ts` 里加两项，一项说明 `.md` 网址在哪，一项把想要 Markdown 的请求带过去：
+
+```ts
+rewrites: async () => [{ source: '/blog/:slug.md', destination: '/blog/:slug/md' }],
+redirects: async () => [{
+  source: '/blog/:slug([^.]+)',
+  has: [{ type: 'header', key: 'accept', value: '.*text/markdown.*' }],
+  destination: '/blog/:slug.md',
+  permanent: false,
+}],
+```
+
+再在 `app/blog/[slug]/page.tsx` 的 `generateMetadata` 里加一行，让 Agent 知道有这个网址：
+
+```ts
+alternates: { types: { 'text/markdown': `/blog/${post.slug}.md` } },
+```
+
 ## 用自己的样式预览草稿
 
 这一步可以不做。新建 `app/draft/[key]/[lang]/page.tsx`：
@@ -227,13 +257,13 @@ export const getPost = unstable_cache((slug: string) => ink.post(slug), ['post']
 
 `ensureStatic` 和 `instant` 那两行删掉，其他都一样。
 
-如果用了 `output: 'export'`，网站就只是一堆文件，接收通知的接口和草稿页也不要，部署钩子填托管平台给的那个。
+如果用了 `output: 'export'`，网站就只是一堆文件，接收通知的接口、给 Agent 的那几处和草稿页也不要，部署钩子填托管平台给的那个。
 
 ## 出了问题
 
 | 看到什么 | 怎么回事 |
 | --- | --- |
-| `generateStaticParams` must return at least one result | 还没有发布过文章，或者用了另一个站点的密钥。 |
+| `generateStaticParams` must return at least one result | 还没有发布过文章，或者用了另一个网站的密钥。 |
 | Inkstone does not know this site key | 密钥换过了，或者构建网站的地方没有设置 `INKSTONE_KEY`。 |
 | 网站返回 401 | 网站上的密钥和 Inkstone 里的不一样。 |
 | 网站返回 404 | 部署钩子的地址和接口的位置对不上。 |

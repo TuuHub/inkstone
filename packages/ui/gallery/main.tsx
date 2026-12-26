@@ -2,7 +2,9 @@
 // `bun run gallery`. The names are read from tokens.css, so none is forgotten here.
 
 import '@fontsource-variable/geist-mono/index.css';
+import '@fontsource-variable/geist-mono/wght-italic.css';
 import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/inter/wght-italic.css';
 import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -106,7 +108,7 @@ function Gallery() {
           </Pop>
           <Pop label={w('Emoji', '表情')} button={(props) => <Button kind="plain" {...props}>{mark || w('Emoji', '表情')}</Button>}>{(close) => <div className="held"><Emojis of={['🌧️', '☂️', '🪣', '🌿', '📄', '✍️', '📚', '🗓️']} value={mark} onPick={setMark} onDone={close} /></div>}</Pop>
           <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
-          <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除“听雨”？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
+          <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除「听雨」？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
           <Button kind="plain" onClick={() => void say(w('Deleted', '已删除'), { icon: 'trash', action: { label: w('Undo', '撤销'), run: () => {} } })}>{w('Notice', '通知')}</Button>
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>
         </div>

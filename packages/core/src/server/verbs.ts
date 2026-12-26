@@ -98,7 +98,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are the margin\'s, suggestions too, not readers\'.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin and suggestions, not readers\'.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('In posts: words in the title, slug or text. In photos: what to show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -134,7 +134,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
-        board: [string('Instead: a diagram\'s parts, by its address.'), 'read_board'],
+        board: [string('Instead: a diagram\'s parts, by address.'), 'read_board'],
         guide: [string('Instead: how to write a block (set_up) or a widget (attach). Read before your first.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
       },
       steps: (input) => {
@@ -306,8 +306,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
-        board: [string('A diagram\'s address, to change. Never redraw one the owner edited.'), 'change_board'],
-        change: [{ type: 'object', description: 'remove, add, set, as read with board explains.' }, 'change_board'],
+        board: [string('A diagram to change. Never redraw one the owner edited.'), 'change_board'],
+        change: [{ type: 'object', description: 'remove, add, set: see read with board.' }, 'change_board'],
       },
       steps: (input) => {
         const about = ['file', 'data', 'svg', 'link', 'code', 'picture', 'board'].filter((name) => input[name] !== undefined);
@@ -324,7 +324,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how all of this is set up, leaving what you do not name, only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how this is set up, leaving what you do not name. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],

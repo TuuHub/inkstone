@@ -2,6 +2,8 @@
 // gives it, and how to ask for one. Bundled into each of them,
 // and like them under the MIT licence in their folders.
 
+import { documentOf, headersOf } from './markdown/src/page.ts';
+
 /** Words as they are, a number as a number, a switch as yes or no, a list as a list. */
 export type Fields = Record<string, string | number | boolean | string[]>;
 
@@ -16,7 +18,10 @@ export interface Text {
   html: string;
   /** Those in the text, in order, for its contents: `#id` leads to one. */
   headings?: Heading[];
+  /** As it is written in Inkstone, with its own signs for blocks. */
   markdown: string;
+  /** Markdown that needs nothing else to be understood, for agents. Only when asked for, and unless the site wants none. */
+  clean?: string;
   words: number;
   /** The text read out by a machine, which readers have to be told. */
   audio?: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] };
@@ -50,6 +55,26 @@ export interface Post {
   texts: Record<string, Text>;
   /** What the site asks of its posts, by the names given in Inkstone. */
   fields?: Fields;
+}
+
+/** What the page of a post for agents needs to know. */
+type Told = Pick<Post, 'authors' | 'tags' | 'publishedAt' | 'updatedAt' | 'visibility' | 'noindex' | 'canonical' | 'shareImage' | 'shareImageAlt' | 'shareImageCaption' | 'shareImageBy' | 'lang'> & { texts: Record<string, Pick<Text, 'title' | 'excerpt' | 'seo' | 'url' | 'clean'>> };
+
+/** A post as one page of Markdown, with whose it is and where from, and the headers that go with it. Null when there is none for agents. */
+export function forAgents(post: Told, lang = post.lang): { body: string; headers: Record<string, string> } | null {
+  const text = Object.hasOwn(post.texts, lang) ? post.texts[lang]! : null;
+  if (text?.clean === undefined) return null;
+  const isPage = post.visibility === 'page';
+  const url = post.canonical || text.url;
+  const body = documentOf({
+    title: text.title || text.seo.title, description: text.excerpt || undefined, lang, url,
+    // Who wrote an About and when is no news.
+    ...(isPage ? {} : { authors: post.authors, published: post.publishedAt, updated: post.updatedAt }),
+    others: Object.entries(post.texts).flatMap(([other, { url: at }]) => (other !== lang && at ? [{ lang: other, url: at }] : [])),
+    tags: post.tags.map(({ name, names }) => names[lang] || name),
+    cover: post.shareImage ? { src: post.shareImage, alt: post.shareImageAlt, caption: [post.shareImageCaption, post.shareImageBy?.name].filter(Boolean).join(' · ') } : null,
+  }, text.clean);
+  return { body, headers: headersOf(body, { url, isHidden: post.noindex || post.visibility === 'unlisted' }) };
 }
 
 /** Asks the site API. Not being there is an answer, anything else that went wrong is not. */

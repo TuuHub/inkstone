@@ -25,6 +25,13 @@ export function useWants(space: string = MAIN): Want[] {
   return library.owner && !guest && space === MAIN ? wants : NONE;
 }
 
+/** The first page of what waits is drawn with them, as they stand over the rest. Without a network nobody asks. */
+export function useAsksCome(space: string = MAIN): boolean {
+  const { sync, library, guest } = useWorld();
+  const known = React.useSyncExternalStore(sync.subscribe, () => sync.asksKnown || sync.status === 'offline' || sync.status === 'signed-out');
+  return Boolean(library.owner) && !guest && space === MAIN && !known;
+}
+
 /** What it is about, and which of what was given the words have said. */
 interface Told { said: string; icon: IconName; told: string[]; danger?: boolean }
 

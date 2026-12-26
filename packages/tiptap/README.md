@@ -22,6 +22,7 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | [`MarkdownHabits`](#markdownhabits) | What hands do that know Markdown from plain files |
 | [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
+| [`Around`](#around) | Quotes and brackets go around chosen words |
 | [`PlainCopy`](#plaincopy) | What is copied reads well where only words go |
 | [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
 | [`Typewriter`](#typewriter) | The line that is written stays at one height |
@@ -55,7 +56,7 @@ what your editor has.
 | `#####` | The deepest heading that is switched on, where there is none that deep |
 | `| a | b |` and Enter | A table with these names over its columns |
 | three backticks on the last line of code, and Enter | The end of the code |
-| a backtick or `*` with words chosen | Code, italic or bold, where the words would have been replaced |
+| a backtick, `*` or `_` with words chosen | Code, italic or bold, where the words would have been replaced |
 | `Mod-a` in code | The code, and at the second time everything |
 
 ## LinkTyping
@@ -84,6 +85,17 @@ SmartPunctuation.configure({
 ```
 
 `smarten(line)` does the same for one line without an editor.
+
+## Around
+
+A quote or a bracket typed over chosen words goes around them, where it would have replaced
+them. The words stay chosen, so that a second pair goes inside the first, and the same key once more takes its pair away.
+It knows `"` `'` `(` `[` `{`, and what Chinese, Japanese and French keyboards have: `“”` `「」` `『』`
+`《》` `（）` `【】` `«»` and others. Either of the two will do, since a Chinese keyboard sends them by turns.
+
+```ts
+Around.configure({ curly: (before) => settings.quotes }); // “so” for ", asked at each key
+```
 
 ## PlainCopy
 
@@ -140,10 +152,11 @@ countEdits(editor.state.doc, findEdits(before, editor.state.doc)); // { added: 7
 With a number, every edit is shown word by word, with what was taken out behind what came in
 its place, and one place is picked: a line with everything edited in it, or a block that came
 or went. `placesOf(doc, edits)` says which edit is in which, for going from one to the next.
+`showChanges(before, 0, { stacked: true })` shows each line that was edited twice instead, as it was over as it is.
 Without a number, only the blocks that changed are marked. `showChanges(null)` ends it.
 
 The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`
-and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-here` for the picked place, and `ed-changed`,
+and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-was` for that line as it was and `ed-stacked` for the text they are in, `ed-here` for the picked place, and `ed-changed`,
 `ed-changed-text` and `ed-gone` without a number. `prefix` changes `ed-`.
 
 ### On a server

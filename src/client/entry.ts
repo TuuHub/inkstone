@@ -3,7 +3,9 @@
 
 import './plain.ts';
 import '@fontsource-variable/geist-mono/index.css';
+import '@fontsource-variable/geist-mono/wght-italic.css';
 import '@fontsource-variable/inter/index.css';
+import '@fontsource-variable/inter/wght-italic.css';
 import './fonts/font-maths.css';
 import '@bunizao/blocks/face.css';
 import '#ui/style.css';

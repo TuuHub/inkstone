@@ -13,6 +13,8 @@ const BY_HAND = {
   shadows: [28, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
   time: [58, '--quick, --base, --slow'],
+  lines: [9, '--hair, which is as thin as the screen draws. What has to be thicker is a sign, not a line'],
+  colours: [71, '--ink, --page, --line, --accent, and `color-mix` of them. One of the app alone gets a name at the top of styles.css'],
 } as const satisfies Record<string, readonly [number, string]>;
 type Kind = keyof typeof BY_HAND;
 
@@ -24,6 +26,9 @@ const KINDS: Record<Kind, [property: RegExp, value: RegExp]> = {
   shadows: [/^box-shadow$/u, /\d/u],
   layers: [/^z-index$/u, /^\d{2,}/u],
   time: [/^(?:transition|animation)(?:-duration)?$/u, /(?<![\w.])(?!0m?s|1ms)[\d.]+m?s\b/u],
+  lines: [/^(?:border|outline)(?:-[a-z]+)*$/u, /(?<![\d.])(?:0?\.\d+|1)px (?:solid|dashed|dotted)/u],
+  // In a mask black and white are no colours.
+  colours: [/^(?!mask)/u, /#[\da-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\((?!from)/iu],
 };
 /** Not what is inside a name, such as `var(--line-2)`. */
 const plain = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/--[\w-]+(?!\s*:|[\w-])/gu, '');
@@ -41,6 +46,11 @@ test('what is a measure written by hand', () => {
   expect(count('box-shadow: 0 0 0 1px var(--line-2)')).toEqual(['shadows']);
   expect(count('z-index: 70')).toEqual(['layers']);
   expect(count('transition: opacity 140ms var(--ease)')).toEqual(['time']);
+  expect(count('border-top: 1px solid var(--line)')).toEqual(['lines']);
+  expect(count('border: var(--hair) solid var(--line)')).toEqual([]);
+  expect(count('border: 2px solid var(--accent)')).toEqual([]);
+  expect(count('color: light-dark(#fff, #161615)')).toEqual(['colours']);
+  expect(count('mask-image: linear-gradient(#000, transparent); color: color-mix(in oklab, var(--ink), transparent)')).toEqual([]);
   expect(count('border-radius: 50%; margin: -1px 0; z-index: 2; box-shadow: none')).toEqual([]);
   expect(count('border-radius: var(--radius-s); padding: 0 var(--space-3); font: var(--font-ui); box-shadow: var(--shadow-edge); z-index: var(--z-tip); transition: opacity var(--quick)')).toEqual([]);
 });
@@ -64,7 +74,9 @@ test('a line between things is one point of the screen', async () => {
 test('the parts and their page take everything from the tokens', async () => {
   for (const file of new Bun.Glob('packages/ui/{src,gallery}/**/*.css').scanSync()) {
     const css = await Bun.file(file).text();
-    for (const kind of Object.keys(KINDS) as Kind[]) expect([file, kind, byHand(css, kind)]).toEqual([file, kind, 0]);
+    for (const kind of Object.keys(KINDS) as Kind[]) if (kind !== 'colours') expect([file, kind, byHand(css, kind)]).toEqual([file, kind, 0]);
+    // They are said in the tokens. Of those in the parts there may only be less.
+    if (!file.endsWith('/tokens.css')) expect([file, byHand(css, 'colours')]).toEqual([file, file.endsWith('/parts.css') ? 24 : 0]);
     // What a sheet or an element sets for itself, or has an answer for when the page says nothing, is no token.
     for (const [, name] of css.matchAll(/var\((--[\w-]+)\)/gu)) if (!css.includes(`${name}: `) && !['--round', '--pad'].includes(name!)) expect(tokens).toContain(`  ${name}: `);
   }

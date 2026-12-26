@@ -94,6 +94,8 @@ export interface WritingProps {
   before?: object | null;
   /** Shows every edit since `before`, word by word, with this place picked. */
   edit?: number;
+  /** Each line that was edited stands there twice, as it was over as it is. */
+  stacked?: boolean;
   /** Nobody asked for that place just now, so the text stays where it is read. */
   stays?: boolean;
   /** What to write in it, where that is not anybody's own idea. */
@@ -129,7 +131,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stacked = false, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -151,6 +153,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
+  const begins = useLatest(() => remarks?.shown ?? []);
   const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
   const remark = useLatest(() => {
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
@@ -204,14 +207,14 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
-      Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
+      Remarks.configure({ document: doc, begins, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
+    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, begins, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({
@@ -291,7 +294,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const was = React.useMemo(() => (before && editor ? editor.schema.nodeFromJSON(before) : null), [before, editor]);
   React.useEffect(() => {
     if (!editor || !ready) return;
-    const { key, meta } = showChanges(was, edit);
+    const { key, meta } = showChanges(was, edit, { stacked });
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
     if (!was || stays) return;
     const frame = requestAnimationFrame(() => {
@@ -300,7 +303,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     });
     return () => cancelAnimationFrame(frame);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, ready, was, edit]);
+  }, [editor, ready, was, edit, stacked]);
 
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);
@@ -383,7 +386,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       )}
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
-      {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
+      {ready && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={itemsIn} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}

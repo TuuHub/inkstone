@@ -439,6 +439,79 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('pre')).toHaveText('let a');
 });
 
+test('a quote or a bracket goes around what is chosen', async ({ inside: page, browserName }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('Read the rain');
+  const line = text.locator('p').first();
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  // Longer than what is one step with the typing before it.
+  await page.waitForTimeout(600);
+  await page.keyboard.type('"');
+  await expect(line).toHaveText('Read the “rain”');
+  expect(await page.evaluate(() => String(getSelection()))).toBe('rain');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).toHaveText('Read the rain');
+  // What a Chinese keyboard sends comes without a key.
+  await page.keyboard.insertText('《');
+  await expect(line).toHaveText('Read the 《rain》');
+  await page.keyboard.insertText('》');
+  await expect(line).toHaveText('Read the rain');
+  await page.keyboard.type('_');
+  await expect(line.locator('em')).toHaveText('rain');
+  // Over two lines it goes around both.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
+
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('On rain');
+  await title.press('End');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await page.keyboard.insertText('《');
+  await expect(title).toHaveValue('On 《rain》');
+  await page.keyboard.type('(');
+  await expect(title).toHaveValue('On 《(rain)》');
+  await page.keyboard.type('(');
+  await expect(title).toHaveValue('On 《rain》');
+  if (browserName === 'chromium') {
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('On 《(rain)》');
+  }
+});
+
+test('a sign that is composed goes around what is chosen too', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('Read the rain');
+  const line = text.locator('p').first();
+  const keyboard = await page.context().newCDPSession(page);
+  const compose = async (sign: string) => {
+    // The bar is there once the editor knows what is chosen, and after what is one step with the last.
+    await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+    await page.waitForTimeout(600);
+    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
+    await keyboard.send('Input.insertText', { text: sign });
+  };
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await compose('“');
+  await expect(line).toHaveText('Read the “rain”');
+  await compose('”');
+  await expect(line).toHaveText('Read the rain');
+  await compose('《');
+  await expect(line).toHaveText('Read the 《rain》');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).toHaveText('Read the rain');
+});
+
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');
@@ -521,6 +594,39 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await page.evaluate(async () => {
+    const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+    const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+    const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
+    // Two in one line. What it is told first is how things are written here.
+    const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+    const told = JSON.stringify(await call(change));
+    await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+  });
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const text = textOf(page);
+  const [was, is] = [text.locator('.ed-was'), text.locator('.ed-touched')];
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(is).toContainText('Inkstone wasis where theyyou write');
+  await expect(was).toHaveCount(0);
+  const way = bar.getByRole('button', { name: 'Paragraph by paragraph' });
+  await way.click();
+  await expect(way).toHaveAttribute('aria-pressed', 'true');
+  await expect(was).toContainText('Inkstone is where you write');
+  await expect(is).toContainText('Inkstone was where they write');
+  // Right over it.
+  await expect(text.locator('.ed-was + .ed-touched')).toHaveCount(1);
+  await bar.getByRole('button', { name: 'Collapse' }).click();
+  await expect(was).toHaveCount(0);
+  await expect(text).toContainText('Inkstone was where they write');
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(was).toHaveCount(1);
+  await way.click();
+  await expect(was).toHaveCount(0);
+});
+
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.setViewportSize({ width: 1280, height: 420 });
@@ -589,6 +695,42 @@ test('a footnote stands right behind its word, and Enter leads back to it', asyn
   await page.keyboard.press('Enter');
   await page.keyboard.type('More');
   await expect(text.locator('p').last()).toHaveText('More');
+});
+
+test('the number of a footnote says all of its note, also while the caret is beside it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rains /footnote');
+  await page.getByRole('option', { name: 'Footnote' }).click();
+  const long = 'Since May, and on every day of it. '.repeat(40);
+  await text.evaluate((_, words) => document.execCommand('insertText', false, words), `${long}The end, `);
+  await page.keyboard.type('**in bold**.');
+  const mark = text.locator('.ed-reference');
+  const note = page.getByRole('note');
+  await expect(mark).toHaveAttribute('data-number', '1');
+  const rest = async () => { 
+    await mark.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    await page.mouse.move(0, 0);
+    // The number is drawn over the line and has no height that a test could find.
+    const { x, y, width, height } = (await mark.evaluate((element) => element.getBoundingClientRect().toJSON() as DOMRect));
+    await page.mouse.move(x + width / 2, y + (height ? height / 2 : -8));
+  };
+  await expect(async () => { await rest(); await expect(note).toContainText(`${long}The end, in bold.`, { timeout: 2000 }); }).toPass();
+  await expect(note).not.toContainText('[^1]');
+  await expect(note.locator('strong')).toHaveText('in bold');
+  // What does not fit is scrolled to, and the note stays for that.
+  await note.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(note.locator('strong')).toBeInViewport();
+  await page.mouse.move(0, 0);
+  await expect(note).toHaveCount(0);
+
+  await page.keyboard.press('Enter');
+  await expect(mark).not.toHaveAttribute('data-number');
+  await expect(async () => { await rest(); await expect(note).toContainText('Since May', { timeout: 2000 }); }).toPass();
+  await page.keyboard.type('.');
+  await expect(note).toHaveCount(0);
 });
 
 test('a block that is dragged lands on the half it is let go over, also from the margin', async ({ inside: page }) => {
@@ -786,6 +928,43 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
+test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
+  await page.goto('/settings/sites');
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute('href', '/icon.svg');
+  // The demo takes no files, so the answer is given here: a picture that is there.
+  await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await (await choosing).setFiles('public/icon-180.png');
+  await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
+  const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
+    const image = new Image();
+    image.src = link.href;
+    await image.decode();
+    const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
+    pen.drawImage(image, 0, 0);
+    return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
+  }, spots);
+  // The icon, the ring's heavy side, and the empty well in it.
+  expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
+  // Without a net all of it fades, and the ring stays one.
+  await page.context().setOffline(true);
+  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
+  expect((await at([49, 45]))[0]).toBe('0,0,0,0');
+  await page.context().setOffline(false);
+  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
+  // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
+  await page.goto('/settings/look');
+  await page.getByRole('button', { name: 'Indigo' }).click();
+  await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
+  await page.getByRole('switch', { name: 'Tab badge' }).click();
+  await expect(icon).toHaveAttribute('href', '/icon-180.png');
+  await page.goto('/settings/sites');
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await expect(icon).toHaveAttribute('href', '/icon.svg');
+});
+
 test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
   await page.goto('/settings/data');
   const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
@@ -914,6 +1093,44 @@ test('what is said about a text stands beside it, and under its words where ther
   await page.getByRole('menuitem', { name: 'Comments' }).click();
   await expect(said).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
+});
+
+test('nothing of the text shows through what opens over it', async ({ inside: page }) => {
+  /** What lies over an open part, when a sign as high as any may be stands on the whole text. */
+  const through = (name: string) => page.locator(name).evaluate((part) => {
+    const sign = document.querySelector('.ed')!.appendChild(Object.assign(document.createElement('i'), { className: 'high' }));
+    sign.style.cssText = 'position: absolute; z-index: 9; inset: -100px';
+    const { left, top, width, height } = part.getBoundingClientRect();
+    const over = new Set<string>();
+    for (let x = left + 6; x < left + width - 6; x += 8) for (let y = top + 6; y < Math.min(top + height, innerHeight) - 6; y += 8) {
+      const on = document.elementFromPoint(x, y);
+      if (!on || !part.contains(on)) over.add(on?.className.toString() || String(on?.tagName));
+    }
+    sign.remove();
+    return [...over];
+  });
+  const signs = page.locator('.ed-insert');
+  const text = (await textOf(page).boundingBox())!;
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await expect(signs).toBeVisible();
+  const marks = (await page.locator('.outline-marks').boundingBox())!;
+  await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2, { steps: 2 });
+  await expect(page.locator('.outline ul')).toHaveCSS('opacity', '1');
+  expect.soft(await through('.outline ul')).toEqual([]);
+  // Nor does a line answer to whoever looks for a heading.
+  await expect.soft(signs).toBeHidden();
+
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await signs.getByRole('button', { name: 'Insert here' }).click();
+  await expect(page.locator('.hang')).toBeVisible();
+  expect.soft(await through('.hang')).toEqual([]);
+
+  // A comment lies over the text where there is no room beside it.
+  await page.goto('/p/demo-build');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).click();
+  await expect(page.locator('.remark[data-active]')).toBeVisible();
+  expect(await through('.remark[data-active]')).toEqual([]);
 });
 
 test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {
@@ -1801,6 +2018,8 @@ test('a model is chosen under settings, by its maker or by its address, and no k
   await page.getByRole('button', { name: 'Claude' }).click();
   await expect(row('API Token').getByRole('link', { name: 'Get a key' })).toHaveAttribute('href', /claude/u);
   await page.getByRole('button', { name: 'Custom' }).click();
+  // The page is drawn a moment after the press, and until then the row of the one before stands there.
+  await expect(row('Base URL')).toBeVisible();
   // There is no list of what it has.
   await row('Model').getByRole('textbox').fill('small');
   await page.keyboard.press('Enter');

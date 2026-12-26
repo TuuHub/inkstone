@@ -117,7 +117,8 @@
   /* Of a page that lies over the one it was opened from, at its left. */
   --shadow-page: -8px 0 32px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5));
 
-  /* What lies over what. Inside a part, 1 to 9 are its own. */
+  /* What lies over what. Inside a part, 1 to 9 are its own, and what opens in it goes over all of those. */
+  --z-over: 10;
   --z-stick: 30;
   --z-side: 55;
   --z-bar: 61;
@@ -233,8 +234,11 @@
 /* No line begins with a small kana or ー, Latin letters stand a little apart, and nothing is slanted. */
 :root:lang(ja), [lang|='ja'] { line-break: strict; text-autospace: normal; font-synthesis-style: none; }
 :is(pre, code, kbd):lang(ja) { text-autospace: no-autospace; text-spacing-trim: space-all; }
-/* Neither Han nor kana have an italic: a browser would only slant them. */
-em:is(:lang(zh), :lang(ja)) { font-style: normal; font-weight: 500; }
+/* Italics are always to be seen. In Chinese all of them slant, Han too, also where the app itself is in Japanese.
+   Kana stay upright and get heavier, unless they are bold already, and only the Latin letters among them slant: those have an italic of their own. */
+em:lang(zh) { font-synthesis-style: auto; }
+em:lang(ja) { font-synthesis-style: none; }
+em:lang(ja):not(:where(strong, h1, h2, h3, h4) *) { font-weight: 500; }
 /* Kana as wide as they are drawn, for what is large. */
 :is(h1, h2, h3, h4):lang(ja) { font-feature-settings: 'palt'; }
 

@@ -4,7 +4,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text. Rest the pointer on the number to read the whole note there.
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
@@ -51,7 +51,9 @@ If you close a board with changes you have not saved, you are asked first.
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
-`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text. With words selected, a backtick makes them code, `*` italic and `**` bold.
+`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text.
+
+With words selected, a backtick makes them code, `*` or `_` italic and `**` bold. A quote or a bracket goes around them, such as `"`, `(` or `《`, also in the title. The same key again takes it away.
 
 A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
 
@@ -99,7 +101,7 @@ The name of the template under the title leads to the others, as does **Template
 
 ## Make a template
 
-Write a post the way you want the next ones to begin and choose **Template › Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+Write a post the way you want the next ones to begin and choose **Template, Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
 
 In a template, **Details** adds one more to ask for. Click its name to rename or remove it. How headings count and what the pages look like is set beside the PDF, as in any post.
 
@@ -186,7 +188,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 

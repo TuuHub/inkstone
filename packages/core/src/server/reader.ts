@@ -27,15 +27,17 @@ type Look = Pick<SettingsFields, 'accent' | 'font'>;
 // there looks the same here. `:where` lets whatever brings its own styles win.
 /** Japanese as it is set in the editor (tokens.css), and what only stands still: lines that break between phrases, and commas past their end. */
 const GOTHIC = ([[3, '300 499'], [5, '500 599'], [6, '600 900']] as const).map(([w, weights]) => `@font-face{font-family:'Japanese Gothic';src:local('HiraginoSans-W${w}'),local('Hiragino Sans W${w}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+/** What is bold stays so where it is also in italics. */
+const BOLD = ':where(strong,h1,h2,h3,h4) *';
 const JAPANESE = `${GOTHIC}
 :root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
-em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
+em:lang(ja):not(${BOLD}){font-weight:500}:root[data-font=kai] em:lang(ja){font-synthesis-style:auto}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
 const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
 const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
-:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
+:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
  * on the last one alone. `text-wrap: pretty` would do it too, but Safari's own
@@ -56,7 +58,7 @@ const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
 :root${HANT}{--sans:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
 :root:lang(ko){--sans:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}:root:is([data-font=serif],[data-font=kai]):lang(ko){--writing:'Source Serif 4 Variable',AppleMyungjo,'Noto Serif CJK KR','Noto Serif KR',Batang,${SERIF_SCRIPTS},serif}
 :root${JOINED}{--sans:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}
-[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-style:normal;font-weight:500}em${JOINED}{font-style:normal;font-weight:600}
+[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-synthesis-style:none}em:lang(ko):not(${BOLD}){font-weight:500}em${JOINED}{font-weight:600;font-synthesis-style:none}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
 ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
@@ -145,7 +147,7 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone }: { draft?: boolean; sizes?: boolean; zone?: string } = {}): string {
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; zone?: string; markdown?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
@@ -154,6 +156,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     hidden ? '<meta name="robots" content="noindex">' : '',
     `<link rel="canonical" href="${escape(post.canonical || text.url || '')}">`,
     ...Object.entries(post.texts).map(([other, { url }]) => `<link rel="alternate" hreflang="${escape(other)}" href="${escape(url ?? '')}">`),
+    markdown && `<link rel="alternate" type="text/markdown" href="${escape(markdown)}">`,
     '<meta property="og:type" content="article">',
     `<meta property="og:title" content="${escape(text.seo.title)}">`,
     `<meta property="og:description" content="${escape(text.seo.description)}">`,
@@ -176,7 +179,7 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
 export const renderNothing = (settings: SettingsFields, home: string): string =>
   page(settings.languages[0]!, settings, `<title>404 · ${escape(settings.name)}</title><meta name="robots" content="noindex">`, `<h1>404</h1><p class="meta"><a href="${escape(home)}">${escape(settings.name)}</a></p>`);
 
-export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string): string {
+export function renderList(posts: Published[], settings: SettingsFields, feed: string, zone?: string, index = ''): string {
   const { name, languages } = settings;
   const shown = posts.filter((post) => post.visibility === 'public');
   const link = ({ lang, texts }: Published) => `<a${lang === languages[0] ? '' : ` lang="${escape(lang)}" dir="auto"`} href="${escape(texts[lang]!.url ?? '')}">${escape(texts[lang]!.title)}</a>`;
@@ -186,5 +189,5 @@ export function renderList(posts: Published[], settings: SettingsFields, feed: s
   const rows = laid || shown.sort((a, b) => Number(b.featured) - Number(a.featured) || b.publishedAt.localeCompare(a.publishedAt))
     .map((post) => `<li>${link(post)}<time>${dayIn(post.publishedAt, post.lang, zone)}</time></li>`).join('');
   const pages = posts.filter((post) => post.visibility === 'page').sort((a, b) => a.publishedAt.localeCompare(b.publishedAt)).map(link).join('');
-  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
+  return page(languages[0]!, settings, `<title>${escape(name)}</title><link rel="alternate" type="application/atom+xml" title="${escape(name)}" href="${escape(feed)}">${index && `<link rel="alternate" type="text/markdown" href="${escape(index)}">`}`, `<h1>${escape(name)}</h1>${pages && `<nav class="pages">${pages}</nav>`}<ul class="posts${laid ? ' laid' : ''}">${rows}</ul>`);
 }

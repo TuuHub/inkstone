@@ -1,0 +1,43 @@
+// Markdown as everybody writes it out here: what GitHub reads, and formulas.
+
+import type { Nodes, PhrasingContent, Root } from 'mdast';
+import { gfmFootnoteToMarkdown } from 'mdast-util-gfm-footnote';
+import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
+import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
+import { gfmTaskListItemToMarkdown } from 'mdast-util-gfm-task-list-item';
+import { mathToMarkdown } from 'mdast-util-math';
+import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
+import { cjkFriendlyToMarkdown } from 'mdast-util-to-markdown-cjk-friendly';
+
+const cjk = cjkFriendlyToMarkdown();
+const maths = mathToMarkdown();
+const ours: Options = {
+  handlers: {
+    /** An address is copied as it stands, so `&` gets a backslash only where a letter by its name would come of it. */
+    root(node, parent, state, info) {
+      state.unsafe = state.unsafe.map(({ character, inConstruct, ...rest }) => (character === '&' ? { character, inConstruct, after: '#?\\w+;' } : { character, inConstruct, ...rest }));
+      return (cjk.handlers?.root ?? defaultHandlers.root)(node, parent, state, info);
+    },
+    /** A bar would end the cell, also within a formula. */
+    inlineMath(node, parent, state, info) {
+      const value = maths.handlers!.inlineMath!(node, parent, state, info);
+      return state.stack.includes('tableCell') ? value.replace(/(?<!\\)\|/gu, '\\|') : value;
+    },
+  },
+};
+// Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
+const extensions = [cjk, maths, ours, gfmFootnoteToMarkdown(), gfmStrikethroughToMarkdown(), gfmTableToMarkdown({ tablePipeAlign: false }), gfmTaskListItemToMarkdown()];
+
+/** Writes what would end an address early as `%20` and the like. */
+function closed(node: Nodes): void {
+  if (node.type === 'link' || node.type === 'image') node.url = node.url.replace(/[()<>\s]/gu, (sign) => `%${sign.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()}`);
+  if ('children' in node) node.children.forEach(closed);
+}
+
+export function write(root: Root): string {
+  closed(root);
+  return toMarkdown(root, { bullet: '-', rule: '-', listItemIndent: 'one', extensions }).trimEnd();
+}
+
+export const text = (value: string): PhrasingContent => ({ type: 'text', value });
+export const link = (value: string, url: string): PhrasingContent => ({ type: 'link', url, children: [text(value)] });
