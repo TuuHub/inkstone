@@ -147,6 +147,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const { openHelp } = useShell();
   const credit = useLatest(() => onCredit?.());
   const pick = useLatest((id: string | null) => remarks?.onPick(id));
+  const begins = useLatest(() => remarks?.shown ?? []);
   const taken = useLatest((ids: string[], made: boolean) => remarks?.onTaken(ids, made));
   const remark = useLatest(() => {
     const place = editor && remarks ? placeHere(editor.view, doc.getXmlFragment('default')) : null;
@@ -200,14 +201,14 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Composing.configure({ hold: () => sync.compose(body) }),
       Carets.configure({ host: carets ?? null }),
       Heard,
-      Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
+      Remarks.configure({ document: doc, begins, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
       Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,
       Keys.configure({ onRemark: remark, onLink: () => toolbar.current?.editLink() ?? false, onTop: top, onSave: save }),
-    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, pick, remark, taken, carets, sync, body, bare]),
+    ], [doc, lang, editable, countsBy, grammarNow, piecesNow, songSources, files, top, save, takesSongs, leadsTo, begins, pick, remark, taken, carets, sync, body, bare]),
     // Tiptap compares options by identity on every render, and a new object makes
     // it write its whole state to the view again.
     editorProps: React.useMemo(() => ({

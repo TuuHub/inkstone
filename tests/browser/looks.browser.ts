@@ -7,8 +7,6 @@ import { SECTIONS } from '../../src/client/route.ts';
 import { expect, test } from './page.ts';
 
 const SCREENS = ['/', '/waiting', '/drafts', '/deferred', '/published', '/pages', '/archived', '/s/demo-notes', '/spaces', '/tags', '/templates', '/trash', '/p/demo-start', '/p/demo-case', '/p/demo-build', '/p/demo-letter', '/docs/start', '/docs/write', '/settings', ...SECTIONS.map((section) => `/settings/${section}`)];
-/** Where something still comes in late and pushes the rest about. Only ever take one out: keep its room, or wait with what is under it. */
-const MOVES = ['/', '/waiting', '/p/demo-start', '/p/demo-case', '/p/demo-build', '/p/demo-letter', '/settings/account', '/settings/data', '/settings/remind', '/settings/team'];
 
 /** From the first picture on: how far things were pushed about, and what said there was nothing. */
 function watch(): void {
@@ -125,7 +123,8 @@ for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']]
         const { moved, blank } = await page.evaluate(() => (window as unknown as { seen: { moved: string[]; blank: string[] } }).seen);
         const now = await page.locator('.blank').allInnerTexts();
         for (const said of blank) if (!now.some((text) => text.trim() === said)) wrong.push(`${at}: said “${said}” too early`);
-        if (!MOVES.includes(at)) for (const said of moved) wrong.push(`${at}: moved ${said}`);
+        // Keep the room for what comes late, or wait with what is under it.
+        for (const said of moved) wrong.push(`${at}: moved ${said}`);
         for (const said of await page.evaluate(wrongOn)) wrong.push(`${at}: ${said}`);
       }
       expect(wrong).toEqual([]);

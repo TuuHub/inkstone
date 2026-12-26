@@ -675,6 +675,8 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
 .sets h1 { display: flex; align-items: center; gap: 4px; min-height: 36px; font: var(--font-title); letter-spacing: var(--track-title); }
+/* What waits for the answer over it. */
+.comes, .sets .comes ~ * { display: none !important; }
 [data-found] { animation: named 1.8s var(--ease); }
 @keyframes named { from, 60% { background-color: var(--accent-soft); } }
 

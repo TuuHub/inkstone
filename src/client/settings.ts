@@ -125,9 +125,11 @@ export function findSettings(world: World, query: string): Found[] {
 /** Opens the page a setting is on and points at it for a moment. */
 export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
-  window.setTimeout(() => {
+  const until = Date.now() + 5000;
+  window.setTimeout(function point(): void {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);
-    if (!row) return;
+    // It may wait for the answer to what stands over it.
+    if (!row?.checkVisibility()) { if (Date.now() < until) window.setTimeout(point, 60); return; }
     row.scrollIntoView({ block: 'center' });
     row.removeAttribute('data-found');
     void (row as HTMLElement).offsetWidth;

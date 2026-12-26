@@ -417,7 +417,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               />
             )}
           </article></div>
-          {notes && <Margin {...margin} over={notes === 'over'} />}
+          {notes && <Margin {...margin} over={notes === 'over'} alone={Boolean(text) && !opens} />}
         </div>
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
         {!narrow && (panelOpen || speechOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}

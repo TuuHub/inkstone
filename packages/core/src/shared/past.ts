@@ -2,7 +2,7 @@
 // its versions; this is the same for all that is beside it: the cover, the
 // title, the tags. Made from the log, so it reaches back to the first change.
 
-import { BY_LANGUAGE, langField, type Post } from './model.ts';
+import { BY_LANGUAGE, langField, type Fact, type Post } from './model.ts';
 
 type Fields = Record<string, unknown>;
 
@@ -14,20 +14,22 @@ export interface Step { sync: number; by: string; at: string; was: Fields }
 /** What belongs to one picture goes and comes back with it. */
 const COVER = ['shareImage', 'shareImageAlt', 'shareImageCaption', 'shareImageBy'];
 /** The others, each by itself. Where it lies and how far along it is are plain to see and have no place here. */
-const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'canonical', 'noindex'];
+const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'canonical', 'noindex', 'facts'];
 /** Written letter by letter: one spell of it is one change. */
-const TYPED = /title|excerpt|seo|^own:/iu;
+const TYPED = /title|excerpt|seo|^facts$|^own:/iu;
 export const SPELL_MS = 2 * 60_000;
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** Whether something that was there is not there any more. What was only added to has lost nothing. */
-function lost(was: unknown, now: unknown): boolean {
+function lost(field: string, was: unknown, now: unknown): boolean {
+  // A detail is there as long as one goes on from what it said.
+  if (field === 'facts') return ((was ?? []) as Fact[]).some((one) => (one.name + one.value).trim() !== '' && !((now ?? []) as Fact[]).some(({ name, value }) => name.startsWith(one.name) && value.startsWith(one.value)));
   if (Array.isArray(was)) return was.some((one) => !Array.isArray(now) || !now.some((other) => same(one, other)));
   if (typeof was === 'string') return was.trim() !== '' && !(typeof now === 'string' && now.startsWith(was));
   return was !== null && was !== undefined && !same(was, now);
 }
 
-const length = (value: unknown) => (typeof value === 'string' ? value.trim().length : 0);
+const length = (value: unknown): number => (typeof value === 'string' ? value.trim().length : Array.isArray(value) ? (value as Partial<Fact>[]).reduce((sum, { name, value: said }) => sum + length(name) + length(said), 0) : 0);
 const muchLess = (now: unknown, was: unknown) => length(was) > 0 && length(now) <= length(was) / 2;
 
 /** What can be brought back in a post, by the field that names it, for the text in this language. */
@@ -60,7 +62,7 @@ export function pastOf(post: Post, body: string, steps: Step[], most = 100): Pas
     }
   }
   const seen = new Set<string>();
-  return found.filter(({ was, now }) => Object.keys(was).some((key) => lost(was[key], now[key]))).sort((a, b) => b.id - a.id).filter(({ was }) => {
+  return found.filter(({ was, now }) => Object.keys(was).some((key) => lost(key, was[key], now[key]))).sort((a, b) => b.id - a.id).filter(({ was }) => {
     // Once each, and not what is back already.
     const it = JSON.stringify(was);
     if (seen.has(it) || Object.entries(was).every(([key, value]) => same(value, (post as unknown as Fields)[key] ?? (key.includes(':') ? '' : null)))) return false;
