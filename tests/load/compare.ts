@@ -10,8 +10,8 @@ import { parseArgs } from 'node:util';
 const HOME = resolve(import.meta.dir, '../..');
 const { values, positionals: [ref] } = parseArgs({ allowPositionals: true, options: { more: { type: 'string', default: '1.5' }, only: { type: 'string', default: 'read,site,media,come,write,agent' }, posts: { type: 'string', default: '1000' }, times: { type: 'string', default: '2' } } });
 if (!ref) throw new Error('Compared with what?');
-/** Less than this is as good as nothing, in milliseconds of the processor. */
-const LITTLE = 0.05;
+/** Less more than this says nothing, in milliseconds of the processor: it is told in tens of them, and what costs much is only asked for a few times. */
+const little = (was: number) => (was < 0.5 ? 0.05 : was < 3 ? 1 : 5);
 const at = join(HOME, 'build/load');
 const before = join(at, 'before');
 const library = join(at, 'library');
@@ -42,7 +42,7 @@ try {
 
 console.log(`${'ms of the processor for each'.padEnd(36)}${ref.padEnd(16)}now`);
 for (const [what, [was, is]] of best) {
-  const isMore = is > was * Number(values.more) && is - was > LITTLE;
+  const isMore = is > was * Number(values.more) && is - was > little(was);
   isBad ||= isMore;
   console.log(`${what.padEnd(36)}${was.toPrecision(3).padEnd(16)}${is.toPrecision(3)}${isMore ? '   <- more' : ''}`);
 }
