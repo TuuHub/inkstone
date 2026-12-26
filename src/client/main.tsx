@@ -21,7 +21,7 @@ import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { watchHere } from './reminders.ts';
 import { readyWith } from './pass.ts';
-import { root, router, useRoute } from './route.ts';
+import { go, root, router, to, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
 import { startOffline } from './sync/offline.ts';
@@ -135,7 +135,10 @@ function Root() {
   }), [world]);
 
   // Whoever comes in now need not be who was here before: nothing of theirs is shown first.
-  const enter = React.useCallback(() => { localStorage.removeItem(KEPT); forgetPrefs(); if (world) window.location.reload(); else void start(); }, [world, start]);
+  const enter = React.useCallback(() => {
+    // Whoever signed in at that address goes to where there is something to see.
+    if (window.location.pathname === '/login') go(to.shelf(), 'replace');
+    localStorage.removeItem(KEPT); forgetPrefs(); if (world) window.location.reload(); else void start(); }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
   // The manual is for everybody, so it does not wait to hear who this is.
   const [known] = React.useState(() => localStorage.getItem(KEPT) !== null);
