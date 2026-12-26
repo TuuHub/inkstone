@@ -121,6 +121,46 @@ test('code can be copied while it is read', async ({ page, context }) => {
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
 });
 
+for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) {
+  test.describe(`on ${on}`, () => {
+    test.use({ ...device, colorScheme: on === 'a phone' ? 'dark' : 'light' });
+    test('the first picture waits for no other file, and nothing in it changes when the rest comes', async ({ page }) => {
+      test.setTimeout(60_000);
+      let come = () => undefined as void;
+      let held = Promise.resolve();
+      await page.route(/\/(?:theme|assets\/.*)\.js$/u, (route) => route.abort());
+      await page.route('**/assets/index-*.css', async (route) => { await held; await route.continue(); });
+      await page.addInitScript({ content: `window.stylesOf = ${stylesOf.toString()}` });
+      const tongue = on === 'a phone' ? 'zh' : 'en';
+      for (const id of pages) {
+        held = new Promise<void>((resolve) => { come = resolve; });
+        await page.goto(`/docs/${tongue}/${id}`, { waitUntil: 'commit' });
+        await page.locator('link[rel="stylesheet"]').waitFor({ state: 'attached' });
+        await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
+        const many = await page.evaluate(async () => { await document.fonts.ready; const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
+        expect(many, id).toBeGreaterThan(150);
+        come();
+        await page.waitForLoadState('load');
+        const others = await page.evaluate(async () => { await document.fonts.ready; const { first, stylesOf } = window as unknown as Seen; const then = stylesOf(); return first.flatMap((one, at) => (one.join() === then[at]!.join() ? [] : [one.filter((said, nth) => said !== then[at]![nth])])).slice(0, 5); });
+        expect(others, id).toEqual([]);
+      }
+    });
+  });
+}
+
+interface Seen { first: string[][]; stylesOf: () => string[][] }
+/** All that the browser made of the rules, once for each kind of element in each kind of place. */
+function stylesOf(): string[][] {
+  const kind = (one: Element | null) => (one ? `${one.tagName}.${one.getAttribute('class') ?? ''}` : '');
+  const kinds = new Map([document.documentElement, document.body, ...document.querySelectorAll('#root *')].map((one) => [[kind(one.parentElement?.parentElement ?? null), kind(one.parentElement), kind(one.previousElementSibling), kind(one), !one.nextElementSibling].join(' '), one]));
+  return [...kinds.values()].flatMap((one) => [null, '::before', '::after'].map((part) => {
+    const style = getComputedStyle(one, part);
+    if (part && style.content === 'none') return [kind(one) + part];
+    // Measures have names in the whole sheet that nothing here asks for.
+    return [`${kind(one)}${part ?? ''}`, ...[...style].filter((name) => !name.startsWith('--')).map((name) => `${name}: ${style.getPropertyValue(name)}`)];
+  }));
+}
+
 /** Where every block and every line in it stands, and what its letters look like. */
 function linesOf(): string[] {
   const look = (one: Element) => { const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(one); return [fontFamily, fontSize, fontWeight, lineHeight, color].join(' '); };
