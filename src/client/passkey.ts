@@ -1,16 +1,11 @@
-import { startRegistration } from '@simplewebauthn/browser';
+import { hasPasskeys, makePasskey, signInWithPasskey } from '@bunizao/sign-in/browser';
 
 import { api } from './api.ts';
 
-export const hasPasskeys = () => typeof window.PublicKeyCredential === 'function';
+export { hasPasskeys };
 
-/** False when the browser's own sheet was closed, which is a change of mind and no failure. */
-export async function addPasskey(): Promise<boolean> {
-  try {
-    await api.addPasskey(await startRegistration({ optionsJSON: await api.passkeyOptions() }));
-    return true;
-  } catch (error) {
-    if (error instanceof Error && error.name === 'NotAllowedError') return false;
-    throw error;
-  }
-}
+/** `had` where this device holds one already, null when the browser's own sheet was closed: a change of mind, and no failure. */
+export const addPasskey = () => makePasskey({ ask: api.passkeyOptions, send: api.addPasskey });
+
+/** Null when the sheet was closed. */
+export const loginWithPasskey = () => signInWithPasskey({ ask: api.loginOptions, send: api.login });

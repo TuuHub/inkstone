@@ -351,6 +351,7 @@ export const zh = {
   'Signed out': '已退出',
   'Unsynced changes will be lost': '未同步的改动将丢失',
   'Added': '已添加',
+  'This device has a passkey already': '这台设备上已有通行密钥',
   'Sign-in': '登录',
   'Passkey': '通行密钥',
   'Removed': '已移除',

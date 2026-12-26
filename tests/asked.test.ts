@@ -45,7 +45,7 @@ describe('what the privacy policy has to say', () => {
   });
 
   test('cookies, and how long they last', async () => {
-    const made = (await read('src/**/*.ts', 'packages/core/src/**/*.ts', 'demo/**/*.ts')).flatMap(([file, code]) => [...bare(code).matchAll(/=\$\{[^}]+(?:\([^)]*\))?\}; Path=/gu)].map((_one, at) => `${file} ${at + 1}`));
+    const made = (await read('src/**/*.ts', 'packages/core/src/**/*.ts', 'demo/**/*.ts')).flatMap(([file, code]) => [...bare(code).matchAll(/=\$\{[^}]+(?:\([^)]*\))?\}; Path=|\bsessionCookie\(/gu)].map((_one, at) => `${file} ${at + 1}`));
     // Of who is signed in, of the demo's copy, and of a guest: the code they typed, and who they are.
     same(made, ['packages/core/src/server/auth.ts 1', 'demo/visitors.ts 1', 'packages/core/src/server/guests.ts 1', 'packages/core/src/server/guests.ts 2'], WHY);
     expect(await Bun.file('packages/core/src/server/auth.ts').text()).toContain('SESSION_MS = 90 * DAY');
@@ -93,7 +93,7 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(79);
+    expect(run.length).toBeLessThanOrEqual(78);
     expect(build.length).toBeLessThanOrEqual(32);
   });
 

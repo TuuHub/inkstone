@@ -3,7 +3,7 @@
 import { afterEach, expect, test } from 'bun:test';
 
 import { first, LINK_KEY, person, quiet, shut } from './edge-person.ts';
-import { Authenticator } from './authenticator.ts';
+import { Authenticator } from '@bunizao/sign-in/testing';
 import { edge } from './edge.ts';
 
 afterEach(shut);

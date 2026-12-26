@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Inkstone } from '#core/server/edge.ts';
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
 import { Photos } from '#core/server/photos.ts';
-import { Authenticator } from './authenticator.ts';
+import { Authenticator } from '@bunizao/sign-in/testing';
 
 const ORIGIN = 'https://ink.example.workers.dev';
 const LINK_KEY = 'rain on the roof';

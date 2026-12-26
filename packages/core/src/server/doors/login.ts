@@ -59,7 +59,7 @@ export const login = ({ config, store, auth, people, models, whoIs, atEdge }: Ho
     })
     .post('/login/options', async () => json(await auth.loginOptions()))
     .post('/login/passkey', async (c) => {
-      const person = await auth.login(await sent(c) as Parameters<typeof auth.login>[0]).catch(() => null);
+      const person = await auth.login(await sent(c));
       return person ? letIn(c.req.raw, person) : no(401, 'passkey');
     })
     .post('/login/password', async (c) => {
