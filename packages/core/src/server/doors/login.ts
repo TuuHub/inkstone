@@ -7,7 +7,7 @@ import { OWNER } from '../auth.ts';
 import { NEW_SETTINGS, SETTINGS } from '../../shared/model.ts';
 import { json, no, sent, type Env } from './door.ts';
 
-export const login = ({ config, store, auth, people, whoIs }: House) => {
+export const login = ({ config, store, auth, people, whoIs, atEdge }: House) => {
   const letIn = (request: Request, person: string) => json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
 
   /** The first one in most likely writes in the language they browse in. */
@@ -26,6 +26,7 @@ export const login = ({ config, store, auth, people, whoIs }: House) => {
       return json({
         in: Boolean(me), owner: me?.id === OWNER, passkeys: auth.passkeys(), passwords: auth.passwords(), named: name !== NEW_SETTINGS.name, name, logo, logoInk,
         ...(!me && config.linkKey && auth.isNew() ? { key: true } : {}),
+        ...(!me && atEdge ? { edge: true } : {}),
         ...(me ? {
           person: auth.person(me.id),
           ways: auth.passkeys(me.id),

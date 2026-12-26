@@ -147,7 +147,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin, (space) => sites.zone(space));
   const unread = new UnreadEdits(store);
-  const widgets = new Widgets(db, files, pages, config.origin);
+  const widgets = new Widgets(db, files, pages, config.origin, zip !== undefined);
   shelf.heights = (name) => widgets.known(name);
   const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
@@ -477,7 +477,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
   return {
     config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
-    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
+    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }
 
@@ -505,7 +505,14 @@ export function createApp(config: Config, under: Under) {
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
     get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
-    keepTime: async () => { reminders.run(); outlets.look(); await schedule.run(); },
+    /** Each by itself: one that fails does not keep the others from their time. */
+    keepTime: async () => {
+      const wrong: unknown[] = [];
+      for (const job of [() => reminders.run(), () => outlets.look(), () => schedule.run()]) {
+        try { await job(); } catch (error) { wrong.push(error); }
+      }
+      if (wrong.length) throw new AggregateError(wrong, 'Not all that was due got done');
+    },
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy || reminders.busy; },
   };

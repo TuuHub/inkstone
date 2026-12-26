@@ -305,8 +305,11 @@ export interface Due {
   by: string;
   /** Who changed it since without being allowed to publish. It stays in until somebody who is has agreed. */
   held: string[];
-  /** Why it did not go out when it was time: `right` when whoever chose the time may not publish any more. */
-  trouble: 'changed' | 'issues' | 'right' | null;
+  /** Why it did not go out when it was time: `right` when whoever chose the time may not publish any more, `failed` when it went wrong time after time. */
+  trouble: 'changed' | 'issues' | 'right' | 'failed' | null;
+  /** How often it has gone wrong so far, and from when on it is tried once more. */
+  tries?: number;
+  again?: string;
 }
 /** What agents changed that the owner has not looked at yet. */
 export interface Unread {

@@ -14,7 +14,7 @@ import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
-import type { Out } from './out.ts';
+import { contentOf, inPieces, type Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -104,6 +104,8 @@ export class Releases {
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
   onSettled: (release: Release) => void = () => undefined;
+  /** How the pages under `/read/` are asked for where the address cannot be fetched from here. Without it they are fetched like any other. */
+  atHome: ((request: Request) => Promise<Response>) | null = null;
   get busy(): boolean { return this.watching.size > 0 || this.under > 0; }
   /** What `alone` has under way, such as telling a site of a post that looks different. */
   private under = 0;
@@ -145,11 +147,12 @@ export class Releases {
   private async catchUp(): Promise<void> {
     const revisions = this.store.revisions();
     for (const { post: id, content: was } of this.store.db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
-      const content = JSON.parse(was) as Published;
+      const all = contentOf(this.store.db, id, was);
+      const content = JSON.parse(all) as Published;
       const post = this.store.get('post', id);
       if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
       await this.ready(post);
-      if (JSON.stringify(this.out.whole(id)) === was) this.out.change(id, this.compose(post, content.release, content.updatedAt));
+      if (JSON.stringify(this.out.whole(id)) === all) this.out.change(id, this.compose(post, content.release, content.updatedAt));
     }
   }
 
@@ -293,7 +296,8 @@ export class Releases {
 
   /** Posts that are out and would look different by the blocks, or the one, as defined now. */
   private outdated(only?: string): { row: { post: string; space: string }; content: Published }[] {
-    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: was, ...row }) => {
+    return this.store.db.query<{ post: string; space: string; content: string }, []>('SELECT post, space, content FROM published').all().flatMap(({ content: kept, ...row }) => {
+      const was = contentOf(this.store.db, row.post, kept);
       const content = JSON.parse(was) as Published;
       const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => [lang, this.shelf.redone(text, only)])) };
       return JSON.stringify(next) === was ? [] : [{ row, content: next }];
@@ -337,7 +341,7 @@ export class Releases {
   /** What readers have to hear, beside what there is: `same`, `other` or `none`. Null while the text here is not theirs. */
   heard(post: Post, lang: string): 'none' | 'same' | 'other' | null {
     const row = post.live && this.store.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post.id);
-    const text = row ? (JSON.parse(row.content) as Published).texts[lang] : null;
+    const text = row ? (JSON.parse(contentOf(this.store.db, post.id, row.content)) as Published).texts[lang] : null;
     const body = bodyId(post, lang);
     if (!text || this.store.revOf(body) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
     const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
@@ -352,7 +356,8 @@ export class Releases {
     await this.ready(out.post, out.texts);
     const row = this.store.db.query<{ space: string; content: string }, [string]>('SELECT space, content FROM published WHERE post = ?').get(id);
     if (!row) return false;
-    const content = JSON.parse(row.content) as Published;
+    const was = contentOf(this.store.db, id, row.content);
+    const content = JSON.parse(was) as Published;
     // Something else went out while this was put together, and it takes its own.
     if (content.release !== before!.live!.release) return false;
     const shown = this.speech.choice.player === 'start';
@@ -360,7 +365,7 @@ export class Releases {
       const node = out.texts.find((one) => one.lang === lang)?.node;
       return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
     })) };
-    if (JSON.stringify(next) === row.content) return false;
+    if (JSON.stringify(next) === was) return false;
     this.out.change(id, next);
     const trouble = await this.outlets.send(row.space, [id], `Read out: ${out.post.title || out.post.slug}`) ?? await this.call(row.space, { event: 'speech', posts: [{ id, slug: content.slug }] });
     if (trouble) console.error('speech', trouble);
@@ -383,8 +388,11 @@ export class Releases {
   private keepTaken({ id, space, live }: Post): void {
     const content = this.out.whole(id);
     const { db } = this.store;
-    db.query('DELETE FROM taken WHERE at < ?').run(new Date(Date.now() - TAKEN_MS).toISOString());
-    if (content) db.query('INSERT OR REPLACE INTO taken (post, space, content, live, at) VALUES (?, ?, ?, ?, ?)').run(id, space, JSON.stringify(content), JSON.stringify(live), new Date().toISOString());
+    db.transaction(() => {
+      db.query('DELETE FROM taken WHERE at < ?').run(new Date(Date.now() - TAKEN_MS).toISOString());
+      db.query('DELETE FROM taken_pieces WHERE post NOT IN (SELECT post FROM taken)').run();
+      if (content) db.query('INSERT OR REPLACE INTO taken (post, space, content, live, at) VALUES (?, ?, ?, ?, ?)').run(id, space, inPieces(db, id, JSON.stringify(content), 'taken_pieces'), JSON.stringify(live), new Date().toISOString());
+    })();
   }
 
   /** Taking it down is taken back: readers get what they had, and nothing that was written since. Null when that cannot be. */
@@ -393,13 +401,13 @@ export class Releases {
     const { db } = this.store;
     const kept = db.query<{ space: string; content: string; live: string }, [string]>('SELECT space, content, live FROM taken WHERE post = ?').get(id);
     if (!post || post.live || !kept || kept.space !== post.space) return null;
-    const was = JSON.parse(kept.content) as Published;
+    const was = JSON.parse(contentOf(db, id, kept.content, 'taken_pieces')) as Published;
     // Another has its address by now, or it has another itself.
     if (was.slug !== post.slug || ![null, id].includes(this.out.whose(was.slug, post.space))) return null;
     this.done.set(id, this.asked += 1);
     const release = newId();
     this.out.put(post.space, { ...was, release });
-    db.query('DELETE FROM taken WHERE post = ?').run(id);
+    for (const table of ['taken', 'taken_pieces']) db.query(`DELETE FROM ${table} WHERE post = ?`).run(id);
     const live = { ...JSON.parse(kept.live) as NonNullable<Post['live']>, release };
     this.store.set('post', id, { status: 'published', stage: 'writing', deferred: '', asked: null, due: null, live }, by);
     this.begin(release, { post: id, space: post.space, kind: 'publish', by, url: live.url, before: false });
@@ -497,8 +505,11 @@ export class Releases {
     // Past any cache between here and the page.
     url.searchParams.set('inkstone', release.id);
     try {
-      const { response } = await askSite(url.href, this.sites.key(this.siteOf(release)), { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) });
-      if (release.kind === 'unpublish') return response.status === 404 || response.status === 410;
+      const own = url.origin === this.config.origin && url.pathname.startsWith('/read/') ? this.atHome : null;
+      const init = { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) };
+      const response = own ? await own(new Request(url, init)) : (await askSite(url.href, this.sites.key(this.siteOf(release)), init)).response;
+      // Cloudflare's own "not found", when a Worker could not be reached, says nothing of the page.
+      if (release.kind === 'unpublish') return response.status === 410 || (response.status === 404 && !(await response.text()).startsWith('error code: '));
       return response.ok && (await response.text()).includes(release.id);
     } catch {
       return false;
@@ -511,6 +522,7 @@ export class Releases {
     this.watching.get(release.id)?.abort();
     this.watching.set(release.id, stop);
     const until = Date.parse((release as Release & { sentAt?: string }).sentAt ?? release.createdAt) + this.times.late;
+    const began = Date.now();
     let wait = this.times.every / 8;
     while (!stop.signal.aborted) {
       if (await this.isThere(release, stop.signal)) {
@@ -522,7 +534,8 @@ export class Releases {
         return;
       }
       await new Promise((resolve) => { setTimeout(resolve, wait); });
-      wait = Math.min(this.times.every, wait * 2);
+      // Less and less often: a site that takes long is asked some 40 times, and at Cloudflare one may have no more than 50.
+      wait = Math.max(Math.min(this.times.every, wait * 2), (Date.now() - began) / 8);
     }
   }
 

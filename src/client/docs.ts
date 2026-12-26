@@ -88,7 +88,7 @@ export function readDoc(source: string, { origin, keys = (text) => text, colour 
     }
   }
   // What stands in a list is always a paragraph there.
-  marked.walkTokens(tokens, (token) => { if (token.type === 'list_item') for (const inside of (token as Tokens.ListItem).tokens) if (inside.type === 'text') inside.type = 'paragraph'; });
+  void marked.walkTokens(tokens, (token) => { if (token.type === 'list_item') for (const inside of (token as Tokens.ListItem).tokens) if (inside.type === 'text') inside.type = 'paragraph'; });
   // A text that can be written in keeps every space, so only code has lines of its own.
   const html = marked.parser(tokens).replace(CODE_OR_LINE, (_, code: string | undefined, between: string | undefined) => code ?? (between ? '' : ' '));
   return { title, html, parts };

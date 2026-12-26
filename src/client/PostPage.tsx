@@ -180,7 +180,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     left.setData('text/plain', rest.trim());
     if (top) left.setData('text/html', page.body.innerHTML);
     toText();
-    const event = new ClipboardEvent('paste', { clipboardData: left });
+    // Firefox gives an event made here no data of its own accord, and then nothing would see that it is Markdown.
+    const event = Object.defineProperty(new ClipboardEvent('paste'), 'clipboardData', { value: left });
     if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
     return first.trim().replace(/^#\s+/u, '');
   };

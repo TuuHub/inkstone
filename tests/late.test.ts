@@ -13,7 +13,7 @@ import { halfWritten, late, minds, whenLoaded } from '../src/client/sync/renew.t
 test('the page names everything it loads later', async () => {
   const dist = mkdtempSync(join(tmpdir(), 'inkstone-late-'));
   try {
-    const build = Bun.spawn(['bun', 'x', 'vite', 'build', '--outDir', dist, '--logLevel', 'error'], { cwd: join(import.meta.dir, '..'), stdout: 'ignore', stderr: 'pipe', env: { ...process.env, NODE_ENV: 'production' } });
+    const build = Bun.spawn(['bun', 'x', 'vp', 'build', '--outDir', dist, '--logLevel', 'error'], { cwd: join(import.meta.dir, '..'), stdout: 'ignore', stderr: 'pipe', env: { ...process.env, NODE_ENV: 'production' } });
     expect([await build.exited, await new Response(build.stderr).text()]).toEqual([0, '']);
     const page = readFileSync(join(dist, 'index.html'), 'utf8');
     const code = readdirSync(join(dist, 'assets')).filter((name) => name.endsWith('.js'));

@@ -664,6 +664,13 @@ function write(): void {
     place.spellcheck = false;
     place.setAttribute('enterkeyhint', place === title ? 'next' : 'done');
     place.addEventListener('pointerdown', () => free(place));
+    // What was pressed is gone by then, and Safari gives the focus to nobody.
+    place.addEventListener('pointerup', ({ pointerType, clientX, clientY }) => {
+      if (pointerType !== 'mouse' || document.activeElement === place) return;
+      place.focus({ preventScroll: true });
+      const at = document.caretRangeFromPoint?.(clientX, clientY);
+      if (at && place.contains(at.startContainer)) getSelection()?.collapse(at.startContainer, at.startOffset); else toEnd(place);
+    });
     place.addEventListener('focus', () => {
       if (page.dataset.write) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: page.dataset.write }));
       delete page.dataset.write;

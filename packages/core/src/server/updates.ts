@@ -36,17 +36,25 @@ async function finished(): Promise<Release | null> {
 }
 
 /** The feed has the last ten, those on trial too. What their notes link to is escaped in there, and not taken for one. */
-async function last(): Promise<Release | null> {
-  const feed = await (await get('releases.atom', 'GET')).text();
-  return [...feed.matchAll(/<link [^>]*href="(https:\/\/github\.com\/[^"?#]*\/releases\/tag\/v?(\d+\.\d+\.\d+(?:-[\w.-]+)?))"/gu)]
-    .map(([, url, version]): Release => ({ version: version!, url: url! }))
-    .reduce<Release | null>((best, one) => (!best || isNewer(one.version, best.version) ? one : best), null);
+async function feed(): Promise<Release[]> {
+  const said = await (await get('releases.atom', 'GET')).text();
+  return [...said.matchAll(/<link [^>]*href="(https:\/\/github\.com\/[^"?#]*\/releases\/tag\/v?(\d+\.\d+\.\d+(?:-[\w.-]+)?))"/gu)]
+    .map(([, url, version]): Release => ({ version: version!, url: url! }));
 }
 
+const newest = (releases: Release[]): Release | null => releases.reduce<Release | null>((best, one) => (!best || isNewer(one.version, best.version) ? one : best), null);
+
+/** Whether 1, or 1.2, means this one, as `fitting` in cloudflare/get.js has it. */
+const within = (version: string, line: string) => version === line || version.startsWith(`${line}.`);
+
 /** Whoever runs one on trial hears of the next one on trial, until there is a finished one after it. Nobody else does. */
-export async function latest(now: string): Promise<Release | null> {
+export async function latest(now: string, line?: string): Promise<Release | null> {
   const done = await finished();
-  return !isTrial(now) || (done && isNewer(done.version, now)) ? done : await last();
+  if (!line) return !isTrial(now) || (done && isNewer(done.version, now)) ? done : newest(await feed());
+  // Only what building anew would bring: the newest of that line, a finished one before any on trial.
+  if (done && within(done.version, line)) return done;
+  const fit = (await feed()).filter(({ version }) => within(version, line));
+  return newest(fit.filter(({ version }) => !isTrial(version))) ?? newest(fit);
 }
 
 const isLate = (at: number | null): boolean => at === null || Date.now() - at > LONGEST;
@@ -57,14 +65,14 @@ export class Updates {
   private failedAt = 0;
   private asking: Promise<void> | null = null;
 
-  constructor(private db: Database, private config: Pick<Config, 'updates' | 'demo'> & Partial<Pick<Config, 'updater'>>, private ask = latest, private note?: Note) {}
+  constructor(private db: Database, private config: Pick<Config, 'updates' | 'demo' | 'line'> & Partial<Pick<Config, 'updater'>>, private ask = latest, private note?: Note) {}
 
   private get known() { return this.db.query<Release & { at: number }, []>('SELECT version, url, at FROM newest').get(); }
   private get isFresh() { return Date.now() - (this.known?.at ?? 0) < HOUR; }
 
   private async find(): Promise<void> {
     try {
-      const { version, url } = await this.ask(this.now) ?? { version: '', url: '' };
+      const { version, url } = await this.ask(this.now, this.config.line) ?? { version: '', url: '' };
       this.db.query('DELETE FROM newest').run();
       this.db.query('INSERT INTO newest (version, url, at) VALUES (?, ?, ?)').run(version, url, Date.now());
     } catch {
@@ -106,7 +114,8 @@ export class Updates {
     if (!this.isFresh && Date.now() - this.failedAt > HOUR) await (this.asking ??= this.find().finally(() => { this.asking = null; }));
     const { known } = this;
     // One on trial may still be known from before a finished one came to run here.
-    const isMeant = known && isNewer(known.version, this.now) && (isTrial(this.now) || !isTrial(known.version));
+    const { line } = this.config;
+    const isMeant = known && isNewer(known.version, this.now) && (!line || within(known.version, line)) && (isTrial(this.now) || !isTrial(known.version));
     return { now: this.now, newer: isMeant ? { version: known.version, url: known.url } : null, asked: this.isFresh, update: this.stands };
   }
 }

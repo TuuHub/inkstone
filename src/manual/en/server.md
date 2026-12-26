@@ -8,7 +8,7 @@ What to know once Inkstone runs. How to get there is under [Installing Inkstone]
 
 A copy can be [gone back to](backups.md#go-back) from the settings. When Inkstone does not start any more, stop it, put the copy in the place of `inkstone.db`, delete `inkstone.db-wal` and `inkstone.db-shm` if they are there, and start it again.
 
-**On Cloudflare** nothing makes copies by itself. Download everything from time to time.
+**On Cloudflare** nothing makes copies by itself, but before a new version changes the library, the point in time is noted, and you can [go back to it](#back-to-the-version-before) for 30 days. That is no backup: download everything from time to time.
 
 On both, **Settings, Data** gives you everything as files. The data folder holds keys, so keep every copy of it to yourself.
 
@@ -27,9 +27,9 @@ Before a new version touches the library, it is copied into `backups/` as it was
 
 Where you used the script, running it again in the same place does both.
 
-On Cloudflare, download everything under **Settings, Data** first: nothing is copied there by itself. Then open your Worker in the dashboard and run its last build again, which takes the newest 1.x. If you deployed from the source, it is `git pull`, `bun install` and `bun run deploy`.
+On Cloudflare, download everything under **Settings, Data** first. Then open your Worker in the dashboard and run its last build again, which takes the newest 1.x. If you deployed from the source, it is `git pull`, `bun install` and `bun run deploy`.
 
-**Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once an hour at most, and tells them nothing of your library. While you run a trial version, such as `1.0.0-beta.4`, it also tells you of the next trial. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
+**Settings, Data** says at its end which version runs, and when a newer one is out. When you open that page, the server looks at the [releases](https://github.com/TuuHub/inkstone/releases) on GitHub, once an hour at most, and tells them nothing of your library. While you run a trial version, such as `1.0.0-beta.4`, it also tells you of the next trial. On Cloudflare it only speaks of versions that building again would bring: with `INKSTONE_VERSION` as `1`, the default, nothing of a 2.0. `UPDATES=off` stops that. To hear of a new version by mail, choose **Watch, Custom, Releases** on GitHub.
 
 ### From the settings
 
@@ -46,7 +46,7 @@ If you already use the `https` profile, write `COMPOSE_PROFILES=https,update`. I
 
 A separate container does the update, and restores the previous version if the new one does not start. It controls Docker on this machine, so it has no network access and accepts only a version number. If `INKSTONE_VERSION` is set to an exact version, it is changed to the new one.
 
-**On Cloudflare**, open your Worker in the dashboard, create a hook under **Settings, Builds, Deploy Hooks**, and add its address to the Worker as a secret named `UPDATE_HOOK`. There is no automatic backup, so export your posts before you update.
+**On Cloudflare**, open your Worker in the dashboard, create a hook under **Settings, Builds, Deploy Hooks**, and add its address to the Worker as a secret named `UPDATE_HOOK`. While `INKSTONE_VERSION` holds it to one version there is no button, as building again would bring that one. There is no automatic backup, so export your posts before you update.
 
 **On Coolify**, set `UPDATE_HOOK` to the deploy webhook of the service, and `UPDATE_TOKEN` to an API token with deploy permission.
 
@@ -69,6 +69,26 @@ docker compose up -d
 ```
 
 What you wrote since the update is not in it. It is kept in `backups/before.db`, and a newer Inkstone can open that. You can only go back to 1.0.0 or later.
+
+On Cloudflare, if the older version says on its page that it cannot open the library, or the update damaged something, take the database back to before the update. Deploy the version you want to have first, or the one that runs changes the library again at once. Then ask which points in time were noted, with your `LINK_KEY` and your address:
+
+```sh
+curl -X POST -H "Authorization: Bearer YOUR_LINK_KEY" https://write.example.com/back
+```
+
+and go back to one of them:
+
+```sh
+curl -X POST -H "Authorization: Bearer YOUR_LINK_KEY" "https://write.example.com/back?to=BOOKMARK"
+```
+
+The answer says how to undo it. Keep that line: nothing else does. Know what this does:
+
+- What you wrote since that point is gone from the library. Undoing brings it back, for 30 days.
+- All of the database goes back, so people you let out and keys you took back since then are in again. Look under **Settings**.
+- Pictures and files in the bucket do not go back. One that was deleted since stays deleted.
+- A post that was to go out since then may go out again.
+- It works for 30 days, for the last five updates, and only for updates made by a version that has this. A version from before cannot do it.
 
 ## Move to another address
 

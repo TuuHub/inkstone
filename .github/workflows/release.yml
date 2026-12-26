@@ -10,16 +10,27 @@ permissions:
   contents: read
 
 jobs:
+  # What does not pass goes to nobody.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   image:
+    needs: ci
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
+      # To sign what was made here, as this workflow of this repository.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      # For what is run in the image for ARM.
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user-binfmt
       - name: Build and push
+        id: push
         env:
           TOKEN: ${{ github.token }}
         run: |
@@ -32,8 +43,8 @@ jobs:
             all=$(git ls-remote --tags --refs origin | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' | sort -V)
             last() { [[ $(grep -E "^$1" <<< "$all" | tail -n 1) == "$version" ]]; }
             minor=${version%.*} major=${version%%.*}
-            if last "$minor[.]"; then names+=(--tag "$image:$minor"); fi
-            if last "$major[.]"; then names+=(--tag "$image:$major"); fi
+            if last "${minor}[.]"; then names+=(--tag "$image:$minor"); fi
+            if last "${major}[.]"; then names+=(--tag "$image:$major"); fi
             if last ''; then names+=(--tag "$image:latest"); fi
           fi
           # What it says of itself in the settings.
@@ -41,10 +52,16 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build . --push --platform linux/amd64,linux/arm64 "${names[@]}" \
+            --sbom=true --provenance=mode=max --metadata-file "$RUNNER_TEMP/pushed.json" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.version=$version"
+          jq -r '"digest=" + ."containerimage.digest"' "$RUNNER_TEMP/pushed.json" >> "$GITHUB_OUTPUT"
+      # `gh attestation verify oci://ghcr.io/tuuhub/inkstone:1 --repo TuuHub/inkstone` says whether an image is ours.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with: { subject-name: ghcr.io/tuuhub/inkstone, subject-digest: '${{ steps.push.outputs.digest }}', push-to-registry: true, create-storage-record: false }
 
   npm:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -54,7 +71,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
+        # Nothing that another run left behind goes into a release.
+        with: { bun-version-file: package.json, no-cache: true }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, registry-url: 'https://registry.npmjs.org', package-manager-cache: false }
       - run: bun install --frozen-lockfile
@@ -68,14 +86,19 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
+        # Nothing that another run left behind goes into a release.
+        with: { bun-version-file: package.json, no-cache: true }
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run build:edge
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with: { subject-path: build/inkstone-cloudflare.tgz }
       - name: Make the release, unless somebody wrote one
         env:
           GH_TOKEN: ${{ github.token }}

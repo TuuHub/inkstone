@@ -230,6 +230,13 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   }, [editor, told]);
 
   // An editor that is there does not hear of this by itself. What somebody may do can change while they look at it.
+  React.useEffect(() => {
+    if (!editor) return undefined;
+    const text = editor.view.dom;
+    const again = ({ target }: Event) => { if (target === text) editor.view.focus(); };
+    text.addEventListener('givenback', again);
+    return () => text.removeEventListener('givenback', again);
+  }, [editor]);
   React.useEffect(() => { if (editor && ready && editor.isEditable !== editable) editor.setEditable(editable, false); }, [editor, ready, editable]);
 
   const counted = React.useRef(numbering);

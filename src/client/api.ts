@@ -28,6 +28,8 @@ export interface Me {
   passwords: boolean;
   /** Nobody has an account yet, and whoever knows the key chosen when it was set up makes the first. */
   key?: boolean;
+  /** It runs at Cloudflare. For whoever cannot get in: there is another way to ask for a link there. */
+  edge?: boolean;
   /** The site was given a name already. */
   named: boolean;
   /** Who is signed in. Null when they have not said yet, absent when nobody is. */

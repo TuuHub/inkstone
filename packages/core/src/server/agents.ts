@@ -184,6 +184,7 @@ const DUE_TROUBLE = {
   changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
   issues: 'Something stands in the way: check_post says what.',
   right: 'Whoever set the time may not publish any more.',
+  failed: 'It could not be published, though it was tried several times. publish_post says what goes wrong.',
 };
 
 export class Agents {
@@ -522,6 +523,7 @@ export class Agents {
     const markdown = make(before);
     const change = this.texts.difference(doc, this.countless(this.texts.fromMarkdown(markdown, before), post.numbering, lang));
     if (!change) return false;
+    if (why !== null) this.store.room(state.length + change.length);
     this.store.write(body, change, agent.name);
     this.photos.useNew(was, markdown);
     if (why !== null) this.unread.noteBody(post.id, body, state, change, agent.name, why);
@@ -1218,6 +1220,7 @@ export class Agents {
     const { state } = this.store.body(version.body);
     const change = this.texts.difference(this.store.docFrom(state), this.texts.read(this.store.docFrom(version.state)));
     if (!change) return null;
+    if (!isPerson(by)) this.store.room(state.length + change.length);
     const kept = this.store.putBy(version.body, by);
     this.store.write(version.body, change, by);
     if (!isPerson(by)) this.unread.noteBody(postOfBody(version.body), version.body, state, change, by);

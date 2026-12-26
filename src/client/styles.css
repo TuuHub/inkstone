@@ -1066,6 +1066,7 @@ a.use:hover { background: var(--hover); }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 .door-ask code { font: 13px var(--code); color: var(--ink); white-space: nowrap; }
+.door-ask code.long { white-space: normal; overflow-wrap: anywhere; user-select: all; }
 /* The maker's row, as on their other sites. */
 .maker { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 28px; padding: 16px 0 max(16px, var(--foot)); border-top: var(--hair) solid var(--line); color: var(--ink-2); font-size: 13px; }
 .maker a { display: flex; align-items: center; gap: 12px; color: inherit; }

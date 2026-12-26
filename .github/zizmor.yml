@@ -1,0 +1,7 @@
+rules:
+  # A new version of a package is taken when it is there. Each comes as a pull request that CI looks at.
+  dependabot-cooldown:
+    disable: true
+  # It asks for `$/` before a workflow of this repository, which actionlint does not know yet.
+  self-repository:
+    disable: true

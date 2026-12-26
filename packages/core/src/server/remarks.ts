@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 
 import { applyHunk, diff, splitHunk, type Hunk } from '../../../tiptap/src/diff.ts';
 import { reconcile, type Reconciled } from '../../../merge/src/yjs.ts';
-import { bodyId, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
+import { bodyId, isPerson, NEW_REMARK, type Post, type Remark, type RemarkFields } from '../shared/model.ts';
 import type { BodyFrame } from '../shared/protocol.ts';
 import { findPlace, findWords, letters, makePlace, type Range } from '../../../text/src/places.ts';
 import type { People } from './people.ts';
@@ -111,6 +111,8 @@ export class Remarks {
     if (!range || (place.quote && range.from === range.to)) throw new Mistake('The words it was about have changed since.');
     const content = Fragment.fromJSON(this.texts.schema, edit!.content);
     const change = this.texts.difference(doc, splitHunk(node, { ...range, content, inline: edit!.inline }).reduce(applyHunk, node));
+    // For an agent it is kept with the text as it was before, in one row.
+    if (change && !isPerson(by)) this.store.room(state.length + change.length);
     if (change) this.store.write(body, change, by);
     this.store.set('remark', thread, { closed: 'taken' }, by);
     return change && { body, state, change };

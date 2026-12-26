@@ -643,13 +643,13 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
     scroller.scrollTo({ top: went.current.to, behavior: still() ? 'auto' : 'smooth' });
   });
   React.useEffect(() => seek(), [shown, seek]);
+  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
+  const cut = React.useRef(false);
   if (!draft && !thread) return null;
   // A change says itself what it is about.
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
-  // While the text still scrolls Safari does not know where the page is, and throws it about when a keyboard comes. It goes the rest of its way after that.
-  const cut = React.useRef(false);
   const halt = () => {
     const text = editor && scrollerOf(editor.view.dom);
     if (!text) return;
