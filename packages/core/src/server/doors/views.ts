@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { Hono } from 'hono';
 
 import { forAgents } from '../../../../reach.ts';
-import { headersOf, wantsMarkdown } from '../../../../text/src/document.ts';
+import { headersOf, wantsMarkdown } from '../../../../markdown/src/page.ts';
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { WEAR } from '../borrow.ts';

@@ -8,7 +8,6 @@ import { join } from 'node:path';
 
 import { inkstone } from '../packages/site/src/index.ts';
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
-import { blocksIn } from '#core/server/plain.ts';
 import { takeBlock } from '#core/shared/blocks/file.ts';
 import { MAIN } from '#core/shared/model.ts';
 
@@ -122,12 +121,4 @@ test('one switch takes all of it away', async () => {
   expect((await inkstone({ url: origin, key: 'secret' }).markdown('rain')).status).toBe(404);
   apply('update', MAIN, { markdown: true }, 'space');
   expect((await get('/read/rain.md')).status).toBe(200);
-});
-
-test('markup becomes the blocks it is made of', () => {
-  const said = (html: string) => app.texts.toCleanMarkdown(app.texts.fromJSON({ type: 'doc', content: [{ type: 'htmlBlock', attrs: { html } }] }), { instead: () => blocksIn(html) });
-  expect(said('<h3>Head</h3> loose <b>bold <i>both</i></b><br>line<hr><ul><li>one<ul><li>two</li></ul></li><li><p>three</p></li></ul>')).toBe('### Head\n\nloose **bold *both***  \nline\n\n---\n\n- one\n  - two\n- three');
-  expect(said('<a href="https://example.com/"><img src="a.png" alt="x"><div><b>Card</b> <small>of it</small></div></a>')).toBe('[Card of it](https://example.com/)');
-  expect(said('<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table><blockquote><p>q</p></blockquote><pre><code>x\n  y</code></pre>')).toBe('| a | b |\n| --- | --- |\n| 1 | 2 |\n\n> q\n\n```\nx\n  y\n```');
-  expect(said('<a href="javascript:alert(1)">no</a><video><source src="a.mp4"></video><svg aria-label="Drops"><g></g></svg>')).toBe('no\n\n[Video](a.mp4)\n\nDrops');
 });

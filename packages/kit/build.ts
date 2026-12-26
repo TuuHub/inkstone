@@ -18,7 +18,8 @@ const outside = Object.keys({ ...manifest.dependencies, ...manifest.peerDependen
 
 /** Those that are not made like the rest, which run anywhere and share what they have in common. */
 const APART: { of: RegExp; how: Partial<Bun.BuildConfig> }[] = [
-  { of: /^(?:astro|client|site)\/|\/bin$/u, how: { target: 'node' } },
+  // For a browser some libraries take what needs a page around it, and these run without one as well.
+  { of: /^(?:astro|client|markdown|site)\/|\/bin$/u, how: { target: 'node' } },
   // A worker is fetched as one file, with all that it needs.
   { of: /\/worker$/u, how: { external: [], splitting: false } },
   { of: /^ui\//u, how: { banner: '"use client";' } },

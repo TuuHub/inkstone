@@ -36,6 +36,9 @@ export function embedOf(address: string): Embed | null {
   return null;
 }
 
+/** An address as it is said. */
+export const bareUrl = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/iu, '').replace(/\/$/u, '');
+
 /** The page a frame was made from, for whoever wants to go there and not to see it in place. */
 export function pageOf(src: string): string {
   const url = URL.parse(src.replace(/^\/\//u, 'https://'));

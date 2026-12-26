@@ -2,7 +2,7 @@
 // gives it, and how to ask for one. Bundled into each of them,
 // and like them under the MIT licence in their folders.
 
-import { documentOf, headersOf } from './text/src/document.ts';
+import { documentOf, headersOf } from './markdown/src/page.ts';
 
 /** Words as they are, a number as a number, a switch as yes or no, a list as a list. */
 export type Fields = Record<string, string | number | boolean | string[]>;

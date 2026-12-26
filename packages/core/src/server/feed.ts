@@ -1,7 +1,7 @@
 // What the built-in pages tell machines: a feed for whoever follows them, and a
 // map for search engines and one for agents. A site of one's own has its own.
 
-import { indexOf } from '../../../text/src/document.ts';
+import { indexOf } from '../../../markdown/src/page.ts';
 import type { Published } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`)

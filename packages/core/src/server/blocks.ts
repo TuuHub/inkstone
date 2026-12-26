@@ -5,6 +5,8 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { markdownOf } from '../../../markdown/src/index.ts';
+import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { cardStyles } from '../../../text/src/styles.ts';
 import type { BlockFields } from '../shared/blocks/define.ts';
 import { betweenHeld, blocksOf, CARDS, drawData, drawNode, exampleOf, held, fieldsOf, swapped, type BlockData, type Blocks } from '../shared/blocks/draw.ts';
@@ -20,7 +22,6 @@ import type { Config } from './config.ts';
 import type { Films } from './films.ts';
 import { Headings } from './headings.ts';
 import { saysTheSame } from './pages.ts';
-import { insteadOf } from './plain.ts';
 import type { Published, PublishedText } from './release.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
@@ -123,10 +124,11 @@ export class Shelf {
 
   /** With each text also as Markdown for whoever reads it and knows none of the blocks. The same post where its site wants none. */
   clean(post: Published): Published {
-    const { space = MAIN, live } = this.store.get('post', post.id) ?? {};
+    const { space = MAIN } = this.store.get('post', post.id) ?? {};
     if (this.store.get('space', space)?.markdown === false) return post;
-    const instead = insteadOf(this.now, this.songs.known);
-    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, { ...text, clean: this.texts.toCleanMarkdown(this.texts.piece(text.markdown), { lang, numbering: live?.fields.numbering, instead }) }])) };
+    // The words and pictures that feeds get. What only the site can draw stays as it was written, for the site to say it.
+    const { texts } = this.give(post, { draws: this.now.theirs, plain: true });
+    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, { ...text, clean: markdownOf(withFootnotes(texts[lang]!.html)) }])) };
   }
 
   /** A part of a text as Markdown that any site reads the same way. */
