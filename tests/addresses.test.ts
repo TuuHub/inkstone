@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { inkstone } from '../packages/site/src/index.ts';
 import type { Published } from '#core/server/release.ts';
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
-import { addressOf, MAIN, NEW_SPACE, readFields } from '#core/shared/model.ts';
+import { addressOf, firstOf, MAIN, NEW_SPACE, readFields } from '#core/shared/model.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');
@@ -143,6 +143,20 @@ test('a page can have an address of its own, in every language', () => {
   expect(at({}, 'zh')).toBe('https://example.com/about/zh/');
   expect(at({ pages: 'https://example.com/{lang}/{slug}' }, 'zh')).toBe('https://example.com/zh/about');
   expect(at({ pages: 'https://example.com/{lang}/{slug}' })).toBe('https://example.com/en/about');
+});
+
+test('an address on its own site is never taken for the place where a post was first', async () => {
+  const own = 'https://example.com/blog/rain';
+  for (const wrong of ['https://example.com/rain', 'http://www.example.com/blog/rain/', own, '']) expect(firstOf(wrong, own)).toBe('');
+  for (const good of ['https://other.example/rain', 'https://news.example.com/rain']) expect(firstOf(good, own)).toBe(good);
+
+  // One that was typed in before nobody could: it does not reach readers, who would be sent to a page that is not there, nor search engines.
+  apply('create', 'post-shut', { title: 'Shut', slug: 'shut', lang: 'en', canonical: `${origin}/shut` });
+  apply('create', 'post-first', { title: 'First', slug: 'first', lang: 'en', canonical: 'https://other.example/first' });
+  for (const id of ['post-shut', 'post-first']) { say(id, 'Words.'); await out(id); }
+  const canonical = async (slug: string) => (await (await get(`/read/${slug}`)).text()).match(/rel="canonical" href="([^"]*)"/u)?.[1];
+  expect(await canonical('shut')).toBe(`${origin}/read/shut`);
+  expect(await canonical('first')).toBe('https://other.example/first');
 });
 
 test('what a post left behind is free once it is gone for good', async () => {
