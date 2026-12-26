@@ -360,6 +360,14 @@ CREATE TABLE IF NOT EXISTS locked_keys (
   key TEXT NOT NULL
 ) STRICT;
 
+/* The model that translates, answers and designs: which one was chosen, and whose keys there are, each locked where there is something to lock it with. Those are left out of every copy as well. */
+CREATE TABLE IF NOT EXISTS model (choice TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS model_keys (
+  maker TEXT PRIMARY KEY,
+  key TEXT NOT NULL,
+  locked INTEGER NOT NULL
+) STRICT;
+
 /* Which models each maker offers, as it said last. */
 CREATE TABLE IF NOT EXISTS speech_models (
   maker TEXT PRIMARY KEY,
@@ -691,4 +699,4 @@ export function prepare<Of extends Database>(db: Of): Of {
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = ['speech_keys', 'locked_keys', 'ways', 'reminders', 'push_key', 'link_key', ...PASSING];
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'model_keys', 'ways', 'reminders', 'push_key', 'link_key', ...PASSING];

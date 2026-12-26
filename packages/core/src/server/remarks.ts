@@ -18,7 +18,7 @@ const MOST = 200;
 const LINE = '\n';
 
 /** What agents call a field of a post. */
-export const argumentFor = (field: string): string => field.startsWith('own:') ? `fields.${field.slice(4)}` : ({ langs: 'translations', lang: 'language' })[field] ?? field.split(':', 1)[0]!.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
+export const argumentFor = (field: string): string => field.startsWith('own:') ? `fields.${field.slice(4)}` : ({ langs: 'translations', keptBack: 'keep_back', lang: 'language' })[field] ?? field.split(':', 1)[0]!.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`);
 
 const once = (all: string, part: string) => (part ? all.split(part).length - 1 : 0);
 

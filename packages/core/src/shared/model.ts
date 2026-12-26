@@ -146,6 +146,8 @@ export interface PostFields {
   lang: string;
   /** The others it comes in. One taken off here keeps its text, out of sight and out of what readers get. */
   langs: string[];
+  /** Those of them that stay in when it goes out. Readers keep what they had in such a language, or have nothing in it. */
+  keptBack: string[];
   credits: Credit[];
   /** The cover: in lists, on shared cards, and on top of the page where the site puts one. */
   shareImage: string;
@@ -175,6 +177,8 @@ export interface PostFields {
   /** Kept to be used again, and no post: a template that others begin as, or a snippet that is put into them. Missing for all others, and never changed later. */
   keptAs?: KeptAs;
   [byLanguage: `${ByLanguage}:${string}`]: string;
+  /** What the original was when this language was last brought up to it: see behind.ts. */
+  [made: `madeFrom:${string}`]: string;
   /** The answer to a field its site has, one for every language. */
   [own: `own:${string}`]: string;
 }
@@ -354,7 +358,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
-  slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], credits: [],
+  slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], keptBack: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
@@ -453,6 +457,8 @@ export const newLangs = ({ languages, translate }: SettingsFields, lang = langua
 
 /** Every language a post comes in, its own first. */
 export const langsOf = (post: Pick<Post, 'lang' | 'langs'>): string[] => [...new Set([post.lang, ...post.langs])];
+/** Whether what is written in it stays in for now. The original never does. */
+export const isKeptBack = (post: Pick<Post, 'lang' | 'langs' | 'keptBack'>, lang: string): boolean => lang !== post.lang && post.langs.includes(lang) && (post.keptBack ?? []).includes(lang);
 
 /** Who a post is by. One that names nobody is by whoever is first in the settings. */
 export function authorsOf(post: Pick<Post, 'authors'>, { authors }: Pick<SettingsFields, 'authors'>): Author[] {
@@ -480,7 +486,10 @@ const number: Check = (value) => typeof value === 'number' && Number.isFinite(va
 /** The same with `{slug}` in it, and for a translation `{lang}`. */
 const pattern = (...marks: string[]): Check => (value) => value === '' || (address(value) && /^https?:/iu.test(value as string) && marks.every((mark) => (value as string).includes(mark)));
 
-const languages: Check = (value) => Array.isArray(value) && value.length <= 20 && value.every((lang) => typeof lang === 'string' && LANG.test(lang));
+/** How many a post can come in besides its own. */
+export const MOST_LANGS = 20;
+export const isLang = (value: unknown): value is string => typeof value === 'string' && LANG.test(value);
+const languages: Check = (value) => Array.isArray(value) && value.length <= MOST_LANGS && value.every(isLang);
 
 const ids = (max: number): Check => (value) => Array.isArray(value) && value.length <= max && value.every((id) => typeof id === 'string' && ID.test(id));
 const author = (value: unknown): boolean => {
@@ -504,6 +513,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     authors: ids(20),
     lang: (value) => typeof value === 'string' && LANG.test(value),
     langs: languages,
+    keptBack: languages,
     credits: (value) => Array.isArray(value) && value.length <= 20 && value.every((credit) =>
       typeof credit === 'object' && credit !== null && text(200)((credit as Credit).ai) && text(500)((credit as Credit).note)),
     shareImage: address,
@@ -524,6 +534,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     seoTitle: text(500),
     seoDescription: text(2000),
     keptAs: oneOf(...KEPT_AS),
+    madeFrom: (value) => typeof value === 'string' && value.length <= 100_000 && /^[\da-z.]*$/u.test(value),
     own: text(5000),
   },
   tag: { slug, name: text(80) },
@@ -555,7 +566,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     asks: (value) => value === null || (text(100)(value) && value !== ''),
   },
 };
-const SPLIT: Record<Writable, readonly string[]> = { post: BY_LANGUAGE, tag: ['name'], settings: [], remark: [], space: [], block: [] };
+const SPLIT: Record<Writable, readonly string[]> = { post: [...BY_LANGUAGE, 'madeFrom'], tag: ['name'], settings: [], remark: [], space: [], block: [] };
 
 /** Whether a browser or an agent may say it, rather than this server alone. */
 export const isField = (model: ModelName, key: string): boolean => isWritable(model) && Object.hasOwn(CHECKS[model], key.split(':', 1)[0]!);
@@ -597,8 +608,8 @@ export function said(post: Post, lang: string, opening = '') {
 
 /** The fields a reader can notice. */
 export function outward(post: Post): Partial<PostFields> {
-  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, follows: _e, keptAs: _k, ...fields } = post;
-  return fields;
+  const { id: _i, createdAt: _c, updatedAt: _u, live: _l, asked: _q, due: _w, unread: _r, madeBy: _m, shared: _h, status: _s, stage: _g, deferred: _d, archivedAt: _a, space: _p, under: _n, order: _o, sheet: _t, facts: _f, follows: _e, keptAs: _k, keptBack: _b, ...fields } = post;
+  return Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith('madeFrom:'))) as Partial<PostFields>;
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
@@ -607,11 +618,11 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? '') === JSON.string
 export function hasNews(post: Post, revisions: Record<string, number>): boolean {
   if (!post.live) return false;
   // A language with nothing written in it yet is nothing a reader can miss.
-  const written = (langs: string[]) => langs.filter((lang) => revisions[bodyId(post, lang)]);
+  const written = (langs: string[]) => langs.filter((lang) => revisions[bodyId(post, lang)] && !isKeptBack(post, lang));
   const now: Record<string, unknown> = { ...outward(post), langs: written(post.langs) };
   // A field that did not exist back then stood at its default.
   const then: Record<string, unknown> = { ...post.live.fields, langs: written(post.live.fields.langs ?? NEW_POST.langs) };
   const past = (key: string) => (key in then ? then[key] : NEW_POST[key as keyof PostFields]);
-  if ([...new Set([...Object.keys(now), ...Object.keys(then)])].some((key) => !same(now[key], past(key)))) return true;
-  return langsOf(post).map((lang) => bodyId(post, lang)).some((body) => revisions[body] !== undefined && revisions[body] !== (post.live!.bodies[body] ?? 0));
+  if ([...new Set([...Object.keys(now), ...Object.keys(then)])].some((key) => !isKeptBack(post, key.split(':')[1] ?? '') && !same(now[key], past(key)))) return true;
+  return langsOf(post).filter((lang) => !isKeptBack(post, lang)).map((lang) => bodyId(post, lang)).some((body) => revisions[body] !== undefined && revisions[body] !== (post.live!.bodies[body] ?? 0));
 }

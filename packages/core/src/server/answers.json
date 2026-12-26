@@ -514,6 +514,18 @@
       "type": "string"
      }
     },
+    "translations_behind": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "translations_kept_back": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "fields": {
      "type": "object",
      "additionalProperties": {
@@ -1924,6 +1936,33 @@
       "sheet": {
        "type": "object",
        "additionalProperties": {}
+      },
+      "behind": {
+       "type": "object",
+       "properties": {
+        "title": {
+         "type": "string"
+        },
+        "changed": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
+        },
+        "taken_out": {
+         "type": "number"
+        },
+        "moved": {
+         "type": "boolean"
+        },
+        "what_to_do": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "changed",
+        "what_to_do"
+       ]
       },
       "reading": {
        "type": "string"

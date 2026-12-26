@@ -2,7 +2,7 @@
 
 import { t } from '#core/shared/words.ts';
 import * as React from 'react';
-import { SetRow } from '../parts.tsx';
+import { Line, SetRow } from '../parts.tsx';
 import { Refused } from '../api.ts';
 import { NEW_PREFS, type Prefs } from '#core/shared/prefs.ts';
 import { prefer, usePrefs } from '../prefs.ts';
@@ -14,6 +14,17 @@ export const zoneHere = (): string => Intl.DateTimeFormat().resolvedOptions().ti
 export const showWhole = (element: HTMLElement | null): void => void requestAnimationFrame(() => {
   void Promise.allSettled((element?.parentElement?.getAnimations() ?? []).map(({ finished }) => finished)).then(() => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 });
+
+/** Where a service of one's own is. */
+export const BaseUrl = ({ value, onSave }: { value: string; onSave: (address: string) => void }) => (
+  <SetRow icon="link" name="Base URL">
+    <Line
+      label="Base URL" placeholder="https://example.com/v1" value={value}
+      check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Invalid address') }; }}
+      onSave={onSave}
+    />
+  </SetRow>
+);
 
 /** A key goes to the server and is never shown again. `there`: what to say of one that is set. */
 export function KeyRow({ name, there, fixed = false, folds = false, placeholder, onSave, saidOf, children }: {

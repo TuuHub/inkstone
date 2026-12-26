@@ -14,6 +14,7 @@ import { Face } from './parts.tsx';
 import { go, leaveSettings, Link, to, type Section } from './route.ts';
 import { scopesFor, SECTION_NAMES } from './settings.ts';
 import { Account } from './settings/Account.tsx';
+import { Ai } from './settings/Ai.tsx';
 import { Data } from './settings/Data.tsx';
 import { Look } from './settings/Look.tsx';
 import { Reminders } from './settings/Reminders.tsx';
@@ -29,9 +30,9 @@ import { Button, Menu, NARROW, Pop, useMedia } from './ui/ui.tsx';
 /** With the reader of block files, which nothing else needs. */
 const Blocks = React.lazy(() => late(() => import('./Blocks.tsx')).then((page) => ({ default: page.Blocks })));
 
-const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, keys: Shortcuts, remind: Reminders, site: Site, blocks: Blocks, speech: SpeechPage, team: Team, data: Data };
+const PAGES: Record<Section, React.ComponentType<{ item?: string }>> = { account: Account, look: Look, write: Write, keys: Shortcuts, remind: Reminders, site: Site, blocks: Blocks, ai: Ai, speech: SpeechPage, team: Team, data: Data };
 /** The page of the manual that tells of it, and the part of that page where there is more on it. One with several has them at its groups. */
-const TOLD: Partial<Record<Section, { of: string; at?: Words }>> = { account: { of: 'account' }, write: { of: 'write', at: 'The way you like it' }, keys: { of: 'write', at: 'Shortcuts' }, remind: { of: 'remind' }, site: { of: 'sites' }, blocks: { of: 'blocks' }, speech: { of: 'speech' }, team: { of: 'people' } };
+const TOLD: Partial<Record<Section, { of: string; at?: Words }>> = { account: { of: 'account' }, write: { of: 'write', at: 'The way you like it' }, keys: { of: 'write', at: 'Shortcuts' }, remind: { of: 'remind' }, site: { of: 'sites' }, blocks: { of: 'blocks' }, ai: { of: 'ai' }, speech: { of: 'speech' }, team: { of: 'people' } };
 
 export function Settings({ section, item, sideOpen }: { section: Section | null; item?: string; sideOpen: boolean }) {
   const narrow = useMedia(NARROW);

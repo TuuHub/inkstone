@@ -1,9 +1,10 @@
 // What somebody needs while they write: pictures, songs, blocks, and Claude.
 
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 
 import { SKILL, skillFor } from '../../shared/blocks/guide.ts';
 import { WidgetError } from '../../../../widgets/src/notes.ts';
+import { MODEL_MAKERS, type ModelMaker } from '../../shared/models.ts';
 import { said } from '../../shared/words.ts';
 import { instructions } from '../agents.ts';
 import { ownBlocks } from '../block-tools.ts';
@@ -13,21 +14,26 @@ import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';
 import { workAt } from '../works.ts';
 import { asNamed, PREVIEW_LIMIT } from '../files.ts';
+import { forLog } from '../model.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
 import { done, json, no, owner, reads, runs, sent, writes, type Env } from './door.ts';
 
 const KEY_LIMIT = 1000;
+const isKey = (key: unknown): key is string => typeof key === 'string' && key.length <= KEY_LIMIT && !/[^\x21-\x7e]/u.test(key.trim());
 
 /** It did not come to anything, and the log says why. */
-const failed = (what: string) => (error: unknown) => { console.error(what, error); return null; };
+const failed = (what: string) => (error: unknown) => { console.error(what, forLog(error)); return null; };
 /** What is wrong with the code of a widget. Anything else is not theirs to mend. */
 const wrongWith = (error: unknown) => {
   if (!(error instanceof WidgetError)) throw error;
   return { note: error.note, line: error.line };
 };
 
-export const writing = ({ config, store, texts, sites, songs, shelf, releases, files, photos, widgets }: House) => {
+export const writing = ({ config, store, texts, sites, songs, shelf, releases, files, photos, widgets, models, introduce }: House) => {
+  const asks = () => ({ origin: config.origin, ask: models.now });
+  /** A public demo is no place for anybody's key. */
+  const keeps: MiddlewareHandler<Env> = async (_, next) => (config.demo ? no(403, 'demo') : next());
   const keep = async (file: Request | Response) => {
     const kept = await files.keep(file);
     if ('error' in kept) return no(kept.status, kept.error);
@@ -49,13 +55,30 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     })
     .get('/photos', writes, async ({ req }) => json(await photos.search(req.query('q') ?? '', Math.max(1, Math.min(200, Math.trunc(Number(req.query('page'))) || 1)))))
     .get('/photos/key', owner, () => json(config.demo ? { from: null, enters: true } : photos.key))
-    .put('/photos/key', owner, async (c) => {
-      // A public demo is no place for anybody's key.
-      if (config.demo) return no(403, 'demo');
+    .put('/photos/key', owner, keeps, async (c) => {
       const { key } = await sent<{ key: string }>(c);
-      if (!photos.key.enters || typeof key !== 'string' || key.length > KEY_LIMIT || /[^\x21-\x7e]/u.test(key.trim())) return no(400, 'key');
+      if (!photos.key.enters || !isKey(key)) return no(400, 'key');
       return await photos.setKey(key.trim()) ? json(photos.key) : no(400, 'refused');
     })
+    // --- The model ---
+    .get('/model/settings', owner, async () => json(await models.settings()))
+    .patch('/model/settings', owner, async (c) => {
+      const input = await sent<Record<string, unknown>>(c);
+      if (config.demo && input.address) return no(403, 'demo');
+      const bad = await models.choose(input);
+      if (bad) return no(400, bad);
+      introduce();
+      return json(await models.settings());
+    })
+    .put('/model/key/:maker', owner, keeps, async (c) => {
+      const maker = c.req.param('maker') as ModelMaker;
+      const { key } = await sent<{ key: string }>(c);
+      if (!MODEL_MAKERS.includes(maker) || !isKey(key)) return no(400, 'key');
+      models.setKey(maker, key.trim());
+      introduce();
+      return json(await models.settings());
+    })
+    .post('/model/test', owner, keeps, async () => json({ trouble: await models.test() }))
     .post('/photos', writes, async (c) => {
       const { src } = await sent<{ src: string }>(c);
       photos.use(String(src ?? ''));
@@ -85,7 +108,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     .post('/blocks/design', runs, async (c) => {
       const { wish, file } = await sent<{ wish: string; file: string }>(c);
       if (!String(wish ?? '').trim()) return no(400, 'wish');
-      const made = await designBlock({ wish: String(wish), ...(file ? { file: String(file) } : {}) }, config).catch(failed('design'));
+      const made = await designBlock({ wish: String(wish), ...(file ? { file: String(file) } : {}) }, asks()).catch(failed('design'));
       return made ? json({ file: made }) : no(502, 'design');
     })
     .get('/widgets', writes, (c) => json({ waiting: c.get('me').spaces ? [] : widgets.waiting() }))
@@ -99,7 +122,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
         const { note, line } = wrongWith(error);
         return { wrong: `${line ? `Line ${line}: ` : ''}${typeof note === 'string' ? note : said(note)}` };
       });
-      const made = await designWidget({ ...asked, wish: String(asked.wish ?? '') }, make, config).catch(failed('design'));
+      const made = await designWidget({ ...asked, wish: String(asked.wish ?? '') }, make, asks()).catch(failed('design'));
       return made ? json(made, 201) : no(502, 'design');
     })
     .get('/widgets/:name', writes, async ({ req }) => {
@@ -121,7 +144,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
       const asked = await sent<{ question: string; around: string; problem: string; lang: string }>(c);
       const question = String(asked.question ?? '').trim();
       if (!question) return no(400, 'question');
-      const parts = await answerQuestion({ ...asked, question }, instructions(store.settings) + ownBlocks(shelf.now), texts, config).catch(failed('ask'));
+      const parts = await answerQuestion({ ...asked, question }, instructions(store.settings) + ownBlocks(shelf.now), texts, asks()).catch(failed('ask'));
       return parts ? json({ parts }) : no(502, 'ask');
     });
 };

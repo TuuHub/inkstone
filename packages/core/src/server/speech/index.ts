@@ -11,7 +11,7 @@ import { offered, speak, SpeechError, type Wish as Said } from '../../../../spee
 import { joinMp3 } from '../../../../speech/src/sound.ts';
 import { pronounced, secondsOf } from '../../../../speech/src/text.ts';
 import { lineOf, LINES, MAKERS, newestOf, priceOf, VOICES, type Maker } from '../../../../speech/src/voices.ts';
-import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
+import { bodyId, inLang, isKeptBack, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import {
   NEW_CHOICE, OWNERS, partsOf, readChoice, STYLE_LIMIT, withChoice,
   type Audio, type Choice, type Reading, type SpeechSettings, type Spoken, type Trouble,
@@ -462,7 +462,7 @@ export class Speech {
   followUp(post: Post, by: string, then: () => void): void {
     if (!this.choice.auto || !this.ready) return;
     this.following += 1;
-    void Promise.all(langsOf(post).map(async (lang) => { await this.start(post, lang, by); await this.gather(post, lang); }))
+    void Promise.all(langsOf(post).filter((lang) => !isKeptBack(post, lang)).map(async (lang) => { await this.start(post, lang, by); await this.gather(post, lang); }))
       .then(then).catch((error: unknown) => console.error('speech', error)).finally(() => { this.following -= 1; });
   }
 }

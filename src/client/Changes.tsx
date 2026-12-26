@@ -28,7 +28,7 @@ export interface Looking {
 interface One extends Part { before: object | null; added: number; removed: number; edits: number }
 interface Open { all: One; parts: One[] }
 
-export function Changes({ post, lang, editor, comes = false, called, onLook, seeing }: {
+export function Changes({ post, lang, editor, comes = false, called, onLook, seeing, here }: {
   post: Post;
   lang: string;
   editor: Editor | null;
@@ -38,6 +38,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   called: number;
   onLook: (looking: Looking | null) => void;
   seeing: Seeing;
+  /** What is to be said of the text in sight alone, which goes before all that is not about it. */
+  here: React.ReactElement | null;
 }) {
   const { unread, asked } = post;
   const body = bodyId(post, lang);
@@ -103,6 +105,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread?.at, unread?.by.join('\n'), body]);
 
+  if (here && !open && !unread?.bodies.includes(body)) return here;
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
   const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');

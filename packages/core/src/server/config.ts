@@ -1,6 +1,6 @@
 // How this Inkstone meets the site it writes for: read once, from `config.json`
-// and the environment. Secrets come from the environment only. What the
-// owner likes is a record like the others, changed under settings.
+// and the environment. What the owner likes is a record like the others,
+// changed under settings.
 
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
@@ -39,6 +39,8 @@ export interface Config {
   unsplash: { key: string; address: string; ask?: (address: string) => Promise<Response> };
   /** Who answers questions about how to write something. */
   ask: { address: string; key: string; model: string } | null;
+  /** Whether the address of a model that somebody typed in may be asked. */
+  mayAsk: (address: string) => Promise<boolean>;
   /** Called when something goes out or comes back in. A deploy hook will do. */
   hook: string | null;
   /** Signs calls to the hook, and lets the site read what is published. */
@@ -97,6 +99,7 @@ export function configFrom(said: ConfigFile, given: Record<string, string | unde
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
     unsplash: { key: unsplashKey(env), address: bare(env.UNSPLASH_ADDRESS) || 'https://api.unsplash.com' },
     ask: env.ASK_URL && env.ASK_MODEL ? { address: env.ASK_URL, key: env.ASK_KEY ?? '', model: env.ASK_MODEL } : null,
+    mayAsk: outOr((env.ASK_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,

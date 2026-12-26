@@ -368,7 +368,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
 
 .spinner { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: turn 800ms linear infinite; }
 
@@ -741,6 +740,8 @@ form.set-row { scroll-margin: 24px; }
 .set-off:hover { background: var(--danger-soft); color: var(--danger); }
 
 .pics + .set-box { margin-top: var(--space-4); }
+.pic .mark { width: 24px; height: 24px; background: none; font-size: 18px; }
+.pic .mark i { width: 20px; height: 20px; }
 .pic-face { font-size: 28px; font-weight: 450; line-height: 1; color: var(--ink); }
 .pic-face[data-id='serif'] { font-family: var(--serif); }
 .pic-face[data-id='kai'] { font-family: var(--kai); }
@@ -1195,9 +1196,12 @@ textarea.title::placeholder { opacity: 0.45; }
 /* Where something is still to be said. */
 .facts .fact-value:placeholder-shown, .facts .fact-value:empty { min-width: 4em; border-color: var(--line-2); }
 .facts textarea:focus { outline: 0; border-color: var(--ink-3); }
-.translate { margin: calc(var(--space-2) * -1) 0 var(--space-5); color: var(--ink-3); }
-.translate button { color: var(--accent); }
-.translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* It stands where the words will, and there is nothing to write in until they are there. */
+.translate-comes + .ed { display: none; }
+
+/* One of the languages behind it has fallen behind. */
+button[data-going] > .icon { animation: breathe 1.8s ease-in-out infinite alternate; }
+button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
 .cover { position: relative; margin-bottom: var(--space-6); }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */
@@ -1978,6 +1982,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
+/* What it comes in beside the original, each on or off. */
+.publish-langs { margin-bottom: var(--space-2); }
+.publish-langs > .set-row { padding-inline: 0; }
+.publish-langs > .publish-held { margin: 0; }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }
@@ -2036,6 +2044,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .part-field button { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .part-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
 .part-foot .history-steps { margin: 0 auto 0 0; }
+.agent-bar > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
+.translate-said { padding: var(--space-1) var(--space-2) var(--space-2); font-weight: 550; }
+.translate-changed { display: grid; gap: var(--space-2); padding: 0 var(--space-2) var(--space-3); color: var(--ink-2); }
+.translate-changed li { padding-inline-start: var(--space-3); border-inline-start: var(--hair) solid var(--line-2); border-radius: 0; overflow-wrap: anywhere; }
+.translate-changed [data-gone] { color: var(--ink-3); }
 
 /* --- Narrow screens, fingers, calm ------------------------------------------------------------------------------------ */
 

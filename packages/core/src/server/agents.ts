@@ -9,7 +9,8 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -282,6 +283,50 @@ export class Agents {
     return langsOf(post).includes(lang) ? {} : { langs: [...post.langs, lang] };
   }
 
+  /** What a text was made of, kept as long as it stays as it is: a list of posts asks of many. */
+  private marks = new Map<string, { rev: number; node: ProseMirrorNode }>();
+  private original(post: Post): ProseMirrorNode {
+    const rev = this.store.revOf(post.id);
+    const kept = this.marks.get(post.id);
+    if (kept?.rev === rev) return kept.node;
+    const node = this.texts.read(this.store.doc(post.id));
+    this.marks.delete(post.id);
+    this.marks.set(post.id, { rev, node });
+    if (this.marks.size > 200) this.marks.delete(this.marks.keys().next().value!);
+    return node;
+  }
+  /** What the original says that this language does not say yet, or null. */
+  private behind = (post: Post, lang: string) => { const made = madeFrom(post, lang); return made ? behindOf(made, post.title, this.original(post)) : null; };
+  /** The same for an agent, with the words. */
+  private behindIn(post: Post, lang: string) {
+    const behind = this.behind(post, lang);
+    if (!behind) return {};
+    const original = this.original(post);
+    return { behind: {
+      ...(behind.title ? { title: post.title } : {}),
+      changed: behind.changed.map((at) => this.texts.blockMarkdown(original.child(at).toJSON() as JSONContent)),
+      ...(behind.gone ? { taken_out: behind.gone } : {}),
+      ...(behind.moved ? { moved: true } : {}),
+      what_to_do: `The original in ${post.lang} has changed since this was translated: these blocks of it are new or different. Read the original too, change only what no longer matches and leave the rest as somebody worded it. Then set caught_up.`,
+    } };
+  }
+  /** Notes that a translation says all the original said when this agent last read it. False when it never did. */
+  private catchUp(post: Post, lang: string, agent: Agent, why: string, isFirst = false): boolean {
+    const now = this.original(post);
+    const read = this.seen.find(agent.id, post.id);
+    // One that wrote the first translation and never read the original here has it from somewhere else.
+    if (!read && !isFirst) return false;
+    // Somebody may have gone on with the original since. What they wrote is not in the translation.
+    const original = !read || JSON.stringify(read) === JSON.stringify(this.texts.inBlocks(now)) ? now : this.texts.fromMarkdown(read.join('\n\n'), now);
+    const marks = marksOf(post.title, original);
+    if (marks !== madeFrom(post, lang)) {
+      const set = { [`madeFrom:${lang}`]: marks };
+      this.store.set('post', post.id, set, agent.name);
+      this.unread.noteMade(post, set, agent.name, why);
+    }
+    return true;
+  }
+
   /** It is shown these fields, or all. */
   private look = (id: string, agent: Agent, fields?: string[]) => this.seen.look(agent.id, id, this.store.last(), fields);
 
@@ -389,7 +434,7 @@ export class Agents {
 
   /** Fields as an agent would write them: the other way round from `readField`. */
   private spoken(set: object): Record<string, unknown> {
-    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
+    const names: Record<string, string> = { title: 'title', keptBack: 'translations_kept_back', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
     const said: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(set)) {
       const [name, key] = field.split(':') as [string, string | undefined];
@@ -446,6 +491,10 @@ export class Agents {
     }
     for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
+    }
+    if (input.keep_back !== undefined) {
+      if (!post || lang === post.lang) throw new Mistake('The original cannot be kept back alone. Say with lang which translation.');
+      set.keptBack = [...(post.keptBack ?? []).filter((one) => one !== lang), ...(input.keep_back === true ? [lang] : [])];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
     if (set.shareImage !== undefined) {
@@ -571,6 +620,8 @@ export class Agents {
     };
     const stage = this.stageOf(post);
     const own = fieldsOf(space);
+    const behind = langsOf(post).filter((lang) => this.behind(post, lang));
+    const back = langsOf(post).filter((lang) => isKeptBack(post, lang));
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.by('post', 'under', post.id).length } : {};
     if (post.keptAs) return { ...common, kind: post.keptAs };
@@ -590,6 +641,8 @@ export class Agents {
       featured: post.featured,
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
+      ...(behind.length ? { translations_behind: behind } : {}),
+      ...(back.length ? { translations_kept_back: back } : {}),
       ...(own.length ? { fields: fieldsFor(post, own) } : {}),
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
@@ -690,6 +743,7 @@ export class Agents {
           return {
             ...this.describe(post),
             reading: lang,
+            ...this.behindIn(post, lang),
             title: inLang(post, 'title', lang),
             excerpt: inLang(post, 'excerpt', lang),
             seo_title: inLang(post, 'seoTitle', lang),
@@ -771,8 +825,11 @@ export class Agents {
           const body = bodyId(post, lang);
           const read = this.seen.find(agent.id, body)?.join('\n\n');
           let brought: ReturnType<typeof this.bring> | null = null;
+          const isFirst = lang !== post.lang && !this.texts.read(this.store.doc(body)).textContent.trim();
           const changed = this.write(post, lang, agent, (before) => (brought = this.bring(input, body, before, agent)).text, matterOf(input));
           const { wish, note } = brought!;
+          if (isFirst && changed) this.catchUp(this.store.get('post', post.id)!, lang, agent, matterOf(input), true);
+          const behind = lang !== post.lang && this.behind(this.store.get('post', post.id)!, lang) !== null;
           // What stands there stays. The owner sees the other one beside it.
           const beside = wish !== null && may(agent, 'suggest') ? this.remarks.lay(post, lang, wish, agent.name) : null;
           // What it knows of the text now: what it sent, or what it knew with the same edits.
@@ -782,7 +839,7 @@ export class Agents {
             changed,
             ...(langsOf(post).includes(lang) ? {} : { translations: langsOf(this.post(input, agent)).slice(1) }),
             ...(knows === null ? {} : { version: withRules(this.saw(post, lang, agent, knows), conventionsOf(this.store, this.texts, post.space)) }),
-            ...(note ? { note } : {}),
+            ...(note || behind ? { note: [note, behind && 'The original says something this translation may not say yet. Once it does, set caught_up.'].filter(Boolean).join(' ') } : {}),
             ...(beside ? { suggested: beside, why_suggested: 'Somebody else changed these spots too. What they wrote stands, and yours waits beside it for the owner. There is nothing to do again.' } : {}),
             ...(wish !== null && !beside ? { left_out: 'Somebody else changed some of the same spots. What they wrote stands. You may not suggest, so tell the owner if yours matters.' } : {}),
             issues: this.issues(this.store.get('post', post.id)!),
@@ -892,7 +949,7 @@ export class Agents {
         name: 'set_post',
         description: 'Changes fields of a post or note: titles, address, tags, authors, cover, search and sharing, visibility, how far along it is, where it is kept, whether it is deferred or archived.',
         needs: 'write',
-        properties: { post: POST, lang: LANG, ...FIELDS, archived: flag('Put away, or brought back.'), why: WHY },
+        properties: { post: POST, lang: LANG, ...FIELDS, caught_up: flag('With lang: says all the original does.'), keep_back: flag('With lang: not published.'), archived: flag('Put away, or brought back.'), why: WHY },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);
@@ -901,6 +958,10 @@ export class Agents {
           if (input.from !== undefined && (post.live || post.keptAs)) throw new Mistake('Only a draft can follow a template.');
           const rules = input.from === undefined ? null : this.rulesFor(input.from ? this.templateOf(input.from, post.lang, agent) : null, post, post.lang, agent);
           const said = this.change({ model: 'post', record: post.id, op: 'update', set: { ...this.withLang(post, lang), ...rules, ...this.readField(input, post, lang, agent, rules ?? undefined) } }, agent, matterOf(input));
+          if (input.caught_up === true) {
+            if (lang === post.lang) throw new Mistake('That is the original. Say with lang which translation has caught up with it.');
+            if (!this.catchUp(this.store.get('post', post.id)!, lang, agent, matterOf(input))) throw new Mistake('You have not read the original. Read it, see what is new, and then say so.');
+          }
           const now = this.store.get('post', post.id)!;
           // What somebody numbered by hand would be numbered twice.
           if (now.numbering && now.numbering !== post.numbering) for (const to of langsOf(now)) this.write(now, to, agent, (before) => this.texts.toMarkdown(before), matterOf(input));

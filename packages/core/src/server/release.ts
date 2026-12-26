@@ -8,7 +8,7 @@ import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Audio } from '../shared/speech.ts';
 import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
@@ -152,7 +152,7 @@ export class Releases {
       const post = this.store.get('post', id);
       if (!post?.live || Object.values(content.texts).every(({ blocks }) => blocks) || hasNews(post, revisions)) continue;
       await this.ready(post);
-      if (JSON.stringify(this.out.whole(id)) === all) this.out.change(id, this.compose(post, content.release, content.updatedAt));
+      if (JSON.stringify(this.out.whole(id)) === all) this.out.change(id, this.composeOut(post, content.release, content.updatedAt));
     }
   }
 
@@ -275,21 +275,51 @@ export class Releases {
     };
   }
 
+  /** The same without what is kept back: in such a language readers have what they had, where the post is now. */
+  private composeOut(post: Post, release: string, now?: string, texts: CheckedText[] = this.read(post)): Published {
+    const goes = (lang: string) => !isKeptBack(post, lang);
+    if (langsOf(post).every(goes)) return this.compose(post, release, now, texts);
+    const was = this.out.whole(post.id);
+    const next = this.compose({ ...post, langs: post.langs.filter(goes) }, release, now, texts.filter(({ lang }) => goes(lang)));
+    const had = (lang: string): PublishedText | undefined => (goes(lang) ? next.texts[lang] : was?.texts[lang] && { ...was.texts[lang], url: this.url(post, lang) });
+    const called = (lang: string) => (goes(lang) ? next.titles : was?.texts[lang] ? was.titles : {})[lang];
+    const both = <T>(one: (lang: string) => T | undefined) => Object.fromEntries(langsOf(post).flatMap((lang) => { const it = one(lang); return it === undefined ? [] : [[lang, it] as const]; }));
+    return { ...next, titles: both(called), texts: both(had) };
+  }
+
+  /** What of the post is noted as being out. In a language that is kept back that is what was noted before. */
+  private noted(post: Post, content: Published): { fields: Partial<PostFields>; bodies: Record<string, number> } {
+    const fields: Record<string, unknown> = outward(post);
+    const bodies = this.store.newest(post.id);
+    const { live } = this.store.get('post', post.id)!;
+    for (const lang of post.langs.filter((one) => isKeptBack(post, one))) {
+      const stays = lang in content.texts;
+      for (const key of BY_LANGUAGE.map((name) => `${name}:${lang}`)) {
+        delete fields[key];
+        if (stays && live && key in live.fields) fields[key] = (live.fields as Record<string, unknown>)[key];
+      }
+      const body = bodyId(post, lang);
+      delete bodies[body];
+      if (stays && live?.bodies[body] !== undefined) bodies[body] = live.bodies[body];
+    }
+    return { fields: { ...fields, langs: post.langs.filter((lang) => !isKeptBack(post, lang) || lang in content.texts) }, bodies };
+  }
+
   /** Puts by what readers get from now on. */
   private record(post: Post, texts: Read[], by: string): { release: string; url: string | null } {
     const { id } = post;
     const now = new Date().toISOString();
     const release = newId();
-    const content = this.compose(post, release, now, texts);
+    const content = this.composeOut(post, release, now, texts);
     const { publishedAt } = content;
     const out = { ...post, publishedAt };
     const url = content.texts[post.lang]!.url;
     this.out.put(post.space, content);
-    const bodies = this.store.newest(id);
-    for (const { lang, rev } of texts) if (bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
+    const { fields, bodies } = this.noted(out, content);
+    for (const { lang, rev } of texts) if (!isKeptBack(post, lang) && bodies[bodyId(post, lang)]) bodies[bodyId(post, lang)] = rev;
     this.store.set('post', id, {
       // Should it ever be a draft again, it is one like any other.
-      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, due: null, live: { release, at: now, url, fields: outward(out), bodies },
+      status: 'published', stage: 'writing', deferred: '', ...(this.store.get('post', id)!.publishedAt ? {} : { publishedAt }), asked: null, due: null, live: { release, at: now, url, fields, bodies },
     }, by);
     return { release, url };
   }
@@ -335,7 +365,8 @@ export class Releases {
     if (!post.live) return null;
     const out = { ...post, ...post.live.fields } as Post;
     const texts = this.read(out, { revisions: post.live.bodies });
-    return texts.some(({ gone }) => gone) ? null : { post: out, texts };
+    // One that is kept back may be out as it stood long ago. It stays as it is.
+    return texts.some(({ gone, lang }) => gone && !isKeptBack(post, lang)) ? null : { post: out, texts: texts.filter(({ gone }) => !gone) };
   }
 
   /** What readers have to hear, beside what there is: `same`, `other` or `none`. Null while the text here is not theirs. */
