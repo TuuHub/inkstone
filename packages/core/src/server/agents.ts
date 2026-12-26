@@ -53,7 +53,7 @@ import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
-import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
+import { BY, flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
 import { HEAR, type Said, type Wants } from './wants.ts';
@@ -135,7 +135,7 @@ const REFUSED: Record<string, string> = {
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
   space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields', 'conventions', 'begins'],
-  tag: ['name', 'slug'],
+  tag: ['name', 'slug', 'image'],
   block: ['label', 'form', 'about', 'example'],
 };
 const SHEET = `sheet takes numbering, how headings count, also for readers: sections (1, 1.1), questions (Question 1), words of your own with {n} in them, or "". Leave those numbers out of the text, and refer to a heading named {#sec:x} by [@sec:x]. facts, what stands under the title on paper alone, such as {"Course": "Physics"}. look: ${LOOKS.join(', ')}. paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
@@ -686,7 +686,7 @@ export class Agents {
       share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
       share_image_alt: string('What it shows.'),
       share_image_caption: string('The line under it. May hold [links](https://…).'),
-      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
+      share_image_by: BY,
       authors: list('Names from get_settings, in their order.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
@@ -982,7 +982,7 @@ export class Agents {
           const posts = this.posts(agent);
           // A tag only used where it may not look says too much.
           const hidden = new Set(this.store.list('post').filter((post) => !posts.includes(post)).flatMap((post) => post.tags));
-          return { tags: this.store.list('tag').filter((tag) => !hidden.has(tag.id) || posts.some((post) => post.tags.includes(tag.id))).map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
+          return { tags: this.store.list('tag').filter((tag) => !hidden.has(tag.id) || posts.some((post) => post.tags.includes(tag.id))).map((tag: Tag) => ({ name: tag.name, slug: tag.slug, image: tag.image, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
         },
       },
       ...(this.photos.ready ? [{

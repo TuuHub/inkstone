@@ -366,6 +366,7 @@
       "id": "6b2a83d05db89400014f0813",
       "name": "Travel",
       "slug": "travel",
+      "feature_image": "__GHOST_URL__/content/images/2026/12/sea-2.jpg",
       "visibility": "public"
      },
      {
