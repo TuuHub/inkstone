@@ -42,7 +42,7 @@ export function drawDoc({ id, tongue, doc, groups, words, pathOf }: {
           <div className="scroll">
             <div className="doc-page" lang={tongue}>
               <DocFace groups={groups} doc={id} />
-              <div className="doc-text"><article className="prose manual ed-first" lang={tongue} data-of={`${tongue}/${id}`} dangerouslySetInnerHTML={{ __html: tongue === 'zh' ? doc.html.replaceAll('href="/docs/', 'href="/docs/zh/') : doc.html }} /></div>
+              <div className="doc-text"><article className="prose manual ed-first" lang={tongue} data-of={`${tongue}/${id}`} dangerouslySetInnerHTML={{ __html: doc.html.replaceAll(/href="\/docs\/([\w-]+)/gu, (_, to: string) => `href="${pathOf(to)}`) }} /></div>
               <DocEnd groups={groups} doc={id} label={words.more} A={A} />
             </div>
           </div>

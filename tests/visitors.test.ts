@@ -321,6 +321,15 @@ test('a search engine finds the first page and the manual in both languages, and
   expect(astro.page).toContain(`hreflang="zh" href="${site}/docs/zh/astro"`);
   expect(JSON.parse(astro.facts!)['@graph']).toHaveLength(3);
   expect(await read('/docs/zh/astro')).toMatchObject({ lang: 'zh', at: `${site}/docs/zh/astro` });
+  // The browser may know better which language it is to be, but only where the address does not say one.
+  const guessed = /<html [^>]*data-tongues="en zh ja"/u;
+  expect([astro.page, (await read('/docs/en/astro')).page, (await read('/settings')).page].map((page) => guessed.test(page))).toEqual([true, false, false]);
+  // There is no manual in Japanese: the text is the English one, and what stands around it is not.
+  for (const japanese of [await read('/docs/astro', { 'accept-language': 'ja' }), await read('/docs/ja/astro')]) {
+    expect(japanese).toMatchObject({ lang: 'ja', at: `${site}/docs/astro` });
+    expect(japanese.page).toContain('data-of="en/astro"');
+    expect(japanese.page).toContain('Inkstoneドキュメント');
+  }
   // It is all there, and the rest of the app is not asked for.
   expect(astro.page).toContain('data-of="en/astro"');
   expect(astro.page).not.toMatch(/rel="(?:prefetch|later)"/u);
