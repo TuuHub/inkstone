@@ -29,7 +29,7 @@ const best = new Map<string, [number, number]>();
 const steps = new Map<string, number>();
 let isBad = false;
 
-/** Up to 1.0.0-beta.9 fill.ts signed people in with tokens shorter than the app ever gives, which it turns away unread now. */
+/** Up to 1.0.0-beta.10 fill.ts signed people in with tokens shorter than the app ever gives, which it turns away unread now. */
 async function lengthen(): Promise<void> {
   const file = join(library, 'load.json');
   const load = await Bun.file(file).json() as { cookies: string[] };
