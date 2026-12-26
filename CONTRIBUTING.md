@@ -15,7 +15,7 @@ bun run demo    # the same, with something in it
 Before you send a change:
 
 ```sh
-bun run check          # types, and what Vite+ takes for a mistake; what it leaves alone is said in `vite.config.ts`. `bunx vp staged`: only what is to be committed
+bun run check          # types, and what Oxlint takes for a mistake; what it leaves alone is said in `oxlint.config.ts`
 bun test
 bun run build
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
@@ -24,8 +24,6 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
 `bun run build:edge && bun tests/edge-walk.ts` starts what goes to Cloudflare in its own runtime and walks through it. Run it after a change to what only the edge has.
-
-`bunx vp run ready` builds the app and checks the code, and does over again only what something has changed for since.
 
 `bun run test:models` goes through what may never happen, in every order that things can happen in: a post that goes out twice, a word that gets lost. `bun run test:models schedule` takes those with that in their name. When it says that a mistake is not there once, the line it plants that mistake in has changed: write it anew in the `*.mistakes.ts` beside it. What proves the rest is brought by `tests/model/tools.sh`.
 

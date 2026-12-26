@@ -15,6 +15,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "tests", "demo", "packages", "vite.config.ts", "playwright.config.ts"],
+  "include": ["src", "tests", "demo", "packages", "vite.config.ts", "oxlint.config.ts", "playwright.config.ts"],
   "exclude": ["demo/beside", "packages/theme", "packages/astro", "packages/*/dist"]
 }
