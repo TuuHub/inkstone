@@ -2409,7 +2409,9 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   // Longer than the handles wait for a pointer that has left, then over a cell of another column.
   await page.waitForTimeout(400);
   await expect.poll(near).toBe('0 6');
-  await cells.last().hover();
+  // Not with `hover`: that scrolls when the cell has gone on under it, and the others write lines above it.
+  const at = (await cells.last().boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 4 });
   await page.waitForTimeout(400);
   await expect.poll(near).toBe('0 6');
 
@@ -2568,6 +2570,8 @@ test('addresses that follow from that of the posts, and a key few need, wait unt
   await page.goto('/settings/data');
   const key = page.locator('[data-name="Access Key"]');
   await expect(key.getByRole('textbox')).toHaveCount(0);
+  // What the files take is counted first, and stands above it.
+  await expect(page.getByRole('button', { name: 'Compress' })).toBeVisible();
   await key.getByRole('button', { name: 'Add' }).click();
   await expect(key.getByLabel('Access Key')).toBeFocused();
   await key.getByRole('button', { name: 'Cancel' }).click();
