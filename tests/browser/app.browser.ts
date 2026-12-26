@@ -2865,7 +2865,13 @@ test('the cloud says how long ago the server got the text, and what is only here
   await page.keyboard.type('Some words.');
   await expect(cloud).toHaveAttribute('data-at', 'saved');
   await cloud.hover();
-  await expect(page.getByRole('tooltip')).toHaveText(/^Saved (?:just now|\d+ sec ago)$/u);
+  // The Firefox that Playwright brings takes a pointer for gone that lies still for half a second after typing; the one people have does not. A hand is never that still.
+  const { x, y, width, height } = (await cloud.boundingBox())!;
+  let step = 0;
+  await expect(async () => {
+    await page.mouse.move(x + width / 2 + (step++ % 2), y + height / 2);
+    await expect(page.getByRole('tooltip')).toHaveText(/^Saved (?:just now|\d+ sec ago)$/u, { timeout: 200 });
+  }).toPass({ intervals: [100], timeout: 15_000 });
   await cloud.click();
   const told = page.getByRole('dialog', { name: 'Save status' });
   await expect(told).toContainText('Saved to the server');
