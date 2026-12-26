@@ -106,13 +106,15 @@ export class Releases {
   private asked = 0;
   private done = new Map<string, number>();
   private over = false;
+  /** Spaces whose shared links show other pictures, and when their site is told. */
+  private carded = new Map<string, ReturnType<typeof setTimeout>>();
   /** Hears of each release that has reached readers. */
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
   onSettled: (release: Release) => void = () => undefined;
   /** How the pages under `/read/` are asked for where the address cannot be fetched from here. Without it they are fetched like any other. */
   atHome: ((request: Request) => Promise<Response>) | null = null;
-  get busy(): boolean { return this.watching.size > 0 || this.under > 0; }
+  get busy(): boolean { return this.watching.size > 0 || this.under > 0 || this.carded.size > 0; }
   /** What `alone` has under way, such as telling a site of a post that looks different. */
   private under = 0;
 
@@ -141,6 +143,7 @@ export class Releases {
   stop(): void {
     this.over = true;
     for (const one of this.watching.values()) one.abort();
+    for (const timer of this.carded.values()) clearTimeout(timer);
   }
 
   /** Nobody waits for it. What goes wrong is said, and takes nothing else with it. */
@@ -361,11 +364,20 @@ export class Releases {
   }
 
   /** Their sites hear that these look different, though nobody published them again. */
-  private tell(all: { post: string; space: string; slug: string }[]): void {
+  private tell(all: { post: string; space: string; slug: string }[], event = 'blocks'): void {
     for (const space of new Set(all.map((one) => one.space))) {
       const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
-      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
+      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event, posts }); }));
     }
+  }
+
+  /** A site hears that its shared links show other pictures, once whoever changes them has come to an end: each time may be a build. */
+  recarded(space: string): void {
+    clearTimeout(this.carded.get(space));
+    this.carded.set(space, setTimeout(() => {
+      this.carded.delete(space);
+      this.tell(this.out.in(space).map(({ id, slug }) => ({ post: id, space, slug })), 'cards');
+    }, this.times.every * 5));
   }
 
   /** Sites hear that these tags look different. What goes out as files has only their names in it. */
