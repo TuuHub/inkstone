@@ -121,7 +121,7 @@ const table = (editor: Editor) => {
   editor.commands.command(insertBlock(editor.schema.nodeFromJSON({ type: 'table', content: [row('tableHeader'), row('tableCell'), row('tableCell')] })));
 };
 
-export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; credit: () => void; help: () => void }, blocks: Blocks): SlashItem[] {
+export function slashItems(actions: { pickImage: () => void; pickGallery: () => void; board: (editor: Editor) => void; credit: () => void; help: () => void }, blocks: Blocks): SlashItem[] {
   return [
     { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
@@ -143,6 +143,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'callout', label: t('Callout'), words: ['callout', 'note', 'tip', 'info', 'tishi', 'tsk', 'ts', '提示'], icon: icon('bulb'), run: block('callout') },
     { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
     { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },
+    { id: 'board', label: t('Board'), words: ['board', 'whiteboard', 'diagram', 'drawing', 'draw', 'huaban', 'hb', 'baiban', 'bb', 'liuchengtu', 'lct', '画板', '白板', '流程图'], icon: icon('pencil'), run: (editor) => actions.board(editor) },
     { id: 'button', far: true, label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
     { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock(asLast()) },
     { id: 'note', far: true, label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },

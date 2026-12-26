@@ -34,7 +34,7 @@ export function Shown() {
     ...SHELVES.map(([id, icon], index): Any => [id, SHELF_NAMES[id], icon, index === 0]),
     ['tags', t('Tags'), 'tag', true], ['templates', t('Templates'), 'template'], ['trash', t('Trash'), 'trash'], ['site', t('View site'), 'globe'], ['github', 'GitHub', 'github'],
   ];
-  const menu = React.useMemo(() => slashItems({ pickImage: nothing, pickGallery: nothing, credit: nothing, help: nothing }, host.blocks)
+  const menu = React.useMemo(() => slashItems({ pickImage: nothing, pickGallery: nothing, board: nothing, credit: nothing, help: nothing }, host.blocks)
     // The help always stays, and those that only come when they are asked for are not there anyway.
     .filter(({ id, rest }) => !rest && id !== 'help' && (id !== 'music' || music) && (id !== 'credit' || credits))
     .map(({ id, label, icon }): Any => [id, label, icon]), [host.blocks, music, credits]);

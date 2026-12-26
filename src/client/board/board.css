@@ -1,0 +1,6 @@
+/* What of Excalidraw has no use in a picture of a text. Loaded with the board. */
+
+/* Libraries of others, frames with other sites in them, and Mermaid, which is left out of the build (vite.config.ts). */
+.board-canvas :is(.default-sidebar-trigger, [data-testid='toolbar-embeddable']),
+/* Its own rules for these are the more particular ones. */
+.board-canvas .App-toolbar__extra-tools-dropdown div[style*='font-weight'] { display: none !important; }

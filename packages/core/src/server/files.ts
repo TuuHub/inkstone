@@ -159,8 +159,8 @@ export const mediaHeaders = (type: string): Record<string, string> => ({
   'Cache-Control': 'public, max-age=31536000, immutable',
   'Access-Control-Allow-Origin': '*',
   'X-Content-Type-Options': 'nosniff',
-  // An SVG can hold a script; opened on its own it must not run one here.
-  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+  // An SVG can hold a script; opened on its own it must not run one here. A board brings its fonts and pictures with it.
+  'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; sandbox",
 });
 
 /** A film is asked for in parts, and Safari plays none that comes whole. */

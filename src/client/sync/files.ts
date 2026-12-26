@@ -23,6 +23,9 @@ const FORGET_AFTER_MS = 30 * 24 * 3600_000;
 export const isLocal = (src: string) => src.startsWith(LOCAL);
 
 const urls = new Map<string, string>();
+/** Which of those only here are drawings: their names say nothing of it. */
+const vectors = new Set<string>();
+const seen = (id: string, blob: Blob) => { urls.set(id, URL.createObjectURL(blob)); if (blob.type === 'image/svg+xml') vectors.add(id); };
 const listeners = new Set<() => void>();
 const troubles = new Map<string, string>();
 /** Where those that arrived are now, by the text they were for. */
@@ -93,7 +96,7 @@ export const whyNot = ({ name, type }: File, called: string): string => (isHeic(
 export async function keep(blob: Blob, body: string): Promise<string> {
   const id = crypto.randomUUID();
   await store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting));
-  urls.set(id, URL.createObjectURL(blob));
+  seen(id, blob);
   window.setTimeout(() => void sendWaiting(), 0);
   return `${LOCAL}${id}`;
 }
@@ -101,7 +104,7 @@ export async function keep(blob: Blob, body: string): Promise<string> {
 /** The same for a picture that has to have its name at once. It is made smaller before it is sent. */
 export function keepNow(picture: Blob, body: string): string {
   const id = crypto.randomUUID();
-  urls.set(id, URL.createObjectURL(picture));
+  seen(id, picture);
   void shrink(new File([picture], 'picture', { type: picture.type })).then(({ blob }) => blob, () => picture)
     .then((blob) => store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting)))
     .then(() => sendWaiting());
@@ -178,9 +181,18 @@ export async function sizeThere(src: string): Promise<{ w: number; h: number }> 
   return size;
 }
 
+/** Whether it is made of lines and letters, which a board can take apart again. */
+export const isDrawing = (src: string): boolean => (isLocal(src) ? vectors.has(src.slice(LOCAL.length)) : /\.svg(?:[?#]|$)/iu.test(src));
+/** Whether `now` is the file that was called `was`, which the server may have given its address meanwhile. */
+export const isSameFile = (now: string, was: string): boolean => now === was
+  || (isLocal(was) && [...arrived.values()].some((known) => known.get(was.slice(LOCAL.length)) === now));
+
 /** The whole of a picture, wherever it is. */
-async function wholeOf(src: string): Promise<Blob> {
-  const at = pictureUrl(src);
+export async function wholeOf(src: string): Promise<Blob> {
+  // From the disk here: the app may not fetch an address that begins with `blob:`.
+  const here = isLocal(src) ? await store<Waiting | undefined>('readonly', (files) => files.get(src.slice(LOCAL.length))) : undefined;
+  if (here?.blob) return here.blob;
+  const at = here?.url ?? pictureUrl(src);
   if (!at) throw new Error('gone');
   const got = await fetch(at, { referrerPolicy: 'no-referrer' }).then((response) => (response.ok ? response.blob() : null), () => null);
   // Few sites let a page read their pictures. The server can.
@@ -220,8 +232,8 @@ export function startFiles(with_: Sync): void {
   sync = with_;
   void store<Waiting[]>('readonly', (files) => files.getAll()).then((waiting) => {
     for (const { id, body, blob, url, at } of waiting) {
-      if (blob) urls.set(id, URL.createObjectURL(blob));
-      else if (url && at > Date.now() - FORGET_AFTER_MS) { note(body, id, url); urls.set(id, url); }
+      if (blob) seen(id, blob);
+      else if (url && at > Date.now() - FORGET_AFTER_MS) { note(body, id, url); urls.set(id, url); if (url.endsWith('.svg')) vectors.add(id); }
       else void store('readwrite', (files) => files.delete(id));
     }
     tell();

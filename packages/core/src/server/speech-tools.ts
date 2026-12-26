@@ -92,7 +92,7 @@ export function speechTools({ speech, releases, config, post: postOf, lang: lang
         voice: string('For this post. Empty for the usual one.'), style: string('How to read this post, in words. Empty for the usual style.'),
         parts: list('Stretches to change.', {
           type: 'object', required: ['part'],
-          properties: { part: { type: 'integer', description: 'Its number from read_speech.' }, text: string('Its text from read_speech, to be sure it is still the one.'), spoken: string('What is said in place of the text. Empty for the text itself.'), style: string('How to read this stretch.'), skip: flag('Leaves it out.') },
+          properties: { part: { type: 'integer', description: 'Its number from read_speech.' }, text: string('Its text from there, to be sure it is still the one.'), spoken: string('What is said in place of the text. Empty for the text itself.'), style: string('How to read this stretch.'), skip: flag('Leaves it out.') },
         }),
       },
       required: ['post'],

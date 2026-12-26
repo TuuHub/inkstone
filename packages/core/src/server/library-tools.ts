@@ -2,6 +2,9 @@
 // the whole of it is set up. Who gets in, and how, is not among it.
 
 import { nameAt, titleFrom } from '../shared/attachments.ts';
+import { BadChange, changeScene, describeScene, type Changes } from '../shared/board/change.ts';
+import { drawScene } from '../shared/board/draw.ts';
+import { BadScene, LIMITS, readScene } from '../shared/board/scene.ts';
 import { CARD_SERVICE, CARD_THEMES, readCard } from '../shared/card.ts';
 import { BLOCK_CHECKS, FIELD_TYPES, whyNot } from '../shared/blocks/define.ts';
 import { largest, pixelsOf, shapeOf } from '../shared/crop.ts';
@@ -18,8 +21,9 @@ import type { Agent } from './auth.ts';
 import type { Backups, Plan } from './backup.ts';
 import type { Config } from './config.ts';
 import { conventionsOf, spacesUnder, toldOf } from './conventions.ts';
+import { drawingFrom } from './drawing.ts';
 import { faceOf, fetchOut, leadsOut } from './face.ts';
-import { asNamed, type Files, type Refusal } from './files.ts';
+import { asNamed, MEDIA_NAME, type Files, type Refusal } from './files.ts';
 import { Mistake, missing } from './mistake.ts';
 import { searchModels } from './outside.ts';
 import type { Notices } from './notices.ts';
@@ -35,6 +39,18 @@ import { flag, list, number, string, type Input, type Outcome, type Tool } from 
 
 const FILE_LIMIT = 50 * 1024 * 1024;
 const FILE_TIMEOUT = 60_000;
+
+/** What is said of a picture that has no scene in it. */
+const NO_BOARD = 'Nobody has edited this picture as a board, so there is nothing in it to change piece by piece. To change it, attach a new svg and put its address in place of this one.';
+/** A drawing up to here is given whole, so that whoever goes on with it does not draw it from memory. */
+const GIVEN_WHOLE = 60_000;
+const colourOf = (what: string) => string(`${what}: #rrggbb, a name or "transparent".`);
+/** What can be said of a thing on a diagram, whether it is new there or not. */
+const ON_BOARD = {
+  text: string('Its words: of a text, or the label of a shape or an arrow. Empty takes them away.'),
+  x: number('Its left edge, as read_board counts.'), y: number('Its top edge.'), width: number('A text wraps at it.'), height: number('Not for a text.'),
+  stroke: colourOf('Line and words'), fill: colourOf('Inside'),
+};
 
 /** What is the owner's own, and not the library's. */
 export interface Own {
@@ -181,6 +197,26 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     template: templateIn(space),
   });
 
+  /** A drawing that is kept here, and the board in it: null when nobody has edited it as one. */
+  const boardAt = async (address: unknown) => {
+    const url = URL.parse(String(address), config.origin);
+    const name = url?.href.startsWith(`${config.origin}/media/`) ? url.pathname.slice(7) : '';
+    if (!MEDIA_NAME.test(name)) throw new Mistake('Give the address of the diagram\'s picture as it stands in the text, such as /media/….svg. Only pictures kept here can be read or changed.');
+    if (!name.endsWith('.svg')) throw new Mistake('That picture is no diagram: only an SVG can be one. To put a diagram in its place, attach a new svg.');
+    const file = await files.serve(name, new Request(url!.href));
+    if (!file.ok) throw new Mistake('There is no picture at that address. read gives a text with its addresses in it.');
+    // Told before it is read: a picture that is kept here may be far larger than a board.
+    if (Number(file.headers.get('content-length')) > LIMITS.svg) {
+      await file.body?.cancel();
+      throw new Mistake('That picture is too large to be read as a board.');
+    }
+    const svg = await file.text();
+    const scene = await readScene(svg).catch((error: unknown) => {
+      if (error instanceof BadScene) throw new Mistake(`${error.message} Tell the owner: drawing it anew would lose what they laid out.`);
+      throw error;
+    });
+    return { svg, scene };
+  };
   const tools: Tool[] = [
     {
       name: 'list_spaces',
@@ -452,9 +488,9 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       description: 'Keeps a picture, sound, film or paper (PDF, Office, EPUB, zip and the like) here and gives its address and the Markdown that puts it in a text.',
       needs: 'write',
       outside: true,
-      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('What a paper is called, such as report.pdf.') },
+      properties: { url: string('Where to get it from.'), data: string('The file itself in base64, instead of url.'), svg: string('A diagram in SVG, for the owner to edit as a board: rect, ellipse or polygon boxes with text inside, marker-end arrows edge to edge; no gradients, filters, foreignObject, scripts, images.'), type: string('With data: such as image/png.'), shows: string('What a picture shows, for whoever cannot see it.'), name: string('A paper\'s name, such as report.pdf.') },
       run: async (input) => {
-        if ((input.url === undefined) === (input.data === undefined)) throw new Mistake('Give either url or data.');
+        if (['url', 'data', 'svg'].filter((from) => input[from] !== undefined).length !== 1) throw new Mistake('Give one of url, data or svg.');
         let file: Response;
         let name = String(input.name ?? '');
         if (input.url !== undefined) {
@@ -462,6 +498,10 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           if (!found?.response.ok) throw new Mistake('There is no file to be had at that address.');
           file = asNamed(found.response, found.at);
           name ||= nameAt(String(input.url));
+        } else if (input.svg !== undefined) {
+          const drawn = drawingFrom(String(input.svg));
+          if ('wrong' in drawn) throw new Mistake(drawn.wrong);
+          file = new Response(drawn.svg, { headers: { 'Content-Type': 'image/svg+xml' } });
         } else file = new Response(Buffer.from(String(input.data), 'base64'), { headers: { 'Content-Type': String(input.type ?? '') } });
         const kept = await files.keep(file, FILE_LIMIT);
         if ('error' in kept) throw new Mistake(kept.error === 'type' ? 'That kind of file cannot be kept.' : kept.error === 'demo' ? 'This is a demo and takes no files. Name the address of a picture instead.' : 'The file is empty, or larger than 50 MB.');
@@ -472,6 +512,54 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           : { type: 'file', attrs: { src, name, size: kept.size }, ...(titleFrom(name) ? { content: [{ type: 'text', text: titleFrom(name) }] } : {}) }) };
       },
     },
+    {
+      name: 'read_board',
+      description: 'What is on a diagram that is kept here: each thing with its id, type, words, place and size, and what an arrow goes from and to.',
+      needs: 'read',
+      properties: { board: string('The address of its picture.') },
+      required: ['board'],
+      run: async (input) => {
+        const { scene, svg } = await boardAt(input.board);
+        if (scene) return { elements: describeScene(scene) };
+        return { note: NO_BOARD, ...(svg.length <= GIVEN_WHOLE ? { svg } : {}) };
+      },
+    },
+    {
+      name: 'change_board',
+      description: 'Changes a diagram that somebody has edited as a board, piece by piece, and keeps the rest where they put it. Do this instead of drawing it anew. First remove, then add, then set, by the ids read_board gives. Gives a new address and its Markdown: put it in the text in place of the old one.',
+      needs: 'write',
+      properties: {
+        board: string('The address of its picture.'),
+        remove: list('Ids to take away, their labels with them. An arrow that joined one stays, loose: take it too if it should go.'),
+        add: list('New things. Give each a place, or it goes to the top left corner. A shape without a size fits its words. An arrow takes from and to instead of a place.', { type: 'object', properties: {
+          type: string('What it is.', { enum: ['rectangle', 'ellipse', 'diamond', 'text', 'arrow'] }), id: string('One of your own, so that an arrow added with it can join it.'), ...ON_BOARD,
+          from: string('Of an arrow: the id it starts at.'), to: string('The id it points to.'),
+        }, required: ['type'] }),
+        set: list('What is different on things that are there: only what you name changes. Arrows follow what they join, so they are not moved or sized themselves. To join an arrow elsewhere, remove it and add another.', { type: 'object', properties: { id: string('Of the thing.'), ...ON_BOARD }, required: ['id'] }),
+        shows: string('What it shows now, for whoever cannot see it.'),
+      },
+      required: ['board'],
+      run: async ({ board, shows, ...changes }) => {
+        const { scene } = await boardAt(board);
+        if (!scene) throw new Mistake(NO_BOARD);
+        if (Object.values(changes).every((some) => Array.isArray(some) && !some.length)) throw new Mistake('Say what to change: remove, add or set.');
+        let drawn: { svg: string; added: string[] };
+        try {
+          const { scene: after, added } = changeScene(scene, changes as Changes);
+          drawn = { svg: await drawScene(after), added };
+          // What is given out has to open again.
+          await readScene(drawn.svg);
+        } catch (error) {
+          if (error instanceof BadChange) throw new Mistake(error.message);
+          if (error instanceof BadScene) throw new Mistake('With these changes the diagram would be more than a board can hold. Add less, or remove something.');
+          throw error;
+        }
+        const kept = await files.keep(new Response(drawn.svg, { headers: { 'Content-Type': 'image/svg+xml' } }), FILE_LIMIT);
+        if ('error' in kept) throw new Mistake(kept.error === 'demo' ? 'This is a demo and takes no files.' : 'The picture could not be kept. It may be too large.');
+        const src = new URL(kept.url, config.origin).href;
+        return { address: src, markdown: texts.blockMarkdown({ type: 'figure', attrs: { src, alt: String(shows ?? '') } }), added: drawn.added, note: 'Put the new address in the text in place of the old one, with write.' };
+      },
+    },
     ...(files.cuts ? [{
       name: 'crop_picture',
       description: 'Cuts a picture down to a part of it. The whole one stays as it is, so put the new address in the text in place of the old one. Say what is wanted with `shape`, or name the part itself with `left`, `top`, `width` and `height`. All of these are shares of the picture from 0 to 1, counted from its top left.',
@@ -479,8 +567,8 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       outside: true,
       properties: {
         picture: string('Its address.'),
-        shape: string('Width by height, such as 1:1 or 16:9. Takes the largest part of that shape.'),
-        focus_x: number('With shape: what should stay in sight, from the left. The middle, 0.5, when left out.'),
+        shape: string('Width:height, such as 1:1 or 16:9. Takes the largest such part.'),
+        focus_x: number('With shape: what should stay in sight, from the left; 0.5 when left out.'),
         focus_y: number('The same from the top.'),
         left: number('Where the part begins.'), top: number('Where the part begins.'), width: number('How wide it is.'), height: number('How high it is.'),
         shows: string('What it shows now, for whoever cannot see it.'),

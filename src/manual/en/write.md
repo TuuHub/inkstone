@@ -24,7 +24,15 @@ Pictures in a gallery can each have a caption: point at one and press the **T**.
 
 The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
 
-To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
+To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are. A drawing is changed on a board instead.
+
+## Draw on a board
+
+Type `/board` for an empty board. Draw shapes, arrows and text, then press **Save** or `⌘S`: it goes into the text as a picture, and readers see it like any other.
+
+To change a drawing, point at it and press **Edit board**, or double-click it. This works for a drawing an agent made too: its boxes, lines and words become things you can move and rewrite. What the board cannot keep, such as a gradient, is named at the top before you save. The drawing as it was stays in **Version history**.
+
+If you close a board with changes you have not saved, you are asked first.
 
 ## Markdown works too
 

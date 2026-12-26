@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="860" viewBox="0 0 760 860">
+  <style>
+    text { font-family: "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 14px; fill: #1f2937; text-anchor: middle; dominant-baseline: middle; }
+    .title { font-size: 20px; font-weight: bold; }
+    .step { fill: #eef4ff; stroke: #3b82f6; stroke-width: 1.5; }
+    .decision { fill: #fff8e6; stroke: #f59e0b; stroke-width: 1.5; }
+    .terminal { fill: #e8f8ef; stroke: #10b981; stroke-width: 1.5; }
+    .warn { fill: #fdeeee; stroke: #ef4444; stroke-width: 1.5; }
+    .edge { fill: none; stroke: #6b7280; stroke-width: 1.5; marker-end: url(#head); }
+    .yes { font-size: 13px; fill: #059669; font-weight: bold; }
+    .no { font-size: 13px; fill: #dc2626; font-weight: bold; }
+  </style>
+  <defs>
+    <marker id="head" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <polygon points="0 0, 10 4, 0 8" fill="#6b7280"/>
+    </marker>
+  </defs>
+
+  <rect width="760" height="860" fill="#ffffff"/>
+  <text class="title" x="380" y="34">稿件发布审核流程</text>
+
+  <rect class="terminal" x="310" y="62" width="140" height="42" rx="21"/>
+  <text x="380" y="83">作者提交稿件</text>
+
+  <rect class="step" x="300" y="140" width="160" height="48" rx="8"/>
+  <text x="380" y="164">自动格式检查</text>
+
+  <polygon class="decision" points="380,224 470,272 380,320 290,272"/>
+  <text x="380" y="272">格式合格？</text>
+
+  <rect class="warn" x="560" y="248" width="150" height="48" rx="8"/>
+  <text x="635" y="272">退回作者修改</text>
+
+  <rect class="step" x="300" y="356" width="160" height="48" rx="8"/>
+  <text x="380" y="380">敏感内容扫描</text>
+
+  <polygon class="decision" points="380,440 470,488 380,536 290,488"/>
+  <text x="380" y="488">发现风险？</text>
+
+  <rect class="step" x="70" y="464" width="150" height="48" rx="8"/>
+  <text x="145" y="488">编辑人工复核</text>
+
+  <polygon class="decision" points="145,572 235,620 145,668 55,620"/>
+  <text x="145" y="620">复核通过？</text>
+
+  <rect class="warn" x="70" y="724" width="150" height="48" rx="8"/>
+  <text x="145" y="748">驳回并说明原因</text>
+
+  <rect class="step" x="300" y="596" width="160" height="48" rx="8"/>
+  <text x="380" y="620">排入发布队列</text>
+
+  <rect class="step" x="300" y="680" width="160" height="48" rx="8"/>
+  <text x="380" y="704">定时发布上线</text>
+
+  <rect class="terminal" x="310" y="764" width="140" height="42" rx="21"/>
+  <text x="380" y="785">流程结束</text>
+
+  <line class="edge" x1="380" y1="104" x2="380" y2="140"/>
+  <line class="edge" x1="380" y1="188" x2="380" y2="224"/>
+  <line class="edge" x1="470" y1="272" x2="560" y2="272"/>
+  <text class="no" x="512" y="259">否</text>
+  <path class="edge" d="M635,248 L635,164 L460,164"/>
+  <line class="edge" x1="380" y1="320" x2="380" y2="356"/>
+  <text class="yes" x="398" y="338">是</text>
+  <line class="edge" x1="380" y1="404" x2="380" y2="440"/>
+  <line class="edge" x1="290" y1="488" x2="220" y2="488"/>
+  <text class="yes" x="255" y="475">是</text>
+  <line class="edge" x1="380" y1="536" x2="380" y2="596"/>
+  <text class="no" x="398" y="562">否</text>
+  <line class="edge" x1="145" y1="512" x2="145" y2="572"/>
+  <line class="edge" x1="235" y1="620" x2="300" y2="620"/>
+  <text class="yes" x="266" y="607">是</text>
+  <line class="edge" x1="145" y1="668" x2="145" y2="724"/>
+  <text class="no" x="163" y="694">否</text>
+  <line class="edge" x1="380" y1="644" x2="380" y2="680"/>
+  <line class="edge" x1="380" y1="728" x2="380" y2="764"/>
+  <path class="edge" d="M145,772 L145,785 L310,785"/>
+</svg>

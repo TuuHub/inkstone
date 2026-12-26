@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="620" viewBox="0 0 900 620" font-family="PingFang SC, Microsoft YaHei, sans-serif" font-size="13">
+  <rect width="100%" height="100%" fill="#fbfbfd"/>
+  <text x="450" y="36" font-size="20" font-weight="bold" text-anchor="middle" fill="#111">兴趣课预约系统 · 数据模型</text>
+
+  <!-- 学员 -->
+  <g transform="translate(50,80)">
+    <rect width="230" height="186" rx="8" fill="#fff" stroke="#4f46e5" stroke-width="1.5"/>
+    <path d="M0,8 Q0,0 8,0 L222,0 Q230,0 230,8 L230,36 L0,36 Z" fill="#4f46e5"/>
+    <text x="115" y="23" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">学员 student</text>
+    <g stroke="#e5e7eb">
+      <line x1="0" y1="66" x2="230" y2="66"/><line x1="0" y1="96" x2="230" y2="96"/><line x1="0" y1="126" x2="230" y2="126"/><line x1="0" y1="156" x2="230" y2="156"/>
+    </g>
+    <g fill="#111827">
+      <text x="12" y="56"><tspan fill="#d97706" font-weight="bold">PK</tspan><tspan x="44">学员编号</tspan></text>
+      <text x="44" y="86">姓名</text>
+      <text x="44" y="116">手机号</text>
+      <text x="44" y="146">剩余课时</text>
+      <text x="44" y="176">注册时间</text>
+    </g>
+    <g fill="#9ca3af" text-anchor="end">
+      <text x="218" y="56">bigint</text><text x="218" y="86">varchar</text><text x="218" y="116">varchar</text><text x="218" y="146">int</text><text x="218" y="176">datetime</text>
+    </g>
+  </g>
+
+  <!-- 预约 -->
+  <g transform="translate(335,240)">
+    <rect width="230" height="186" rx="8" fill="#fff" stroke="#0d9488" stroke-width="1.5"/>
+    <path d="M0,8 Q0,0 8,0 L222,0 Q230,0 230,8 L230,36 L0,36 Z" fill="#0d9488"/>
+    <text x="115" y="23" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">预约记录 booking</text>
+    <g stroke="#e5e7eb">
+      <line x1="0" y1="66" x2="230" y2="66"/><line x1="0" y1="96" x2="230" y2="96"/><line x1="0" y1="126" x2="230" y2="126"/><line x1="0" y1="156" x2="230" y2="156"/>
+    </g>
+    <g fill="#111827">
+      <text x="12" y="56"><tspan fill="#d97706" font-weight="bold">PK</tspan><tspan x="44">预约编号</tspan></text>
+      <text x="12" y="86"><tspan fill="#2563eb" font-weight="bold">FK</tspan><tspan x="44">学员编号</tspan></text>
+      <text x="12" y="116"><tspan fill="#2563eb" font-weight="bold">FK</tspan><tspan x="44">课程编号</tspan></text>
+      <text x="44" y="146">状态</text>
+      <text x="44" y="176">预约时间</text>
+    </g>
+    <g fill="#9ca3af" text-anchor="end">
+      <text x="218" y="56">bigint</text><text x="218" y="86">bigint</text><text x="218" y="116">bigint</text><text x="218" y="146">enum</text><text x="218" y="176">datetime</text>
+    </g>
+  </g>
+
+  <!-- 课程 -->
+  <g transform="translate(620,80)">
+    <rect width="230" height="186" rx="8" fill="#fff" stroke="#db2777" stroke-width="1.5"/>
+    <path d="M0,8 Q0,0 8,0 L222,0 Q230,0 230,8 L230,36 L0,36 Z" fill="#db2777"/>
+    <text x="115" y="23" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">课程场次 session</text>
+    <g stroke="#e5e7eb">
+      <line x1="0" y1="66" x2="230" y2="66"/><line x1="0" y1="96" x2="230" y2="96"/><line x1="0" y1="126" x2="230" y2="126"/><line x1="0" y1="156" x2="230" y2="156"/>
+    </g>
+    <g fill="#111827">
+      <text x="12" y="56"><tspan fill="#d97706" font-weight="bold">PK</tspan><tspan x="44">课程编号</tspan></text>
+      <text x="12" y="86"><tspan fill="#2563eb" font-weight="bold">FK</tspan><tspan x="44">老师编号</tspan></text>
+      <text x="44" y="116">课程名称</text>
+      <text x="44" y="146">开课时间</text>
+      <text x="44" y="176">名额上限</text>
+    </g>
+    <g fill="#9ca3af" text-anchor="end">
+      <text x="218" y="56">bigint</text><text x="218" y="86">bigint</text><text x="218" y="116">varchar</text><text x="218" y="146">datetime</text><text x="218" y="176">int</text>
+    </g>
+  </g>
+
+  <!-- 老师 -->
+  <g transform="translate(620,420)">
+    <rect width="230" height="156" rx="8" fill="#fff" stroke="#b45309" stroke-width="1.5"/>
+    <path d="M0,8 Q0,0 8,0 L222,0 Q230,0 230,8 L230,36 L0,36 Z" fill="#b45309"/>
+    <text x="115" y="23" text-anchor="middle" fill="#fff" font-weight="bold" font-size="14">授课老师 teacher</text>
+    <g stroke="#e5e7eb">
+      <line x1="0" y1="66" x2="230" y2="66"/><line x1="0" y1="96" x2="230" y2="96"/><line x1="0" y1="126" x2="230" y2="126"/>
+    </g>
+    <g fill="#111827">
+      <text x="12" y="56"><tspan fill="#d97706" font-weight="bold">PK</tspan><tspan x="44">老师编号</tspan></text>
+      <text x="44" y="86">姓名</text>
+      <text x="44" y="116">擅长科目</text>
+      <text x="44" y="146">在职状态</text>
+    </g>
+    <g fill="#9ca3af" text-anchor="end">
+      <text x="218" y="56">bigint</text><text x="218" y="86">varchar</text><text x="218" y="116">varchar</text><text x="218" y="146">tinyint</text>
+    </g>
+  </g>
+
+  <!-- 关系 -->
+  <g fill="none" stroke="#6b7280" stroke-width="1.5">
+    <path d="M280,161 H308 V321 H335"/>
+    <path d="M620,161 H592 V351 H565"/>
+    <path d="M735,420 V266"/>
+  </g>
+  <g fill="#374151" font-weight="bold" text-anchor="middle">
+    <text x="291" y="154">1</text><text x="324" y="314">N</text>
+    <text x="609" y="154">1</text><text x="576" y="344">N</text>
+    <text x="748" y="411">1</text><text x="748" y="282">N</text>
+  </g>
+  <g fill="#6b7280" font-size="12">
+    <text x="316" y="210">发起</text>
+    <text x="584" y="210" text-anchor="end">包含</text>
+    <text x="746" y="347">授课</text>
+  </g>
+</svg>

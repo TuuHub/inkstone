@@ -55,6 +55,8 @@ A script is not stopped. It finds the text in `conventions` of `list_spaces` and
 
 An agent works in Markdown, with `:::gallery`, `:::callout`, `:::widget` and the like for what Markdown has no signs for. Its edits go into the open document live, and the parts it did not touch stay exactly as they were. What you wrote while it worked stays too, even when it sends the whole text back. Where you both changed the same paragraph yours stands, and what the agent wanted waits beside it as a suggestion.
 
+It can draw as well. A diagram it writes as SVG goes into the text as a picture, and you can open that picture as a board to move and change its boxes, arrows and words. The agent can go on working on the same diagram: once it has been edited as a board, it changes it piece by piece instead of drawing it anew, so what you laid out stays where you put it.
+
 One that may do everything can also have posts [read out](speech.md), which costs you money at the speech service. One that may edit can prepare how a post is read. None of them sees the API token or can change the service.
 
 ## From a script
