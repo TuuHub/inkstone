@@ -61,6 +61,23 @@ in Markdown is taken from there whole:
 const next = texts.fromMarkdown(edited, doc);
 ```
 
+## Markdown for agents
+
+`toMarkdown` is how a text is written, with signs of its own. For an agent, or anybody else who only reads it,
+`toCleanMarkdown` writes what GitHub reads, and nothing is left to look up: numbers, captions and works cited stand
+where they are meant, and galleries, films and files are pictures and links. There is no way back from it.
+
+```ts
+const markdown = texts.toCleanMarkdown(doc, {
+  lang: 'en',
+  // What stands for a block of your own. Null for all others.
+  instead: (block) => (block.type === 'map' ? [{ type: 'paragraph', content: [{ type: 'text', text: 'A map' }] }] : null),
+});
+```
+
+`documentOf(said, markdown)` makes a page of it, with title, author and the address of the original, `headersOf` gives
+the headers for it, and `wantsMarkdown(request.headers.get('accept'))` says whether to send it instead of a page.
+
 ## Numbers
 
 Figures, tables, formulas and headings with a name are counted where the HTML is made, in the language of the text:

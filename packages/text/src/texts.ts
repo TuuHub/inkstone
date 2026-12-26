@@ -5,8 +5,9 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 
 import type { Picture } from './cards.ts';
+import { cleaned, type Instead } from './clean.ts';
 import { withFootnotes } from './footnotes.ts';
-import { markupOf, type Markup } from './html.ts';
+import { markupOf, untrailed, type Markup } from './html.ts';
 import { openingOf, plainText, settle, teachMarkdown, wordsIn } from './markdown.ts';
 import { bringMaths } from './maths.ts';
 import { postNodes, type PostOptions } from './nodes.ts';
@@ -32,6 +33,11 @@ export interface HtmlOptions {
   numbering?: Numbering;
   /** `[^1]` as links to notes at the end. True unless said otherwise. */
   footnotes?: boolean;
+}
+
+export interface CleanOptions extends Pick<HtmlOptions, 'lang' | 'numbering'> {
+  /** What stands for a block that is drawn by something else, such as one of your own. */
+  instead?: Instead;
 }
 
 export class Texts {
@@ -82,6 +88,19 @@ export class Texts {
 
   toMarkdown(node: ProseMirrorNode): string {
     return strip(this.blocks(node).map((block) => block.markdown).join('\n\n'));
+  }
+
+  /**
+   * Markdown for whoever reads the text and does not write in it, such as an
+   * agent: what GitHub reads and formulas, with every number, caption and work
+   * written out. There is no way back from it.
+   */
+  toCleanMarkdown(node: ProseMirrorNode, { lang, numbering, instead }: CleanOptions = {}): string {
+    const { content = [] } = node.toJSON() as JSONContent;
+    const { blocks, written } = cleaned(content, readPaper(untrailed(content), lang, numbering), { files: this.options.files, instead });
+    // Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
+    const write = (json: JSONContent) => (json.type === 'table' ? this.write(json).replace(/ {2,}(?=\|)/gu, ' ').replace(/^.*\n.*$/mu, (top) => top.replace(/-{4,}/gu, '---')) : json.type === 'codeBlock' ? this.write(json) : this.write(json).replace(/^[ \t]+$/gmu, ''));
+    return written(strip(blocks.map(write).filter((markdown) => markdown.trim()).join('\n\n')));
   }
 
   /** Each block by itself, but for those that say nothing. */

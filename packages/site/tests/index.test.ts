@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 
 import { inkstone, type Call, type Post } from '../src/index.ts';
 
-const text = (title: string, html: string) => ({ title, excerpt: '', seo: { title, description: `About ${title}` }, html, markdown: title, words: 1, url: null });
+const text = (title: string, html: string): Post['texts'][string] => ({ title, excerpt: '', seo: { title, description: `About ${title}` }, html, markdown: title, words: 1, url: null });
 const post = (slug: string, more: Partial<Post> = {}): Post => ({
   release: `r-${slug}`, id: `id-${slug}`, slug, visibility: 'public', featured: false, authors: [], tags: [{ slug: 'a', name: '甲', names: { en: 'A' } }], shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null,
   canonical: '', noindex: false, comments: 'open', publishedAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z', lang: 'zh', texts: { zh: text('夏', '<p>夏[^1]</p><p>[^1]: 注</p>') }, ...more,
@@ -13,11 +13,12 @@ const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '
 
 let status = 200;
 const server = Bun.serve({ port: 0, fetch: (request) => {
-  const { pathname } = new URL(request.url);
+  const { pathname, search } = new URL(request.url);
   if (request.headers.get('authorization') !== 'Bearer k') return new Response('', { status: 401 });
   if (pathname === '/ink/api/site/posts') return Response.json({ posts }, { status });
   if (pathname === '/ink/api/site/drafts/open') return Response.json({ post: { ...posts[0], release: 'draft' } });
   const found = posts.find(({ id, slug }) => [id, slug].includes(pathname.replace('/ink/api/site/posts/', '')));
+  if (found && search === '?clean') return Response.json({ post: { ...found, texts: Object.fromEntries(Object.entries(found.texts).map(([lang, one]) => [lang, { ...one, url: `https://example.com/${lang}/${found.slug}`, ...(found.slug === 'late' ? {} : { clean: `**${one.title}**` }) }])) } });
   return found ? Response.json({ post: found }) : new Response('', { status: 404 });
 } });
 afterAll(() => void server.stop(true));
@@ -42,6 +43,16 @@ test('a post is finished and says which version it is', async () => {
   expect(await ink.post('late', 'en')).toBeNull();
   expect(await ink.post('none')).toBeNull();
   expect(await ink.post('id-late')).toBeNull();
+});
+
+test('a post is there for agents too, and says where it is from', async () => {
+  const answer = await ink.markdown('summer', 'en');
+  expect(answer.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+  expect(answer.headers.get('link')).toBe('<https://example.com/en/summer>; rel="canonical"');
+  expect(answer.headers.has('x-robots-tag')).toBe(false);
+  expect(await answer.text()).toBe('# Summer\n\n- Published: 2026-01-02T03:04Z\n- Original: <https://example.com/en/summer>\n- Language: en\n- Also in: [zh](https://example.com/zh/summer)\n- Tags: A\n\n**Summer**\n\n---\n\nThe original is at <https://example.com/en/summer>.\n');
+  expect((await ink.markdown('quiet')).headers.get('x-robots-tag')).toBe('noindex');
+  for (const none of [ink.markdown('late'), ink.markdown('summer', 'fr'), ink.markdown('none'), ink.markdown('id-late')]) expect((await none).status).toBe(404);
 });
 
 test('a draft follows what is written, for as long as it is open', async () => {

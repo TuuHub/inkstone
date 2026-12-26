@@ -34,6 +34,8 @@ export interface PublishedText {
   /** Put in as it is read out: see headings.ts. */
   headings?: Heading[];
   markdown: string;
+  /** Put in as it is read out, for whoever asks for it: see `Shelf.clean`. */
+  clean?: string;
   words: number;
   url: string | null;
   /** The text read out, when there is a reading of it as it stands. */

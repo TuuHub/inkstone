@@ -83,10 +83,12 @@ export function containerTokenizer(name: string, holds: 'line' | 'blocks', split
   };
 }
 
+/** An address between the brackets of a link or a picture, whatever is in it. */
+export const writeAddress = (address: string): string => (/[\s()<>]/u.test(address) ? `<${address.replace(/[<>\n]/gu, encodeURIComponent)}>` : address);
+
 /** `![alt](address)`, whatever is in either. */
 export function writePicture(src: string, alt: string, title = ''): string {
-  const address = /[\s()<>]/u.test(src) ? `<${src.replace(/[<>\n]/gu, encodeURIComponent)}>` : src;
-  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${address}${title ? ` "${title.replace(/\s*\n\s*/gu, ' ').replaceAll('"', '”')}"` : ''})`;
+  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${writeAddress(src)}${title ? ` "${title.replace(/\s*\n\s*/gu, ' ').replaceAll('"', '”')}"` : ''})`;
 }
 
 const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"([^"]*)")?\)$/u;

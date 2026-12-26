@@ -7,11 +7,20 @@ import type { Loader } from 'astro/loaders';
 
 import { bodyOf, type Whole } from '../../core/src/server/body.ts';
 import { withFootnotes } from '../../text/src/footnotes.ts';
-import { following, reach, type Post, type Text } from '../../reach.ts';
+import { following, forAgents, reach, type Post, type Text } from '../../reach.ts';
 import { dataOf } from './data.ts';
 
 export { dataOf } from './data.ts';
 export type { Fields, Post, Text } from '../../reach.ts';
+
+/**
+ * An entry as Markdown, for agents: the answer to give at its address with `.md` at the end. It says whose the post
+ * is and where the original stands. 404 when the site gives agents none.
+ */
+export function markdownOf(entry: { rendered?: { metadata?: Record<string, unknown> } }): Response {
+  const page = entry.rendered?.metadata?.inkstone as ReturnType<typeof forAgents> | undefined;
+  return page ? new Response(page.body, { headers: page.headers }) : new Response(null, { status: 404 });
+}
 
 export interface Options {
   /** Where Inkstone is. */
@@ -34,7 +43,7 @@ export function inkstone({ url, key, data = dataOf, translations = false, unlist
     async load({ store, parseData, renderMarkdown, generateDigest, logger, watcher }) {
       let posts: Post[];
       try {
-        const response = await ask('posts?parts');
+        const response = await ask('posts?parts&clean');
         if (!response.ok) throw new Error(`There is no Inkstone at ${origin}`);
         ({ posts } = await response.json() as { posts: Post[] });
       } catch (error) {
@@ -57,7 +66,8 @@ export function inkstone({ url, key, data = dataOf, translations = false, unlist
           const { styles, parts } = text as Text & Whole;
           const body = bodyOf({ styles, parts, release: post.release }, { html: 'bare', footnotes: 'own' });
           // Two lines of nothing on top, so that a rule at the start of a text is not taken for them.
-          store.set({ id, data: parsed, digest, body: text.markdown, rendered: await renderMarkdown(`---\n---\n\n${body}`) });
+          const rendered = await renderMarkdown(`---\n---\n\n${body}`);
+          store.set({ id, data: parsed, digest, body: text.clean ?? text.markdown, rendered: { ...rendered, metadata: { ...rendered.metadata, inkstone: forAgents(post, lang) } } });
         }
       }
       for (const id of gone) store.delete(id);

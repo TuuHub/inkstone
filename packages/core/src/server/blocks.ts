@@ -20,6 +20,7 @@ import type { Config } from './config.ts';
 import type { Films } from './films.ts';
 import { Headings } from './headings.ts';
 import { saysTheSame } from './pages.ts';
+import { insteadOf } from './plain.ts';
 import type { Published, PublishedText } from './release.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
@@ -118,6 +119,14 @@ export class Shelf {
       ...(cards ? [styles(CARDS, cards)] : []),
       ...betweenHeld(body, found),
     ]);
+  }
+
+  /** With each text also as Markdown for whoever reads it and knows none of the blocks. The same post where its site wants none. */
+  clean(post: Published): Published {
+    const { space = MAIN, live } = this.store.get('post', post.id) ?? {};
+    if (this.store.get('space', space)?.markdown === false) return post;
+    const instead = insteadOf(this.now, this.songs.known);
+    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, { ...text, clean: this.texts.toCleanMarkdown(this.texts.piece(text.markdown), { lang, numbering: live?.fields.numbering, instead }) }])) };
   }
 
   /** A part of a text as Markdown that any site reads the same way. */

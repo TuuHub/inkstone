@@ -1349,6 +1349,7 @@ export const ja = {
   'When the preview is not like your site': 'プレビューがサイトと違うとき',
   'What to do': '対処方法',
   'Also public on Inkstone': 'Inkstoneでも公開',
+  'Markdown for agents': 'エージェント向けMarkdown',
   'Draft preview': '下書きのプレビュー',
   'Drawn by': '生成サービス',
   'Edit bucket': 'バケットを編集',

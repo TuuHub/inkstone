@@ -36,6 +36,21 @@ export function embedOf(address: string): Embed | null {
   return null;
 }
 
+/** The page a frame was made from, for whoever wants to go there and not to see it in place. */
+export function pageOf(src: string): string {
+  const url = URL.parse(src.replace(/^\/\//u, 'https://'));
+  if (!url) return src;
+  const at = url.host + url.pathname;
+  const film = at.match(/^(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{6,})$/u)?.[1];
+  if (film) return `https://www.youtube.com/watch?v=${film}${url.searchParams.get('start') ? `&t=${url.searchParams.get('start')}` : ''}`;
+  const vimeo = at.match(/^player\.vimeo\.com\/video\/(\d+)$/u)?.[1];
+  if (vimeo) return `https://vimeo.com/${vimeo}`;
+  if (at === 'player.bilibili.com/player.html' && url.searchParams.get('bvid')) return `https://www.bilibili.com/video/${url.searchParams.get('bvid')}${Number(url.searchParams.get('page')) > 1 ? `?p=${url.searchParams.get('page')}` : ''}`;
+  if (at.startsWith('open.spotify.com/embed/')) return `https://open.spotify.com/${at.slice(23)}`;
+  if (at.startsWith('www.loom.com/embed/')) return `https://www.loom.com/share/${at.slice(19)}`;
+  return src;
+}
+
 /** Frames that are films, whatever size they came with. */
 export const isFilm = (src: string) => /^https?:\/\/(?:www\.youtube(?:-nocookie)?\.com\/embed|player\.vimeo\.com|player\.bilibili\.com|www\.loom\.com\/embed)\b/u.test(src.replace(/^\/\//u, 'https://'));
 
