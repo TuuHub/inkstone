@@ -7,6 +7,7 @@ import { authorLook } from '#core/shared/face/address.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { mergeText } from '#merge/index.ts';
+import { isWords, pairOf } from '#tiptap/pairs.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -264,6 +265,25 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     note(element);
   }, [shown, field]);
   useGrown(field, shown);
+  // A quote or a bracket goes around what is chosen, as in a text.
+  React.useEffect(() => {
+    const element = field.current!;
+    const put = (event: InputEvent) => {
+      const { selectionStart: start, selectionEnd: end, selectionDirection, value: text } = element;
+      const words = text.slice(start, end);
+      const pair = event.inputType === 'insertText' && event.data && event.cancelable && !event.isComposing && isWords(words) ? pairOf(event.data, prefs().quotes) : null;
+      if (!pair) return;
+      event.preventDefault();
+      const there = text[start - 1] === pair[0] && text[end] === pair[1];
+      if (there) element.setSelectionRange(start - 1, end + 1);
+      // The only way to write that ⌘Z knows of.
+      document.execCommand('insertText', false, there ? words : pair.join(words));
+      const from = start + (there ? -1 : 1);
+      element.setSelectionRange(from, from + words.length, selectionDirection);
+    };
+    element.addEventListener('beforeinput', put);
+    return () => element.removeEventListener('beforeinput', put);
+  }, [field]);
   const clean = (text: string) => (lines ? text : text.replace(/\s*\n\s*/gu, ' '));
   return (
     <textarea
