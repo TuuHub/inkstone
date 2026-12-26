@@ -510,6 +510,13 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the 《rain》');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(line).toHaveText('Read the rain');
+  // All of a text, over two lines.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await compose('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
 });
 
 test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
@@ -741,6 +748,35 @@ test('changes that are looked at before the changed text has come are counted on
   come();
   await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
   await expect(bar.locator('.count-added')).toHaveText('+7');
+});
+
+test.describe('in the moment before the editor is there', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('changes that are asked for are counted once it is', async ({ inside: page }) => {
+    await letAgentChange(page);
+    let come = () => { /* once there is something to let through */ };
+    const late = new Promise<void>((done) => { come = done; });
+    await page.route('**/api/posts/*/without*', async (route) => { await late; await route.continue(); });
+    // Nobody is as quick as this, but a slow machine makes the moment long.
+    await page.addInitScript(() => {
+      new MutationObserver((_, watch) => {
+        const show = [...document.querySelectorAll<HTMLButtonElement>('.agent-bar .button:enabled')].find(({ textContent }) => textContent === 'Show changes');
+        if (!show) return;
+        watch.disconnect();
+        Object.assign(window, { early: !document.querySelector('.ProseMirror') });
+        show.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone was where they write');
+    expect(await page.evaluate(() => (window as unknown as { early: boolean }).early)).toBe(true);
+    come();
+    const bar = page.getByRole('region', { name: 'Agent changes' });
+    await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+    await expect(bar.locator('.count-added')).toHaveText('+7');
+  });
 });
 
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
