@@ -510,6 +510,13 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the 《rain》');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(line).toHaveText('Read the rain');
+  // All of a text, over two lines.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await compose('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
 });
 
 test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
@@ -741,6 +748,35 @@ test('changes that are looked at before the changed text has come are counted on
   come();
   await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
   await expect(bar.locator('.count-added')).toHaveText('+7');
+});
+
+test.describe('in the moment before the editor is there', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('changes that are asked for are counted once it is', async ({ inside: page }) => {
+    await letAgentChange(page);
+    let come = () => { /* once there is something to let through */ };
+    const late = new Promise<void>((done) => { come = done; });
+    await page.route('**/api/posts/*/without*', async (route) => { await late; await route.continue(); });
+    // Nobody is as quick as this, but a slow machine makes the moment long.
+    await page.addInitScript(() => {
+      new MutationObserver((_, watch) => {
+        const show = [...document.querySelectorAll<HTMLButtonElement>('.agent-bar .button:enabled')].find(({ textContent }) => textContent === 'Show changes');
+        if (!show) return;
+        watch.disconnect();
+        Object.assign(window, { early: !document.querySelector('.ProseMirror') });
+        show.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone was where they write');
+    expect(await page.evaluate(() => (window as unknown as { early: boolean }).early)).toBe(true);
+    come();
+    const bar = page.getByRole('region', { name: 'Agent changes' });
+    await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+    await expect(bar.locator('.count-added')).toHaveText('+7');
+  });
 });
 
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
@@ -1219,6 +1255,44 @@ test('what is said about a text stands beside it, and under its words where ther
   await page.getByRole('menuitem', { name: 'Comments' }).click();
   await expect(said).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
+});
+
+test('nothing of the text shows through what opens over it', async ({ inside: page }) => {
+  /** What lies over an open part, when a sign as high as any may be stands on the whole text. */
+  const through = (name: string) => page.locator(name).evaluate((part) => {
+    const sign = document.querySelector('.ed')!.appendChild(Object.assign(document.createElement('i'), { className: 'high' }));
+    sign.style.cssText = 'position: absolute; z-index: 9; inset: -100px';
+    const { left, top, width, height } = part.getBoundingClientRect();
+    const over = new Set<string>();
+    for (let x = left + 6; x < left + width - 6; x += 8) for (let y = top + 6; y < Math.min(top + height, innerHeight) - 6; y += 8) {
+      const on = document.elementFromPoint(x, y);
+      if (!on || !part.contains(on)) over.add(on?.className.toString() || String(on?.tagName));
+    }
+    sign.remove();
+    return [...over];
+  });
+  const signs = page.locator('.ed-insert');
+  const text = (await textOf(page).boundingBox())!;
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await expect(signs).toBeVisible();
+  const marks = (await page.locator('.outline-marks').boundingBox())!;
+  await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2, { steps: 2 });
+  await expect(page.locator('.outline ul')).toHaveCSS('opacity', '1');
+  expect.soft(await through('.outline ul')).toEqual([]);
+  // Nor does a line answer to whoever looks for a heading.
+  await expect.soft(signs).toBeHidden();
+
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await signs.getByRole('button', { name: 'Insert here' }).click();
+  await expect(page.locator('.hang')).toBeVisible();
+  expect.soft(await through('.hang')).toEqual([]);
+
+  // A comment lies over the text where there is no room beside it.
+  await page.goto('/p/demo-build');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).click();
+  await expect(page.locator('.remark[data-active]')).toBeVisible();
+  expect(await through('.remark[data-active]')).toEqual([]);
 });
 
 test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {

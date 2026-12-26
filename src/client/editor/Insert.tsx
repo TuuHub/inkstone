@@ -173,15 +173,17 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
 
   React.useEffect(() => {
     const element = host.current!;
+    const away = () => { pointed.current = null; look(); };
     const over = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse') return;
       // On its way to a button the pointer may stray over another block's height.
       if ((event.target as Element).closest('.ed-insert')) return;
+      // Among the headings no line of the text is meant.
+      if ((event.target as Element).closest('.outline')) { away(); return; }
       const { top, bottom } = element.getBoundingClientRect();
       pointed.current = event.clientY < top - 8 || event.clientY > bottom ? null : blockAt(editor, event.clientY);
       look();
     };
-    const away = () => { pointed.current = null; look(); };
     // The whole width of the page: the buttons stand outside the text.
     const field = scroller ?? element;
     field.addEventListener('pointermove', over);
