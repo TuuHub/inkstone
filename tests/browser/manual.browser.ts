@@ -135,7 +135,7 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
       for (const id of pages) {
         held = new Promise<void>((resolve) => { come = resolve; });
         await page.goto(`/docs/${tongue}/${id}`, { waitUntil: 'commit' });
-        await page.locator('link[rel="stylesheet"]').waitFor({ state: 'attached' });
+        await page.locator('link[rel="stylesheet"][href^="/assets/"]').waitFor({ state: 'attached' });
         await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
         // `ready` would wait for the held file too, but for in Chromium.
         const many = await page.evaluate(async () => { while ([...document.fonts].some(({ status }) => status === 'loading')) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });

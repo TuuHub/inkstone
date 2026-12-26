@@ -1,6 +1,6 @@
 /* The first page. Its colours are the app's own (tokens.css, before this), by day
    and by night: paper and ink. All others belong to somebody, and say whose hand it was. */
-:root { --sans: 'plain latin', 'Chinese Gothic', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
+:root { --sans: 'plain latin', 'Chinese Gothic', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', 'Chinese Fitted', sans-serif; }
 :root:lang(ja) { --sans: 'plain latin', 'Japanese Gothic', -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif; }
 *, ::before, ::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; background: var(--page); }
