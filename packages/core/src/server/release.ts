@@ -10,10 +10,11 @@ import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
 import { addressOf, authorsOf, bodyId, byPlace, hasNews, inLang, isByHand, isField, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Audio } from '../shared/speech.ts';
+import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
 import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
-import { contentOf, type Out } from './out.ts';
+import { contentOf, inPieces, type Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -89,6 +90,9 @@ type Read = CheckedText & { rev: number; gone: boolean };
 const isListed = (post: Post | null) => Boolean(post?.live && (post.live.fields.visibility ?? 'public') === 'public');
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
 const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
+
+/** So long something that was taken down can be put back as it was. */
+const TAKEN_MS = 24 * 60 * 60_000;
 
 export class Releases {
   private watching = new Map<string, AbortController>();
@@ -373,9 +377,40 @@ export class Releases {
     const post = this.store.get('post', id);
     if (!post?.live) return null;
     const release = newId();
+    this.keepTaken(post);
     this.out.drop(id);
     this.store.set('post', id, { status: 'draft', live: null, asked: null, due: null }, by);
     this.begin(release, { post: id, space: post.space, kind: 'unpublish', by, url: post.live.url, before: isListed(post) });
+    this.tell(this.out.leadingTo(id));
+    return { release };
+  }
+
+  private keepTaken({ id, space, live }: Post): void {
+    const content = this.out.whole(id);
+    const { db } = this.store;
+    db.transaction(() => {
+      db.query('DELETE FROM taken WHERE at < ?').run(new Date(Date.now() - TAKEN_MS).toISOString());
+      db.query('DELETE FROM taken_pieces WHERE post NOT IN (SELECT post FROM taken)').run();
+      if (content) db.query('INSERT OR REPLACE INTO taken (post, space, content, live, at) VALUES (?, ?, ?, ?, ?)').run(id, space, inPieces(db, id, JSON.stringify(content), 'taken_pieces'), JSON.stringify(live), new Date().toISOString());
+    })();
+  }
+
+  /** Taking it down is taken back: readers get what they had, and nothing that was written since. Null when that cannot be. */
+  putBack(id: string, by: string): { release: string } | null {
+    const post = this.outgoing(id);
+    const { db } = this.store;
+    const kept = db.query<{ space: string; content: string; live: string }, [string]>('SELECT space, content, live FROM taken WHERE post = ?').get(id);
+    if (!post || post.live || !kept || kept.space !== post.space) return null;
+    const was = JSON.parse(contentOf(db, id, kept.content, 'taken_pieces')) as Published;
+    // Another has its address by now, or it has another itself.
+    if (was.slug !== post.slug || ![null, id].includes(this.out.whose(was.slug, post.space))) return null;
+    this.done.set(id, this.asked += 1);
+    const release = newId();
+    this.out.put(post.space, { ...was, release });
+    for (const table of ['taken', 'taken_pieces']) db.query(`DELETE FROM ${table} WHERE post = ?`).run(id);
+    const live = { ...JSON.parse(kept.live) as NonNullable<Post['live']>, release };
+    this.store.set('post', id, { status: 'published', stage: 'writing', deferred: '', asked: null, due: null, live }, by);
+    this.begin(release, { post: id, space: post.space, kind: 'publish', by, url: live.url, before: false });
     this.tell(this.out.leadingTo(id));
     return { release };
   }
@@ -406,7 +441,8 @@ export class Releases {
       if (earlier.before !== undefined) before = earlier.before;
       this.settle(earlier.id, 'replaced', null);
     }
-    this.store.add('release', id, { ...fields, before, state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
+    const quiet = !this.sites.hears(fields.space ?? MAIN);
+    this.store.add('release', id, { ...fields, before, ...(quiet ? { quiet } : {}), state: 'sent', error: null, liveAt: null, sentAt: new Date().toISOString() });
     this.alone(this.send(this.store.get('release', id)!));
   }
 
@@ -469,9 +505,9 @@ export class Releases {
     // Past any cache between here and the page.
     url.searchParams.set('inkstone', release.id);
     try {
-      const init: RequestInit = { headers: { 'Cache-Control': 'no-cache', 'User-Agent': 'inkstone' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) };
       const own = url.origin === this.config.origin && url.pathname.startsWith('/read/') ? this.atHome : null;
-      const response = await (own ? own(new Request(url, init)) : fetch(url, init));
+      const init = { headers: { 'Cache-Control': 'no-cache' }, signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]) };
+      const response = own ? await own(new Request(url, init)) : (await askSite(url.href, this.sites.key(this.siteOf(release)), init)).response;
       // Cloudflare's own "not found", when a Worker could not be reached, says nothing of the page.
       if (release.kind === 'unpublish') return response.status === 410 || (response.status === 404 && !(await response.text()).startsWith('error code: '));
       return response.ok && (await response.text()).includes(release.id);
@@ -494,7 +530,7 @@ export class Releases {
         return;
       }
       if (Date.now() > until) {
-        if (!stop.signal.aborted) this.settle(release.id, 'late', 'The page has not changed yet');
+        if (!stop.signal.aborted) this.settle(release.id, 'late', release.quiet ? 'The page has not changed yet, and no deploy hook is set' : 'The page has not changed yet');
         return;
       }
       await new Promise((resolve) => { setTimeout(resolve, wait); });

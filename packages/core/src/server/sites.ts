@@ -5,7 +5,7 @@
 
 import { timingSafeEqual } from 'node:crypto';
 
-import { MAIN, type Space } from '../shared/model.ts';
+import { MAIN, OWNER, type Space } from '../shared/model.ts';
 import { placesOf } from '../shared/says.ts';
 import { secret } from './auth.ts';
 import type { Config } from './config.ts';
@@ -46,6 +46,9 @@ export class Sites {
     this.store.db.query('INSERT INTO sites (space, hook, key, ring, outlet) VALUES (?, ?, ?, ?, ?) ON CONFLICT (space) DO UPDATE SET hook = excluded.hook, key = excluded.key, ring = excluded.ring, outlet = excluded.outlet').run(space, hook, key, ring, outlet);
   }
 
+  /** Whether anybody hears of it when something goes out. A site can also look by itself. */
+  hears(space: string): boolean { return this.hook(space) !== null || this.outlet(space) !== null; }
+
   /** Every key that opens, the last one made first. */
   private ring(space: string): Key[] {
     const row = this.row(space);
@@ -75,6 +78,13 @@ export class Sites {
     return [...new Set([this.key(space), ...this.ring(space).map(({ key }) => key)])].filter((key) => key !== null);
   }
 
+  /** The key of the site that has this address, for asking it for a page. */
+  keyAt(address: string): string | null {
+    const origin = URL.parse(address)?.origin;
+    const at = origin && this.store.list('space').find(({ id, kind }) => kind === 'site' && URL.parse(this.places(id).address)?.origin === origin);
+    return at ? this.key(at.id) : null;
+  }
+
   outlet(space: string): Outlet | null {
     const kept = this.row(space)?.outlet;
     return kept ? JSON.parse(kept) as Outlet : null;
@@ -88,6 +98,17 @@ export class Sites {
 
   setOutlet(space: string, outlet: Outlet | null): void {
     this.put(space, { outlet: outlet && JSON.stringify(outlet) });
+  }
+
+  /** Where the days of its posts begin and end: as it was set, or else where the owner last was. */
+  zone(space: string): string {
+    return this.places(space).zone || this.store.db.query<{ zone: string }, [string]>('SELECT zone FROM reminded WHERE person = ?').get(OWNER)?.zone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+
+  /** Whether readers find its posts on pages of this server as well. Always while they are nowhere else. */
+  reader(space: string): boolean {
+    const { address } = this.places(space);
+    return this.get(space)?.reader !== false || !address || URL.parse(address)?.origin === this.config.origin;
   }
 
   /** The site's own page for a post that is not out yet. */

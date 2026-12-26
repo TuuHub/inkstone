@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 
+import { plain } from '#core/shared/find.ts';
 import { relay, t, tellIn, type Words } from '#core/shared/words.ts';
 import { copyOf, swapCopy, useHasCopy, useTurn } from './copies.ts';
 import type { Desk } from './Desk.tsx';
@@ -37,7 +38,11 @@ function load(id: string): Promise<Doc> {
   let doc = read.get(id);
   if (!doc) {
     const file = fileOf(id);
-    doc = file ? late(file).then((source) => readDoc(source, { origin: window.location.origin, keys })) : Promise.reject(new Error('No such page'));
+    // Without its colours it can still be read.
+    const colour = file && late(() => import('#core/shared/text/code.ts')).then(({ codeHtml }) => codeHtml, () => undefined);
+    doc = file
+      ? Promise.all([late(file), colour]).then(([source, colour]) => readDoc(source, { origin: window.location.origin, keys, colour, words: { plain: t('Plain text'), copy: t('Copy') } }))
+      : Promise.reject(new Error('No such page'));
     read.set(id, doc);
     // Without a network it may work the next time.
     doc.then((text) => { if (!here.has(id)) here.set(id, text); }, () => read.delete(id));
@@ -57,17 +62,28 @@ let early: string | null = null;
 
 /** How far down somebody was in the page as it came from the server. */
 let scrolled = 0;
+/** The page that came so: what its reader sees of it stays until there is something to put in its place. */
+let came: string | null = null;
 /** The text may have come with the page, and need not be asked for again. */
 function takeOver(id: string): void {
-  const text = document.querySelector<HTMLElement>('#root .doc[data-of]');
+  const text = document.querySelector<HTMLElement>('#root .manual[data-of]');
   if (text?.dataset.of !== `${toldIn}/${id}`) return;
   here.set(id, { title: text.querySelector('h1')?.textContent ?? '', html: text.innerHTML, parts: [] });
   scrolled = scrollerOf(text).scrollTop;
+  came = id;
 }
 
 // The editor is as large as the rest of the app, so it comes when somebody writes.
 let desk: typeof Desk | null = null;
-const bringDesk = async () => { desk ??= (await late(() => import('./Desk.tsx'))).Desk; return desk; };
+const bringDesk = async () => {
+  if (!desk) {
+    const module = await late(() => import('./Desk.tsx'));
+    // With them from its first picture on, code does not change its colours in front of anybody.
+    await module.fetchGrammars();
+    desk = module.Desk;
+  }
+  return desk;
+};
 
 function useDoc(id: string): Doc | 'missing' | null {
   const [doc, setDoc] = React.useState<{ id: string; doc: Doc | 'missing' } | null>(null);
@@ -83,32 +99,40 @@ function useDoc(id: string): Doc | 'missing' | null {
 /** Where in the text to begin to write, on the screen. */
 export interface Spot { x: number; y: number }
 
-/** The text itself. `at` is the heading to begin with. `onWrite`: somebody pressed on a word to write there. */
-function Text({ id, at, onGo, onWrite }: { id: string; at: string; onGo: (id: string, at: string) => void; onWrite?: (spot: Spot) => void }) {
+/** The text itself. `at` is the heading to begin with. `onWrite`: somebody pressed on a word to write there. `placed`: where the page was last begun, so that a text that comes back stays where it is. */
+function Text({ id, at, placed, onGo, onWrite }: { id: string; at: string; placed?: React.RefObject<string>; onGo: (id: string, at: string) => void; onWrite?: (spot: Spot) => void }) {
   const doc = useDoc(id);
   const box = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
     if (!doc) return;
     if (!box.current) return;
+    const place = `${id}#${at}`;
+    if (placed?.current === place) return;
+    if (placed) placed.current = place;
     const was = scrolled;
     const scroller = scrollerOf(box.current);
     scrolled = 0;
     if (was) { scroller.scrollTo({ top: was }); return; }
     const heading = at && box.current.querySelector(`#${CSS.escape(at)}`);
     if (heading) heading.scrollIntoView({ block: 'start' }); else scroller.scrollTo({ top: 0 });
-  }, [doc, at]);
+  }, [doc, id, at, placed]);
   if (doc === 'missing') return <p className="doc-none">{t('Did not load')}</p>;
   if (!doc) return null;
   return (
     <article
       ref={box}
-      className="doc"
+      className="prose manual ed-first"
       lang={toldIn}
       // Written in this repository and put in when it was built.
       dangerouslySetInnerHTML={{ __html: doc.html }}
       // By the time the button comes up, much of the editor is there.
       onPointerDown={onWrite && ((event) => { if (event.pointerType === 'mouse' && event.button === 0) void bringDesk().catch(() => undefined); })}
       onClick={(event) => {
+        const copy = event.target instanceof Element && event.target.closest('.ed-code-head');
+        if (copy) {
+          if ((event.target as Element).closest('[data-copy]')) void navigator.clipboard.writeText(copy.parentElement!.querySelector('code')!.textContent).then(() => say(t('Copied')));
+          return;
+        }
         const href = event.target instanceof Element ? event.target.closest('a')?.getAttribute('href') : null;
         if (!href && onWrite && (event.nativeEvent as PointerEvent).pointerType === 'mouse' && window.getSelection()?.isCollapsed) { onWrite({ x: event.clientX, y: event.clientY }); return; }
         if (!href || !/^(?:\/docs\/|#)/u.test(href) || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -175,9 +199,9 @@ interface Hit { id: string; at: string; name: string; page: string }
 
 /** Where the words are: first the headings that have them, then the texts. */
 async function find(query: string): Promise<Hit[]> {
-  const words = query.trim().toLowerCase();
+  const words = plain(query).trim();
   const all = await Promise.all(DOCS.map(async ([id, page]) => (await load(id)).parts.map((part) => ({ ...part, id, page }))));
-  const has = (text: string) => text.toLowerCase().includes(words);
+  const has = (text: string) => plain(text).includes(words);
   const parts = all.flat();
   return [...parts.filter(({ name }) => has(name)), ...parts.filter(({ name, text }) => !has(name) && has(text))].map(({ id, at, name, page }) => ({ id, at, name: at ? name : page, page }));
 }
@@ -259,10 +283,16 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
   const turn = useTurn(doc);
   const writes = changed || begun?.doc === doc;
   const [Desk, setDesk] = React.useState(() => desk);
-  const waits = writes && !Desk;
+  // The editor takes a few pictures to draw itself. Until it has, what was there before stays in front of it.
+  const now = `${doc} ${turn}`;
+  const [drawn, setDrawn] = React.useState('');
+  const waits = writes && drawn !== now;
+  React.useEffect(() => () => setDrawn(''), [now]);
+  const kept = changed && begun?.doc !== doc;
+  const placed = React.useRef('');
   React.useEffect(() => {
-    if (waits) bringDesk().then((it) => setDesk(() => it), () => { setBegun(null); say(t('Did not load'), { bad: true }); });
-  }, [waits]);
+    if (writes && !Desk) bringDesk().then((it) => setDesk(() => it), () => { setBegun(null); say(t('Did not load'), { bad: true }); });
+  }, [writes, Desk]);
   const restore = () => {
     const was = copyOf(doc);
     const to = (copy: typeof was) => { swapCopy(doc, copy); setBegun(null); };
@@ -291,11 +321,12 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
         {writes && !waits && <span className="doc-mine">{t('Only in this browser')}</span>}
       </Head>
       <div ref={setScroller} className="scroll">
-        <div className="doc-page">
+        <div className="doc-page" lang={toldIn}>
           <DocFace groups={GROUPS} doc={doc} />
-          {writes && Desk && text && text !== 'missing'
-            ? <Desk key={`${doc} ${turn}`} id={doc} original={text} spot={begun?.spot} begun={begun?.doc === doc} scroller={scroller} />
-            : <Text id={doc} at={at} onGo={(id, place) => open_({ id, at: place })} onWrite={(spot) => setBegun({ doc, spot })} />}
+          <div className="doc-text" data-kept={(waits && kept && came !== doc) || undefined}>
+            {(!writes || waits) && <Text id={doc} at={at} placed={placed} onGo={(id, place) => open_({ id, at: place })} onWrite={(spot) => setBegun({ doc, spot })} />}
+            {writes && Desk && text && text !== 'missing' && <Desk key={now} id={doc} original={text} spot={begun?.spot} begun={begun?.doc === doc} drawn={!waits} onDrawn={() => setDrawn(now)} scroller={scroller} />}
+          </div>
           <DocEnd groups={GROUPS} doc={doc} label={t('More')} A={DocA} />
         </div>
       </div>

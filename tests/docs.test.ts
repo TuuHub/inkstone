@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { placeOf, readDoc } from '../src/client/docs.ts';
+import { codeHtml } from '#core/shared/text/code.ts';
 import { zh } from '#core/shared/words/zh.ts';
 
 const FOLDER = join(import.meta.dir, '../src/manual');
@@ -30,7 +31,7 @@ describe('the manual', () => {
   });
 
   test('a question mark finds its heading in both languages', () => {
-    for (const [page, heading] of [['notes.md', 'Share by link'], ['write.md', 'The way you like it']] as const) {
+    for (const [page, heading] of [['notes.md', 'Share by link'], ['write.md', 'The way you like it'], ['sites.md', 'When the preview is not like your site']] as const) {
       const at = (tongue: string) => readDoc(source(tongue, page)).parts.map((part) => part.at);
       expect(at('en')).toContain(placeOf(heading));
       expect(at('zh')).toContain(placeOf(zh[heading]));
@@ -46,5 +47,16 @@ describe('the manual', () => {
     expect(html).toContain('href="/docs/other#a-b"');
     expect(html).toContain('https://ink.test/link');
     expect(parts.map(({ at }) => at)).toEqual(['', 'two-then']);
+  });
+
+  test('code has its colours, its language and its numbers, and nothing else keeps the ends of its lines', () => {
+    const { html } = readDoc('# One\n\nTwo\nlines.\n\n- a\n- b\n\n```ts\nconst a = 1;\nconst b = "<";\n```\n\n```text\nx\n```\n', { colour: codeHtml, words: { plain: '纯文本', copy: '复制' } });
+    expect(html).toContain('<p>Two lines.</p><ul><li><p>a</p></li><li><p>b</p></li></ul>');
+    expect(html).toContain('<span class="ed-code-kind">TypeScript</span>');
+    expect(html).toContain('<span class="ink-key">const</span>');
+    expect(html).toContain('aria-hidden="true">1\n2</div><pre>');
+    expect(html).toContain('&lt;');
+    expect(html).toContain('<span class="ed-code-kind">纯文本</span>');
+    expect(html).toContain('<pre><code>x</code></pre>');
   });
 });

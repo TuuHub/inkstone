@@ -720,6 +720,9 @@
     "time_zone": {
      "type": "string"
     },
+    "reader": {
+     "type": "boolean"
+    },
     "draws": {
      "type": "array",
      "items": {
@@ -1830,6 +1833,9 @@
       "string",
       "null"
      ]
+    },
+    "note": {
+     "type": "string"
     }
    },
    "required": [

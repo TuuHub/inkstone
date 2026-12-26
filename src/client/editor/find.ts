@@ -7,6 +7,8 @@ import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } 
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
+import { simplified } from '#core/shared/han.ts';
+
 export interface Place { from: number; to: number }
 export interface Found { words: string; places: Place[]; /** Which of them is looked at. */ at: number }
 interface State extends Found { set: DecorationSet }
@@ -17,12 +19,13 @@ const key = new PluginKey<State>('find');
 const NONE: State = { words: '', places: [], at: 0, set: DecorationSet.empty };
 
 /** Case aside, letter by letter, so that every place stays where it is. */
-const plain = (text: string) => Array.from({ length: text.length }, (_, index) => {
+const small = (text: string) => Array.from({ length: text.length }, (_, index) => {
   const letter = text[index]!;
   if (letter === '\u00a0') return ' ';
   const low = letter.toLowerCase();
   return low.length === 1 ? low : letter;
 }).join('');
+const plain = (text: string) => simplified(small(text));
 
 /** Within one line of text each, across bold and links and whatever else is in it. */
 export function placesOf(doc: ProseMirrorNode, words: string): Place[] {
@@ -146,7 +149,10 @@ export function replaceOne(view: EditorView, words: string): void {
 }
 
 export function replaceAll(view: EditorView, words: string): number {
-  const { places } = foundIn(view.state);
+  const { places: all, words: asked } = foundIn(view.state);
+  // 後 is found for 后 as well, but where the text has what was typed, only that is meant to change.
+  const typed = all.filter(({ from, to }) => small(view.state.doc.textBetween(from, to)) === small(asked));
+  const places = typed.length ? typed : all;
   if (places.length) change(view, places, words);
   return places.length;
 }

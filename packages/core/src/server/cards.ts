@@ -2,14 +2,14 @@
 // service that the owner named for the site. Put in as a post is read out, so a
 // change of look also reaches posts that went out before.
 
-import { cardAddress, cardDay } from '../shared/card.ts';
+import { cardAddress, dayIn } from '../shared/card.ts';
 import { MAIN } from '../shared/model.ts';
 import type { Config } from './config.ts';
 import type { Published } from './release.ts';
 import type { Store } from './store.ts';
 
 export class Cards {
-  constructor(private store: Store, private config: Config) {}
+  constructor(private store: Store, private config: Config, private zone: (space: string) => string | undefined = () => undefined) {}
 
   give(post: Published): Published {
     const { settings } = this.store;
@@ -26,7 +26,7 @@ export class Cards {
         author: author?.name,
         avatar: absolute(author?.avatar),
         tag: tag && (tag.names[lang] ?? tag.name),
-        date: cardDay(post.publishedAt, lang),
+        date: dayIn(post.publishedAt, lang, this.zone(space?.id ?? MAIN)),
         icon: absolute(settings.logo),
         accent: settings.accent,
         lang,

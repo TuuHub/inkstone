@@ -62,6 +62,10 @@ test('a post too long for one row goes out, and is read as it was written', asyn
 
   app.releases.unpublish('post-long', 'owner');
   expect(app.store.db.query('SELECT 1 FROM published_pieces').get()).toBeNull();
+  // Taking that back gives readers the whole of it again, and leaves nothing beside.
+  expect(app.releases.putBack('post-long', 'owner')).toHaveProperty('release');
+  expect(app.releases.publishedAs('long')!.texts).toEqual(out.texts);
+  expect(app.store.db.query('SELECT 1 FROM taken_pieces').get()).toBeNull();
   app.close();
 }, 60_000);
 

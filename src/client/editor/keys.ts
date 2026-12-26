@@ -87,6 +87,11 @@ export const Keys = Extension.create<KeysOptions>({
       new Plugin({
         props: {
           handleDOMEvents: {
+            // A dialog that closes gives the focus back, but not the caret, and ProseMirror (1.45) leaves it at that: what is typed next would go nowhere. A click has set it by then.
+            focus(view) {
+              setTimeout(() => { if (!view.isDestroyed && view.hasFocus() && !view.dom.contains(view.dom.ownerDocument.getSelection()?.anchorNode ?? null)) view.focus(); });
+              return false;
+            },
             // Keys that were chosen anew, before any part of the text sees them.
             keydown(view, event) {
               const meant = view.editable && !view.composing ? meantInText(event) : null;

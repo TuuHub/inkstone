@@ -47,6 +47,7 @@ When your site hands out a file at `/.well-known/inkstone.json`, its address is 
 | Time zone | Only with the date in the address: where a day begins and ends. The same as on your site. |
 | Translation address | The same for a translation, with `{lang}` as well. |
 | Page address | Where your site has its [pages](publish.md#pages), such as `https://example.com/{slug}`. Empty when they are among the posts. |
+| Also public on Inkstone | Whether anybody can also read your posts on Inkstone's own pages, under `/read`, with a feed. It is there once your site has an address of its own. |
 | Draft preview | A page of your site that shows drafts. Without one, the preview puts the draft into [a page you have published](#the-preview-in-your-own-design). |
 | Share images | Draws the [picture for shared links](publish.md#the-picture-where-it-is-shared). |
 | Repository or Ghost | Where Inkstone sends the posts: the repository of a site by Hugo, Hexo and the like, or your [Ghost](ghost.md). |
@@ -61,6 +62,35 @@ When your site hands out a file at `/.well-known/inkstone.json`, its address is 
 Once your site has a published post, the preview borrows its page and puts the draft in its place. There is nothing to install.
 
 Parts of the page may still speak of the other post, such as its tags and its number of words. The colours in code may differ a little, and scripts of your theme do not run. A site with a **Draft preview** of its own shows drafts exactly.
+
+## When the preview is not like your site
+
+Then Inkstone could not read your posts there, and shows the draft in its built-in look. The usual reasons:
+
+- **Something keeps programs out**, such as bot protection. Let requests with the user agent `inkstone` through, in Cloudflare with a custom rule that skips the others. Inkstone also needs that to see whether a post is live, and for link cards of your own pages. Anybody can call themselves that. A site that has code of its own can [check that it is really your Inkstone](api.md#let-inkstone-in).
+- **The page is only made in the browser**, by scripts. Inkstone does not run them.
+
+Or give your site a page for drafts. It does without borrowing, shows every detail as readers will get it, and follows what you type. For [Astro](astro.md#see-drafts-in-your-own-design) and [Next.js](nextjs.md#see-drafts-in-your-own-design) the code is ready. For anything else that makes pages when they are asked for, hand this to a coding agent in your site's repository. The address in it has to be that of your Inkstone:
+
+```text
+I write my posts in Inkstone at https://write.example.com. Give this site a page
+that shows a draft exactly like a published post.
+
+- Read https://inkstone.tuuhub.com/docs/api first, "Show a draft on your own page".
+- The page is /draft/{key}/{lang}, made anew for each request. It gets the draft
+  from Inkstone with the site key in the variable INKSTONE_TOKEN, on the server
+  only, and answers 404 when Inkstone does.
+- Use the components of a published post, not a copy of them. Leave out
+  comments, statistics and whatever counts visits.
+- No cache, no search engines. Only my Inkstone may put it in a frame.
+- Follow the editor: load again when the text changes, keep the place, and take
+  its light or dark look.
+- Say where it is in /.well-known/inkstone.json, under "drafts".
+- Then open a published post and its draft page side by side, compare every kind
+  of block, and mend what differs. Tell me what I have to set myself.
+```
+
+The site key is under **Access key**. Once the site is online again, open **Settings, Sites**, and the preview is your own page. A site that is only files, as by Hugo or Hexo, has nothing to make such a page with, and stays with the borrowed one.
 
 ## Fields of your own
 

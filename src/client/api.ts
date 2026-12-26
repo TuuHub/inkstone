@@ -5,7 +5,7 @@ import type { Block, Part, Shared, ShareHow } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import type { GuestNote } from '#core/shared/protocol.ts';
-import type { Says } from '#core/shared/says.ts';
+import type { Look, Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
 import type { LinkFace } from '#text/cards.ts';
@@ -243,6 +243,8 @@ export const api = {
   feedAt: (address: string, signal?: AbortSignal) => ask<{ feed: string | null; next: string | null }>('POST', 'sites/feed', { address }, signal),
   /** Asks a site what it says of itself, by its address or where it said so before. */
   hearSite: (space: string, address?: string) => post<{ says: Says | null; wrong: SaysWrong | null }>(`sites/${space}/says`, { address }),
+  /** What its drafts are shown on. */
+  look: (space: string) => get<Look>(`sites/${space}/look`),
   forgetSite: (space: string) => ask('DELETE', `sites/${space}/says`),
   setHook: (space: string, hook: string) => ask<SiteLinks>('PATCH', `sites/${space}`, { hook }),
   addListener: (space: string, url: string) => post<{ id: string; secret: string | null }>(`sites/${space}/notices`, { url }),
@@ -319,6 +321,8 @@ export const api = {
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
+  /** Readers get again what they had before that. */
+  putBack: (id: string) => post(`posts/${id}/put-back`),
   /** Out of the trash, with what went there along with it. */
   bringBack: (id: string) => post(`trash/${id}`),
   forget: (id: string) => ask('DELETE', `trash/${id}`),

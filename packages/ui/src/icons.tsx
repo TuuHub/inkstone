@@ -137,6 +137,9 @@ export const ICONS = Object.keys(PATHS) as IconName[];
 export const iconMarkup = (name: IconName): string => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
 
 /** As large as the letters beside it ask for: `--icon` in tokens.css. `small` for an arrow, or a sign after a name. */
+/** The same as markup, for a text that is put in as such. */
+export const iconHtml = (name: IconName): string => `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="${PATHS[name]}"></path></svg>`;
+
 export function Icon({ name, small }: { name: IconName; small?: boolean }) {
   return <svg className="icon" data-of={name === 'more' ? name : undefined} data-small={small ? '' : undefined} viewBox="0 0 16 16" aria-hidden="true"><path d={PATHS[name]} /></svg>;
 }

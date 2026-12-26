@@ -36,6 +36,16 @@ test('a title or notes in the same box as the text are told apart from it', () =
   expect(box).toContain('<p>Next</p>');
 });
 
+test('the day is the one it is where the writer is, however the page counts days', () => {
+  const box = (day: string) => `<body><article><h1>Before</h1><time>${day}</time><p>The first line of it.</p><p>And the last.</p></article></body>`;
+  // Late in the evening in UTC, and the next morning in Shanghai.
+  const [before, after] = [{ ...was, publishedAt: '2026-01-02T20:00:00Z', zone: 'Asia/Shanghai' }, { ...now, publishedAt: '2026-05-06T20:00:00Z', zone: 'Asia/Shanghai' }];
+  const on = (day: string) => borrow(box(day), 'https://site.example/', HERE, before, after)!.match(/<time>(.*?)<\/time>/u)![1];
+  expect(on('January 3, 2026')).toBe('May 7, 2026');
+  expect(on('2026-01-03')).toBe('2026-05-07');
+  expect(on('2026-01-02')).toBe('2026-05-06');
+});
+
 test('a page without the post in it is not lent', () => {
   expect(lend(page('<div><p>Something else.</p></div>'))).toBeNull();
   // A list says how it begins, and is not its page.

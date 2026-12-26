@@ -289,6 +289,77 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await expect(textOf(page)).toBeFocused();
 });
 
+test('a dialog that closes gives back the caret, and what was chosen', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked');
+  for (const [keys, more] of [['ControlOrMeta+k', ' along'], ['ControlOrMeta+/', ' the river.']] as const) {
+    await page.keyboard.press(keys);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(text).toBeFocused();
+    await page.keyboard.type(more);
+  }
+  await expect(text).toHaveText('We walked along the river.');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
+});
+
+test('the same keys make a link of chosen words, and once more lead to everything else', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked along the river.');
+  await page.keyboard.press('Shift+Home');
+  await expect(page.getByRole('toolbar')).toBeVisible();
+  const chosen = () => page.evaluate(() => getSelection()?.toString());
+  const address = page.getByRole('combobox', { name: 'Link address' });
+  const search = page.getByRole('combobox', { name: 'Search posts and actions' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(address).toBeFocused();
+  // The same keys once more lead on to everything else, and from there back to the words.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await expect(address).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await expect.poll(chosen).toBe('We walked along the river.');
+  // An address given there is for the words as well.
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(address).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await search.fill('https://example.com/river');
+  await expect(page.getByRole('option')).toHaveText(['Insert link']);
+  await page.keyboard.press('Enter');
+  await expect(text.locator('a[href="https://example.com/river"]')).toHaveText('We walked along the river.');
+  // With nothing chosen it goes where the caret is, and writing goes on after it.
+  await expect(text).toBeFocused();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('See ');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(search).toBeFocused();
+  await search.fill('https://example.com/map');
+  await page.keyboard.press('Enter');
+  await expect(text).toBeFocused();
+  await page.keyboard.type(' for the way.');
+  await expect(text.locator('a[href="https://example.com/map"]')).toHaveText('https://example.com/map');
+  await expect(text).toContainText('See https://example.com/map for the way.');
+  // Away from a text an address is nothing to put anywhere.
+  await page.getByRole('textbox', { name: 'Title', exact: true }).click();
+  await page.keyboard.press('ControlOrMeta+k');
+  await search.fill('https://example.com/map');
+  await expect(page.getByRole('option', { name: 'Insert link' })).toHaveCount(0);
+});
+
 test('texts still on their way are found as they come in', async ({ inside: page }) => {
   // A new device, whose texts are held up until somebody has asked for them.
   const held: (() => void)[] = [];
@@ -423,6 +494,31 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(history).toBeHidden();
   await expect(text).not.toContainText('Late,');
   await expect(text).toContainText('We left at seven');
+});
+
+test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto('/p/demo-recipe');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const at = () => page.locator('.spread').evaluate((box) => box.scrollTop);
+  const settled = async () => { let was = NaN; await expect.poll(async () => { const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
+  const openFromTheEnd = async () => {
+    await expect(textOf(page)).toContainText('with the lid on');
+    await page.locator('.spread').evaluate((box) => { box.scrollTop = box.scrollHeight; });
+    const end = await settled();
+    await bar.getByRole('button', { name: 'Show changes' }).click();
+    await expect.poll(at).toBeLessThan(end);
+  };
+  await openFromTheEnd();
+  const there = await settled();
+  await expect(page.locator('ins.ed-here')).toBeInViewport();
+  await bar.getByRole('button', { name: 'Collapse' }).click();
+  await openFromTheEnd();
+  await page.mouse.move(640, 120);
+  await page.mouse.wheel(0, 80);
+  // Swallowed by the way to the change, it would end there all the same.
+  expect(await settled()).toBeGreaterThan(there + 40);
 });
 
 test('up in a list stays in it, and letters go under a picture and not in its place', async ({ inside: page }) => {
@@ -2057,6 +2153,26 @@ test('over a text there is a way back, and under its title only who and how far'
   // To the list it was opened from, not to all of them.
   await page.locator('.head').getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/drafts$/u);
+});
+
+test('what has an edge that one sees stands with it at the edge of what is over and under it', async ({ inside: page }) => {
+  const from = async (of: Locator, end = false) => { const box = (await of.boundingBox())!; return end ? box.x + box.width : box.x; };
+  for (const width of [1280, 834, 393]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto('/p/demo-build');
+    await expect(page.locator('.meta > button').first()).toBeVisible();
+    expect(await from(page.locator('.meta > button').first())).toBeCloseTo(await from(textOf(page)), 0);
+  }
+  await page.goto('/spaces');
+  await expect(page.locator('.room-sheet').first()).toBeVisible();
+  expect(await from(page.locator('.room-sheet').first())).toBeCloseTo(await from(page.locator('.head').getByRole('button').first()), 0);
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/p/demo-build');
+  const head = page.locator('.head');
+  await expect(page.locator('.margin-top')).toBeVisible();
+  expect(await from(page.locator('.margin-top'), true)).toBeCloseTo(await from(head.locator('.publish-button'), true), 0);
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect.poll(async () => await from(page.locator('.strip button').first()) - await from(page.locator('.panel .trait-is .icon, .panel .trait-is .dot').first())).toBeCloseTo(0, 0);
 });
 
 test('drafts can do without saying how far along they are, and say it again', async ({ inside: page }) => {

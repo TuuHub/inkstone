@@ -23,4 +23,6 @@ root.update({ component: Reader });
 const first = read(router.matchRoutes(router.latestLocation).at(-1));
 // The page may have come with the text in it. It is taken over once the same can be put there.
 if (first.page === 'docs') await ready(first.doc);
+// Before it has found its page the router draws nothing, and what came with the page would be gone for a moment.
+await router.load();
 createRoot(document.getElementById('root')!).render(<><RouterProvider router={router} /><Over /><Notes /></>);

@@ -157,6 +157,23 @@ CREATE TABLE IF NOT EXISTS published_pieces (
   PRIMARY KEY (post, n)
 ) STRICT;
 
+/* What was taken down not long ago, as readers had it, for whoever wants it back at once. */
+CREATE TABLE IF NOT EXISTS taken (
+  post TEXT PRIMARY KEY,
+  space TEXT NOT NULL,
+  content TEXT NOT NULL,
+  live TEXT NOT NULL,
+  at TEXT NOT NULL
+) STRICT;
+
+/* The same for what is too large for the one row there. */
+CREATE TABLE IF NOT EXISTS taken_pieces (
+  post TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  piece TEXT NOT NULL,
+  PRIMARY KEY (post, n)
+) STRICT;
+
 /* Posts that were deleted, with what was said beside them, as they stood in records.
    Their texts and versions stay where they are. Under top is the one it was deleted with, or itself. */
 CREATE TABLE IF NOT EXISTS trash (

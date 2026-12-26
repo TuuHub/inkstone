@@ -6,9 +6,8 @@ import { Hono } from 'hono';
 
 import { MAIN } from '../../shared/model.ts';
 import type { House } from '../app.ts';
-import { borrow, WEAR, type Said } from '../borrow.ts';
+import { WEAR } from '../borrow.ts';
 import { feedOf, latest, mapOf } from '../feed.ts';
-import { shownBy } from '../pages.ts';
 import { scriptsFor, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
@@ -38,39 +37,23 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   function show(published: Published, lang: string): Response {
     const post = whole(published);
     const text = post.texts[lang];
-    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
+    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
-  const saidOf = (post: Published, lang: string): Said => {
-    const { title, html, seo: { description } } = post.texts[lang]!;
-    return { title, html, description, publishedAt: post.publishedAt, shareImage: post.shareImage, lang };
-  };
-  /** The draft on a page of the site it is for. Null when there is none to be had. */
+  /** The draft on a page of the site it is for. */
   async function lent(published: Published, lang: string, here: string): Promise<Response | null> {
-    const { space } = store.get('post', published.id)!;
-    const filed = sites.links(space).outlet !== null;
-    // A site that is given files makes its page of the Markdown in them.
-    const said = (post: Published, code: string) => {
-      const out = saidOf(whole(post), code);
-      return filed ? { ...out, html: shownBy(outside(shelf.whole(post.texts[code]!), code)) } : out;
-    };
-    const now = said(published, lang);
-    const end = scriptsFor(now.html, config.origin);
-    for await (const { page, url, post, lang: code } of drafts.lent(published.id, lang)) {
-      const body = borrow(page, url, here, said(post, code), now, end);
-      if (body) return html(body, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(url).origin), 'X-Robots-Tag': 'noindex' });
-    }
-    return null;
+    const found = await drafts.onSite(published, lang, here, (text) => scriptsFor(text, config.origin));
+    return found && html(found.page, 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': LENT_POLICY(config.origin, new URL(found.url).origin), 'X-Robots-Tag': 'noindex' });
   }
 
   const { out } = releases;
   const read = (request: Request, id: string, slug?: string, lang?: string): Response => {
     const space = store.get('space', id);
-    if (!space) return nothing();
+    if (!space || !sites.reader(id)) return nothing();
     const settings = () => ({ ...store.settings, ...(space.id !== MAIN && space.name ? { name: space.name } : {}) });
     const home = `${config.origin}/read${space.id === MAIN ? '' : `/~${space.id}`}`;
     const list = (name: string, headers: Record<string, string>, make: () => string) => ready.open(request, `read ${id} ${name}`, () => given(id), () => ({ headers, body: make() }));
-    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`));
+    if (!slug) return list('', PAGE, () => renderList(releases.listed(id), settings(), `${home}/${FEED}`, sites.zone(id)));
     if (slug === FEED) return list(FEED, XML('application/atom+xml'), () => feedOf(latest(releases.listed(id)).map((post) => outside(shelf.give(releases.whole(post.id, id)!, { draws: new Set(), plain: true }))), { name: settings().name, home, feed: `${home}/${FEED}` }));
     if (slug === MAP) return list(MAP, XML('application/xml'), () => mapOf(releases.listed(id)));
     const whose = out.whose(slug, id);
@@ -82,7 +65,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes }), of: [...led] };
+      return { headers: PAGE, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id) }), of: [...led] };
     });
   };
 

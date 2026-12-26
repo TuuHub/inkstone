@@ -106,7 +106,7 @@ test('nothing outside their spaces or above their level answers', async () => {
     expect((await writer('GET', path)).status).toBe(404);
     expect((await reader('GET', path)).status).toBe(200);
   }
-  for (const what of ['publish', 'draft', 'share', 'unpublish', 'adopt', 'keep', 'take-back', 'dismiss', 'without']) {
+  for (const what of ['publish', 'draft', 'share', 'unpublish', 'put-back', 'adopt', 'keep', 'take-back', 'dismiss', 'without']) {
     expect((await editor('POST', `posts/post-secret/${what}`, {})).status).toBe(404);
     expect((await reader('POST', `posts/post-secret/${what}`, {})).status).toBe(what === 'without' ? 200 : 403);
   }

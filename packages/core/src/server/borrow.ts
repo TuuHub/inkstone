@@ -19,6 +19,8 @@ export interface Said {
   html: string;
   description: string;
   publishedAt: string;
+  /** Where the writer is. */
+  zone?: string;
   shareImage: string;
   lang: string;
 }
@@ -120,11 +122,12 @@ function placeOf(page: Node, was: Said): { box: Element; from: number; to: numbe
   return { box, from, to };
 }
 
-/** A day in the ways that pages write one. */
-const daysOf = (date: string, lang: string): string[] => {
+/** A day in the ways that pages write one, as it is where the writer is and, as many a site does, in UTC. */
+const daysOf = ({ publishedAt, zone = 'UTC' }: Said, lang: string): string[] => [...daysIn(publishedAt, lang, zone), ...daysIn(publishedAt, lang, 'UTC')];
+const daysIn = (date: string, lang: string, timeZone: string): string[] => {
   const day = new Date(date);
-  const iso = day.toISOString().slice(0, 10);
-  const styles = (['full', 'long', 'medium', 'short'] as const).flatMap((dateStyle) => [lang, 'en', 'en-GB'].map((locale) => new Intl.DateTimeFormat(locale, { dateStyle, timeZone: 'UTC' }).format(day)));
+  const iso = new Intl.DateTimeFormat('sv', { dateStyle: 'short', timeZone }).format(day);
+  const styles = (['full', 'long', 'medium', 'short'] as const).flatMap((dateStyle) => [lang, 'en', 'en-GB'].map((locale) => new Intl.DateTimeFormat(locale, { dateStyle, timeZone }).format(day)));
   return [iso, iso.replaceAll('-', '/'), iso.replaceAll('-', '.'), ...styles];
 };
 
@@ -234,8 +237,8 @@ export function borrow(source: string, at: string, here: string, was: Said, now:
   // What is said of it around the text.
   const texts = [...walk(page, body)].filter((node) => tree.isTextNode(node) && !(node.parentNode && isElement(node.parentNode) && SILENT.has(node.parentNode.tagName))) as Map5['textNode'][];
   const title = plain(was.title);
-  const days = daysOf(was.publishedAt, was.lang);
-  const newDays = daysOf(now.publishedAt, was.lang);
+  const days = daysOf(was, was.lang);
+  const newDays = daysOf(now, was.lang);
   for (const node of texts) {
     const said = plain(node.value);
     if (!said) continue;

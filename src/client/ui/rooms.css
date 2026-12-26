@@ -6,7 +6,8 @@
 .app[data-laid] > .sheet > .head::after { background: linear-gradient(var(--ground), transparent); }
 .rooms-name { flex: none; max-width: 30%; }
 .app[data-laid] .rooms-search { position: absolute; left: 50%; width: min(320px, 34%); margin: 0; translate: -50%; }
-.rooms-me { display: grid; flex: none; place-items: center; width: var(--size-l); height: var(--size-l); border-radius: 50%; }
+/* The face ends where the sheets do, not the room to press around it. */
+.rooms-me { display: grid; flex: none; margin-right: calc((24px - var(--size-l)) / 2); place-items: center; width: var(--size-l); height: var(--size-l); border-radius: 50%; }
 
 .rooms { --edge: var(--space-6); padding: var(--space-4) 0 var(--space-16); }
 .rooms-row { display: flex; align-items: flex-start; justify-content: center; gap: var(--space-4); padding: 0 var(--edge); }
@@ -77,7 +78,7 @@
 .hover-cover { --cover-radius: var(--radius-m); --cover-ground: var(--raise); --cover-edge: var(--line); --cover-shadow: var(--shadow); --cover-ease: var(--ease); --cover-in: var(--slow); z-index: var(--z-stick); }
 
 @media (max-width: 860px) {
-  .rooms { --edge: var(--space-4); padding-top: 0; }
+  .rooms { --edge: var(--space-5); padding-top: 0; }
   .rooms-column { max-width: none; }
 }
 

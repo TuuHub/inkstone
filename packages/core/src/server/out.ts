@@ -24,17 +24,20 @@ const plain = <Of>(value: Of): Of => JSON.parse(JSON.stringify(value)) as Of;
 export const PIECE = 2_000_000;
 const IN_PIECES = '{"pieces":';
 
+/** Whose pieces: of what is out, or of what was taken down. */
+type Pieces = 'published_pieces' | 'taken_pieces';
+
 /** What went out of a post, by what stands in its row. */
-export function contentOf(db: Database, post: string, content: string): string {
+export function contentOf(db: Database, post: string, content: string, from: Pieces = 'published_pieces'): string {
   if (!content.startsWith(IN_PIECES)) return content;
-  return db.query<{ piece: string }, [string]>('SELECT piece FROM published_pieces WHERE post = ? ORDER BY n').all(post).map(({ piece }) => piece).join('');
+  return db.query<{ piece: string }, [string]>(`SELECT piece FROM ${from} WHERE post = ? ORDER BY n`).all(post).map(({ piece }) => piece).join('');
 }
 
 /** Puts by the pieces of one, if it is too long for its row, and gives what is to stand there. */
-export function inPieces(db: Database, post: string, said: string): string {
-  db.query('DELETE FROM published_pieces WHERE post = ?').run(post);
+export function inPieces(db: Database, post: string, said: string, into: Pieces = 'published_pieces'): string {
+  db.query(`DELETE FROM ${into} WHERE post = ?`).run(post);
   if (said.length <= PIECE) return said;
-  const add = db.query('INSERT INTO published_pieces (post, n, piece) VALUES (?, ?, ?)');
+  const add = db.query(`INSERT INTO ${into} (post, n, piece) VALUES (?, ?, ?)`);
   let n = 0;
   for (let at = 0, to = 0; at < said.length; at = to, n += 1) {
     to = Math.min(said.length, at + PIECE);

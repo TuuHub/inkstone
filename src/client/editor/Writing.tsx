@@ -20,6 +20,7 @@ import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, i
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
+import { glideTo } from '../scroll.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
@@ -91,6 +92,8 @@ export interface WritingProps {
   before?: object | null;
   /** Shows every edit since `before`, word by word, with this place picked. */
   edit?: number;
+  /** Nobody asked for that place just now, so the text stays where it is read. */
+  stays?: boolean;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
   /** Whether the caret goes back to where this text was last written in. */
@@ -122,7 +125,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stays = false, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -210,7 +213,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     editorProps: React.useMemo(() => ({
       // On a phone the page's own line and the browser's bars lie over what scrolls.
       ...(isNarrow() && { scrollThreshold: { top: 64, bottom: 32, left: 0, right: 0 }, scrollMargin: { top: 72, bottom: 48, left: 0, right: 0 } }),
-      attributes: { class: bare ? 'prose doc' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !/^(?:zh|ja)/u.test(lang)) },
+      attributes: { class: bare ? 'prose manual' : 'prose', lang, dir: dirOf(lang), role: 'textbox', 'aria-multiline': 'true', 'aria-label': t('Text'), spellcheck: String(spell && !/^(?:zh|ja)/u.test(lang)) },
     }), [lang, spell, bare]),
   }, [doc]);
 
@@ -271,12 +274,19 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     return () => { window.clearTimeout(timer); editor.off('update', look); };
   }, [editor, editable, body]);
 
+  const was = React.useMemo(() => (before && editor ? editor.schema.nodeFromJSON(before) : null), [before, editor]);
   React.useEffect(() => {
     if (!editor || !ready) return;
-    const { key, meta } = showChanges(before ? editor.schema.nodeFromJSON(before) : null, edit);
+    const { key, meta } = showChanges(was, edit);
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
-    if (before) requestAnimationFrame(() => editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here:not(.ed-touched)')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-  }, [editor, ready, before, edit]);
+    if (!was || stays) return;
+    const frame = requestAnimationFrame(() => {
+      const place = editor.isDestroyed ? null : editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here:not(.ed-touched)');
+      if (place) glideTo(place);
+    });
+    return () => cancelAnimationFrame(frame);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, ready, was, edit]);
 
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);

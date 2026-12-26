@@ -93,6 +93,7 @@ The letters and sides are those of [Adobe Spectrum](https://github.com/adobe/spe
 - A capsule (`.pill`, and a tag, `.chip`) has half its height at the sides, so that words begin where the curve ends.
 - On a desk a button is 28 high, and 32 beside a setting or at the end of a dialog. By finger it is 36 in a row, and 44 at the end of a sheet.
 - To change the size of a button set `--h` where it stands, and never its height, letters or padding.
+- What one sees at rest stands at the edge of the column: the border or ground of a capsule, a tag, a card or a chosen tab, and not the sign or the words in it. Only what has no edge until somebody points at it is moved out by its sides, so that its words stand there.
 
 ## Rows
 

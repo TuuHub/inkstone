@@ -14,6 +14,16 @@ The list comes with the latest first. In a space that is [in manual order](notes
 
 A site that builds itself can report a failed build to `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
+## Let Inkstone in
+
+Inkstone also opens your public pages: to see whether a post is live, to put a draft into one, and for link cards. If your site turns programs away, it can know these requests by three headers:
+
+- `User-Agent` is `inkstone`.
+- `X-Inkstone-Time` is the time, in seconds since 1970.
+- `X-Inkstone-Signature` is `sha256=` and the HMAC-SHA256, under the site key, of that time, a full stop and the whole address asked for, such as `1767225600.https://example.com/blog/rain?inkstone=…`.
+
+Let the request through when the signature is right and the time is no more than five minutes off. Give it the page readers get, with a real 404 for what is not there, and do not keep the answer in a cache that others are served from.
+
 ## Show a draft on your own page
 
 Without this, the preview puts the draft into the page of a post that is already out, as far as it finds the text there: an element with `data-inkstone-release` as the last in the text makes that certain. Before there is one, it is the built-in reader. For drafts exactly as your site shows them, put the address of your page for drafts under Settings, Sites, Draft preview: `https://example.com/draft/{key}/{lang}`. Your site can also [say so itself](sites.md#a-site-that-says-it-itself). For the first site it can also be [set from outside](#set-it-up-from-outside).

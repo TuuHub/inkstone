@@ -32,7 +32,7 @@ What you never use can go: untick it in **Settings, Appearance, Sidebar and menu
 
 ## Finding your way
 
-- `⌘K` finds any post, by words from its title, text, summary or tags in any order, and every command. What is found in a text opens at that place. Where nothing is called that yet, it begins a post with this title. On Windows and Linux it is `Ctrl` instead of `⌘`.
+- `⌘K` finds any post, by words from its title, text, summary or tags in any order, and every command. What is found in a text opens at that place. Where nothing is called that yet, it begins a post with this title. An address pasted there goes into the text you are writing, as a link. Where words are selected, `⌘K` makes them a link, and `⌘K` once more leads to the search. On Windows and Linux it is `Ctrl` instead of `⌘`.
 - `?` shows all shortcuts.
 - Writing and publishing need no mouse. The first `Tab` on a page offers **Skip to content**, and `Esc` closes a panel and goes back to its button.
 - A right click on a post, a space or a tag shows what can be done with it.
