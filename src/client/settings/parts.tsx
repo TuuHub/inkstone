@@ -16,11 +16,13 @@ export const showWhole = (element: HTMLElement | null): void => void requestAnim
 });
 
 /** A key goes to the server and is never shown again. `there`: what to say of one that is set. */
-export function KeyRow({ name, there, fixed = false, placeholder, onSave, saidOf, children }: {
+export function KeyRow({ name, there, fixed = false, folds = false, placeholder, onSave, saidOf, children }: {
   name: string;
   there: string | null;
   /** It is not from here, so it can be replaced and not deleted. */
   fixed?: boolean;
+  /** Few need one, so the field only comes once it is asked for. */
+  folds?: boolean;
   placeholder: string;
   onSave: (key: string) => Promise<void>;
   /** What to say when the server refuses it, by its word for why. */
@@ -47,12 +49,12 @@ export function KeyRow({ name, there, fixed = false, placeholder, onSave, saidOf
           <Button kind="plain" onClick={() => setOpen(true)}>{t('Replace')}</Button>
           {!fixed && <Button icon="trash" label={t('Delete')} disabled={busy} onClick={() => save('')} />}
         </>
-      ) : (
+      ) : folds && !open ? <Button kind="plain" onClick={() => setOpen(true)}>{t('Add')}</Button> : (
         <form className="set-token" onSubmit={(event) => { event.preventDefault(); if (key.trim()) save(key.trim()); }}>
           {!key && !there && children}
           <input className="field" type="password" autoComplete="off" autoFocus={open} aria-label={name} placeholder={placeholder} value={key} onChange={(event) => setKey(event.target.value)} />
           {(key || !there) && <Button kind={key.trim() ? 'main' : 'plain'} type="submit" disabled={busy || !key.trim()}>{t('Save')}</Button>}
-          {there && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
+          {(there || folds) && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
         </form>
       )}
     </SetRow>

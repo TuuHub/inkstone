@@ -824,6 +824,8 @@ export const ja = {
 
   // The sites posts go out to
   'Connection': '接続',
+  'Other addresses': 'その他のアドレス',
+  '{n} set': '{n}件設定済み',
   'Post address': '記事のURL',
   'Translation address': '翻訳のURL',
   'Page address': 'ページのURL',
