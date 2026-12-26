@@ -284,6 +284,8 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ControlOrMeta+k');
   await search.fill('A walk in the fog');
+  // What is found in the texts comes a moment later, above it.
+  await expect(page.getByRole('option')).toHaveCount(2);
   await page.getByRole('option', { name: 'New post: A walk in the fog' }).click();
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('A walk in the fog');
   await expect(textOf(page)).toBeFocused();
@@ -410,8 +412,12 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('pre')).toHaveText('let a');
   await expect(text.locator('ul[data-type="taskList"] li')).toHaveCount(1);
   // The other way round, and by one step at a time.
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
+  // Where typing took longer than half a second, the words after it are a step of their own.
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await expect(text.locator('pre')).toHaveText('let a');
 });
 
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
@@ -2270,9 +2276,13 @@ test('what a sign means is said beside it, and the next one at once', async ({ i
 });
 
 test('a link in a text says where it leads, and what it says leads there', async ({ inside: page }) => {
-  await textOf(page).locator('a[href*="/p/demo-case"]').first().hover();
   const lead = page.locator('.lead');
-  await expect(lead).toContainText('The Case Against Neil');
+  // A page that still scrolls to its place takes it away again, until the pointer comes back.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await textOf(page).locator('a[href*="/p/demo-case"]').first().hover();
+    await expect(lead).toContainText('The Case Against Neil', { timeout: 2000 });
+  }).toPass();
   await lead.hover();
   await lead.click();
   await expect(page).toHaveURL(/\/p\/demo-case/u);
