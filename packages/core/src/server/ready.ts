@@ -49,7 +49,8 @@ export class Ready {
 
   /** What was given at this address before, if that is still what is there. */
   again(request: Request): Response | null {
-    if (!this.at.has(request.url)) return null;
+    // Who would rather have Markdown may get something else there.
+    if (!this.at.has(request.url) || request.headers.get('accept')?.includes('text/markdown')) return null;
     this.look();
     const key = this.at.get(request.url);
     const it = key === undefined ? undefined : this.kept.get(key);
@@ -92,19 +93,20 @@ export class Ready {
   private same({ mark, headers }: Kept, request: Request): Response | null {
     const known = request.headers.get('if-none-match');
     if (!known?.split(',').some((one) => one.trim().replace(/^W\//u, '') === mark)) return null;
-    return new Response(null, { status: 304, headers: { ETag: mark, 'Cache-Control': headers['Cache-Control'] ?? 'no-cache' } });
+    return new Response(null, { status: 304, headers: { ETag: mark, 'Cache-Control': headers['Cache-Control'] ?? 'no-cache', ...(headers.Vary ? { Vary: headers.Vary } : {}) } });
   }
 
   private answer(it: Kept, whole: Bytes, asked: Headers): Response {
     const headers = { ...it.headers, ETag: it.mark };
+    const Vary = [it.headers.Vary, 'Accept-Encoding'].filter(Boolean).join(', ');
     if (!this.zip) return new Response(whole, { headers });
-    if (!it.body || !asked.get('accept-encoding')?.includes('gzip')) return new Response(whole, { headers: { ...headers, Vary: 'Accept-Encoding' } });
+    if (!it.body || !asked.get('accept-encoding')?.includes('gzip')) return new Response(whole, { headers: { ...headers, Vary } });
     if (!it.zipped) {
       it.zipped = this.zip(whole);
       it.size += it.zipped.length;
       this.size += it.zipped.length;
     }
-    return new Response(it.zipped, { headers: { ...headers, ETag: `W/${it.mark}`, Vary: 'Accept-Encoding', 'Content-Encoding': 'gzip' } });
+    return new Response(it.zipped, { headers: { ...headers, ETag: `W/${it.mark}`, Vary, 'Content-Encoding': 'gzip' } });
   }
 
   /** Lets go of what nobody has asked for in the longest time, until the rest has room. */

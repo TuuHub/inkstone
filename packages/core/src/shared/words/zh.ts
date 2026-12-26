@@ -1420,6 +1420,7 @@ export const zh = {
   'When the preview is not like your site': '预览和网站不一样时',
   'What to do': '怎么解决',
   'Also public on Inkstone': 'Inkstone 上也公开',
+  'Markdown for agents': '给 Agent 的 Markdown',
   'Draft preview': '草稿预览',
   'Drawn by': '绘制服务',
   'Edit bucket': '编辑存储桶',

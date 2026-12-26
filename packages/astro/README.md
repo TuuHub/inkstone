@@ -65,6 +65,24 @@ inkstone({
 `posts()` leaves out what is a page in Inkstone, such as an About. `pages()` is a
 loader for those, for a collection of their own.
 
+## Posts for agents
+
+Each entry also holds its post as standard Markdown, for agents that read it: `body` is the text, and
+`markdownOf(entry)` the whole answer, with whose it is and where the original stands. A page for each, at the post's
+address with `.md` at the end:
+
+```ts
+// src/pages/blog/[...slug].md.ts
+import { getCollection } from 'astro:content';
+import { markdownOf } from '@tuuhub/inkstone/astro';
+
+export const getStaticPaths = async () =>
+  (await getCollection('blog')).map((post) => ({ params: { slug: post.id }, props: { post } }));
+export const GET = ({ props }) => markdownOf(props.post);
+```
+
+Tell agents of it in the head of the post: `<link rel="alternate" type="text/markdown" href="/blog/summer.md">`.
+
 ## Drafts in your own theme
 
 One page shows a post in your theme while you write it. It is made when it is

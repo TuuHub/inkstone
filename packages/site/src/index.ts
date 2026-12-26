@@ -3,7 +3,7 @@
 // so caching stays with the site, which has its own ways.
 
 import { withFootnotes } from '../../text/src/footnotes.ts';
-import { following, reach, type Fields, type Heading, type Post } from '../../reach.ts';
+import { following, forAgents, reach, type Fields, type Heading, type Post } from '../../reach.ts';
 
 export type { Fields, Heading, Post, Text } from '../../reach.ts';
 
@@ -102,6 +102,17 @@ export function inkstone({ url, key }: Options) {
       // The API also knows a post by its id: not an address for readers.
       const text = post.slug === slug || post.former?.includes(slug) ? post.texts[lang ?? post.lang] : undefined;
       return text ? { ...entryOf(post, lang ?? post.lang), headings: text.headings ?? [], html: `${withFootnotes(text.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
+    },
+
+    /**
+     * One as Markdown, for agents: the answer to give at its address with `.md` at the end. It says whose the post
+     * is and where the original stands. 404 when there is none, or when the site gives agents none.
+     */
+    async markdown(slug: string, lang?: string): Promise<Response> {
+      const response = await ask(`posts/${encodeURIComponent(slug)}?clean`);
+      const { post = null } = response.ok ? await response.json() as { post: Post } : {};
+      const page = post && (post.slug === slug || post.former?.includes(slug)) ? forAgents(post, lang) : null;
+      return page ? new Response(page.body, { headers: page.headers }) : new Response(null, { status: 404 });
     },
 
     /** For the page set as Draft page in Inkstone: the post as it stands. Null when it is no longer open. */

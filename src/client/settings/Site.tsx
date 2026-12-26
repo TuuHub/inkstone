@@ -186,6 +186,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
       </Row>
       {isDated(address || usual.post) && <Row name={t('Time zone')} icon="clock"><Line label={t('Time zone')} placeholder={says?.zone ?? 'UTC'} value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
       {elsewhere && <SwitchRow name={t('Also public on Inkstone')} icon="globe" on={space.reader !== false} onChange={(reader) => set({ reader })} />}
+      <SwitchRow name={t('Markdown for agents')} icon="bot" on={space.markdown !== false} onChange={(markdown) => set({ markdown })} />
       <button type="button" className="set-row" aria-expanded={open} aria-controls={inside} data-holds={others.join('\n')} onClick={() => setOpen(!open)}>
         <Icon name="more" /><span>{t('Other addresses')}</span>{own > 0 && <span className="set-aside">{t('{n} set', { n: own })}</span>}<Icon name="down" small />
       </button>

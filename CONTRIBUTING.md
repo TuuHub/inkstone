@@ -60,6 +60,7 @@ The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inks
 | `src/parts` | What lies beside the built app: letters for PDF, scripts for other sites, licences |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of, with how they look. It knows nothing of the app |
 | `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
+| `packages/markdown` | [A page as Markdown for agents](packages/markdown/README.md), and what goes around it |
 | `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
 | `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
 | `packages/text` | [What a post is made of](packages/text/README.md): its blocks, and the same as Markdown, HTML and JSON |
