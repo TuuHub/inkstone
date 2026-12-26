@@ -494,12 +494,15 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await page.keyboard.type('Read the rain');
   const line = text.locator('p').first();
   const keyboard = await page.context().newCDPSession(page);
+  const composeIn = async (sign: string) => {
+    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
+    await keyboard.send('Input.insertText', { text: sign });
+  };
   const compose = async (sign: string) => {
     // The bar is there once the editor knows what is chosen, and after what is one step with the last.
     await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
     await page.waitForTimeout(600);
-    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
-    await keyboard.send('Input.insertText', { text: sign });
+    await composeIn(sign);
   };
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
   await compose('“');
@@ -517,6 +520,19 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await page.keyboard.press('ControlOrMeta+a');
   await compose('（');
   await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
+  // And in a field.
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('On rain');
+  await title.press('End');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await composeIn('《');
+  await expect(title).toHaveValue('On 《rain》');
+  expect(await title.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('rain');
+  await composeIn('《');
+  await expect(title).toHaveValue('On rain');
+  // What is no sign takes the place of the words, as ever.
+  await composeIn('雨');
+  await expect(title).toHaveValue('On 雨');
 });
 
 test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
