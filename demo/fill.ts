@@ -19,6 +19,7 @@ import { blockIn, chosenIn } from './blocks.ts';
 import { ASKS } from './colleague.ts';
 import { CREDITS } from './media/credits.ts';
 import previews from './previews.json';
+import rooms from './widgets/sizes.json';
 
 const HERE = import.meta.dir;
 const POSTS = join(HERE, 'posts');
@@ -117,7 +118,10 @@ export async function fill(app: App, tongue: Tongue = 'zh', { bench = false } = 
     const key = `${lang}/${name}`;
     if (!widgets.has(key)) {
       const code = readFileSync(join(HERE, 'widgets', name), 'utf8').replace("const LANG = 'zh'", `const LANG = '${lang}'`);
-      widgets.set(key, (JSON.parse(await ask('make_widget', { code, title: parts(name).name })) as { address: string }).address);
+      const { address } = JSON.parse(await ask('make_widget', { code, title: parts(name).name })) as { address: string };
+      // How tall it is, so that nobody's first look at the text is with a gap in it. Changed code has another name.
+      app.widgets.measured(address, (rooms as Record<string, number[]>)[address.split('/').at(-1)!]);
+      widgets.set(key, address);
     }
     return widgets.get(key)!;
   };

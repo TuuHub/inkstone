@@ -31,8 +31,8 @@ export const WORDS = {
       lines: [
         [['you', '大雪三日，湖中人鸟声俱绝。余拏一小舟，'], { wrong: '独', right: '同' }, ['you', '往湖心亭看雪。']],
         [['you', '湖上影子，惟长堤一痕、湖心亭一点，与余舟一芥、舟中人两三粒而已。']],
-        [['you', '到亭上，有两人铺毡对坐，见余，大喜曰：'], ['guest', '“湖中焉得更有此人！”']],
-        [['you', '及下船，舟子喃喃曰：'], ['mate', '“莫说相公痴，更有痴似相公者！”']],
+        [['you', '到亭上，有两人铺毡对坐，见余，大喜曰：'], ['guest', '「湖中焉得更有此人！」']],
+        [['you', '及下船，舟子喃喃曰：'], ['mate', '「莫说相公痴，更有痴似相公者！」']],
       ] as Part[][],
     },
     /** What whoever reads this may put under it. */
@@ -41,7 +41,7 @@ export const WORDS = {
     advice: { who: 'Claude', why: '舟中人有两三粒，不止他一个', take: '接受', taken: '已接受', leave: '不改' },
     /** What they say beside their hands: when they come, and once it is settled. */
     says: {
-      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '“独往”好像不对', chatgpt: '船夫也算一个人', press: '快按！',
+      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '「独往」好像不对', chatgpt: '船夫也算一个人', press: '快按！',
       taken: { mate: '这还差不多', claude: '改好了', chatgpt: '严谨' },
       left: { mate: '行，我不是人', claude: '听你的', chatgpt: '也对，他写的是心境' },
       barred: { mate: '不让我写？', guest: '那我看看', friend: '那我看看' }, friend: '我来了',
@@ -57,7 +57,7 @@ export const WORDS = {
     /** What whoever is written about has to say to that, as a note and as a post. */
     piece: {
       title: '船上有三个人', by: '船夫 · 刚刚',
-      about: '张岱说他“独往”。船是我划的，我补充两句。',
+      about: '张岱说他「独往」。船是我划的，我补充两句。',
       table: [['张岱', '看雪'], ['书童', '喊冷'], ['我', '划船']],
       says: '下船的时候我说了一句，他倒是记下来了：', quote: '莫说相公痴，更有痴似相公者！',
     },

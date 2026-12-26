@@ -7,15 +7,16 @@ import { answers, ask, heard } from '../answers.ts';
 import { api } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
-import { Group, SetRow as Row } from '../parts.tsx';
+import { Comes, Group, SetRow as Row } from '../parts.tsx';
 import { say } from '../ui/ui.tsx';
 import { KeyRow } from './parts.tsx';
 
 export const UNSPLASH_KEYS = 'https://unsplash.com/oauth/applications';
 
 export function PhotoKey() {
-  const { data } = useQuery(ask.photoKey);
-  if (!data) return null;
+  const asked = useQuery(ask.photoKey);
+  const { data } = asked;
+  if (!data) return <Comes of={asked} />;
   const source = data.from === 'default' ? t('Shared key') : data.from === 'server' ? t('Set on the server') : null;
   const save = async (key: string) => {
     const now = await api.setPhotoKey(key);

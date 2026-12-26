@@ -245,7 +245,7 @@
 .segments button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
 
 .colour { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 232px; padding: var(--space-3); user-select: none; }
-.colour i { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; outline: 0.5px solid rgb(0 0 0 / 0.25); box-shadow: var(--shadow-lift); pointer-events: none; }
+.colour i { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; outline: var(--hair) solid rgb(0 0 0 / 0.25); box-shadow: var(--shadow-lift); pointer-events: none; }
 .colour-field, .colour-hue { position: relative; touch-action: none; cursor: crosshair; }
 .colour-field { height: 148px; border-radius: var(--radius-xs); background: linear-gradient(transparent, #000), linear-gradient(90deg, #fff, var(--pure, #f00)); outline: var(--hair) solid light-dark(rgb(0 0 0 / 0.08), rgb(255 255 255 / 0.08)); outline-offset: calc(var(--hair) * -1); }
 /* The ends are a thumb's half away from the edge, where the thumb stops too. */
