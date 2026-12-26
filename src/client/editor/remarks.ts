@@ -160,6 +160,8 @@ export function takeEdits(view: EditorView, ids: string[]): string[] {
 
 export interface RemarksOptions {
   document: Y.Doc | null;
+  /** What the text is first drawn with: a change that somebody proposes takes room in it. */
+  begins: () => Shown[];
   /** One was pressed in the text, or the text beside them. */
   onPick: (id: string | null) => void;
   /** ⌘⌥M. */
@@ -172,7 +174,7 @@ export const Remarks = Extension.create<RemarksOptions>({
   name: 'remarks',
 
   addOptions() {
-    return { document: null, onPick: () => undefined, onRemark: () => undefined, onTaken: () => undefined };
+    return { document: null, begins: () => [], onPick: () => undefined, onRemark: () => undefined, onTaken: () => undefined };
   },
 
   addKeyboardShortcuts() {
@@ -180,7 +182,7 @@ export const Remarks = Extension.create<RemarksOptions>({
   },
 
   addProseMirrorPlugins() {
-    const { document: shared, onPick, onTaken } = this.options;
+    const { document: shared, begins, onPick, onTaken } = this.options;
     let finger = false;
     if (!shared) return [];
     const fragment = shared.getXmlFragment('default');
@@ -188,7 +190,7 @@ export const Remarks = Extension.create<RemarksOptions>({
       new Plugin<State>({
         key,
         state: {
-          init: () => NONE,
+          init: (_config, { doc }) => { const shown = begins(); return shown.length ? state(doc, shown, null, places(fragment, doc, shown)) : NONE; },
           apply(tr, now) {
             const meta = tr.getMeta(key) as Meta | undefined;
             const { shown, active } = meta && meta !== 'again' ? meta : now;

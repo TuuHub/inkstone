@@ -15,7 +15,7 @@ import { allows, usePosts, useWorld } from '../library.tsx';
 import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
-import { Group, SetRow as Row } from '../parts.tsx';
+import { Comes, Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late, renewSoon } from '../sync/renew.ts';
 import { Button, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
@@ -172,7 +172,8 @@ function Export() {
 
 /** Which version this is, and what happened here lately, for whoever looks for a fault in it. That there is a newer one is said here and nowhere else. */
 function Runs() {
-  const { data } = useQuery(ask.runs);
+  const asked = useQuery(ask.runs);
+  const { data } = asked;
   const { demo, owner } = useWorld().library;
   const { data: copies } = useQuery({ ...ask.backups, enabled: owner });
   const now = data?.now;
@@ -194,7 +195,8 @@ function Runs() {
     await api.update().then((next) => heard(ask.runs, next), failed);
   };
   const copy = () => void navigator.clipboard.writeText(logText()).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
-  return (data || !demo) && (
+  return (data || !demo) && (<>
+    <Comes of={asked} />
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
       {data && (
         <Row name={data.now} icon="tag">
@@ -210,7 +212,7 @@ function Runs() {
       )}
       {!demo && <Row name={t('Log')} icon="ordered"><Button kind="plain" onClick={copy}>{t('Copy')}</Button></Row>}
     </Group>
-  );
+  </>);
 }
 
 export function Data() {

@@ -91,7 +91,7 @@ The name of the template under the title leads to the others, as does **Template
 
 ## Make a template
 
-Write a post the way you want the next ones to begin and choose **Template › Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
+Write a post the way you want the next ones to begin and choose **Template, Save as template** in its `⋯` menu. It keeps the text, the tags and the rest, and the post itself stays what it is. Or press **New** under **Templates**, from where the ones that come along can be changed too.
 
 In a template, **Details** adds one more to ask for. Click its name to rename or remove it. How headings count and what the pages look like is set beside the PDF, as in any post.
 
