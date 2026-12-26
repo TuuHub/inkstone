@@ -130,7 +130,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers will see it, good for 12 h. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        as: [string('preview: an address that shows the post as readers will see it, good for 12 h. file: Markdown with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
