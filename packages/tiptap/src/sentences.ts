@@ -10,7 +10,7 @@ import { Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/s
 export interface Sentence { from: number; to: number; next: number }
 
 /** What ends one, with the quotes and brackets that close after it. */
-const END = /[。．.!?！？…]+["'”’」』）)\]】]*$/u;
+export const END = /[。．.!?！？…]+["'”’」』）)\]】]*$/u;
 
 /** The number of a footnote belongs to what it stands behind, also after the full stop. */
 const NOTE = /\[\^[^\]\n]+\]/gu;

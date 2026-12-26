@@ -30,6 +30,8 @@ import { prefer, prefs, used, usePrefs } from '../prefs.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
+import { Alternatives } from './Alternatives.tsx';
+import { Asides } from './asides.ts';
 import { insertBlock } from './blocks.ts';
 import { Callout, Press, Toggle } from './cards/Boxes.tsx';
 import { Files, insertFiles } from './cards/files.ts';
@@ -202,6 +204,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Lint.configure({ grammar: grammarNow }),
       Changes.configure({ deletedBlock: () => t('Deleted block') }),
       PlainCopy.configure({ about: saidBeside }),
+      Asides,
       Find,
       Align,
       Composing.configure({ hold: () => sync.compose(body) }),
@@ -387,6 +390,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       {ready && <Outline editor={editor} scroller={scroller} />}
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
+      {ready && editable && <Alternatives editor={editor} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={itemsIn} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}

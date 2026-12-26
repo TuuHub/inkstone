@@ -3220,3 +3220,109 @@ test('a translation can stay in while the original goes out', async ({ inside: p
   await chinese.click();
   await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
 });
+
+test('a sentence can be said in several ways, and readers get the one that is shown', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Nobody was out.');
+  const line = text.locator('p').first();
+  const number = line.locator('.ed-nth');
+  // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
+  const still = () => page.waitForTimeout(100);
+  const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('Alt+Enter');
+  await expect(number).toContainText('2/2');
+  await page.keyboard.type('Water fell.');
+  // After its full stop another sentence begins.
+  await page.keyboard.type(' Cold water.');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+  await number.click();
+  await expect(number).toContainText('1/2');
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  // Chosen from end to end, the keys turn to the next.
+  await still();
+  await page.keyboard.press('Home');
+  await still();
+  await page.keyboard.press('Alt+Enter');
+  await page.keyboard.type('The sky leaked.');
+  await expect(number).toContainText('3/3');
+  await still();
+  await page.keyboard.press('Shift+Home');
+  await still();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(number).toContainText('1/3');
+  await page.keyboard.press('Alt+ArrowLeft');
+  await expect(number).toContainText('3/3');
+  // Deleted, it is only this one that goes.
+  await page.keyboard.press('Backspace');
+  await expect(number).toContainText('2/2');
+  expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
+
+  // Side by side, while the pointer rests on the number.
+  await page.mouse.move(5, 5);
+  await number.hover();
+  const list = page.getByRole('menu', { name: 'Alternatives' });
+  await expect(list.getByRole('menuitemradio')).toHaveText(['It rained.', 'Water fell.']);
+  await list.getByRole('menuitemradio', { name: 'It rained.' }).click();
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+  await page.mouse.move(5, 5);
+  await number.hover();
+  await list.getByRole('menuitem', { name: 'Keep only this one' }).click();
+  await expect(number).toHaveCount(0);
+  expect(await said()).toBe('It rained. Cold water. Nobody was out.');
+});
+
+test('a sentence that is written over by an input method keeps its others', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.insertText('下雨了。');
+  await page.keyboard.press('Alt+Enter');
+  const keyboard = await page.context().newCDPSession(page);
+  for (const word of ['天', '漏了']) {
+    await keyboard.send('Input.imeSetComposition', { text: 'tian', selectionStart: 4, selectionEnd: 4 });
+    await keyboard.send('Input.insertText', { text: word });
+  }
+  const line = text.locator('p').first();
+  await page.keyboard.insertText('。');
+  await page.keyboard.insertText('街上没有人。');
+  await expect(line).toHaveText(/^天漏了。\u2060?2\/2街上没有人。$/u);
+  await line.locator('.ed-nth').click();
+  await expect(line).toHaveText(/^下雨了。\u2060?1\/2街上没有人。$/u);
+});
+
+test('words that are hidden stay in the text, and nobody else gets them', async ({ inside: page }) => {
+  await letCopy(page);
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained. Was it Tuesday? Nobody was out.');
+  const line = text.locator('p').first();
+  await page.keyboard.press('Home');
+  for (let times = 0; times < 11; times += 1) await page.keyboard.press('ArrowRight');
+  for (let times = 0; times < 16; times += 1) await page.keyboard.press('Shift+ArrowRight');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Alt+Backspace');
+  await expect(line.locator('[data-hidden]')).toHaveText('Was it Tuesday? ');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('ControlOrMeta+c');
+  expect(await copied(page)).toBe('It rained. Nobody was out.');
+
+  await line.locator('[data-hidden]').dblclick();
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await bar.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitem', { name: 'Show to readers' }).click();
+  await expect(line.locator('[data-hidden]')).toHaveCount(2);
+});

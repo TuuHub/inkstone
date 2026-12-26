@@ -4,6 +4,7 @@
 // are new or have changed, without the old text and without a server.
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { forReaders } from '../../../text/src/aside.ts';
 import { langsOf, type Post } from './model.ts';
 
 /** By whom it is what the model behind the server wrote. It is nobody who could be asked. */
@@ -27,8 +28,11 @@ function markOf(text: string): string {
 }
 
 const isBlank = (block: ProseMirrorNode) => block.isTextblock && !block.content.size;
-/** An empty line says nothing, so it is not among them. */
-const blocksOf = (node: ProseMirrorNode) => node.children.flatMap((block, index) => (isBlank(block) ? [] : [{ index, mark: markOf(JSON.stringify(block.toJSON())) }]));
+/** As readers get them: what is hidden from them is not translated. An empty line says nothing, so it is not among them. */
+const blocksOf = (written: ProseMirrorNode) => {
+  const { node, block: placeOf } = forReaders(written);
+  return node.children.flatMap((block, index) => (isBlank(block) ? [] : [{ index: placeOf(index), mark: markOf(JSON.stringify(block.toJSON())) }]));
+};
 
 /** What to keep beside a translation of this. */
 export const marksOf = (title: string, original: ProseMirrorNode): string => [markOf(title.trim()), ...blocksOf(original).map(({ mark }) => mark)].join('.');

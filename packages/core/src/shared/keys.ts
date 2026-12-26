@@ -25,7 +25,7 @@ export const isInTwo = (name: KeyName): boolean => USUAL[name].includes(' ');
 /** What a text, a list or the browser needs, and nobody can take. */
 const KEPT = new Set([
   ...'ACHMNQRSTVWXYZ'.split('').map((letter) => `⌘${letter}`), ...'NQRSTVWZ'.split('').map((letter) => `⌘⇧${letter}`),
-  'J', 'K', '↵', '⇧↵', '⌘↵', '⌫', '⇧⌫', '⌥⌫', '↑', '↓', '⇧↑', '⇧↓', '⌘↑', '⌘↓', '⌘⇧↑', '⌘⇧↓',
+  'J', 'K', '↵', '⇧↵', '⌘↵', '⌫', '⇧⌫', '⌥⌫', '⌥↵', '↑', '↓', '⇧↑', '⇧↓', '⌘↑', '⌘↓', '⌘⇧↑', '⌘⇧↓',
 ]);
 const STEP = /^⌘?⇧?⌥?[A-Z\d,./\\;'[\]\-=`↑↓↵⌫]$/u;
 

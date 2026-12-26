@@ -8,6 +8,7 @@ import { behindOf, madeFrom } from './behind.ts';
 import type { BlockField } from './blocks/define.ts';
 import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, isKeptBack, said, type Post } from './model.ts';
+import { forReaders } from '../../../text/src/aside.ts';
 import type { Picture } from '../../../text/src/cards.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { owedIn, owesWords } from './text/owed.ts';
@@ -49,20 +50,23 @@ export { room };
 
 export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGrammar, fields: BlockField[] = [], library?: { origin: string; /** Those that posts here come in. */ languages: string[]; /** Undefined where nobody here can tell. */ posts: (id: string) => Pick<Post, 'live'> | null | undefined }): Issue[] {
   const issues: Issue[] = [];
-  const add = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => issues.push({ level, lang, message, ...more });
+  const say = (level: Issue['level'], lang: string, message: string, more: Partial<Issue> = {}) => { issues.push({ level, lang, message, ...more }); };
 
-  if (!post.slug) add('stop', post.lang, t('No address'), { field: 'slug' });
-  if (post.featured && post.visibility !== 'public') add('warn', post.lang, post.visibility === 'page' ? t('Pinned, but a page') : t('Pinned, but unlisted'), { field: 'visibility' });
+  if (!post.slug) say('stop', post.lang, t('No address'), { field: 'slug' });
+  if (post.featured && post.visibility !== 'public') say('warn', post.lang, post.visibility === 'page' ? t('Pinned, but a page') : t('Pinned, but unlisted'), { field: 'visibility' });
   for (const field of fields) {
     const answer = answerTo(post, field.key);
     const message = answer.trim() ? whyNotAnswer(field, answer) : field.required && !field.start && field.type !== 'switch' ? t('{key} is empty', { key: field.label || field.key }) : null;
-    if (message) add('stop', post.lang, message, { field: ownKey(field.key) });
+    if (message) say('stop', post.lang, message, { field: ownKey(field.key) });
   }
 
   // A translation leads to the same posts, and what is said of them once is enough.
   const told = new Set<string>();
-  for (const { lang, node, opening } of texts) {
+  for (const { lang, node: written, opening } of texts) {
     const main = lang === post.lang;
+    // What readers do not get cannot be wrong for them.
+    const { node, back } = forReaders(written);
+    const add: typeof say = (level, of, message, { at, ...more } = {}) => say(level, of, message, at ? { ...more, at: { from: back(at.from), to: back(at.to, -1) } } : more);
     const empty = isEmpty(node);
     if (!main && (empty || isKeptBack(post, lang))) continue;
     const name = (message: string) => (main ? message : t('{language}: {message}', { language: languageName(lang), message }));
@@ -72,7 +76,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     if (original && behindOf(madeFrom(post, lang), post.title, original)) add('warn', lang, name(t('The original has changed')));
     const like = library ? readsLike([...library.languages, lang], `${inLang(post, 'title', lang)}\n${wordsOf(node)}`) : null;
     // Which language is the original is not asked any more once there is another version.
-    const alone = texts.every((other) => other.lang === lang || isEmpty(other.node));
+    const alone = texts.every((other) => other.lang === lang || isEmpty(forReaders(other.node).node));
     if (like !== null && like !== lang) add('warn', lang, main ? t('Reads like {language}, not {other}', { language: languageName(like), other: languageName(lang) }) : name(t('Reads like {language}', { language: languageName(like) })), alone ? { field: 'lang' } : { at: { from: 0, to: 0 } });
 
     for (const { from, to, message } of findProblems(node, grammar)) add('stop', lang, name(message), { at: { from, to } });
