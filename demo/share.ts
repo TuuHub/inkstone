@@ -74,13 +74,13 @@ const ABOUT_POLICY: Record<Tongue, string> = {
 
 // --- What each page says ----------------------------------------------------------------
 
-interface Told { tongue: Tongue; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
+interface Told { tongue: Tongue; /** The address does not say the language, so it is the one the browser asked for. */ guessed?: boolean; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
 
 function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) => Told {
   const read = new Map<string, Doc>();
-  const docOf = (id: string, tongue: Tongue, mac = false): Doc => {
-    const key = `${tongue}/${id}${mac ? '/mac' : ''}`;
-    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, tongue, `${id}.md`), 'utf8'), { origin, keys: (text) => keysOn(mac, text), colour: codeHtml, words: { plain: named('Plain text', tongue), copy: named('Copy', tongue) } });
+  const docOf = (id: string, tongue: Tongue, mac = false, around = tongue): Doc => {
+    const key = `${tongue}/${around}/${id}${mac ? '/mac' : ''}`;
+    const doc = read.get(key) ?? readDoc(readFileSync(join(FOLDER, tongue, `${id}.md`), 'utf8'), { origin, keys: (text) => keysOn(mac, text), colour: codeHtml, words: { plain: named('Plain text', around), copy: named('Copy', around) } });
     read.set(key, doc);
     return doc;
   };
@@ -98,25 +98,25 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
         body: drawPolicy({ tongue, doc, pathOf: policyOf, words: { language: named('Interface language', tongue), maker: named('An open-source project by {maker}', tongue), year: named('© {year} TuuHub', tongue).replace('{year}', '2026') } }),
       };
     }
-    const [, asked, name = 'start'] = /^\/docs(?:\/(en|zh)(?=\/))?(?:\/([\w-]+))?\/?$/u.exec(path) ?? [];
-    // The manual, and what leads to it, is in English for whoever reads a language it isn't in.
-    const manual = TOLD.includes(usual) ? usual : 'en';
-    const tongue = (asked as Tongue | undefined) ?? (path.startsWith('/docs') ? manual : usual);
-    const { docs } = SAYS[tongue];
+    const [, asked, name = 'start'] = /^\/docs(?:\/(en|zh|ja)(?=\/))?(?:\/([\w-]+))?\/?$/u.exec(path) ?? [];
+    // The text is in English for whoever reads a language it isn't in, and what stands around it is in theirs.
+    const around = (asked as Tongue | undefined) ?? usual;
+    const tongue = path.startsWith('/docs') && !TOLD.includes(around) ? 'en' : around;
+    const { docs } = SAYS[around];
     if (path.startsWith('/docs') && IDS.includes(name)) {
-      const doc = docOf(name, tongue, mac);
+      const doc = docOf(name, tongue, mac, around);
       const about = openingOf(doc, tongue);
       const at = `${origin}${pathOf(name, tongue)}`;
       const other = (['en', 'zh'] as const).map((one) => `<link rel="alternate" hreflang="${one}" href="${origin}${pathOf(name, one)}" />`).join('');
       return {
-        tongue, title: `${doc.title} - ${docs}`, about, at,
+        tongue: around, guessed: !asked, title: `${doc.title} - ${docs}`, about, at,
         more: `${other}<link rel="alternate" hreflang="x-default" href="${origin}${pathOf(name, 'en')}" />${facts(site,
           { '@type': 'TechArticle', headline: doc.title, description: about, inLanguage: tongue, url: at, image: `${origin}${PICTURE}`, isPartOf: { '@id': site['@id'] }, author: MAKER, publisher: MAKER },
           { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: docs, item: `${origin}${pathOf('start', tongue)}` }, { '@type': 'ListItem', position: 2, name: doc.title, item: at }] })}`,
         body: `<div id="root">${drawDoc({
-          id: name, tongue, doc, pathOf: (id) => pathOf(id, tongue),
-          groups: SHELF.map((group) => ({ name: named(group.name, tongue), docs: group.docs.filter(([id]) => IDS.includes(id)).map(([id, label, icon]) => [id, named(label, tongue), icon]) })),
-          words: { docs: named('Docs', tongue), all: docs, more: named('More', tongue), search: named('Search', tongue), edit: named('Edit@text', tongue) },
+          id: name, tongue, doc, pathOf: (id) => (asked === 'ja' ? `/docs/ja/${id}` : pathOf(id, tongue)),
+          groups: SHELF.map((group) => ({ name: named(group.name, around), docs: group.docs.filter(([id]) => IDS.includes(id)).map(([id, label, icon]) => [id, named(label, around), icon]) })),
+          words: { docs: named('Docs', around), all: docs, more: named('More', around), search: named('Search', around), edit: named('Edit@text', around) },
         })}</div>`,
       };
     }
@@ -205,7 +205,7 @@ export function shared(pages: Pages, origin: string): Shared {
       const told = tell(path, tongueOf(request), /Mac|iPhone|iPad/u.test(request.headers.get('user-agent') ?? ''));
       const index = await pages.index();
       const page = (policy ? forLooking(index) : path.startsWith('/docs') && told.at ? forReading(index) : index)
-        .replace(/<html lang="[^"]*"/u, `<html lang="${told.tongue}"`)
+        .replace(/<html lang="[^"]*"/u, `<html lang="${told.tongue}"${told.guessed ? ` data-tongues="${TONGUES.map(([id]) => id).join(' ')}"` : ''}`)
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(told.title)}</title>`)
         .replace(/<meta name="robots"[^>]*>/u, (tag) => (told.at ? '<meta name="robots" content="index, follow, max-image-preview:large" />' : tag))
         // Cloudflare would otherwise load them itself, later: the theme then comes after the first paint.

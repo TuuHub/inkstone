@@ -57,6 +57,36 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
   });
 }
 
+for (const [came, chosen, wanted, title] of [['en-US', 'zh', 'zh', '发布到 Astro'], ['zh-CN', 'en', 'en', 'Publish to Astro'], ['en-US', 'ja', 'ja', 'Publish to Astro'], ['ja-JP', null, 'ja', 'Publish to Astro']] as const) {
+  test.describe(`${came} with ${chosen ?? 'nothing'} chosen`, () => {
+    test.use({ locale: came });
+    test('is in one language from the first picture on', async ({ page }) => {
+      await page.addInitScript((chosen) => {
+        if (chosen) localStorage.setItem('tongue', chosen);
+        // What was on the screen of the page before this one counts too.
+        const look = () => {
+          const page = document.querySelector('.app');
+          const title = page?.querySelector('.manual .title')?.textContent;
+          if (page && title && getComputedStyle(page).visibility === 'visible') {
+            const words = JSON.stringify([title, page.querySelector('.side')?.textContent]);
+            const seen = new Set(JSON.parse(sessionStorage.getItem('seen') ?? '[]') as string[]);
+            sessionStorage.setItem('seen', JSON.stringify([...seen.add(words)]));
+          }
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }, chosen);
+      await page.goto('/docs/astro#publish');
+      await expect(page.locator('.manual .title')).toHaveText(title);
+      await expect(page.locator('[data-of]')).toHaveCount(0);
+      await page.waitForTimeout(300);
+      expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('seen')!) as string[])).toHaveLength(1);
+      await expect(page.locator('html')).toHaveAttribute('lang', wanted);
+      expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe(`${came.startsWith(wanted) ? '/docs' : `/docs/${wanted}`}/astro#publish`);
+    });
+  });
+}
+
 test('nothing moves or is gone for a moment when the editor comes, however far down', async ({ page }) => {
   await page.goto('/docs/en/astro');
   await expect(page.locator('[data-of]')).toHaveCount(0);
