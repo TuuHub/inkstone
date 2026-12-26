@@ -200,7 +200,7 @@ body {
 
 别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`、代表封面的 `{image}`，以及每一版都会变的 `{ts}`。
 
-网页的 `og:image` 用正文的 `seo.image`：是封面或者这张图，也可能是空的。自己拿 `shareImage` 另做一张，就和属性里的分享卡片不一样了。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
+网页的 `og:image` 用正文的 `seo.image`：是封面或者这张图，也可能是空的。改了网站的分享图样式或图上内容，大约 20 秒后部署钩子会被调用，带着 `"event": "cards"` 和网站的文章。自己拿 `shareImage` 另做一张，就和属性里的分享卡片不一样了。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
 
 ## 网址里的日期
 

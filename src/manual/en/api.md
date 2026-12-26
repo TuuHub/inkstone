@@ -200,7 +200,7 @@ What is switched off under **On the image** is not sent. All of it stands in the
 
 Any other service will do whose address says what goes where: `https://img.example.com/{title}.png?by={author}`. The marks are `{title}`, `{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`, `{accent}`, `{lang}`, `{image}` for the cover, and `{ts}`, which changes with every version.
 
-For your page's `og:image`, use `seo.image` of the text: the cover, or this picture, or empty. A picture you make from `shareImage` yourself is not the one the share card in the properties shows. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
+For your page's `og:image`, use `seo.image` of the text: the cover, or this picture, or empty. When the look of these pictures or what is on them is changed for the site, the deploy hook is called some 20 seconds later with `"event": "cards"` and its posts. A picture you make from `shareImage` yourself is not the one the share card in the properties shows. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
 
 ## The day in an address
 
