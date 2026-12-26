@@ -2,7 +2,7 @@
 
 import { t } from '#core/shared/words.ts';
 import * as React from 'react';
-import { SetRow } from '../parts.tsx';
+import { Line, SetRow } from '../parts.tsx';
 import { Refused } from '../api.ts';
 import { NEW_PREFS, type Prefs } from '#core/shared/prefs.ts';
 import { prefer, usePrefs } from '../prefs.ts';
@@ -15,12 +15,25 @@ export const showWhole = (element: HTMLElement | null): void => void requestAnim
   void Promise.allSettled((element?.parentElement?.getAnimations() ?? []).map(({ finished }) => finished)).then(() => element?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
 });
 
+/** Where a service of one's own is. */
+export const BaseUrl = ({ value, onSave }: { value: string; onSave: (address: string) => void }) => (
+  <SetRow icon="link" name="Base URL">
+    <Line
+      label="Base URL" placeholder="https://example.com/v1" value={value}
+      check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Invalid address') }; }}
+      onSave={onSave}
+    />
+  </SetRow>
+);
+
 /** A key goes to the server and is never shown again. `there`: what to say of one that is set. */
-export function KeyRow({ name, there, fixed = false, placeholder, onSave, saidOf, children }: {
+export function KeyRow({ name, there, fixed = false, folds = false, placeholder, onSave, saidOf, children }: {
   name: string;
   there: string | null;
   /** It is not from here, so it can be replaced and not deleted. */
   fixed?: boolean;
+  /** Few need one, so the field only comes once it is asked for. */
+  folds?: boolean;
   placeholder: string;
   onSave: (key: string) => Promise<void>;
   /** What to say when the server refuses it, by its word for why. */
@@ -47,12 +60,12 @@ export function KeyRow({ name, there, fixed = false, placeholder, onSave, saidOf
           <Button kind="plain" onClick={() => setOpen(true)}>{t('Replace')}</Button>
           {!fixed && <Button icon="trash" label={t('Delete')} disabled={busy} onClick={() => save('')} />}
         </>
-      ) : (
+      ) : folds && !open ? <Button kind="plain" onClick={() => setOpen(true)}>{t('Add')}</Button> : (
         <form className="set-token" onSubmit={(event) => { event.preventDefault(); if (key.trim()) save(key.trim()); }}>
           {!key && !there && children}
           <input className="field" type="password" autoComplete="off" autoFocus={open} aria-label={name} placeholder={placeholder} value={key} onChange={(event) => setKey(event.target.value)} />
           {(key || !there) && <Button kind={key.trim() ? 'main' : 'plain'} type="submit" disabled={busy || !key.trim()}>{t('Save')}</Button>}
-          {there && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
+          {(there || folds) && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
         </form>
       )}
     </SetRow>

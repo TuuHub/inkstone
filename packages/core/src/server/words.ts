@@ -7,6 +7,7 @@ import type { Node } from '@tiptap/pm/model';
 import { plain, saidIn } from '../shared/find.ts';
 import { postOfBody } from '../shared/model.ts';
 import { linkedIn } from '../shared/text/posts.ts';
+import { BESIDE } from './db.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -16,6 +17,19 @@ const HOW = 2;
 const FEW = 50;
 /** So long somebody who looks for a word waits for texts that were read before and changed since. */
 const A_WHILE_MS = 100;
+/** And for no more of them than this. At the edge the clock stands still while a program works, so no time runs out there. */
+export const AT_ONCE = 2000;
+
+/**
+ * What is looked through of a text. One that is too large for a row keeps each
+ * of its words once: what is looked for has no blank in it, so it is found just
+ * as well. Only where that is still too much is the end left out.
+ */
+const fitted = (text: string, most = Infinity): string => {
+  // Three bytes a letter at most.
+  const room = (most - BESIDE) / 3;
+  return text.length <= room ? text : [...new Set(text.split(/\s+/u))].join(' ').slice(0, room);
+};
 
 export class Words {
   /** Which revision of each text was read. */
@@ -76,7 +90,7 @@ export class Words {
         if (this.isRead(body) || !this.store.has('post', postOfBody(body))) continue;
         const { rev, state } = this.store.body(body);
         const node = this.nodeOf(state);
-        db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, node ? plain(saidIn(node)) : '');
+        db.query('INSERT OR REPLACE INTO words (body, rev, text) VALUES (?, ?, ?)').run(body, rev, fitted(node ? plain(saidIn(node)) : '', db.most));
         db.query('DELETE FROM leads WHERE body = ?').run(body);
         if (node) for (const post of linkedIn(node, this.origin).keys()) db.query('INSERT INTO leads (post, body) VALUES (?, ?)').run(post, body);
         revs.set(body, rev);
@@ -92,7 +106,7 @@ export class Words {
     const old = this.old();
     this.look(old.filter((body) => !revs.has(body)));
     // While very many write, one of these may be found by what it said a moment ago.
-    this.look(old.filter((body) => revs.has(body)), performance.now() + A_WHILE_MS);
+    this.look(old.filter((body) => revs.has(body)).slice(0, AT_ONCE), performance.now() + A_WHILE_MS);
     return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => postOfBody(body)));
   }
 

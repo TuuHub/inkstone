@@ -10,10 +10,10 @@ import { tongue, type Tongue, type Words } from '#core/shared/words.ts';
 import { iconHtml, type IconName } from '#ui/icons.tsx';
 
 /** What there may be, in the order it is read. Those without a file are left out. */
-export const SHELF: { name: Words; docs: [id: string, name: Words | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'Ghost', icon: IconName][] }[] = [
+export const SHELF: { name: Words; docs: [id: string, name: Words | 'AI' | 'Next.js' | 'Astro' | 'Hugo' | 'Hexo' | 'Ghost', icon: IconName][] }[] = [
   { name: 'Writing', docs: [['start', 'Getting started', 'home'], ['write', 'Writing', 'pencil'], ['publish', 'Publishing', 'upload'], ['notes', 'Spaces', 'book']] },
   { name: 'Your site', docs: [['nextjs', 'Next.js', 'globe'], ['astro', 'Astro', 'globe'], ['hugo', 'Hugo', 'globe'], ['hexo', 'Hexo', 'globe'], ['ghost', 'Ghost', 'globe'], ['api', 'Any other site', 'code']] },
-  { name: 'Settings', docs: [['account', 'Account', 'user'], ['remind', 'Reminders', 'bell'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['backups', 'Backups', 'archive'], ['transfer', 'Import and export', 'swap']] },
+  { name: 'Settings', docs: [['account', 'Account', 'user'], ['remind', 'Reminders', 'bell'], ['sites', 'Sites', 'globe'], ['blocks', 'Blocks', 'block'], ['ai', 'AI', 'spark'], ['speech', 'Speech', 'wave'], ['people', 'Members', 'people'], ['agents', 'Agents', 'bot'], ['storage', 'Storage', 'disk'], ['backups', 'Backups', 'archive'], ['transfer', 'Import and export', 'swap']] },
   { name: 'Server', docs: [['install', 'Installing it', 'lower'], ['server', 'Running it', 'device']] },
 ];
 
@@ -88,7 +88,7 @@ export function readDoc(source: string, { origin, keys = (text) => text, colour 
     }
   }
   // What stands in a list is always a paragraph there.
-  marked.walkTokens(tokens, (token) => { if (token.type === 'list_item') for (const inside of (token as Tokens.ListItem).tokens) if (inside.type === 'text') inside.type = 'paragraph'; });
+  void marked.walkTokens(tokens, (token) => { if (token.type === 'list_item') for (const inside of (token as Tokens.ListItem).tokens) if (inside.type === 'text') inside.type = 'paragraph'; });
   // A text that can be written in keeps every space, so only code has lines of its own.
   const html = marked.parser(tokens).replace(CODE_OR_LINE, (_, code: string | undefined, between: string | undefined) => code ?? (between ? '' : ' '));
   return { title, html, parts };

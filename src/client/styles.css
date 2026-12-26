@@ -2,8 +2,17 @@
    ink until the owner picks a colour (look.ts puts it in --own). */
 
 :root {
-  --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', serif;
-  --serif-ja: 'Source Serif 4 Variable', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', serif;
+  /* Letters that neither Inter nor a Han face has, by what Apple, Windows and everybody else call theirs. With serifs where there is one. */
+  --scripts: 'Geeza Pro', 'Arial Hebrew', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Tamil Sangam MN', Thonburi, 'Segoe UI', 'Nirmala UI', 'Leelawadee UI', 'Noto Sans Arabic', 'Noto Sans Hebrew', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Thai';
+  --sans-scripts: 'Inter Variable', -apple-system, var(--scripts), sans-serif;
+  /* Traditional Chinese has its own shapes, and Hangul its own faces. */
+  --sans-hant: 'Inter Variable', 'Traditional Gothic', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --sans-ko: 'Inter Variable', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+  --serif-scripts: 'Noto Naskh Arabic', 'Geeza Pro', 'Times New Roman', 'Noto Serif Hebrew', 'Noto Serif Devanagari', 'Devanagari MT', 'Noto Serif Bengali', 'Bangla MN', 'Noto Serif Tamil', 'Tamil MN', 'Noto Serif Thai', Thonburi;
+  --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', var(--serif-scripts), serif;
+  --serif-ja: 'Source Serif 4 Variable', 'Hiragino Mincho ProN', 'Noto Serif CJK JP', 'Noto Serif JP', 'Yu Mincho', var(--serif-scripts), serif;
+  --serif-hant: 'Source Serif 4 Variable', 'Songti TC', 'Noto Serif CJK TC', 'Noto Serif TC', PMingLiU, var(--serif-scripts), serif;
+  --serif-ko: 'Source Serif 4 Variable', AppleMyungjo, 'Noto Serif CJK KR', 'Noto Serif KR', Batang, var(--serif-scripts), serif;
   --serif: var(--serif-zh);
   --kai: 'LXGW WenKai', 'Kaiti SC', KaiTi, serif;
   --writing: var(--sans);
@@ -23,6 +32,10 @@
   /* The one on the left. */
   --side: 248px;
 }
+/* By its weights, as PingFang SC in tokens.css. */
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Regular'), local('PingFang TC Regular'); font-weight: 300 499; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Medium'), local('PingFang TC Medium'); font-weight: 500 599; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Semibold'), local('PingFang TC Semibold'); font-weight: 600 900; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
 /* What is seen of the page: all of it, or what a keyboard laid over it leaves (keyboard.ts). */
 :root { --high: 0px; --tall: 100dvh; --low: 0px; --foot: env(safe-area-inset-bottom, 0px); }
 :root[data-keys] { --foot: 0px; }
@@ -31,12 +44,28 @@
 :root { --liked: 1; --system: 1; --type: calc(var(--liked) * var(--system)); }
 :root[data-scale='small'] { --liked: 0.93; }
 :root[data-scale='large'] { --liked: 1.13; }
+/* An iPhone's own come first, as in tokens.css. */
+@supports (-webkit-touch-callout: none) {
+  :root { --sans-scripts: -apple-system, sans-serif; --sans-hant: -apple-system, 'PingFang TC', sans-serif; --sans-ko: -apple-system, 'Apple SD Gothic Neo', sans-serif; }
+}
 :root:lang(ja) { --serif: var(--serif-ja); }
 /* A Latin line is read with ease up to three alphabets long, and 44 em of Inter are more (useMeasure in look.ts). */
 :root[data-latin] { --fill: calc(10 / 11); }
 /* A text has the letters of its own language, whichever the interface is in. */
 :is(.title, .prose) { --sans: var(--sans-zh); --serif: var(--serif-zh); --writing: var(--sans); }
 :is(.title, .prose):lang(ja) { --sans: var(--sans-ja); --serif: var(--serif-ja); }
+:is(.title, .prose):is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)) { --sans: var(--sans-hant); --serif: var(--serif-hant); --kai: 'LXGW WenKai TC', 'Kaiti TC', BiauKai, DFKai-SB, var(--serif-hant); }
+:is(.title, .prose):is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { --sans: var(--sans-scripts); }
+/* No Kai has Hangul. */
+:is(.title, .prose):lang(ko) { --sans: var(--sans-ko); --serif: var(--serif-ko); --kai: var(--serif-ko); }
+/* The same outside the text, in a list or over a link: one Han character is drawn four ways. */
+[lang]:not(html, .title, .prose, .serp):lang(zh) { --sans: var(--sans-zh); font-family: var(--sans); }
+[lang]:not(html, .title, .prose, .serp):lang(ja) { --sans: var(--sans-ja); font-family: var(--sans); }
+[lang]:not(html, .title, .prose, .serp):is(:lang(zh-Hant), :lang(zh-TW), :lang(zh-HK), :lang(zh-MO)) { --sans: var(--sans-hant); font-family: var(--sans); }
+[lang]:not(html, .title, .prose, .serp):lang(ko) { --sans: var(--sans-ko); font-family: var(--sans); }
+[lang]:not(html, .title, .prose, .serp):is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { --sans: var(--sans-scripts); font-family: var(--sans); }
+/* Korean breaks between words, as it is printed, and inside one only that is longer than the line. */
+[lang|='ko'] { word-break: keep-all; overflow-wrap: break-word; }
 :root[data-font='serif'], :root[data-font='serif'] :is(.title, .prose) { --writing: var(--serif); }
 :root[data-font='kai'], :root[data-font='kai'] :is(.title, .prose) { --writing: var(--kai); }
 :root[data-font='mono'], :root[data-font='mono'] :is(.title, .prose) { --writing: var(--code), var(--sans); }
@@ -343,7 +372,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
 
 .spinner { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: turn 800ms linear infinite; }
 
@@ -608,7 +636,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry-text { grid-area: text; }
 .entry-title { font: var(--font-name); }
 .entry-title > a { letter-spacing: var(--track-name); }
-:is(.entry-title > a, .entry-opening) { unicode-bidi: plaintext; text-align: match-parent; }
+:is(.entry-title > a, .entry-opening, .row-label[lang]) { unicode-bidi: plaintext; text-align: match-parent; }
 .entry-opening { margin-top: var(--space-half); font: var(--font-row); transition: opacity var(--slow); }
 .entry-opening[data-unread] { min-height: 20px; opacity: 0; }
 .entry-foot { grid-area: tags; }
@@ -716,6 +744,8 @@ form.set-row { scroll-margin: 24px; }
 .set-off:hover { background: var(--danger-soft); color: var(--danger); }
 
 .pics + .set-box { margin-top: var(--space-4); }
+.pic .mark { width: 24px; height: 24px; background: none; font-size: 18px; }
+.pic .mark i { width: 20px; height: 20px; }
 .pic-face { font-size: 28px; font-weight: 450; line-height: 1; color: var(--ink); }
 .pic-face[data-id='serif'] { font-family: var(--serif); }
 .pic-face[data-id='kai'] { font-family: var(--kai); }
@@ -1056,6 +1086,7 @@ a.use:hover { background: var(--hover); }
 .door-ask [aria-disabled] { opacity: 0.55; cursor: default; }
 .door-ask :is(button, a):focus-visible { outline: 1px solid var(--ink); outline-offset: 2px; }
 .door-ask code { font: 13px var(--code); color: var(--ink); white-space: nowrap; }
+.door-ask code.long { white-space: normal; overflow-wrap: anywhere; user-select: all; }
 /* The maker's row, as on their other sites. */
 .maker { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin: 0 28px; padding: 16px 0 max(16px, var(--foot)); border-top: var(--hair) solid var(--line); color: var(--ink-2); font-size: 13px; }
 .maker a { display: flex; align-items: center; gap: 12px; color: inherit; }
@@ -1155,9 +1186,16 @@ a.use:hover { background: var(--hover); }
 :is(.title, .prose):is(:lang(en), :lang(es), :lang(fr), :lang(de), :lang(pt), :lang(it), :lang(nl), :lang(pl), :lang(cs), :lang(sv), :lang(da), :lang(nb), :lang(fi), :lang(hu), :lang(ro), :lang(tr), :lang(id), :lang(ms), :lang(tl)) { --title: 1.22; --title-track: -0.02em; --h2: 1.3; --h2-track: -0.018em; --h3: 1.4; --h3-track: -0.014em; --text-track: -0.011em; --text-serif: 1.0625; }
 /* A letter this large has room of its own at its side, and a disc looks set in: both go out by as much, so that all lines begin at one edge. */
 .column > h1 > .title { translate: -0.03em; }
+.column > h1 > .title:dir(rtl) { translate: 0.03em; }
 .title { font-size: calc(var(--words) * 1.75); font-weight: 600; line-height: var(--title); letter-spacing: var(--title-track); }
 @supports (-webkit-touch-callout: none) { :root :is(.title, .prose) { --title-track: -0.012em; --h2-track: -0.008em; --h3-track: 0em; --text-track: 0em; } }
 :root:not([data-font='sans']) :is(.title, .prose) { --title-track: 0em; --h2-track: 0em; --h3-track: 0em; --text-track: 0em; }
+/* Letters that are joined, or carry signs around them, stand as their face has them. */
+:root :is(.title, .prose):is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { --title-track: 0em; --h2-track: 0em; --h3-track: 0em; --text-track: 0em; }
+/* Those signs stand over and under the line, and need the room. */
+:is(.title, .prose):is(:lang(ar), :lang(fa), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { --title: 1.5; --h2: 1.6; --h3: 1.6; }
+/* A title has no paragraph in it to say which way it runs, as `.prose` has: its first letter does. */
+.title:not(textarea) { unicode-bidi: plaintext; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
 /* Close to the title and well away from the text. What can be changed is a capsule, and the edge that one sees of it stands under the title, not the sign in it. */
@@ -1175,9 +1213,12 @@ textarea.title::placeholder { opacity: 0.45; }
 /* Where something is still to be said. */
 .facts .fact-value:placeholder-shown, .facts .fact-value:empty { min-width: 4em; border-color: var(--line-2); }
 .facts textarea:focus { outline: 0; border-color: var(--ink-3); }
-.translate { margin: calc(var(--space-2) * -1) 0 var(--space-5); color: var(--ink-3); }
-.translate button { color: var(--accent); }
-.translate button:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* It stands where the words will, and there is nothing to write in until they are there. */
+.translate-comes + .ed { display: none; }
+
+/* One of the languages behind it has fallen behind. */
+button[data-going] > .icon { animation: breathe 1.8s ease-in-out infinite alternate; }
+button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
 .cover { position: relative; margin-bottom: var(--space-6); }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */
@@ -1260,6 +1301,9 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
 .prose :is(pre, code) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .prose strong { font-weight: 640; }
+/* Nor have these an italic. Korean faces have a weight between; many of the others only regular and bold. */
+em:lang(ko) { font-style: normal; font-weight: 500; }
+em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-style: normal; font-weight: 600; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--accent); }
 .prose :is(ul, ol) { padding-inline-start: 1.6em; list-style: disc; }
@@ -1289,7 +1333,8 @@ textarea.title::placeholder { opacity: 0.45; }
 .prose code { padding: 0.12em 0.36em; letter-spacing: 0; border-radius: var(--radius-xs); background: var(--hover); font: 0.875em var(--code); }
 .prose pre { padding: var(--space-4); border-radius: var(--radius-s); background: var(--hover); font: 13px/1.7 var(--code); font-variant-ligatures: none; tab-size: 2; overflow-x: auto; }
 /* Code runs on to the side, so that a line is a line and its number stands beside it. */
-.ed-code { --code-ink: light-dark(#3d3b38, #cfccc6); --code-back: color-mix(in oklab, var(--page), var(--ink) 4%); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-block: 1.4em; border-radius: var(--radius-s); background: var(--code-back); color: var(--code-ink); }
+/* Code is read from the left, and so are its numbers and its name. */
+.ed-code { direction: ltr; --code-ink: light-dark(#3d3b38, #cfccc6); --code-back: color-mix(in oklab, var(--page), var(--ink) 4%); position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-block: 1.4em; border-radius: var(--radius-s); background: var(--code-back); color: var(--code-ink); }
 .ed-code[data-selected] { box-shadow: var(--shadow-focus); }
 .ed-code pre { grid-column: 2; min-width: 0; margin: 0; background: none; border-radius: 0; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .ed-code pre :is(code, [data-node-view-content-react]) { display: block; width: max-content; min-width: 100%; white-space: pre !important; }
@@ -1322,7 +1367,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose pre code { padding: 0; background: none; font: inherit; }
 .prose hr { margin: 2em 0; border: 0; border-top: var(--hair) solid var(--line-2); cursor: pointer; }
 .prose img, .prose video { max-width: 100%; height: auto; }
-.prose .is-empty::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); opacity: 0.7; pointer-events: none; }
+.prose .is-empty::before { content: attr(data-placeholder); float: inline-start; height: 0; color: var(--ink-3); opacity: 0.7; pointer-events: none; }
 /* What counts by itself is no part of the text, and stands before the caret in a line without words. */
 .prose [data-count]::before { content: attr(data-count); float: none; height: auto; color: inherit; opacity: 1; pointer-events: none; }
 .prose .ProseMirror-selectednode { outline: 0; }
@@ -1392,7 +1437,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-references .references { margin: 0; font-size: 0.9em; line-height: 1.6; overflow-wrap: anywhere; }
 .ed-references ol.references { padding-inline-start: 2.4em; list-style: none; counter-reset: reference; }
 .ed-references ol.references > li { counter-increment: reference; }
-.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: left; margin-inline-start: -2.4em; font-variant-numeric: tabular-nums; }
+.ed-references ol.references > li::before { content: '[' counter(reference) ']'; float: inline-start; margin-inline-start: -2.4em; font-variant-numeric: tabular-nums; }
 .ed-references ul.references { padding: 0; list-style: none; }
 .ed-references ul.references > li { padding-inline-start: 1.6em; text-indent: -1.6em; }
 .ed-references .references > li { margin: 0.35em 0; }
@@ -1558,7 +1603,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-audio .song-art img { width: 100%; height: 100%; object-fit: cover; }
 .ed-audio-text { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-half) var(--space-4); min-width: 0; }
 .ed-audio-title { font-size: 15px; font-weight: 580; line-height: 24px; }
-.ed-audio-title[data-empty]::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
+.ed-audio-title[data-empty]::before { content: attr(data-placeholder); float: inline-start; height: 0; color: var(--ink-3); pointer-events: none; }
 /* The title and the time share a line, and what has been heard runs under both. */
 .ed-audio-line { display: contents; }
 .ed-audio-line > span { grid-area: 1 / 2; font-size: 12px; line-height: 20px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -1578,7 +1623,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-paper-sign { --icon: 18px; display: flex; flex: none; color: var(--ink-3); }
 .ed-paper-text { flex: 1; min-width: 0; }
 .ed-paper-title { font-size: 15px; font-weight: 580; line-height: 24px; overflow-wrap: anywhere; }
-.ed-paper-title[data-empty]::before { content: attr(data-placeholder); float: left; height: 0; color: var(--ink-3); pointer-events: none; }
+.ed-paper-title[data-empty]::before { content: attr(data-placeholder); float: inline-start; height: 0; color: var(--ink-3); pointer-events: none; }
 .ed-paper-about { display: block; font-size: 12px; line-height: 18px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .ed-paper-about[data-bad] { color: var(--danger); }
 
@@ -1612,7 +1657,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-tint-red { --tint: light-dark(#faebe7, #30211e); }
 .ed-tint-pink { --tint: light-dark(#f9ebf1, #2e2027); }
 .ed-tint-purple { --tint: light-dark(#f0ecf8, #27222f); }
-.ed-callout { display: flex; gap: var(--space-2); margin-block: 1.3em; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3); border-radius: var(--radius-s); background: var(--tint); }
+.ed-callout { display: flex; gap: var(--space-2); margin-block: 1.3em; padding-block: var(--space-3); padding-inline: var(--space-3) var(--space-4); border-radius: var(--radius-s); background: var(--tint); }
 .ed-callout-text { flex: 1; min-width: 0; }
 .ed-emoji { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-s); font-size: 17px; line-height: 1; color: var(--ink-3); transition: background-color var(--quick); }
 .ed-emoji:is(:hover:enabled, [aria-expanded='true']) { background: var(--press); }
@@ -1623,11 +1668,13 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-colors button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--raise), 0 0 0 3px var(--ink-3); }
 
 .ed-toggle { margin-block: 1.1em; }
-.ed-toggle-top { display: flex; align-items: center; gap: var(--space-half); margin-left: calc((var(--space-6) + var(--space-half)) * -1); }
+.ed-toggle-top { display: flex; align-items: center; gap: var(--space-half); margin-inline-start: calc((var(--space-6) + var(--space-half)) * -1); }
 .ed-toggle-top button { --icon: 16px; display: grid; flex: none; place-items: center; width: 24px; height: 28px; border-radius: var(--radius-xs); color: var(--ink-3); }
 .ed-toggle-top button:hover { background: var(--hover); color: var(--ink); }
 .ed-toggle-top .icon { transition: rotate var(--quick) var(--ease); }
 .ed-toggle[data-open] > .ed-toggle-top .icon { rotate: 90deg; }
+.ed-toggle-top .icon:dir(rtl) { scale: -1 1; }
+.ed-toggle[data-open] > .ed-toggle-top .icon:dir(rtl) { rotate: -90deg; }
 .ed-toggle-top input { flex: 1; height: 28px; font: 600 1em/28px var(--writing); text-overflow: ellipsis; }
 .ed-toggle-in { padding: var(--space-1) 0 0; }
 .ed-toggle:not([data-open]) > .ed-toggle-in { display: none; }
@@ -1652,7 +1699,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose :is(td, th) { position: relative; min-width: 84px; padding: var(--space-2) var(--space-3); border-bottom: var(--hair) solid var(--line-2); text-align: start; vertical-align: top; }
 .prose tr:first-child > * { border-top: var(--hair) solid transparent; }
 .prose th { font-weight: 600; }
+/* A cell of figures alone has no letter to say which way it runs: it stands where the rest of its column does. */
 .prose :is(td, th) > p { margin: 0; }
+.prose :is(td, th) > p:dir(rtl) { text-align: right; }
 .prose .selectedCell { background: var(--accent-soft); }
 .ed-table-tools { font-family: var(--sans); }
 .ed-table-handle { position: absolute; z-index: 6; display: grid; place-items: center; width: 24px; height: 15px; border-radius: var(--radius-xs); background: var(--raise); box-shadow: var(--shadow); color: var(--ink-3); translate: -50% -50%; animation: appear 60ms 60ms both; }
@@ -1950,6 +1999,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
+/* What it comes in beside the original, each on or off. */
+.publish-langs { margin-bottom: var(--space-2); }
+.publish-langs > .set-row { padding-inline: 0; }
+.publish-langs > .publish-held { margin: 0; }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }
@@ -2008,6 +2061,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .part-field button { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .part-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
 .part-foot .history-steps { margin: 0 auto 0 0; }
+.agent-bar > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
+.translate-said { padding: var(--space-1) var(--space-2) var(--space-2); font-weight: 550; }
+.translate-changed { display: grid; gap: var(--space-2); padding: 0 var(--space-2) var(--space-3); color: var(--ink-2); }
+.translate-changed li { padding-inline-start: var(--space-3); border-inline-start: var(--hair) solid var(--line-2); border-radius: 0; overflow-wrap: anywhere; }
+.translate-changed [data-gone] { color: var(--ink-3); }
 
 /* --- Narrow screens, fingers, calm ------------------------------------------------------------------------------------ */
 
@@ -2419,7 +2477,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .cover { margin: -20px -20px 20px; }
   .cover img { --round: 0px; aspect-ratio: 1.9; border-radius: 0; }
   .cover figcaption { padding: 0 20px; }
-  .ed-toggle-top { margin-left: -4px; }
+  .ed-toggle-top { margin-inline-start: -4px; }
   .ed-link-image { width: 96px; }
   .tag-slug { visibility: hidden; }
   .dialog-history .dialog-in { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) 34%; }

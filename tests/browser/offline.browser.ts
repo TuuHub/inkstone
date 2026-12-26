@@ -2,7 +2,8 @@
 
 import { expect, test, textOf } from './page.ts';
 
-test('with offline mode everything is there without a network', async ({ inside: page, context }) => {
+test('with offline mode everything is there without a network', async ({ inside: page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'In the others Playwright cuts the line before the service worker is asked, or not for the WebSocket');
   test.slow();
   await page.goto('/settings/write');
   await page.getByRole('switch', { name: 'Offline mode' }).click();

@@ -10,6 +10,7 @@ import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
+const isTold = (field: string) => !field.startsWith('madeFrom:');
 interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string }
 type FieldChange = Record<string, { from: unknown; to: unknown }>;
 
@@ -35,7 +36,7 @@ export class UnreadEdits {
       by: all(rows.map((row) => row.by)),
       at: rows.at(-1)!.at,
       bodies: all(rows.flatMap((row) => row.body ?? [])),
-      fields: all(rows.flatMap((row) => (row.fields ? Object.keys(JSON.parse(row.fields) as FieldChange) : []))),
+      fields: all(rows.flatMap((row) => (row.fields ? Object.keys(JSON.parse(row.fields) as FieldChange).filter(isTold) : []))),
       jobs: [...new Map(rows.map(({ by, why, at }): [string, Job] => [`${by}\n${why}`, { by, why, at }])).values()],
     };
     this.store.set('post', post, { unread });
@@ -57,6 +58,11 @@ export class UnreadEdits {
     this.tell(before.id);
   }
 
+  /** What a translation was made from goes back with what was written in it, and is nothing to be told of by itself. */
+  noteMade(before: Post, set: Record<string, unknown>, by: string, why = ''): void {
+    if (this.rows(before.id, by, why).some(({ body }) => body)) this.noteFields(before, set, by, why);
+  }
+
   /** What each did, in the order they began. */
   parts(post: string, whose?: string, why?: string): Part[] {
     return [...Map.groupBy(this.rows(post, whose, why), ({ by }) => by)].map(([by, rows]) => {
@@ -64,7 +70,7 @@ export class UnreadEdits {
       for (const row of rows) {
         for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) fields[key] = { from: key in fields ? fields[key]!.from : from, to };
       }
-      return { by, at: rows.at(-1)!.at, bodies: [...new Set(rows.flatMap((row) => row.body ?? []))], fields: Object.fromEntries(Object.entries(fields).filter(([, { from, to }]) => !same(from, to))) };
+      return { by, at: rows.at(-1)!.at, bodies: [...new Set(rows.flatMap((row) => row.body ?? []))], fields: Object.fromEntries(Object.entries(fields).filter(([key, { from, to }]) => isTold(key) && !same(from, to))) };
     });
   }
 

@@ -48,7 +48,7 @@ function textOf({ html }: Doc): object {
   // There is nothing for keys in a text. Set apart they are still.
   for (const key of body.querySelectorAll('kbd')) { const code = document.createElement('code'); code.textContent = key.textContent; key.replaceWith(code); }
   // Its colours are the editor's to give.
-  for (const code of body.querySelectorAll('pre > code')) code.textContent = code.textContent!;
+  for (const code of body.querySelectorAll('pre > code')) code.replaceChildren(code.textContent!);
   return Reader.fromSchema(reader.schema).parse(body).toJSON() as object;
 }
 

@@ -35,6 +35,8 @@ while (!await isUp()) { if (server.exitCode !== null) throw new Error('It did no
 const up = performance.now() - began;
 /** Milliseconds of processor time so far, of all its threads. */
 const cpu = () => { const stat = readFileSync(`/proc/${server.pid}/stat`, 'utf8').split(') ')[1]!.split(' '); return (Number(stat[11]) + Number(stat[12])) * 10; };
+/** For each of so many. It is told in tens of milliseconds, so a difference of less than `step` is none. */
+const cost = (before: number, count: number) => ({ 'cpu ms each': (cpu() - before) / count, step: 10 / count });
 const memory = () => Math.round(Number(readFileSync(`/proc/${server.pid}/status`, 'utf8').match(/VmRSS:\s+(\d+)/u)![1]) / 1024);
 
 const said: { what: string; [more: string]: number | string }[] = [];
@@ -53,7 +55,7 @@ async function ask(what: string, path: string, headers: Record<string, string> =
   const at = (which: string) => { const [, value, unit] = out.match(new RegExp(`${which}%\\s+([\\d.]+)(us|ms|s|m)`, 'u')) ?? []; return value ? Number(value) * ms(unit!) : NaN; };
   const done = Number(out.match(/(\d+) requests in/u)![1]);
   const bad = Number(out.match(/Non-2xx or 3xx responses: (\d+)/u)?.[1] ?? 0);
-  say(what, { status: once.status, bytes: size, 'req/s': Number(out.match(/Requests\/sec:\s+([\d.]+)/u)![1]), p50: at('50'), p99: at('99'), 'cpu ms each': (cpu() - before) / done, ...(bad ? { bad } : {}) });
+  say(what, { status: once.status, bytes: size, 'req/s': Number(out.match(/Requests\/sec:\s+([\d.]+)/u)![1]), p50: at('50'), p99: at('99'), ...cost(before, done), ...(bad ? { bad } : {}) });
 }
 
 if (part('read')) {
@@ -138,7 +140,7 @@ async function come(what: string, cookie: string, times: number, hello: object =
   const took: number[] = [];
   let first: Line['first'] = null;
   for (let n = 0; n < times; n += 1) { const at = performance.now(); const line = await connect(cookie, hello); took.push(performance.now() - at); first = line.first; line.socket.close(); }
-  say(what, { type: first!.type, MB: first!.bytes / 1e6, p50: middle(took), 'cpu ms each': (cpu() - before) / times });
+  say(what, { type: first!.type, MB: first!.bytes / 1e6, p50: middle(took), ...cost(before, times) });
   return first;
 }
 /** All that a page gets that has nothing yet, the way it asks for it: first what the server holds ready for such, where it does. */
@@ -170,7 +172,7 @@ async function arriving(what: string, all: string[], together = false): Promise<
   const before = cpu();
   const each = [];
   if (together) each.push(...await Promise.all(all.map(arrive))); else for (const cookie of all) each.push(await arrive(cookie));
-  say(what, { MB: each[0]!.bytes / 1e6, asked: each[0]!.asked, 'p50 first': middle(each.map(({ first }) => first)), 'p50 all': middle(each.map(({ whole }) => whole)), 'cpu ms each': (cpu() - before) / each.length });
+  say(what, { MB: each[0]!.bytes / 1e6, asked: each[0]!.asked, 'p50 first': middle(each.map(({ first }) => first)), 'p50 all': middle(each.map(({ whole }) => whole)), ...cost(before, each.length) });
 }
 if (part('come')) {
   await arriving('a new browser, the first', [cookies[0]!]);
@@ -200,7 +202,7 @@ if (['write', 'crowd', 'back'].some(part)) {
     for (let n = 0; n < times && performance.now() < start + LONG; n += 1) { const at = performance.now(); await make(n); took.push(performance.now() - at); }
     const all = performance.now() - start;
     await Bun.sleep(300);
-    say(what, { 'per s': took.length / all * 1000, p50: middle(took), p99: middle(took, 0.99), 'cpu ms each': (cpu() - before) / took.length, ...(others.length ? { told: (heard() - told) / took.length } : {}) });
+    say(what, { 'per s': took.length / all * 1000, p50: middle(took), p99: middle(took, 0.99), ...cost(before, took.length), ...(others.length ? { told: (heard() - told) / took.length } : {}) });
   };
   const post = (n: number) => `post-${String((n * 10 + 5) % posts).padStart(6, '0')}`;
   if (part('write')) {
@@ -220,7 +222,7 @@ if (['write', 'crowd', 'back'].some(part)) {
       await Bun.sleep(rest * index / writers.length);
       while (performance.now() < start + LONG) { const at = performance.now(); await make(line, index); waits.push(performance.now() - at); if (rest) await Bun.sleep(Math.max(0, at + rest - performance.now())); }
     }));
-    say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / waits.length, 'cpu %': (cpu() - before) / (performance.now() - start) * 100 });
+    say(what, { 'per s': waits.length / (performance.now() - start) * 1000, p50: middle(waits), p99: middle(waits, 0.99), ...cost(before, waits.length), 'cpu %': (cpu() - before) / (performance.now() - start) * 100 });
     // Whatever is still on its way.
     await Bun.sleep(1500);
   };
@@ -251,7 +253,7 @@ if (['write', 'crowd', 'back'].some(part)) {
       waits.push(performance.now() - start);
       return line;
     })));
-    say('1000 come back at once', { p50: middle(waits), p99: middle(waits, 0.99), 'cpu ms each': (cpu() - before) / 1000 });
+    say('1000 come back at once', { p50: middle(waits), p99: middle(waits, 0.99), ...cost(before, 1000) });
     await Bun.sleep(1000);
   }
   for (const line of [owner, ...others]) line.socket.close();
@@ -259,7 +261,7 @@ if (['write', 'crowd', 'back'].some(part)) {
 
 if (part('agent')) {
   const v1 = async (name: string, given: object) => { const answer = await fetch(`${origin}/v1/${name}`, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify(given) }); if (!answer.ok) throw new Error(`${name}: ${answer.status} ${await answer.text()}`); return answer.text(); };
-  const measure = async (what: string, times: number, make: (n: number) => Promise<unknown>) => { const [before, start] = [cpu(), performance.now()]; const took: number[] = []; for (let n = 0; n < times && performance.now() < start + LONG; n += 1) { const at = performance.now(); await make(n); took.push(performance.now() - at); } say(what, { p50: middle(took), p99: middle(took, 0.99), 'cpu ms each': (cpu() - before) / took.length }); };
+  const measure = async (what: string, times: number, make: (n: number) => Promise<unknown>) => { const [before, start] = [cpu(), performance.now()]; const took: number[] = []; for (let n = 0; n < times && performance.now() < start + LONG; n += 1) { const at = performance.now(); await make(n); took.push(performance.now() - at); } say(what, { p50: middle(took), p99: middle(took, 0.99), ...cost(before, took.length) }); };
   await measure('an agent lists posts', 15, () => v1('list_posts', {}));
   await measure('an agent searches', 20, () => v1('list_posts', { query: 'rain' }));
   await measure('an agent reads one', 30, (n) => v1('read_post', { post: `post-${String(n * 10).padStart(6, '0')}` }));

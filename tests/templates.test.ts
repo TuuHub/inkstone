@@ -150,8 +150,8 @@ test('an agent writes homework as a person does', async () => {
   await ask(wren, 'set_post', { post: id, from: '', why: 'w' });
   expect(at.store.get('post', id)).toMatchObject({ follows: '', numbering: '', sheet: null, facts: [] });
 
-  for (const [sheet, why] of [[{}, 'numbering'], [{ numbering: 'roman' }, 'numbering'], [{ look: 'loud' }, 'look'], [{ facts: ['a'] }, 'facts']] as const) expect(ask(wren, 'set_post', { post: id, sheet, why: 'w' })).rejects.toThrow(why);
-  expect(ask(wren, 'create_post', { markdown: 'A' })).rejects.toThrow('title');
+  for (const [sheet, why] of [[{}, 'numbering'], [{ numbering: 'roman' }, 'numbering'], [{ look: 'loud' }, 'look'], [{ facts: ['a'] }, 'facts']] as const) await expect(ask(wren, 'set_post', { post: id, sheet, why: 'w' })).rejects.toThrow(why);
+  await expect(ask(wren, 'create_post', { markdown: 'A' })).rejects.toThrow('title');
   for (const one of [id, second.id]) change(one, 'delete', {});
 });
 
@@ -166,7 +166,7 @@ test('an agent keeps one, finds it, and begins a post as it', async () => {
   expect(posts).toMatchObject([{ id, kind: 'template' }]);
   expect(posts[0]).not.toHaveProperty('status');
   expect((await ask(wren, 'list_posts', { kept_as: 'snippet' })).posts).toEqual([]);
-  expect(ask(wren, 'publish_post', { post: id })).rejects.toThrow('never goes out');
+  await expect(ask(wren, 'publish_post', { post: id })).rejects.toThrow('never goes out');
 
   await ask(wren, 'create_post', { title: 'The first week', from: id });
   const first = at.store.list('post').find(({ title }: Any) => title === 'The first week');
@@ -180,10 +180,10 @@ test('an agent keeps one, finds it, and begins a post as it', async () => {
   expect(await space({ template: 'Week of {date}' })).toMatchObject({ template: 'Week of {date}' });
   expect(at.store.get('space', 'default').begins).toBe(id);
   expect(await space({ template: 'meeting' })).toMatchObject({ template: 'meeting' });
-  expect(space({ template: 'The first week' })).rejects.toThrow('no template');
+  await expect(space({ template: 'The first week' })).rejects.toThrow('no template');
   expect(await space({ template: '' })).toMatchObject({ template: '' });
   // Begun only as what is a template.
-  expect(ask(wren, 'create_post', { title: 'T', from: first.id })).rejects.toThrow('is no template');
+  await expect(ask(wren, 'create_post', { title: 'T', from: first.id })).rejects.toThrow('is no template');
 });
 
 test('what something is kept as stays, and nothing lies under it', () => {

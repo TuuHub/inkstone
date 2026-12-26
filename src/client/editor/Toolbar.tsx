@@ -190,6 +190,13 @@ export interface ToolbarHandle {
   keepSnippet: () => void;
 }
 
+/** Whether words are chosen that can be marked. */
+function hasWords(editor: Editor): boolean {
+  const { selection, doc } = editor.state;
+  return !selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof CellSelection)
+    && !editor.isActive('codeBlock') && doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
+}
+
 /** `quiet`: it only comes for what is asked for: a link, or the name of a snippet. */
 export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { editor: Editor; quiet?: boolean; /** Left out where nothing can be kept. */ keep?: Keep; targets: Targets; handle: React.RefObject<ToolbarHandle | null>; onRemark?: () => void }) {
   const [held, setHeld] = React.useState(false);
@@ -202,10 +209,8 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     editor,
     selector: ({ editor: ed }) => {
       const { selection } = ed.state;
-      const text = !selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof CellSelection)
-        && !ed.isActive('codeBlock') && ed.state.doc.textBetween(selection.from, selection.to, ' ').trim() !== '';
       return {
-        text,
+        text: hasWords(ed),
         from: selection.from,
         to: selection.to,
         kind: kindAt(ed),
@@ -256,13 +261,14 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
 
   React.useImperativeHandle(handle, () => ({
     editLink: () => {
-      if (!now.text && !now.link) return false;
+      // Asked of the text itself: the key can come before the bar has heard of what was chosen.
+      if (!hasWords(editor) && !editor.isActive('link')) return false;
       setDismissed(false);
       setMode('link');
       return true;
     },
     keepSnippet: () => { setDismissed(false); setMode('name'); },
-  }), [now.text, now.link]);
+  }), [editor]);
 
   const asks = mode !== 'marks';
   const open = asks || (!quiet && now.text && !now.plain && !held && !dismissed && (now.focused || menu !== null));

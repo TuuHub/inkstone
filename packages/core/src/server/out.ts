@@ -4,7 +4,7 @@
 
 import { lead } from './addresses.ts';
 import { postsAt } from '../shared/text/posts.ts';
-import type { Watched } from './db.ts';
+import type { Database, Watched } from './db.ts';
 import type { Published } from './release.ts';
 
 interface Listed { post: string; space: string; slug: string; /** Everything but the words. */ brief: Published; /** The posts that its words lead to. */ leads: string[] }
@@ -14,6 +14,39 @@ const brief = (post: Published): Published => ({ ...post, texts: Object.fromEntr
 
 /** As it comes out of the database again. */
 const plain = <Of>(value: Of): Of => JSON.parse(JSON.stringify(value)) as Of;
+
+/**
+ * So many letters of what went out stand in one row: three bytes each at most,
+ * and at the edge a row holds 8 MB. A post that is longer has its pieces beside
+ * it, and in its own row all but the words, which a version from before reads
+ * as a post without any.
+ */
+export const PIECE = 2_000_000;
+const IN_PIECES = '{"pieces":';
+
+/** Whose pieces: of what is out, or of what was taken down. */
+type Pieces = 'published_pieces' | 'taken_pieces';
+
+/** What went out of a post, by what stands in its row. */
+export function contentOf(db: Database, post: string, content: string, from: Pieces = 'published_pieces'): string {
+  if (!content.startsWith(IN_PIECES)) return content;
+  return db.query<{ piece: string }, [string]>(`SELECT piece FROM ${from} WHERE post = ? ORDER BY n`).all(post).map(({ piece }) => piece).join('');
+}
+
+/** Puts by the pieces of one, if it is too long for its row, and gives what is to stand there. */
+export function inPieces(db: Database, post: string, said: string, into: Pieces = 'published_pieces'): string {
+  db.query(`DELETE FROM ${into} WHERE post = ?`).run(post);
+  if (said.length <= PIECE) return said;
+  const add = db.query(`INSERT INTO ${into} (post, n, piece) VALUES (?, ?, ?)`);
+  let n = 0;
+  for (let at = 0, to = 0; at < said.length; at = to, n += 1) {
+    to = Math.min(said.length, at + PIECE);
+    // The two halves of a letter stay together.
+    if (to < said.length && (said.charCodeAt(to - 1) & 0xfc00) === 0xd800) to -= 1;
+    add.run(post, n, said.slice(at, to));
+  }
+  return JSON.stringify({ pieces: n, ...brief(JSON.parse(said) as Published) });
+}
 
 export class Out {
   private rows = new Map<string, Listed>();
@@ -44,7 +77,10 @@ export class Out {
     this.anew = this.times += 1;
     if (this.turns.published !== published) {
       const rows = this.db.query<{ post: string; space: string; slug: string; content: string }, []>('SELECT post, space, slug, content FROM published ORDER BY rowid').all();
-      this.rows = new Map(rows.map(({ content, ...row }) => [row.post, { ...row, brief: brief(JSON.parse(content) as Published), leads: this.leadsIn(content) }]));
+      this.rows = new Map(rows.map(({ content, ...row }) => {
+        const all = contentOf(this.db, row.post, content);
+        return [row.post, { ...row, brief: brief(JSON.parse(all) as Published), leads: this.leadsIn(all) }];
+      }));
     }
     this.turns = { published, addresses };
     this.isLined = false;
@@ -93,7 +129,7 @@ export class Out {
   /** With them. */
   whole(post: string): Published | null {
     const row = this.db.query<{ content: string }, [string]>('SELECT content FROM published WHERE post = ?').get(post);
-    return row && JSON.parse(row.content) as Published;
+    return row && JSON.parse(contentOf(this.db, post, row.content)) as Published;
   }
   /** The addresses it had in a space before the one it has. */
   former(space: string, { id, slug }: { id: string; slug: string }): string[] {
@@ -133,7 +169,7 @@ export class Out {
     const said = JSON.stringify(content);
     this.then(post, () => {
       this.db.query('INSERT INTO published (post, space, release, slug, content, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (post) DO UPDATE SET space = excluded.space, release = excluded.release, slug = excluded.slug, content = excluded.content, at = excluded.at')
-        .run(post, space, release, slug, said, at);
+        .run(post, space, release, slug, inPieces(this.db, post, said), at);
       lead(this.db, space, slug, post);
     }, () => {
       this.rows.set(post, { post, space, slug, brief: plain(brief(content)), leads: this.leadsIn(said) });
@@ -143,7 +179,7 @@ export class Out {
   /** The same release, looking different. */
   change(post: string, content: Published): void {
     const said = JSON.stringify(content);
-    this.then(post, () => { this.db.query('UPDATE published SET content = ? WHERE post = ?').run(said, post); }, () => {
+    this.then(post, () => { this.db.query('UPDATE published SET content = ? WHERE post = ?').run(inPieces(this.db, post, said), post); }, () => {
       const row = this.rows.get(post);
       if (row) this.rows.set(post, { ...row, brief: plain(brief(content)), leads: this.leadsIn(said) });
       return true;
@@ -151,6 +187,6 @@ export class Out {
   }
   drop(post: string): void {
     this.moves += 1;
-    this.then(post, () => { this.db.query('DELETE FROM published WHERE post = ?').run(post); }, () => !this.rows.delete(post));
+    this.then(post, () => { this.db.query('DELETE FROM published WHERE post = ?').run(post); this.db.query('DELETE FROM published_pieces WHERE post = ?').run(post); }, () => !this.rows.delete(post));
   }
 }

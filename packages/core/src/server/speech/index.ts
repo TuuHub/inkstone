@@ -11,7 +11,7 @@ import { offered, speak, SpeechError, type Wish as Said } from '../../../../spee
 import { joinMp3 } from '../../../../speech/src/sound.ts';
 import { pronounced, secondsOf } from '../../../../speech/src/text.ts';
 import { lineOf, LINES, MAKERS, newestOf, priceOf, VOICES, type Maker } from '../../../../speech/src/voices.ts';
-import { bodyId, inLang, langsOf, postOfBody, type Post } from '../../shared/model.ts';
+import { bodyId, inLang, isKeptBack, langsOf, postOfBody, type Post } from '../../shared/model.ts';
 import {
   NEW_CHOICE, OWNERS, partsOf, readChoice, STYLE_LIMIT, withChoice,
   type Audio, type Choice, type Reading, type SpeechSettings, type Spoken, type Trouble,
@@ -57,10 +57,6 @@ export class Speech {
   private going = new Map<string, Promise<unknown>>();
   private waiting: (() => void)[] = [];
   private busyNow = 0;
-  /** What went wrong with a text last, until it is tried again. */
-  private troubles = new Map<string, Trouble>();
-  /** Models that would not read, and until when they are left alone: the one before them reads. */
-  private refusing = new Map<string, number>();
   private looking = new Map<Maker, Promise<void>>();
   /** Texts being made at a post's own wish once it went out. */
   private following = 0;
@@ -68,6 +64,15 @@ export class Speech {
   constructor(private db: Database, private store: Store, private texts: Texts, private files: Files, private config: Config) {}
 
   get busy(): boolean { return this.going.size > 0 || this.following > 0; }
+
+  // --- What went wrong ---------------------------------------------------------------
+
+  private troubleOf(body: string): Trouble | null {
+    const row = this.db.query<{ trouble: string }, [string]>('SELECT trouble FROM speech_troubles WHERE body = ?').get(body);
+    return row && JSON.parse(row.trouble) as Trouble;
+  }
+  private fail(body: string, trouble: Trouble): void { this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
+  private forgive(): void { this.db.query('DELETE FROM speech_troubles').run(); }
 
   // --- What was chosen --------------------------------------------------------------
 
@@ -107,7 +112,7 @@ export class Speech {
       // The key to one place is not sent on to another.
       if (address !== undefined && URL.parse(address)?.origin !== URL.parse(choice.address)?.origin) this.setKey('custom', '');
     })();
-    this.troubles.clear();
+    this.forgive();
     return null;
   }
 
@@ -115,9 +120,9 @@ export class Speech {
     this.db.query('DELETE FROM speech_keys WHERE maker = ?').run(maker);
     // Another key may have others to choose from.
     this.db.query('DELETE FROM speech_models WHERE maker = ?').run(maker);
-    this.refusing.clear();
+    this.db.query('DELETE FROM speech_refusing').run();
     if (key) this.db.query('INSERT INTO speech_keys (maker, key) VALUES (?, ?)').run(maker, key);
-    this.troubles.clear();
+    this.forgive();
   }
 
   // --- Which model ------------------------------------------------------------------------
@@ -141,12 +146,13 @@ export class Speech {
     await work;
   }
 
-  /** Those that can read for what was chosen, the first one first. */
+  /** Those that can read for what was chosen, the first one first. One that would not is left alone for a while: the one before it reads. */
   private readersOf(maker: Maker, model: string): string[] {
     const line = lineOf(maker, model);
     if (!line) return [model];
     const all = newestOf(line, this.offers(maker)?.names ?? null);
-    const willing = all.filter((id) => (this.refusing.get(id) ?? 0) < Date.now());
+    const refusing = new Set(this.db.query<{ model: string }, [number]>('SELECT model FROM speech_refusing WHERE until >= ?').all(Date.now()).map((row) => row.model));
+    const willing = all.filter((id) => !refusing.has(id));
     return willing.length ? willing : all;
   }
 
@@ -179,7 +185,7 @@ export class Speech {
       if (!other) throw error;
       // Where that does not help either, it was not the model.
       const sound = await read(other).catch(() => { throw error; });
-      this.refusing.set(first!, Date.now() + DAY);
+      this.db.query('INSERT OR REPLACE INTO speech_refusing (model, until) VALUES (?, ?)').run(first!, Date.now() + DAY);
       return sound;
     }
   }
@@ -331,7 +337,7 @@ export class Speech {
     return {
       body, voice: plan.voices[choice.maker] ?? '', style: plan.style, parts: spoken, left, making,
       whole: whole && { url: media(whole.name), seconds: whole.seconds },
-      trouble: this.troubles.get(body) ?? null,
+      trouble: this.troubleOf(body),
       readers: null,
     };
   }
@@ -372,8 +378,8 @@ export class Speech {
   /** Makes what is not there yet: all of it, or the stretches named. Goes on by itself. */
   start(post: Post, lang: string, by: string, { only, again = false }: { only?: number[]; again?: boolean } = {}): Promise<void> {
     const body = bodyId(post, lang);
-    if (!this.ready) { this.troubles.set(body, { kind: 'missing' }); return Promise.resolve(); }
-    this.troubles.delete(body);
+    if (!this.ready) { this.fail(body, { kind: 'missing' }); return Promise.resolve(); }
+    this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(body);
     const { plan, wishes } = this.now(post, lang);
     let stop = false;
     const work = plan.parts.map(async (part, at) => {
@@ -386,7 +392,7 @@ export class Speech {
       } catch (error) {
         // Whatever stopped this one stops the others too.
         stop = true;
-        this.troubles.set(body, this.asTrouble(error));
+        this.fail(body, this.asTrouble(error));
       }
     });
     return Promise.all(work).then(() => undefined);
@@ -456,7 +462,7 @@ export class Speech {
   followUp(post: Post, by: string, then: () => void): void {
     if (!this.choice.auto || !this.ready) return;
     this.following += 1;
-    void Promise.all(langsOf(post).map(async (lang) => { await this.start(post, lang, by); await this.gather(post, lang); }))
+    void Promise.all(langsOf(post).filter((lang) => !isKeptBack(post, lang)).map(async (lang) => { await this.start(post, lang, by); await this.gather(post, lang); }))
       .then(then).catch((error: unknown) => console.error('speech', error)).finally(() => { this.following -= 1; });
   }
 }

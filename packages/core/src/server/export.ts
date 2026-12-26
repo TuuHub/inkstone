@@ -8,7 +8,7 @@ import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, langsOf, MAIN, NEW_POST, NEW_SPACE, type Post } from '../shared/model.ts';
 import { hash, secret } from './auth.ts';
 import type { Config } from './config.ts';
-import type { Files } from './files.ts';
+import { Gone, type Files } from './files.ts';
 import type { Sight } from './people.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -132,7 +132,8 @@ export class Exports {
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.texts.read(this.store.doc(bodyId(post, lang))).toJSON() as unknown])) })),
     };
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
-      const file = await this.files.open(name);
+      // Not looked at first: a bucket at Cloudflare may be asked a thousand times at a go, and each file is read anyway.
+      const file = await this.files.open(name, false);
       return file ? [{ path: `media/${this.files.called(name)}`, bytes: file }] : [];
     }));
     const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
@@ -141,20 +142,27 @@ export class Exports {
 }
 
 const LIMIT = 0xFFFF_FFFF;
+/** So much of a file may be held, so that it is read once. A bucket counts each time. */
+const HELD = 8 * 1024 * 1024;
 const parts = async (file: { stream(): Promise<ReadableStream<Uint8Array>> }) => await file.stream() as unknown as AsyncIterable<Uint8Array>;
 
-/** Files in one, as they are: pictures and film do not get smaller, and text is little. */
+/** Files in one, as they are: pictures and film do not get smaller, and text is little. One that turns out to be gone is left out. */
 export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
   async function* write(): AsyncGenerator<Uint8Array> {
     const list: Uint8Array[] = [];
     let at = 0;
+    let count = 0;
     for (const { path, bytes, at: date } of entries) {
       const file = typeof bytes === 'string' || bytes instanceof Uint8Array ? null : bytes;
       const whole = file ? null : typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes as Uint8Array;
+      const first = file && await parts(file).catch((error: unknown) => { if (error instanceof Gone) return null; throw error; });
+      if (file && !first) continue;
+      count += 1;
       let sum = 0;
       let size = 0;
       // A film is read twice rather than held whole: its sum goes before it.
-      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of await parts(file!)) { sum = crc32(chunk, sum); size += chunk.length; }
+      const held: Uint8Array[] = [];
+      if (whole) { sum = crc32(whole); size = whole.length; } else for await (const chunk of first!) { sum = crc32(chunk, sum); size += chunk.length; if (size <= HELD) held.push(chunk); }
       if (at + size > LIMIT) throw new Error('More than a zip can hold');
       const name = new TextEncoder().encode(path);
       const when = new Date(date ?? Date.now());
@@ -175,14 +183,14 @@ export function zip(entries: Entry[]): ReadableStream<Uint8Array> {
       entry.writeUInt32LE(at, 42);
       list.push(entry, name);
       yield head;
-      if (whole) yield whole; else for await (const chunk of await parts(file!)) yield chunk;
+      if (whole) yield whole; else if (size <= HELD) yield* held; else for await (const chunk of await parts(file!)) yield chunk;
       at += head.length + size;
     }
     const size = list.reduce((sum, part) => sum + part.length, 0);
     const end = Buffer.alloc(22);
     end.set([0x50, 0x4B, 5, 6], 0);
-    end.writeUInt16LE(entries.length, 8);
-    end.writeUInt16LE(entries.length, 10);
+    end.writeUInt16LE(count, 8);
+    end.writeUInt16LE(count, 10);
     end.writeUInt32LE(size, 12);
     end.writeUInt32LE(at, 16);
     yield Buffer.concat([...list, end]);

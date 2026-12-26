@@ -11,8 +11,8 @@ import type { Part } from '../shared/crop.ts';
 import { AvifWriter } from './avif.ts';
 import { createApp, NO_PAGES, type App, type Line, type Pages } from './app.ts';
 import type { Backups } from './backup.ts';
-import { configFrom, type Config, type ConfigFile } from './config.ts';
-import { prepare, type Database } from './db.ts';
+import { configFrom, WrongSetting, type Config, type ConfigFile } from './config.ts';
+import { PASSING, prepare, type Database } from './db.ts';
 import { MEDIA_LIMIT, WIDTHS, type Coming, type Finer, type Ground } from './files.ts';
 import { inFewer } from './lines.ts';
 import { LOCK_BYTES, lockWith, type Lock } from './lock.ts';
@@ -40,7 +40,12 @@ export const DATA = process.env.DATA_DIR ?? 'data';
 
 export function readConfig(env: Record<string, string | undefined> = process.env, folder = DATA): Config {
   const path = join(folder, 'config.json');
-  return configFrom(existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as ConfigFile) : {}, env);
+  return configFrom(existsSync(path) ? parsed(path) : {}, env);
+}
+
+function parsed(path: string): ConfigFile {
+  const text = readFileSync(path, 'utf8');
+  try { return JSON.parse(text) as ConfigFile; } catch (error) { throw new WrongSetting(`${path} is not JSON (${error instanceof Error ? error.message : String(error)})`); }
 }
 
 export function openDatabase(path = join(DATA, 'inkstone.db')): Database & { close(): void } {
@@ -139,7 +144,7 @@ export class Folder implements Ground {
         size += chunk.byteLength;
         if (size > limit) break;
         sum.update(chunk);
-        writer.write(chunk);
+        await writer.write(chunk);
         await writer.flush();
       }
       whole = size > 0 && size <= limit;
@@ -490,6 +495,8 @@ interface With { folder?: string; db?: Database; dist?: string | null; times?: {
 /** `dist`: the folder of the app's own pages. Without them there is only what programs ask for. */
 export function start(config: Config, { folder = DATA, db = openDatabase(join(folder, 'inkstone.db')), dist = join(import.meta.dir, '../../../../dist'), times, reach, ground = new Folder(join(folder, 'media')), port = config.port, backups }: With = {}): { app: App; server: Bun.Server<Peer> } {
   keepListIn(listsIn(folder));
+  // What waits for somebody to come back ends with the process, as it would in memory.
+  for (const table of PASSING) db.exec(`DELETE FROM ${table}`);
   const app = createApp(config, { db, ground, pages: dist === null ? NO_PAGES : pagesFrom(dist), times, reach, backups, lock: lockIn(folder), note: NOTE, room: 64 * 1024 * 1024, zip: (whole) => Bun.gzipSync(whole) });
   ground.sweep();
   app.files.learn(ground.list());

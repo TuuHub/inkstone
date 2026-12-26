@@ -21,6 +21,8 @@ import type { Store } from './store.ts';
 
 /** Several things that change at once are looked at once. */
 const SOON_MS = 5_000;
+/** What could not be looked at is looked at again after so long. */
+const AGAIN_MS = 60_000;
 /** Somebody who writes one comment often writes another. */
 const SETTLES_MS = 60_000;
 const HOUR = '09:00';
@@ -234,7 +236,13 @@ export class Reminders {
   run(now = Date.now()): void {
     if (this.next === null || now < this.next) return;
     this.next = null;
-    for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
+    try {
+      for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
+    } catch (error) {
+      // Or what waits would be forgotten until something else comes.
+      this.next = now + AGAIN_MS;
+      throw error;
+    }
   }
 
   private lookFor(person: string, now: number): void {

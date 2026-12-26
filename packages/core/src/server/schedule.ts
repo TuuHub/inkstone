@@ -10,7 +10,8 @@ import type { Store } from './store.ts';
 /** How long half a sentence is waited for. */
 const PATIENCE_MS = 2 * 60_000;
 const SOON_MS = 5_000;
-const LATER_MS = 60_000;
+/** Between one try that went wrong and the next. After the last the post says so. */
+const WAITS_MS = [1, 2, 4, 8].map((minutes) => minutes * 60_000);
 
 export class Schedule {
   /** When there is something to do, if ever. Whoever keeps the time looks here. */
@@ -49,8 +50,9 @@ export class Schedule {
     return this.store.list('post').filter((post): post is Post & { due: NonNullable<Post['due']> } => Boolean(post.due && !post.due.trouble));
   }
   private noted(post: string, by: string): void { for (const one of this.choosing) if (one.post === post) one.by.add(by); }
+  private isChosen = (post: string): boolean => [...this.choosing].some((one) => one.post === post);
   private count(soonest = 0): void {
-    const all = this.waiting().map(({ due }) => Date.parse(due.at));
+    const all = this.waiting().map(({ due }) => Date.parse(due.again ?? due.at));
     this.next = all.length ? Math.max(soonest, Math.min(...all)) : null;
   }
 
@@ -111,22 +113,30 @@ export class Schedule {
   private async send(id: string, now: number): Promise<number> {
     const post = this.store.get('post', id);
     const due = post?.due;
-    if (!due || due.trouble || Date.parse(due.at) > now) return 0;
+    if (!due || due.trouble || Date.parse(due.again ?? due.at) > now) return 0;
+    // Somebody is at choosing another time, and that is the one that counts.
+    if (this.isChosen(id)) return SOON_MS;
     /** Its time as it is now, unless that was taken back or somebody chose another. */
     const same = () => { const is = this.store.get('post', id)?.due; return is?.at === due.at && is.by === due.by && !is.trouble ? is : null; };
     const may = () => { const is = this.store.get('post', id); return Boolean(is && this.lets(due.by, is.space)); };
-    const fail = (trouble: 'changed' | 'issues' | 'right') => { const is = same(); if (is) this.store.set('post', id, { due: { ...is, trouble } }); return 0; };
+    const fail = (trouble: 'changed' | 'issues' | 'right' | 'failed') => { const is = same(); if (is) this.store.set('post', id, { due: { ...is, trouble } }); return 0; };
     if (!may()) return fail('right');
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
     try {
-      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may());
-      if (!went) { if (!may()) return fail('right'); if (same()) this.cancel(id); }
+      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may() && !this.isChosen(id));
+      if (!went) { if (!may()) return fail('right'); if (this.isChosen(id)) return SOON_MS; if (same()) this.cancel(id); }
       else if ('issues' in went) return fail('issues');
       return 0;
     } catch (error) {
       console.error('schedule', id, error);
-      return LATER_MS;
+      const is = same();
+      if (!is) return 0;
+      // Kept with the post: whoever keeps the time may have forgotten all else by the next try.
+      const wait = WAITS_MS[is.tries ?? 0];
+      if (wait === undefined) return fail('failed');
+      this.store.set('post', id, { due: { ...is, tries: (is.tries ?? 0) + 1, again: new Date(now + wait).toISOString() } });
+      return 0;
     }
   }
 }

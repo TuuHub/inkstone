@@ -8,6 +8,7 @@ import { postOfBody, type Post } from '../shared/model.ts';
 import type { PostUse, Sum, Use } from '../shared/usage.ts';
 import { kindOf, type FileRow, type Files } from './files.ts';
 import type { Store } from './store.ts';
+import { contentOf } from './out.ts';
 
 /** The name of a file without its ending: among the bytes of a text nothing says where that ends. */
 const NAME = /[a-f0-9]{32}(?=\.)/gu;
@@ -109,7 +110,7 @@ export class Usage {
       else if (model === 'remark') add(now, (JSON.parse(fields) as { post: string }).post, names);
       else for (const name of names) rest.add(name);
     }
-    for (const { post, content } of all<{ post: string; content: string }>('SELECT post, content FROM published')) add(now, post, namesIn(content));
+    for (const { post, content } of all<{ post: string; content: string }>('SELECT post, content FROM published')) add(now, post, namesIn(contentOf(this.store.db, post, content)));
     for (const [body, read] of this.bodies) { add(now, postOfBody(body), read.names); add(past, postOfBody(body), read.past); }
     for (const { body, names } of this.versions.values()) add(past, postOfBody(body), names);
     for (const { post, ...said } of all<{ post: string; before: Uint8Array | null; data: Uint8Array | null; fields: string | null }>('SELECT post, before, data, fields FROM agent_edits')) {

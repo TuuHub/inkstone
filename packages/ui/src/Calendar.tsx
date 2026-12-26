@@ -190,6 +190,8 @@ function Part({ value, most, label, onChange, onFull, ref }: { value: number; mo
       aria-valuemax={most}
       value={typed ?? two(value)}
       onFocus={(event) => event.target.select()}
+      // In Safari letting go of the button takes that away again, and what is typed would go in beside what was there.
+      onClick={(event) => event.currentTarget.select()}
       onBlur={() => take(pending.current)}
       onChange={(event) => {
         const text = event.target.value.replaceAll(/\D/gu, '').slice(-2);

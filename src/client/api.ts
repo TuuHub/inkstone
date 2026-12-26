@@ -1,5 +1,6 @@
 import type { Issue } from '#core/shared/checks.ts';
 import type { Ability, Lent, Permission } from '#core/shared/may.ts';
+import type { ModelMaker, ModelSettings, ModelTrouble } from '#core/shared/models.ts';
 import type { CreditModel, PhotoKey, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '#core/shared/outside.ts';
 import type { Block, Part, Shared, ShareHow } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
@@ -28,6 +29,8 @@ export interface Me {
   passwords: boolean;
   /** Nobody has an account yet, and whoever knows the key chosen when it was set up makes the first. */
   key?: boolean;
+  /** It runs at Cloudflare. For whoever cannot get in: there is another way to ask for a link there. */
+  edge?: boolean;
   /** The site was given a name already. */
   named: boolean;
   /** Who is signed in. Null when they have not said yet, absent when nobody is. */
@@ -325,6 +328,8 @@ export const api = {
   /** `seen`: what of it was on the screen, which is what goes out. */
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
+  /** By the model behind the server. `places`: how many changes it lays beside what is there. */
+  translate: (id: string, lang: string) => post<{ done: 'written' } | { done: 'suggested'; places: number; marks: string }>(`posts/${id}/translate`, { lang }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
   /** Readers get again what they had before that. */
@@ -395,6 +400,10 @@ export const api = {
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
+  modelSettings: () => get<ModelSettings>('model/settings'),
+  chooseModel: (set: object) => ask<ModelSettings>('PATCH', 'model/settings', set),
+  setModelKey: (maker: ModelMaker, key: string) => ask<ModelSettings>('PUT', `model/key/${maker}`, { key }),
+  testModel: () => post<{ trouble: ModelTrouble | null }>('model/test'),
   photoKey: () => get<PhotoKey>('photos/key'),
   setPhotoKey: (key: string) => ask<PhotoKey>('PUT', 'photos/key', { key }),
   /** Unsplash asks to hear which of its pictures end up somewhere. */

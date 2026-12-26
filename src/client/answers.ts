@@ -88,6 +88,7 @@ export const ask = {
   songs: (words: string) => queryOptions({
     queryKey: ['songs', words], queryFn: ({ signal }) => api.searchSongs(words, signal), ...ONCE, placeholderData: (found, before) => typedOn(found, before, words),
   }),
+  modelSettings: queryOptions({ queryKey: ['model-settings'], queryFn: api.modelSettings }),
   photoKey: queryOptions({ queryKey: ['photo-key'], queryFn: api.photoKey }),
   photos: (words: string) => infiniteQueryOptions({
     queryKey: ['photos', words],
