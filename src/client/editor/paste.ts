@@ -1,6 +1,6 @@
-import { Extension, InputRule, type JSONContent } from '@tiptap/core';
+import { Extension, InputRule, type Editor, type JSONContent } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
-import { DOMSerializer, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMSerializer, type Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
 import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
@@ -13,6 +13,7 @@ import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
 import { closeGaps } from '#import/settle.ts';
 import { kindOf, runs } from '#widgets/code.ts';
+import { excerptIn, hostOf, quoted, type Excerpt } from '../outside/excerpt.ts';
 import { plainAs } from '../outside/plain.ts';
 import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { prefs } from '../prefs.ts';
@@ -43,6 +44,15 @@ export const looksLikeMarkdown = (text: string) => MARKDOWN_SIGNS.some((sign) =>
 /** HTML with structure of its own beats guessing; a code editor's coloured spans do not count. The words beside it do not say what is in Typst. */
 const isRichHtml = (html: string) => /<(?:h[1-6]|ul|ol|li|strong|b|em|i|a|table|blockquote|img|figure|pre|iframe)\b|\bdata-typst=/iu.test(html);
 
+/** What a Chinese keyboard sends for the signs a formula is written with. */
+const SENT: Record<string, string> = { '……': '^', '——': '_', '（': '(', '）': ')', '【': '[', '】': ']', '「': '{', '」': '}', '『': '{', '』': '}', '、': '\\', '，': ',', '；': ';', '：': ':', '｜': '|', '《': '<', '》': '>' };
+const plainSigns = (text: string) => text.replace(/……|——|[（）【】「」『』、，；：｜《》]/gu, (sign) => SENT[sign]!);
+
+const mathOf = (schema: Schema, said: string) => {
+  const typst = prefs().maths === 'typst' && !/\\[a-z]/iu.test(said) ? typstHere() : null;
+  return schema.nodes.math!.create(typst ? { tex: typst.texOf(said), typst: said } : { tex: said });
+};
+
 /** Ends a step in the history here, so that one undo gives back what came before. */
 export const endStep = (view: EditorView) =>
   (yUndoPluginKey.getState(view.state) as { undoManager?: { stopCapturing: () => void } } | undefined)?.undoManager?.stopCapturing();
@@ -64,13 +74,41 @@ function goOn(view: EditorView, { type, content = [] }: JSONContent): boolean {
   return true;
 }
 
-export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+/** A quote with where it is from under it. In two steps: one undo gives back what was pasted. */
+function putExcerpt({ view }: Editor, excerpt: Excerpt, text: string, faceOf: (address: string) => Promise<string | null>): void {
+  endStep(view);
+  const from = view.state.selection.from;
+  view.dispatch(view.state.tr.insertText(text.trim()).setMeta('paste', true));
+  endStep(view);
+  const { tr, schema } = view.state;
+  tr.delete(from, view.state.selection.from);
+  const quote = schema.nodeFromJSON(quoted(excerpt));
+  const { $from } = tr.selection;
+  // In a quote that is there already it is only more of it.
+  if ($from.depth > 1 && $from.node(-1).type === quote.type && !$from.parent.content.size) tr.replaceWith($from.before(), $from.after(), quote.content);
+  else insertBlock(quote)({ tr, dispatch: () => undefined } as never);
+  view.dispatch(tr.setMeta('paste', true).scrollIntoView());
+  endStep(view);
+  if (!excerpt.address || excerpt.title) return;
+  // The page has a name, which reads better than where it is.
+  void faceOf(excerpt.address).then((title) => {
+    if (!title || view.isDestroyed) return;
+    const { state } = view;
+    state.doc.descendants((node, pos) => {
+      const link = node.isText && node.text === hostOf(excerpt.address!) ? node.marks.find(({ type, attrs }) => type.name === 'link' && attrs.href === excerpt.address) : undefined;
+      if (link) view.dispatch(state.tr.replaceWith(pos, pos + node.nodeSize, state.schema.text(title, node.marks)));
+      return !link;
+    });
+  });
+}
+
+export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '' };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '', faceOf: async () => null };
   },
 
   onCreate() {
@@ -107,13 +145,30 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
         handler: ({ state, range, match }) => {
           const said = match[1]!;
           if (!isTex(said, true)) return null;
-          const typst = prefs().maths === 'typst' && !/\\[a-z]/iu.test(said) ? typstHere() : null;
-          state.tr.replaceWith(range.from, range.to, state.schema.nodes.math!.create(typst ? { tex: typst.texOf(said), typst: said } : { tex: said }));
+          state.tr.replaceWith(range.from, range.to, mathOf(state.schema, said));
         },
+      }),
+      // `￥…￥`, as a Chinese keyboard has it. Nearly always that is money, so a formula it is only with nothing left open.
+      new InputRule({
+        find: /(?<![\\￥¥\p{N}])[￥¥]([^\s￥¥](?:[^￥¥]*[^\s￥¥+\-*/=<>~])?)[￥¥]$/u,
+        handler: ({ state, range, match }) => {
+          const said = plainSigns(match[1]!);
+          if (!isTex(said, true)) return null;
+          state.tr.replaceWith(range.from, range.to, mathOf(state.schema, said));
+        },
+      }),
+      // `【……1】` is `[^1]` there, and before a full-width colon at the beginning of its line it is the note.
+      new InputRule({
+        find: /[【[](?:……|…|\^)([^\s…^【】[\]]{1,40})[】\]]$/u,
+        handler: ({ state, range, match }) => { if (match[0].startsWith('[^') && match[0].endsWith(']')) return null; state.tr.insertText(`[^${match[1]!}]`, range.from, range.to); },
+      }),
+      new InputRule({
+        find: /^\[\^[^\]\s]+\]：$/u,
+        handler: ({ state, range, match }) => { state.tr.insertText(`${match[0].slice(0, -1)}: `, range.from, range.to); },
       }),
       // `$$` alone on its line.
       new InputRule({
-        find: /^\$\$\s$/u,
+        find: /^(?:\$\$|[￥¥]{2})\s$/u,
         handler: ({ state, range }) => {
           const { tr } = state;
           tr.delete(range.from, range.to);
@@ -124,7 +179,7 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture, faceOf } } = this;
     /** What came along with the words, for the pictures in it. */
     let rtf = '';
     return [
@@ -177,6 +232,10 @@ export const Paste = Extension.create<{ sources: SongSource[]; takesSongs: () =>
 
             const post = selection.empty && selection.$from.parent.type.spec.marks !== '' ? leadsTo(text.trim()) : null;
             if (post) { putLink(editor, post); return true; }
+
+            const excerpt = selection.empty ? excerptIn(text) : null;
+            // An address in the middle of a line is meant as a link.
+            if (excerpt && (excerpt.title || !selection.$from.parent.content.size)) { putExcerpt(editor, excerpt, text, faceOf); return true; }
 
             const shown = shownAs(text, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {

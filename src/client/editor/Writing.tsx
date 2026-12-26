@@ -207,7 +207,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Heard,
       Remarks.configure({ document: doc, onPick: pick, onRemark: remark, onTaken: taken }),
       Pieces.configure({ lang, host: piecesNow }),
-      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
+      Paste.configure({ sources: songSources, takesSongs, grammar: grammarNow, hand, leadsTo, faceOf: async (address) => (bare ? null : (await api.face(address).catch(() => null))?.title || null), takePicture: (picture) => (bare ? '' : keepNow(picture, body)) }),
       Slash.configure({ onKey: (event) => slashKey.current?.(event) ?? false }),
       Cites.configure({ onKey: (event) => citeKey.current?.(event) ?? false }),
       Leave,

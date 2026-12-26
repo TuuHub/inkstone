@@ -577,6 +577,7 @@ export const zh = {
   'Uploading {part}%': '正在上传 {part}%',
   '{language}: {message}': '{language}：{message}',
   '{n} linked post is not published|{n} linked posts are not published': '{n} 篇链接的文章尚未发布',
+  '{n} placeholder left|{n} placeholders left': '还有 {n} 处待补',
   '{n} picture has no alt text|{n} pictures have no alt text': '{n} 张图没有替代文字',
   '{key} has no value': '{key} 未填写',
   'Cannot read “{text}”, write name=value': '无法识别「{text}」，请写成 名字=值',

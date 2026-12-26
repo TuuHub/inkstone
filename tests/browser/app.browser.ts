@@ -512,6 +512,84 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the rain');
 });
 
+test('what a Chinese keyboard sends is a formula and the number of a note, and a price is not', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  // Each arrives without a key, as input methods send it.
+  for (const sign of ['满', '￥', '100', '减', '￥', '20', '，', '￥', 'x', '……', '2', '￥', '，', '＝＝', '很冷', '＝', '＝', '。', '【', '……', '1', '】']) await page.keyboard.insertText(sign);
+  const line = text.locator('p').first();
+  await expect(line.locator('.ed-math')).toHaveCount(1);
+  await expect(line.locator('annotation')).toHaveText('x^2');
+  await expect(line.locator('mark')).toHaveText('很冷');
+  await expect(line).toContainText('满￥100减￥20，');
+  await expect(line).toContainText('[^1]');
+  await page.keyboard.press('Enter');
+  for (const sign of ['【', '……', '1', '】', '：', '冬天']) await page.keyboard.insertText(sign);
+  await expect(text.locator('p.ed-note')).toHaveText('[^1]: 冬天');
+  await expect(line.locator('.ed-reference')).toHaveAttribute('data-number', '1');
+});
+
+test('a sentence is chosen with one click, and goes past the next', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('One is here. Two is there. Three went home.');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Below.');
+  const line = text.locator('p').first();
+  await line.click({ modifiers: ['ControlOrMeta'], position: { x: 20, y: 12 } });
+  const chosen = () => page.evaluate(() => String(getSelection()));
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. One is here. Three went home.', 'Below.']);
+  await expect.poll(chosen).toBe('One is here.');
+  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Two is there. Three went home. One is here.', 'Below.']);
+  // Only a caret: the paragraph goes.
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(text.locator('p')).toHaveText(['Below.', 'Two is there. Three went home. One is here.']);
+});
+
+test('what was copied to be quoted is a quote with its source, and one step back what it was', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  await text.click();
+  await paste('https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  const quote = text.locator('blockquote p');
+  await expect(quote.first()).toHaveText('It rained all day.');
+  await expect(quote.last().locator('a')).toHaveAttribute('href', 'https://example.com/rain#:~:text=It%20rained%20all%20day.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('blockquote')).toHaveCount(0);
+  await expect(text).toContainText('https://example.com/rain');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await paste('“It rained.”\n\nExcerpt From\nThe Rain Reader\nAda Lake\nThis material may be protected by copyright.');
+  await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
+});
+
+test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Rain');
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('It rained for TK days, says TK.');
+  await expect(text.locator('.ed-owed')).toHaveText(['TK', 'TK']);
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('2 placeholders left')).toBeVisible();
+});
+
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');

@@ -23,6 +23,7 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
 | [`Around`](#around) | Quotes and brackets go around chosen words |
+| [`Sentences`](#sentences) | A click with ⌘ chooses a sentence, which can then be moved |
 | [`PlainCopy`](#plaincopy) | What is copied reads well where only words go |
 | [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
 | [`Typewriter`](#typewriter) | The line that is written stays at one height |
@@ -92,9 +93,22 @@ A quote or a bracket typed over chosen words goes around them, where it would ha
 them. The words stay chosen, so that a second pair goes inside the first, and the same key once more takes its pair away.
 It knows `"` `'` `(` `[` `{`, and what Chinese, Japanese and French keyboards have: `“”` `「」` `『』`
 `《》` `（）` `【】` `«»` and others. Either of the two will do, since a Chinese keyboard sends them by turns.
+Inside a pair of its kind it takes the other: 〈〉 in 《》, ‘’ in “” and 『』 in 「」, and a pair in the chosen words changes likewise.
 
 ```ts
 Around.configure({ curly: (before) => settings.quotes }); // “so” for ", asked at each key
+```
+
+## Sentences
+
+A click with `⌘`, or `Ctrl` elsewhere than on a Mac, chooses the sentence, as in Word. A second one
+chooses the block, as without this. `moveSentence` has a sentence that is chosen whole change places
+with the one before or after it. Blanks stay where they were, and so does the full stop when the
+last one has none. It gives `false` when no whole sentence is chosen.
+
+```ts
+Sentences.configure({ lang: 'en' }); // where sentences end is a matter of language
+editor.commands.command(moveSentence(-1, 'en')); // or 1
 ```
 
 ## PlainCopy

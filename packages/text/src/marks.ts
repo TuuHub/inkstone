@@ -44,7 +44,7 @@ export const HighlightMark = Mark.create({
   parseHTML: () => [{ tag: 'mark', getAttrs: (element) => (/background-color:\s*(?:transparent|rgba\([^)]*,\s*0\))/u.test(element.getAttribute('style') ?? '') ? false : {}) }],
   renderHTML: () => ['mark', 0],
   addKeyboardShortcuts() { return { 'Mod-Shift-h': () => this.editor.commands.toggleMark('highlight') }; },
-  addInputRules() { return [markInputRule({ find: /(?<![=\w])==([^=\s](?:[^=]*[^=\s])?)==$/u, type: this.type })]; },
+  addInputRules() { return [markInputRule({ find: /(?<![=＝\w])[=＝]{2}([^=＝\s](?:[^=＝]*[^=＝\s])?)[=＝]{2}$/u, type: this.type })]; },
   ...tagged('highlight', 'mark'),
 });
 

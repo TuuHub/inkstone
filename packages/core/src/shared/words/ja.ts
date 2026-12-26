@@ -581,6 +581,7 @@ export const ja = {
   'Uploading {part}%': 'アップロード中：{part}%',
   '{language}: {message}': '{language}：{message}',
   '{n} linked post is not published|{n} linked posts are not published': 'リンク先の記事{n}件が未公開です',
+  '{n} placeholder left|{n} placeholders left': '未記入の箇所が{n}か所あります',
   '{n} picture has no alt text|{n} pictures have no alt text': '{n}枚の画像に代替テキストがありません',
   '{key} has no value': '{key}の値がありません',
   'Cannot read “{text}”, write name=value': '「{text}」を読み取れません。「名前=値」の形で書いてください',

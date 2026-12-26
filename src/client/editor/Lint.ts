@@ -4,6 +4,7 @@ import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import type { DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { owedIn } from '#core/shared/text/owed.ts';
 import { findProblems, type Finding } from '#core/shared/text/problems.ts';
 
 // Says what is wrong with a hand-written `[!…]` or `[^1]` where it is written.
@@ -90,14 +91,14 @@ export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
 
   addProseMirrorPlugins() {
     const { grammar } = this.options;
-    let last: { doc: ProseMirrorNode; rules: DirectiveGrammar; found: Finding[]; notes: Notes } | null = null;
+    let last: { doc: ProseMirrorNode; rules: DirectiveGrammar; found: Finding[]; notes: Notes; owed: Decoration[] } | null = null;
     return [
       new Plugin({
         key: new PluginKey('directiveLint'),
         props: {
           decorations(state) {
             const rules = grammar();
-            if (last?.doc !== state.doc || last.rules !== rules) last = { doc: state.doc, rules, found: findProblems(state.doc, rules), notes: footnotes(state.doc) };
+            if (last?.doc !== state.doc || last.rules !== rules) last = { doc: state.doc, rules, found: findProblems(state.doc, rules), notes: footnotes(state.doc), owed: owedIn(state.doc).map(({ from, to }) => Decoration.inline(from, to, { class: 'ed-owed' })) };
             const { from: caretFrom, to: caretTo } = state.selection;
             const seen = new Set<number>();
             const decorations = last.found.flatMap(({ from, to, message, shown }) => {
@@ -108,7 +109,7 @@ export const Lint = Extension.create<{ grammar: () => DirectiveGrammar }>({
                 Decoration.inline(from, to, { class: 'ed-lint-text' }),
               ];
             });
-            return DecorationSet.create(state.doc, [...last.notes.whole, ...last.notes.marks.map((mark) => drawn(mark, caretFrom <= mark.to && caretTo >= mark.from)), ...decorations]);
+            return DecorationSet.create(state.doc, [...last.notes.whole, ...last.owed, ...last.notes.marks.map((mark) => drawn(mark, caretFrom <= mark.to && caretTo >= mark.from)), ...decorations]);
           },
         },
       }),
