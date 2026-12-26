@@ -15,6 +15,8 @@ export const test = base.extend<{ inside: Page }>({
   page: async ({ page, baseURL, browserName }, use) => {
     // Without a window WebKit says of every place of the pointer that it is 0, 0 on the screen, so that it seems never to move.
     if (browserName === 'webkit') await page.addInitScript(() => { for (const [name, of] of [['screenX', 'clientX'], ['screenY', 'clientY']] as const) Object.defineProperty(MouseEvent.prototype, name, { get(this: MouseEvent) { return this[of]; } }); });
+    // Firefox says of an error only that it is an object.
+    if (browserName === 'firefox') await page.addInitScript(() => { const say = console.error; console.error = (...of: unknown[]) => { say(...of.map((one) => (one instanceof Error ? one.message : one))); }; });
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
     const wrong: string[] = [];

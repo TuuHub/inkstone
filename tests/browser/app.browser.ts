@@ -2683,6 +2683,25 @@ test('the languages of a post are behind the one in sight, and one more is begun
   await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
 });
 
+test('a translation that is still being read from the disk does not count as one that nobody has begun', async ({ inside: page }) => {
+  await comesIn(page, { ja: 'Japanese' });
+  // A disk that does not get to it.
+  await page.addInitScript(() => {
+    const all = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (this: IDBIndex, ...of: Parameters<typeof all>) {
+      const asked = all.apply(this, of);
+      return of[0] === 'demo-start:zh' ? {} as typeof asked : asked;
+    };
+  });
+  await page.goto('/p/demo-start');
+  await textOf(page).click();
+  // Whatever is written has all its languages looked at again, a quarter of a second later.
+  await page.keyboard.type('Rain. ');
+  await page.waitForTimeout(600);
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await expect(page.locator('[role^=menuitem]')).toHaveText(['English', '中文', 'Add translation']);
+});
+
 test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
   await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
