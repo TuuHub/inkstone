@@ -69,7 +69,7 @@ jobs:
 
   image:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -83,6 +83,10 @@ jobs:
           tar -xzf trivy.tar.gz trivy
           ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
       - run: docker build --target demo .
+      # As a release makes it. What is run in it takes an ARM machine, or what acts as one.
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      - run: docker build --platform linux/arm64 --tag inkstone:arm .
+      - run: docker run --rm --platform linux/arm64 inkstone:arm sh -c 'uname -m && restic version && bun --version'
 
   # What a release has for Cloudflare, in the runtime it has there.
   edge:
