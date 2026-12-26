@@ -301,6 +301,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => {
     const tags = actions.filter(({ model, op, set }) => model === 'tag' && op === 'update' && AT_ONCE.some((field) => field in set)).map(({ record }) => record);
     if (tags.length) releases.pictured(tags);
+    for (const { model, op, set, record } of actions) if (model === 'space' && op === 'update' && ['card', 'cardTheme', 'cardOver'].some((field) => field in set)) releases.recarded(record);
   });
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });

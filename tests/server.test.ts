@@ -297,6 +297,23 @@ test('a site has the picture of a tag at once, and hears that there is another',
   app.store.set('post', id, { tags: ours });
 });
 
+test('a site hears once that its shared links show other pictures, however many settings were changed', async () => {
+  const id = 'post-one-1';
+  const space = app.store.get('post', id)!.space;
+  const { card, cardTheme } = app.store.get('space', space)!;
+  const before = hooks.length;
+  app.store.set('space', space, { card: 'https://og.example/api/og?date=' });
+  app.store.set('space', space, { cardTheme: 'minimal' });
+  app.store.set('space', space, { cardOver: true });
+  // Its name for people here is no matter of the site's.
+  app.store.set('space', space, { icon: '🌊' });
+  await until(() => hooks.length > before);
+  await Bun.sleep(300);
+  expect(hooks.slice(before).map(({ body }) => JSON.parse(body) as object)).toMatchObject([{ event: 'cards', posts: [{ id, slug: 'yantai' }] }]);
+  app.store.set('space', space, { card, cardTheme, cardOver: false, icon: '' });
+  await until(() => hooks.length > before + 1);
+});
+
 test('readers learn who a post is by, and the first author stands in for nobody', async () => {
   const id = 'post-one-1';
   const ada = { id: 'author-ada', name: 'Ada', url: 'https://example.com/ada', avatar: '', bio: '' };

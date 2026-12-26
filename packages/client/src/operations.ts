@@ -192,7 +192,7 @@ export interface Operations {
   add_comment(input: {
     /** The post or note: its id, its slug, or its title. */
     post?: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     /** The words it is about, exactly as they stand and only once in the text. The whole post when left out. */
     on?: string;
@@ -210,13 +210,11 @@ export interface Operations {
     url?: string;
     /** The file itself in base64, instead of url. */
     data?: string;
-    /** SVG diagram to edit as a board: rect, ellipse or polygon boxes with text in, marker-end arrows edge to edge; plain fills, no images/scripts. */
-    svg?: string;
     /** With data: such as image/png. */
     type?: string;
     /** What a picture shows, for whoever cannot see it. */
     shows?: string;
-    /** A paper's name, such as report.pdf. */
+    /** What a paper is called, such as report.pdf. */
     name?: string;
   }, how?: How): Promise<{ address: string; markdown: string }>;
 
@@ -227,60 +225,6 @@ export interface Operations {
     /** true makes the change in the text, false turns it down. */
     take: boolean;
   }, how?: How): Promise<{ taken: boolean }>;
-
-  /** Changes a diagram that somebody has edited as a board, piece by piece, and keeps the rest where they put it. Do this instead of drawing it anew. First remove, then add, then set, by the ids read_board gives. Gives a new address and its Markdown: put it in the text in place of the old one. */
-  change_board(input: {
-    /** The address of its picture. */
-    board: string;
-    /** Ids to take away, their labels with them. An arrow that joined one stays, loose: take it too if it should go. */
-    remove?: string[];
-    /** New things. Give each a place, or it goes to the top left corner. A shape without a size fits its words. An arrow takes from and to instead of a place. */
-    add?: {
-      /** What it is. */
-      type: 'rectangle' | 'ellipse' | 'diamond' | 'text' | 'arrow';
-      /** One of your own, so that an arrow added with it can join it. */
-      id?: string;
-      /** Its words: of a text, or the label of a shape or an arrow. Empty takes them away. */
-      text?: string;
-      /** Its left edge, as read_board counts. */
-      x?: number;
-      /** Its top edge. */
-      y?: number;
-      /** A text wraps at it. */
-      width?: number;
-      /** Not for a text. */
-      height?: number;
-      /** Line and words: #rrggbb, a name or "transparent". */
-      stroke?: string;
-      /** Inside: #rrggbb, a name or "transparent". */
-      fill?: string;
-      /** Of an arrow: the id it starts at. */
-      from?: string;
-      /** The id it points to. */
-      to?: string;
-    }[];
-    /** What is different on things that are there: only what you name changes. Arrows follow what they join, so they are not moved or sized themselves. To join an arrow elsewhere, remove it and add another. */
-    set?: {
-      /** Of the thing. */
-      id: string;
-      /** Its words: of a text, or the label of a shape or an arrow. Empty takes them away. */
-      text?: string;
-      /** Its left edge, as read_board counts. */
-      x?: number;
-      /** Its top edge. */
-      y?: number;
-      /** A text wraps at it. */
-      width?: number;
-      /** Not for a text. */
-      height?: number;
-      /** Line and words: #rrggbb, a name or "transparent". */
-      stroke?: string;
-      /** Inside: #rrggbb, a name or "transparent". */
-      fill?: string;
-    }[];
-    /** What it shows now, for whoever cannot see it. */
-    shows?: string;
-  }, how?: How): Promise<{ address: string; markdown: string; added: string[]; note: string }>;
 
   /** What stands in the way of publishing (stop) and what is worth a look (warn). */
   check_post(input: {
@@ -418,7 +362,7 @@ export interface Operations {
     }[];
     /** The text. */
     markdown?: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     /** Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used. */
     kept_as?: 'template' | 'snippet';
@@ -428,9 +372,9 @@ export interface Operations {
   crop_picture(input: {
     /** Its address. */
     picture: string;
-    /** Width:height, such as 1:1 or 16:9. Takes the largest such part. */
+    /** Width by height, such as 1:1 or 16:9. Takes the largest part of that shape. */
     shape?: string;
-    /** With shape: what should stay in sight, from the left; 0.5 when left out. */
+    /** With shape: what should stay in sight, from the left. The middle, 0.5, when left out. */
     focus_x?: number;
     /** The same from the top. */
     focus_y?: number;
@@ -466,7 +410,7 @@ export interface Operations {
   edit_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     edits?: {
       /** Exact text. */
@@ -505,7 +449,7 @@ export interface Operations {
     parts?: {
       /** Its number from read_speech. */
       part: number;
-      /** Its text from there, to be sure it is still the one. */
+      /** Its text from read_speech, to be sure it is still the one. */
       text?: string;
       /** What is said in place of the text. Empty for the text itself. */
       spoken?: string;
@@ -523,7 +467,7 @@ export interface Operations {
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     /** markdown when left out. */
     as?: 'markdown' | 'word' | 'pdf' | 'typst';
@@ -539,7 +483,7 @@ export interface Operations {
   find_photos(input: {
     /** What it should show. */
     query: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{ photos: { shows: string; by: string; size: string; share_image: string; markdown: string }[] }>;
 
@@ -628,7 +572,7 @@ export interface Operations {
   list_versions(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{
     versions: Version[];
@@ -671,7 +615,7 @@ export interface Operations {
     version?: number;
     /** Whose it is. Needed without version. */
     post?: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     /** A few words, such as "Before the rewrite". */
     name: string;
@@ -681,7 +625,7 @@ export interface Operations {
   preview_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{ url: string | null; note?: string }>;
 
@@ -705,34 +649,11 @@ export interface Operations {
     not_in_it?: string;
   }>;
 
-  /** What is on a diagram that is kept here: each thing with its id, type, words, place and size, and what an arrow goes from and to. */
-  read_board(input: {
-    /** The address of its picture. */
-    board: string;
-  }, how?: How): Promise<{
-    elements?: {
-      id: string;
-      type: string;
-      text?: string;
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      from?: string;
-      to?: string;
-      stroke?: string;
-      fill?: string;
-      frame?: string;
-    }[];
-    note?: string;
-    svg?: string;
-  }>;
-
   /** One post or note: its fields, its text in Markdown, what leads to it, and what still stands in the way of publishing it. */
   read_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<Post & {
     conventions?: string;
@@ -998,7 +919,7 @@ export interface Operations {
   set_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     /** In the given language. */
     title?: string;
@@ -1304,7 +1225,7 @@ export interface Operations {
   suggest_edits(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language. The post's own when left out. */
+    /** Which language of it. The post's own when left out. */
     lang?: string;
     edits?: {
       /** Exact text. Occurs exactly once in the Markdown read_post returned. */

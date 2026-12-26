@@ -7,7 +7,6 @@ import { bodyId } from '#core/shared/model.ts';
 import { t, tongue } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
-import { Boards } from './board/open.tsx';
 import { App, keepUnsent } from './App.tsx';
 import { GuestPage } from './Guest.tsx';
 import { Authorize } from './Authorize.tsx';
@@ -189,7 +188,6 @@ catchStray(window);
 createRoot(document.getElementById('root')!, { onCaughtError: (error) => { console.error(error); noteError(error, 'page broke'); } }).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestPage of={lent} /> : <RouterProvider router={router} />}
-    <Boards />
     <Over />
     <Notes />
   </QueryClientProvider>,
