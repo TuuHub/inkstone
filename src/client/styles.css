@@ -1466,9 +1466,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-cut { border-radius: var(--radius-xs); background: var(--hover); color: var(--ink-3); text-decoration: line-through; }
 .ed-put + .ed-cut { margin-left: var(--space-half); }
 .ed-restyled { border-bottom: 1px dotted var(--ink-3); }
-.ed-put-block, .ed-cut-block, .ed-touched { position: relative; }
-.ed-put-block::before, .ed-cut-block::before, .ed-touched::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: -16px; width: 1px; background: var(--added); }
-.ed-put-block { border-radius: var(--radius-xs); background: var(--added-soft); box-shadow: 0 0 0 4px var(--added-soft); }
+.ed-put-block, .ed-cut-block, .ed-touched, .ed-was { position: relative; }
+.ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: -16px; width: 1px; background: var(--added); }
+:is(.ed-put-block, .ed-stacked :is(.ed-was, .ed-touched, .ed-cut-block)) { --tint: var(--added-soft); border-radius: var(--radius-xs); background: var(--tint); box-shadow: 0 0 0 4px var(--tint); }
 .ed-cut-block { margin-bottom: 0.9em; color: var(--ink-3); text-decoration: line-through; }
 .ed-cut-block::before { background: var(--ink-3); }
 /* Clear of the bullet. */
@@ -1478,20 +1478,21 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-cut-block img { width: min(100%, 320px); border-radius: var(--radius-s); opacity: 0.45; }
 /* In a list or a quote too they stand in one line, at the edge of the text. Only there with an anchor: Safari looks for every one of them again at each step of a scroll. */
 @supports (anchor-scope: all) {
-  :is(.ed-put-block, .ed-cut-block, .ed-touched):not(.prose > *) { position: static; anchor-name: --edited; anchor-scope: --edited; }
-  :is(.ed-put-block, .ed-cut-block, .ed-touched):not(.prose > *)::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was):not(.prose > *) { position: static; anchor-name: --edited; anchor-scope: --edited; }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was):not(.prose > *)::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
 }
 .ed-here::before { width: 2px; }
-:is(.ed-touched, .ed-put-block, .ed-cut-block):not(.ed-here)::before { opacity: 0.45; }
-.ed-put.ed-here { background: color-mix(in oklab, var(--added) 26%, transparent); }
-/* What an agent changed, one edit at a time: red for what went, then green for what came for it, and a frame around the one looked at. */
-.ed-each .ed-put { border-bottom: 1px solid color-mix(in oklab, var(--added) 55%, transparent); background: var(--added-soft); }
-.ed-each .ed-cut { background: var(--danger-soft); text-decoration-color: color-mix(in oklab, var(--danger) 60%, transparent); }
-.ed-each .ed-put + .ed-cut { margin-left: 0; }
-.ed-each .ed-cut + .ed-put { margin-left: var(--space-half); }
-.ed-each .ed-cut-block { text-decoration-color: color-mix(in oklab, var(--danger) 55%, transparent); }
-.ed-each .ed-cut-block::before { background: var(--danger); }
-.ed-each .ed-here { outline: 1px solid color-mix(in oklab, var(--ink) 45%, transparent); outline-offset: 2px; }
+:is(.ed-touched, .ed-put-block, .ed-cut-block, .ed-was):not(.ed-here)::before { opacity: 0.45; }
+:is(.ed-put.ed-here, .ed-stacked .ed-put) { background: color-mix(in oklab, var(--added) 26%, transparent); }
+/* Paragraph by paragraph: as it was on red, and right below as it is on green, with the words that differ stronger in both. */
+.ed-stacked :is(.ed-was, .ed-cut-block) { --tint: var(--danger-soft); }
+.ed-stacked :is(.ed-was, .ed-cut-block)::before { background: var(--danger); }
+.ed-was { color: var(--ink-2); }
+.prose .ed-was, .ed-stacked li > .ed-touched { margin-bottom: var(--space-2); }
+.prose .ed-was > * { margin-bottom: 0; }
+.prose .ed-was + .ed-touched { margin-top: 0; }
+.ed-was .ed-cut { background: color-mix(in oklab, var(--danger) 24%, transparent); color: var(--ink); text-decoration: none; }
+:root[data-indent] .prose > .ed-was > p:not([style*='text-align']) { text-indent: 2em; }
 
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 68px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }
@@ -2501,7 +2502,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .doc-page.doc-page { padding-inline: 20px; }
   .doc.doc { font: var(--font-touch); line-height: 1.6; }
   .doc.doc h2 { font-size: calc(18px * var(--type)); }
-  .ed-put-block::before, .ed-cut-block::before, .ed-touched::before { left: -11px; }
+  .ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before { left: -11px; }
 
   /* The panel lies there. It is not fixed by itself, so Safari takes its colour from here. */
   .shade:has(+ .under) .tint-low { background-color: var(--page); }

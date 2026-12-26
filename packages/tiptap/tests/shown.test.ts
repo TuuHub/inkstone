@@ -37,12 +37,11 @@ test('what changed is marked in the text, and what is gone is shown where it was
   show(before, 0);
   expect(changesShown(editor.state)).toBe(true);
   expect([marked(editor, 'del.my-cut'), marked(editor, 'ins.my-put'), marked(editor, '.my-cut-block'), marked(editor, '.my-here')]).toEqual([['drove'], ['walked'], ['Something'], ['We walkeddrove home in the rain.', 'walked', 'drove']]);
-  show(before, 0, { each: true });
-  expect([editor.view.dom.classList.contains('my-each'), marked(editor, '.my-here'), marked(editor, '.my-touched'), editor.view.dom.querySelector('p')!.textContent]).toEqual([true, ['drove', 'walked'], [], 'We drovewalked home in the rain.']);
-  show(before, 1, { each: true });
-  expect(marked(editor, '.my-here')).toEqual(['Something']);
+  show(before, 0, { stacked: true });
+  expect([...editor.view.dom.children].slice(0, 2).map((line) => [line.className.replace(' ProseMirror-widget', ''), line.textContent])).toEqual([['my-was my-here', 'We drove home in the rain.'], ['my-touched my-here', 'We walked home in the rain.']]);
+  expect([marked(editor, 'del.my-cut'), marked(editor, 'ins.my-put'), marked(editor, '.my-cut-block'), editor.view.dom.classList.contains('my-stacked')]).toEqual([['drove'], ['walked'], ['Something'], true]);
   show(before);
-  expect(editor.view.dom.classList.contains('my-each')).toBe(false);
+  expect(editor.view.dom.classList.contains('my-stacked')).toBe(false);
   expect([marked(editor, '.my-changed-text'), marked(editor, '.my-gone')]).toEqual([['walked'], ['Something']]);
   show(null);
   expect([changesShown(editor.state), editor.view.dom.querySelector('[class^="my-"]')]).toEqual([false, null]);

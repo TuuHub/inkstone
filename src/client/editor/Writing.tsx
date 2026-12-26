@@ -93,8 +93,8 @@ export interface WritingProps {
   before?: object | null;
   /** Shows every edit since `before`, word by word, with this place picked. */
   edit?: number;
-  /** One edit at a time, what went before what came for it, rather than line by line. */
-  each?: boolean;
+  /** Each line that was edited stands there twice, as it was over as it is. */
+  stacked?: boolean;
   /** Nobody asked for that place just now, so the text stays where it is read. */
   stays?: boolean;
   /** What to write in it, where that is not anybody's own idea. */
@@ -130,7 +130,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, each = false, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stacked = false, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -292,7 +292,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const was = React.useMemo(() => (before && editor ? editor.schema.nodeFromJSON(before) : null), [before, editor]);
   React.useEffect(() => {
     if (!editor || !ready) return;
-    const { key, meta } = showChanges(was, edit, { each });
+    const { key, meta } = showChanges(was, edit, { stacked });
     editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
     if (!was || stays) return;
     const frame = requestAnimationFrame(() => {
@@ -301,7 +301,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     });
     return () => cancelAnimationFrame(frame);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, ready, was, edit, each]);
+  }, [editor, ready, was, edit, stacked]);
 
   const { shown, active = null } = remarks ?? {};
   React.useEffect(() => { if (editor && ready && shown) showRemarks(editor.view, shown, active); }, [editor, ready, shown, active]);

@@ -7,12 +7,13 @@ import * as React from 'react';
 
 import { bodyId, type Part, type Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { countEdits, findEdits } from '#tiptap/index.ts';
+import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf } from '#core/shared/needs.ts';
 import { FIELD_NAMES } from './parts.tsx';
+import { prefer, usePrefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
@@ -44,6 +45,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const { unread, asked } = post;
   const body = bodyId(post, lang);
   const narrow = useMedia(NARROW);
+  const { stacked } = usePrefs();
   const needs = useNeeds().get(post.id) ?? [];
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<Open | null>(null);
@@ -68,7 +70,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     const held = async (part: Part, by?: string): Promise<One> => {
       const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
       const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
-      return { ...part, before, edits: edits.length, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
+      return { ...part, before, edits: editor ? (placesOf(editor.state.doc, edits).at(-1) ?? -1) + 1 : 0, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
     };
     const everybody = { by: '', at: '', bodies: parts.flatMap(({ bodies }) => bodies), fields: {} };
     // Of one alone, everything is theirs.
@@ -184,7 +186,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
             <Button icon="down" label={t('Next change')} onClick={() => step(1)} />
           </span>
         )}
-        <Button onClick={close}>{t('Collapse')}</Button>
+        {edits > 0 && <Button icon="stacked" label={t('Paragraph by paragraph')} aria-pressed={stacked} onClick={() => prefer({ stacked: !stacked })} />}
+        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
         {decide}
       </div>
     </div>

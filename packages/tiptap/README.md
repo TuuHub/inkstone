@@ -140,12 +140,11 @@ countEdits(editor.state.doc, findEdits(before, editor.state.doc)); // { added: 7
 With a number, every edit is shown word by word, with what was taken out behind what came in
 its place, and one place is picked: a line with everything edited in it, or a block that came
 or went. `placesOf(doc, edits)` says which edit is in which, for going from one to the next.
-`showChanges(before, 0, { each: true })` picks a single edit by its number in `findEdits`, and puts
-what was taken out before what came in its place; the editor then has the class `ed-each`.
+`showChanges(before, 0, { stacked: true })` shows each line that was edited twice instead, as it was over as it is.
 Without a number, only the blocks that changed are marked. `showChanges(null)` ends it.
 
 The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`
-and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-here` for the picked place, and `ed-changed`,
+and `ed-cut-block` for blocks, `ed-touched` for a line with edits in it, `ed-was` for that line as it was and `ed-stacked` for the text they are in, `ed-here` for the picked place, and `ed-changed`,
 `ed-changed-text` and `ed-gone` without a number. `prefix` changes `ed-`.
 
 ### On a server
