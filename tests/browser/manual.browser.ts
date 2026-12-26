@@ -45,6 +45,8 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
     for (const id of pages) {
       test(`${id} looks the same while it is written in`, async ({ page }) => {
         await page.goto(`/docs/zh/${id}`);
+        // A Linux without Chinese letters shows nothing until ours are there (core/src/shared/fitted.ts), and only what was seen can move.
+        await expect(page.locator('.manual h1')).toBeVisible();
         const came = await page.evaluate(linesOf);
         await expect(page.locator('[data-of]')).toHaveCount(0);
         const read = await page.evaluate(linesOf);
