@@ -1,6 +1,8 @@
 // A whole text as one MP3: cut where a voice should rest, read a few pieces at a
 // time, and put together again.
 
+import pLimit from 'p-limit';
+
 import { joinMp3, type Sound } from './sound.ts';
 import { speak, type Reach } from './makers.ts';
 import { pronounced, splitText } from './text.ts';
@@ -35,24 +37,17 @@ export async function readAloud(text: string | readonly string[], options: ReadO
   const voice = options.voice ?? VOICES[maker][0]?.id ?? '';
   const pieces = (typeof text === 'string' ? text.split(/\n[^\S\n]*\n/u) : text).flatMap((one) => splitText(one.trim())).filter(Boolean);
   if (!pieces.length) throw new TypeError('There is nothing to read');
-  const sounds: Uint8Array[] = [];
-  let next = 0;
-  let stop = false;
-  const work = async () => {
-    while (next < pieces.length && !stop) {
-      const at = next;
-      next += 1;
-      try {
-        const sound = await speak({ maker, model: lineOf(maker, model)?.known ?? model, voice, text: pronounced(pieces[at]!, says), style, address }, key, options);
-        sounds[at] = sound.mp3;
-        onPart?.({ at, of: pieces.length, text: pieces[at]!, ...sound });
-      } catch (error) {
-        stop = true;
-        throw error;
-      }
+  const limit = pLimit(Math.max(1, atOnce));
+  const sounds = await limit.map(pieces, async (piece, at) => {
+    try {
+      const sound = await speak({ maker, model: lineOf(maker, model)?.known ?? model, voice, text: pronounced(piece, says), style, address }, key, options);
+      onPart?.({ at, of: pieces.length, text: piece, ...sound });
+      return sound.mp3;
+    } catch (error) {
+      limit.clearQueue();
+      throw error;
     }
-  };
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(atOnce, pieces.length)) }, work));
+  });
   const { mp3, seconds, times } = await joinMp3(sounds, { pause });
   return { mp3, seconds, parts: pieces.map((one, at) => ({ text: one, from: times[at]![0], to: times[at]![1] })) };
 }

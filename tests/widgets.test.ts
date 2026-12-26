@@ -157,7 +157,7 @@ test('a model behind it writes one, and gets to mend what is wrong once', async 
   const heard: { role: string; content: string }[][] = [];
   const says = ['```jsx\nexport default () => <p>{</p>\n```', `Mended:\n\`\`\`jsx\n${COUNTER}\n\`\`\``];
   const model = Bun.serve({ port: 0, fetch: async (request) => { heard.push(((await request.json()) as { messages: { role: string; content: string }[] }).messages); return Response.json({ choices: [{ message: { content: says[heard.length - 1] } }] }); } });
-  const config = { origin, ask: { maker: 'server', address: `http://localhost:${model.port}/`, model: 'm', key: '' } } satisfies Asks;
+  const config = { origin, ask: { maker: 'custom', whole: true, address: `http://localhost:${model.port}/`, model: 'm', key: '' } } satisfies Asks;
   const tried: string[] = [];
   expect(await designWidget({ wish: 'A counter', around: 'Hearts.' }, async (code) => { tried.push(code); return code === COUNTER ? { src: 'x' } : { wrong: 'Line 1: Unexpected token' }; }, config)).toEqual({ src: 'x' });
   expect(tried).toHaveLength(2);
