@@ -37,8 +37,8 @@ jobs:
             all=$(git ls-remote --tags --refs origin | sed -nE 's|.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+)$|\1|p' | sort -V)
             last() { [[ $(grep -E "^$1" <<< "$all" | tail -n 1) == "$version" ]]; }
             minor=${version%.*} major=${version%%.*}
-            if last "$minor[.]"; then names+=(--tag "$image:$minor"); fi
-            if last "$major[.]"; then names+=(--tag "$image:$major"); fi
+            if last "${minor}[.]"; then names+=(--tag "$image:$minor"); fi
+            if last "${major}[.]"; then names+=(--tag "$image:$major"); fi
             if last ''; then names+=(--tag "$image:latest"); fi
           fi
           # What it says of itself in the settings.
