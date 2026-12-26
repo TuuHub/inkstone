@@ -27,7 +27,8 @@ function read(file: string, text: string): Said[] {
       .replaceAll(/https?:\/\/\S+|\{[^{}]*\}/gu, ' ')
       // A number that is filled in, such as 第 2 节.
       .replaceAll(/@\w+:[\w-]+/gu, '节')
-      .replaceAll('</b>', ' ').replaceAll(/<\/?\w[^>]*>|(?<=\p{P})\*\* |[*_~]/gu, '')])
+      // Only read, and never shown to a browser, so what is left of a tag does no harm.
+      .replaceAll('</b>', ' ').split(/<\/?\w[^>]*>|(?<=\p{P})\*\* |[*_~]/u).join('')])
     .map(([where, said], line): Said => [`${where}:${line + 1}`, said])
     .filter(([, said]) => said.trim());
 }
