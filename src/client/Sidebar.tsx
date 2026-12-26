@@ -49,7 +49,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
   return (
     <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
       {children}
-      <span className="row-label">{titleOf(post)}</span>
+      <span className="row-label" lang={post.lang}>{titleOf(post)}</span>
       {needs.has(post.id) && <span className="side-dot" {...signOf(needs.get(post.id)!.map(inShort).join('\n'))} />}
       {post.shared && <Icon name="link" small />}
     </Link>
