@@ -23,9 +23,10 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 
 ## On your own server
 
-Everything stays with you. Inkstone sends us nothing, neither statistics nor error reports.
+What you write stays with you, and Inkstone sends us neither statistics nor error reports. The services above get the same from your server as from ours, and there are three more things to know.
 
-- When you open the data settings, your server asks GitHub whether there is a newer version. `UPDATES=off` stops that.
+- When you open the data settings, your server asks GitHub whether there is a newer version. `UPDATES=off` stops that. The list of AI models for credits and speech comes from models.dev.
+- The share image of a post without a cover is drawn by our service at og.tuuhub.com. It is sent the title, description, author, first tag and date of the post, and the name, logo and accent colour of your site. To stop that, turn off **Share images** in the settings of the site.
 - What you connect yourself, such as a bucket, a drive or a voice service, gets what it needs for its work.
 
 ## Questions

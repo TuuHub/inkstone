@@ -769,6 +769,7 @@ export const ja = {
   'Replaced {n} place|Replaced {n} places': '{n}か所を置換しました',
   'Previous change': '前の変更',
   'Next change': '次の変更',
+  'Paragraph by paragraph': '段落ごとに比較',
   '{count} changes': '{count}か所',
   'Rename': '名前を変更',
   'Back to writing': '編集に戻る',

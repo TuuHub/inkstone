@@ -13,7 +13,7 @@ import { MAIN } from '#core/shared/model.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));
 writeFileSync(join(folder, 'index.html'), '<!doctype html><title>Inkstone</title>');
-const port = 4793;
+const port = 4799;
 const origin = `http://localhost:${port}`;
 const { app, server } = start(readConfig({ PORT: String(port), ORIGIN: origin, SITE_TOKEN: 'secret' }, folder), { db: openDatabase(':memory:'), dist: folder });
 afterAll(() => void server.stop(true));

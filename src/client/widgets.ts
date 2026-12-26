@@ -32,18 +32,23 @@ function look(name: string): Promise<void> {
   return work;
 }
 
+const wanted = new Map<string, Promise<void>>();
+/** Finds out how tall it is. Nothing once that is known here. `mine`: when the server doesn't know either, this browser may look for itself. */
+export function roomKnown(name: string, mine: boolean): Promise<void> | null {
+  if (rooms.get(name)) return null;
+  const said = wanted.get(name) ?? fetch(`${pageAt(name)}?room`).then((response) => (response.ok ? response.json() as Promise<{ sizes: number[] | null }> : { sizes: null }))
+    .then(({ sizes }) => { if (sizes) know(name, sizes); }).finally(() => { wanted.delete(name); });
+  wanted.set(name, said);
+  return said.then(() => (!rooms.get(name) && mine ? look(name) : undefined));
+}
+
 /** How tall it is: nothing yet, or a list that is empty when it takes what it is given. `mine`: this browser may look for itself. */
 export function useRoom(src: string, mine: boolean): number[] | null {
   const name = widgetName(src);
   const sizes = React.useSyncExternalStore((listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => (name ? rooms.get(name) ?? null : null));
   React.useEffect(() => {
     if (!name || rooms.get(name)) return;
-    let gone = false;
-    void fetch(`${pageAt(name)}?room`).then((response) => (response.ok ? response.json() as Promise<{ sizes: number[] | null }> : { sizes: null })).then(({ sizes: known }) => {
-      if (known) know(name, known);
-      else if (mine && !gone) void look(name);
-    }, () => undefined);
-    return () => { gone = true; };
+    void roomKnown(name, mine)?.catch(() => undefined);
   }, [name, mine]);
   return sizes;
 }

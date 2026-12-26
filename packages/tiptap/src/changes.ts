@@ -119,8 +119,36 @@ function goneFrom(gone: Fragment, inline: boolean, name: string, edit: string, {
   return mark;
 }
 
+/** A line of words as it was, to stand over what became of it. `null` when there was nothing in it. */
+function lineBefore(line: ProseMirrorNode, start: number, edits: Edit[], name: string, prefix: string): HTMLElement | null {
+  if (line.content.size === edits.reduce((size, { from, to, gone }) => size + to - from - gone.size, 0)) return null;
+  const serializer = DOMSerializer.fromSchema(line.type.schema);
+  const block = serializer.serializeNode(line.type.create(line.attrs)) as HTMLElement;
+  // The one in the text keeps its name to itself.
+  block.removeAttribute('id');
+  let words = block;
+  while (words.firstElementChild) words = words.firstElementChild as HTMLElement;
+  let at = start;
+  const upTo = (end: number) => { words.append(serializer.serializeFragment(line.content.cut(at - start, end - start))); };
+  for (const { from, to, gone } of edits) {
+    upTo(from);
+    if (gone.size) {
+      const cut = document.createElement('del');
+      cut.className = `${prefix}cut`;
+      cut.append(serializer.serializeFragment(gone));
+      words.append(cut);
+    }
+    at = to;
+  }
+  upTo(start + line.content.size);
+  const mark = document.createElement('div');
+  mark.className = name;
+  mark.append(block);
+  return mark;
+}
+
 interface Found { edits: Edit[]; places: number[] }
-function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, options: ChangesOptions): DecorationSet {
+function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, stacked: boolean, options: ChangesOptions): DecorationSet {
   const { prefix } = options;
   return DecorationSet.create(doc, edits.flatMap(({ from, to, gone, inline, restyled }, index) => {
     const edit = String(index);
@@ -130,9 +158,11 @@ function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, 
     if (inline && places[index] !== places[index - 1]) {
       const line = doc.resolve(from);
       drawn.push(Decoration.node(line.before(), line.after(), { class: `${prefix}touched${here}` }));
+      const was = stacked && lineBefore(line.parent, line.start(), edits.filter((_, other) => places[other] === places[index]), `${prefix}was${here}`, prefix);
+      if (was) drawn.push(Decoration.widget(line.before(), was, { side: -1, ignoreSelection: true, key: `was ${edit}${here}` }));
     }
     // Behind what came in its place, so that the line reads on as it is now.
-    if (gone.size && !restyled) {
+    if (gone.size && !restyled && !(stacked && inline)) {
       drawn.push(Decoration.widget(inline ? to : from, () => goneFrom(gone, inline, `${prefix}${inline ? 'cut' : 'cut-block'}${here}`, edit, options), { side: -1, ignoreSelection: true, key: `${edit}${here}` }));
     }
     if (to === from) return drawn;
@@ -146,14 +176,15 @@ function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, 
   }));
 }
 
-interface Shown { before: ProseMirrorNode | null; at?: number }
+interface Shown { before: ProseMirrorNode | null; at?: number; stacked?: boolean }
 const key = new PluginKey<Shown>('changes');
 export const changesShown = (state: EditorState) => Boolean(key.getState(state)?.before);
 /**
  * What to give a transaction: `tr.setMeta(key, meta)`. `before` is the text to compare with, or `null` for none.
  * `at` shows every single edit, with what was taken out, and that place picked, as `placesOf` counts them.
+ * `stacked` shows each line that was edited twice, as it was over as it is, rather than both in one.
  */
-export const showChanges = (before: ProseMirrorNode | null, at?: number) => ({ key, meta: { before, at } satisfies Shown });
+export const showChanges = (before: ProseMirrorNode | null, at?: number, { stacked }: { stacked?: boolean } = {}) => ({ key, meta: { before, at, stacked } satisfies Shown });
 
 export interface ChangesOptions {
   /** What the names of its classes begin with. */
@@ -170,7 +201,7 @@ export const Changes = Extension.create<ChangesOptions>({
   addProseMirrorPlugins() {
     const { options } = this;
     const { prefix, deletedBlock } = options;
-    let last: { doc: ProseMirrorNode; before: ProseMirrorNode; at?: number; found?: Found; set: DecorationSet } | null = null;
+    let last: { doc: ProseMirrorNode; before: ProseMirrorNode; at?: number; stacked?: boolean; found?: Found; set: DecorationSet } | null = null;
     return [
       new Plugin<Shown>({
         key,
@@ -179,18 +210,19 @@ export const Changes = Extension.create<ChangesOptions>({
           apply: (tr, state) => (tr.getMeta(key) as Shown | undefined) ?? state,
         },
         props: {
+          attributes: (state): Record<string, string> => { const { before, at, stacked } = key.getState(state) ?? {}; return before && at !== undefined && stacked ? { class: `${prefix}stacked` } : {}; },
           decorations(state) {
-            const { before, at } = key.getState(state) ?? {};
+            const { before, at, stacked = false } = key.getState(state) ?? {};
             if (!before) return null;
-            if (last?.doc === state.doc && last.before === before && last.at === at) return last.set;
+            if (last?.doc === state.doc && last.before === before && last.at === at && last.stacked === stacked) return last.set;
             if (at !== undefined) {
-              // From one place to the next the edits are the same.
+              // From one place or one way to the next the edits are the same.
               let found = last?.doc === state.doc && last.before === before ? last.found : undefined;
               if (!found) {
                 const edits = findEdits(before, state.doc);
                 found = { edits, places: placesOf(state.doc, edits) };
               }
-              last = { doc: state.doc, before, at, found, set: editsDrawn(state.doc, found, at, options) };
+              last = { doc: state.doc, before, at, stacked, found, set: editsDrawn(state.doc, found, at, stacked, options) };
               return last.set;
             }
             const decorations = findChanges(before, state.doc).flatMap((change) => {
@@ -207,7 +239,7 @@ export const Changes = Extension.create<ChangesOptions>({
                 ...(change.inner && change.inner.to > change.inner.from ? [Decoration.inline(change.inner.from, change.inner.to, { class: `${prefix}changed-text` })] : []),
               ];
             });
-            last = { doc: state.doc, before, at, set: DecorationSet.create(state.doc, decorations) };
+            last = { doc: state.doc, before, at, stacked, set: DecorationSet.create(state.doc, decorations) };
             return last.set;
           },
         },
