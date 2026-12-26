@@ -27,8 +27,8 @@ type Step =
 const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
   // What they write on the first page too: demo/landing/words.ts.
   [`${FIRST}:zh`]: {
-    [TRAVELLER]: [[{ after: '见余，大喜曰：', type: '“湖中焉得更有此人！”' }]],
-    [FERRYMAN]: [[{ after: '舟子喃喃曰：', type: '“莫说相公痴，更有痴似相公者！”', wait: 6000 }]],
+    [TRAVELLER]: [[{ after: '见余，大喜曰：', type: '「湖中焉得更有此人！」' }]],
+    [FERRYMAN]: [[{ after: '舟子喃喃曰：', type: '「莫说相公痴，更有痴似相公者！」', wait: 6000 }]],
   },
   [`${FIRST}:ja`]: {
     [TRAVELLER]: [[{ after: '人に聞かせむとにはあらず。', type: '「ふもとまで聞こえておるぞ。」' }]],
@@ -41,7 +41,7 @@ const DOES: Record<string, Partial<Record<string, Step[][]>>> = {
   [`${CASE}:zh`]: {
     [EMMA]: [
       [{ after: '他从来不吃葱。', type: '问他吃了什么，他说，空气。' }],
-      [{ after: '小雅看完，把手机放下，', type: '说：“你饿不饿？我煮碗面给你吃。”', wait: 16000 }],
+      [{ after: '小雅看完，把手机放下，', type: '说：「你饿不饿？我煮碗面给你吃。」', wait: 16000 }],
     ],
     [GRACE]: [
       [{ after: '解释小票上的时间', type: '（打印机坏了，别问）', wait: 3500 }],

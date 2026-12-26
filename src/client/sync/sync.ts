@@ -115,6 +115,8 @@ export class Sync {
   wants: Want[] = [];
   /** Who asks to be let in, for the owner to answer. */
   knocks: Knock[] = [];
+  /** Whether the server has said who asks for something. It is not kept in this browser. */
+  asksKnown = false;
   /** Deleted posts that can be had back, the latest first. */
   trash: Thrown[] = [];
   /** Whether the server has said what lies there. It is not kept in this browser. */
@@ -1325,6 +1327,7 @@ export class Sync {
         break;
       case 'knocks':
         this.knocks = message.knocks;
+        this.asksKnown = true;
         this.changed();
         break;
       case 'trash':
