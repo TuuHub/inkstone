@@ -26,7 +26,7 @@ function used(all: string, by: string): string {
 }
 
 /** Without the rules and letters that are for the other languages alone, nor those for Latin letters in the app: this page brings its own letters, and breaks its lines by hand. */
-const forTongue = (css: string, tongue: Tongue) => css.replaceAll(/([^{}]+)\{[^{}]*\}/gu, (rule, whose: string) => (tongue !== 'ja' && rule.includes("@font-face{font-family:'Japanese") || whose.includes(':is(:lang(en),') || whose.split(/,(?![^(]*\))/u).every((one) => { const lang = /(?::lang\(|\[lang\|=')(\w+)/u.exec(one)?.[1]; return lang && lang !== tongue; }) ? '' : rule));
+const forTongue = (css: string, tongue: Tongue) => css.replaceAll(/([^{}]+)\{[^{}]*\}/gu, (rule, whose: string) => (tongue !== 'ja' && rule.includes("@font-face{font-family:'Japanese") || tongue !== 'zh' && rule.includes("@font-face{font-family:'Chinese") || whose.includes(':is(:lang(en),') || whose.split(/,(?![^(]*\))/u).every((one) => { const lang = /(?::lang\(|\[lang\|=')(\w+)/u.exec(one)?.[1]; return lang && lang !== tongue; }) ? '' : rule));
 
 /** Before the first paint: whether what is said on it may stay while somebody scrolls. */
 const FIRST = "if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&CSS.supports('position','sticky')&&'findLast' in Array.prototype)document.documentElement.classList.add('pinned')";
