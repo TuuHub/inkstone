@@ -786,6 +786,43 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
+test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
+  await page.goto('/settings/sites');
+  const icon = page.locator('link[rel="icon"]');
+  await expect(icon).toHaveAttribute('href', '/icon.svg');
+  // The demo takes no files, so the answer is given here: a picture that is there.
+  await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await (await choosing).setFiles('public/icon-180.png');
+  await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
+  const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
+    const image = new Image();
+    image.src = link.href;
+    await image.decode();
+    const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
+    pen.drawImage(image, 0, 0);
+    return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
+  }, spots);
+  // The icon, the ring's heavy side, and the empty well in it.
+  expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
+  // Without a net all of it fades, and the ring stays one.
+  await page.context().setOffline(true);
+  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
+  expect((await at([49, 45]))[0]).toBe('0,0,0,0');
+  await page.context().setOffline(false);
+  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
+  // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
+  await page.goto('/settings/look');
+  await page.getByRole('button', { name: 'Indigo' }).click();
+  await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
+  await page.getByRole('switch', { name: 'Tab badge' }).click();
+  await expect(icon).toHaveAttribute('href', '/icon-180.png');
+  await page.goto('/settings/sites');
+  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+  await expect(icon).toHaveAttribute('href', '/icon.svg');
+});
+
 test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
   await page.goto('/settings/data');
   const pictures = page.locator('.set-row', { hasText: 'Large pictures' });

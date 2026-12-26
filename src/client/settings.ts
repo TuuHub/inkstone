@@ -40,6 +40,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['account', t('Devices'), 'devices sign out session shebei tuichu 退出 登录 二维码'],
   ['look', t('Theme'), 'theme dark light mode zhuti shense qianse 深色 浅色 夜间'],
   ['look', t('Accent'), 'accent color colour yanse qiangdiaose 颜色'],
+  ['look', t('Tab badge'), 'tab badge favicon icon browser biaoqian jiaobiao tubiao 标签 图标 タブ'],
   ['look', t('Interface size'), 'size scale zoom zihao daxiao 大小 缩放'],
   ['look', t('Interface language'), 'language interface english chinese japanese yuyan 英文 中文 日文 日本語 双语 言語'],
   ['look', t('Date format'), 'date format day month year iso riqi geshi 日期 年月日'],
@@ -116,13 +117,13 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Log'), 'log debug error bug problem trace rizhi cuowu guzhang 日志 错误 故障 ログ'],
 ];
 
-/** A phone has no room to choose what stands over a text. */
-const fits = (name: string) => name !== t('Top bar') || !isNarrow();
+/** A phone has no room to choose what stands over a text, and only an icon of one's own has a badge. */
+const fits = ({ sync }: World, name: string) => (name !== t('Top bar') || !isNarrow()) && (name !== t('Tab badge') || Boolean(sync.settings.logo));
 
 export function findSettings(world: World, query: string): Found[] {
   const words = plain(query).trim();
   if (!words) return [];
-  return ROWS.filter(([section, name, more]) => opensTo(world, section) && fits(name) && plain(`${name} ${SECTION_NAMES[section]} ${more}`).includes(words))
+  return ROWS.filter(([section, name, more]) => opensTo(world, section) && fits(world, name) && plain(`${name} ${SECTION_NAMES[section]} ${more}`).includes(words))
     .map(([section, name, , row = name]) => ({ section, name, row, icon: ICONS[section] }));
 }
 
