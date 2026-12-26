@@ -26,7 +26,7 @@ export const readied = ({ names, about, texts }: Searched): Searched => ({ names
 const BEFORE = 16;
 const AFTER = 48;
 /** What stands in a block for the block alone: the end of its settings, and the line between two parts. After a Chinese full stop there is no space. */
-const bare = (text: string) => text.replace(/^[^"\[]*"\]/u, '').replace(/(?<=^|\s)-{3,}(?:\s+|$)/gu, '').replace(/(?<=[\u3000-\u303f\uff00-\uffef])\s+/gu, '');
+const bare = (text: string) => text.replace(/^[^"[]*"\]/u, '').replace(/(?<=^|\s)-{3,}(?:\s+|$)/gu, '').replace(/(?<=[\u3000-\u303f\uff00-\uffef])\s+/gu, '');
 /** The words around a place. A word that was cut in two is left out, but in scripts that have no spaces. */
 export function aroundOf(text: string, at: number, length: number): string {
   const [from, to] = [Math.max(0, at - BEFORE), Math.min(text.length, at + length + AFTER)];

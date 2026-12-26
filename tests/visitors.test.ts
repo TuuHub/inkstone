@@ -368,7 +368,7 @@ test('the server asks only whom it knows', async () => {
   globalThis.fetch = (async (input: string) => { asked.push(String(input)); return new Response('ok'); }) as unknown as typeof fetch;
   try {
     onlyTo(['itunes.apple.com']);
-    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) expect(fetch(address)).rejects.toThrow('does not ask');
+    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) await expect(fetch(address)).rejects.toThrow('does not ask');
     await fetch('https://itunes.apple.com/search');
     expect(asked).toEqual(['https://itunes.apple.com/search']);
   } finally { globalThis.fetch = before; }

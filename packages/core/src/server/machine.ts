@@ -144,7 +144,7 @@ export class Folder implements Ground {
         size += chunk.byteLength;
         if (size > limit) break;
         sum.update(chunk);
-        writer.write(chunk);
+        await writer.write(chunk);
         await writer.flush();
       }
       whole = size > 0 && size <= limit;

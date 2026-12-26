@@ -78,4 +78,4 @@ function atTheEdge(...[config, given = {}]: Parameters<typeof start>): ReturnTyp
   return { app: app as never, server: server as never };
 }
 
-mock.module('#core/server/machine.ts', () => ({ ...whole, readConfig: configured, start: atTheEdge }));
+void mock.module('#core/server/machine.ts', () => ({ ...whole, readConfig: configured, start: atTheEdge }));

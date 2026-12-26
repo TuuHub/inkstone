@@ -21,20 +21,20 @@
   },
   "scripts": {
     "dev": "bun run --parallel --no-orphans 'dev:*'",
-    "dev:client": "vite",
+    "dev:client": "vp dev",
     "dev:server": "bun --watch src/server/main.ts",
     "demo": "bun demo/run.ts",
-    "gallery": "vite packages/ui/gallery",
+    "gallery": "vp dev packages/ui/gallery",
     "build:demo": "bun build demo/landing/client.ts --target=browser --minify --outdir=demo/landing && bun build demo/serve.ts --target=bun --outdir=demo --asset-naming='beside/[name]-[hash].[ext]'",
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/licences.ts",
-    "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
+    "build": "vp build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
     "build:edge": "bun src/parts/edge.ts",
-    "deploy": "vite build && bun run parts && bunx wrangler@4.177.0 deploy",
+    "deploy": "vp build && bun run parts && bunx wrangler@4.177.0 deploy",
     "start": "NODE_ENV=production bun build/server/main.js",
     "link": "bun build/server/link.js",
     "back": "bun build/server/back.js",
     "operations": "bun packages/client/make.ts",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && vp check --deny-warnings",
     "test": "bun test",
     "test:browser": "playwright test"
   },
@@ -120,7 +120,8 @@
     "tailwind-merge": "3.7.3",
     "three": "0.188.0",
     "typescript": "7.1.2",
-    "vite": "8.4.5",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
+    "vite-plus": "1.12.0",
     "wawoff2": "2.0.1"
   }
 }
