@@ -18,7 +18,7 @@ What [a trip](../posts/two-days-in-the-hills.md) uses once, this page has in eve
 Plain, **bold**, *italic*, ***both***, ~~struck~~, <u>underlined</u>, <mark>highlighted, with **weight** in it</mark>, `code`, [a link](https://example.com/), [**a bold link**](https://example.com/), [`code in a link`](https://example.com/) and a bare one, https://example.com/rain?drops=1&size=2. A line can break
 without a new paragraph.
 
-中文和 English 混排，数字 24 小时，标点：“引号”、——破折号——、……省略号，《书名》。**加粗**后面不空格，*斜体*也是。
+中文和 English 混排，数字 24 小时，标点：「引号」、——破折号——、……省略号，《书名》。**加粗**后面不空格，*斜体*也是。
 
 Characters that Markdown would like to have: \* \_ \` \# 1\. < > & \[ \] | ~ 5 < 6 && 7 > 6, and an emoji made of several: 👩‍👩‍👧‍👦 🏳️‍🌈 👍🏽.
 

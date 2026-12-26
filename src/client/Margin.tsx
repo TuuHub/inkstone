@@ -454,8 +454,8 @@ function wishes(editor: Editor | null, threads: Thread[], draft: Draft | null, t
 const OFF = 16;
 const UNDER = 8;
 
-export function Margin(props: MarginProps & { /** No room beside the text: only the one looked at, under its words. */ over?: boolean }) {
-  const { post, editor, threads, active, onActive, draft, onDraft, over = false } = props;
+export function Margin(props: MarginProps & { /** No room beside the text: only the one looked at, under its words. */ over?: boolean; /** No editor comes that could say where the words are. */ alone?: boolean }) {
+  const { post, editor, threads, active, onActive, draft, onDraft, over = false, alone = false } = props;
   const world = useWorld();
   const may = useMay(post.id);
   const { ask, send } = useSend(props);
@@ -465,7 +465,8 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
 
   const settle = useLatest(() => {
     const box = column.current;
-    if (!box) return;
+    // Where the words are is known once the text is there, and until then nothing stands anywhere.
+    if (!box || (!editor && !alone)) return;
     const wish = wishes(editor, threads, draft, box.getBoundingClientRect().top, box.closest('.scroll')?.querySelector('.title'));
     const cards = [...box.querySelectorAll<HTMLElement>(':scope > .remark')].map((card) => ({ id: card.dataset.id!, height: card.offsetHeight }));
     const lost = new Set(threads.filter(({ first }) => first.start && !wish.has(first.id)).map(({ first }) => first.id));

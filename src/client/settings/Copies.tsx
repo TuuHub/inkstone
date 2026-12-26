@@ -9,7 +9,7 @@ import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
-import { Choose, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
+import { Choose, Comes, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { sure } from '#ui/Over.tsx';
 import { Button, Menu, type MenuItem, moment, Pop, say } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
@@ -143,7 +143,7 @@ export function Backups() {
     say(t('Could not go back to this backup'), { bad: true });
   }, [going, busy, since, data?.drive?.trouble]);
   // At the edge the platform keeps its own.
-  if (!data) return null;
+  if (!data) return <Comes of={asked} />;
   const { every, keep, copies, restores, drive } = data;
   const take = (next: Plan) => void heard(ask.backups, next);
   const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then(take, failed);
