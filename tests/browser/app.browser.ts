@@ -439,6 +439,79 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('pre')).toHaveText('let a');
 });
 
+test('a quote or a bracket goes around what is chosen', async ({ inside: page, browserName }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('Read the rain');
+  const line = text.locator('p').first();
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  // Longer than what is one step with the typing before it.
+  await page.waitForTimeout(600);
+  await page.keyboard.type('"');
+  await expect(line).toHaveText('Read the “rain”');
+  expect(await page.evaluate(() => String(getSelection()))).toBe('rain');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).toHaveText('Read the rain');
+  // What a Chinese keyboard sends comes without a key.
+  await page.keyboard.insertText('《');
+  await expect(line).toHaveText('Read the 《rain》');
+  await page.keyboard.insertText('》');
+  await expect(line).toHaveText('Read the rain');
+  await page.keyboard.type('_');
+  await expect(line.locator('em')).toHaveText('rain');
+  // Over two lines it goes around both.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
+
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('On rain');
+  await title.press('End');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await page.keyboard.insertText('《');
+  await expect(title).toHaveValue('On 《rain》');
+  await page.keyboard.type('(');
+  await expect(title).toHaveValue('On 《(rain)》');
+  await page.keyboard.type('(');
+  await expect(title).toHaveValue('On 《rain》');
+  if (browserName === 'chromium') {
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(title).toHaveValue('On 《(rain)》');
+  }
+});
+
+test('a sign that is composed goes around what is chosen too', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('Read the rain');
+  const line = text.locator('p').first();
+  const keyboard = await page.context().newCDPSession(page);
+  const compose = async (sign: string) => {
+    // The bar is there once the editor knows what is chosen, and after what is one step with the last.
+    await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
+    await page.waitForTimeout(600);
+    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
+    await keyboard.send('Input.insertText', { text: sign });
+  };
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await compose('“');
+  await expect(line).toHaveText('Read the “rain”');
+  await compose('”');
+  await expect(line).toHaveText('Read the rain');
+  await compose('《');
+  await expect(line).toHaveText('Read the 《rain》');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).toHaveText('Read the rain');
+});
+
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');
