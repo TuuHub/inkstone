@@ -1706,7 +1706,8 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
   await page.goto('/p/demo-trip');
-  await textOf(page).locator('p').nth(1).dblclick();
+  // On a word: the middle of these two lines lies between them, and the second ends before it.
+  await textOf(page).locator('p').nth(1).dblclick({ position: { x: 40, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   // The shortcut for a link still has its field.
   await page.keyboard.press('ControlOrMeta+k');
