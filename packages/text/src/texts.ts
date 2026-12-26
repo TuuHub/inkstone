@@ -72,7 +72,7 @@ export class Texts {
   /** Marks of our own come out as they are written, not with Markdown's backslashes. */
   private write(json: JSONContent): string {
     // A picture an item begins with goes on the item's own line.
-    const markdown = strip(this.markdown.serialize({ type: 'doc', content: [json] })).replace(/^(\s*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
+    const markdown = strip(this.markdown.serialize({ type: 'doc', content: [json] })).replace(/^([ \t]*(?:[-*+]|\d+\.)(?: \[[ x]\])?) *\n+\s+(?=!\[)/gmu, '$1 ');
     if (json.type === 'codeBlock' || json.type === 'htmlBlock' || !markdown.includes('\\[')) return markdown;
     const said = plainText(json);
     if (json.type === 'paragraph' && /^\[!\w[^]*\]$/u.test(said) && plainText({ content: this.markdown.parse(said).content }) === said) return said;
@@ -99,7 +99,7 @@ export class Texts {
     const { content = [] } = node.toJSON() as JSONContent;
     const { blocks, written } = cleaned(content, readPaper(untrailed(content), lang, numbering), { files: this.options.files, instead });
     // Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
-    const write = (json: JSONContent) => (json.type === 'table' ? this.write(json).replace(/ {2,}(?=\|)/gu, ' ').replace(/^.*\n.*$/mu, (top) => top.replace(/-{4,}/gu, '---')) : json.type === 'codeBlock' ? this.write(json) : this.write(json).replace(/^[ \t]+$/gmu, ''));
+    const write = (json: JSONContent) => (json.type === 'table' ? this.write(json).replace(/ {2,}/gu, (gap, at: number, row: string) => (row[at + gap.length] === '|' ? ' ' : gap)).replace(/^.*\n.*$/mu, (top) => top.replace(/-{4,}/gu, '---')) : json.type === 'codeBlock' ? this.write(json) : this.write(json).replace(/^[ \t]+$/gmu, ''));
     return written(strip(blocks.map(write).filter((markdown) => markdown.trim()).join('\n\n')));
   }
 

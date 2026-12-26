@@ -86,9 +86,12 @@ export function containerTokenizer(name: string, holds: 'line' | 'blocks', split
 /** An address between the brackets of a link or a picture, whatever is in it. */
 export const writeAddress = (address: string): string => (/[\s()<>]/u.test(address) ? `<${address.replace(/[<>\n]/gu, encodeURIComponent)}>` : address);
 
+/** Lines as one. Not with an expression: one that looks for spaces around a break takes ever longer where there are many and no break. */
+const inOneLine = (text: string): string => (text.includes('\n') ? text.split('\n').map((line, at, { length }) => (at === 0 ? line.trimEnd() : at === length - 1 ? line.trimStart() : line.trim())).filter((line, at, { length }) => line || at === 0 || at === length - 1).join(' ') : text);
+
 /** `![alt](address)`, whatever is in either. */
 export function writePicture(src: string, alt: string, title = ''): string {
-  return `![${alt.replace(/\s*\n\s*/gu, ' ').replace(/[[\]\\]/gu, '\\$&')}](${writeAddress(src)}${title ? ` "${title.replace(/\s*\n\s*/gu, ' ').replaceAll('"', '”')}"` : ''})`;
+  return `![${inOneLine(alt).replace(/[[\]\\]/gu, '\\$&')}](${writeAddress(src)}${title ? ` "${inOneLine(title).replaceAll('"', '”')}"` : ''})`;
 }
 
 const PICTURE = /^!\[((?:\\.|[^\\\]])*)\]\((?:<([^>\n]*)>|([^\s)]+))(?:\s+"([^"]*)")?\)$/u;

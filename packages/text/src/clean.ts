@@ -63,7 +63,7 @@ const signed = (nodes: JSONContent[]): JSONContent[] => nodes.map((node) => {
 const unsigned = (markdown: string): string => markdown
   .replace(/\uE01A(#?\w+;)?/gu, (_, name = '') => `${name ? '&amp;' : '&'}${name}`)
   .replace(/\uE01B(?=([a-z/!?])?)/giu, (_, next?: string) => (next ? '\\<' : '<'))
-  .replace(/^([\s>]*(?:(?:[-*+]|\d+[.)])\s+)*)\uE01C/gmu, '$1\\>').replace(/\uE01C/gu, '>');
+  .replace(/^([ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)*)\uE01C/gmu, '$1\\>').replace(/\uE01C/gu, '>');
 
 /** The same text of nothing but what any Markdown has, and `written`, which puts in what must not be escaped. */
 export function cleaned(content: JSONContent[], paper: Paper, { files, instead }: { files?: Partial<FileOptions>; instead?: Instead } = {}): { blocks: JSONContent[]; written: (markdown: string) => string } {

@@ -29,6 +29,14 @@ test('pictures and what is under them', () => {
   expect(clean('- ![a](a.jpg "In a list")')).toBe('- ![a](a.jpg)  \nIn a list');
 });
 
+test('spaces without end take no longer than other letters', () => {
+  const doc = (text: string) => texts.fromJSON({ type: 'doc', content: [{ type: 'figure', attrs: { src: 'a.jpg', alt: text } }, { type: 'codeBlock', content: [{ type: 'text', text: '\n'.repeat(100_000) }] }] });
+  const from = performance.now();
+  expect(texts.toCleanMarkdown(doc(`a${' '.repeat(100_000)}b`))).toStartWith('![a  ');
+  expect(performance.now() - from).toBeLessThan(1500);
+  expect(texts.toCleanMarkdown(doc('One \n\n two\nthree'))).toStartWith('![One two three](a.jpg)');
+});
+
 test('films, sound, files and pages are links', () => {
   expect(clean(':::video {src="a.mp4" poster="a.jpg"}\nA puddle\n:::')).toBe('[Video](a.mp4)  \nA puddle');
   expect(clean(':::audio {src="a.mp3"}\nBirds\n:::')).toBe('[Birds](a.mp3)');

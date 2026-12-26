@@ -1785,6 +1785,8 @@ test('a model is chosen under settings, by its maker or by its address, and no k
   await page.getByRole('button', { name: 'Claude' }).click();
   await expect(row('API Token').getByRole('link', { name: 'Get a key' })).toHaveAttribute('href', /claude/u);
   await page.getByRole('button', { name: 'Custom' }).click();
+  // The page is drawn a moment after the press, and until then the row of the one before stands there.
+  await expect(row('Base URL')).toBeVisible();
   // There is no list of what it has.
   await row('Model').getByRole('textbox').fill('small');
   await page.keyboard.press('Enter');
