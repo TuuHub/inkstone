@@ -131,11 +131,12 @@
   --type: 1;
   /* By how much what can be pressed grows with them. */
   --grow: 1;
-  /* The same character is drawn otherwise in Japan, so what is in Japanese asks for letters from there. */
-  --sans-zh: 'Inter Variable', 'Chinese Gothic', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+  /* The same character is drawn otherwise in Japan, so what is in Japanese asks for letters from there.
+     'Chinese Fitted' is only there on a Linux that has none of those before it (core/src/shared/fitted.ts). */
+  --sans-zh: 'Inter Variable', 'Chinese Gothic', -apple-system, 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Noto Sans SC', 'Microsoft YaHei', 'Chinese Fitted', sans-serif;
   --sans-ja: 'Inter Variable', 'Japanese Gothic', -apple-system, 'Hiragino Sans', 'Noto Sans CJK JP', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, sans-serif;
   --sans: var(--sans-zh);
-  --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace, 'Chinese Fitted';
   /* Never under 11, however small the letters set on a phone are. */
   --font-note: 450 max(11px, calc(12px * var(--type))) / calc(20px * var(--type)) var(--sans);
   --font-ui: 450 max(11px, calc(13px * var(--type))) / calc(20px * var(--type)) var(--sans);

@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { heldEnds } from '#core/server/reader.ts';
+import { FITTED, heldEnds } from '#core/server/reader.ts';
 import { isLatin, LATIN } from '#core/shared/model.ts';
 
 const SHEETS = ['packages/ui/src/tokens.css', 'packages/ui/src/base.css', 'src/client/styles.css', 'packages/theme/src/styles/page.css', 'packages/theme/src/styles/essays.css'];
@@ -22,6 +22,22 @@ test('the public page names the same letters for the scripts as the editor does'
   const said = (text: string, pattern: RegExp) => names(pattern.exec(text)![1]!);
   expect(said(reader!, /const SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--scripts: (.+);/u));
   expect(said(reader!, /const SERIF_SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--serif-scripts: (.+);/u));
+});
+
+test('a Linux without Chinese letters is given ours, and only after all that a computer may have itself', async () => {
+  const [code, ...sheets] = await Promise.all(['packages/core/src/shared/fitted.ts', 'packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
+  const asked = [.../\[('PingFang SC'[^\]]*)\]/u.exec(code!)![1]!.matchAll(/'([^']+)'/gu)].map(([, name]) => name!);
+  // On Cloudflare, `navigator.userAgent` is written over while the server is built, and the page would ask about that.
+  expect(FITTED).toMatch(/^\(function fitted\(\) \{/u);
+  expect(FITTED).not.toContain('navigator.userAgent');
+  // The reader has two: for a page, and for a title in a list.
+  const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Gothic',\s?-apple-system,([^;}]*sans-serif)/gu)].map(([, names]) => names!.split(',').map((name) => name.trim().replaceAll("'", ''))));
+  expect(stacks.map((all) => all.length)).toEqual([1, 2, 1]);
+  for (const names of stacks.flat()) {
+    expect(names.slice(-2)).toEqual(['Chinese Fitted', 'sans-serif']);
+    expect(asked).toEqual(expect.arrayContaining(names.slice(0, -2)));
+  }
+  expect(stacks[0]).toEqual([[...asked, 'Chinese Fitted', 'sans-serif']]);
 });
 
 test('a language is known by its first part', () => {

@@ -28,14 +28,14 @@ const ours: Options = {
 // Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
 const extensions = [cjk, maths, ours, gfmFootnoteToMarkdown(), gfmStrikethroughToMarkdown(), gfmTableToMarkdown({ tablePipeAlign: false }), gfmTaskListItemToMarkdown()];
 
-/** Writes what would end an address early as `%20` and the like. */
-function closed(node: Nodes): void {
+/** What would end an address, or begin something else in it, is written by its number. */
+function addressed(node: Nodes): void {
   if (node.type === 'link' || node.type === 'image') node.url = node.url.replace(/[()<>\s]/gu, (sign) => `%${sign.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()}`);
-  if ('children' in node) node.children.forEach(closed);
+  if ('children' in node) node.children.forEach(addressed);
 }
 
 export function write(root: Root): string {
-  closed(root);
+  addressed(root);
   return toMarkdown(root, { bullet: '-', rule: '-', listItemIndent: 'one', extensions }).trimEnd();
 }
 
