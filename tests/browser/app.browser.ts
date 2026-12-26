@@ -1450,6 +1450,20 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toBeFocused();
   });
 
+  test('with the last of what was said done, the sheet goes and the page stays', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const sheet = page.locator('.dock');
+    await textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).tap();
+    await sheet.getByRole('button', { name: 'Resolve' }).tap();
+    await expect(sheet).toContainText('Suggested change');
+    for (const words of ['before and ten after', '']) {
+      await sheet.getByRole('button', { name: 'Reject' }).tap();
+      if (words) await expect(sheet.locator('.dock-said')).toContainText(words);
+    }
+    await expect(sheet).toHaveCount(0);
+    await expect(textOf(page)).toContainText('they shared a port');
+  });
+
   test('the text has a size of its own there', async ({ inside: page, browser, baseURL }) => {
     const size = (of: Page) => of.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--text'));
     await page.goto('/settings/write');
