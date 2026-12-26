@@ -92,7 +92,7 @@
 .app[data-side] { grid-template-columns: var(--side) minmax(0, 1fr); }
 /* An edge follows the hand, not a curve. */
 :root[data-sizing], :root[data-sizing] * { cursor: col-resize !important; user-select: none; }
-:root[data-sizing] :is(.app, .desk, .spread, .strip) { transition: none; }
+:root[data-sizing] :is(.app, .desk, .spread, .strip, .head-now, .agent-bar) { transition: none; }
 :root[data-sizing] iframe { pointer-events: none; }
 
 .side { position: relative; min-width: 0; overflow: hidden; }
@@ -271,7 +271,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 /* --- Head of a page ------------------------------------------------------------------ */
 
-.head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); container: head / inline-size; }
+.head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); }
 .head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .head-up { color: var(--ink-3); }
 .head-up:hover { color: var(--ink); }
@@ -291,9 +291,18 @@ svg.logo { border-radius: 0; color: var(--ink); }
   transition: opacity var(--quick), translate var(--quick) var(--ease);
 }
 .head-now[data-shown] { opacity: 1; translate: 0; }
-/* Over the middle of the text, however much stands on either side of it. */
-@container head (min-width: 860px) {
-  .head:not(:has(.tabs > :nth-child(4))) > .head-now { position: absolute; left: 50%; max-width: calc(100% - 744px); transform: translateX(-50%); }
+/* Over the middle of the text (`--mid`), and as wide as it can be there without touching what stands on either side (`--from`, `--to`).
+   Only where that leaves too little for a name, it gives way to them. */
+.head-room { flex: 1; min-width: 0; height: 100%; }
+.head-room > .head-now {
+  --free: calc(100% - var(--from, 0px) - var(--to, 0px));
+  --wide: max(2 * min(var(--mid) - var(--from, 0px), 100% - var(--mid) - var(--to, 0px)), min(var(--free), 200px));
+  position: absolute;
+  top: 50%;
+  left: clamp(var(--from, 0px) + var(--wide) / 2, var(--mid), 100% - var(--to, 0px) - var(--wide) / 2);
+  width: var(--wide);
+  transform: translate(-50%, -50%);
+  transition: opacity var(--quick), translate var(--quick) var(--ease), left var(--slow) var(--ease), width var(--slow) var(--ease);
 }
 .head-end { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
 /* Around the page an icon stands without words, so it is larger than one beside them. */
@@ -310,13 +319,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 22px; }
 }
 .head-end:empty { display: none; }
-/* Whoever else is here takes room beside it. */
-@container head (max-width: 1120px) {
-  .head:has(.around > *) > .head-now.head-now { position: static; max-width: none; transform: none; }
-}
-@container head (min-width: 1120.02px) {
-  .head:has(.around > *) > .head-now.head-now { max-width: calc(100% - 900px); }
-}
 /* Quiet while all is well, and plain when it is not. */
 .kept { --h: var(--size-s); gap: var(--space-1); padding: 0 var(--space-2); font: var(--font-note); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .kept > span { display: inline-flex; align-items: center; gap: var(--space-1); animation: kept-in var(--slow) var(--ease); }
@@ -2051,9 +2053,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-/* Under the text, not under what is open beside it or stands there. `--mid` is the middle of the text. */
+/* `--mid` is the middle of the text, not of what is open beside it or stands there. */
+.sheet { --mid: calc((100% - var(--taken, 0px)) / 2); }
 .sheet:has(> .desk[data-notes='beside']) { --room: calc(100% - var(--taken, 0px)); --mid: max((var(--room) - var(--notes)) / 2, min(var(--room) / 2, var(--room) - var(--notes) - var(--column) / 2)); }
-.sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
 /* What is said beside the text fades out above the count, unless there is room for that beside it. */
 .desk[data-notes='beside']:has(> .length)::after {
   --corner: calc(var(--taken, 0px) + var(--space-3));
@@ -2070,7 +2072,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
   transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease);
 }
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: var(--mid); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
@@ -2357,7 +2359,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
      What an agent says in one line stands in the text's way instead, and stays: without it the text would move under the finger. */
   :root[data-keys] .agent-open, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
 
-  .head { gap: var(--space-2); height: var(--head); padding: 0 var(--space-5) var(--space-half); container-type: normal; }
+  .head { gap: var(--space-2); height: var(--head); padding: 0 var(--space-5) var(--space-half); }
   /* The page goes under it, and thins out on the way. Nothing does before it is moved. */
   .head::before, :root[data-tabs] .side-foot::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--paper, var(--page)) 68%, color-mix(in srgb, var(--paper, var(--page)) 72%, transparent) 82%, transparent); pointer-events: none; }
   @supports (animation-timeline: scroll(root)) {
