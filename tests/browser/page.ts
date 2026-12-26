@@ -23,7 +23,7 @@ export const test = base.extend<{ inside: Page }>({
     const made = await page.request.post('/api/demo', { headers: { origin, 'x-test-from': from }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } });
     expect(made.status(), await made.text()).toBe(200);
     await page.goto('/p/demo-start');
-    await expect(textOf(page)).toContainText('Inkstone is a writing app');
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
     await use(page);
   },
 });
