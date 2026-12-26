@@ -2466,7 +2466,7 @@ test.describe('in Japanese', () => {
     await expect(page.getByRole('heading', { name: '外観' })).toBeVisible();
     // All but the first of the posts are the English ones.
     await page.goto('/p/demo-start');
-    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is a writing app');
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is where you write');
     await page.goto('/settings/keys');
     await page.getByRole('button', { name: 'ヘルプ' }).first().click();
     const manual = page.locator('.doc-beside article');
@@ -2634,7 +2634,7 @@ test('the languages of a post are behind the one in sight, and one more is begun
   await expect(rows).toHaveText(['English', '中文', /^日本語\s*Not written yet$/u, /^Have .+ translate it$/u, 'Add translation']);
   await page.getByText('中文', { exact: true }).click();
   await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
-  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
 });
 
 test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
@@ -2706,7 +2706,7 @@ test('several languages are translated at once, each says how far it is, and any
   });
   await comesIn(page, { ja: 'Japanese', fr: 'French' });
   await page.goto('/p/demo-start');
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   const now = page.locator('.head').getByRole('button', { name: /^Language / });
   const row = (name: string) => page.getByRole('menuitemradio', { name });
   await now.click();
@@ -2742,13 +2742,19 @@ test('several languages are translated at once, each says how far it is, and any
 
 test('what is wrong in another language is shown where it is', async ({ inside: page }) => {
   await page.goto('/p/demo-start/zh');
-  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
-  await page.evaluate(() => {
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+  // A page that is left in the same moment takes what was just put in with it.
+  await page.evaluate(async () => {
+    const until = async (there: () => boolean) => { while (!there()) await new Promise(requestAnimationFrame); };
+    const isSaved = () => document.querySelector('.kept')?.getAttribute('data-at') === 'saved';
+    await until(isSaved);
     const { editor } = document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!;
     editor.commands.insertContentAt(editor.state.doc.content.size, { type: 'button', content: [{ type: 'text', text: '按这里' }] });
+    await until(() => !isSaved());
+    await until(isSaved);
   });
   await page.goto('/p/demo-start');
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
   await page.getByRole('button', { name: 'Chinese: A button has no link' }).click();
   await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
@@ -2764,7 +2770,7 @@ test('a note is in one language', async ({ inside: page }) => {
   await expect(page.getByRole('option', { name: /^Add / })).toHaveCount(0);
   // Where there may be several it is offered.
   await page.goto('/p/demo-start');
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await page.keyboard.press('ControlOrMeta+k');
   await page.keyboard.type('fanyi');
   await expect(page.getByRole('option', { name: /^(?:Add|Switch to) / }).first()).toBeVisible();
@@ -2808,7 +2814,7 @@ test('a translation says when its original has changed, and stops once it has ca
 
   await now.click();
   await page.getByText('English', { exact: true }).click();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');
   await page.keyboard.type(' And one thing more.');
@@ -2837,7 +2843,7 @@ test('a translation says when its original has changed, and stops once it has ca
   // One that was there before is watched once somebody wants it to be.
   await now.click();
   await page.getByText('中文', { exact: true }).click();
-  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
   await now.click();
   await page.getByText('Tell me when the original changes').click();
   await now.click();
@@ -2855,15 +2861,15 @@ test('once each suggestion of the model has a yes, the translation is up to date
   const told = page.waitForResponse('**/api/me');
   await page.goto('/p/demo-start');
   await told;
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await page.goto('/p/demo-start/zh');
-  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
   const now = page.locator('.head').getByRole('button', { name: /^Language / });
   await now.click();
   await page.getByText('Tell me when the original changes').click();
   await now.click();
   await page.getByText('English', { exact: true }).click();
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await textOf(page).locator('p').first().click();
   await page.keyboard.press('End');
   await page.keyboard.type(' And more.');
@@ -2898,7 +2904,7 @@ test('once each suggestion of the model has a yes, the translation is up to date
 
 test('a translation can stay in while the original goes out', async ({ inside: page }) => {
   await page.goto('/p/demo-start');
-  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
   await page.locator('.publish-button').click();
   const box = page.getByRole('dialog', { name: 'Publish' });
   const chinese = box.getByRole('switch', { name: 'Publish Chinese as well' });

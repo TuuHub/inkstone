@@ -6,7 +6,7 @@
   --scripts: 'Geeza Pro', 'Arial Hebrew', 'Kohinoor Devanagari', 'Kohinoor Bangla', 'Tamil Sangam MN', Thonburi, 'Segoe UI', 'Nirmala UI', 'Leelawadee UI', 'Noto Sans Arabic', 'Noto Sans Hebrew', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Tamil', 'Noto Sans Thai';
   --sans-scripts: 'Inter Variable', -apple-system, var(--scripts), sans-serif;
   /* Traditional Chinese has its own shapes, and Hangul its own faces. */
-  --sans-hant: 'Inter Variable', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --sans-hant: 'Inter Variable', 'Traditional Gothic', -apple-system, 'PingFang TC', 'Noto Sans CJK TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
   --sans-ko: 'Inter Variable', -apple-system, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
   --serif-scripts: 'Noto Naskh Arabic', 'Geeza Pro', 'Times New Roman', 'Noto Serif Hebrew', 'Noto Serif Devanagari', 'Devanagari MT', 'Noto Serif Bengali', 'Bangla MN', 'Noto Serif Tamil', 'Tamil MN', 'Noto Serif Thai', Thonburi;
   --serif-zh: 'Source Serif 4 Variable', 'Songti SC', 'Noto Serif SC Variable', var(--serif-scripts), serif;
@@ -32,6 +32,10 @@
   /* The one on the left. */
   --side: 248px;
 }
+/* By its weights, as PingFang SC in tokens.css. */
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Regular'), local('PingFang TC Regular'); font-weight: 300 499; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Medium'), local('PingFang TC Medium'); font-weight: 500 599; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
+@font-face { font-family: 'Traditional Gothic'; src: local('PingFangTC-Semibold'), local('PingFang TC Semibold'); font-weight: 600 900; unicode-range: U+3000-30FF, U+3400-4DBF, U+4E00-9FFF, U+FF00-FFEF; }
 /* What is seen of the page: all of it, or what a keyboard laid over it leaves (keyboard.ts). */
 :root { --high: 0px; --tall: 100dvh; --low: 0px; --foot: env(safe-area-inset-bottom, 0px); }
 :root[data-keys] { --foot: 0px; }

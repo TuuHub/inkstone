@@ -32,9 +32,9 @@ const JAPANESE = `${GOTHIC}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
 em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
-const PINGFANG = ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'Chinese Gothic';src:local('PingFangSC-${name}'),local('PingFang SC ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
-const CHINESE = `${PINGFANG}
+const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
 :root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
@@ -52,13 +52,14 @@ const SERIF_SCRIPTS = "'Noto Naskh Arabic','Geeza Pro','Times New Roman','Noto S
 const HANT = ':is(:lang(zh-Hant),:lang(zh-TW),:lang(zh-HK),:lang(zh-MO))';
 const JOINED = ':is(:lang(ar),:lang(fa),:lang(he),:lang(hi),:lang(bn),:lang(ta),:lang(th))';
 /** What is not said by Chinese, Japanese or Latin letters, as in the editor. The last rules are for a list, where a title is in a language of its own. */
-const LETTERS = `:root${HANT}{--sans:'Inter Variable',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
+const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
+:root${HANT}{--sans:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
 :root:lang(ko){--sans:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}:root:is([data-font=serif],[data-font=kai]):lang(ko){--writing:'Source Serif 4 Variable',AppleMyungjo,'Noto Serif CJK KR','Noto Serif KR',Batang,${SERIF_SCRIPTS},serif}
 :root${JOINED}{--sans:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}
 [lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-style:normal;font-weight:500}em${JOINED}{font-style:normal;font-weight:600}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
-ul.posts a:lang(zh){font-family:'Inter Variable',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
+ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
 --sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
