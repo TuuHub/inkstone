@@ -823,19 +823,19 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await expect(who).toHaveValue('');
 
   // The link is there before it opens to anybody, and stays the same whatever it is for.
-  const copied = async () => { await panel.getByRole('button', { name: 'Copy link', exact: true }).click(); return await page.evaluate(() => navigator.clipboard.readText()); };
+  const copiedLink = async () => { await panel.getByRole('button', { name: 'Copy link', exact: true }).click(); return copied(page); };
   const link = panel.getByRole('button', { name: /^Anyone with the link/u });
   await expect(link).toHaveAccessibleName('Anyone with the link Needs approval');
   const code = panel.getByRole('switch', { name: 'Access code' });
   await expect(code).toHaveCount(0);
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const first = await copied();
+  await letCopy(page);
+  const first = await copiedLink();
   expect(first).toContain('/n/');
   for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
     await link.click();
     await page.getByRole('menuitemradio', { name: level }).click();
     await expect(link).toHaveAccessibleName(`Anyone with the link ${level}`);
-    expect(await copied()).toBe(first);
+    expect(await copiedLink()).toBe(first);
   }
   await code.click();
   await expect(code).toBeChecked();
@@ -856,7 +856,7 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await panel.getByRole('button', { name: 'Reset link' }).click();
   await page.getByRole('dialog', { name: 'Reset the link?' }).getByRole('button', { name: 'Reset link' }).click();
   await page.getByRole('button', { name: 'Copy link', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).not.toBe(first);
+  await expect.poll(() => copied(page)).not.toBe(first);
   await guest.goto(first);
   await expect(guest.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
   await guest.context().close();
@@ -2120,7 +2120,8 @@ test('what was used last is near, and what was folded stays folded, in every bro
   await notes.locator('.side-space').hover();
   await notes.locator('.side-space [aria-expanded]').click();
   await expect(notes.locator('.side-note')).toHaveCount(0);
-  await page.waitForTimeout(600);
+  // Until the server has all of it.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
 
   await page.evaluate(() => localStorage.clear());
   await page.goto('/p/demo-build');

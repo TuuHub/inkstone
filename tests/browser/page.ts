@@ -46,10 +46,10 @@ export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', 
 export async function letCopy(page: Page): Promise<void> {
   if (isChromium(page)) await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
 }
-/** What was copied. Only Chromium tells when it is asked; elsewhere it is pasted, as somebody would. */
+/** What was copied. Only Chromium tells when it is asked; elsewhere it is pasted, as somebody would, and in what is open, which would close behind them. */
 export async function copied(page: Page): Promise<string> {
   if (isChromium(page)) return page.evaluate(() => navigator.clipboard.readText());
-  await page.evaluate(() => { const field = Object.assign(document.createElement('textarea'), { id: 'pasted' }); document.body.append(field); field.focus(); });
+  await page.evaluate(() => { const field = Object.assign(document.createElement('textarea'), { id: 'pasted' }); (document.querySelector('[role="dialog"]') ?? document.body).append(field); field.focus(); });
   await page.keyboard.press('ControlOrMeta+v');
   const field = page.locator('#pasted');
   await expect(field).not.toHaveValue('');
