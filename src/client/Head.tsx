@@ -53,17 +53,33 @@ export function Middled({ name, ...rest }: { name: string } & React.HTMLAttribut
     const element = span.current!;
     let here = true;
     const again = () => { if (here) fit(element, name); };
-    // The room it has, not what it takes of it. Other letters may still come, and are wider or narrower.
-    const around = element.parentElement!;
+    // It is as wide as its room, whatever is written in it. Other letters may still come, and are wider or narrower.
     let wide = 0;
-    const watch = new ResizeObserver(() => { if (around.clientWidth !== wide) { wide = around.clientWidth; again(); } });
-    const begin = () => { if (!here) return; wide = around.clientWidth; again(); watch.observe(around); };
+    const watch = new ResizeObserver(() => { if (element.clientWidth !== wide) { wide = element.clientWidth; again(); } });
+    const begin = () => { if (!here) return; wide = element.clientWidth; again(); watch.observe(element); };
     // A page that moves in begins at its top, where this is not seen yet, and to measure it would hold that page up.
     if (isPassing()) { element.textContent = name; void onWay().then(begin); } else begin();
     document.fonts.addEventListener('loadingdone', again);
     return () => { here = false; watch.disconnect(); document.fonts.removeEventListener('loadingdone', again); };
   }, [name]);
   return <span ref={span} {...rest} />;
+}
+
+/** The name of a text in the line over it, once its title is out of sight. It stands over the middle of the text, which is not
+    the middle of the line while something is open beside the text. So it has to know how far it may go to either side. */
+export function Named({ name, shown }: { name: string; shown: boolean }) {
+  const room = React.useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    const element = room.current!;
+    const watch = new ResizeObserver(() => {
+      const [line, free] = [element.parentElement!.getBoundingClientRect(), element.getBoundingClientRect()];
+      element.style.setProperty('--from', `${free.left - line.left}px`);
+      element.style.setProperty('--to', `${line.right - free.right}px`);
+    });
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={room} className="head-room"><Middled name={name} className="head-now" data-shown={shown || undefined} aria-hidden={!shown} /></div>;
 }
 
 /** On a phone the name of a page stands large over it. Once it is out of sight it is said in the middle of the line at the

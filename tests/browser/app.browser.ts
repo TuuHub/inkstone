@@ -1262,6 +1262,34 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
 });
 
+test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {
+  const head = page.locator('.head');
+  const name = head.locator('.head-now');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveAttribute('data-shown');
+  /** How far the letters are from the middle of the text, and from what stands on either side of them. */
+  const lies = () => name.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const [letters, text, line] = [range.getBoundingClientRect(), document.querySelector('.column')!.getBoundingClientRect(), element.closest('.head')!];
+    const beside = [...line.querySelectorAll('button')].map((button) => button.getBoundingClientRect()).filter(({ width }) => width > 0);
+    return { off: Math.abs((letters.left + letters.right) / 2 - (text.left + text.right) / 2), clear: beside.every(({ left, right }) => right <= letters.left || left >= letters.right) };
+  });
+  const over = async () => { await expect.poll(async () => { const { off, clear } = await lies(); return clear && off <= 1; }).toBe(true); };
+  await over();
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
+  await over();
+  // As far as the panel can be drawn out, and with a name that has to be cut.
+  await page.evaluate(() => document.documentElement.style.setProperty('--aside', '400px'));
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('A name that is far too long for the line above, whatever else there is in it, and goes on and on');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveText(/…$/u);
+  await over();
+  await head.getByRole('button', { name: 'Hide side panel' }).click();
+  await over();
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
