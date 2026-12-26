@@ -3,9 +3,12 @@
 // Both are asked in turn, and of each the best counts: only what the server needs itself says something here,
 // for how long it takes hangs on what else the machine does. Takes wrk, and a build of what is here.
 
+import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+
+import { hash } from '#core/server/auth.ts';
 
 const HOME = resolve(import.meta.dir, '../..');
 const { values, positionals: [ref] } = parseArgs({ allowPositionals: true, options: { more: { type: 'string', default: '1.5' }, only: { type: 'string', default: 'read,site,media,come,write,agent' }, posts: { type: 'string', default: '1000' }, times: { type: 'string', default: '2' } } });
@@ -25,10 +28,28 @@ const best = new Map<string, [number, number]>();
 /** What one step of the clock comes to, for what is only asked for a few times. */
 const steps = new Map<string, number>();
 let isBad = false;
+
+/** Up to 1.0.0-beta.9 fill.ts signed people in with tokens shorter than the app ever gives, which it turns away unread now. */
+async function lengthen(): Promise<void> {
+  const file = join(library, 'load.json');
+  const load = await Bun.file(file).json() as { cookies: string[] };
+  const db = new Database(join(library, 'inkstone.db'));
+  const session = db.query('UPDATE sessions SET hash = ? WHERE hash = ?');
+  load.cookies = load.cookies.map((cookie) => {
+    const token = cookie.slice('inkstone='.length);
+    const whole = token.padEnd(43, '_');
+    session.run(hash(whole), hash(token));
+    return `inkstone=${whole}`;
+  });
+  db.close();
+  await Bun.write(file, JSON.stringify(load));
+}
+
 try {
   await Bun.$`bun install --frozen-lockfile && bun run build`.cwd(before).quiet();
   // By the older one: the newer one can open what that wrote, and not the other way round.
   await Bun.$`bun tests/load/fill.ts ${library} ${values.posts}`.cwd(before).quiet();
+  await lengthen();
   for (let time = 0; time < Number(values.times); time += 1) for (const [index, cwd] of [before, HOME].entries()) {
     const file = join(at, `${index}-${time}.json`);
     await Bun.$`bun tests/load/ask.ts ${library} --cwd ${cwd} --only ${values.only} --seconds 2 --json ${file}`.cwd(HOME).quiet();
