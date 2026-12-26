@@ -328,7 +328,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .kept:is([data-at='offline'], [data-at='here']) { color: var(--warn); }
 .kept:is([data-at='stuck'], [data-at='unkept']), .kept:is([data-at='stuck'], [data-at='unkept']):hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); font-weight: 550; }
 .kept-told { width: 264px; padding: var(--space-2); }
-.kept-told p { padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; }
+.kept-told p { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--space-3); padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; }
+.kept-told p:has(+ p) { padding-bottom: 0; }
+.kept-told :is(time, .kept-last) { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* Over whatever is open, and in nobody's way. */
 .alarm { display: grid; flex: none; grid-template-rows: 1fr; animation: alarm-in var(--slow) var(--ease); }
 @keyframes alarm-in { from { grid-template-rows: 0fr; opacity: 0; } }

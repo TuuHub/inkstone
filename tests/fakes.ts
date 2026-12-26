@@ -147,6 +147,8 @@ export class Browser {
         for (const channel of channels) channel.close();
         for (const socket of sockets) (socket as Any).terminate();
       },
+      slow: () => { (sync as Any).disk.put = () => new Promise(() => undefined); },
+      leave: () => { (sync as Any).flush(); tab.kill(); },
       text: async (body: string, looks = true) => { if (looks) others.open(body); const held = sync.open(body); await held.ready; return held.doc; },
     };
     this.tabs.add(tab);
@@ -164,6 +166,10 @@ export interface Tab {
   told: { type: string; whole?: number; bodies?: Record<string, number> }[];
   cut(): void;
   kill(): void;
+  /** Its page is so slow that nothing it writes from now on gets to the disk the usual way. */
+  slow(): void;
+  /** Left by its writer, which it hears of, and then no more. */
+  leave(): void;
   /** `looks`: as on a page that shows it. Without, only the copy of it is kept up. */
   text(body: string, looks?: boolean): Promise<Y.Doc>;
 }
