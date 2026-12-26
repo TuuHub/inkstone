@@ -13,6 +13,7 @@ import { codeHtml } from '#core/shared/text/code.ts';
 import { keysOn } from '#ui/keys.ts';
 import { zh } from '#core/shared/words/zh.ts';
 import { firstOf, tellIn, TONGUES, type Tongue, type Words } from '#core/shared/words.ts';
+import { openFirst } from './first.ts';
 import { openFront } from './landing/front.ts';
 import { drawDoc, drawPolicy } from './page.tsx';
 
@@ -153,16 +154,16 @@ const headOf = ({ title, about, at, more }: Told, origin: string) => [
 /** The language somebody reads, English where they do not say. */
 export const tongueOf = (request: Request): Tongue => firstOf((request.headers.get('accept-language') ?? '').split(',').map((lang) => lang.trim().split(';')[0]!));
 
+/** What theme.js wrote down: the language that was chosen here, where the browser asks for another one. */
+const keptTongue = (request: Request): Tongue | undefined => TONGUES.find(([id]) => id === /(?:^|;\s*)tongue=(\w+)/u.exec(request.headers.get('cookie') ?? '')?.[1])?.[0];
+
 const robots = (origin: string) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 const sitemap = (origin: string) => {
   const page = (id: string, tongue: Tongue) => `<url><loc>${origin}${pathOf(id, tongue)}</loc>${(['en', 'zh'] as const).map((one) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${pathOf(id, one)}"/>`).join('')}</url>`;
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${TONGUES.map(([one]) => `<url><loc>${origin}/${one}</loc></url><url><loc>${origin}${policyOf(one)}</loc></url>`).join('')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
 };
 /** The manual takes a small part of the app, which is asked for at once. The rest is not, and is none of a reader's business. */
-const forReading = (page: string) => {
-  const reader = /"(\/assets\/reader-[\w-]+\.js)"/u.exec(page)?.[1];
-  return page.replace(/<link rel="(?:prefetch|later)"[^>]*>\s*/gu, '').replace('</head>', reader ? `<link rel="modulepreload" crossorigin href="${reader}" /></head>` : '</head>');
-};
+const forReading = (page: string) => page.replace(/<link rel="(?:prefetch|later)"[^>]*>\s*/gu, '');
 /** The policy runs nothing but what tells dark from light. */
 const forLooking = (page: string) => page.replace(/<script type="module"[^>]*><\/script>\s*|<link rel="(?:prefetch|later|modulepreload|manifest)"[^>]*>\s*/gu, '');
 /** For language models, which rather read a list than a page. */
@@ -179,6 +180,7 @@ export interface Shared extends Pages {
 export function shared(pages: Pages, origin: string): Shared {
   const tell = teller(origin);
   const front = openFront(pages);
+  const first = openFirst(pages, () => TOLD.flatMap((tongue) => IDS.map((id) => tell(`/docs/${tongue}/${id}`, tongue).body))).catch((error: unknown) => { console.error('The manual waits for its style sheet:', error); return null; });
   const plain: Record<string, [type: string, () => string]> = {
     '/robots.txt': ['text/plain', () => robots(origin)],
     '/sitemap.xml': ['application/xml', () => sitemap(origin)],
@@ -202,9 +204,10 @@ export function shared(pages: Pages, origin: string): Shared {
       const policy = POLICY.test(path);
       const answer = await pages.file(policy ? '/' : path, request, headers);
       if (!answer.ok || !answer.headers.get('content-type')?.startsWith('text/html')) return answer;
-      const told = tell(path, tongueOf(request), /Mac|iPhone|iPad/u.test(request.headers.get('user-agent') ?? ''));
+      const manual = path.startsWith('/docs');
+      const told = tell(path, (manual && keptTongue(request)) || tongueOf(request), /Mac|iPhone|iPad/u.test(request.headers.get('user-agent') ?? ''));
       const index = await pages.index();
-      const page = (policy ? forLooking(index) : path.startsWith('/docs') && told.at ? forReading(index) : index)
+      const page = (policy ? forLooking(index) : manual && told.at ? forReading(index) : index)
         .replace(/<html lang="[^"]*"/u, `<html lang="${told.tongue}"${told.guessed ? ` data-tongues="${TONGUES.map(([id]) => id).join(' ')}"` : ''}`)
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(told.title)}</title>`)
         .replace(/<meta name="robots"[^>]*>/u, (tag) => (told.at ? '<meta name="robots" content="index, follow, max-image-preview:large" />' : tag))
@@ -213,8 +216,12 @@ export function shared(pages: Pages, origin: string): Shared {
         .replace('</head>', () => `${headOf(told, origin)}</head>`)
         .replace(ROOT, () => told.body);
       const out = new Headers(answer.headers);
-      out.append('Vary', 'Accept-Language');
-      return new Response(answer.headers.has('content-encoding') ? Bun.gzipSync(page) : page, { headers: out });
+      out.append('Vary', manual ? 'Accept-Language, Cookie' : 'Accept-Language');
+      const inside = manual && told.at ? await first : null;
+      const guard = out.get('content-security-policy');
+      if (inside && guard) out.set('Content-Security-Policy', guard.replace("script-src 'self'", `script-src 'self' ${inside.allowed}`));
+      const whole = inside ? inside.into(page) : page;
+      return new Response(answer.headers.has('content-encoding') ? Bun.gzipSync(whole) : whole, { headers: out });
     },
   };
 }

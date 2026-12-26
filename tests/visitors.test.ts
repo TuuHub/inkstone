@@ -330,6 +330,10 @@ test('a search engine finds the first page and the manual in both languages, and
     expect(japanese.page).toContain('data-of="en/astro"');
     expect(japanese.page).toContain('Inkstoneドキュメント');
   }
+  // Who chose another language than their browser's is known by it the next time, and only in the manual.
+  expect((await read('/docs/astro', { cookie: 'a=b; tongue=zh' })).lang).toBe('zh');
+  expect((await read('/docs/en/astro', { cookie: 'tongue=zh' })).lang).toBe('en');
+  expect((await read('/', { cookie: 'tongue=zh' })).lang).toBe('en');
   // It is all there, and the rest of the app is not asked for.
   expect(astro.page).toContain('data-of="en/astro"');
   expect(astro.page).not.toMatch(/rel="(?:prefetch|later)"/u);
