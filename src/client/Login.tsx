@@ -2,16 +2,14 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { newLook } from '#core/shared/face/address.ts';
-import { chooseTongue, chosenTongue, t, tongue, TONGUES } from '#core/shared/words.ts';
+import { chosenTongue, t, tongue } from '#core/shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
-import { FacePicker, Portrait } from './face/FacePicker.tsx';
-import { calmly, glides } from './keyboard.ts';
-import { Maker } from './Maker.tsx';
+import { Door, Field, Host, Large, Mistake, NO_SECRET, Title, You } from './Door.tsx';
 import { Logo } from './Marks.tsx';
 import { addPasskey, hasPasskeys } from './passkey.ts';
 import { go, to } from './route.ts';
 import { callTab, markTab } from './tab.ts';
-import { FILLS, Stone } from './ui/Stone.tsx';
+import { FILLS } from './ui/Stone.tsx';
 import { Button, Unfold } from './ui/ui.tsx';
 import { Rich } from './ui/Rich.tsx';
 
@@ -21,20 +19,12 @@ type Step = 'link' | 'in' | 'you';
 const INK: Record<Step, number> = { link: 0.3, in: 0.95, you: 0.3 };
 const INK_SENT = 0.95;
 const LEAST_PASSWORD = 8;
-/** In the field, so with a little room round it: `--face` in the styles. */
-const FACE_PX = 30;
-/** For a title in its own letters. After that the machine's own will do. */
-const TITLE_WAIT_MS = 600;
-const TITLE_FACE = `500 34px "Source Serif 4 Variable"${tongue === 'ja' ? '' : ', "Noto Serif SC Variable"'}`;
-/** The size of a name in the title: up to so many letters, of which a Chinese one is as wide as two. */
-const SIZES = [[14, 40], [24, 32], [Infinity, 26]] as const;
 const LEAVES_MS = 1500;
-const GLIDES = { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' };
 /** The ring in the logo's drawing, as a part of its width. */
 const RING = 28 / 32;
 const COMMAND = <code>bun run link</code>;
-/** No business of a password manager's, each of which wants to be told in its own words. */
-const NO_SECRET = { 'data-1p-ignore': '', 'data-bwignore': '', 'data-lpignore': 'true', 'data-form-type': 'other', 'data-protonpass-ignore': 'true' };
+/** There is nowhere to run that at Cloudflare. There the key from the first day is asked with, from anywhere. */
+const ASKING = <code className="long">{`curl -X POST ${window.location.origin}/link -H 'Authorization: Bearer <LINK_KEY>'`}</code>;
 
 /** Whoever was invited needs a name and nothing else to begin: a way to come back with can wait. */
 const isReady = (me: Me) => (me.in && !me.owner && !me.demo ? !me.person?.isNew : Boolean(me.person?.name) && ((me.ways ?? me.passkeys) > 0 || me.person!.password));
@@ -57,51 +47,8 @@ function typedBefore(): Partial<Typed> {
   }
 }
 
-const wideness = (name: string) => [...name].reduce((sum, letter) => sum + (letter > '\u2e80' ? 2 : 1), 0);
-
-/** Comes once the letters for `of` are there, so that they are not seen to change. */
-function Title({ of, children = of }: { of: string; children?: React.ReactNode }) {
-  const [here, setHere] = React.useState(false);
-  React.useEffect(() => {
-    const show = () => setHere(true);
-    const timer = window.setTimeout(show, TITLE_WAIT_MS);
-    void import('./fonts/font-serif.css').then(() => document.fonts.load(TITLE_FACE, of)).then(show, show);
-    return () => window.clearTimeout(timer);
-  }, [of]);
-  return <h1 id="door-title" tabIndex={-1} data-here={here || undefined}>{children}</h1>;
-}
-const Large = ({ children }: { children: string }) => <b style={{ fontSize: SIZES.find(([most]) => wideness(children) <= most)![1] }}>{children}</b>;
-
 /** What went wrong, and at which field. `all` is said over the button. */
 interface Wrong { at: 'key' | 'name' | 'email' | 'password' | 'all'; words: React.ReactNode }
-
-/** Read out as it comes, and there until it is out of sight. */
-function Mistake({ id, children }: { id?: string; children: React.ReactNode }) {
-  const last = React.useRef(children);
-  if (children) last.current = children;
-  return <Unfold open={Boolean(children)} className="door-mistake"><p id={id} role="alert">{last.current}</p></Unfold>;
-}
-
-function Field({ label, hint, wrong, type, ...rest }: { label: string; hint?: string; wrong?: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
-  const id = React.useId();
-  const [shown, setShown] = React.useState(false);
-  const secret = type === 'password';
-  return (
-    <div className="door-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="door-box">
-        <input
-          id={id} type={secret && shown ? 'text' : type} required spellCheck={false} autoCapitalize="off"
-          aria-invalid={wrong ? true : undefined} aria-describedby={[wrong && `${id}-wrong`, hint && `${id}-hint`].filter(Boolean).join(' ') || undefined} {...calmly} {...rest}
-        />
-        {secret && <Button icon={shown ? 'hidden' : 'eye'} label={t('Show the password')} aria-pressed={shown} onClick={() => setShown(!shown)} />}
-      </div>
-      {/* What was asked for and is not so yet stands there already. */}
-      <Mistake id={`${id}-wrong`}>{wrong === hint ? null : wrong}</Mistake>
-      {hint && <p id={`${id}-hint`} data-wrong={wrong === hint || undefined} role={wrong === hint ? 'alert' : undefined}>{hint}</p>}
-    </div>
-  );
-}
 
 /**
  * The way in, and on the first day the way to an account. `open` once the app
@@ -142,13 +89,10 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
     setBusy(true);
     // Good once, so it should not stay in the address or the history.
     go(to.shelf(), 'replace');
-    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong({ at: 'all', words: <Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: COMMAND }} /> }); });
-  }, [onIn]);
+    api.useLink(secret).then(onIn, () => { setBusy(false); setWrong({ at: 'all', words: <Rich of="The link has expired. Ask for a new one, or run {command}" with={{ command: me.edge ? ASKING : COMMAND }} /> }); });
+  }, [onIn, me.edge]);
 
   React.useEffect(() => { if (open) return; markTab(me); callTab(me.in ? '' : t('Sign in'), me.name); }, [me, open]);
-
-  // A keyboard comes or goes: what is asked glides to its new place.
-  React.useEffect(() => glides(form, GLIDES), []);
 
   // Where to go on: the first thing to fill in. On a phone the keyboard would
   // cover half of it before anything was read, so there it is the question,
@@ -249,12 +193,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const typing = (on: (value: string) => void) => (event: React.ChangeEvent<HTMLInputElement>) => { setWrong(null); on(event.target.value); };
   const at = (field: Wrong['at']) => (wrong?.at === field ? wrong.words : null);
   const secret = (label: string, use: string, hint?: string) => <Field label={label} hint={hint} wrong={at('password')} type="password" name="password" autoComplete={use} value={password} onChange={typing(setPassword)} />;
-  const whoIs = () => (
-    <div className="door-you">
-      <FacePicker look={avatar} size={FACE_PX} files={me.in} onChange={setPicked} />
-      <Field label={t('Your name')} wrong={at('name')} name="name" maxLength={80} autoComplete="name" {...NO_SECRET} autoCapitalize="words" value={name} onChange={typing(setName)} />
-    </div>
-  );
+  const whoIs = () => <You name={name} wrong={at('name')} onName={(value) => { setWrong(null); setName(value); }} avatar={avatar} files={me.in} onAvatar={setPicked} />;
   const address = (hint?: string) => <Field label={t('Email')} hint={hint} wrong={at('email')} type="email" name="email" placeholder="name@example.com" inputMode="email" autoComplete="username" value={email} onChange={typing(setEmail)} />;
   // Not `disabled`, or the keyboard would lose its place while something is sent.
   const main = (words: string) => <Button kind="main" type="submit" aria-disabled={busy || undefined}>{words}</Button>;
@@ -266,24 +205,13 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
   const what = me.invited?.name || (me.invited?.kind === 'post' ? t('Untitled') : me.name);
 
   return (
-    <main className="door" data-open={open || undefined}>
-      <p className="door-brand"><Logo of={{ logo: '', logoInk: false }} size={22} />Inkstone</p>
-      <div className="door-tongue tabs" role="group" aria-label={t('Interface language')}>
-        {TONGUES.map(([id, own]) => (
-          <button key={id} type="button" lang={id} aria-pressed={id === tongue} disabled={busy} onClick={() => {
-            if (id === tongue) return;
-            sessionStorage.setItem(KEPT, JSON.stringify({ name, email, avatar } satisfies Typed));
-            chooseTongue(id);
-          }}>{own}</button>
-        ))}
-      </div>
-      <div className="door-well" ref={well} aria-hidden="true"><Stone ink={busy && step !== 'link' ? INK_SENT : INK[step]} mark={open} /></div>
+    <Door ink={busy && step !== 'link' ? INK_SENT : INK[step]} open={open} well={well} form={form} busy={busy} onTongue={() => sessionStorage.setItem(KEPT, JSON.stringify({ name, email, avatar } satisfies Typed))}>
       <form className="door-ask" ref={form} onSubmit={submit} noValidate aria-labelledby="door-title" key={step}>
         {step === 'you' && (
           <>
             {isOwner
               ? <header><Title of={t('Create your account')} /><p>{t('Your name goes on posts')}</p></header>
-              : <header><p className="door-host">{host && <Portrait look={me.faces?.owner} size={24} />}{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</p><Title of={what}><Large>{what}</Large></Title></header>}
+              : <header><Host look={host && me.faces?.owner}>{!host ? t('You are invited') : reads ? t('{name} shared this with you', { name: host }) : t('{name} invites you to write', { name: host })}</Host><Title of={what}><Large>{what}</Large></Title></header>}
             {byKey && <Field label={t('Setup key')} hint={t('The LINK_KEY you chose when setting this up')} wrong={at('key')} type="password" name="key" autoComplete="off" {...NO_SECRET} value={setup} onChange={typing(setSetup)} />}
             {whoIs()}
             {isOwner && address(t('Only to sign in with. Nothing is sent to it'))}
@@ -305,7 +233,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
               {byPassword && main(t('Sign in'))}
               {able && me.passkeys > 0 && key(t('Sign in with a passkey'), !byPassword)}
               {less(t('Trouble signing in?'), () => setLost(!lost), { 'aria-expanded': lost })}
-              <Unfold open={lost}><p><Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} /></p></Unfold>
+              <Unfold open={lost}><p>{me.edge ? <Rich of="Ask whoever invited you for a link, or run {command}" with={{ command: ASKING }} /> : <Rich of="Ask whoever invited you for a link, or run {command} on the server" with={{ command: COMMAND }} />}</p></Unfold>
             </footer>
           </>
         )}
@@ -314,7 +242,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
         )}
         {step === 'link' && <Mistake>{at('all')}</Mistake>}
       </form>
-      <Maker />
-    </main>
+    </Door>
   );
 }

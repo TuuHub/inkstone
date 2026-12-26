@@ -12,6 +12,7 @@ import { Hide } from './Head.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, homeUrl, titleOf, useKeptPosts, usePosts, useSettings, useToday, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
+import { useKnocks } from './Knocks.tsx';
 import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
 import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
@@ -49,7 +50,7 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
   return (
     <Link to={to.post(post.id)} className="side-row" aria-current={current ? 'page' : undefined} onDragStart={(event) => drag(event, post)}>
       {children}
-      <span className="row-label">{titleOf(post)}</span>
+      <span className="row-label" lang={post.lang}>{titleOf(post)}</span>
       {needs.has(post.id) && <span className="side-dot" {...signOf(needs.get(post.id)!.map(inShort).join('\n'))} />}
       {post.shared && <Icon name="link" small />}
     </Link>
@@ -142,7 +143,7 @@ function Group({ space }: { space: Space }) {
   const route = useRoute();
   const posts = usePosts();
   const needs = useNeeds();
-  const wants = useWants(space.id);
+  const asked = useKnocks(space.id).length + useWants(space.id).length;
   const folded = useTurned(space.id);
   const naming = useNamed() === space.id;
   const mine = posts.filter((post) => post.space === space.id);
@@ -151,7 +152,7 @@ function Group({ space }: { space: Space }) {
   const within = (shelf: Exclude<Shelf, 'all'>) => mine.filter((post) => (shelf === 'waiting' ? needs.has(post.id) : inShelf(shelf, post, today)));
   // The rare ones only where there is something in them.
   const { hidden } = usePrefs();
-  const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && wants.length > 0));
+  const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && asked > 0));
   const items = spaceMenu(world, space, { left: at !== null });
   const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
   const whole = useSpaces().filter(({ id }) => !isLent(id) && !hidden.includes(id));
@@ -179,7 +180,7 @@ function Group({ space }: { space: Space }) {
       </div>
       <Unfold open={!folded}>
         {titles}
-        {shelves.length > 0 && <ul className={titles ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} more={shelf === 'waiting' ? wants.length : 0} current={at === shelf} />)}</ul>}
+        {shelves.length > 0 && <ul className={titles ? 'side-rest' : undefined}>{shelves.map((shelf) => <List key={shelf} space={space} shelf={shelf} posts={within(shelf)} more={shelf === 'waiting' ? asked : 0} current={at === shelf} />)}</ul>}
       </Unfold>
     </li>
   );

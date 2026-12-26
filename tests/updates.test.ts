@@ -170,6 +170,9 @@ test('or an address is called, which only the environment names', async () => {
 
   const of = (UPDATE_HOOK?: string, UPDATE_TOKEN?: string) => configFrom({}, { UPDATE_HOOK, UPDATE_TOKEN }).updater;
   expect([of(), of('/data/update'), of(' https://host.example/x ', 'rain')]).toEqual([null, { file: '/data/update' }, { address: 'https://host.example/x', token: 'rain' }]);
+  // One that is held to a version would get that one again, but for the file, whose reader is told the number.
+  const held = (UPDATE_HOOK: string, INKSTONE_VERSION: string) => configFrom({}, { UPDATE_HOOK, INKSTONE_VERSION }).updater;
+  expect([held('https://host.example/x', '1.2.0'), held('https://host.example/x', '1.2'), held('/data/update', '1.2.0')]).toEqual([null, { address: 'https://host.example/x', token: null }, { file: '/data/update' }]);
   for (const wrong of ['on', 'data/update', 'ftp://host.example']) expect(() => of(wrong)).toThrow('UPDATE_HOOK');
 });
 
@@ -189,4 +192,21 @@ test('those who run it are told, and so are agents', async () => {
   const settings = await (await real(`${at.origin}/v1/get_settings`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{}' })).json();
   expect(settings).toMatchObject({ version: '1.2.0', newer_version: { version: '1.3.0', url: url('1.3.0') } });
   at.stop();
+});
+
+test('where building again brings only one line, only that one is spoken of', async () => {
+  const entry = (version: string) => `<entry><link rel="alternate" type="text/html" href="${url(version)}"/></entry>`;
+  const out = (done: string, ...all: string[]) => { globalThis.fetch = (async (address: string) => Object.defineProperty(new Response(address.endsWith('.atom') ? all.map(entry).join('') : null), 'url', { value: address.endsWith('.atom') ? address : url(done) })) as unknown as typeof fetch; };
+  out('2.0.0', '2.0.0', '1.3.0', '1.2.0');
+  expect((await latest('1.2.0', '1'))!.version).toBe('1.3.0');
+  expect((await latest('1.2.0', '1.2'))!.version).toBe('1.2.0');
+  expect((await latest('1.2.0'))!.version).toBe('2.0.0');
+  // Building again would go back to the finished one, so the next on trial is not spoken of.
+  out('1.0.0', '1.1.0-beta.2', '1.1.0-beta.1', '1.0.0');
+  expect((await latest('1.1.0-beta.1', '1'))!.version).toBe('1.0.0');
+  expect((await latest('1.1.0-beta.1', '1.1'))!.version).toBe('1.1.0-beta.2');
+  const updates = new Updates(openDatabase(':memory:'), { updates: true, line: '1' });
+  updates.now = '1.1.0-beta.1';
+  expect((await updates.look())!.newer).toBeNull();
+  globalThis.fetch = real;
 });

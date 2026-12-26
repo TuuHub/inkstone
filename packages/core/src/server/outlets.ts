@@ -14,6 +14,7 @@ import type { Published } from './release.ts';
 import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
 import type { Sites } from './sites.ts';
 import type { Store } from './store.ts';
+import { contentOf } from './out.ts';
 
 export type Outlet = (Repo & Form) | Ghost;
 export interface OutletInput { /** `ghost`, or left out to go by the key. */ host?: string; address?: string; branch?: string; key?: string; generator?: string; place?: string; front?: string }
@@ -127,7 +128,7 @@ export class Outlets {
       for (const post of posts) {
         const row = db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND space = ?').get(post, space);
         if (!row) continue;
-        const given = this.cards.give(JSON.parse(row.content) as Published);
+        const given = this.cards.give(JSON.parse(contentOf(db, post, row.content)) as Published);
         const out = this.outside(given);
         // Better on no page than in every list.
         if (out.visibility !== 'public' && !canHide(outlet.front) && !isApart(out, outlet.generator, apart)) { hidden += 1; continue; }
@@ -157,7 +158,7 @@ export class Outlets {
     let hidden = 0;
     const all = posts.map((post) => {
       const row = this.store.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND space = ?').get(post, space);
-      const given = row && this.cards.give(JSON.parse(row.content) as Published);
+      const given = row && this.cards.give(JSON.parse(contentOf(this.store.db, post, row.content)) as Published);
       // Ghost lists every post it shows.
       if (given?.visibility === 'unlisted') hidden += 1;
       return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(given!.texts[lang]!), lang), blocks: (lang: string) => this.shelf.inBlocks(given!.texts[lang]!.markdown) };

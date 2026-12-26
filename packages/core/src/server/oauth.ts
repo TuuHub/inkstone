@@ -51,7 +51,6 @@ const json = (value: object, status = 200) => Response.json(value, { status, hea
 const wrong = (error: string, description: string, status = 400) => json({ error, error_description: description }, status);
 
 export class OAuth {
-  private codes = new Map<string, Code>();
   private described = new Map<string, { client: Client; until: number }>();
   readonly resource: string;
 
@@ -173,8 +172,9 @@ export class OAuth {
     const agent = this.auth.agentNamed(name || this.nameOf(found.client, found.redirect), may, spaces);
     if (!agent) return { problem: 'name' };
     const code = secret();
-    for (const [key, { until }] of this.codes) if (until < Date.now()) this.codes.delete(key);
-    this.codes.set(hash(code), { client: found.client.id, redirect: found.redirect, challenge: asked.code_challenge!, agent: agent.id, until: Date.now() + CODE_MS });
+    this.db.query('DELETE FROM oauth_codes WHERE expires_at < ?').run(Date.now());
+    this.db.query('INSERT INTO oauth_codes (hash, client, redirect, challenge, agent, expires_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(hash(code), found.client.id, found.redirect, asked.code_challenge!, agent.id, Date.now() + CODE_MS);
     to.searchParams.set('code', code);
     return { to: to.href };
   }
@@ -195,9 +195,9 @@ export class OAuth {
     const client = asked.get('client_id') ?? '';
     if (!this.isOurs(asked.get('resource'))) return wrong('invalid_target', 'There is nothing by that address here.');
     if (asked.get('grant_type') === 'authorization_code') {
-      const key = hash(asked.get('code') ?? '');
-      const code = this.codes.get(key);
-      this.codes.delete(key);
+      // Taken as it is looked at, so that it is good once.
+      const code = this.db.query<Code, [string]>('DELETE FROM oauth_codes WHERE hash = ? RETURNING client, redirect, challenge, agent, expires_at AS until')
+        .get(hash(asked.get('code') ?? ''));
       if (!code || code.until < Date.now() || (client && code.client !== client)) return wrong('invalid_grant', 'The code is not valid, or not any more.');
       if (asked.get('redirect_uri') && asked.get('redirect_uri') !== code.redirect) return wrong('invalid_grant', 'redirect_uri is not the one the code went to.');
       const proof = createHash('sha256').update(asked.get('code_verifier') ?? '').digest('base64url');

@@ -29,7 +29,9 @@ const MARKDOWN = '.md';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js 'sha256-${createHash('sha256').update(WEAR).digest('base64')}'; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard }: House) => {
+export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard, atEdge }: House) => {
+  // Nothing there makes a picture smaller.
+  const sizes = !atEdge;
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const XML = (type: string) => ({ 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' });
   const html = (body: string, status = 200, headers: Record<string, string> = {}) => new Response(body, { status, headers: { ...PAGE, ...headers } });
@@ -39,7 +41,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   function show(published: Published, lang: string): Response {
     const post = whole(published);
     const text = post.texts[lang];
-    return text ? html(renderPost(post, lang, text, config, store.settings, true, sites.zone(store.get('post', published.id)?.space ?? MAIN)), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
+    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
   /** The draft on a page of the site it is for. */
@@ -84,7 +86,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: page, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, false, sites.zone(id), markdown), of: [...led] };
+      return { headers: page, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id), markdown }), of: [...led] };
     });
   };
 
@@ -108,17 +110,20 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     })
     // The app's own page, saying which note it is to whatever shows a link before it is opened.
     .get('/n/:key?/:page?', async ({ req }) => {
-      const note = guests.lent(req.param('key') ?? '', req.param('page'));
+      const key = req.param('key') ?? '';
+      const [place, note] = [guests.leadsTo(key), guests.lent(key, req.param('page'))];
+      // A page that is not among those it leads to is not there, whoever may come in by it.
+      const isThere = req.param('page') && place?.shared ? note : place;
       const { name } = store.settings;
       const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
       // What asks for a code says nothing of itself before it has it.
       const face = note && !note.shared.code && guests.face(note.post);
-      const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
+      const head = Object.entries(face ? { title: face.title || name, site_name: name, description: note!.shared.write ? '' : face.opening } : {})
         .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
       const page = (await pages.index())
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} - ${name}` : name)}</title>${head}`)
         .replace(/<link rel="manifest"[^>]*>/u, '');
-      return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+      return new Response(page, { status: isThere ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     })
     // Installed on a phone or a desk, the app goes by the owner's name and mark.
     .get('/app.webmanifest', () => {

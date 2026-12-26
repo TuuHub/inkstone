@@ -1,6 +1,6 @@
 // How this Inkstone meets the site it writes for: read once, from `config.json`
-// and the environment. Secrets come from the environment only. What the
-// owner likes is a record like the others, changed under settings.
+// and the environment. What the owner likes is a record like the others,
+// changed under settings.
 
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
@@ -39,6 +39,8 @@ export interface Config {
   unsplash: { key: string; address: string; ask?: (address: string) => Promise<Response> };
   /** Who answers questions about how to write something. */
   ask: { address: string; key: string; model: string } | null;
+  /** Whether the address of a model that somebody typed in may be asked. */
+  mayAsk: (address: string) => Promise<boolean>;
   /** Called when something goes out or comes back in. A deploy hook will do. */
   hook: string | null;
   /** Signs calls to the hook, and lets the site read what is published. */
@@ -47,6 +49,8 @@ export interface Config {
   bucket: Bucket | null;
   /** Whether it may be asked if there is a newer version. */
   updates: boolean;
+  /** Where only the newest of 1, or of 1.2, can be had: that one, so that no other is spoken of. */
+  line?: string;
   /** Who brings a newer version here when the owner says so: an address that is called, or a file that is made for somebody outside to find. */
   updater: { address: string; token: string | null } | { file: string } | null;
   /** Who reads texts out, and what in this network may be asked to. */
@@ -81,7 +85,8 @@ export function unsplashKey(env: Record<string, string | undefined>): string {
   }
 }
 
-export function configFrom(file: ConfigFile, env: Record<string, string | undefined>): Config {
+export function configFrom(said: ConfigFile, given: Record<string, string | undefined>): Config {
+  const [file, env] = [checked(said), texts(given)];
   const songSources = (file.songSources ?? []).map((source) => ({ ...source, address: new RegExp(source.address, 'iu') }));
   const port = Number(env.PORT ?? 4680);
   return {
@@ -94,11 +99,13 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
     site: file.site ? { post: file.site.post, translation: file.site.translation ?? file.site.post } : null,
     unsplash: { key: unsplashKey(env), address: bare(env.UNSPLASH_ADDRESS) || 'https://api.unsplash.com' },
     ask: env.ASK_URL && env.ASK_MODEL ? { address: env.ASK_URL, key: env.ASK_KEY ?? '', model: env.ASK_MODEL } : null,
+    mayAsk: outOr((env.ASK_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
     hook: env.SITE_HOOK || null,
     siteToken: env.SITE_TOKEN || null,
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
     updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
-    updater: updaterFrom(env.UPDATE_HOOK?.trim(), env.UPDATE_TOKEN?.trim()),
+    line: /^v?(\d+(?:\.\d+)?)$/u.exec(env.INKSTONE_VERSION?.trim() ?? '')?.[1],
+    updater: updaterFrom(env.UPDATE_HOOK?.trim(), env.UPDATE_TOKEN?.trim(), env.INKSTONE_VERSION?.trim()),
     speech: {
       gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
       mayAsk: outOr((env.SPEECH_INSIDE ?? '').split(',').map(bare).filter(Boolean)),
@@ -109,8 +116,65 @@ export function configFrom(file: ConfigFile, env: Record<string, string | undefi
   };
 }
 
-/** Something in the environment that whoever set it has to put right. */
+/** Something in the environment or the config that whoever set it has to put right. */
 export class WrongSetting extends Error {}
+
+/** What is read of the environment. */
+const READ = [
+  'ASK_INSIDE', 'ASK_KEY', 'ASK_MODEL', 'ASK_URL', 'INKSTONE_VERSION', 'LINK_KEY', 'ORIGIN', 'PORT', 'SITE_HOOK', 'SITE_TOKEN', 'SPEECH_GEMINI_URL', 'SPEECH_INSIDE', 'SPEECH_OPENAI_URL',
+  'S3_ACCESS_KEY_ID', 'S3_BUCKET', 'S3_ENDPOINT', 'S3_PREFIX', 'S3_PUBLIC_URL', 'S3_REGION', 'S3_SECRET_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'UPDATES', 'UPDATE_HOOK', 'UPDATE_TOKEN',
+];
+
+/** At Cloudflare a variable may hold JSON, and then it comes as what that says, not as text. */
+function texts(env: Record<string, unknown>): Record<string, string | undefined> {
+  const found = Object.fromEntries(Object.entries(env).filter(([, value]) => value !== null));
+  for (const name of READ) {
+    const value = found[name];
+    if (value !== undefined && typeof value !== 'string' && !(name === 'PORT' && typeof value === 'number')) throw new WrongSetting(`${name} has to be text`);
+  }
+  return found as Record<string, string | undefined>;
+}
+
+type Check = (value: unknown, where: string) => void;
+const must = (holds: boolean, where: string, what: string) => { if (!holds) throw new WrongSetting(`The config has it wrong: ${where} has to be ${what}`); };
+const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+const text: Check = (value, where) => must(typeof value === 'string', where, 'text');
+const list: Check = (value, where) => must(Array.isArray(value), where, 'a list');
+const pattern = (flags: string): Check => (value, where) => {
+  text(value, where);
+  try { new RegExp(value as string, flags); } catch { must(false, where, `a regular expression, and ${String(value)} is none`); }
+};
+/** `null` is as good as left out, but for what has to be there. */
+const fields = (checks: Record<string, Check>, needed: string[] = []): Check => (value, where) => {
+  must(isMap(value), where, 'an object, written { … }');
+  for (const [name, check] of Object.entries(checks)) {
+    const one = (value as Record<string, unknown>)[name];
+    if (needed.includes(name) || (one !== undefined && one !== null)) check(one, where ? `${where}.${name}` : name);
+  }
+};
+const listOf = (check: Check): Check => (value, where) => { list(value, where); (value as unknown[]).forEach((one, at) => check(one, `${where}[${at}]`)); };
+const mapOf = (check: Check): Check => (value, where) => { must(isMap(value), where, 'an object, written { … }'); for (const [name, one] of Object.entries(value as object)) check(one, `${where}.${name}`); };
+
+const ATTRIBUTE = fields({ pattern: pattern('u'), enum: list });
+const DIRECTIVE = fields({
+  kind: (value, where) => must(value === 'block' || value === 'inline', where, 'block or inline'),
+  attributes: mapOf(ATTRIBUTE), exactlyOneOf: listOf(list), from: text, stands: listOf(text), moves: mapOf(text), label: text, words: listOf(text), about: text,
+});
+const FILE = fields({
+  directives: mapOf(DIRECTIVE),
+  code: mapOf(fields({ label: text, words: listOf(text), about: text, start: text })),
+  preview: text,
+  draft: text,
+  songSources: listOf(fields({ key: text, label: text, address: pattern('iu'), lookup: text }, ['key', 'label', 'address', 'lookup'])),
+  site: fields({ post: text, translation: text }, ['post']),
+});
+
+/** Whatever does not have the shape of `ConfigFile` would only fail later, wherever it is first used. */
+function checked(file: unknown): ConfigFile {
+  must(isMap(file), 'all of it', 'an object, written { … }');
+  FILE(file, '');
+  return Object.fromEntries(Object.entries(file as object).filter(([, value]) => value !== null)) as ConfigFile;
+}
 
 /** Links, sign-ins and passkeys all hang on it, so with a wrong one it is better not to start. */
 function originFrom(said: string | undefined, port: number): string {
@@ -131,11 +195,12 @@ function keyFrom(said: string | undefined): string | null {
   return key || null;
 }
 
-function updaterFrom(said: string | undefined, token: string | undefined): Config['updater'] {
+function updaterFrom(said: string | undefined, token: string | undefined, version = ''): Config['updater'] {
   if (!said) return null;
   if (said.startsWith('/')) return { file: said };
   if (!/^https?:\/\//iu.test(said) || !URL.canParse(said)) throw new WrongSetting('UPDATE_HOOK has to be an address that begins with https://, or a file such as /data/update');
-  return { address: said, token: token || null };
+  // Where one version is asked for by its whole number, an address that is called brings that one again.
+  return /^v?\d+\.\d+\.\d/u.test(version) ? null : { address: said, token: token || null };
 }
 
 const bare = (address = '') => address.trim().replace(/\/+$/u, '');

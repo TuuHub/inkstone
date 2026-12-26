@@ -34,6 +34,8 @@ import { nameOf } from './library-tools.ts';
 import { Notices } from './notices.ts';
 import { People, Sight, type Member } from './people.ts';
 import type { Lock } from './lock.ts';
+import { Knocks } from './knocks.ts';
+import { Models } from './model.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
 import { Newcomers } from './newcomers.ts';
@@ -49,6 +51,7 @@ import { Songs } from './songs.ts';
 import { Speech } from './speech/index.ts';
 import { Store } from './store.ts';
 import { Texts } from './text.ts';
+import { Translator } from './translate.ts';
 import { UnreadEdits } from './unread.ts';
 import { Updates, type Note } from './updates.ts';
 import { Usage } from './usage.ts';
@@ -91,7 +94,7 @@ interface Under {
   /** How agents that wait at an address are told. */
   reach?: ConstructorParameters<typeof Events>[5];
   /** How people are, who are not looking. */
-  calls?: ConstructorParameters<typeof Reminders>[8];
+  calls?: ConstructorParameters<typeof Reminders>[9];
   /** Copies of the database, where there is somewhere to put them. */
   backups?: Backups;
   /** For a file that asks somebody outside for an update. */
@@ -147,7 +150,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const exports = new Exports(store, texts, config, files);
   const sheets = new Sheets(store, releases, shelf, links, files, outside, config.origin, (space) => sites.zone(space));
   const unread = new UnreadEdits(store);
-  const widgets = new Widgets(db, files, pages, config.origin);
+  const widgets = new Widgets(db, files, pages, config.origin, zip !== undefined);
   shelf.heights = (name) => widgets.known(name);
   const usage = new Usage(store, files);
   const guests = new Guests(db, store, texts, links, config.origin);
@@ -199,8 +202,9 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   }
   const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me), asks: Boolean(models.now) } }; };
   const photos = new Photos(config, db, lock);
+  const models = new Models(db, config, lock);
   const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
   /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
   const prefer = (person: string, set: Record<string, unknown>): string | null => {
@@ -296,10 +300,12 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
+  const translator = new Translator(store, texts, remarks, models);
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
-  const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), lines, calls);
+  const knocks = new Knocks(db, store, people, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'knocks', knocks: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
+  const reminders = new Reminders(db, store, auth, people, config.origin, (person) => prefs.of(person), () => wants.waiting(), () => knocks.waiting(), lines, calls);
   wants.onNews = () => events.nudge();
   // Whoever asked for it to go out, or an agent that sent it itself, hears how it went.
   releases.onSettled = ({ asker, by, post, kind, state, url, error }) => {
@@ -401,7 +407,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       } else line.send(`${JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1)},"bodies":${sight.revisions()}}`);
       letters.join(line);
       answer({ type: 'agents', agents: sight.agents(events.states()) });
-      if (me.id === OWNER) answer({ type: 'wants', wants: wants.waiting() });
+      if (me.id === OWNER) { answer({ type: 'wants', wants: wants.waiting() }); answer({ type: 'knocks', knocks: knocks.waiting() }); }
       tellTrash(line, trashOf(me));
     } else if (message.type === 'ping') {
       answer({ type: 'pong' });
@@ -476,14 +482,14 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates,
-    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
+    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
+  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
   function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
@@ -498,14 +504,21 @@ export function createApp(config: Config, under: Under) {
   }
 
   return {
-    config, store, texts, words, links, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
+    config, store, texts, words, links, guests, knocks, releases, auth, people, agents, files, drafts, exports, sheets, speech, notices, reminders, wants, outlets, oauth, backups, remarks, updates, lines, leave, hear, together, fetch, routes,
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); reminders.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
     close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
     get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
-    keepTime: async () => { reminders.run(); outlets.look(); await schedule.run(); },
+    /** Each by itself: one that fails does not keep the others from their time. */
+    keepTime: async () => {
+      const wrong: unknown[] = [];
+      for (const job of [() => reminders.run(), () => outlets.look(), () => schedule.run()]) {
+        try { await job(); } catch (error) { wrong.push(error); }
+      }
+      if (wrong.length) throw new AggregateError(wrong, 'Not all that was due got done');
+    },
     /** Whether something is going on that no request waits for. */
     get busy() { return releases.busy || outlets.busy || files.busy || events.busy || speech.busy || notices.busy || reminders.busy; },
   };

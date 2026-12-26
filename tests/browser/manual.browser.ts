@@ -2,7 +2,7 @@
 
 import { readdirSync } from 'node:fs';
 
-import { expect, test } from './page.ts';
+import { copied, expect, letCopy, test } from './page.ts';
 
 const pages = readdirSync('src/manual/en').map((file) => file.replace('.md', ''));
 
@@ -112,14 +112,55 @@ test('nothing moves or is gone for a moment when the editor comes, however far d
   expect(await page.locator('.scroll:has(> .doc-page)').evaluate((one) => one.scrollTop)).toBe(600);
 });
 
-test('code can be copied while it is read', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('code can be copied while it is read', async ({ page }) => {
+  await letCopy(page);
   await page.goto('/docs/en/astro');
   await expect(page.locator('[data-of]')).toHaveCount(0);
   await page.locator('.ed-code', { hasText: 'npm install' }).getByRole('button', { name: 'Copy' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npm install @tuuhub/inkstone');
+  expect(await copied(page)).toBe('npm install @tuuhub/inkstone');
   await expect(page.locator('.ProseMirror')).toHaveCount(0);
 });
+
+for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) {
+  test.describe(`on ${on}`, () => {
+    test.use({ ...device, colorScheme: on === 'a phone' ? 'dark' : 'light' });
+    test('the first picture waits for no other file, and nothing in it changes when the rest comes', async ({ page }) => {
+      test.setTimeout(60_000);
+      let come = () => undefined as void;
+      let held = Promise.resolve();
+      await page.route(/\/(?:theme|assets\/.*)\.js$/u, (route) => route.abort());
+      await page.route('**/assets/index-*.css', async (route) => { await held; await route.continue(); });
+      await page.addInitScript({ content: `window.stylesOf = ${stylesOf.toString()}` });
+      const tongue = on === 'a phone' ? 'zh' : 'en';
+      for (const id of pages) {
+        held = new Promise<void>((resolve) => { come = resolve; });
+        await page.goto(`/docs/${tongue}/${id}`, { waitUntil: 'commit' });
+        await page.locator('link[rel="stylesheet"]').waitFor({ state: 'attached' });
+        await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
+        // `ready` would wait for the held file too, but for in Chromium.
+        const many = await page.evaluate(async () => { while ([...document.fonts].some(({ status }) => status === 'loading')) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
+        expect(many, id).toBeGreaterThan(150);
+        come();
+        await page.waitForLoadState('load');
+        const others = await page.evaluate(async () => { await document.fonts.ready; const { first, stylesOf } = window as unknown as Seen; const then = stylesOf(); return first.flatMap((one, at) => (one.join() === then[at]!.join() ? [] : [one.filter((said, nth) => said !== then[at]![nth])])).slice(0, 5); });
+        expect(others, id).toEqual([]);
+      }
+    });
+  });
+}
+
+interface Seen { first: string[][]; stylesOf: () => string[][] }
+/** All that the browser made of the rules, once for each kind of element in each kind of place. */
+function stylesOf(): string[][] {
+  const kind = (one: Element | null) => (one ? `${one.tagName}.${one.getAttribute('class') ?? ''}` : '');
+  const kinds = new Map([document.documentElement, document.body, ...document.querySelectorAll('#root *')].map((one) => [[kind(one.parentElement?.parentElement ?? null), kind(one.parentElement), kind(one.previousElementSibling), kind(one), !one.nextElementSibling].join(' '), one]));
+  return [...kinds.values()].flatMap((one) => [null, '::before', '::after'].map((part) => {
+    const style = getComputedStyle(one, part);
+    if (part && style.content === 'none') return [kind(one) + part];
+    // Measures have names in the whole sheet that nothing here asks for.
+    return [`${kind(one)}${part ?? ''}`, ...[...style].filter((name) => !name.startsWith('--')).map((name) => `${name}: ${style.getPropertyValue(name)}`)];
+  }));
+}
 
 /** Where every block and every line in it stands, and what its letters look like. */
 function linesOf(): string[] {

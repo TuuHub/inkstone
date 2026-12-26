@@ -313,7 +313,7 @@ test('a search engine finds the first page and the manual in both languages, and
     const one = (pattern: RegExp) => pattern.exec(page)?.[1];
     return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
   };
-  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Writing app for notes, blogs and papers', at: `${site}/` });
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Writing app for notes and blogs', at: `${site}/` });
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });
@@ -330,6 +330,10 @@ test('a search engine finds the first page and the manual in both languages, and
     expect(japanese.page).toContain('data-of="en/astro"');
     expect(japanese.page).toContain('Inkstoneドキュメント');
   }
+  // Who chose another language than their browser's is known by it the next time, and only in the manual.
+  expect((await read('/docs/astro', { cookie: 'a=b; tongue=zh' })).lang).toBe('zh');
+  expect((await read('/docs/en/astro', { cookie: 'tongue=zh' })).lang).toBe('en');
+  expect((await read('/', { cookie: 'tongue=zh' })).lang).toBe('en');
   // It is all there, and the rest of the app is not asked for.
   expect(astro.page).toContain('data-of="en/astro"');
   expect(astro.page).not.toMatch(/rel="(?:prefetch|later)"/u);
@@ -377,7 +381,7 @@ test('the server asks only whom it knows', async () => {
   globalThis.fetch = (async (input: string) => { asked.push(String(input)); return new Response('ok'); }) as unknown as typeof fetch;
   try {
     onlyTo(['itunes.apple.com']);
-    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) expect(fetch(address)).rejects.toThrow('does not ask');
+    for (const address of ['http://169.254.169.254/latest', 'http://itunes.apple.com/', 'https://itunes.apple.com.example.com/', 'http://localhost:4680/']) await expect(fetch(address)).rejects.toThrow('does not ask');
     await fetch('https://itunes.apple.com/search');
     expect(asked).toEqual(['https://itunes.apple.com/search']);
   } finally { globalThis.fetch = before; }
@@ -560,19 +564,21 @@ test('a link to one text opens it for others, and nothing else', async () => {
   for (const reader of [stranger, other]) {
     expect(await (await reader.ask('GET', `/n/${link}`)).text()).toContain('Lent out');
     const note = await (await reader.ask('GET', `/api/note/${link}`)).text();
-    expect([note.includes('Only this'), note.includes('"own"')]).toEqual([true, false]);
+    expect(note).toContain('Only this');
     expect(await (await reader.ask('GET', '/v1/list_posts')).json()).toMatchObject({ error: 'key' });
   }
-  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('"own"');
+  expect(await (await one.ask('GET', `/api/note/${link}`)).json()).toEqual({ to: { post: id } });
   // A guest who says something says it there.
   expect((await stranger.ask('POST', `/api/note/${link}/remarks`, { id: crypto.randomUUID(), name: 'Guest', text: 'Well said' })).status).toBe(201);
-  expect(await (await one.ask('GET', `/api/note/${link}`)).text()).toContain('Well said');
+  expect(await (await other.ask('GET', `/api/note/${link}`)).text()).toContain('Well said');
   // A widget of theirs is seen in its frame, never as a page of its own.
   const { src } = await (await one.ask('POST', '/api/widgets', { code: '<!doctype html><p>mine</p>', title: 'W' })).json() as { src: string };
   const seen = async (to: string) => (await stranger.ask('GET', new URL(src).pathname.replace('/media/', '/widget/'), undefined, { 'sec-fetch-dest': to, 'sec-fetch-site': to === 'iframe' ? 'same-origin' : 'none' })).status;
   expect([await seen('iframe'), await seen('document')]).toEqual([200, 404]);
+  // Nobody comes in to write here: a browser is in one copy, which is its own.
+  for (const way of ['ask', 'join']) expect(await (await stranger.ask('POST', `/api/note/${link}/${way}`, { name: 'Guest' })).json()).toEqual({ error: 'demo' });
   await share(false);
-  expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(404);
+  expect((await stranger.ask('GET', `/api/note/${link}`)).status).toBe(403);
   // The same for a whole space, page after page.
   const { shared } = await (await one.ask('POST', '/api/spaces/demo-guide/share', { open: true })).json() as { shared: { key: string } };
   const { pages } = await (await stranger.ask('GET', `/api/note/${shared.key}`)).json() as { pages: { id: string }[] };

@@ -73,8 +73,10 @@ const FRESH_MS = 6 * 60 * 60_000;
 /** Whose own names a credit should use, before resellers of the same models. */
 const FIRST = ['anthropic', 'openai', 'google', 'xai', 'deepseek', 'moonshotai', 'alibaba', 'zhipuai', 'mistral', 'meta', 'minimax'];
 
-interface Catalogue { [provider: string]: { id: string; name: string; models?: Record<string, { id: string; name: string; release_date?: string }> } }
-let models: Promise<CreditModel[]> | null = null;
+interface Catalogue { [provider: string]: { id: string; name: string; models?: Record<string, { id: string; name: string; release_date?: string; modalities?: { output?: string[] } }> } }
+/** `writes`: it answers in words, and in nothing else. */
+type KnownModel = CreditModel & { writes?: boolean };
+let models: Promise<KnownModel[]> | null = null;
 let readAt = 0;
 
 /** Where the list outlives a restart, if anywhere. */
@@ -82,9 +84,9 @@ interface Drawer { read(name: string): { text: string; at: number } | null; writ
 let drawer: Drawer = { read: () => null, write: () => undefined };
 export const keepListIn = (where: Drawer) => { drawer = where; };
 
-async function loadModels(): Promise<CreditModel[]> {
+async function loadModels(): Promise<KnownModel[]> {
   const before = drawer.read('models.json');
-  if (before && Date.now() - before.at < FRESH_MS) return JSON.parse(before.text) as CreditModel[];
+  if (before && Date.now() - before.at < FRESH_MS) return JSON.parse(before.text) as KnownModel[];
   try {
     const response = await fetch(`${MODELS}/api.json`, { signal: AbortSignal.timeout(20_000) });
     if (!response.ok) throw new Error(String(response.status));
@@ -94,17 +96,20 @@ async function loadModels(): Promise<CreditModel[]> {
       .sort((a, b) => rank(a.id) - rank(b.id) || a.name.localeCompare(b.name))
       .flatMap((provider) => Object.values(provider.models ?? {})
         .sort((a, b) => (b.release_date ?? '').localeCompare(a.release_date ?? ''))
-        .map((model): CreditModel => ({ id: `${provider.id}/${model.id}`, name: model.name, provider: provider.id, providerName: provider.name })));
+        .map((model): KnownModel => ({
+          id: `${provider.id}/${model.id}`, name: model.name, provider: provider.id, providerName: provider.name,
+          writes: model.modalities?.output?.join() === 'text' && !model.id.includes('embedding'),
+        })));
     drawer.write('models.json', JSON.stringify(list));
     return list;
   } catch (error) {
     // Yesterday's list still names yesterday's models.
-    if (before) return JSON.parse(before.text) as CreditModel[];
+    if (before) return JSON.parse(before.text) as KnownModel[];
     throw error;
   }
 }
 
-export function allModels(): Promise<CreditModel[]> {
+export function allModels(): Promise<KnownModel[]> {
   if (!models || Date.now() - readAt > FRESH_MS) {
     readAt = Date.now();
     models = loadModels();

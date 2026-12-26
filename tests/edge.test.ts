@@ -35,9 +35,9 @@ function at(db: Database, env: Record<string, string>) {
     const rows = db.query(text).all(...given) as Record<string, unknown>[];
     return { toArray: () => rows, rowsWritten: db.query<{ n: number }, []>('SELECT changes() AS n').get()!.n };
   } };
-  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
+  const state = { storage: { sql, transactionSync: (work: () => unknown) => db.transaction(work)(), getAlarm: async () => null, setAlarm: async () => undefined, get: async () => undefined, put: async () => undefined }, acceptWebSocket: () => undefined, getWebSockets: () => [] };
   const page = new Response('<html></html>');
-  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: {}, ASSETS: { fetch: async () => page.clone() }, ...env } as never);
+  const object = new Inkstone(state as never, { INKSTONE: {}, MEDIA: { list: async () => ({ objects: [], truncated: false }) }, ASSETS: { fetch: async () => page.clone() }, ...env } as never);
   return async (address: string, body?: unknown, headers: Record<string, string> = {}) => {
     const answer = await object.fetch(new Request(address, body === undefined ? { headers } : { method: 'POST', body: JSON.stringify(body), headers }));
     const text = await answer.text();
@@ -67,6 +67,9 @@ test('it needs no address, and keeps the one its owner made an account at', asyn
     expect((await ask('https://other.example.com/api/me', undefined, { cookie })).data.origin).toBe('https://ink.example.workers.dev');
     // The key is for the first day, and for whoever asks by hand.
     expect((await ask('https://other.example.com/api/me')).data.key).toBeUndefined();
+    // Whoever cannot get in is told of the way that there is here.
+    expect((await ask('https://other.example.com/api/me')).data.edge).toBe(true);
+    expect((await ask('https://ink.example.workers.dev/api/me', undefined, { cookie })).data.edge).toBeUndefined();
     expect((await ask('https://other.example.com/api/login/key', { key: LINK_KEY })).status).toBe(401);
     expect((await ask('https://ink.example.workers.dev/link', {}, { authorization: `Bearer ${LINK_KEY}` })).text).toContain('https://ink.example.workers.dev/login#');
   }
@@ -81,4 +84,18 @@ test('what is missing or wrong is said on the page', async () => {
   expect(await says({ LINK_KEY: 'short' })).toEqual([503, expect.stringContaining('LINK_KEY has to be 12 characters or more')]);
   expect(await says({ LINK_KEY, ORIGIN: 'write.example.com' })).toEqual([503, expect.stringContaining('ORIGIN has to be the whole address')]);
   expect((await says({ LINK_KEY }))[0]).toBe(200);
+});
+
+test('no smaller pictures are spoken of, as nothing makes them there', async () => {
+  const db = new Database(':memory:', { strict: true });
+  const ask = at(db, { LINK_KEY, ORIGIN: 'https://ink.example.workers.dev' });
+  const { cookie } = await ask('https://ink.example.workers.dev/api/login/key', { key: LINK_KEY });
+  const { data: { key } } = await ask('https://ink.example.workers.dev/api/agents', { name: 'Writer', may: 'publish' }, { cookie });
+  const call = (name: string, input: object) => ask(`https://ink.example.workers.dev/v1/${name}`, input, { authorization: `Bearer ${key}` });
+  const { data: { id } } = await call('create_post', { title: 'Rain', slug: 'rain', markdown: 'It rains.', share_image: `https://ink.example.workers.dev/media/${'a'.repeat(32)}.jpg` });
+  expect((await call('publish_post', { post: id })).data).toMatchObject({ published: true });
+  const page = await ask('https://ink.example.workers.dev/read/rain');
+  expect(page.text.includes('class="cover"')).toBe(true);
+  expect(page.text.includes('srcset')).toBe(false);
+  expect((await call('connect_storage', { shrink: true })).text).toContain('Nothing here can make pictures smaller');
 });

@@ -11,6 +11,11 @@ import './styles.css';
 import './ui/pass.css';
 import '@bunizao/blocks/hover-cover.css';
 import './ui/rooms.css';
+import { titles } from './titles.ts';
 
 if (/^\/docs(?:\/|$)/u.test(window.location.pathname)) void import('./reader.tsx');
-else void import('./main.tsx');
+else {
+  void import('./main.tsx');
+  // Who is not known here meets the door. Its letters come with the code, and not after it.
+  if (window.location.pathname.startsWith('/n/') || !localStorage.getItem('library')) titles.load().catch(() => {});
+}

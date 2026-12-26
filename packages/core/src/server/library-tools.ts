@@ -62,6 +62,8 @@ export interface Desk {
   posts: (agent: Agent) => Post[];
   /** Opens a note to whoever has its link, or shuts it. */
   share: (model: 'post' | 'space', id: string, open: boolean, how: ShareHow, by: string) => Shared | null | undefined;
+  /** Another address for it. */
+  rekey: (model: 'post' | 'space', id: string, by: string) => void;
   own: Own;
   change: (tx: { model: 'space' | 'tag' | 'settings' | 'post' | 'remark' | 'block'; record: string; op: 'create' | 'update' | 'delete'; set: Record<string, unknown> }, agent: Agent) => Outcome;
 }
@@ -152,7 +154,7 @@ const readSettings = ({ settings, db }: Store) => {
 /** Where a note that is handed out can be read. */
 export const linkTo = (config: Config, { key }: Shared) => `${config.origin}/n/${key}`;
 
-export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, own: { wear, likes, prefer, version, backups, usage }, change }: Desk, agent: Agent): Tool[] {
+export function libraryTools({ store, sites, outlets, notices, files, texts, config, songs: shop, post, posts, share, rekey, own: { wear, likes, prefer, version, backups, usage }, change }: Desk, agent: Agent): Tool[] {
   const { languages, music, credits } = store.settings;
   /** What it goes by, also where the owner has set that up outside. */
   const addresses = (space: Space) => {
@@ -333,6 +335,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
           if (refused) throw say(refused);
         }
         if (input.move === true) files.move();
+        if (input.shrink === true && !files.canLighten) throw new Mistake('Nothing here can make pictures smaller. That needs Inkstone on a machine of its own.');
         if (input.shrink === true) files.lighten();
         const { bucket, leaning, saved, ...rest } = files.storage();
         const room = Object.keys(input).length ? null : await usage.look();
@@ -348,17 +351,19 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     },
     {
       name: 'share_note',
-      description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link.',
+      description: 'Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. The link stays the same whatever is changed about it, also when it is ended and shared again. Letting people in to write by it is for the owner alone.',
       needs: 'publish',
-      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later, but no conventions.'), open: flag('false ends it at once.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.'), code: flag('Whether the link asks for a short access code. The answer has it: hand it over with the link.') },
+      properties: { post: string('The note: its id.'), space: string('Instead of a note: the space, by its id or name. All that is in it, also what comes later, but no conventions.'), open: flag('false ends it at once: whoever opens the link can only ask the owner to be let in.'), comments: flag('Whether they may write in the margin, under a name they give. They may when left out.'), below: flag('Whether every page under it comes along, also those made later. Only the note itself when left out.'), code: flag('Whether the link asks for a short access code. The answer has it: hand it over with the link.'), new_link: flag('true gives it another link and another code. The one before leads nowhere.') },
       required: ['open'],
       run: (input) => {
         if ((input.post === undefined) === (input.space === undefined)) throw new Mistake('Say which: a post or a space.');
         const room = input.space === undefined ? null : spaceOf(store, input.space, agent);
         if (room && !isByHand(room) && input.open === true) throw new Mistake('Only a space in an order of its own can be shared whole. save_space with sort hand makes it one.');
-        const shared = share(room ? 'space' : 'post', room?.id ?? post(input, agent).id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }), ...(input.code === undefined ? {} : { code: input.code === true }) }, agent.name);
+        const id = room?.id ?? post(input, agent).id;
+        if (input.new_link === true) rekey(room ? 'space' : 'post', id, agent.name);
+        const shared = share(room ? 'space' : 'post', id, input.open === true, { ...(input.comments === undefined ? {} : { remarks: input.comments === true }), ...(input.below === undefined ? {} : { under: input.below === true }), ...(input.code === undefined ? {} : { code: input.code === true }) }, agent.name);
         if (shared === undefined) throw new Mistake('Only notes are shared by a link. A post is published, or shown early with preview_post.');
-        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, below: shared.under === true, ...(shared.code ? { code: shared.code } : {}) } : { shared: false };
+        return shared ? { shared: true, url: linkTo(config, shared), comments: shared.remarks, ...(shared.write ? { edit: true } : {}), below: shared.under === true, ...(shared.code ? { code: shared.code } : {}) } : { shared: false };
       },
     },
     {

@@ -13,7 +13,7 @@ import { hear, mayHear, quiet, useHearing } from './hearing.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { Area, Choose, ChooseAny, Group, Line, NoAnswer, SetRow as Row } from './parts.tsx';
 import { Button, Pic, Pics, say, SwitchRow } from './ui/ui.tsx';
-import { KeyRow } from './settings/parts.tsx';
+import { BaseUrl, KeyRow } from './settings/parts.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
 const FEW = 6;
@@ -94,15 +94,7 @@ function Service({ settings: { choice, keys, owner, models: { lines, fixed } } }
       )}
       <div className="set-box">
       {!owner && <Row icon="wave" name={t('Speech service')}><span className="set-aside">{SERVICES.find(([id]) => id === maker)![1]}</span></Row>}
-      {maker === 'custom' && owner && (
-        <Row icon="link" name="Base URL">
-          <Line
-            label="Base URL" placeholder="https://example.com/v1" value={address}
-            check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Invalid address') }; }}
-            onSave={(next) => void choose({ address: next })}
-          />
-        </Row>
-      )}
+      {maker === 'custom' && owner && <BaseUrl value={address} onSave={(next) => void choose({ address: next })} />}
       {owner && <Key key={maker} maker={maker} there={keys[maker]} />}
       <Row icon="block" name={t('Model')}>
         {maker === 'custom'

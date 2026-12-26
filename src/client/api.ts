@@ -1,10 +1,11 @@
 import type { Issue } from '#core/shared/checks.ts';
 import type { Ability, Lent, Permission } from '#core/shared/may.ts';
+import type { ModelMaker, ModelSettings, ModelTrouble } from '#core/shared/models.ts';
 import type { CreditModel, PhotoKey, PhotosAnswer, PieceAnswer, Song, SongAnswer } from '#core/shared/outside.ts';
 import type { Block, Part, Shared, ShareHow } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import type { GuestNote } from '#core/shared/protocol.ts';
+import type { Asks, GuestDoor, GuestNote } from '#core/shared/protocol.ts';
 import type { Look, Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
@@ -28,6 +29,8 @@ export interface Me {
   passwords: boolean;
   /** Nobody has an account yet, and whoever knows the key chosen when it was set up makes the first. */
   key?: boolean;
+  /** It runs at Cloudflare. For whoever cannot get in: there is another way to ask for a link there. */
+  edge?: boolean;
   /** The site was given a name already. */
   named: boolean;
   /** Who is signed in. Null when they have not said yet, absent when nobody is. */
@@ -134,6 +137,8 @@ export type BucketForm = Record<'endpoint' | 'bucket' | 'key' | 'secret' | 'publ
 
 /** What is said, and what can go into the text as it is. */
 export type GuestLibrary = Pick<Library, 'directives' | 'code' | 'songSources'> & { blocks: Block[] };
+/** Where in the app a link leads somebody who is in. */
+export type Inside = { post: string } | { space: string };
 export type AnswerPart = { said: string } | { markdown: string; nodes: object[] };
 
 export class Refused extends Error {
@@ -306,10 +311,16 @@ export const api = {
 
   share: (id: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`posts/${id}/share`, how),
   shareAll: (space: string, how: { open: boolean } & ShareHow) => post<{ shared: Shared | null }>(`spaces/${space}/share`, how),
-  /** A note by its link. Null when the link leads nowhere, or no longer does, and `code` when it asks for one. */
-  readNote: (key: string, page: string) => ask<GuestNote & { own?: string; library: GuestLibrary }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
-    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; if (error instanceof Refused && error.data.error === 'code') return 'code' as const; throw error; }),
+  /** What makes the link to it, which is there before it opens to anybody. `anew`: another one, and the one before leads nowhere. */
+  linkTo: (what: 'post' | 'space', id: string, anew = false) => post<{ key: string }>(`${what}s/${id}/link`, anew ? { anew } : {}).then(({ key }) => key),
+  approve: (knock: string, may: Permission) => post<{ person: Member }>(`knocks/${knock}/yes`, { may }),
+  decline: (knock: string) => post(`knocks/${knock}/no`),
+  /** A note by its link, or where else that leads: into the app, or to a door. Null when it leads nowhere, or no longer does. */
+  readNote: (key: string, page: string) => ask<GuestNote & { library: GuestLibrary } | { to: Inside }>('GET', `note/${key}${onPage(page)}`, undefined, undefined, 'no-cache')
+    .catch((error: unknown) => { if (error instanceof Refused && error.status === 404) return null; if (error instanceof Refused && error.data.of) return { door: error.data as unknown as GuestDoor }; throw error; }),
   openNote: (key: string, code: string) => post(`note/${key}/open`, { code }),
+  joinNote: (key: string, who: { name?: string; avatar?: string } = {}) => post<{ to: Inside }>(`note/${key}/join`, who).then(({ to }) => to),
+  askNote: (key: string, who: { name?: string; avatar?: string } = {}) => post<{ asked: Asks }>(`note/${key}/ask`, who).then(({ asked }) => asked),
   sayOnNote: (key: string, page: string, said: object) => post(`note/${key}/remarks${onPage(page)}`, said),
   changeOnNote: (key: string, page: string, id: string, text: string) => ask('PATCH', `note/${key}/remarks/${id}${onPage(page)}`, { text }),
   removeOnNote: (key: string, page: string, id: string) => ask('DELETE', `note/${key}/remarks/${id}${onPage(page)}`),
@@ -317,6 +328,8 @@ export const api = {
   /** `seen`: what of it was on the screen, which is what goes out. */
   publish: (post_: string, seen: { sync: number; revisions: Record<string, number> }) => post<{ release: string } | { issues: Issue[] }>(`posts/${post_}/publish`, { seen }),
   schedule: (id: string, at: string) => post<{ at: string } | { issues: Issue[] }>(`posts/${id}/schedule`, { at }),
+  /** By the model behind the server. `places`: how many changes it lays beside what is there. */
+  translate: (id: string, lang: string) => post<{ done: 'written' } | { done: 'suggested'; places: number; marks: string }>(`posts/${id}/translate`, { lang }),
   unschedule: (id: string) => post(`posts/${id}/unschedule`),
   unpublish: (id: string) => post(`posts/${id}/unpublish`),
   /** Readers get again what they had before that. */
@@ -387,6 +400,10 @@ export const api = {
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
+  modelSettings: () => get<ModelSettings>('model/settings'),
+  chooseModel: (set: object) => ask<ModelSettings>('PATCH', 'model/settings', set),
+  setModelKey: (maker: ModelMaker, key: string) => ask<ModelSettings>('PUT', `model/key/${maker}`, { key }),
+  testModel: () => post<{ trouble: ModelTrouble | null }>('model/test'),
   photoKey: () => get<PhotoKey>('photos/key'),
   setPhotoKey: (key: string) => ask<PhotoKey>('PUT', 'photos/key', { key }),
   /** Unsplash asks to hear which of its pictures end up somewhere. */

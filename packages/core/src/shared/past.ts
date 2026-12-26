@@ -14,7 +14,7 @@ export interface Step { sync: number; by: string; at: string; was: Fields }
 /** What belongs to one picture goes and comes back with it. */
 const COVER = ['shareImage', 'shareImageAlt', 'shareImageCaption', 'shareImageBy'];
 /** The others, each by itself. Where it lies and how far along it is are plain to see and have no place here. */
-const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'canonical', 'noindex'];
+const SINGLE = ['tags', 'authors', 'credits', 'slug', 'publishedAt', 'visibility', 'featured', 'comments', 'langs', 'keptBack', 'canonical', 'noindex'];
 /** Written letter by letter: one spell of it is one change. */
 const TYPED = /title|excerpt|seo|^own:/iu;
 export const SPELL_MS = 2 * 60_000;

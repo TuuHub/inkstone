@@ -40,7 +40,8 @@ const ask: Ask = async (address, { headers, signal }) => {
 export class Widgets {
   private write: Maker;
 
-  constructor(private db: Database, private files: Files, private pages: Pages, private origin: string) {
+  /** `packs`: whether scripts are packed here. Where not, something in front does it. */
+  constructor(private db: Database, private files: Files, private pages: Pages, private origin: string, private packs: boolean) {
     this.write = widgetMaker({
       keep: (script) => this.script(script),
       fetch: ask,
@@ -116,7 +117,7 @@ export class Widgets {
       if (request.headers.get('sec-fetch-site') === 'same-origin') return nothing();
       const file = await this.files.open(name);
       if (!file) return nothing();
-      const zips = request.headers.get('accept-encoding')?.includes('gzip');
+      const zips = this.packs && request.headers.get('accept-encoding')?.includes('gzip');
       const body = await file.stream();
       return new Response(zips ? body.pipeThrough(new CompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>) : body, {
         headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=31536000, immutable', 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', Vary: 'Accept-Encoding', ...(zips ? { 'Content-Encoding': 'gzip' } : {}) },

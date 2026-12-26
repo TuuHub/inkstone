@@ -7,7 +7,7 @@ import { mayAt, seesPost } from '../shared/may.ts';
 import { isPerson, isZone, OWNER, type Post } from '../shared/model.ts';
 import { gather, type Need } from '../shared/needs.ts';
 import type { Prefs } from '../shared/prefs.ts';
-import type { Want } from '../shared/protocol.ts';
+import type { Knock, Want } from '../shared/protocol.ts';
 import { tellIn, TONGUES, type Tongue } from '../shared/words.ts';
 import { hash, type Auth } from './auth.ts';
 import type { Database } from './db.ts';
@@ -21,6 +21,8 @@ import type { Store } from './store.ts';
 
 /** Several things that change at once are looked at once. */
 const SOON_MS = 5_000;
+/** What could not be looked at is looked at again after so long. */
+const AGAIN_MS = 60_000;
 /** Somebody who writes one comment often writes another. */
 const SETTLES_MS = 60_000;
 const HOUR = '09:00';
@@ -36,7 +38,7 @@ const BARK = 'api.day.app';
 export interface Way { id: string; kind: 'push' | 'bark' | 'hook'; name: string; aside: string; here: boolean; trouble: string | null }
 interface Row { id: string; person: string; kind: Way['kind']; name: string; url: string; secret: string; session: string | null; owned: number; told_at: string | null; trouble: string | null }
 /** `quote`: somebody's own words, only for where nobody on the way can read them. */
-interface Word { kind: 'due' | 'comment' | 'agent' | 'late' | 'test'; title: string; body: string; quote?: string; path: string; topic: string }
+interface Word { kind: 'due' | 'comment' | 'agent' | 'late' | 'person' | 'test'; title: string; body: string; quote?: string; path: string; topic: string }
 /** One thing there is to hear of. `ripe`: from when on. */
 interface Matter { key: string; ripe: number; wanted: boolean; group: string; say: (all: Matter[]) => Word; need?: Need }
 export interface Whence { zone: string; tongue: string }
@@ -73,7 +75,7 @@ export class Reminders {
 
   constructor(
     private db: Database, private store: Store, private auth: Auth, private people: People, private origin: string,
-    private likes: (person: string) => Prefs, private wants: () => Want[], private lines: Iterable<Line>, reach: { push?: Send; waits?: number[] } = {},
+    private likes: (person: string) => Prefs, private wants: () => Want[], private knocks: () => Knock[], private lines: Iterable<Line>, reach: { push?: Send; waits?: number[] } = {},
   ) {
     this.push = new Push(db, origin, reach.push ?? sendOut);
     this.rounds = new Rounds(db, 'reminders', 'way', async (way, id, said) => {
@@ -234,7 +236,13 @@ export class Reminders {
   run(now = Date.now()): void {
     if (this.next === null || now < this.next) return;
     this.next = null;
-    for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
+    try {
+      for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
+    } catch (error) {
+      // Or what waits would be forgotten until something else comes.
+      this.next = now + AGAIN_MS;
+      throw error;
+    }
   }
 
   private lookFor(person: string, now: number): void {
@@ -310,6 +318,10 @@ export class Reminders {
       }
     }
     if (me.id === OWNER) {
+      for (const { id, place, name } of this.knocks()) {
+        const about = store.get('post', place);
+        one(`knock:${id}`, true, { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
+      }
       for (const { id, agent, what, post } of this.wants()) {
         const about = post === null ? null : store.get('post', post);
         one(`want:${id}`, remind.includes('agents'), { kind: 'agent', title: about ? title(about) : agent, body: about ? what === 'publish_post' ? say('{by} asks to publish', { by: agent }) : say('{by} requests approval', { by: agent }) : say('Requests approval'), path: '/waiting' });

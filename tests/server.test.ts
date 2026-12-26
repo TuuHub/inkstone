@@ -1092,13 +1092,13 @@ test('a note is read by whoever has its link, and guests speak under a name they
   for (let i = 0; i < 9; i += 1) await say({ text: `第 ${i} 句` });
   expect((await say({ text: '太快了' })).status).toBe(429);
 
-  // Closed for words, then closed altogether. The next link is another.
+  // Closed for words, then closed altogether. It is the same link all along.
   await share(true, false);
   expect((await look()).remarks).toBeNull();
   expect((await say({ text: 'x' }, other)).status).toBe(400);
   await share(false);
-  expect((await at(first.key)).status).toBe(404);
-  expect((await share(true))!.key).not.toBe(first.key);
+  expect((await at(first.key)).status).toBe(403);
+  expect((await share(true))!.key).toBe(first.key);
   // A site's post is not lent out.
   owner.tx(id, { archivedAt: new Date().toISOString() });
   await until(() => store.get('post', id)!.archivedAt);

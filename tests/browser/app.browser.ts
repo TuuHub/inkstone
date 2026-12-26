@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
-import { expect, test, textOf } from './page.ts';
+import { copied, expect, letCopy, test, textOf } from './page.ts';
 
 // The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
 const FRONT = { timeout: 40_000 };
@@ -284,6 +284,8 @@ test('a post is found by what it says, and opens there', async ({ inside: page }
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ControlOrMeta+k');
   await search.fill('A walk in the fog');
+  // What is found in the texts comes a moment later, above it.
+  await expect(page.getByRole('option')).toHaveCount(2);
   await page.getByRole('option', { name: 'New post: A walk in the fog' }).click();
   await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('A walk in the fog');
   await expect(textOf(page)).toBeFocused();
@@ -308,6 +310,25 @@ test('a dialog that closes gives back the caret, and what was chosen', async ({ 
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
+});
+
+test('what is typed right after a dialog closes is all there, however busy the browser is', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  await text.click();
+  await page.keyboard.type('We walked');
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  // Keys come before what was put off, and here that takes its time.
+  await page.evaluate(() => {
+    const { setTimeout } = window;
+    window.setTimeout = ((work: () => void, ms = 0) => setTimeout(work, ms + 1500)) as typeof window.setTimeout;
+  });
+  await page.keyboard.press('Escape');
+  await expect(text).toBeFocused();
+  await page.keyboard.type(' along the river.');
+  await expect(text).toHaveText('We walked along the river.');
 });
 
 test('the same keys make a link of chosen words, and once more lead to everything else', async ({ inside: page }) => {
@@ -410,8 +431,12 @@ test('hands that know Markdown get what they mean', async ({ inside: page }) => 
   await expect(text.locator('pre')).toHaveText('let a');
   await expect(text.locator('ul[data-type="taskList"] li')).toHaveCount(1);
   // The other way round, and by one step at a time.
-  await page.keyboard.press('ControlOrMeta+z');
-  await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0);
+  // Where typing took longer than half a second, the words after it are a step of their own.
+  await expect(async () => {
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(text.locator('ul[data-type="taskList"]')).toHaveCount(0, { timeout: 1000 });
+  }).toPass();
+  await expect(text.locator('pre')).toHaveText('let a');
 });
 
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
@@ -502,7 +527,9 @@ test('whoever scrolls while the page goes to a change is not held up by it', asy
   await page.goto('/p/demo-recipe');
   const bar = page.getByRole('region', { name: 'Agent changes' });
   const at = () => page.locator('.spread').evaluate((box) => box.scrollTop);
-  const settled = async () => { let was = NaN; await expect.poll(async () => { const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
+  // By what has been drawn: a browser with much to do stands still for longer than that on its way.
+  const drawn = () => page.evaluate(async () => { for (let left = 10; left; left -= 1) await new Promise(requestAnimationFrame); });
+  const settled = async () => { let was = NaN; await expect.poll(async () => { await drawn(); const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
   const openFromTheEnd = async () => {
     await expect(textOf(page)).toContainText('with the lid on');
     await page.locator('.spread').evaluate((box) => { box.scrollTop = box.scrollHeight; });
@@ -581,8 +608,18 @@ test('a block that is dragged lands on the half it is let go over, also from the
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     const grip = page.locator('.ed-grip');
     await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
-    await grip.hover();
-    await page.mouse.down();
+    // WebKit without a window now and then takes a press for one that carries nothing.
+    await expect(async () => {
+      await grip.hover();
+      const { x, y, width, height } = (await grip.boundingBox())!;
+      await page.mouse.down();
+      await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
+      try { await expect(page.locator('html')).toHaveAttribute('data-carried', { timeout: 1000 }); } catch (error) {
+        await page.mouse.up();
+        if (await page.getByRole('menu').or(page.locator('.hang')).count()) await page.keyboard.press('Escape');
+        throw error;
+      }
+    }).toPass();
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
     // A thin line where it would go, and what is dragged pales behind it without a frame.
@@ -635,7 +672,8 @@ test('a whole text pasted into the title of an empty post goes where it belongs'
       const data = new DataTransfer();
       data.setData('text/plain', plain!);
       if (rich) data.setData('text/html', rich);
-      at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      // Firefox takes no data from whoever makes such an event.
+      at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
     }, [words, html]);
   };
   await paste('# Rain\n\nIt **rains**.\n\n- one\n- two\n');
@@ -769,7 +807,7 @@ test('every list opens', async ({ inside: page }) => {
   }
 });
 
-test('a post is shared with somebody by name, and by link with a code', async ({ inside: page }) => {
+test('a post is shared with somebody by name, and by link with a code', async ({ inside: page, browser }) => {
   await page.locator('.head').getByRole('button', { name: 'More' }).click();
   await page.getByRole('menuitem', { name: 'Share' }).click();
   const panel = page.getByRole('dialog', { name: 'Share' });
@@ -784,20 +822,44 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await expect(panel.getByRole('button', { name: 'Lin Comment' })).toBeVisible();
   await expect(who).toHaveValue('');
 
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  // The link is there before it opens to anybody, and stays the same whatever it is for.
+  const copiedLink = async () => { await panel.getByRole('button', { name: 'Copy link', exact: true }).click(); return copied(page); };
   const link = panel.getByRole('button', { name: /^Anyone with the link/u });
-  await link.click();
-  await page.getByRole('menuitemradio', { name: 'Read' }).click();
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toBeInViewport();
-  await link.click();
-  const code = page.getByRole('menuitemcheckbox', { name: 'Access code' });
+  await expect(link).toHaveAccessibleName('Anyone with the link Needs approval');
+  const code = panel.getByRole('switch', { name: 'Access code' });
+  await expect(code).toHaveCount(0);
+  await letCopy(page);
+  const first = await copiedLink();
+  expect(first).toContain('/n/');
+  for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
+    await link.click();
+    await page.getByRole('menuitemradio', { name: level }).click();
+    await expect(link).toHaveAccessibleName(`Anyone with the link ${level}`);
+    expect(await copiedLink()).toBe(first);
+  }
   await code.click();
   await expect(code).toBeChecked();
-  await page.keyboard.press('Escape');
-  await expect(panel.getByRole('button', { name: 'Copy Access code' })).toBeVisible();
-  await link.click();
-  await page.getByRole('menuitemradio', { name: 'No access' }).click();
-  await expect(panel.getByRole('button', { name: 'Copy link', exact: true })).toHaveCount(0);
+  const said = (await panel.getByRole('button', { name: 'Copy Access code' }).textContent())!;
+
+  // Somebody else types it, and the last letter opens the page.
+  const guest = await (await browser.newContext({ locale: 'en-US' })).newPage();
+  await guest.goto(first);
+  const field = guest.getByRole('textbox', { name: 'Enter the access code' });
+  await expect(field).toBeFocused();
+  await guest.keyboard.type('22 2222');
+  await expect(guest.getByRole('alert')).toHaveText('Wrong access code');
+  await expect(field).toHaveValue('');
+  await guest.keyboard.type(said.toUpperCase());
+  await expect(guest.locator('.guest .title')).toBeVisible();
+  await expect(guest.getByRole('button', { name: 'Ask to edit' })).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Reset link' }).click();
+  await page.getByRole('dialog', { name: 'Reset the link?' }).getByRole('button', { name: 'Reset link' }).click();
+  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
+  await expect.poll(() => copied(page)).not.toBe(first);
+  await guest.goto(first);
+  await expect(guest.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+  await guest.context().close();
 });
 
 test('what stands beside a post opens', async ({ inside: page }) => {
@@ -1334,7 +1396,8 @@ test.describe('on a phone', () => {
     await expect(last).toHaveText('And on it goes.');
   });
 
-  test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page }) => {
+  test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Chromium acts as Safari here: the others let nobody make a Touch on a computer');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await readBefore(page, 'demo-year');
@@ -1366,7 +1429,8 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
   });
 
-  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page }) => {
+  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Chromium acts as Safari here: the others let nobody make a Touch on a computer');
     await page.addInitScript(() => {
       const asked = CSS.supports.bind(CSS);
       CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports;
@@ -1448,6 +1512,20 @@ test.describe('on a phone', () => {
     await words.tap();
     await words.tap();
     await expect(textOf(page)).toBeFocused();
+  });
+
+  test('with the last of what was said done, the sheet goes and the page stays', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const sheet = page.locator('.dock');
+    await textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).tap();
+    await sheet.getByRole('button', { name: 'Resolve' }).tap();
+    await expect(sheet).toContainText('Suggested change');
+    for (const words of ['before and ten after', '']) {
+      await sheet.getByRole('button', { name: 'Reject' }).tap();
+      if (words) await expect(sheet.locator('.dock-said')).toContainText(words);
+    }
+    await expect(sheet).toHaveCount(0);
+    await expect(textOf(page)).toContainText('they shared a port');
   });
 
   test('the text has a size of its own there', async ({ inside: page, browser, baseURL }) => {
@@ -1652,7 +1730,8 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(page.locator('.entry-opening:visible')).toHaveCount(0);
 
   await page.goto('/p/demo-trip');
-  await textOf(page).locator('p').nth(1).dblclick();
+  // On a word: the middle of these two lines lies between them, and the second ends before it.
+  await textOf(page).locator('p').nth(1).dblclick({ position: { x: 40, y: 12 } });
   const bar = page.getByRole('toolbar', { name: 'Formatting' });
   // The shortcut for a link still has its field.
   await page.keyboard.press('ControlOrMeta+k');
@@ -1696,6 +1775,29 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   // What opens by a key is there to be seen.
   await page.keyboard.press('ControlOrMeta+.');
   await seen('1');
+});
+
+test('a model is chosen under settings, by its maker or by its address, and no key is kept in the demo', async ({ inside: page }) => {
+  await page.goto('/settings/ai');
+  const row = (name: string) => page.locator(`.sets [data-name="${name}"]`);
+  await expect(page.getByRole('button', { name: 'OpenAI' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('Base URL')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Claude' }).click();
+  await expect(row('API Token').getByRole('link', { name: 'Get a key' })).toHaveAttribute('href', /claude/u);
+  await page.getByRole('button', { name: 'Custom' }).click();
+  // There is no list of what it has.
+  await row('Model').getByRole('textbox').fill('small');
+  await page.keyboard.press('Enter');
+  await row('API Token').getByLabel('API Token').fill('made-up');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The demo keeps no API tokens')).toBeVisible();
+  await row('Base URL').getByRole('textbox').fill('https://example.com/v1');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The demo asks no service of your own')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Custom' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('Model').getByRole('textbox')).toHaveValue('small');
+  await expect(row('Connection')).toHaveCount(0);
 });
 
 test('what is read out is ticked in one menu', async ({ inside: page }) => {
@@ -1935,7 +2037,7 @@ test('what nobody needs is unticked in the settings: rows of the sidebar and of 
   await expect(drafts).toHaveCount(0);
   await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  await expect(offered.nth(1)).toHaveText('Music');
+  await expect(offered.nth(1)).toHaveText(/Heading 1/u);
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -2018,7 +2120,8 @@ test('what was used last is near, and what was folded stays folded, in every bro
   await notes.locator('.side-space').hover();
   await notes.locator('.side-space [aria-expanded]').click();
   await expect(notes.locator('.side-note')).toHaveCount(0);
-  await page.waitForTimeout(600);
+  // Until the server has all of it.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('prefs-unsent'))).toBeNull();
 
   await page.evaluate(() => localStorage.clear());
   await page.goto('/p/demo-build');
@@ -2187,12 +2290,13 @@ test('drafts can do without saying how far along they are, and say it again', as
   await expect(page.locator('.meta-state')).toBeVisible();
 });
 
-test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page }) => {
+test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page, browserName }) => {
   await page.routeWebSocket(/sync/u, () => undefined);
   await page.goto('/settings/write');
   const kinds = page.locator('[data-name="Writing status"]').getByRole('button');
   await kinds.waitFor();
-  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  // Only Chromium can be made slow.
+  if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await kinds.click();
   const posts = page.getByRole('menuitemcheckbox', { name: 'Posts' });
   await expect(posts).toHaveAttribute('aria-checked', 'true');
@@ -2242,9 +2346,13 @@ test('what a sign means is said beside it, and the next one at once', async ({ i
 });
 
 test('a link in a text says where it leads, and what it says leads there', async ({ inside: page }) => {
-  await textOf(page).locator('a[href*="/p/demo-case"]').first().hover();
   const lead = page.locator('.lead');
-  await expect(lead).toContainText('The Case Against Neil');
+  // A page that still scrolls to its place takes it away again, until the pointer comes back.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await textOf(page).locator('a[href*="/p/demo-case"]').first().hover();
+    await expect(lead).toContainText('The Case Against Neil', { timeout: 2000 });
+  }).toPass();
   await lead.hover();
   await lead.click();
   await expect(page).toHaveURL(/\/p\/demo-case/u);
@@ -2269,6 +2377,9 @@ test('a day is chosen from a calendar of our own, by hand and by keys', async ({
   await page.keyboard.press('Enter');
   await expect(page.getByRole('gridcell', { selected: true })).toHaveText('1');
   await page.getByRole('spinbutton', { name: 'Hour' }).click();
+  // Also where the click itself takes back what was selected, as in Safari.
+  await page.getByRole('spinbutton', { name: 'Hour' }).evaluate((field: HTMLInputElement) => field.setSelectionRange(1, 1));
+  await page.getByRole('spinbutton', { name: 'Hour' }).dispatchEvent('click');
   await page.keyboard.type('1845');
   await page.getByRole('spinbutton', { name: 'Minute' }).press('ArrowUp');
   await expect(page.getByRole('spinbutton', { name: 'Hour' })).toHaveValue('18');
@@ -2318,14 +2429,16 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   await handle.click();
   const last = page.getByRole('menuitem', { name: 'Delete column' });
   await last.hover();
-  const near = async () => { const [menu, on] = [(await page.locator('.hang').boundingBox())!, (await handle.boundingBox())!]; return [Math.round(menu.x - on.x), Math.round(menu.y - on.y - on.height)].join(' '); };
+  const near = () => page.evaluate(() => { const [menu, on] = ['.hang', '.ed-table-col'].map((name) => document.querySelector(name)!.getBoundingClientRect()); return [Math.round(menu!.x - on!.x), Math.round(menu!.y - on!.bottom)].join(' '); });
   await expect.poll(near).toBe('0 6');
   // Longer than the handles wait for a pointer that has left, then over a cell of another column.
   await page.waitForTimeout(400);
-  expect(await near()).toBe('0 6');
-  await cells.last().hover();
+  await expect.poll(near).toBe('0 6');
+  // Not with `hover`: that scrolls when the cell has gone on under it, and the others write lines above it.
+  const at = (await cells.last().boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2, { steps: 4 });
   await page.waitForTimeout(400);
-  expect(await near()).toBe('0 6');
+  await expect.poll(near).toBe('0 6');
 
   const names = await cells.allInnerTexts();
   await last.click();
@@ -2381,7 +2494,7 @@ test.describe('in Japanese', () => {
     await expect(page.getByRole('heading', { name: '外観' })).toBeVisible();
     // All but the first of the posts are the English ones.
     await page.goto('/p/demo-start');
-    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is a writing app');
+    await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('Inkstone is where you write');
     await page.goto('/settings/keys');
     await page.getByRole('button', { name: 'ヘルプ' }).first().click();
     const manual = page.locator('.doc-beside article');
@@ -2397,7 +2510,7 @@ test.describe('in Japanese', () => {
   });
 });
 
-test('what happened here lately can be copied, without a word that was written', async ({ inside: page, context }) => {
+test('what happened here lately can be copied, without a word that was written', async ({ inside: page }) => {
   const kept = () => page.evaluate(() => localStorage.getItem('log'));
   // A visitor to a demo has none.
   await page.goto('/settings/data');
@@ -2405,7 +2518,15 @@ test('what happened here lately can be copied, without a word that was written',
   await expect(page.locator('[data-name=Log]')).toHaveCount(0);
   expect(await kept()).toBeNull();
   // Everybody else does.
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); const { demo: _, ...rest } = await answer.json() as Record<string, unknown>; await route.fulfill({ response: answer, json: rest }); });
+  await page.addInitScript(() => {
+    const ask = window.fetch;
+    window.fetch = Object.assign(async (...of: Parameters<typeof ask>) => {
+      const answer = await ask(...of);
+      if (new URL(of[0] instanceof Request ? of[0].url : of[0], location.href).pathname !== '/api/me') return answer;
+      const { demo: _, ...rest } = await answer.json() as Record<string, unknown>;
+      return Response.json(rest);
+    }, ask);
+  });
   await page.evaluate(() => localStorage.removeItem('library'));
   await page.goto('/drafts');
   await page.locator('.entry a[href="/p/demo-lake"]').first().click();
@@ -2413,13 +2534,437 @@ test('what happened here lately can be copied, without a word that was written',
   await page.goBack();
   await expect(page.locator('.entry').first()).toBeVisible();
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('No "secret words" here') })); });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await letCopy(page);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
   await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied')).toBeVisible();
-  const log = await page.evaluate(() => navigator.clipboard.readText());
+  const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
   expect(log).not.toMatch(/Walden|secret/u);
+});
+
+test('the insert menu begins with what most texts need, and the rest is one step away', async ({ inside: page }) => {
+  const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
+  const row = (name: string) => offered.filter({ has: page.getByText(name, { exact: true }) });
+  await page.goto('/p/demo-start');
+  await textOf(page).waitFor();
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  await expect(row('Table')).toHaveCount(1);
+  await expect(row('Formula')).toHaveCount(0);
+  const few = await offered.count();
+  // All of it is in sight, and so is the way to the others.
+  await expect(row('More')).toBeInViewport({ ratio: 1 });
+  // The help is last, and over it the row for the others.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(row('More')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(row('More')).toHaveCount(0);
+  await expect(offered.nth(few - 2)).toHaveAttribute('aria-selected', 'true');
+  expect(await offered.count()).toBeGreaterThan(few + 5);
+  await row('Formula').click();
+  await expect(textOf(page).locator('p', { hasText: /^\/$/u })).toHaveCount(0);
+
+  // By name each is found at once, and what was used is near from then on.
+  await page.goto('/p/demo-trip');
+  await textOf(page).waitFor();
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  await expect(offered.first()).toHaveText(/^Formula/u);
+  await page.keyboard.type('audio');
+  await expect(row('Audio')).toHaveCount(1);
+});
+
+test('addresses that follow from that of the posts, and a key few need, wait until they are asked for', async ({ inside: page }) => {
+  await page.goto('/settings/site');
+  const pages = page.locator('[data-name="Page address"]');
+  await expect(page.locator('[data-name="Post address"]')).toBeVisible();
+  await expect(pages).toHaveCount(0);
+  await page.getByRole('button', { name: 'Other addresses' }).click();
+  await expect(pages).toBeVisible();
+  await pages.getByRole('textbox').fill('https://example.com/{slug}');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Other addresses' })).toContainText('1 set');
+  await page.goto('/settings/data');
+  const key = page.locator('[data-name="Access Key"]');
+  await expect(key.getByRole('textbox')).toHaveCount(0);
+  // What the files take is counted first, and stands above it.
+  await expect(page.getByRole('button', { name: 'Compress' })).toBeVisible();
+  await key.getByRole('button', { name: 'Add' }).click();
+  await expect(key.getByLabel('Access Key')).toBeFocused();
+  await key.getByRole('button', { name: 'Cancel' }).click();
+  // Looked for by name, it is opened.
+  await page.getByPlaceholder('Search settings').fill('draft preview');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-name="Draft preview"]')).toHaveAttribute('data-found', '');
+});
+
+/** As if the owner had set one up. The demo keeps nobody's key. */
+const withModel = async (page: Page) => {
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await page.routeWebSocket(/\/sync$/u, (line) => {
+    const server = line.connectToServer();
+    server.onMessage((said) => line.send(typeof said === 'string' ? said.replace('"asks":false', '"asks":true') : said));
+  });
+};
+
+/** In the menu that is open: the languages it could come in are one step further. */
+const addIn = async (page: Page, name: string) => {
+  await page.getByRole('menuitem', { name: 'Add translation' }).click();
+  await page.locator('.menu-beside').getByRole('menuitem', { name }).click();
+};
+
+/** The library comes in these too. A page opened anew before that was saved would not know. */
+const comesIn = async (page: Page, languages: Record<string, string>) => {
+  await page.goto('/settings/write');
+  for (const [code, name] of Object.entries(languages)) {
+    await page.getByRole('button', { name: 'Add translation' }).click();
+    await page.getByRole('combobox', { name: 'Search languages' }).fill(name);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate((lang) => new Promise<boolean>((done) => {
+      const open = indexedDB.open('inkstone');
+      open.onsuccess = () => {
+        const asked = open.result.transaction('records').objectStore('records').getAll();
+        asked.onsuccess = () => { open.result.close(); done(new RegExp(`"languages":\\[[^\\]]*"${lang}"`, 'u').test(JSON.stringify(asked.result))); };
+      };
+    }), code)).toBe(true);
+  }
+};
+
+/** What `/` offers first in a translation nobody has begun. */
+const startWith = async (page: Page, name: string) => {
+  await textOf(page).click();
+  await page.keyboard.type('/');
+  await page.getByRole('option', { name }).click();
+};
+/** What it says there while there is nothing in it. */
+const saysThere = (page: Page) => textOf(page).locator('p').first();
+
+test('the languages of a post are behind the one in sight, and one more is begun there', async ({ inside: page }) => {
+  // One is to choose from only once the library has another.
+  await comesIn(page, { ja: 'Japanese' });
+  await page.goto('/p/demo-start');
+  const now = page.locator('.head').getByRole('button', { name: /^Language / });
+  await expect(now).toHaveText('English');
+  await expect(page.locator('.head').getByText('中文')).toHaveCount(0);
+  await now.click();
+  const rows = page.getByRole('menuitemradio').or(page.getByRole('menuitemcheckbox')).or(page.getByRole('menuitem'));
+  await expect(rows).toHaveText(['English', '中文', 'Add translation']);
+  await addIn(page, '日本語');
+  await expect(page).toHaveURL(/\/p\/demo-start\/ja$/u);
+  await expect(now).toHaveText('日本語');
+  await now.click();
+  await expect(rows).toHaveText(['English', '中文', /^日本語\s*Not written yet$/u, /^Have .+ translate it$/u, 'Add translation']);
+  await page.getByText('中文', { exact: true }).click();
+  await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+});
+
+test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
+  await comesIn(page, { ja: 'Japanese' });
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await addIn(page, '日本語');
+  await textOf(page).click();
+  await page.keyboard.type('/');
+  await expect(page.getByRole('option', { name: 'Copy from English' })).toBeVisible();
+  await page.evaluate(() => {
+    [...document.querySelectorAll<HTMLElement>('[role=option]')].find((one) => one.textContent.startsWith('Copy from'))!.click();
+    document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!.editor.commands.insertContent('私の言葉');
+  });
+  // The title comes after the text would have.
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).not.toHaveValue('');
+  await expect(textOf(page)).toHaveText('私の言葉');
+});
+
+test.describe('with a model', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('with no agent, the model of the server translates, and says so when it cannot', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    let answers: (status: number) => void = () => {};
+    await page.route('**/api/posts/*/translate', async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ lang: 'ja' });
+      const status = await new Promise<number>((resolve) => { answers = resolve; });
+      await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
+    });
+    await comesIn(page, { ja: 'Japanese' });
+    await page.goto('/p/demo-start');
+    await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+    await addIn(page, '日本語');
+    const busy = page.getByText('AI is translating');
+    const offers = saysThere(page);
+    await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
+    // Nothing stands between the title and the text but the text.
+    await expect(page.locator('article').getByRole('button', { name: /translate|Copy from/u })).toHaveCount(0);
+    await startWith(page, 'Have AI translate it');
+    await expect(busy).toBeVisible();
+    await expect.poll(() => { answers(502); return busy.count(); }).toBe(0);
+    await expect(page.getByText('No answer, try again')).toBeVisible();
+    // What opened the menu is gone, also on the server, or it would not take the text for an empty one.
+    await expect(textOf(page)).toHaveText('');
+    await startWith(page, 'Have AI translate it');
+    await expect(busy).toBeVisible();
+    await expect.poll(() => { answers(200); return busy.count(); }).toBe(0);
+    await expect(offers).toHaveAttribute('data-placeholder', 'Write, or press / to have AI translate it');
+    // Whoever was writing goes on: the caret is where it was before the text was out of sight.
+    await expect(textOf(page)).toBeFocused();
+    // In a text that has something in it, `/` is for what goes into it.
+    await page.keyboard.type('私 /');
+    await expect(page.getByRole('option', { name: 'Picture' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Have AI translate it' })).toHaveCount(0);
+  });
+
+  test('several languages are translated at once, each says how far it is, and any other can be added by its name', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    const waiting = new Map<string, (status: number) => void>();
+    await page.route('**/api/posts/*/translate', async (route) => {
+      const { lang } = route.request().postDataJSON() as { lang: string };
+      const status = await new Promise<number>((resolve) => { waiting.set(lang, resolve); });
+      waiting.delete(lang);
+      await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
+    });
+    await comesIn(page, { ja: 'Japanese', fr: 'French' });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    const now = page.locator('.head').getByRole('button', { name: /^Language / });
+    const row = (name: string) => page.getByRole('menuitemradio', { name });
+    await now.click();
+    await addIn(page, 'Have AI translate into all 2');
+    await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja']);
+    // It goes on while something else is looked at.
+    await now.click();
+    await expect(row('日本語')).toContainText('Translating');
+    await expect(row('Français')).toContainText('Translating');
+    await expect(page.getByRole('menuitem', { name: /^Have AI/u })).toHaveCount(0);
+    await row('日本語').click();
+    await expect(page.getByText('AI is translating')).toBeVisible();
+    waiting.get('ja')!(200);
+    await expect(page.getByText('AI is translating')).toHaveCount(0);
+    waiting.get('fr')!(502);
+    await expect(page.getByText('Translated: Japanese')).toBeVisible();
+    await expect(page.getByText('No answer: French')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => [...waiting.keys()]).toEqual(['fr']);
+    waiting.get('fr')!(200);
+
+    // Korean is none of those the library comes in.
+    await now.click();
+    await addIn(page, 'Other languages…');
+    await page.getByRole('combobox', { name: 'Search languages' }).fill('Korean');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/p\/demo-start\/ko$/u);
+    await now.click();
+    await page.getByRole('menuitem', { name: 'Have AI translate 3 languages' }).click();
+    await expect.poll(() => [...waiting.keys()].sort()).toEqual(['fr', 'ja', 'ko']);
+    for (const answer of waiting.values()) answer(200);
+  });
+
+  test('once each suggestion of the model has a yes, the translation is up to date', async ({ inside: page }) => {
+    await withModel(page);
+    await page.evaluate(async () => {
+      const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
+      for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
+    });
+    // The page comes with what it knew last, and learns of the model after that.
+    const told = page.waitForResponse('**/api/me');
+    await page.goto('/p/demo-start');
+    await told;
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    await page.goto('/p/demo-start/zh');
+    await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+    const now = page.locator('.head').getByRole('button', { name: /^Language / });
+    await now.click();
+    await page.getByText('Tell me when the original changes').click();
+    await now.click();
+    await page.getByText('English', { exact: true }).click();
+    await expect(textOf(page)).toContainText('Inkstone is where you write');
+    await textOf(page).locator('p').first().click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' And more.');
+    await expect(now).toHaveAttribute('data-behind', 'true');
+    // What the model would lay beside it, by one who goes by its name and is gone again.
+    await page.route('**/api/posts/*/translate', async (route) => {
+      const marks = await page.evaluate(async () => {
+        const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
+        const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
+        const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
+        const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
+        const [first] = markdown.split('\n\n');
+        await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
+        await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
+        return 'made.from.this';
+      });
+      await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
+    });
+    await now.click();
+    await page.getByText('中文', { exact: true }).click();
+    const line = page.getByRole('region', { name: 'Translation' });
+    await line.getByRole('button', { name: 'Have AI update it' }).click();
+    await expect(line).toContainText('AI suggests 1 change');
+    await line.getByRole('button', { name: 'Accept all' }).click();
+    await expect(textOf(page)).toContainText('还有。');
+    // From now on it is held against what the answer said it was made from, which here is nothing the original has.
+    const all = line.getByText(/has changed in \d{2,} places$/u);
+    await expect(all).toBeVisible();
+    await page.reload();
+    await expect(all).toBeVisible();
+  });
+});
+
+test('what is wrong in another language is shown where it is', async ({ inside: page }) => {
+  await page.goto('/p/demo-start/zh');
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+  // A page that is left in the same moment takes what was just put in with it.
+  await page.evaluate(async () => {
+    const until = async (there: () => boolean) => { while (!there()) await new Promise(requestAnimationFrame); };
+    const isSaved = () => document.querySelector('.kept')?.getAttribute('data-at') === 'saved';
+    await until(isSaved);
+    const { editor } = document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!;
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: 'button', content: [{ type: 'text', text: '按这里' }] });
+    await until(() => !isSaved());
+    await until(isSaved);
+  });
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Chinese: A button has no link' }).click();
+  await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
+  await expect(textOf(page).locator('.ed-found')).toContainText('按这里');
+  await expect(textOf(page).getByText('按这里')).toBeInViewport();
+});
+
+test('a note is in one language', async ({ inside: page }) => {
+  await page.goto('/p/demo-day-snow');
+  await expect(textOf(page)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('fanyi');
+  await expect(page.getByRole('option', { name: /^Add / })).toHaveCount(0);
+  // Where there may be several it is offered.
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('fanyi');
+  await expect(page.getByRole('option', { name: /^(?:Add|Switch to) / }).first()).toBeVisible();
+});
+
+test('the first translation is found under more, and by its name in Chinese', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const languages = page.locator('.head').getByRole('button', { name: /^Language / });
+  await expect(textOf(page)).toBeVisible();
+  await expect(languages).toHaveCount(0);
+  for (const words of ['翻译', '译文', 'Chinese', '中文']) {
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.insertText(words);
+    await expect(page.getByRole('option', { name: 'Add Chinese' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await addIn(page, '中文');
+  await expect(page).toHaveURL(/\/zh$/u);
+  await expect(languages).toBeVisible();
+  // From there on it is behind that button.
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await expect(page.getByRole('dialog', { name: 'More' })).toBeVisible();
+  await expect(page.getByText('Add translation')).toHaveCount(0);
+});
+
+test('a translation says when its original has changed, and stops once it has caught up', async ({ inside: page }) => {
+  await comesIn(page, { ja: 'Japanese' });
+  await page.goto('/p/demo-start');
+  const now = page.locator('.head').getByRole('button', { name: /^Language / });
+  await now.click();
+  await addIn(page, '日本語');
+  await textOf(page).click();
+  await page.keyboard.type('インクストーン');
+  const line = page.getByRole('region', { name: 'Translation' });
+  await expect(line).toHaveCount(0);
+  // It is noted a moment after the first word.
+  await page.waitForFunction(() => document.querySelector('.kept')?.getAttribute('data-at') === 'saved');
+
+  await now.click();
+  await page.getByText('English', { exact: true }).click();
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' And one thing more.');
+  await expect(now).toHaveAttribute('data-behind', 'true');
+  await now.click();
+  await expect(page.getByText(/日本語\s*Original changed/u).first()).toBeVisible();
+  await page.getByText('日本語').click();
+  // What it is that has changed is behind that.
+  await expect(line).toContainText('The original has changed in 1 place');
+  await expect(line).not.toContainText('And one thing more.');
+  await line.getByRole('button', { name: 'Show changes' }).click();
+  await expect(line.getByRole('listitem')).toContainText('And one thing more.');
+  await line.getByRole('button', { name: 'Collapse' }).click();
+  await expect(line.getByRole('listitem')).toHaveCount(0);
+
+  // An agent can be asked, once.
+  await line.getByRole('button', { name: /^Have .+ update it$/u }).click();
+  await expect(line.getByRole('button', { name: /^Have / })).toHaveCount(0);
+  await expect(line).toContainText(/Waiting for \S+/u);
+  await expect(page.getByText('Bring this translation up to date with the original')).toBeVisible();
+
+  await line.getByRole('button', { name: 'Mark as up to date' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(textOf(page)).toHaveText('インクストーン');
+
+  // One that was there before is watched once somebody wants it to be.
+  await now.click();
+  await page.getByText('中文', { exact: true }).click();
+  await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+  await now.click();
+  await page.getByText('Tell me when the original changes').click();
+  await now.click();
+  await expect(page.getByText('日本語', { exact: true })).toBeVisible();
+  await expect(page.getByText('Tell me when the original changes')).toHaveCount(0);
+});
+
+test('a translation can stay in while the original goes out', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  await page.locator('.publish-button').click();
+  const box = page.getByRole('dialog', { name: 'Publish' });
+  const chinese = box.getByRole('switch', { name: 'Publish Chinese as well' });
+  await expect(chinese).toBeChecked();
+  await expect(box.locator('.publish-what')).toContainText('English and Chinese');
+  await box.getByText('Publish Chinese as well').click();
+  await expect(chinese).not.toBeChecked();
+  await expect(box.locator('.publish-what')).not.toContainText('Chinese');
+  // Nobody has it yet, so there is nothing they keep.
+  await expect(box.locator('.publish-held')).toHaveCount(0);
+  await box.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
+  await page.keyboard.press('Escape');
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await expect(page.getByText(/中文\s*Kept back/u).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // It is written on, and that is nobody's news until it is let out.
+  await page.locator('.publish-button').click();
+  await chinese.click();
+  await expect(box.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
+  await chinese.click();
+  await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
 });

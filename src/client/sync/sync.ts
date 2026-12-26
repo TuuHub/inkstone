@@ -14,7 +14,7 @@ import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { bodyId, langsOf, NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
@@ -113,6 +113,8 @@ export class Sync {
   agents: AgentState[] = [];
   /** What agents may only do with the owner's word, and wait for. */
   wants: Want[] = [];
+  /** Who asks to be let in, for the owner to answer. */
+  knocks: Knock[] = [];
   /** Deleted posts that can be had back, the latest first. */
   trash: Thrown[] = [];
   /** Whether the server has said what lies there. It is not kept in this browser. */
@@ -262,6 +264,16 @@ export class Sync {
   /** Whether the server has yet to confirm something this tab knows of. */
   private owes(): boolean {
     return this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
+  }
+
+  /** Once the server has what was written here, for whoever asks it to do something with that. It goes on without after a while. */
+  async handedOver(most = 5_000): Promise<void> {
+    if (!this.owes()) return;
+    await new Promise<void>((then) => {
+      const done = () => { window.clearTimeout(timer); leave(); then(); };
+      const timer = window.setTimeout(done, most);
+      const leave = this.subscribe(() => { if (!this.owes()) done(); });
+    });
   }
 
   /** Whether anything here is nowhere else yet, whichever tab wrote it. */
@@ -1309,6 +1321,10 @@ export class Sync {
         break;
       case 'wants':
         this.wants = message.wants;
+        this.changed();
+        break;
+      case 'knocks':
+        this.knocks = message.knocks;
         this.changed();
         break;
       case 'trash':

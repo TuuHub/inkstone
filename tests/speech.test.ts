@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, expect, test } from 'bun:test';
 import * as sqlite from 'bun:sqlite';
 import { join as path } from 'node:path';
 
+import { Speech } from '#core/server/speech/index.ts';
 import { Backups } from '#core/server/backup.ts';
 import { Texts } from '#core/server/text.ts';
 import { NEW_CHOICE, partsOf, type Reading, type SpeechSettings } from '#core/shared/speech.ts';
@@ -171,6 +172,9 @@ test('a new model is taken by itself, and what was made stays', async () => {
   expect((await ask('POST', 'speech/tries', { text: 'It does not work' })).status).toBe(201);
   expect(mood.asked.at(-1)!.body.model).toBe('gemini-3.8-flash-tts');
   expect((await ask<SpeechSettings>('GET', 'speech')).data.models.lines[0]!.now).toBe('gemini-3.8-flash-tts');
+  // Known to whoever comes after this one too: at the edge that is often.
+  const { store, texts, files, config } = at.up!.app;
+  expect(new Speech(store.db, store, texts, files, config).models.lines[0]!.now).toBe('gemini-3.8-flash-tts');
   // Held on to by name, it is that one or nothing.
   await ask('PATCH', 'speech', { models: { gemini: 'gemini-3.9-flash-tts' } });
   expect((await ask('POST', 'speech/tries', { text: 'Only this one' })).data.trouble).toEqual({ kind: 'other', said: 'This model does not do that' });

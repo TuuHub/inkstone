@@ -55,7 +55,7 @@ export interface Post {
   order?: number;
   notes_under?: number;
   status?: 'archived' | 'deferred' | 'draft' | 'published';
-  shared?: { url: string; comments: boolean; code?: string } | null;
+  shared?: { url: string; comments: boolean; edit?: boolean; code?: string } | null;
   slug?: string;
   deferred?: string;
   scheduled?: { at: string; did_not_go_out?: string; waits?: string };
@@ -63,6 +63,8 @@ export interface Post {
   featured?: boolean;
   authors?: string[];
   translations?: string[];
+  translations_behind?: string[];
+  translations_kept_back?: string[];
   fields?: Record<string, string | number | boolean | string[]>;
   published_at?: string | null;
   url?: string | null;
@@ -655,6 +657,7 @@ export interface Operations {
     conventions_version?: string;
     conventions_page?: string;
     sheet?: Record<string, unknown>;
+    behind?: { title?: string; changed: string[]; taken_out?: number; moved?: boolean; what_to_do: string };
     reading: string;
     excerpt: string;
     seo_title: string;
@@ -959,6 +962,10 @@ export interface Operations {
       /** What it helped with, in a few words */
       note?: string;
     }[];
+    /** With lang: says all the original does. */
+    caught_up?: boolean;
+    /** With lang: not published. */
+    keep_back?: boolean;
     /** Put away, or brought back. */
     archived?: boolean;
     /** What for, in a few words of the owner's language. The very same for all of one matter: they see it, keep it or take it back as one. */
@@ -1164,13 +1171,13 @@ export interface Operations {
     audio?: string | null;
   }>;
 
-  /** Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. Shared again it gets another link. */
+  /** Lets whoever has the link read a note, or a whole space in an order of its own, without signing in, or takes that back. The link stays the same whatever is changed about it, also when it is ended and shared again. Letting people in to write by it is for the owner alone. */
   share_note(input: {
     /** The note: its id. */
     post?: string;
     /** Instead of a note: the space, by its id or name. All that is in it, also what comes later, but no conventions. */
     space?: string;
-    /** false ends it at once. */
+    /** false ends it at once: whoever opens the link can only ask the owner to be let in. */
     open: boolean;
     /** Whether they may write in the margin, under a name they give. They may when left out. */
     comments?: boolean;
@@ -1178,7 +1185,9 @@ export interface Operations {
     below?: boolean;
     /** Whether the link asks for a short access code. The answer has it: hand it over with the link. */
     code?: boolean;
-  }, how?: How): Promise<{ shared: boolean; url?: string; comments?: boolean; below?: boolean; code?: string }>;
+    /** true gives it another link and another code. The one before leads nowhere. */
+    new_link?: boolean;
+  }, how?: How): Promise<{ shared: boolean; url?: string; comments?: boolean; edit?: boolean; below?: boolean; code?: string }>;
 
   /** Proposes changes to the text without making them. The owner sees each in place, struck out and written in, and takes or leaves it. Give edits as for edit_post, or the whole markdown as it should read: every spot that differs becomes a suggestion of its own. A new one over an old one of yours takes its place. */
   suggest_edits(input: {

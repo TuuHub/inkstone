@@ -9,6 +9,7 @@ import { chatOf, hint, isPlace, newSecret, tellAt } from './letters.ts';
 import type { Published } from './release.ts';
 import { Rounds } from './rounds.ts';
 import type { Store } from './store.ts';
+import { contentOf } from './out.ts';
 
 const MOST = 20;
 
@@ -79,7 +80,7 @@ export class Notices {
     const row = kind === 'publish' ? this.db.query<{ content: string }, [string, string]>('SELECT content FROM published WHERE post = ? AND release = ?').get(release.post, release.id) : null;
     // Another one has taken its place, and will be told of itself.
     if (kind === 'publish' && !row) return;
-    const out = row && this.outside(JSON.parse(row.content) as Published);
+    const out = row && this.outside(JSON.parse(contentOf(this.db, release.post, row.content)) as Published);
     // One that is in no list is not announced either.
     const now = out?.visibility === 'public';
     if (!now && !before) return;

@@ -16,6 +16,14 @@ test('every style sheet means the same languages by Latin letters', async () => 
   }
 });
 
+test('the public page names the same letters for the scripts as the editor does', async () => {
+  const [styles, reader] = await Promise.all(['src/client/styles.css', 'packages/core/src/server/reader.ts'].map((file) => Bun.file(file).text()));
+  const names = (list: string) => list.split(',').map((name) => name.trim().replaceAll("'", ''));
+  const said = (text: string, pattern: RegExp) => names(pattern.exec(text)![1]!);
+  expect(said(reader!, /const SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--scripts: (.+);/u));
+  expect(said(reader!, /const SERIF_SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--serif-scripts: (.+);/u));
+});
+
 test('a language is known by its first part', () => {
   expect(['en', 'en-GB', 'pt-BR', 'DE'].map(isLatin)).toEqual([true, true, true, true]);
   // Signs over and under the letters, or letters that are joined: neither may stand closer.

@@ -55,7 +55,7 @@ p { margin: .2em 0 0; }
 | frame, height | Instead of HTML: \`https://example.com/embed/{id}\` in a frame, that many pixels high (left out: the shape of a film). For what needs scripts. |
 | from | Addresses that become this block when pasted: \`https://example.com/watch?v={id}\`. |
 | about | For agents who write texts: when to use it, and how. |
-| example | One as it stands in a text. It is what the preview shows. Over several lines: \`example: \|\` and the lines below it, two spaces in. |
+| example | One as it stands in a text. It is what the preview shows. Over several lines: \`example: \\|\` and the lines below it, two spaces in. |
 
 A field has \`key\` (small latin), \`label\`, \`type\`, and if wanted \`required: true\`, \`start\` (what it is when left empty), \`options\` for a choice, \`min\` and \`max\` for a number. Types: \`text\`, \`long\` (may have line breaks), \`number\`, \`choice\`, \`switch\` (\`on\` or not), \`picture\`, \`link\`, \`list\` (parted by commas). There are no others.
 

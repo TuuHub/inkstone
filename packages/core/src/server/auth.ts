@@ -72,13 +72,12 @@ const LONGEST_WAIT_MS = 15 * 60_000;
 const MOST_AT_ONCE = 4;
 /** What tries of the key are counted under. No address is without an @. */
 const KEY = 'key';
+/** So many are remembered. Whoever is to be forgotten here has to be pushed out by as many others first. */
+const MOST_REMEMBERED = 100_000;
 
 interface Passkey { person: string; id: string; public_key: Uint8Array; counter: number; transports: string }
 
 export class Auth {
-  /** What a passkey was asked to sign, and until when. Anyone can ask, so there may be several. */
-  private challenges = new Map<string, number>();
-  private tries = new Map<string, { wrong: number; until: number }>();
   private checking = 0;
   private rp: { id: string; origin: string; secure: boolean };
 
@@ -145,7 +144,7 @@ export class Auth {
       const row = this.db.query<{ id: string; password: string | null }, [string]>('SELECT id, password FROM people WHERE email = ?').get(address);
       const [salt, key] = (row?.password ?? NOBODY).split('.').map((part) => Buffer.from(part, 'base64url')) as [Buffer, Buffer];
       if (!timingSafeEqual(await stretch(password, salt), key) || !row?.password) return null;
-      this.tries.delete(address);
+      this.forget(address);
       return { person: row.id };
     } finally {
       this.checking -= 1;
@@ -153,14 +152,22 @@ export class Auth {
   }
 
   /** How long there is no use in trying again. */
-  private waits = (what: string): number => Math.max(0, (this.tries.get(what)?.until ?? 0) - Date.now());
+  private waits = (what: string): number => Math.max(0, (this.tried(what)?.until ?? 0) - Date.now());
+
+  private tried = (what: string) => this.db.query<{ wrong: number; until: number }, [string]>('SELECT wrong, until FROM tries WHERE what = ?').get(hash(what));
+
+  private forget(what: string): void {
+    this.db.query('DELETE FROM tries WHERE what = ?').run(hash(what));
+  }
 
   /** As a wrong one, and before it is looked at, so that many at once do not slip by. */
   private count(what: string): void {
-    const wrong = (this.tries.get(what)?.wrong ?? 0) + 1;
-    this.tries.delete(what);
-    this.tries.set(what, { wrong, until: wrong < FREE_TRIES ? 0 : Date.now() + Math.min(LONGEST_WAIT_MS, 1000 * 2 ** (wrong - FREE_TRIES)) });
-    while (this.tries.size > 1000) this.tries.delete(this.tries.keys().next().value!);
+    const wrong = (this.tried(what)?.wrong ?? 0) + 1;
+    // Put in anew, so that it is the last to make room.
+    this.db.query('INSERT OR REPLACE INTO tries (what, wrong, until) VALUES (?, ?, ?)')
+      .run(hash(what), wrong, wrong < FREE_TRIES ? 0 : Date.now() + Math.min(LONGEST_WAIT_MS, 1000 * 2 ** (wrong - FREE_TRIES)));
+    // The key is one, and tries of other things are no way to begin with it again.
+    this.db.query('DELETE FROM tries WHERE rowid <= (SELECT MAX(rowid) FROM tries) - ? AND what <> ?').run(MOST_REMEMBERED, hash(KEY));
   }
 
   // --- Getting in ----------------------------------------------------------------
@@ -177,7 +184,7 @@ export class Auth {
     if (wait) return { wait };
     this.count(KEY);
     if (hash(key.trim()) !== hash(this.linkKey)) return false;
-    this.tries.delete(KEY);
+    this.forget(KEY);
     return true;
   }
 
@@ -285,16 +292,15 @@ export class Auth {
     this.db.query('DELETE FROM passkeys WHERE id = ? AND person = ?').run(id, person);
   }
 
+  /** Anyone can ask, so there may be several. */
   private keep(challenge: string): void {
-    this.challenges.set(challenge, Date.now() + 5 * 60_000);
-    while (this.challenges.size > 1000) this.challenges.delete(this.challenges.keys().next().value!);
+    this.db.query('DELETE FROM challenges WHERE expires_at <= ?').run(Date.now());
+    this.db.query('INSERT OR REPLACE INTO challenges (challenge, expires_at) VALUES (?, ?)').run(challenge, Date.now() + 5 * 60_000);
+    this.db.query('DELETE FROM challenges WHERE rowid <= (SELECT MAX(rowid) FROM challenges) - ?').run(MOST_REMEMBERED);
   }
 
-  private takeChallenge = (challenge: string): boolean => {
-    const until = this.challenges.get(challenge) ?? 0;
-    this.challenges.delete(challenge);
-    return until > Date.now();
-  };
+  private takeChallenge = (challenge: string): boolean =>
+    this.db.query('DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING 1').get(challenge, Date.now()) !== null;
 
   /** `site` is what the browser says it is for, in its list of passkeys. */
   async registerOptions(site: string, id: string) {
