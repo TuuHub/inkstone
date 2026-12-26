@@ -73,7 +73,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: docker build .
+      - run: docker build --tag inkstone .
+      # Only what somebody has mended already: the rest nobody here can do anything about.
+      - name: Known holes in the image
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+          ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
       - run: docker build --target demo .
 
   # What a release has for Cloudflare, in the runtime it has there.
@@ -122,10 +130,47 @@ jobs:
         if: ${{ !cancelled() }}
         run: actionlint && zizmor --offline --no-progress .github
 
+  # The rules that must always hold, in every order that things can happen in. Each is then broken on purpose, and has to be missed.
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      - run: tests/model/tools.sh "$RUNNER_TEMP/provers"
+      - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/4"
+        env: { PART: '${{ matrix.part }}' }
+
+  # Scripts and agents of others go on working.
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # With what was there before: of a pull request that is where it goes.
+        with: { persist-credentials: false, fetch-depth: 2 }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      - name: Get oasdiff
+        run: |
+          mkdir "$RUNNER_TEMP/oasdiff" && cd "$RUNNER_TEMP/oasdiff"
+          curl -fsSL --retry 3 -o oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
+          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  oasdiff.tar.gz" | sha256sum --check
+          tar -xzf oasdiff.tar.gz oasdiff && rm oasdiff.tar.gz
+          echo "$PWD" >> "$GITHUB_PATH"
+      - run: bun tests/api.ts HEAD^1
+
   # The one for the rules of the branch to ask for: it is there however many jobs there are.
   passed:
     if: ${{ always() }}
-    needs: [test, drive, browser, image, edge, security]
+    needs: [test, drive, browser, image, edge, security, models, api]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

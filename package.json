@@ -34,9 +34,10 @@
     "link": "bun build/server/link.js",
     "back": "bun build/server/back.js",
     "operations": "bun packages/client/make.ts",
-    "check": "tsc --noEmit && vp check --deny-warnings",
+    "check": "vp check --deny-warnings",
     "test": "bun test",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "test:models": "bun tests/models.ts"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",
@@ -98,6 +99,8 @@
     "yjs": "13.6.33"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.66.1",
     "@types/bun": "1.5.0",
     "@types/jsdom": "30.0.0",
@@ -119,6 +122,7 @@
     "recharts": "3.11.3",
     "tailwind-merge": "3.7.3",
     "three": "0.188.0",
+    "tla": "0.0.24",
     "typescript": "7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "1.12.0",

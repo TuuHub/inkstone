@@ -15,7 +15,7 @@ bun run demo    # the same, with something in it
 Before you send a change:
 
 ```sh
-bun run check          # types, and what Vite+ takes for a mistake; what it leaves alone is said in `vite.config.ts`
+bun run check          # types, and what Vite+ takes for a mistake; what it leaves alone is said in `vite.config.ts`. `bunx vp staged`: only what is to be committed
 bun test
 bun run build
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
@@ -24,6 +24,14 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 `bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
 
 `bun run build:edge && bun tests/edge-walk.ts` starts what goes to Cloudflare in its own runtime and walks through it. Run it after a change to what only the edge has.
+
+`bunx vp run ready` builds the app and checks the code, and does over again only what something has changed for since.
+
+`bun run test:models` goes through what may never happen, in every order that things can happen in: a post that goes out twice, a word that gets lost. `bun run test:models schedule` takes those with that in their name. When it says that a mistake is not there once, the line it plants that mistake in has changed: write it anew in the `*.mistakes.ts` beside it. What proves the rest is brought by `tests/model/tools.sh`.
+
+`bun tests/api.ts main` says what would break for scripts and agents that others wrote. What is broken on purpose is told in `tests/api.broken.txt`, and in the release.
+
+Once a week CI also runs the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
 
 `bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
 
@@ -37,7 +45,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 ## A release
 
-`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main has CI look at all of it once more, and if that passes, builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. It carries `inkstone-cloudflare.tgz`, which `bun run build:edge` makes, and `cloudflare` deploys. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
+`bun pm version 1.2.0` writes the version into `package.json`, commits it and tags it as `v1.2.0`. Such a tag on main has CI look at all of it once more, and if that passes, builds the image for x86 and ARM and puts it up as `ghcr.io/tuuhub/inkstone`, also as `1.2`, `1` and `latest`, unless a later one has that name. `compose.yaml` asks for `1`, so whatever people have to do something for is a 2.0. The image has with it what it is made of and where it was made, and `gh attestation verify oci://ghcr.io/tuuhub/inkstone:1 --repo TuuHub/inkstone` says whether one is ours. Once it is there, the release on GitHub is made with what was merged since the last one, unless you wrote one yourself. It carries `inkstone-cloudflare.tgz`, which `bun run build:edge` makes, and `cloudflare` deploys. From then on every Inkstone that looks says that the version is out. One with a hyphen, such as `v1.2.0-beta.1`, gets none of those names. While there is no image, `compose.yaml` builds one from main. To try the image from here: `docker build -t ghcr.io/tuuhub/inkstone .`, then `docker compose up -d`.
 
 The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inkstone`, under the same version. That in the `package.json` of `packages/core` and `packages/kit` is never used, and `private` there keeps anybody from publishing them by themselves. `bun packages/publish.ts` does it, and only on the commit the tag is on. A trial version is what `npm install` gives until there is a stable one, and later goes by `@beta`. A new package goes up by hand once, with the same command. After that, let npm trust `release.yml`: `npx npm@12 trust github <name> --file release.yml --repo TuuHub/inkstone --allow-publish`. If the workflow does not publish within two days, npm forgets that and has to be told again.
 
