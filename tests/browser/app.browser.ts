@@ -666,11 +666,27 @@ test('the version history shows what one version changed, line by line, and brin
   await expect.poll(async () => (await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } })).status()).toBe(200);
   await expect.poll(async () => (await page.request.get(`/api/versions/${id}`)).text()).toContain('First draft');
   await page.keyboard.type(' The driver sang.');
-  await page.keyboard.press('ArrowUp');
-  await page.keyboard.press('Home');
+  // Right after typing the caret can be put back once where it was, so each key is pressed until it is where it should be.
+  const first = text.locator('p').first();
+  const goTo = (key: 'Home' | 'End') => expect(async () => {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(100);
+    expect(await first.evaluate((line) => {
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const { focusNode, focusOffset } = getSelection()!;
+      if (!focusNode || !line.contains(focusNode)) return 'elsewhere';
+      range.setEnd(focusNode, focusOffset);
+      const before = range.toString().length;
+      return before === 0 ? 'Home' : before === line.textContent.length ? 'End' : before;
+    })).toBe(key);
+  }).toPass();
+  await first.click();
+  await goTo('Home');
   await page.keyboard.type('Late, ');
-  await page.keyboard.press('End');
+  await goTo('End');
   await page.keyboard.type(' Cold, too.');
+  await expect(first).toHaveText('Late, We left at seven in the rain. Cold, too.');
   await page.locator('.head').getByRole('button', { name: /^More/u }).click();
   await page.getByRole('menuitem', { name: 'Version history' }).click();
   const history = page.getByRole('dialog', { name: 'Version history' });
