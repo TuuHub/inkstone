@@ -117,7 +117,8 @@
   /* Of a page that lies over the one it was opened from, at its left. */
   --shadow-page: -8px 0 32px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5));
 
-  /* What lies over what. Inside a part, 1 to 9 are its own. */
+  /* What lies over what. Inside a part, 1 to 9 are its own, and what opens in it goes over all of those. */
+  --z-over: 10;
   --z-stick: 30;
   --z-side: 55;
   --z-bar: 61;
