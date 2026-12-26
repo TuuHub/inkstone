@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,10 +25,6 @@ jobs:
         with: { bun-version-file: package.json }
       - run: bun install --frozen-lockfile
       - run: bun run check
-      - run: bun run build
-      - run: bun run build:edge
-      # Those of the drive wait for restic most of the time, and have a job of their own.
-      - run: bun test --path-ignore-patterns tests/drive.test.ts
       - name: Packages
         run: |
           (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)
@@ -37,6 +33,24 @@ jobs:
           for package in packages/core packages/kit; do
             (cd "$package" && bun run check && bun run build)
           done
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: { bun-version-file: package.json }
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - run: bun run build:edge
+      # Those of the drive wait for restic most of the time, and have a job of their own.
+      - run: bun test --path-ignore-patterns tests/drive.test.ts "--shard=$PART/3"
+        env: { PART: '${{ matrix.part }}' }
 
   drive:
     runs-on: ubuntu-latest
@@ -47,9 +61,14 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with: { bun-version-file: package.json }
       - run: bun install --frozen-lockfile
-      # The same as in the image.
+      # The same as in the image, and made again only when something about them has changed.
+      - id: made
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: build/drives, key: "drives-${{ runner.os }}-${{ hashFiles('Dockerfile', 'drives/**') }}" }
       - name: restic and rclone
-        run: sudo docker build --target drives --output /usr/local .
+        if: steps.made.outputs.cache-hit != 'true'
+        run: docker build --target drives --output build/drives .
+      - run: sudo cp -r build/drives/. /usr/local
       # Signing in to a drive needs this one, which any connection of the machine could be given.
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
       - run: bun test tests/drive.test.ts
@@ -57,6 +76,9 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -65,7 +87,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bunx playwright install --only-shell chromium
-      - run: bun run test:browser
+      - run: bun run test:browser "--shard=$PART/3"
+        env: { PART: '${{ matrix.part }}' }
 
   image:
     runs-on: ubuntu-latest
@@ -83,7 +106,15 @@ jobs:
           tar -xzf trivy.tar.gz trivy
           ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
       - run: docker build --target demo .
-      # As a release makes it. What is run in it takes an ARM machine, or what acts as one.
+
+  # The other one that a release makes.
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      # What is run in it takes an ARM machine, or what acts as one.
       - run: sudo apt-get update && sudo apt-get install -y qemu-user-binfmt
       - run: docker build --platform linux/arm64 --tag inkstone:arm .
       - run: docker run --rm --platform linux/arm64 inkstone:arm sh -c 'uname -m && restic version && bun --version'
@@ -140,7 +171,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4] }
+      matrix: { part: [1, 2, 3, 4, 5, 6] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -148,7 +179,7 @@ jobs:
         with: { bun-version-file: package.json }
       - run: bun install --frozen-lockfile
       - run: tests/model/tools.sh "$RUNNER_TEMP/provers"
-      - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/4"
+      - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/6"
         env: { PART: '${{ matrix.part }}' }
 
   # Scripts and agents of others go on working.
@@ -174,7 +205,7 @@ jobs:
   # The one for the rules of the branch to ask for: it is there however many jobs there are.
   passed:
     if: ${{ always() }}
-    needs: [test, drive, browser, image, edge, security, models, api]
+    needs: [check, test, drive, browser, image, arm, edge, security, models, api]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
