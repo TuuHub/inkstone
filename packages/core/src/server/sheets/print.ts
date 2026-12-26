@@ -2,20 +2,18 @@
 // formulas and widgets are drawn as they are everywhere else, and nothing has
 // to be installed for it.
 
-import { createHash } from 'node:crypto';
-
 import type { SettingsFields } from '../../shared/model.ts';
 import { withFootnotes } from '../../../../text/src/footnotes.ts';
 import { attr, either, escape, now, opened, still, turned, type Turn } from '../../../../typst/src/html.ts';
 import { MARGINS, PAPERS, settled, type Look } from '../../../../typst/src/setup.ts';
 import { coloured } from '../coloured.ts';
-import { page, scriptsFor, AS_IT_IS } from '../reader.ts';
+import { allowed, page, scriptsFor, AS_IT_IS, FITTED } from '../reader.ts';
 import type { Sheet } from './word.ts';
 
 /** Once everything is there: prints, and goes when that is over. A phone says so at once, so there the page stays. */
 export const PRINT = "addEventListener('load',async()=>{await document.fonts.ready;await Promise.all([...document.images].map((image)=>image.decode().catch(()=>{})));await new Promise((then)=>setTimeout(then,document.querySelector('iframe')?1500:100));if(matchMedia('(pointer:fine)').matches)addEventListener('afterprint',()=>close());print()})";
 
-export const PRINT_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src 'none'; frame-src ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; script-src ${origin}/widgets.js 'sha256-${createHash('sha256').update(PRINT).digest('base64')}'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+export const PRINT_POLICY = (origin: string) => `default-src 'none'; img-src * data:; media-src 'none'; frame-src ${origin}/widget/; style-src 'unsafe-inline' ${origin}/faces/; font-src ${origin}/assets/; script-src ${origin}/widgets.js ${allowed(FITTED)} ${allowed(PRINT)}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
 
 const STYLE = `
 @page{size:A4;margin:24mm 22mm 22mm;@bottom-center{content:counter(page);font:9pt Inter Variable,sans-serif;color:#8a877f}}

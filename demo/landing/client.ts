@@ -5,10 +5,13 @@
 // it is water: whoever moves over it leaves ink there, and the others who are in it
 // come, write, and get out of the way.
 
+import { fitted } from '#core/shared/fitted.ts';
 import { FILLS, pour, wants, WELL } from '../../src/client/ui/water.ts';
 import { drawCaret } from './caret.ts';
 import { type Aim, fly, gather, type Hand } from './hands.ts';
 import { fill as pondOf, type Ground, type Ink, inkOf, type Pool, type Spot, type View } from './pool.ts';
+
+fitted();
 
 const page = document.documentElement;
 const still = !page.classList.contains('pinned');

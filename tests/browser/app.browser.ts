@@ -1221,6 +1221,44 @@ test('what is said about a text stands beside it, and under its words where ther
   await expect(page.getByRole('complementary', { name: 'Properties' })).toBeHidden();
 });
 
+test('nothing of the text shows through what opens over it', async ({ inside: page }) => {
+  /** What lies over an open part, when a sign as high as any may be stands on the whole text. */
+  const through = (name: string) => page.locator(name).evaluate((part) => {
+    const sign = document.querySelector('.ed')!.appendChild(Object.assign(document.createElement('i'), { className: 'high' }));
+    sign.style.cssText = 'position: absolute; z-index: 9; inset: -100px';
+    const { left, top, width, height } = part.getBoundingClientRect();
+    const over = new Set<string>();
+    for (let x = left + 6; x < left + width - 6; x += 8) for (let y = top + 6; y < Math.min(top + height, innerHeight) - 6; y += 8) {
+      const on = document.elementFromPoint(x, y);
+      if (!on || !part.contains(on)) over.add(on?.className.toString() || String(on?.tagName));
+    }
+    sign.remove();
+    return [...over];
+  });
+  const signs = page.locator('.ed-insert');
+  const text = (await textOf(page).boundingBox())!;
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await expect(signs).toBeVisible();
+  const marks = (await page.locator('.outline-marks').boundingBox())!;
+  await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2, { steps: 2 });
+  await expect(page.locator('.outline ul')).toHaveCSS('opacity', '1');
+  expect.soft(await through('.outline ul')).toEqual([]);
+  // Nor does a line answer to whoever looks for a heading.
+  await expect.soft(signs).toBeHidden();
+
+  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
+  await signs.getByRole('button', { name: 'Insert here' }).click();
+  await expect(page.locator('.hang')).toBeVisible();
+  expect.soft(await through('.hang')).toEqual([]);
+
+  // A comment lies over the text where there is no room beside it.
+  await page.goto('/p/demo-build');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).click();
+  await expect(page.locator('.remark[data-active]')).toBeVisible();
+  expect(await through('.remark[data-active]')).toEqual([]);
+});
+
 test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {
   const { id, post } = await page.evaluate(async () => {
     const { records } = await (await fetch('/api/library?for=owner')).json() as { records: { model: string; record: { id: string; post: string; text: string; parent: string | null } }[] };
