@@ -28,7 +28,7 @@ const MARKDOWN = '.md';
 /** The site's page, which brings its own styles and letters but nothing that runs, and is nobody here. */
 const LENT_POLICY = (origin: string, site: string) => `sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; img-src * data:; media-src *; style-src * 'unsafe-inline' data:; font-src * data:; frame-src https: ${origin}/widget/; script-src ${origin}/widgets.js ${origin}/speech.js ${allowed(WEAR)}; base-uri ${site}; form-action 'none'; frame-ancestors 'self'`;
 
-export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, pages, guard, atEdge }: House) => {
+export const views = ({ config, store, sites, releases, ready, given, drafts, sheets, guests, outside, cards, shelf, shapes, pages, guard, atEdge }: House) => {
   // Nothing there makes a picture smaller.
   const sizes = !atEdge;
   const PAGE = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'Content-Security-Policy': `${READER_POLICY(config.origin)}; script-src ${config.origin}/widgets.js ${config.origin}/speech.js ${allowed(FITTED)}`, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
@@ -37,10 +37,10 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   const nothing = (settings = store.settings, home = `${config.origin}/read`) => html(renderNothing(settings, home), 404);
   /** `led`: takes the ids of the posts it leads to. */
   const whole = (published: Published, led?: Set<string>) => outside(cards.give(shelf.give(published, { draws: new Set() })), undefined, led);
-  function show(published: Published, lang: string): Response {
-    const post = whole(published);
+  async function show(published: Published, lang: string): Promise<Response> {
+    const [post, shape] = [whole(published), await shapes.of(published.shareImage)];
     const text = post.texts[lang];
-    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
+    return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, shape, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }
 
   /** The draft on a page of the site it is for. */
@@ -50,7 +50,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   }
 
   const { out } = releases;
-  const read = (request: Request, id: string, ...asked: (string | undefined)[]): Response => {
+  const read = async (request: Request, id: string, ...asked: (string | undefined)[]): Promise<Response> => {
     const space = store.get('space', id);
     if (!space || !sites.reader(id)) return nothing();
     const hasMarkdown = space.markdown !== false;
@@ -82,10 +82,11 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
         return { headers: { ...headers, 'Cache-Control': 'no-cache' }, body, of: [...led] };
       });
     }
+    const shape = await shapes.of(post.shareImage);
     return ready.open(request, `post ${post.id} ${said}`, (posts) => given(id, posts ?? []), () => {
       const led = new Set([post.id]);
       const shown = whole(releases.whole(post.id, id)!, led);
-      return { headers: page, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, zone: sites.zone(id), markdown }), of: [...led] };
+      return { headers: page, body: renderPost(shown, said, shown.texts[said]!, config, store.settings, { sizes, shape, zone: sites.zone(id), markdown }), of: [...led] };
     });
   };
 

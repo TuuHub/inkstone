@@ -131,7 +131,7 @@ async function allPictures(sync: Sync): Promise<string[]> {
   }
   read = next;
   if (news || Object.keys(before).length !== Object.keys(next).length) await sync.note(NOTE, next);
-  const all = picturesOf([sync.posts, sync.spaces, sync.settings, sync.you?.faces ?? null]);
+  const all = picturesOf([sync.posts, sync.tags, sync.spaces, sync.settings, sync.you?.faces ?? null]);
   for (const { pictures } of Object.values(next)) for (const address of pictures) all.add(address);
   return [...all];
 }

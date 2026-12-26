@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -53,7 +53,7 @@ import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import { Seen, together } from './together.ts';
-import { flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
+import { BY, flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { canChange, canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
 import { HEAR, type Said, type Wants } from './wants.ts';
@@ -134,13 +134,13 @@ const REFUSED: Record<string, string> = {
 /** What a list shows of each. Of the rest it says nothing, so an agent does not know it from there. */
 const SHOWN: Partial<Record<ModelName, string[]>> = {
   post: ['title', 'space', 'under', 'tags', 'lang', 'langs', 'slug', 'visibility', 'featured', 'authors', 'publishedAt', 'archivedAt', 'stage', 'deferred'],
-  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields', 'conventions', 'begins'],
-  tag: ['name', 'slug'],
+  space: ['name', 'icon', 'kind', 'sort', 'steps', 'address', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'cardOver', 'fields', 'conventions', 'begins'],
+  tag: ['name', 'slug', 'image'],
   block: ['label', 'form', 'about', 'example'],
 };
 const SHEET = `sheet takes numbering, how headings count, also for readers: sections (1, 1.1), questions (Question 1), words of your own with {n} in them, or "". Leave those numbers out of the text, and refer to a heading named {#sec:x} by [@sec:x]. facts, what stands under the title on paper alone, such as {"Course": "Physics"}. look: ${LOOKS.join(', ')}. paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
 /** What of a post nothing shows but reading it. */
-const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
+const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['card_over', 'cardOver'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
 /** What `sheet` takes and gives. */
 const onPaper = ({ sheet, numbering, facts }: Partial<Rules>): { sheet?: Record<string, unknown> } => (sheet || numbering || facts?.length
   ? { sheet: { ...sheet, ...(numbering ? { numbering } : {}), ...(facts?.length ? { facts: Object.fromEntries(facts.map(({ name, value }) => [name, value])) } : {}) } } : {});
@@ -434,7 +434,7 @@ export class Agents {
 
   /** Fields as an agent would write them: the other way round from `readField`. */
   private spoken(set: object): Record<string, unknown> {
-    const names: Record<string, string> = { title: 'title', keptBack: 'translations_kept_back', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
+    const names: Record<string, string> = { title: 'title', keptBack: 'translations_kept_back', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', cardOver: 'card_over', langs: 'translations', publishedAt: 'published_at' };
     const said: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(set)) {
       const [name, key] = field.split(':') as [string, string | undefined];
@@ -492,6 +492,8 @@ export class Agents {
     for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
+    // The same as its site is no choice of its own, and changes with that.
+    if (input.card_over !== undefined) set.cardOver = input.card_over === Boolean(this.store.get('space', post?.space ?? MAIN)?.cardOver) ? null : input.card_over;
     if (input.keep_back !== undefined) {
       if (!post || lang === post.lang) throw new Mistake('The original cannot be kept back alone. Say with lang which translation.');
       set.keptBack = [...(post.keptBack ?? []).filter((one) => one !== lang), ...(input.keep_back === true ? [lang] : [])];
@@ -528,7 +530,12 @@ export class Agents {
       });
     }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
-    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent))));
+    const space = () => String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent));
+    if (input.canonical) {
+      const own = this.releases.url({ ...NEW_POST, ...post, ...set, space: space() } as Post, at.lang);
+      if (!firstOf(String(input.canonical), own)) throw new Mistake('That is on its own site, where its address is made of the space and the slug. canonical is only for a text that was on another site first.');
+    }
+    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, space()));
     return set as Partial<PostFields>;
   }
 
@@ -678,15 +685,16 @@ export class Agents {
       visibility: string('page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
       stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
       deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now.'),
-      share_image: string('The cover: address of the picture for lists, link previews and the top of the page.'),
+      share_image: string('The cover, by its address.'),
       share_image_alt: string('What it shows.'),
       share_image_caption: string('The line under it. May hold [links](https://…).'),
-      share_image_by: { type: ['object', 'null'], properties: { name: string('Whose picture it is.'), url: string('Where they are found.') }, description: 'Comes by itself from find_photos.' },
+      share_image_by: BY,
       authors: list('Names from get_settings, in their order.'),
       published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
       space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
       order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
+      card_over: flag('Title over the cover on shared links.'),
       canonical: string('Where it first appeared, if elsewhere.'),
       noindex: flag('Ask search engines to leave it out.'),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
@@ -749,7 +757,7 @@ export class Agents {
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
-            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
+            ...Object.fromEntries(MORE.map(([name, field]) => [name, field, field === 'canonical' ? firstOf(post.canonical, this.releases.url(post, post.lang)) : post[field]] as const).filter(([, field, value]) => value !== NEW_POST[field]).map(([name, , value]) => [name, value])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
             ...onPaper(post),
             ...(post.follows ? { from: post.follows } : {}),
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),
@@ -977,7 +985,7 @@ export class Agents {
           const posts = this.posts(agent);
           // A tag only used where it may not look says too much.
           const hidden = new Set(this.store.list('post').filter((post) => !posts.includes(post)).flatMap((post) => post.tags));
-          return { tags: this.store.list('tag').filter((tag) => !hidden.has(tag.id) || posts.some((post) => post.tags.includes(tag.id))).map((tag: Tag) => ({ name: tag.name, slug: tag.slug, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
+          return { tags: this.store.list('tag').filter((tag) => !hidden.has(tag.id) || posts.some((post) => post.tags.includes(tag.id))).map((tag: Tag) => ({ name: tag.name, slug: tag.slug, image: tag.image, posts: posts.filter((post) => post.tags.includes(tag.id)).length })) };
         },
       },
       ...(this.photos.ready ? [{

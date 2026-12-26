@@ -151,9 +151,10 @@ const fields = <Shape extends z.ZodRawShape>(may: Shape, needed: z.ZodRawShape =
 /** Each says what has to stand there. */
 const FILE = fields({
   directives: map(fields({
-    kind: z.enum(['block', 'inline'], 'block or inline'), attributes: map(fields({ pattern: pattern('u'), enum: list(z.unknown()) })), exactlyOneOf: list(list(z.unknown())),
+    kind: z.unknown(), attributes: map(fields({ pattern: pattern('u'), enum: list(z.unknown()) })), exactlyOneOf: list(list(z.unknown())),
     from: text, stands: list(text), moves: map(text), label: text, words: list(text), about: text,
-  })),
+    // One that only says where it goes never stands in a text, and was called other things too.
+  }).refine(({ kind, moves }) => (kind ?? null) === null || moves || kind === 'block' || kind === 'inline', { path: ['kind'], error: 'block or inline' })),
   code: map(fields({ label: text, words: list(text), about: text, start: text })),
   preview: text,
   draft: text,

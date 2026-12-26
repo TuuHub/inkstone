@@ -3,7 +3,7 @@ import * as React from 'react';
 
 import { plain } from '#core/shared/find.ts';
 import { ownKey } from '#core/shared/fields.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, SLUG, slugFor, slugify, type Credit, type Post, type PostFields } from '#core/shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isLent, langField, langsOf, slugify, type Credit, type Post, type PostFields } from '#core/shared/model.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { ask, heard, useSettled } from './answers.ts';
@@ -11,11 +11,12 @@ import { Answer } from './Fields.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, languageName, publicUrl, useFields, useGlimpses, usePosts, useRoom, useSettings, useStatus, useTags, titleOf, useWorld, type Reading } from './library.tsx';
 import { Mark } from './Marks.tsx';
-import { Area, Dot, Face, Line, Names, PostDot, STATE_NAMES, useStanding } from './parts.tsx';
+import { Area, Dot, Face, Names, PostDot, STATE_NAMES, useStanding } from './parts.tsx';
 import { turn, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { moveTo, openTo, SpaceIcon, spaceName, useSpaces } from './spaces.tsx';
 import { Seo } from './Seo.tsx';
+import { Moved, Slug } from './Slug.tsx';
 import { StageWord } from './stage.tsx';
 import { asLocal, Button, DayTime, Menu, moment, Picker, Pop, Unfold } from './ui/ui.tsx';
 
@@ -49,7 +50,7 @@ function Section({ name, id, count, shut = false, force = false, children }: {
   );
 }
 
-const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'canonical', 'noindex'];
+const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'cardOver', 'canonical', 'noindex'];
 
 export function Panel({ post, lang, reading, open, focus, onFocused }: {
   post: Post;
@@ -68,7 +69,6 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
   const { languages, credits, comments } = useSettings();
   const fields = useFields(post);
   const glimpses = useGlimpses();
-  const posts = usePosts();
   const root = React.useRef<HTMLDivElement>(null);
   const set = (fields: Partial<PostFields>) => sync.update('post', post.id, fields);
 
@@ -82,17 +82,6 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
     });
     return () => cancelAnimationFrame(frame);
   }, [focus, onFocused]);
-
-  const readSlug = (raw: string) => {
-    const text = raw.replace(/^.*\//u, '').toLowerCase().replace(/\s+/gu, '-');
-    if (text && !SLUG.test(text)) return { bad: t('Only lowercase letters, numbers and hyphens') };
-    if (text && posts.some((other) => other.id !== post.id && other.slug === text)) return { bad: t('Taken') };
-    return { good: text };
-  };
-  const offer = post.title.trim() ? slugFor(post, posts) : '';
-  // Pages of this server lead on by themselves.
-  const own = publicUrl(world, post).startsWith(`${world.library.origin}/read/`);
-  const moved = post.live && post.live.fields.slug !== post.slug;
 
   const others = [...new Set([...langsOf(post), ...languages])].filter((code) => code !== post.lang);
   // Which language is the original is settled once there is another to tell it from.
@@ -113,12 +102,8 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
           <div className="traits">
             <Trait name={t('Date')} field="publishedAt"><When post={post} onChange={(publishedAt) => set({ publishedAt })} /></Trait>
             <Trait name={t('Address')} field="slug">
-              <label className="trait-is">
-                <Icon name="link" />
-                <Line label={t('Address')} value={post.slug} placeholder={offer || t('Address')} check={readSlug} onSave={(slug) => set({ slug })} />
-                {!post.slug && offer && <Button className="prop-use" onClick={() => set({ slug: offer })}>{t('Use this')}</Button>}
-              </label>
-              {moved && <p className="prop-note">{t(own ? 'Old links redirect here' : 'The site has to redirect the old address')}</p>}
+              <Slug post={post} className="trait-is"><Icon name="link" /></Slug>
+              <Moved post={post} />
             </Trait>
             {!isLent(post.space) && (
               <Trait name={t('Who can read')} field="visibility">

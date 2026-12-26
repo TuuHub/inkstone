@@ -55,7 +55,7 @@ export const CLUB_SAYS: Record<'zh' | 'en', Says> = {
   ] },
 };
 
-export const TAGS: (TagFields & { slug: string })[] = [
+export const TAGS: (Partial<TagFields> & { slug: string; name: string })[] = [
   { slug: 'travel', name: '旅行', 'name:en': 'Travel' },
   { slug: 'kitchen', name: '厨房', 'name:en': 'Kitchen' },
   { slug: 'work', name: '工作', 'name:en': 'Work' },

@@ -1,6 +1,7 @@
 ---
 import { blog } from '../blog.ts';
 import { all, around, dateOf, hrefOf, htmlOf, listed, monthOf, othersOf, slugOf, tagHref, type Post } from '../posts.ts';
+import { shapeOf } from '../shape.ts';
 import { contentsOf, dressed, isShort, minutesOf, opened, paired, picturesIn, sizeOf, sizesOf, withNotes } from '../text.ts';
 import { tongue, wordsIn } from '../words.ts';
 import Page from './Page.astro';
@@ -26,6 +27,7 @@ const set = blog.kind === 'photos' && (seen.length > 0 || apart) && sizeOf(raw) 
 const { words, rest } = opened(html);
 const beside = set && isShort(words, 240) ? words : '';
 const near = place < 0 ? [] : [[set ? say.beforeSet : say.before, row[place + 1]], [set ? say.afterSet : say.after, row[place - 1]]] as const;
+const shape = data.cover ? await shapeOf(data.cover) : undefined;
 ---
 <Page
   lang={lang} title={data.heading || data.title} summary={data.summary} image={data.image || data.cover} canonical={data.canonical}
@@ -60,7 +62,7 @@ const near = place < 0 ? [] : [[set ? say.beforeSet : say.before, row[place + 1]
       <article class={set ? 'prose strip' : 'prose'}>
         {data.cover && (!set || apart) && (
           <figure class="cover">
-            <img src={data.cover} srcset={sizesOf(data.cover)} width={set ? undefined : 1600} height={set ? undefined : 900} sizes={set ? '100vw' : '(max-width: 684px) 100vw, 640px'} alt={data.coverAlt} fetchpriority="high" />
+            <img src={data.cover} srcset={sizesOf(data.cover)} style={shape ? `--shape: ${shape.toFixed(4)}` : undefined} sizes={set ? '100vw' : '(max-width: 684px) 100vw, 640px'} alt={data.coverAlt} fetchpriority="high" />
             {(data.coverLine || credit) && <figcaption>{data.coverLine}{data.coverLine && credit && ' · '}{credit && (/^https?:/u.test(credit.url) ? <a href={credit.url}>{credit.name}</a> : credit.name)}</figcaption>}
           </figure>
         )}

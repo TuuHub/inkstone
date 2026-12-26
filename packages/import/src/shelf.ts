@@ -23,7 +23,8 @@ export interface Incoming {
   page?: boolean;
   /** Whatever it said of itself, in its own words: all that stood on top of a file, or WordPress's custom fields. */
   more?: Record<string, unknown>;
-  tags: { name: string; slug: string }[];
+  /** `image`: the picture it had there. */
+  tags: { name: string; slug: string; image?: string }[];
   /** Names of those who wrote it, when it says. */
   authors?: string[];
   /** Only some could read it, or read all of it. */

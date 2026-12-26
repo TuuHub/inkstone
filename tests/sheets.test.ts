@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 import { unzip } from '#import/zip.ts';
 import { Folder, openDatabase, readConfig, start } from '#core/server/machine.ts';
-import { measure } from '#core/server/sheets/index.ts';
+import { measure } from '#core/server/sheets/measure.ts';
 import { PRINT } from '#core/server/sheets/print.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-'));

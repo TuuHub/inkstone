@@ -34,6 +34,7 @@ A post has `slug` `former` `lang` `langs` `title` `description` `excerpt` `date`
 `canonical` `words` `url` `fields`, all of them plain values that any cache can hold.
 `fields` holds the fields your site has in Inkstone, by their names: `post.fields.rating`.
 `shareImage` is for `og:image`: the cover, or the picture Inkstone has drawn.
+Each of the `tags` has `slug` `name` `image` `imageBy`: the picture behind its name, or empty.
 
 Nothing is cached here, as every framework has its own way. When Inkstone cannot
 be reached or does not know the key, the calls throw, so that no site is built

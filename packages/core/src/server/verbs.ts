@@ -293,10 +293,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture', 'change_board'],
-      description: () => 'Gives Markdown for something write can put in: a file kept here, a card for a link, a widget, part of a picture, a diagram.',
+      description: () => 'Gives Markdown for write to put in: a kept file, link card, widget, picture part or diagram.',
       properties: {
-        file: [string('Address of a picture, sound, film or paper to keep here.'), 'add_file'],
-        data: [string('Or the file itself in base64, with type.'), 'add_file'],
+        file: [string('Address of a picture, sound, film or paper to fetch and keep.'), 'add_file'],
+        data: [string('Or the file in base64, with type.'), 'add_file'],
         svg: [of('add_file', 'svg'), 'add_file'],
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
@@ -306,7 +306,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
-        board: [string('A diagram to change. Never redraw an edited one.'), 'change_board'],
+        board: [string('Diagram to change. Do not redraw it.'), 'change_board'],
         change: [{ type: 'object', description: 'See read with board.' }, 'change_board'],
       },
       steps: (input) => {

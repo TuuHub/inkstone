@@ -277,6 +277,9 @@
 .field:is(:focus, :focus-within) { background: var(--page); box-shadow: var(--shadow-focus); }
 .line { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
 .line input { width: 100%; text-overflow: ellipsis; }
+/* What is settled already, before what can be typed. */
+.line-prefix { flex: none; max-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); }
+.line-prefix + input { flex: 1; width: 0; }
 .line[data-bad] input { color: var(--danger); }
 .line-bad { position: absolute; z-index: 5; top: calc(100% + 6px); left: -8px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow); color: var(--danger); font: var(--font-note); white-space: nowrap; }
 

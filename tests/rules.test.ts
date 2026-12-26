@@ -124,6 +124,13 @@ const RULES: Record<string, Rule> = {
     bad: ['const page = await fetch(address)'],
     good: ['await fetchOut(address)', 'app.fetch(request)'],
   },
+  'a cover that is cut': {
+    in: ['{src,packages}/**/*.css', 'packages/core/src/server/**/*.ts'],
+    finds: /(?<![\w-])\.cover\b[^{}]*\bimg\b[^{}]*\{[^}]*(?:object-fit:\s*cover|aspect-ratio:\s*\d)/gu,
+    why: 'A cover is shown whole, as it was made. Whoever wants less of it presses Crop. A row in a list may show a part, under another name.',
+    bad: ['.cover img { width: 100%; aspect-ratio: 2.35; }', '.prose .cover img{display:block;object-fit:cover}'],
+    good: ['.cover img { aspect-ratio: var(--shape); object-fit: contain; }', '.entry-cover { object-fit: cover; }', '.hover-cover img { object-fit: cover; }'],
+  },
   'what a merge left behind': {
     in: ['{src,packages,demo,tests}/**/*.{ts,tsx,css,md,json}', '*.{md,json}'],
     not: ['**/node_modules/**'],

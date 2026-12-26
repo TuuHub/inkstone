@@ -1,8 +1,9 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
+import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
 import { copied, expect, letCopy, test, textOf } from './page.ts';
 
@@ -1262,6 +1263,111 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
 });
 
+test('of its address only the last part of a post can be typed, and another site is asked for by itself', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  const panel = page.getByRole('complementary', { name: 'Properties' });
+  const address = panel.getByRole('textbox', { name: 'Address', exact: true });
+  await expect(panel.locator('[data-field="slug"] .line-prefix')).toHaveText(/^\/read\/$/u);
+  await panel.getByRole('button', { name: 'Search and sharing' }).click();
+  const field = panel.locator('[data-field="canonical"]');
+  const own = field.getByRole('textbox', { name: 'Canonical address' });
+  await expect(field.locator('.line-prefix')).toHaveText(/^localhost:\d+\/read\/$/u);
+  // However long that is, it does not make the panel wider than it is.
+  expect(await panel.evaluate((element) => [element, ...element.querySelectorAll('.panel-in, .panel-in *')].filter(({ scrollWidth, clientWidth, tagName }) => tagName !== 'INPUT' && clientWidth > 0 && scrollWidth > clientWidth + 20).length)).toBe(0);
+  // A whole address that is pasted gives its last part, and both places show the same one.
+  await own.fill('https://example.com/some-rain/');
+  await own.press('Enter');
+  await expect(own).toHaveValue('some-rain');
+  await expect(address).toHaveValue('some-rain');
+
+  const elsewhere = field.getByRole('button', { name: 'First on another site' });
+  const first = field.getByRole('textbox', { name: 'First published at' });
+  await elsewhere.click();
+  await expect(first).toBeFocused();
+  // One on the same site is no other site.
+  await first.fill(`${new URL(page.url()).origin}/some-rain`);
+  await first.press('Enter');
+  await expect(own).toHaveValue('some-rain');
+  await elsewhere.click();
+  await first.fill('https://other.example/rain');
+  await first.press('Enter');
+  await expect(first).toHaveValue('https://other.example/rain');
+  await field.getByRole('button', { name: 'Remove' }).click();
+  await expect(own).toHaveValue('some-rain');
+});
+
+test('the share card in the properties is the picture that goes out, drawn as the site and the post say', async ({ inside: page }) => {
+  const draw = async (route: Route) => { await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }); };
+  // The app asks for some pictures itself, and its service worker for others.
+  for (const asks of [page, page.context()]) await asks.route('https://og.tuuhub.com/**', draw);
+  const picture = page.locator('.share-image img');
+  const drawn = /og\.tuuhub\.com/u;
+  const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
+  const over = page.getByRole('switch', { name: 'Title on cover' });
+  await page.goto('/p/demo-trip');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Search and sharing' }).click();
+  await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible();
+  // The cover as it is, until this post asks for more.
+  await expect(picture).not.toHaveAttribute('src', drawn);
+  const cover = (await sent()).pathname;
+  await over.click();
+  await expect(picture).toHaveAttribute('src', drawn);
+  expect(new URL((await sent()).searchParams.get('image')!).pathname).toBe(cover);
+  expect((await sent()).searchParams.get('author')).toBeTruthy();
+  await over.click();
+  await expect(picture).not.toHaveAttribute('src', drawn);
+
+  await page.goto('/settings/sites');
+  // All looks are there, not only those that have room beside each other.
+  const looks = page.getByRole('group', { name: 'Share image look' });
+  const seen = 3;
+  await expect(looks.locator('[aria-pressed]')).toHaveCount(seen);
+  const rest = Number(await looks.getByRole('button', { name: 'All looks' }).locator('b').textContent());
+  await looks.getByRole('button', { name: 'All looks' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share image look' });
+  await expect(dialog.locator('.looks > button')).toHaveCount(CARD_THEMES.length);
+  expect(seen + rest).toBe(CARD_THEMES.length);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await over.click();
+  await page.getByRole('button', { name: 'On the image' }).click();
+  await page.getByRole('switch', { name: 'Author', exact: true }).click();
+  await page.goto('/p/demo-trip');
+  // The post said nothing of its own any more, so it goes by its site.
+  await expect(picture).toHaveAttribute('src', drawn);
+  await expect(over).toBeChecked();
+  expect((await sent()).searchParams.get('author')).toBe('');
+});
+
+test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {
+  const head = page.locator('.head');
+  const name = head.locator('.head-now');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveAttribute('data-shown');
+  /** How far the letters are from the middle of the text, and from what stands on either side of them. */
+  const lies = () => name.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const [letters, text, line] = [range.getBoundingClientRect(), document.querySelector('.column')!.getBoundingClientRect(), element.closest('.head')!];
+    const beside = [...line.querySelectorAll('button')].map((button) => button.getBoundingClientRect()).filter(({ width }) => width > 0);
+    return { off: Math.abs((letters.left + letters.right) / 2 - (text.left + text.right) / 2), clear: beside.every(({ left, right }) => right <= letters.left || left >= letters.right) };
+  });
+  const over = async () => { await expect.poll(async () => { const { off, clear } = await lies(); return clear && off <= 1; }).toBe(true); };
+  await over();
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
+  await over();
+  // As far as the panel can be drawn out, and with a name that has to be cut.
+  await page.evaluate(() => document.documentElement.style.setProperty('--aside', '400px'));
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('A name that is far too long for the line above, whatever else there is in it, and goes on and on');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveText(/…$/u);
+  await over();
+  await head.getByRole('button', { name: 'Hide side panel' }).click();
+  await over();
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
@@ -1871,12 +1977,13 @@ test.describe('on a phone', () => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await page.goto('/p/demo-trip');
     const title = page.locator('textarea.title');
-    const { x, y } = (await title.boundingBox())!;
+    // Under a high cover it goes up to stay above the keyboard, so where it is by then is asked for each tap.
+    const tap = async (along: number) => { const { x, y } = (await title.boundingBox())!; await page.touchscreen.tap(x + along, y + 10); };
     const caret = () => title.evaluate((field: HTMLTextAreaElement) => [document.activeElement === field, field.selectionStart, field.value.length]);
-    await page.touchscreen.tap(x + 1, y + 10);
+    await tap(1);
     await expect.poll(caret).toEqual([true, 0, expect.any(Number)]);
     await title.evaluate((field) => field.blur());
-    await page.touchscreen.tap(x + 60, y + 10);
+    await tap(60);
     await expect.poll(async () => { const [on, at, length] = await caret(); return on && Number(at) > 0 && Number(at) < Number(length); }).toBe(true);
   });
 
@@ -2118,6 +2225,92 @@ test('the line under a cover is one text, whose picture it is included', async (
   await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
   await page.reload();
   await expect(line).toHaveText('');
+});
+
+test.describe('with pictures that are answered here', () => {
+  // In WebKit a page with a service worker asks for them past the test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('a tag gets a background, another one, and none, and each can be taken back', async ({ inside: page }) => {
+    const body = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><rect width="300" height="200" fill="#468"/></svg>');
+    await page.route('https://pictures.example/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body }));
+    const choose = async (name: string) => {
+      const panel = page.getByRole('dialog', { name: 'Choose a background' });
+      await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.svg`);
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      await expect(panel).toBeHidden();
+    };
+    await page.goto('/tags');
+    const rows = page.locator('.tag-list li');
+    const row = rows.first();
+    await expect(row).toBeVisible();
+    // No column of empty places while no tag has one.
+    await expect(page.locator('.tag-picture')).toHaveCount(0);
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Choose a background' }).click();
+    await choose('sea');
+    await expect(row.locator('img.tag-picture')).toHaveAttribute('src', /sea/u);
+    await expect(page.locator('.tag-picture')).toHaveCount(await rows.count());
+
+    await row.getByRole('link').click();
+    const shown = page.locator('.tag-fields img.tag-picture');
+    await expect(shown).toHaveAttribute('src', /sea/u);
+    await page.getByRole('button', { name: 'Change background' }).click();
+    await choose('hill');
+    await expect(shown).toHaveAttribute('src', /hill/u);
+    await page.getByRole('button', { name: 'Remove background' }).click();
+    await expect(shown).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(shown).toHaveAttribute('src', /hill/u);
+  });
+
+  test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
+    /** Drawn here, so that it says how large it is and lies nowhere. */
+    const drawn = (w: number, h: number) => page.evaluate(([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      canvas.getContext('2d')!.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    }, [w, h]);
+    const cover = page.locator('.cover img');
+    const seen = () => cover.evaluate((image: HTMLImageElement) => {
+      const { width, height } = image.getBoundingClientRect();
+      return { off: Math.abs(width / height / (image.naturalWidth / image.naturalHeight) - 1), width, height, room: image.parentElement!.clientWidth };
+    });
+    for (const [name, w, h] of [['wide', 1600, 840], ['band', 1500, 400], ['tall', 600, 1500]] as const) {
+      const body = Buffer.from(await drawn(w, h), 'base64');
+      // It takes its time, as one does that comes from far away.
+      await page.route(`https://pictures.example/${name}.png`, async (route) => { await new Promise((done) => { setTimeout(done, 250); }); await route.fulfill({ contentType: 'image/png', body }); });
+      await page.goto('/p/demo-build');
+      await cover.hover();
+      await page.locator('.cover').getByRole('button', { name: 'Replace' }).click();
+      const panel = page.getByRole('dialog', { name: 'Choose a cover' });
+      await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.png`);
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      await expect(cover).toHaveAttribute('src', new RegExp(name, 'u'));
+      await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+      const { width, height, room } = await seen();
+      if (name === 'tall') expect(height).toBeLessThanOrEqual(800 * 0.6 + 1);
+      else expect(width).toBeCloseTo(room, 0);
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+      // Opened anew, by a browser that has never seen it.
+      await page.addInitScript(() => {
+        const tops: number[] = [];
+        Object.assign(window, { tops });
+        const look = () => {
+          const title = document.querySelector('.column h1');
+          if (title && getComputedStyle(title).opacity === '1') tops.push(Math.round(title.getBoundingClientRect().top));
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.reload();
+      await expect(textOf(page)).toBeVisible();
+      await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+      expect(await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)])).toHaveLength(1);
+    }
+  });
 });
 
 test('the key for a link works at once on a word just chosen', async ({ inside: page }) => {
@@ -2732,6 +2925,45 @@ test('a change made in the moment of leaving is kept, on a slow machine and with
   await Promise.all([page.waitForEvent('load'), posts.evaluate((row: HTMLElement) => { row.click(); location.reload(); })]);
   await kinds.click();
   await expect(posts).toHaveAttribute('aria-checked', 'false');
+});
+
+test('the last letters typed before leaving are kept, on a slow machine and with no line', async ({ inside: page, browserName }) => {
+  await page.routeWebSocket(/sync/u, () => undefined);
+  await page.goto('/p/demo-start');
+  await textOf(page).click();
+  if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.keyboard.type('Written in a hurry and then', { delay: 10 });
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => { document.execCommand('insertText', false, ' gone'); location.reload(); })]);
+  await expect(textOf(page)).toContainText('Written in a hurry and then gone');
+});
+
+test('the cloud says how long ago the server got the text, and what is only here', async ({ inside: page, context, browserName }) => {
+  const cloud = page.locator('.kept');
+  await textOf(page).click();
+  await page.keyboard.type('Some words.');
+  await expect(cloud).toHaveAttribute('data-at', 'saved');
+  await cloud.hover();
+  // The Firefox that Playwright brings takes a pointer for gone that lies still for half a second after typing; the one people have does not. A hand is never that still.
+  const { x, y, width, height } = (await cloud.boundingBox())!;
+  let step = 0;
+  await expect(async () => {
+    await page.mouse.move(x + width / 2 + (step++ % 2), y + height / 2);
+    await expect(page.getByRole('tooltip')).toHaveText(/^Saved (?:just now|\d+ sec ago)$/u, { timeout: 200 });
+  }).toPass({ intervals: [100], timeout: 15_000 });
+  await cloud.click();
+  const told = page.getByRole('dialog', { name: 'Save status' });
+  await expect(told).toContainText('Saved to the server');
+  // It goes on counting while it is open.
+  await expect(told.locator('time')).toHaveText(/^[5-9] sec ago$/u);
+  await page.keyboard.press('Escape');
+  test.skip(browserName !== 'chromium', 'In the others Playwright does not cut a WebSocket that is open');
+  await context.setOffline(true);
+  await textOf(page).click();
+  await page.keyboard.type('And more.');
+  await expect(cloud).toHaveAttribute('data-at', 'here');
+  await cloud.click();
+  await expect(told).toContainText('Saved in this browser, synced once online');
+  await expect(told.locator('.kept-last')).toHaveText(/^Last synced\d+ (?:sec|min) ago$/u);
 });
 
 test('a pointer on its way to the menu beside a row does not lose it', async ({ inside: page }) => {

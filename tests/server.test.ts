@@ -270,6 +270,33 @@ test('publishing is over when a reader can see it', async () => {
   expect((await tool('release_status', { post: 'yantai' })).data.state).toBe('live');
 });
 
+test('a site has the picture of a tag at once, and hears that there is another', async () => {
+  const id = 'post-one-1';
+  const ours = app.store.get('post', id)!.tags;
+  const by = { name: 'Lin', url: 'https://example.com/lin' };
+  app.store.add('tag', 'tag-sea', { name: '海', slug: 'sea' });
+  app.store.set('post', id, { tags: ['tag-sea'] });
+  const { release } = (await (await post(`/api/posts/${id}/publish`)).json()) as { release: string };
+  await until(() => app.store.get('release', release)?.state === 'live');
+  const sea = async () => {
+    const answer = await fetch(`${origin}/api/site/posts`, { headers: { authorization: 'Bearer secret' } });
+    const { posts } = (await answer.json()) as { posts: { id: string; tags: object[] }[] };
+    return posts.find((one) => one.id === id)!.tags;
+  };
+  expect(await sea()).toMatchObject([{ slug: 'sea', image: '', imageBy: null }]);
+  const before = hooks.length;
+  // Its name waits for the next release, and is nobody's call.
+  app.store.set('tag', 'tag-sea', { name: '大海' });
+  app.store.set('tag', 'tag-sea', { image: '/media/sea.jpg', imageBy: by });
+  await until(() => hooks.length > before);
+  expect(hooks.slice(before).map(({ body }) => JSON.parse(body) as object)).toMatchObject([{ event: 'tags', posts: [{ id, slug: 'yantai' }] }]);
+  expect(await sea()).toMatchObject([{ slug: 'sea', name: '海', image: `${origin}/media/sea.jpg`, imageBy: by }]);
+  app.store.set('tag', 'tag-sea', { image: '', imageBy: null });
+  await until(() => hooks.length > before + 1);
+  expect(await sea()).toMatchObject([{ slug: 'sea', image: '', imageBy: null }]);
+  app.store.set('post', id, { tags: ours });
+});
+
 test('readers learn who a post is by, and the first author stands in for nobody', async () => {
   const id = 'post-one-1';
   const ada = { id: 'author-ada', name: 'Ada', url: 'https://example.com/ada', avatar: '', bio: '' };
@@ -333,6 +360,8 @@ test('nothing in between remembers that something was not there', async () => {
 });
 
 test('all of it leaves as a zip any other program opens', async () => {
+  const { url: behind } = await (await call('/api/media', { method: 'POST', body: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 7]), headers: { 'content-type': 'image/png' } })).json() as { url: string };
+  app.store.add('tag', 'tag-pictured', { name: 'Pictured', slug: 'pictured', image: behind });
   const response = await call('/api/export');
   expect(response.headers.get('content-type')).toBe('application/zip');
   const file = join(folder, 'export.zip');
@@ -342,7 +371,12 @@ test('all of it leaves as a zip any other program opens', async () => {
   const files = await unzip(new Blob([readFileSync(file)]) as File);
   expect([...files.keys()]).toContain('posts/yantai.md');
   expect(await files.get('posts/yantai.md')!.text()).toContain('id: "post-one-1"');
-  expect((JSON.parse(await files.get('inkstone.json')!.text()) as { entries: object[] }).entries.length).toBeGreaterThan(0);
+  const whole = JSON.parse(await files.get('inkstone.json')!.text()) as { entries: object[]; tags: { slug: string; image: string }[] };
+  expect(whole.entries.length).toBeGreaterThan(0);
+  // The picture behind a tag lies in it too, and is named from there.
+  const { image } = whole.tags.find(({ slug }) => slug === 'pictured')!;
+  expect(image).toStartWith('media/');
+  expect(files.get(image)?.size).toBe(9);
   expect((await fetch(`${origin}/api/export`)).status).toBe(401);
 });
 

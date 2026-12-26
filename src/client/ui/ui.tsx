@@ -1,5 +1,7 @@
 // The parts everything else is made of are in packages/ui. Here they are told what to say.
 
+import * as React from 'react';
+
 import { dayOf } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { locale, t, tongue } from '#core/shared/words.ts';
@@ -69,5 +71,22 @@ export const dayLines = (date: string, week = false): [string, string] => {
     week ? written(date, { weekday: 'short' }) : dates === 'words' ? written(date, { month: 'short' }) : String(on.getFullYear()),
   ];
 };
+/** The same to the second, for what happened while somebody looks. */
+const FEW_S = 5;
+export function agoNow(date: string, now = Date.now()): string {
+  const seconds = Math.trunc((now - Date.parse(date)) / 1000);
+  return seconds < FEW_S || seconds >= 60 ? ago(date, now) : RELATIVE.format(-seconds, 'second');
+}
+/** How long ago, and it goes on counting. */
+export function Since({ at }: { at: string }) {
+  const [now, setNow] = React.useState(Date.now);
+  const isFresh = now - Date.parse(at) < 60_000;
+  React.useEffect(() => {
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), isFresh ? 1000 : 20_000);
+    return () => window.clearInterval(timer);
+  }, [at, isFresh]);
+  return <time dateTime={at} data-tip={moment(at)}>{agoNow(at, now)}</time>;
+}
 /** How long ago, in few words. The day and the hour are behind it. */
 export const Ago = ({ at }: { at: string }) => <time dateTime={at} data-tip={moment(at)}>{ago(at)}</time>;

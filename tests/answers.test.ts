@@ -46,7 +46,11 @@ test('a post from its beginning to its end, by a script, and each answer is what
   await ink.create_post({ title: 'Under it', space, under: note.id });
   await ink.share_note({ post: note.id, open: true, code: true });
   await ink.set_post({ post, slug: 'first-rain', excerpt: 'It rained.' });
+  // Its own site has one address for it. Only another one can have been first.
+  await expect(bare.set_post({ post, canonical: `${at.origin}/first-rain` })).rejects.toThrow('on its own site');
+  await ink.set_post({ post, canonical: 'https://other.example/rain' });
   const read = await ink.read_post({ post });
+  expect(read.canonical).toBe('https://other.example/rain');
   expect(read.version).toBeString();
   await ink.edit_post({ post, edits: [{ find: 'It rained.', replace: 'It rained all day.' }] });
   const { suggested } = await ink.suggest_edits({ post, edits: [{ find: 'all day', replace: 'all night' }] });

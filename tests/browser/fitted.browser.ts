@@ -37,6 +37,20 @@ for (const path of ['/docs/zh/start', '/read']) {
   });
 }
 
+test('a line of them is as high as one of PingFang', async ({ page }) => {
+  await page.goto('/read');
+  const high = await page.evaluate(async () => {
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/faces/face-han.css' });
+    await new Promise((done) => { link.onload = done; document.head.append(link); });
+    await document.fonts.load("100px 'Chinese Fitted'", '雨');
+    const pen = document.createElement('canvas').getContext('2d')!;
+    pen.font = "100px 'Chinese Fitted'";
+    const { fontBoundingBoxAscent, fontBoundingBoxDescent } = pen.measureText('雨');
+    return [fontBoundingBoxAscent, fontBoundingBoxDescent].map(Math.round);
+  });
+  expect(high).toEqual([106, 34]);
+});
+
 test('where there are no Chinese letters at all, a page waits for them, but not for ever', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ userAgent: LINUX, baseURL });
   // Boxes are narrower than letters.

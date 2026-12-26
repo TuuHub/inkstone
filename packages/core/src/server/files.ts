@@ -458,6 +458,13 @@ export class Files {
     return new Response(kept.bytes as Uint8Array<ArrayBuffer>, { headers: mediaHeaders(kept.type) });
   }
 
+  /** The first bytes of a file, at most so many. */
+  async begins(name: string, most: number): Promise<Uint8Array<ArrayBuffer> | null> {
+    const file = await this.find(name);
+    const body = file && file.size > 0 && await this.at(file.place)?.read(name, [0, Math.min(most, file.size) - 1]);
+    return body ? new Response(body).bytes() : null;
+  }
+
   /** One file to read as often as needed, or null when it is gone. `look`: without it that is only found out when it is read, as Gone. */
   async open(name: string, look = true): Promise<{ stream(): Promise<ReadableStream<Uint8Array>> } | null> {
     const file = await this.find(name);

@@ -10,7 +10,7 @@ import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } fr
 import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
-import { Cover, CoverPicker } from './Cover.tsx';
+import { Cover, coverAt, CoverPicker } from './Cover.tsx';
 import { First } from './editor/First.tsx';
 import { comeTo } from './editor/remarks.ts';
 import { useWhole } from './editor/whole.ts';
@@ -27,7 +27,7 @@ import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
-import { Head, Middled } from './Head.tsx';
+import { Head, Middled, Named } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -96,7 +96,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
-  const whole = useWhole(text?.doc, writes);
+  const whole = useWhole(text?.doc, writes, coverAt(post));
   /** The page still moves in, and its editor has yet to be built. Not where the text has to be at a certain place first. */
   const [comes, setComes] = React.useState(() => isPassing() && cameBy() === 'in' && !lastIn(bodyId(post, lang)));
   const [began] = React.useState(comes);
@@ -342,7 +342,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         middle={(
           <div className="head-post" data-named={scrolled || undefined}>
             <Middled name={titleOf(post, lang)} aria-hidden={!scrolled} />
-            <div>{writes && <KeptAt onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
+            <div>{writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
           </div>
         )}
         end={(
@@ -371,8 +371,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
-            {writes && <KeptAt onHistory={() => setHistory(true)} />}
-            <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
+            {writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}
+            <Named name={titleOf(post, lang)} shown={scrolled} />
             <Around post={post} narrow={false} />
           </>
         )}

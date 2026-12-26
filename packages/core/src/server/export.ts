@@ -131,21 +131,21 @@ export class Exports {
       taken.add(path.toLowerCase());
       return { path, bytes: local(this.markdown(post, lang, whole), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
-    const settings = local(JSON.stringify(sight.settings()), '');
-    const all = {
+    // Before the files are read: the picture of a tag, or the face of an author, is named nowhere else.
+    const all = local(JSON.stringify({
       made: new Date().toISOString(),
-      settings: JSON.parse(settings) as unknown,
+      settings: sight.settings(),
       tags: sight.tags(),
       blocks: this.store.list('block'),
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.text(post, lang, whole).toJSON() as unknown])) })),
-    };
+    }, null, 1), '');
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       // Not looked at first: a bucket at Cloudflare may be asked a thousand times at a go, and each file is read anyway.
       const file = await this.files.open(name, false);
       return file ? [{ path: `media/${this.files.called(name)}`, bytes: file }] : [];
     }));
     const blocks = this.store.list('block').map((block): Entry => ({ path: `blocks/${block.name}.html`, bytes: writeBlock(block), at: block.updatedAt }));
-    return [...texts, ...blocks, { path: 'inkstone.json', bytes: local(JSON.stringify(all, null, 1), '') }, ...files.flat()];
+    return [...texts, ...blocks, { path: 'inkstone.json', bytes: all }, ...files.flat()];
   }
 }
 

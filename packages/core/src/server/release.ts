@@ -8,7 +8,7 @@ import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, firstOf, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Audio } from '../shared/speech.ts';
 import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
@@ -52,7 +52,8 @@ export interface Published {
   visibility: Post['visibility'];
   featured: boolean;
   authors: Omit<Author, 'id'>[];
-  tags: { slug: string; name: string; names: Record<string, string> }[];
+  /** `image`: what stands behind its name, put in as it is read out: see cards.ts. */
+  tags: { slug: string; name: string; names: Record<string, string>; image?: string; imageBy?: PictureBy | null }[];
   credits: Post['credits'];
   shareImage: string;
   shareImageAlt: string;
@@ -60,6 +61,8 @@ export interface Published {
   /** The same with its links. What went out before there were any has none. */
   shareImageCaptionHtml?: string;
   shareImageBy: PictureBy | null;
+  /** Whether its cover is drawn on, where the post says so itself. Not for the site: see cards.ts. */
+  cardOver?: boolean;
   canonical: string;
   noindex: boolean;
   comments: Post['comments'];
@@ -255,7 +258,8 @@ export class Releases {
       shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
       shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
       shareImageBy: post.shareImageBy,
-      canonical: post.canonical,
+      ...(typeof post.cardOver === 'boolean' ? { cardOver: post.cardOver } : {}),
+      canonical: firstOf(post.canonical, this.url(post, post.lang)),
       noindex: post.noindex,
       comments: post.comments,
       fields: fieldsFor(post, this.fields(post)),
@@ -361,6 +365,15 @@ export class Releases {
     for (const space of new Set(all.map((one) => one.space))) {
       const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
       this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
+    }
+  }
+
+  /** Sites hear that these tags look different. What goes out as files has only their names in it. */
+  pictured(tags: string[]): void {
+    const slugs = new Set(tags.map((id) => this.store.get('tag', id)?.slug));
+    for (const { id: space, kind } of this.store.list('space')) {
+      const posts = kind === 'site' ? this.out.in(space).filter((post) => post.tags.some(({ slug }) => slugs.has(slug))).map(({ id, slug }) => ({ id, slug })) : [];
+      if (posts.length) this.alone(this.call(space, { event: 'tags', posts }).then((trouble) => { if (trouble) console.error('tags', trouble); }));
     }
   }
 

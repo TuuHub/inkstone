@@ -37,6 +37,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   const fate = dice(seed + 7777);
   /** Whether a text is written in where somebody looks at it, or by a tab that shows another. */
   const eyes = dice(seed + 4242);
+  /** When somebody leaves in the middle of a word, faster than the disk. */
+  const leaves = dice(seed + 9191);
   /** When somebody comes with a new device. */
   const comers = dice(seed + 1313);
   try {
@@ -53,6 +55,8 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         // All as long as each other, so that none is found inside another.
         const word = `w${String(count += 1).padStart(3, '0')}`;
         written.set(word, post);
+        const hurries = leaves() < 0.08;
+        if (hurries) tab.slow();
         const how = random();
         const at = Math.floor(random() * fragment.length);
         const over = how < 0.55 && fragment.length ? [...plain(line(doc, at)).matchAll(/w\d+(?: +w\d+)?/gu)] : [];
@@ -80,6 +84,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
             });
           }
         }
+        if (hurries) { tab.leave(); if (!browser.tabs.size) await browser.open(); }
       } else if (roll < 0.68 && known.length) {
         const doc = await tab.text(pick(known), eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');

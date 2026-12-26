@@ -7,12 +7,28 @@ import { languageName, usePosts, useSettings, useStatus, useTags, useWorld } fro
 import { Head, useLarge } from './Head.tsx';
 import { Entries, howListed } from './Posts.tsx';
 import { Line, Row } from './parts.tsx';
+import { OnePicture } from './Pictures.tsx';
 import { usePrefs } from './prefs.ts';
 import { go, Link, to, useUntilLeft } from './route.ts';
 import { rowKeys, usePageKeys } from './shortcuts.ts';
-import { nameTag, tagMenu, takeNaming, useTagCounts } from './tags.ts';
+import { pictureUrl } from './sync/files.ts';
+import { mayPicture, nameTag, setPicture, tagMenu, takeNaming, useTagCounts } from './tags.ts';
 import { openMenu } from '#ui/Over.tsx';
+import { Img, inSmall } from './ui/Img.tsx';
 import { NARROW, useMedia, Button, Menu, Pop } from './ui/ui.tsx';
+
+/** What stands behind its name, as far as it can be opened. */
+function Picture({ tag }: { tag: Tag }) {
+  const [bad, setBad] = React.useState<string | null>(null);
+  const src = pictureUrl(tag.image);
+  if (!src || bad === src) return <span className="tag-picture"><Icon name="image" small /></span>;
+  return <Img className="tag-picture" src={inSmall(src)} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} />;
+}
+
+function Choose({ tag, onClose }: { tag: Tag; onClose: () => void }) {
+  const world = useWorld();
+  return <OnePicture label={t('Choose a background')} onClose={onClose} onChoose={({ src, by }) => setPicture(world, tag, { image: src, imageBy: by })} />;
+}
 
 export function Tags({ sideOpen }: { sideOpen: boolean }) {
   const world = useWorld();
@@ -20,7 +36,11 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
   const status = useStatus();
   const counts = useTagCounts();
   const [middle, large] = useLarge(t('Tags'));
+  const [picking, setPicking] = React.useState<Tag | null>(null);
   const tags = useTags().toSorted((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) || a.name.localeCompare(b.name));
+  // A row has a place for one as soon as any of them has a picture.
+  const pictured = tags.some(({ image }) => image);
+  const menu = (tag: Tag) => tagMenu(world, tag, () => setPicking(tag));
   return (
     <>
       <Head sideOpen={sideOpen} middle={middle} end={<Button icon="plus" kind="plain" label={t('New tag')} onClick={() => nameTag(world.sync.createTag({ name: t('New tag'), slug: '' }))}>{!narrow && t('New tag')}</Button>}>
@@ -31,17 +51,19 @@ export function Tags({ sideOpen }: { sideOpen: boolean }) {
         {tags.length === 0 ? <div className="blank"><p>{status !== 'starting' && t('No tags yet')}</p></div> : (
           <ul className="tag-list">
             {tags.map((tag) => (
-              <li key={tag.id} {...rowKeys(() => tagMenu(world, tag), tag.name)} onContextMenu={(event) => openMenu(event, tagMenu(world, tag), tag.name)}>
+              <li key={tag.id} {...rowKeys(() => menu(tag), tag.name)} onContextMenu={(event) => openMenu(event, menu(tag), tag.name)}>
+                {pictured && <Picture tag={tag} />}
                 <Link to={to.tag(tag.id)}>{tag.name}</Link>
                 <span className="tag-count" data-tip={t('{n} post|{n} posts', { n: counts.get(tag.id) ?? 0 })}>{counts.get(tag.id) ?? 0}</span>
                 <Pop label={tag.name} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-                  {(close) => <Menu items={tagMenu(world, tag)} onDone={close} />}
+                  {(close) => <Menu items={menu(tag)} onDone={close} />}
                 </Pop>
               </li>
             ))}
           </ul>
         )}
       </div>
+      {picking && <Choose tag={picking} onClose={() => setPicking(null)} />}
     </>
   );
 }
@@ -71,9 +93,11 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
   const others = [...new Set([...languages.slice(1).filter((lang) => translate || all.some((post) => langsOf(post).includes(lang))), ...Object.keys(tag).filter((key) => key.startsWith('name:') && tag[key as `name:${string}`]).map((key) => key.slice(5))])];
   const name = React.useRef<HTMLInputElement>(null);
   const narrow = useMedia(NARROW);
+  const [picking, setPicking] = React.useState(false);
+  const pictures = mayPicture(world);
   const [middle, large] = useLarge(tag.name);
   const hold = React.useCallback((node: HTMLInputElement | null) => { name.current = node; large(node); }, [large]);
-  usePageKeys(() => tagMenu(world, tag).filter(({ id }) => id !== 'open').map((item) => (item.id === 'name' ? { ...item, run: () => { name.current?.focus(); name.current?.select(); } } : item)));
+  usePageKeys(() => tagMenu(world, tag, () => setPicking(true)).filter(({ id }) => id !== 'open').map((item) => (item.id === 'name' ? { ...item, run: () => { name.current?.focus(); name.current?.select(); } } : item)));
   React.useEffect(() => {
     if (!takeNaming(tag.id)) return;
     name.current?.focus();
@@ -113,10 +137,20 @@ function Open({ tag, sideOpen }: { tag: Tag; sideOpen: boolean }) {
                 <Line label={languageName(lang)} lang={lang} placeholder={t('Add')} value={tag[`name:${lang}`] ?? ''} onSave={(text) => sync.update('tag', tag.id, { [`name:${lang}`]: text })} />
               </Row>
             ))}
+            {(pictures || tag.image) && (
+              <Row name={t('Background')} field="image">
+                {!pictures ? <Picture tag={tag} /> : tag.image ? (
+                  <button type="button" className="tag-change" aria-label={t('Change background')} data-tip={t('Change background')} onClick={() => setPicking(true)}><Picture tag={tag} /></button>
+                ) : <button type="button" className="prop-button" data-blank="" onClick={() => setPicking(true)}>{t('Add')}</button>}
+                {tag.imageBy && <a className="tag-by" href={tag.imageBy.url || undefined} target="_blank" rel="noreferrer">{tag.imageBy.name}</a>}
+                {pictures && tag.image && <Button icon="close" label={t('Remove background')} onClick={() => setPicture(world, tag)} />}
+              </Row>
+            )}
           </div>
           {posts.length ? <Entries posts={posts} tag={tag.id} /> : <p className="tag-none">{t('Nothing here yet')}</p>}
         </div>
       </div>
+      {picking && <Choose tag={tag} onClose={() => setPicking(false)} />}
     </>
   );
 }
