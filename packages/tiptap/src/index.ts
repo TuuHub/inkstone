@@ -2,12 +2,13 @@
 
 export { Around, type AroundOptions } from './around.ts';
 export { Changes, changesShown, countEdits, findChanges, findEdits, placesOf, showChanges, type Change, type ChangesOptions, type Edit } from './changes.ts';
-export { CjkTyping } from './cjk.ts';
+export { CjkTyping, type CjkTypingOptions } from './cjk.ts';
 export { Composing, type ComposingOptions } from './composing.ts';
-export { isWords, pairOf } from './pairs.ts';
+export { isWords, pairOf, placed, takeTurns } from './pairs.ts';
 export { PlainCopy, plainText, type PlainCopyOptions } from './copy.ts';
 export { FocusMode, type FocusModeOptions } from './focus.ts';
-export { MarkdownHabits } from './habits.ts';
+export { MarkdownHabits, type MarkdownHabitsOptions } from './habits.ts';
 export { LinkTyping, isAddress } from './links.ts';
+export { moveSentence, sentenceAround, Sentences } from './sentences.ts';
 export { SmartPunctuation, smarten, type SmartPunctuationOptions } from './punctuation.ts';
 export { Typewriter, type TypewriterOptions } from './typewriter.ts';

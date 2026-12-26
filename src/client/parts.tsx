@@ -7,7 +7,7 @@ import { authorLook } from '#core/shared/face/address.ts';
 import { dayOf, hasSteps, isBack, isDeferred, STAGES, tellsState, type Author, type Post, type Space, type Stage } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { mergeText } from '#merge/index.ts';
-import { isWords, pairOf } from '#tiptap/pairs.ts';
+import { isWords, pairOf, placed, takeTurns } from '#tiptap/pairs.ts';
 import type { Permission } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -272,8 +272,9 @@ export function Area({ value, onChange, label, placeholder, lang, className = ''
     type Chosen = ReturnType<typeof chosen>;
     const pairFor = (typed: string | null, { words }: Chosen) => (typed && isWords(words) ? pairOf(typed, prefs().quotes) : null);
     /** `end`: where what stands in the place of the words ends now. */
-    const around = (pair: [string, string], { start, way, text, words, end: was }: Chosen, end: number) => {
-      const there = text[start - 1] === pair[0] && text[was] === pair[1];
+    const around = (typed: [string, string], { start, way, text, words: were, end: was }: Chosen, end: number) => {
+      const { pair, off: there, turn } = placed(typed, text.slice(0, start), were, text.slice(was));
+      const words = turn ? takeTurns(were, pair[0]) : were;
       element.setSelectionRange(there ? start - 1 : start, there ? end + 1 : end);
       // The only way to write that ⌘Z knows of.
       document.execCommand('insertText', false, there ? words : pair.join(words));

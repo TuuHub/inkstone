@@ -43,7 +43,7 @@ WordPress 和 Ghost 的导出里没有图片和附件，Inkstone 要到旧站去
 
 ## 全部带走
 
-**设置 › 数据**里的**导出**会给你一个 zip：每篇一个 Markdown 文件，加上图片和媒体，还有一个 JSON 记着 Markdown 写不下的信息。这个 zip 可以再导入 Inkstone。
+**设置 › 数据**里的**导出**会给你一个 zip：每篇一个 Markdown 文件，加上图片和媒体，还有一个 JSON 记着 Markdown 写不下的信息。这个 zip 可以再导入 Inkstone。[对读者隐藏](write.md)的文字和句子的备选也在里面，所以这个 zip 只适合自己留着。
 
 只要一篇的话，按 `⇧E`，或者在菜单里选**导出**：
 

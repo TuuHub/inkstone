@@ -1,14 +1,14 @@
 // Typed key by key into an editor, as a keyboard sends it.
 
 import { expect, test } from 'bun:test';
-import { Editor } from '@tiptap/core';
+import { Editor, type AnyExtension } from '@tiptap/core';
 
 import { CjkTyping, SmartPunctuation } from '../src/index.ts';
 import { inPage, kit } from './page.ts';
 
 inPage();
 
-function typed(keys: string, extensions = [kit(), CjkTyping]): string {
+function typed(keys: string, extensions: AnyExtension[] = [kit(), CjkTyping]): string {
   const editor = new Editor({ element: document.createElement('div'), extensions });
   const { view } = editor;
   for (const key of keys) {
@@ -37,6 +37,18 @@ test('what a Chinese keyboard sends begins a block as well', () => {
   expect(typed('1、 雨')).toBe('<ol><li><p>雨</p></li></ol>');
   expect(typed('＃＃ 雨')).toBe('<h2>雨</h2>');
   expect(typed('···ts 雨')).toContain('<pre><code class="language-ts">雨</code></pre>');
+});
+
+test('full-width signs do the same as the usual ones, but only while they count', () => {
+  const all = '原价～～三十～～，＊＊很冷＊＊，＊也许＊，｀bun｀';
+  expect(typed(all)).toBe('<p>原价<s>三十</s>，<strong>很冷</strong>，<em>也许</em>，<code>bun</code></p>');
+  const off = [kit(), CjkTyping.configure({ wide: () => false })];
+  for (const keys of [all, '》 雨', '1、 雨', '＃＃ 雨', '见【这里】（https://example.com）']) expect(typed(keys, off)).toBe(`<p>${keys}</p>`);
+  // What is no sign of a wide keyboard is left as it was.
+  expect(typed('原价~~三十~~', off)).toBe('<p>原价<s>三十</s></p>');
+  expect(typed('# 雨', off)).toBe('<h1>雨</h1>');
+  // From one to another, a long breath, and a word in another script.
+  for (const keys of ['10～20～30', '好～～～', 'a～～b～～']) expect(typed(keys)).toBe(`<p>${keys}</p>`);
 });
 
 test('a heading is of the first level there is', () => {
