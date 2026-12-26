@@ -65,7 +65,7 @@ const PEOPLE: [RegExp, string][] = [
   [/\/restore$/u, 'takes back all that anybody did since, and who may do what'],
   [/ \/api\/(?:backups\/:name|speech\/key\/:maker|photos\/key)$/u, 'the keys to everything, and to what costs money'],
   [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
-  [/ \/api\/(?:ask|blocks\/design|widgets\/design)$/u, 'asking a model, which an agent is'],
+  [/ \/api\/(?:ask|blocks\/design|widgets\/design|posts\/:id\/translate)$/u, 'asking a model, which an agent is'],
 ];
 
 test('what a person can do here an agent can too, but for what is theirs alone', () => {
