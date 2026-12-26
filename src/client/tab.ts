@@ -37,37 +37,47 @@ let turn = 0;
 
 /** Inkstone's own mark, on 32: the ring, and the well in it. The same as in public/icon.svg. */
 const RING = 'M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28Zm1.2 1.9a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z';
-const WELL = { x: 17.2, y: 13.5, ink: 6.8 };
+const WHOLE = { x: 16, y: 16, r: 14 };
+const WELL = { x: 17.2, y: 13.5, r: 6.8 };
+/** Where a sign goes. Over the owner's own icon it is a small ring at rest, and has to be large enough to be seen as one. */
 const SPOT = { x: 25, y: 25, r: 6, gap: 2.5 };
+const BADGE = { x: 24, y: 24, r: 7.6, gap: 2 };
 
 async function marked({ logo, logoInk }: Look, sign: Sign | null): Promise<string> {
   const ink = INK[system.matches ? 'dark' : 'light'];
   const pen = await drawn(logo || null);
   const on = ICON / 32;
-  const disc = ({ x, y }: { x: number; y: number }, r: number) => { pen.beginPath(); pen.arc(x * on, y * on, r * on, 0, 2 * Math.PI); pen.fill(); };
+  type Round = { x: number; y: number; r: number };
+  const disc = ({ x, y, r }: Round) => { pen.beginPath(); pen.arc(x * on, y * on, r * on, 0, 2 * Math.PI); pen.fill(); };
+  const ring = ({ x, y, r }: Round) => {
+    const size = (r / WHOLE.r) * on;
+    pen.setTransform(size, 0, 0, size, x * on - WHOLE.x * size, y * on - WHOLE.y * size);
+    pen.fill(new Path2D(RING), 'evenodd');
+    pen.resetTransform();
+  };
   pen.fillStyle = ink.mark;
   if (!logo) {
-    pen.save();
-    pen.scale(on, on);
-    pen.fill(new Path2D(RING), 'evenodd');
-    pen.restore();
+    ring(WHOLE);
     // Under way: ink in the well.
-    if (sign === 'going') disc(WELL, WELL.ink);
+    if (sign === 'going') disc(WELL);
   } else if (logoInk) {
     pen.globalCompositeOperation = 'source-in';
     pen.fillRect(0, 0, ICON, ICON);
+  }
+  // The site has the same icon in its own tab: the ring tells this one from it, and a sign fills it.
+  const at = logo ? BADGE : SPOT;
+  const fills = sign && sign !== 'offline' && (logo || sign !== 'going');
+  if (logo || fills) {
+    pen.globalCompositeOperation = 'destination-out';
+    disc({ ...at, r: at.r + at.gap });
     pen.globalCompositeOperation = 'source-over';
+    pen.fillStyle = sign === 'trouble' ? ink.trouble : sign === 'calls' ? ink.calls : ink.mark;
+    if (fills) disc(at); else ring(at);
   }
   if (sign === 'offline') {
     pen.globalCompositeOperation = 'destination-in';
     pen.globalAlpha = 0.4;
     pen.fillRect(0, 0, ICON, ICON);
-  } else if (sign && (sign !== 'going' || logo)) {
-    pen.globalCompositeOperation = 'destination-out';
-    disc(SPOT, SPOT.r + SPOT.gap);
-    pen.globalCompositeOperation = 'source-over';
-    pen.fillStyle = sign === 'trouble' ? ink.trouble : sign === 'calls' ? ink.calls : ink.mark;
-    disc(SPOT, SPOT.r);
   }
   return pen.canvas.toDataURL();
 }
@@ -76,7 +86,7 @@ async function draw(): Promise<void> {
   const mine = turn += 1;
   const plain = look.logo || '/icon.svg';
   // As it is where that will do: a drawing keeps its edges at any size.
-  const next = sign || (look.logo && look.logoInk) ? await marked(look, sign).catch(() => plain) : plain;
+  const next = sign || look.logo ? await marked(look, sign).catch(() => plain) : plain;
   const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (!icon || mine !== turn || icon.getAttribute('href') === next) return;
   icon.type = next === '/icon.svg' ? 'image/svg+xml' : '';
