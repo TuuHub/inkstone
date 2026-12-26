@@ -1,24 +1,16 @@
 // A passkey in software, so that the tests can register and sign in: it answers
-// as a browser and its authenticator would, with a P-256 key, no attestation,
-// and the little CBOR that takes. What a test wants wrong, it says.
+// as a browser and its authenticator would, with a P-256 key and no attestation.
+// What a test wants wrong, it says.
 
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
+
+import { isoCBOR } from '@simplewebauthn/server/helpers';
 
 /** What may be other than it should. */
 export interface Lie { origin?: string; rpId?: string; type?: string; counter?: number; tamper?: boolean }
 
 const b64 = (bytes: Buffer | string) => Buffer.from(bytes).toString('base64url');
 const sha = (bytes: Buffer | string) => createHash('sha256').update(bytes).digest();
-
-/** The head of one CBOR item: its kind, and a number that fits it. */
-const head = (kind: number, n: number) => Buffer.from(n < 24 ? [kind << 5 | n] : n < 256 ? [kind << 5 | 24, n] : [kind << 5 | 25, n >> 8, n & 255]);
-type Cbor = number | string | Buffer | Map<number | string, Cbor>;
-const cbor = (value: Cbor): Buffer => {
-  if (typeof value === 'number') return value < 0 ? head(1, -1 - value) : head(0, value);
-  if (typeof value === 'string') return Buffer.concat([head(3, Buffer.byteLength(value)), Buffer.from(value)]);
-  if (Buffer.isBuffer(value)) return Buffer.concat([head(2, value.length), value]);
-  return Buffer.concat([head(5, value.size), ...[...value].flatMap(([key, one]) => [cbor(key), cbor(one)])]);
-};
 
 export class Authenticator {
   readonly id = b64(randomBytes(16));
@@ -42,11 +34,11 @@ export class Authenticator {
   register({ challenge }: { challenge: string }, lie: Lie = {}) {
     const { x, y } = this.key.publicKey.export({ format: 'jwk' }) as { x: string; y: string };
     const id = Buffer.from(this.id, 'base64url');
-    const cose = cbor(new Map<number, Cbor>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(x, 'base64url')], [-3, Buffer.from(y, 'base64url')]]));
+    const cose = isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, Buffer.from(x, 'base64url')], [-3, Buffer.from(y, 'base64url')]]));
     const authData = Buffer.concat([this.data(0x45, lie.counter ?? this.counter, lie), Buffer.alloc(16), Buffer.from([0, id.length]), id, cose]);
     return {
       id: this.id, rawId: this.id, type: 'public-key', clientExtensionResults: {},
-      response: { clientDataJSON: b64(this.client(challenge, 'webauthn.create', lie)), attestationObject: b64(cbor(new Map<string, Cbor>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]]))), transports: ['internal'] },
+      response: { clientDataJSON: b64(this.client(challenge, 'webauthn.create', lie)), attestationObject: b64(Buffer.from(isoCBOR.encode(new Map<string, string | Uint8Array | Map<string, string>>([['fmt', 'none'], ['attStmt', new Map()], ['authData', authData]])))), transports: ['internal'] },
     };
   }
 
