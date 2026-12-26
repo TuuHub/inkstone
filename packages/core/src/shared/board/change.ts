@@ -183,7 +183,7 @@ export function changeScene(scene: Scene, changes: Changes, now = Date.now()): {
       ...more,
     };
   };
-  const newId = () => [...crypto.getRandomValues(new Uint8Array(20))].map((n) => DIGITS[n % 62]).join('');
+  const newId = () => crypto.randomUUID().replaceAll('-', '');
   const words = (text: string, containerId: string | null, more: Partial<Element>) => ({
     text, originalText: text, fontSize, fontFamily, lineHeight, containerId, autoResize: true,
     textAlign: containerId ? 'center' : 'left', verticalAlign: containerId ? 'middle' : 'top', ...more,

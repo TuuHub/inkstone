@@ -62,7 +62,8 @@ function clean(root: Element, to: Document, lost: Set<string>, says: Map<string,
       if (at.startsWith('on')) { lost.add('script'); continue; }
       if (at.startsWith('xmlns') || at === 'data-says') continue;
       if (localName === 'href') {
-        if (value.startsWith('#') || (name === 'image' && PICTURE.test(value))) made.setAttribute('href', value);
+        // A place in this drawing, or a picture that is all in its address. Escaped, it says the same.
+        if (value.startsWith('#') || (name === 'image' && PICTURE.test(value))) made.setAttribute('href', value.replace(/[<>"]/g, encodeURIComponent));
         else if (name === 'image') lost.add('image');
         else if (name === 'a') lost.add('link');
         continue;

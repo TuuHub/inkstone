@@ -180,14 +180,22 @@ function byItself(main: string): { plain: string; bold: string } {
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+/** An SVG piece by piece: a comment, words kept as they stand, a tag, another mark, or words. */
+const PIECE = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s/>!?]+)[^>]*?(\/?)>|<[^>]*>|([^<]+)/gu;
+const named = (said: string) => said.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/giu, (all, hex?: string, number?: string, name?: string) => {
+  const code = hex ? Number.parseInt(hex, 16) : Number(number);
+  return name ? ENTITIES[name.toLowerCase()]! : code <= 0x10FFFF ? String.fromCodePoint(code) : all;
+});
 /** What an SVG writes in its `<text>`. Typst sets that with the fonts of the page, so they need its letters too. */
 function writtenIn(svg: string): string {
-  const bare = svg.replace(/<!--[\s\S]*?-->/gu, '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gu, (_, words: string) => words.replace(/[&<]/gu, (mark) => `&#${mark.charCodeAt(0)};`));
-  return [...bare.matchAll(/<((?:[\w-]+:)?text)(?:\s[^>]*)?(?<!\/)>([\s\S]*?)<\/\1\s*>/gu)].map(([, , inside]) => inside!.replace(/<[^>]*>/gu, '')).join('')
-    .replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/giu, (said, hex?: string, number?: string, name?: string) => {
-      const code = hex ? Number.parseInt(hex, 16) : Number(number);
-      return name ? ENTITIES[name.toLowerCase()]! : code <= 0x10FFFF ? String.fromCodePoint(code) : said;
-    });
+  let within = 0;
+  let written = '';
+  for (const [, kept, closing, tag, empty, words = ''] of svg.matchAll(PIECE)) {
+    if (tag === undefined) {
+      if (within > 0) written += kept ?? named(words);
+    } else if (/^(?:[\w-]+:)?text$/u.test(tag) && !empty) within += closing ? -1 : 1;
+  }
+  return written;
 }
 const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)/u;
 
