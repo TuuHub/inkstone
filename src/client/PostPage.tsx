@@ -46,7 +46,7 @@ import { spaceName, useSpaces } from './spaces.tsx';
 import { tellUnlike, useUnlike } from './unlike.ts';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
-import { FallenBehind, Translate, useBegun } from './Translation.tsx';
+import { Comes, useBegun, useTranslating } from './Translation.tsx';
 import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
@@ -312,12 +312,13 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
 
   const info = reading.texts[lang];
   useBegun(post, lang, editor, reading);
+  const translating = useTranslating({ post, lang, editor, reading, writes });
   const length = count && info?.words ? lengthOf(info.words, lang) : null;
   /** A cover could stand over it. */
   const bare = !note && writes && !post.shareImage;
   const begins = writes && main && !post.keptAs && !post.live && !post.archivedAt && !speaksFor.length && Boolean(text && opens) && Boolean(info?.empty || templateOf(world, post));
   // On a phone it stands over the text, and not on it.
-  const changes = { post, lang, editor, comes: comes || (!editor && Boolean(text && opens)), called, onLook: setLooking, seeing };
+  const changes = { post, lang, editor, comes: comes || (!editor && Boolean(text && opens)), called, onLook: setLooking, seeing, here: translating.bar };
   const panelNode = <fieldset className="panel-all" disabled={!writes}><Panel post={post} lang={lang} reading={reading} open={panelOpen} focus={focusField} onFocused={() => setFocusField(null)} /></fieldset>;
   useQuiet(`${sideOpen} ${side} ${view}`);
   /** Whether it stands in the line above, and not under More. A note that others see always says so. */
@@ -401,8 +402,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               {post.keptAs && <span>{post.keptAs === 'template' ? t('{n}, {date} and {author} are filled in when used') : t('{date} and {author} are filled in when used')}</span>}
             </p>
             <Facts post={post} fixed={!writes} onDown={toText} />
-            {text && writes && !main && info?.empty && <Translate post={post} lang={lang} editor={editor} marks={reading.marks} />}
-            {text && writes && !main && !info?.empty && info?.behind && <FallenBehind post={post} lang={lang} editor={editor} behind={info.behind} marks={reading.marks} />}
+            {translating.comes && <Comes />}
             {!text && <Coming />}
             {text && !opens && <p className="blank">{t('This page is outdated. Go online and reload')}</p>}
             {text && opens && first && <First doc={text.doc} lang={lang} space={post.space} numbered={Boolean(post.numbering)} said={threads.flatMap(({ first: { quote } }) => quote || [])} onShort={() => setComes(false)} />}
@@ -419,7 +419,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 before={looking?.before}
                 edit={looking?.edit}
                 stays={looking?.stays}
-                hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
+                hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : translating.hint}
+                starts={translating.starts}
                 goesOn={goesOn}
                 onEditor={(next) => { editing.current = next && bodyId(post, lang); setEditor(next); }}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}

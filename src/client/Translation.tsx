@@ -11,7 +11,8 @@ import { api, Refused } from './api.ts';
 import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { offers, take, useThreads, type Thread } from './Margin.tsx';
-import { Button, Icon, say, Unfold, useLatest } from './ui/ui.tsx';
+import type { SlashItem } from './editor/Slash.tsx';
+import { Button, Icon, NARROW, say, useLatest, useMedia } from './ui/ui.tsx';
 
 /** From now on it is held against the original as it is now. */
 export const catchUp = (lang: string, marks: string) => ({ [`madeFrom:${lang}`]: marks });
@@ -72,6 +73,8 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
     }
   };
   setGoing([...going, ...langs.map((lang) => bodyId(post, lang))]);
+  // Also that the letter is gone that opened the menu this was chosen in: with that in it, the text is not an empty one.
+  await sync.handedOver();
   const queue = [...langs];
   await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await one(next); }));
   const several = langs.length > 1;
@@ -106,79 +109,99 @@ function useTranslator(post: Post, lang: string, isNew: boolean): Translator | n
   return { name: asked ?? helper.name, busy: helper.isAgent ? asked !== null : isGoing, own: !helper.isAgent, offered, ask: () => begin(world, post, helper, [lang], () => isNew) };
 }
 
-const Waits = ({ name }: { name: string }) => <span className="translate-waits"><ByMark by={name} size={18} />{t('Waiting for {name}', { name })}</span>;
+/** What a page has of it: what the empty text offers, whether its words are on their way, and what is said at the foot. */
+export interface Translating { hint?: string; starts?: SlashItem[]; comes: boolean; bar: React.ReactElement | null }
 
-/** Over a translation nobody has begun. */
-export function Translate({ post, lang, editor, marks }: { post: Post; lang: string; editor: Editor | null; marks: string }) {
+export function useTranslating({ post, lang, editor, reading, writes }: { post: Post; lang: string; editor: Editor | null; reading: Reading; writes: boolean }): Translating {
   const { sync, read } = useWorld();
-  const translator = useTranslator(post, lang, true);
-  const from = async () => {
+  const { marks, texts } = reading;
+  const info = texts[lang];
+  const body = bodyId(post, lang);
+  const translator = useTranslator(post, lang, Boolean(info?.empty));
+  const offered = translator?.offered.length ?? 0;
+  // Once somebody has said yes or no to each, it says what the original said when they were made.
+  const had = React.useRef({ body, offered });
+  React.useEffect(() => {
+    if (had.current.body === body && had.current.offered && !offered) {
+      const made = madeOf.get(body);
+      madeOf.delete(body);
+      if (made) sync.update('post', post.id, catchUp(lang, made));
+    }
+    had.current = { body, offered };
+  }, [body, offered, lang, post.id, sync]);
+  const ask = useLatest(() => translator?.ask());
+  const copy = useLatest(async (into: Editor) => {
     const held = sync.open(post.id);
     await held.ready;
     // Somebody may have begun to write while it was on its way.
-    if (editor && !editor.isDestroyed && isEmpty(editor.state.doc)) editor.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
+    if (!into.isDestroyed && isEmpty(into.state.doc)) into.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
     held.release();
     sync.update('post', post.id, { ...(inLang(post, 'title', lang) ? {} : { [langField(post, 'title', lang)]: post.title }), ...catchUp(lang, marks) }, true);
-    editor?.commands.focus('start');
+    into.commands.focus('start');
+  });
+  const isOn = writes && lang !== post.lang;
+  const asks = isOn && translator && !translator.busy ? translator.name : null;
+  const from = languageName(post.lang);
+  const starts = React.useMemo((): SlashItem[] | undefined => (isOn ? [
+    ...(asks ? [{ id: 'translate', label: t('Have {name} translate it', { name: asks }), words: ['translate', 'ai', 'fanyi', 'fy', '翻译'], icon: <Icon name="tongue" />, run: () => ask() }] : []),
+    { id: 'copy-original', label: t('Copy from {language}', { language: from }), words: ['copy', 'original', 'fuzhi', 'fz', 'yuanwen', 'yw', '复制', '原文'], icon: <Icon name="copy" />, run: (into) => void copy(into) },
+  ] : undefined), [isOn, asks, from, ask, copy]);
+  if (!isOn) return { comes: false, bar: null };
+  const comes = Boolean(info?.empty && translator?.own && translator.busy);
+  return {
+    starts, comes,
+    hint: asks ? t('Write, or press / to have {name} translate it', { name: asks }) : t('Write, or press / to copy from {language}', { language: from }),
+    bar: info && ((info.empty && translator?.busy) || (!info.empty && info.behind)) ? <Bar key={body} {...{ post, lang, editor, marks, translator }} behind={info.empty ? null : info.behind ?? null} /> : null,
   };
-  // Where the words will be. It takes a while, and this says that something is going on.
-  if (translator?.own && translator.busy) return (
-    <div className="translate-comes prose coming" role="status">
-      <p className="translate-waits"><Icon name="tongue" />{t('{name} is translating', { name: translator.name })}</p>
-      <p><i /><i /><i /></p>
-      <p><i /><i /></p>
-    </div>
-  );
-  return (
-    <div className="translate">
-      {translator && (translator.busy ? <Waits name={translator.name} /> : <Button kind="main" icon="tongue" onClick={translator.ask}>{t('Have {name} translate it', { name: translator.name })}</Button>)}
-      <Button kind="plain" icon="copy" onClick={() => void from()}>{t('Copy from {language}', { language: languageName(post.lang) })}</Button>
-    </div>
-  );
 }
 
-/** Over a translation whose original says something else by now, or that has suggestions waiting. */
-export function FallenBehind({ post, lang, editor, behind, marks }: { post: Post; lang: string; editor: Editor | null; behind: Behind; marks: string }) {
-  const world = useWorld();
-  const { sync } = world;
-  const translator = useTranslator(post, lang, false);
-  const [open, setOpen] = React.useState(false);
-  const list = React.useId();
-  const body = bodyId(post, lang);
-  const offered = translator?.offered ?? [];
-  const settled = useLatest(() => {
-    const made = madeOf.get(body);
-    madeOf.delete(body);
-    if (made) sync.update('post', post.id, catchUp(lang, made));
-  });
-  // Once somebody has said yes or no to each, it says what the original said when they were made.
-  const had = React.useRef(0);
-  React.useEffect(() => { if (had.current && !offered.length) settled(); had.current = offered.length; }, [offered.length, settled]);
+/** Where the words will be. It takes a while, and there is nothing to write in until they are there. */
+export const Comes = () => <div className="translate-comes prose coming" aria-hidden="true"><p><i /><i /><i /></p><p><i /><i /></p></div>;
 
-  if (offered.length) return (
-    <section className="translate-card" aria-label={t('Translation')}>
-      <div className="translate-line">
-        <p role="status"><ByMark by={MODEL} size={18} />{t('{name} suggests {n} change|{name} suggests {n} changes', { name: MODEL, n: offered.length })}</p>
-        {/* They can be here before the word of what they were made from is. */}
-        <Button kind="main" icon="check" disabled={!editor || translator?.busy} onClick={() => take(world, editor, offered)}>{t('Accept all')}</Button>
-      </div>
-    </section>
+/** At the foot of a translation, where what waits for somebody always stands: that it is being written, that its original says something else by now, or that suggestions are there. */
+function Bar({ post, lang, editor, behind, marks, translator }: { post: Post; lang: string; editor: Editor | null; /** Null while nothing is written yet. */ behind: Behind | null; marks: string; translator: Translator | null }) {
+  const world = useWorld();
+  const narrow = useMedia(NARROW);
+  const [open, setOpen] = React.useState(false);
+  const offered = translator?.offered ?? [];
+  const bar = (inside: React.ReactNode) => <div className="agent-bar" role="region" aria-label={t('Translation')}>{inside}</div>;
+  const line = (mark: React.ReactNode, words: string) => <>{mark}<div className="agent-said" role="status"><p>{words}</p></div></>;
+
+  if (offered.length) return bar(
+    <>
+      {line(<ByMark by={MODEL} size={narrow ? 24 : 34} />, t('{name} suggests {n} change|{name} suggests {n} changes', { name: MODEL, n: offered.length }))}
+      {/* They can be here before the word of what they were made from is. */}
+      <Button kind="plain" disabled={!editor || translator?.busy} onClick={() => take(world, editor, offered)}>{t('Accept all')}</Button>
+    </>,
   );
+  if (translator?.busy && (translator.own || !behind)) return bar(line(<ByMark by={translator.name} size={narrow ? 24 : 34} />, translator.own ? t('{name} is translating', { name: translator.name }) : t('Waiting for {name}', { name: translator.name })));
+  if (!behind) return null;
+
   const places = Math.max(behind.changed.length, behind.gone) + Number(behind.title);
+  const said = places ? t('The original has changed in {n} place|The original has changed in {n} places', { n: places }) : t('The original is in another order');
+  // On a phone what is done about it comes once it has been seen.
+  const late = places ? 'agent-decide' : undefined;
+  const decide = (
+    <>
+      <Button className={late} onClick={() => world.sync.update('post', post.id, catchUp(lang, marks))}>{t('Mark as up to date')}</Button>
+      {translator && !translator.busy && <Button className={late} kind="plain" onClick={() => { setOpen(false); translator.ask(); }}>{t('Have {name} update it', { name: translator.name })}</Button>}
+    </>
+  );
+  const waits = translator?.busy ? t('Waiting for {name}', { name: translator.name }) : null;
+  if (!open) return bar(
+    <>
+      <Icon name="tongue" />
+      <div className="agent-said"><p>{said}</p>{waits && <p data-whole>{waits}</p>}</div>
+      {places > 0 && <Button aria-expanded={false} onClick={() => setOpen(true)}>{narrow ? t('View') : t('Show changes')}</Button>}
+      {decide}
+    </>,
+  );
   return (
-    <section className="translate-card" aria-label={t('Translation')}>
-      <div className="translate-line">
-        {places
-          ? <button type="button" className="translate-what" aria-expanded={open} aria-controls={list} onClick={() => setOpen(!open)}><i />{t('The original has changed in {n} place|The original has changed in {n} places', { n: places })}<Icon name="down" /></button>
-          : <p><i />{t('The original is in another order')}</p>}
-        {translator?.busy && !translator.own && <Waits name={translator.name} />}
-        <Button icon="check" disabled={translator?.busy && translator.own} onClick={() => sync.update('post', post.id, catchUp(lang, marks))}>{t('Mark as up to date')}</Button>
-        {translator && (translator.own || !translator.busy) && (
-          <Button kind="main" icon="tongue" disabled={translator.busy} onClick={translator.ask}>{translator.busy ? t('Translating') : t('Have {name} update it', { name: translator.name })}</Button>
-        )}
-        <Unfold open={open && places > 0} className="translate-more"><div id={list}><Changed post={post} behind={behind} /></div></Unfold>
-      </div>
-    </section>
+    <div className="agent-bar agent-open" role="region" aria-label={t('Translation')}>
+      <p className="translate-said">{said}</p>
+      <Changed post={post} behind={behind} />
+      <div className="part-foot"><Button onClick={() => setOpen(false)}>{t('Collapse')}</Button>{decide}</div>
+    </div>
   );
 }
 
@@ -189,7 +212,7 @@ function Changed({ post, behind }: { post: Post; behind: Behind }) {
   const node = text && read(text.doc);
   const gone = behind.gone - behind.changed.length;
   return (
-    <ul className="translate-changed" lang={post.lang}>
+    <ul className="parts scroll translate-changed" lang={post.lang}>
       {behind.title && <li><b>{titleOf(post)}</b></li>}
       {node && behind.changed.filter((at) => at < node.childCount).map((at) => <li key={at}>{node.child(at).textContent || t('A picture or something else without words')}</li>)}
       {gone > 0 && <li data-gone="" lang={document.documentElement.lang}>{t('{n} paragraph was taken out|{n} paragraphs were taken out', { n: gone })}</li>}

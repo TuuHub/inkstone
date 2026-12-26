@@ -94,10 +94,10 @@ export function Languages({ post, lang, reading, writes, narrow }: { post: Post;
   const names = { name: helper?.name ?? '', n: left.length };
   const items: MenuItem[] = [
     ...all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, hint: others.find((other) => other.code === code)?.hint, run: () => go(to.text(post, code)) })),
-    // For the one in sight alone there is a button over the text.
-    ...(writes && helper && left.some(({ code }) => code !== lang) ? [{
+    ...(writes && helper && left.length ? [{
       id: 'all',
-      label: left.every(({ isEmpty }) => isEmpty) ? t('Have {name} translate {n} language|Have {name} translate {n} languages', names)
+      label: left.length === 1 && left[0]!.code === lang ? left[0]!.isEmpty ? t('Have {name} translate it', names) : t('Have {name} update it', names)
+        : left.every(({ isEmpty }) => isEmpty) ? t('Have {name} translate {n} language|Have {name} translate {n} languages', names)
         : left.some(({ isEmpty }) => isEmpty) ? t('Have {name} translate and update {n} languages', names)
           : t('Have {name} update {n} language|Have {name} update {n} languages', names),
       icon: 'tongue' as const,

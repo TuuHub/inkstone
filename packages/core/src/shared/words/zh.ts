@@ -197,6 +197,8 @@ export const zh = {
   'Add to the home screen, or Safari may clear it': '请添加到主屏幕，否则 Safari 可能会清除',
   'Change song': '更换歌曲',
   'Outline': '大纲',
+  'Write, or press / to have {name} translate it': '开始写，或按 / 让 {name} 翻译',
+  'Write, or press / to copy from {language}': '开始写，或按 / 从{language}版复制',
   'Write, or press / to insert': '开始写，按 / 插入',
   'Insert gallery': '插入图集',
   'Insert picture': '插入图片',

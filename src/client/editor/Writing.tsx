@@ -8,6 +8,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
+import { isEmpty } from '#core/shared/checks.ts';
 import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
 import { LINED, type Picture } from '#text/cards.ts';
@@ -96,6 +97,8 @@ export interface WritingProps {
   stays?: boolean;
   /** What to write in it, where that is not anybody's own idea. */
   hint?: string;
+  /** What `/` offers before all else while there is nothing in it. */
+  starts?: SlashItem[];
   /** Whether the caret goes back to where this text was last written in. */
   goesOn?: () => boolean;
   onTop?: () => void;
@@ -125,7 +128,7 @@ const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, '
   ];
 };
 
-export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stays = false, hint, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -239,6 +242,9 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     countAgain(editor.view);
   }, [editor, ready, numbering]);
 
+  // The words in an empty text are drawn with it, and it is only drawn when something is dispatched.
+  React.useEffect(() => { if (editor && ready && isEmpty(editor.state.doc)) editor.view.dispatch(editor.state.tr.setMeta('addToHistory', false)); }, [editor, ready, hint]);
+
   // Somebody defined a block, or the site took one on.
   const drawnWith = React.useRef(pieces);
   React.useEffect(() => {
@@ -317,6 +323,13 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     [every, bare, likes.recent, likes.out],
   );
 
+  const itemsIn = React.useCallback((on: Editor) => {
+    const { doc: { childCount, textContent } } = on.state;
+    const [first, ...others] = items;
+    // The letter that opened the menu is in it by then.
+    return starts?.length && first && childCount === 1 && /^[/／、]?$/u.test(textContent) ? [...starts, { ...first, apart: true }, ...others] : items;
+  }, [items, starts]);
+
   React.useLayoutEffect(() => { itemsNow.current = items; });
 
   /** A picture that needs nothing more: writing goes on under it. */
@@ -364,10 +377,10 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && editable && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
-      {ready && editable && <SlashMenu editor={editor} items={items} onKey={slashKey} />}
+      {ready && editable && <SlashMenu editor={editor} items={itemsIn} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={items} host={host} scroller={scroller} onKeep={keepIt && askName} />}
+      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={itemsIn} host={host} scroller={scroller} onKeep={keepIt && askName} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (

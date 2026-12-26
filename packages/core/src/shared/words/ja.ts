@@ -201,6 +201,8 @@ export const ja = {
   'Add to the home screen, or Safari may clear it': 'ホーム画面に追加してください。追加しないとSafariがデータを消去することがあります',
   'Change song': '曲を変更',
   'Outline': 'アウトライン',
+  'Write, or press / to have {name} translate it': '本文を入力、または「/」で{name}に翻訳してもらう',
+  'Write, or press / to copy from {language}': '本文を入力、または「/」で{language}版からコピー',
   'Write, or press / to insert': '本文を入力、または「/」で挿入',
   'Insert gallery': 'ギャラリーを挿入',
   'Insert picture': '画像を挿入',
