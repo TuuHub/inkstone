@@ -113,6 +113,7 @@ export interface Space {
   draws?: string[];
   card?: string;
   card_theme?: string;
+  card_over?: boolean;
   fields?: Field[];
   says_itself?: {
     address?: string;
@@ -313,7 +314,7 @@ export interface Operations {
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
     /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -336,6 +337,8 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
+    /** Its title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */
@@ -671,6 +674,7 @@ export interface Operations {
     linked_from: { id: string; title: string }[];
     release?: Release | null;
     canonical?: string;
+    card_over?: boolean | null;
     comments?: 'closed' | 'open' | 'verified';
     noindex?: boolean;
     share_image?: string;
@@ -831,10 +835,12 @@ export interface Operations {
     draws?: string[];
     /** The lowest stands first. */
     order?: number;
-    /** For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. https://og.tuuhub.com when never set. Empty for none. */
+    /** For a site: what draws the picture of shared links where there is no cover: an OGIS (?date= leaves the date off), or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang}, {image} or {ts}. https://og.tuuhub.com when never set. Empty for none. */
     card?: string;
     /** For a site with an OGIS: the look, one of pixel, modern, editorial, swiss, terminal, gallery, postcard, bauhaus, blueprint, oil, minimal. */
     card_theme?: string;
+    /** Also over covers. */
+    card_over?: boolean;
     /** For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind. */
     fields?: {
       /** What the site knows it by: small latin letters, digits and -. */
@@ -918,7 +924,7 @@ export interface Operations {
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
     /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -941,6 +947,8 @@ export interface Operations {
     under?: string;
     /** In a space sorted by hand: the lowest first. */
     order?: number;
+    /** Its title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
     /** Ask search engines to leave it out. */

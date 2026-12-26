@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { CARDS } from '#core/shared/blocks/draw.ts';
-import { CARD_SERVICE, hasThemes, readCard } from '#core/shared/card.ts';
+import { CARD_PARTS, CARD_SERVICE, CARD_THEMES, cardOption, hasThemes, PIXEL_FONTS, readCard, takesCover, withCardOption, type CardOption } from '#core/shared/card.ts';
 import { isDated, isZone, MAIN, type SettingsFields, type Space } from '#core/shared/model.ts';
 import { placesOf } from '#core/shared/says.ts';
 import { t } from '#core/shared/words.ts';
@@ -16,12 +16,12 @@ import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { homeUrl, usePosts, useSettings, useWorld } from '../library.tsx';
+import { homeUrl, siteName, usePosts, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
 import { Notices } from '../Notices.tsx';
 import { OutletRow } from '../Outlet.tsx';
-import { Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
+import { Choose, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
 import { patternOf, readFeed } from '#import/feed.ts';
 import { nameTrouble, spaceName, useSpaces } from '../spaces.tsx';
@@ -214,6 +214,39 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
 
 // --- The picture a shared link shows -----------------------------------------------------
 
+const PARTS: Record<(typeof CARD_PARTS)[number], [string, IconName]> = {
+  excerpt: [t('Excerpt'), 'text'], author: [t('Author'), 'user'], avatar: [t('Avatar'), 'image'], tag: [t('Tags'), 'tag'], date: [t('Date'), 'calendar'], icon: [t('Icon'), 'spark'],
+};
+
+/** What an OGIS puts on it. It all stands in the address, where the service finds it too. */
+function OnIt({ space, onCard }: { space: Space; onCard: (card: string) => void }) {
+  const world = useWorld();
+  const { accent } = useSettings();
+  const [open, setOpen] = React.useState(false);
+  const inside = React.useId();
+  const has = (name: CardOption) => cardOption(space.card, name);
+  const put = (name: CardOption, value: string | null) => onCard(withCardOption(space.card, name, value));
+  const own = [...CARD_PARTS, 'site', 'accent', 'pixelFont'] as const;
+  const n = own.filter((name) => has(name) !== null).length;
+  return (
+    <>
+      <button type="button" className="set-row" aria-expanded={open} aria-controls={inside} onClick={() => setOpen(!open)}>
+        <Icon name="more" /><span>{t('On the image')}</span>{n > 0 && <span className="set-aside">{t('{n} set', { n })}</span>}<Icon name="down" small />
+      </button>
+      <Unfold open={open}>
+        <div id={inside} className="set-fold">
+          <Row name={t('Site name')} icon="globe"><Line label={t('Site name')} placeholder={siteName(world, space.id)} value={has('site') ?? ''} onSave={(name) => put('site', name || null)} /></Row>
+          {CARD_PARTS.map((part) => <SwitchRow key={part} name={PARTS[part][0]} icon={PARTS[part][1]} on={has(part) !== ''} onChange={(on) => put(part, on ? null : '')} />)}
+          <Row name={t('Colour')} icon="brush"><Accents label={t('Colour')} value={has('accent') ?? accent} onChange={(value) => put('accent', value === accent ? null : value)} /></Row>
+          {(space.cardTheme || CARD_THEMES[0]![0]) === 'pixel' && (
+            <Row name={t('Font')} icon="text"><Choose label={t('Font')} value={has('pixelFont') ?? ''} options={[['', t('Default')], ...PIXEL_FONTS]} onChange={(font) => put('pixelFont', font || null)} /></Row>
+          )}
+        </div>
+      </Unfold>
+    </>
+  );
+}
+
 function Shared({ space }: { space: Space }) {
   const { sync } = useWorld();
   const [all, setAll] = React.useState(false);
@@ -228,7 +261,13 @@ function Shared({ space }: { space: Space }) {
     >
       {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} />}
       {/* One that draws in a way of its own has nothing to choose from here. */}
-      {on && !looks && <div className="set-box"><Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row></div>}
+      {on && (!looks || takesCover(space)) && (
+        <div className="set-box">
+          {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
+          {takesCover(space) && <SwitchRow name={t('Draw over cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
+          {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
+        </div>
+      )}
       {all && (
         <CardLooks space={space} onPick={(cardTheme) => set({ cardTheme })} onClose={() => setAll(false)}>
           <label className="looks-by"><span>{t('Drawn by')}</span><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></label>

@@ -1,6 +1,6 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
@@ -1294,6 +1294,39 @@ test('of its address only the last part of a post can be typed, and another site
   await expect(first).toHaveValue('https://other.example/rain');
   await field.getByRole('button', { name: 'Remove' }).click();
   await expect(own).toHaveValue('some-rain');
+});
+
+test('the share card in the properties is the picture that goes out, drawn as the site and the post say', async ({ inside: page }) => {
+  const draw = async (route: Route) => { await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }); };
+  // The app asks for some pictures itself, and its service worker for others.
+  for (const asks of [page, page.context()]) await asks.route('https://og.tuuhub.com/**', draw);
+  const picture = page.locator('.share-image img');
+  const drawn = /og\.tuuhub\.com/u;
+  const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
+  const over = page.getByRole('switch', { name: 'Draw over cover' });
+  await page.goto('/p/demo-trip');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Search and sharing' }).click();
+  await expect(page.getByRole('button', { name: 'Change cover' })).toBeVisible();
+  // The cover as it is, until this post asks for more.
+  await expect(picture).not.toHaveAttribute('src', drawn);
+  const cover = (await sent()).pathname;
+  await over.click();
+  await expect(picture).toHaveAttribute('src', drawn);
+  expect(new URL((await sent()).searchParams.get('image')!).pathname).toBe(cover);
+  expect((await sent()).searchParams.get('author')).toBeTruthy();
+  await over.click();
+  await expect(picture).not.toHaveAttribute('src', drawn);
+
+  await page.goto('/settings/sites');
+  await over.click();
+  await page.getByRole('button', { name: 'On the image' }).click();
+  await page.getByRole('switch', { name: 'Author', exact: true }).click();
+  await page.goto('/p/demo-trip');
+  // The post said nothing of its own any more, so it goes by its site.
+  await expect(picture).toHaveAttribute('src', drawn);
+  await expect(over).toBeChecked();
+  expect((await sent()).searchParams.get('author')).toBe('');
 });
 
 test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {

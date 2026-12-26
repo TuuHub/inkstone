@@ -50,7 +50,7 @@ function Section({ name, id, count, shut = false, force = false, children }: {
   );
 }
 
-const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'canonical', 'noindex'];
+const SEO_FIELDS = ['seoTitle', 'seoDescription', 'shareImage', 'shareImageAlt', 'shareImageCaption', 'cardOver', 'canonical', 'noindex'];
 
 export function Panel({ post, lang, reading, open, focus, onFocused }: {
   post: Post;

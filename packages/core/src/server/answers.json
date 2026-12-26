@@ -753,6 +753,9 @@
     "card_theme": {
      "type": "string"
     },
+    "card_over": {
+     "type": "boolean"
+    },
     "fields": {
      "type": "array",
      "items": {
@@ -2048,6 +2051,12 @@
       },
       "canonical": {
        "type": "string"
+      },
+      "card_over": {
+       "type": [
+        "boolean",
+        "null"
+       ]
       },
       "comments": {
        "type": "string",
