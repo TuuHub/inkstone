@@ -36,7 +36,7 @@ If Inkstone is switched off at that time, the post goes out as soon as it is bac
 
 ## The picture where it is shared
 
-The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**. To have the title on a cover too, turn on **Draw over cover**: there for the whole site, or below the share card for one post. What the picture says is chosen there under **On the image**.
+The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**. To have the title on a cover too, turn on **Title on cover**: there for the whole site, or below the share card for one post. What the picture says is chosen there under **On the image**.
 
 That service is sent the title, description, author, first tag and date, the cover it draws on, and the name, logo and accent colour of your site, also of a draft while you look at its share card. Empty the row to turn it off.
 

@@ -257,14 +257,14 @@ function Shared({ space }: { space: Space }) {
     <Group
       name={t('Share images')}
       bare
-      tail={<div className="set-tail">{looks && <Button onClick={() => setAll(true)}>{t('All looks')}</Button>}<Switch label={t('Share images')} on={on} onChange={(next) => set({ card: next ? CARD_SERVICE : '' })} /></div>}
+      tail={<div className="set-tail"><Switch label={t('Share images')} on={on} onChange={(next) => set({ card: next ? CARD_SERVICE : '' })} /></div>}
     >
-      {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} />}
+      {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} onAll={() => setAll(true)} />}
       {/* One that draws in a way of its own has nothing to choose from here. */}
       {on && (!looks || takesCover(space)) && (
         <div className="set-box">
           {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
-          {takesCover(space) && <SwitchRow name={t('Draw over cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
+          {takesCover(space) && <SwitchRow name={t('Title on cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
           {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
         </div>
       )}

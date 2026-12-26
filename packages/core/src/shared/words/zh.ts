@@ -872,7 +872,7 @@ export const zh = {
   'Page address': '页面地址',
   'Share images': '分享图',
   'Share image look': '分享图样式',
-  'Draw over cover': '画在封面上',
+  'Title on cover': '封面上显示标题',
   'On the image': '图上内容',
   'Site name': '网站名称',
   'Mark the title with {mark}': '用 {mark} 标出标题',

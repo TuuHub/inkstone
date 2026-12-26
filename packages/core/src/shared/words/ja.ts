@@ -876,7 +876,7 @@ export const ja = {
   'Page address': 'ページのURL',
   'Share images': '共有画像',
   'Share image look': '共有画像のスタイル',
-  'Draw over cover': 'カバー画像に重ねる',
+  'Title on cover': 'カバー画像にタイトルを表示',
   'On the image': '画像に入れる内容',
   'Site name': 'サイト名',
   'Mark the title with {mark}': 'タイトルの位置を{mark}で示してください',

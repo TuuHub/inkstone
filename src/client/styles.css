@@ -833,7 +833,8 @@ form.set-row { scroll-margin: 24px; }
 .site-on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--added); }
 .site-new > input { width: 100%; height: 56px; padding: 0 var(--space-4); font: var(--font-lead); }
 .site-end { justify-content: flex-end; }
-.pic > span:has(> img) { height: auto; aspect-ratio: 1200 / 630; }
+.pic > span:has(> :is(img, .pic-rest)) { height: auto; aspect-ratio: 1200 / 630; }
+.pic-rest { font: var(--font-lead); font-weight: 500; }
 .pic > span > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.site-face, .site-letter, .site-emoji) { flex: none; width: 40px; height: 40px; border-radius: var(--radius-s); }
 .site-letter, .site-emoji { display: grid; place-items: center; background: var(--press); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink-2); }

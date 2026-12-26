@@ -83,9 +83,9 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
       </figure>
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
       {post.shareImage && space?.kind === 'site' && takesCover(space) && (
-        <Row name={t('Draw over cover')} field="cardOver">
+        <Row name={t('Title on cover')} field="cardOver">
           {/* The same as its site is no choice of its own, and changes with that. */}
-          <Switch label={t('Draw over cover')} on={drawsOver(space, post.cardOver)} onChange={(on) => set({ cardOver: on === Boolean(space.cardOver) ? null : on })} />
+          <Switch label={t('Title on cover')} on={drawsOver(space, post.cardOver)} onChange={(on) => set({ cardOver: on === Boolean(space.cardOver) ? null : on })} />
         </Row>
       )}
       {post.shareImage && (

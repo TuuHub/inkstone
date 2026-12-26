@@ -10,7 +10,7 @@ import { placesOf } from '#core/shared/says.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { siteName, usePosts, useSettings, useWorld } from './library.tsx';
-import { Button, Dialog, Pic, Pics } from './ui/ui.tsx';
+import { Button, Dialog, NARROW, Pic, Pics, useMedia } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
 /** Typing goes on for a while before another one is worth drawing. */
@@ -81,14 +81,20 @@ function Look({ src }: { src: string }) {
   return src === bad ? <Icon name="image" /> : <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(src)} />;
 }
 
-/** Some of them side by side, the one in use always among them. */
-export function CardPicks({ space, onPick }: { space: Space; onPick: (theme: string) => void }) {
+/** Some of them side by side, the one in use always among them, and the way to the rest. */
+export function CardPicks({ space, onPick, onAll }: { space: Space; onPick: (theme: string) => void; onAll: () => void }) {
   const drawn = useLooks(space);
+  const narrow = useMedia(NARROW);
   const [row, setRow] = React.useState(['minimal', 'modern', 'editorial']);
   const now = lookOf(space);
   // Those that are there stay where they are while one after the other is tried.
   if (!row.includes(now)) setRow([now, ...row.slice(0, 2)]);
-  return <Pics label={t('Share image look')} inRow={3}>{row.map((id) => <Pic key={id} name={LOOKS[id] ?? id} on={now === id} onPick={() => onPick(id)}><Look src={drawn(id)} /></Pic>)}</Pics>;
+  return (
+    <Pics label={t('Share image look')} inRow={narrow ? 2 : 4}>
+      {row.map((id) => <Pic key={id} name={LOOKS[id] ?? id} on={now === id} onPick={() => onPick(id)}><Look src={drawn(id)} /></Pic>)}
+      <Pic name={t('All looks')} aria-haspopup="dialog" onPick={onAll}><b className="pic-rest">+{CARD_THEMES.length - row.length}</b></Pic>
+    </Pics>
+  );
 }
 
 /** All there are. `children`: what else can be said about them. */

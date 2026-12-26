@@ -3,6 +3,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
+import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
 import { copied, expect, letCopy, test, textOf } from './page.ts';
 
@@ -1303,7 +1304,7 @@ test('the share card in the properties is the picture that goes out, drawn as th
   const picture = page.locator('.share-image img');
   const drawn = /og\.tuuhub\.com/u;
   const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
-  const over = page.getByRole('switch', { name: 'Draw over cover' });
+  const over = page.getByRole('switch', { name: 'Title on cover' });
   await page.goto('/p/demo-trip');
   await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
   await page.getByRole('complementary', { name: 'Properties' }).getByRole('button', { name: 'Search and sharing' }).click();
@@ -1319,6 +1320,16 @@ test('the share card in the properties is the picture that goes out, drawn as th
   await expect(picture).not.toHaveAttribute('src', drawn);
 
   await page.goto('/settings/sites');
+  // All looks are there, not only those that have room beside each other.
+  const looks = page.getByRole('group', { name: 'Share image look' });
+  const seen = 3;
+  await expect(looks.locator('[aria-pressed]')).toHaveCount(seen);
+  const rest = Number(await looks.getByRole('button', { name: 'All looks' }).locator('b').textContent());
+  await looks.getByRole('button', { name: 'All looks' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Share image look' });
+  await expect(dialog.locator('.looks > button')).toHaveCount(CARD_THEMES.length);
+  expect(seen + rest).toBe(CARD_THEMES.length);
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await over.click();
   await page.getByRole('button', { name: 'On the image' }).click();
   await page.getByRole('switch', { name: 'Author', exact: true }).click();
