@@ -2,9 +2,8 @@ import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
-import { madeFrom } from '#core/shared/behind.ts';
 import type { Issue } from '#core/shared/checks.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isKeptBack, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
@@ -17,10 +16,11 @@ import { comeTo } from './editor/remarks.ts';
 import { Writing } from './editor/Writing.tsx';
 import { Icon } from '#ui/icons.tsx';
 import {
-  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld, type World, type Reading,
+  isMe, languageName, nameOf, ownName, titleOf, useAllows, useKeptPosts, usePost, usePosts, usePresence, useReading, useRoom, useSettings, useStatus, useKnows, useOthers, useText, useWorld,
 } from './library.tsx';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { useMeasure } from './look.ts';
+import { Languages, PickLanguage, useMoreLanguages } from './Languages.tsx';
 import { Dock, DRAFT, Margin, useShown, useThreads, type Draft } from './Margin.tsx';
 import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
@@ -46,7 +46,7 @@ import { spaceName, useSpaces } from './spaces.tsx';
 import { tellUnlike, useUnlike } from './unlike.ts';
 import { StageWord } from './stage.tsx';
 import { callTab } from './tab.ts';
-import { catchUp, FallenBehind, Translate, useBegun } from './Translation.tsx';
+import { FallenBehind, Translate, useBegun } from './Translation.tsx';
 import { iconOf, templateItems, templateOf, titleIn } from './templates.ts';
 import { NoPost } from './Trash.tsx';
 import type { Seeing } from './Waiting.tsx';
@@ -585,53 +585,6 @@ function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
   return <span className="around-one" {...signOf(t('{by} is here', { by: name }))} style={{ '--hue': hue } as React.CSSProperties}><ByMark by={by} size={22} /></span>;
 }
 
-/** The languages it could come in as well. */
-const toAdd = (sync: World['sync'], post: Post, languages: string[]): MenuItem[] => languages.filter((code) => !langsOf(post).includes(code)).map((code, index) => ({
-  id: `add-${code}`,
-  label: t('Add {language}', { language: languageName(code) }),
-  icon: 'plus',
-  apart: index === 0,
-  run: () => {
-    sync.update('post', post.id, { langs: [...post.langs, code] });
-    go(to.text(post, code));
-  },
-}));
-
-/** The language in sight. The others it comes in are behind it, and after them those it could come in. */
-function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: string; reading: Reading; writes: boolean; narrow: boolean }) {
-  const { sync } = useWorld();
-  const { languages } = useSettings();
-  const all = langsOf(post);
-  if (all.length < 2) return null;
-  const items: MenuItem[] = [
-    ...all.map((code) => ({
-      id: code,
-      label: ownName(code),
-      checked: code === lang,
-      ...(code === post.lang ? {} : reading.texts[code]?.empty ? { hint: t('Not written yet') } : reading.texts[code]?.behind ? { hint: t('Original changed') } : isKeptBack(post, code) ? { hint: t('Kept back') } : {}),
-      run: () => go(to.text(post, code)),
-    })),
-    ...(writes ? toAdd(sync, post, languages) : []),
-    // One from before this was noted, or brought in from elsewhere.
-    ...(writes && lang !== post.lang && reading.texts[lang] && !reading.texts[lang].empty && !madeFrom(post, lang) ? [{
-      id: 'watch', label: t('Tell me when the original changes'), icon: 'bell' as const, apart: true, run: () => sync.update('post', post.id, catchUp(lang, reading.marks)),
-    }] : []),
-  ];
-  /** Another one than that in sight, which says so itself. */
-  const isBehind = all.some((code) => code !== lang && reading.texts[code]?.behind) || undefined;
-  const name = [t('Language'), ownName(lang), ...(isBehind ? [t('Original changed')] : [])].join(' ');
-  return (
-    <Pop
-      label={t('Language')}
-      button={(props) => (narrow
-        ? <button type="button" aria-label={name} data-behind={isBehind} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>
-        : <Button icon="tongue" aria-label={name} data-behind={isBehind} {...props}><span lang={lang}>{ownName(lang)}</span></Button>)}
-    >
-      {(close) => <Menu onDone={close} items={items} />}
-    </Pop>
-  );
-}
-
 /** The title is there to press, publishing has a button of its own, and the rest is in the properties: the space too, unless its texts lie as somebody puts them. In a list all of it stays. */
 const NEARER = new Set(['name', 'hide', 'show', 'publish', 'status', 'defer']);
 /** What of a post's own menu belongs together there: the text, where it lies, and its end. */
@@ -642,16 +595,16 @@ const partOf = ({ id }: MenuItem) => (ENDS.has(id) ? 2 : GOES_ON.has(id) ? 1 : 0
 /** All else that can be done here, and first what the line above does not show: on a phone what it has no room for, elsewhere what somebody does not want there. */
 function More({ post, here, narrow, over, first, speaks }: { post: Post; /** It may come in other languages. */ speaks: boolean; here: Parameters<typeof postMenu>[2]; narrow: boolean; over: (id: BarButton) => boolean; first: MenuItem[] }) {
   const world = useWorld();
-  const { languages } = useSettings();
   const shared = useShared(post);
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
-  const [open, setOpen] = React.useState<'menu' | 'share' | null>(null);
+  const [open, setOpen] = React.useState<'menu' | 'share' | 'language' | null>(null);
   const close = () => setOpen(null);
+  const { item: language, pick } = useMoreLanguages(post, () => setOpen('language'));
   // What is in the line above needs no second place.
   const byHand = isByHand(useRoom(post));
   const own = postMenu(world, post, here).filter(({ id }) => !NEARER.has(id) && (id !== 'find' || !over('find')) && (id !== 'move' || byHand));
   // With a second language there is a button for them over the text.
-  const adds = speaks && langsOf(post).length < 2 ? toAdd(world.sync, post, languages) : [];
+  const adds = speaks && langsOf(post).length < 2 ? [language] : [];
   const rest = [...own.filter((item) => !partOf(item)), ...adds, ...own.filter(partOf)];
   const share: MenuItem[] = shared.may ? [{ id: 'share', label: shared.word, icon: 'people', tile: true, run: () => setOpen('share') }] : [];
   // To find something is among the rest already.
@@ -664,6 +617,7 @@ function More({ post, here, narrow, over, first, speaks }: { post: Post; /** It 
       <Button ref={setAnchor} icon="more" label={t('More')} aria-haspopup="dialog" aria-expanded={open !== null} onClick={() => setOpen(open ? null : 'menu')} />
       {open === 'menu' && anchor && <Hang key="menu" anchor={anchor} label={t('More')} placement="bottom-end" onClose={close}><Menu items={items} onDone={close} /></Hang>}
       {open === 'share' && anchor && <Hang key="share" anchor={anchor} label={t('Share')} placement="bottom-end" className="lend" onClose={close}><Sharers post={post} onHelp={close} /></Hang>}
+      {open === 'language' && anchor && <Hang key="language" anchor={anchor} label={t('Add translation')} placement="bottom-end" className="hang-picker" onClose={close}><PickLanguage without={langsOf(post)} onPick={(code) => { close(); pick(code); }} /></Hang>}
     </>
   );
 }

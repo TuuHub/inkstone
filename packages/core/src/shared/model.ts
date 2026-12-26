@@ -483,7 +483,10 @@ const number: Check = (value) => typeof value === 'number' && Number.isFinite(va
 /** The same with `{slug}` in it, and for a translation `{lang}`. */
 const pattern = (...marks: string[]): Check => (value) => value === '' || (address(value) && /^https?:/iu.test(value as string) && marks.every((mark) => (value as string).includes(mark)));
 
-const languages: Check = (value) => Array.isArray(value) && value.length <= 20 && value.every((lang) => typeof lang === 'string' && LANG.test(lang));
+/** How many a post can come in besides its own. */
+export const MOST_LANGS = 20;
+export const isLang = (value: unknown): value is string => typeof value === 'string' && LANG.test(value);
+const languages: Check = (value) => Array.isArray(value) && value.length <= MOST_LANGS && value.every(isLang);
 
 const ids = (max: number): Check => (value) => Array.isArray(value) && value.length <= max && value.every((id) => typeof id === 'string' && ID.test(id));
 const author = (value: unknown): boolean => {

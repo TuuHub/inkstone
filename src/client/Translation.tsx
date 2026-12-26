@@ -6,9 +6,9 @@ import * as React from 'react';
 import { madeFrom, MODEL, type Behind } from '#core/shared/behind.ts';
 import { isEmpty } from '#core/shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
-import { languageName, titleOf, useAgents, useText, useWorld, type Reading } from './library.tsx';
+import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { offers, take, useThreads, type Thread } from './Margin.tsx';
 import { Button, Icon, say, Unfold, useLatest } from './ui/ui.tsx';
@@ -18,6 +18,70 @@ export const catchUp = (lang: string, marks: string) => ({ [`madeFrom:${lang}`]:
 
 /** What the suggestions of the model beside a text were made from, by the text, as long as this page is open. */
 const madeOf = new Map<string, string>();
+
+/** The texts the model is at. It goes on while somebody looks at another one, so no page has it to itself. */
+let going: ReadonlySet<string> = new Set();
+const hears = new Set<() => void>();
+const hear = (one: () => void) => { hears.add(one); return () => { hears.delete(one); }; };
+const setGoing = (next: Iterable<string>) => { going = new Set(next); for (const one of hears) one(); };
+export const useGoing = () => React.useSyncExternalStore(hear, () => going);
+
+/** Whom to ask: an agent, of whom whoever listens hears of it at once, or else the model the server was given. */
+export interface Helper { name: string; isAgent: boolean }
+export function useHelper(post: Post): Helper | null {
+  const { library } = useWorld();
+  const agents = useAgents(post);
+  const agent = agents.find(({ listens }) => listens) ?? agents[0];
+  return agent ? { name: agent.name, isAgent: true } : library.asks ? { name: MODEL, isAgent: false } : null;
+}
+
+/** The agent that was asked about all of a text and has not answered. */
+export const waitsFor = (threads: Thread[]): string | null => threads.find(({ first, answers }) => first.asks && !first.quote && !answers.length)?.first.asks ?? null;
+
+/** A server has other things to do too, and so has the model. */
+const AT_ONCE = 3;
+
+/** Has these languages written, or brought up to date. */
+export function begin(world: World, post: Post, { name, isAgent }: Helper, langs: string[], isNew: (lang: string) => boolean): void {
+  if (isAgent) {
+    for (const lang of langs) world.sync.createRemark({ post: post.id, body: bodyId(post, lang), text: isNew(lang) ? t('Translate this post into {language}', { language: languageName(lang) }) : t('Bring this translation up to date with the original'), asks: name });
+  } else void translate(world, post, langs.filter((lang) => !going.has(bodyId(post, lang))));
+}
+
+async function translate(world: World, post: Post, langs: string[]): Promise<void> {
+  const { sync } = world;
+  const written: string[] = [];
+  const suggested: string[] = [];
+  const failed: string[] = [];
+  const same = new Map<string, string>();
+  let long = false;
+  const one = async (lang: string) => {
+    const body = bodyId(post, lang);
+    try {
+      const made = await api.translate(post.id, lang);
+      if (made.done === 'written') written.push(lang);
+      else if (!made.places) same.set(lang, made.marks);
+      else { suggested.push(lang); madeOf.set(body, made.marks); }
+    } catch (error) {
+      const status = error instanceof Refused ? error.status : 0;
+      // Somebody has begun to write meanwhile, and that is there to be seen.
+      if (status === 413) long = true;
+      else if (status !== 409) failed.push(lang);
+    } finally {
+      setGoing([...going].filter((other) => other !== body));
+    }
+  };
+  setGoing([...going, ...langs.map((lang) => bodyId(post, lang))]);
+  const queue = [...langs];
+  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await one(next); }));
+  const several = langs.length > 1;
+  const named = (all: string[]) => listed(all.map(languageName));
+  if (several && written.length) say(t('Translated: {languages}', { languages: named(written) }));
+  if (several && suggested.length) say(t('Suggestions are there: {languages}', { languages: named(suggested) }));
+  if (same.size) say(several ? t('Nothing to change: {languages}', { languages: named([...same.keys()]) }) : t('It found nothing to change'), { action: { label: t('Mark as up to date'), run: () => sync.update('post', post.id, Object.assign({}, ...[...same].map(([lang, marks]) => catchUp(lang, marks)))) } });
+  if (long) say(t('This post is too long for that'), { bad: true });
+  if (failed.length) say(several ? t('No answer: {languages}', { languages: named(failed) }) : t('No answer, try again'), { bad: true, ...(several ? { action: { label: t('Try again'), run: () => void translate(world, post, failed) } } : {}) });
+}
 
 interface Translator {
   name: string;
@@ -30,35 +94,16 @@ interface Translator {
   offered: Thread[];
 }
 
-/** Who to ask: an agent, of whom whoever listens hears of it at once, or else the model the server was given. */
-function useTranslator(post: Post, lang: string, wish: string): Translator | null {
-  const { sync, library } = useWorld();
-  const agents = useAgents(post);
+function useTranslator(post: Post, lang: string, isNew: boolean): Translator | null {
+  const world = useWorld();
+  const helper = useHelper(post);
   const body = bodyId(post, lang);
   const threads = useThreads(body);
-  const [at, setAt] = React.useState('');
-  const agent = agents.find(({ listens }) => listens) ?? agents[0];
+  const isGoing = useGoing().has(body);
   const offered = threads.filter((thread) => thread.first.by === MODEL && offers(thread));
-  if (agent) {
-    const waits = threads.find(({ first, answers }) => first.asks && !first.quote && !answers.length);
-    return { name: waits?.first.asks ?? agent.name, busy: waits !== undefined, own: false, offered, ask: () => { sync.createRemark({ post: post.id, body, text: wish, asks: agent.name }); } };
-  }
-  if (!library.asks) return offered.length ? { name: MODEL, busy: false, own: true, offered, ask: () => undefined } : null;
-  const ask = async () => {
-    setAt(body);
-    try {
-      const made = await api.translate(post.id, lang);
-      if (made.done === 'suggested' && made.places) madeOf.set(body, made.marks);
-      else if (made.done === 'suggested') say(t('It found nothing to change'), { action: { label: t('Mark as up to date'), run: () => sync.update('post', post.id, catchUp(lang, made.marks)) } });
-    } catch (error) {
-      const status = error instanceof Refused ? error.status : 0;
-      // Somebody has begun to write meanwhile, and that is there to be seen.
-      if (status !== 409) say(status === 413 ? t('This post is too long for that') : t('No answer, try again'), { bad: true });
-    } finally {
-      setAt((now) => (now === body ? '' : now));
-    }
-  };
-  return { name: MODEL, busy: at === body, own: true, offered, ask: () => void ask() };
+  if (!helper) return offered.length ? { name: MODEL, busy: false, own: true, offered, ask: () => undefined } : null;
+  const asked = helper.isAgent ? waitsFor(threads) : null;
+  return { name: asked ?? helper.name, busy: helper.isAgent ? asked !== null : isGoing, own: !helper.isAgent, offered, ask: () => begin(world, post, helper, [lang], () => isNew) };
 }
 
 const Waits = ({ name }: { name: string }) => <span className="translate-waits"><ByMark by={name} size={18} />{t('Waiting for {name}', { name })}</span>;
@@ -66,7 +111,7 @@ const Waits = ({ name }: { name: string }) => <span className="translate-waits">
 /** Over a translation nobody has begun. */
 export function Translate({ post, lang, editor, marks }: { post: Post; lang: string; editor: Editor | null; marks: string }) {
   const { sync, read } = useWorld();
-  const translator = useTranslator(post, lang, t('Translate this post into {language}', { language: languageName(lang) }));
+  const translator = useTranslator(post, lang, true);
   const from = async () => {
     const held = sync.open(post.id);
     await held.ready;
@@ -96,7 +141,7 @@ export function Translate({ post, lang, editor, marks }: { post: Post; lang: str
 export function FallenBehind({ post, lang, editor, behind, marks }: { post: Post; lang: string; editor: Editor | null; behind: Behind; marks: string }) {
   const world = useWorld();
   const { sync } = world;
-  const translator = useTranslator(post, lang, t('Bring this translation up to date with the original'));
+  const translator = useTranslator(post, lang, false);
   const [open, setOpen] = React.useState(false);
   const list = React.useId();
   const body = bodyId(post, lang);

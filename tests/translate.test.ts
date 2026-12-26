@@ -70,6 +70,29 @@ test('an answer is taken only when it is whole', () => {
   expect(readTranslation('I cannot do that.')).toBeNull();
 });
 
+test('several languages asked for at once are all written, and each is in the post', async () => {
+  store.set('settings', 'settings', { languages: ['en', 'zh', 'ja', 'fr'] });
+  const id = begin('Rain', 'It rains.');
+  says = ['一', '二', '三'].map((word) => answer(word, word));
+  const made = await Promise.all(['zh', 'ja', 'fr'].map((lang) => translate(id, lang)));
+  store.set('settings', 'settings', { languages: ['en', 'zh'] });
+  expect(made.map(({ done }) => done)).toEqual(['written', 'written', 'written']);
+  expect(post(id).langs.toSorted()).toEqual(['fr', 'ja', 'zh']);
+  expect(['zh', 'ja', 'fr'].map((lang) => read(`${id}:${lang}`)).toSorted()).toEqual(['一', '三', '二'].toSorted());
+  for (const lang of ['zh', 'ja', 'fr']) expect(madeFrom(post(id), lang)).toBe(marksOf('Rain', texts.read(store.doc(id))));
+});
+
+test('a language that was added a moment ago and has not come here yet is added with its text', async () => {
+  const id = begin('Rain', 'It rains.');
+  says = [answer('비', '비가 온다.')];
+  expect(await translate(id, 'ko')).toMatchObject({ status: 200, done: 'written' });
+  expect(post(id).langs).toEqual(['ko']);
+  expect(read(`${id}:ko`)).toBe('비가 온다.');
+  const many = Array.from({ length: 20 }, (_, index) => `a${String.fromCharCode(97 + index)}`);
+  store.set('post', id, { langs: many });
+  expect(await translate(id, 'ko')).toEqual({ status: 400, error: 'lang' });
+});
+
 test('an empty translation is written, with its title, and knows what it was made from', async () => {
   const id = begin('Rain', '## One\n\nIt rains.\n\n```js\nrain()\n```');
   says = [answer('雨', '## 一\n\n下雨了。\n\n```js\nrain()\n```')];
@@ -147,7 +170,7 @@ test('asked twice at once, it is done once', async () => {
 test('nothing is asked for what cannot be done, or by whom may not', async () => {
   const id = begin('Rain', 'One');
   expect(await translate(id, 'en')).toEqual({ status: 400, error: 'lang' });
-  expect(await translate(id, 'xx')).toEqual({ status: 400, error: 'lang' });
+  for (const lang of ['', 'x!', '../en']) expect(await translate(id, lang)).toEqual({ status: 400, error: 'lang' });
   expect((await translate(crypto.randomUUID())).status).toBe(404);
   expect((await translate(id, 'zh', { origin })).status).toBe(401);
   expect((await translate(id, 'zh', { cookie, origin: 'https://elsewhere.example' })).status).toBe(403);

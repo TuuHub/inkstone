@@ -4,7 +4,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { encodeStateAsUpdate } from 'yjs';
 
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
-import { ID, isBody, langsOf, postOfBody, type Post } from '../../shared/model.ts';
+import { ID, isBody, isLang, langsOf, MOST_LANGS, postOfBody, type Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
 import { DOCX, isKind, type Kind } from '../sheets/index.ts';
@@ -72,7 +72,8 @@ export const posts = (house: House) => {
       const post = store.get('post', c.req.param('id'))!;
       const lang = String((await sent<{ lang: string }>(c)).lang ?? '');
       if (!config.ask) return no(404, 'model');
-      if (lang === post.lang || ![...langsOf(post), ...store.settings.languages].includes(lang)) return no(400, 'lang');
+      // One somebody has just added may not have come here yet. It is added with its text then.
+      if (lang === post.lang || !isLang(lang) || (!post.langs.includes(lang) && post.langs.length >= MOST_LANGS)) return no(400, 'lang');
       // A long text takes minutes.
       c.env.wait();
       const made = await translator.translate(post, lang).catch((error: unknown) => { console.error('translate', error); return { trouble: 'answer' as const }; });

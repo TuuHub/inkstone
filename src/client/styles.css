@@ -1192,6 +1192,7 @@ textarea.title::placeholder { opacity: 0.45; }
 }
 
 /* One of the languages behind it has fallen behind. */
+button[data-going] > .icon { animation: breathe 1.8s ease-in-out infinite alternate; }
 button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
 .cover { position: relative; margin-bottom: var(--space-6); }

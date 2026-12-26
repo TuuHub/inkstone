@@ -39,10 +39,12 @@ const BAR = 48;
 export function useThreads(body: string): Thread[] {
   const { sync } = useWorld();
   const remarks = React.useSyncExternalStore(sync.subscribe, () => sync.remarks);
-  return React.useMemo(() => {
-    const here = remarks.filter((remark) => remark.body === body).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    return here.filter((remark) => !remark.parent && !remark.closed).map((first) => ({ first, answers: here.filter((remark) => remark.parent === first.id) }));
-  }, [remarks, body]);
+  return React.useMemo(() => threadsIn(remarks, body), [remarks, body]);
+}
+
+export function threadsIn(remarks: Remark[], body: string): Thread[] {
+  const here = remarks.filter((remark) => remark.body === body).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return here.filter((remark) => !remark.parent && !remark.closed).map((first) => ({ first, answers: here.filter((remark) => remark.parent === first.id) }));
 }
 
 /** What the text marks: every thread with a place, and the one being written. */
