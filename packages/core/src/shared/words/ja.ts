@@ -359,6 +359,7 @@ export const ja = {
   'Signed out': 'ログアウトしました',
   'Unsynced changes will be lost': '同期されていない変更は失われます',
   'Added': '追加しました',
+  'This device has a passkey already': 'このデバイスには登録済みのパスキーがあります',
   'Sign-in': 'ログイン',
   'Passkey': 'パスキー',
   'Removed': '削除しました',

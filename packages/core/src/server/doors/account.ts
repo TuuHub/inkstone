@@ -1,12 +1,12 @@
 // What somebody goes by, and how they get in: their own, whoever they are.
 
+import { deviceOf } from '@bunizao/sign-in';
 import { Hono } from 'hono';
 
 import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
 import { SETTINGS } from '../../shared/model.ts';
 import { TONGUES } from '../../shared/words.ts';
-import { deviceOf } from '../device.ts';
 import { leadsOut } from '../face.ts';
 import type { Whence } from '../reminders.ts';
 import { done, json, no, reads, sent, type Env } from './door.ts';
@@ -90,7 +90,7 @@ export const account = ({ store, auth, files, introduce, hangUp, prefs, prefer, 
 
   .post('/passkey/options', reads, async (c) => json(await auth.registerOptions(store.settings.name, c.get('me').id)))
   .post('/passkey/register', reads, async (c) => {
-    const kept = await auth.register(await sent(c) as Parameters<typeof auth.register>[0], c.req.raw, c.get('me').id).catch(() => false);
+    const kept = await auth.register(await sent(c), c.req.raw, c.get('me').id).catch(() => false);
     return kept ? done() : no(400, 'passkey');
   })
   .delete('/passkey/:id', reads, (c) => { auth.removePasskey(c.req.param('id'), c.get('me').id); return done(); });

@@ -105,7 +105,7 @@ async function check(model: string, known?: Known): Promise<string | null> {
 async function plant({ model, file, finds, ...edit }: Mistake): Promise<string | null> {
   const copy = mkdtempSync(join(tmpdir(), 'models-'));
   try {
-    for (const part of ['packages', 'src', 'cloudflare', HERE, 'tests/models.ts', 'tests/fakes.ts', 'tests/r2.ts', 'tests/edge.ts', 'wrangler.jsonc', 'tests/authenticator.ts', 'package.json', 'tsconfig.json']) {
+    for (const part of ['packages', 'src', 'cloudflare', HERE, 'tests/models.ts', 'tests/fakes.ts', 'tests/r2.ts', 'tests/edge.ts', 'wrangler.jsonc', 'package.json', 'tsconfig.json']) {
       cpSync(join(ROOT, part), join(copy, part), { recursive: true, filter: (from) => !from.includes('node_modules') });
     }
     symlinkSync(join(ROOT, 'node_modules'), join(copy, 'node_modules'));

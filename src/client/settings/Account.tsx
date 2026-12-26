@@ -114,7 +114,7 @@ export function Account() {
   const needed = (text: string) => (text ? { good: text } : { bad: t('Required') });
 
   const passkeys = seen?.passkeys ?? [];
-  const addKey = () => void addPasskey().then((added) => { if (added) { say(t('Added')); load(); } }, failed);
+  const addKey = () => void addPasskey().then((added) => { if (added === 'had') say(t('This device has a passkey already')); else if (added) { say(t('Added')); load(); } }, failed);
   const dropKey = (id: string) => void api.removePasskey(id).then(() => { load(); say(t('Removed')); }, failed);
 
   const devices = seen?.devices ?? [];

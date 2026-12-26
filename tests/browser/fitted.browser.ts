@@ -42,7 +42,8 @@ test('a line of them is as high as one of PingFang', async ({ page }) => {
   const high = await page.evaluate(async () => {
     const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/faces/face-han.css' });
     await new Promise((done) => { link.onload = done; document.head.append(link); });
-    await document.fonts.load("100px 'Chinese Fitted'", '雨');
+    // The space too, which lies in another slice: WebKit takes the height of a line from the font it has for that.
+    await document.fonts.load("100px 'Chinese Fitted'", ' 雨');
     const pen = document.createElement('canvas').getContext('2d')!;
     pen.font = "100px 'Chinese Fitted'";
     const { fontBoundingBoxAscent, fontBoundingBoxDescent } = pen.measureText('雨');

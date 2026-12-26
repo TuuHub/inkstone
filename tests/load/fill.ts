@@ -69,7 +69,7 @@ const session = db.query("INSERT INTO sessions (hash, expires_at, device, create
 const now = new Date();
 const later = now.getTime() + 90 * 24 * 3_600_000;
 db.transaction(() => {
-  const let_in = (person: string, name: string) => { const token = `load_${name}`; session.run(hash(token), later, now.toISOString(), new Date(later).toISOString(), person); cookies.push(`inkstone=${token}`); };
+  const let_in = (person: string, name: string) => { const token = `load_${name}`.padEnd(43, '_'); session.run(hash(token), later, now.toISOString(), new Date(later).toISOString(), person); cookies.push(`inkstone=${token}`); };
   let_in('owner', 'owner');
   for (let n = 0; n < PEOPLE; n += 1) {
     const made = app.people.invite(`one-${n}@example.com`, { may: 'write', spaces: n % 2 ? null : [MAIN] });
