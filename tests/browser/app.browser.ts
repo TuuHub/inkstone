@@ -1709,6 +1709,22 @@ test('the line under a cover is one text, whose picture it is included', async (
   await expect(line).toHaveText('');
 });
 
+test('the key for a link works at once on a word just chosen', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const line = textOf(page).locator('p').nth(1);
+  await line.click();
+  await expect(textOf(page)).toBeFocused();
+  // In one breath, before anything is drawn anew: a slow browser hands over the two like this.
+  await line.evaluate((el) => {
+    const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+    getSelection()!.setBaseAndExtent(words, 4, words, 8);
+    const mac = navigator.platform.startsWith('Mac');
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', keyCode: 75, metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('toolbar', { name: 'Formatting' })).toHaveAttribute('data-mode', 'link');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
 test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await page.goto('/settings/write');
   const asks = page.locator('.sets .ask');
