@@ -28,7 +28,7 @@ describe('settings', () => {
   test('of one person', () => same(Object.keys(NEW_PREFS), [
     'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
-    'folds', 'recent', 'code', 'maths', 'sheet', 'desk', 'touch',
+    'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
   test('of one screen', () => same(ON_SCREEN, ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'], WHY));
 });

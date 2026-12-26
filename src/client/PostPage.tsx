@@ -87,7 +87,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   useMeasure(lang);
   const { sync } = world;
   const { name } = useSettings();
-  const { count, more } = usePrefs();
+  const { count, more, stacked } = usePrefs();
   const writes = useAllows('write', post);
   const speaks = useAllows('suggest', post);
   const publishes = useAllows('publish', post);
@@ -422,6 +422,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 scroller={scroller}
                 before={looking?.before}
                 edit={looking?.edit}
+                stacked={stacked}
                 stays={looking?.stays}
                 hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : translating.hint}
                 starts={translating.starts}

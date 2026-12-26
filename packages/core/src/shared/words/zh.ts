@@ -766,6 +766,7 @@ export const zh = {
   'Replaced {n} place|Replaced {n} places': '替换了 {n} 处',
   'Previous change': '上一处',
   'Next change': '下一处',
+  'Paragraph by paragraph': '逐段对照',
   '{count} changes': '{count} 处',
   'Rename': '重命名',
   'Back to writing': '回到编辑',
