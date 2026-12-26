@@ -1939,6 +1939,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .publish-url a:hover { color: var(--accent); }
 .publish-what { margin-bottom: var(--space-2); color: var(--ink-2); }
 .publish-held { margin: calc(var(--space-1) * -1) 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
+/* What it comes in beside the original, each on or off. */
+.publish-langs { margin-bottom: var(--space-2); }
+.publish-langs > .set-row { padding-inline: 0; }
+.publish-langs > .publish-held { margin: 0; }
 .publish-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
 .take-down { color: var(--ink-2); }
 .publish-foot > :first-child:not(:only-child) { margin: 0 auto 0 calc(var(--space-3) * -1); }

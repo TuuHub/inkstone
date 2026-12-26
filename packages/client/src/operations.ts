@@ -64,6 +64,7 @@ export interface Post {
   authors?: string[];
   translations?: string[];
   translations_behind?: string[];
+  translations_kept_back?: string[];
   fields?: Record<string, string | number | boolean | string[]>;
   published_at?: string | null;
   url?: string | null;
@@ -960,6 +961,8 @@ export interface Operations {
     }[];
     /** With lang: says all the original does. */
     caught_up?: boolean;
+    /** With lang: not published. */
+    keep_back?: boolean;
     /** Put away, or brought back. */
     archived?: boolean;
     /** What for, in a few words of the owner's language. The very same for all of one matter: they see it, keep it or take it back as one. */

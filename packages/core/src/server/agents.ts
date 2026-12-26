@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -433,7 +433,7 @@ export class Agents {
 
   /** Fields as an agent would write them: the other way round from `readField`. */
   private spoken(set: object): Record<string, unknown> {
-    const names: Record<string, string> = { title: 'title', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
+    const names: Record<string, string> = { title: 'title', keptBack: 'translations_kept_back', excerpt: 'excerpt', seoTitle: 'seo_title', seoDescription: 'seo_description', shareImage: 'share_image', shareImageAlt: 'share_image_alt', shareImageCaption: 'share_image_caption', shareImageBy: 'share_image_by', langs: 'translations', publishedAt: 'published_at' };
     const said: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(set)) {
       const [name, key] = field.split(':') as [string, string | undefined];
@@ -490,6 +490,10 @@ export class Agents {
     }
     for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
+    }
+    if (input.keep_back !== undefined) {
+      if (!post || lang === post.lang) throw new Mistake('The original cannot be kept back alone. Say with lang which translation.');
+      set.keptBack = [...(post.keptBack ?? []).filter((one) => one !== lang), ...(input.keep_back === true ? [lang] : [])];
     }
     if (Array.isArray(set.credits)) set.credits = set.credits.map((credit: { model?: string; note?: string }) => ({ ai: String(credit.model ?? ''), note: String(credit.note ?? '') }));
     if (set.shareImage !== undefined) {
@@ -615,6 +619,7 @@ export class Agents {
     const stage = this.stageOf(post);
     const own = fieldsOf(space);
     const behind = langsOf(post).filter((lang) => this.behind(post, lang));
+    const back = langsOf(post).filter((lang) => isKeptBack(post, lang));
     const said = stage ? { stage } : {};
     const place = space && isByHand(space) && !post.keptAs ? { under: post.under || null, order: post.order, notes_under: this.store.by('post', 'under', post.id).length } : {};
     if (post.keptAs) return { ...common, kind: post.keptAs };
@@ -635,6 +640,7 @@ export class Agents {
       authors: authorsOf(post, this.store.settings).map(({ name }) => name),
       translations: langsOf(post).slice(1),
       ...(behind.length ? { translations_behind: behind } : {}),
+      ...(back.length ? { translations_kept_back: back } : {}),
       ...(own.length ? { fields: fieldsFor(post, own) } : {}),
       published_at: post.publishedAt,
       url: post.live?.url ?? null,
@@ -941,7 +947,7 @@ export class Agents {
         name: 'set_post',
         description: 'Changes fields of a post or note: titles, address, tags, authors, cover, search and sharing, visibility, how far along it is, where it is kept, whether it is deferred or archived.',
         needs: 'write',
-        properties: { post: POST, lang: LANG, ...FIELDS, caught_up: flag('With lang: says all the original does.'), archived: flag('Put away, or brought back.'), why: WHY },
+        properties: { post: POST, lang: LANG, ...FIELDS, caught_up: flag('With lang: says all the original does.'), keep_back: flag('With lang: not published.'), archived: flag('Put away, or brought back.'), why: WHY },
         required: ['post'],
         run: (input) => {
           const post = this.post(input, agent);

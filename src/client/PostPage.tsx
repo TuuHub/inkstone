@@ -4,7 +4,7 @@ import * as React from 'react';
 
 import { madeFrom } from '#core/shared/behind.ts';
 import type { Issue } from '#core/shared/checks.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
+import { authorsOf, bodyId, hasSteps, inLang, isByHand, isKeptBack, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
@@ -596,7 +596,7 @@ function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: 
       id: code,
       label: ownName(code),
       checked: code === lang,
-      ...(code === post.lang ? {} : reading.texts[code]?.empty ? { hint: t('Not written yet') } : reading.texts[code]?.behind ? { hint: t('Original changed') } : {}),
+      ...(code === post.lang ? {} : reading.texts[code]?.empty ? { hint: t('Not written yet') } : reading.texts[code]?.behind ? { hint: t('Original changed') } : isKeptBack(post, code) ? { hint: t('Kept back') } : {}),
       run: () => go(to.text(post, code)),
     })),
     ...(writes ? languages.filter((code) => !all.includes(code)) : []).map((code, index) => ({

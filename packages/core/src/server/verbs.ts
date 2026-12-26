@@ -98,7 +98,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, waiting suggestions too, not those of readers.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin, suggestions too, not those of readers.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('In posts: words in the title, slug or text. In photos: what to show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -130,8 +130,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers will see it, good for twelve hours. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
-        setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes for it.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
+        as: [string('preview: an address that shows the post as readers will see it, good for 12 h. file: a Markdown file with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
         guide: [string('Instead: how to write a block, for set_up, or a widget, for attach. Read before the first.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
@@ -233,7 +233,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'publish',
       leads: ['publish_post', 'retry_release', 'unpublish_post', 'share_note'],
-      description: () => 'Puts a post, or its changes since it went out, before readers, now or at a time. Also takes it back. Only when the owner asked for it. Without the permission this asks them.',
+      description: () => 'Puts a post, or its changes since it went out, before readers, now or at a time. Also takes it back. Only when the owner asked. Without the permission this asks them.',
       properties: {
         post: [POST],
         at: [of('publish_post', 'at'), 'publish_post'],
@@ -298,7 +298,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of.'), 'make_link_card'],
-        code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and put in the new address.'), 'make_widget'],
+        code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and use the new address.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares of it from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
@@ -320,7 +320,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
       description: () => `Changes how all of this is set up, leaving what you do not name. Only when the owner asked for it. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
-        name: [string('Which space, tag or site. Left out, a space or tag is made new, and a site is the first.'), 'save_space', 'save_tag', 'connect_site'],
+        name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],
         set: [{ type: 'object', description: 'What to change: each name with its value.' }],
       },
       required: ['what', 'set'],
@@ -362,7 +362,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on listening.',
+      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },

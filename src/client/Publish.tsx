@@ -1,12 +1,13 @@
 import * as React from 'react';
 
 import type { Issue } from '#core/shared/checks.ts';
-import { slugFor, type Post } from '#core/shared/model.ts';
+import { bodyId, isKeptBack, slugFor, type Post } from '#core/shared/model.ts';
 import { BROUGHT, listed, relay, t } from '#core/shared/words.ts';
 import { takeDown } from './actions.ts';
 import { api, Refused } from './api.ts';
 import { Ask } from './Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
+import { SwitchRow } from '#ui/Rows.tsx';
 import { languageName, nameOf, publicUrl, useLastRelease, usePosts, useStatus, useWorld, type Reading } from './library.tsx';
 import { Dot, STATE_NAMES, useStanding } from './parts.tsx';
 import { Faces, inShort, needItems, useNeeds, type Seeing } from './Waiting.tsx';
@@ -96,6 +97,10 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   // Nobody puts out what they have not seen.
   const held = busy || stops.length > 0 || !reading.whole;
   const langs = Object.entries(reading.texts).filter(([lang, text]) => lang === post.lang || !text.empty).map(([lang]) => lang);
+  const going = langs.filter((lang) => !isKeptBack(post, lang));
+  /** Readers have an older one in this language, and go on having it. */
+  const stays = langs.filter((lang) => !going.includes(lang) && post.live?.fields.langs?.includes(lang) && post.live.bodies[bodyId(post, lang)]);
+  const send = (lang: string, on: boolean) => sync.update('post', post.id, { keptBack: [...(post.keptBack ?? []).filter((one) => one !== lang), ...(on ? [] : [lang])] });
 
   // The moment it is really out there deserves a word, wherever the eye is by then.
   const last = React.useRef(release?.state);
@@ -145,7 +150,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   const shown = decodeURIComponent(address).replace(/^https?:\/\//u, '').split(/(?<=\/)/u).map((part, at) => <React.Fragment key={at}>{at > 0 && <wbr />}{part}</React.Fragment>);
   const what = (
     <p className="publish-what">
-      {langs.length > 1 && `${listed(langs.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
+      {going.length > 1 && `${listed(going.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
     </p>
   );
   return (
@@ -169,6 +174,12 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               : what}
             <Ask of="publish" onOpen={close} />
           </div>
+          {at === null && langs.length > 1 && (
+            <div className="publish-langs">
+              {langs.filter((lang) => lang !== post.lang).map((lang) => <SwitchRow key={lang} name={t('Publish {language} as well', { language: languageName(lang) })} on={going.includes(lang)} onChange={(on) => send(lang, on)} />)}
+              {stays.length > 0 && <p className="publish-held">{t('Readers keep the {languages} they have', { languages: listed(stays.map(languageName)) })}</p>}
+            </div>
+          )}
           {at !== null ? (
             <form className="publish-time" onSubmit={(event) => { event.preventDefault(); void schedule(at); }}>
               <DayTime label={t('Schedule')} autoFocus min={asLocal(new Date())} value={at} onChange={setAt} />

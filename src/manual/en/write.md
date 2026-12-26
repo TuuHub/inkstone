@@ -136,6 +136,8 @@ Add a language to a post with `⌘K`, and write the two side by side. Which lang
 
 Change the original later, and that button has a dot. The translation then says in how many places the original has changed. Ask an agent to update it, which changes only what no longer matches, or press **It is up to date** once you have seen to it yourself. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
 
+A translation that is not ready can stay in while the rest goes out: turn off **Publish … as well** where you publish. If readers have an older one, they keep it. To take a language away from them, take it off the post.
+
 ## The way you like it
 
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. **Restore defaults** comes up beside what you have changed, and can be undone. There is also:

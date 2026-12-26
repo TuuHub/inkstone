@@ -520,6 +520,12 @@
       "type": "string"
      }
     },
+    "translations_kept_back": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "fields": {
      "type": "object",
      "additionalProperties": {

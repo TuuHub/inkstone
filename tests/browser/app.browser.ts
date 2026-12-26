@@ -2543,3 +2543,33 @@ test('a translation says when its original has changed, and stops once it has ca
   await expect(page.getByText('日本語', { exact: true })).toBeVisible();
   await expect(page.getByText('Tell me when the original changes')).toHaveCount(0);
 });
+
+test('a translation can stay in while the original goes out', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await page.locator('.publish-button').click();
+  const box = page.getByRole('dialog', { name: 'Publish' });
+  const chinese = box.getByRole('switch', { name: 'Publish Chinese as well' });
+  await expect(chinese).toBeChecked();
+  await expect(box.locator('.publish-what')).toContainText('English and Chinese');
+  await box.getByText('Publish Chinese as well').click();
+  await expect(chinese).not.toBeChecked();
+  await expect(box.locator('.publish-what')).not.toContainText('Chinese');
+  // Nobody has it yet, so there is nothing they keep.
+  await expect(box.locator('.publish-held')).toHaveCount(0);
+  await box.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
+  await page.keyboard.press('Escape');
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await expect(page.getByText(/中文\s*Kept back/u).first()).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // It is written on, and that is nobody's news until it is let out.
+  await page.locator('.publish-button').click();
+  await chinese.click();
+  await expect(box.getByRole('button', { name: 'Update', exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(page.locator('.publish-button')).toHaveAttribute('data-standing', 'live');
+  await chinese.click();
+  await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
+});
