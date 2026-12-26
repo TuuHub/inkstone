@@ -455,6 +455,10 @@ export function addressOf(post: Pick<Post, 'slug' | 'lang' | 'space'> & Partial<
   return isDated(address) ? dated(address, post.publishedAt ? new Date(post.publishedAt) : new Date(), at?.zone || 'UTC') : address;
 }
 
+const hostOf = (address: string) => URL.parse(address)?.host.replace(/^www\./u, '');
+/** Where a text first appeared, when that is another site. On its own site a post has one address, `own`, and an address typed in beside it can only be wrong. */
+export const firstOf = (canonical: string, own: string): string => (hostOf(canonical) === hostOf(own) ? '' : canonical);
+
 /** What a post begun now starts with. */
 export const newLangs = ({ languages, translate }: SettingsFields, lang = languages[0]!): Pick<PostFields, 'lang' | 'langs'> =>
   ({ lang, langs: translate ? languages.filter((other) => other !== lang) : [] });

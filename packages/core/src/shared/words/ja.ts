@@ -39,6 +39,8 @@ export const ja = {
   'Cover alt text': 'カバーの代替テキスト',
   'Search title': '検索用タイトル',
   'Search description': '検索用の説明',
+  'Canonical address': '正規URL',
+  'First on another site': '初出は別のサイト',
   'First published at': '初出のURL',
   'Incomplete address': 'URLが不完全です',
   'Search engines': '検索エンジンへの表示',

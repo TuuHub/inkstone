@@ -35,6 +35,8 @@ export const zh = {
   'Cover alt text': '封面描述',
   'Search title': '搜索标题',
   'Search description': '搜索描述',
+  'Canonical address': '规范网址',
+  'First on another site': '首发于其他网站',
   'First published at': '首发地址',
   'Incomplete address': '网址不完整',
   'Search engines': '搜索引擎收录',

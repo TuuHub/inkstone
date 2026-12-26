@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
-import { authorsOf, bodyId, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -528,7 +528,12 @@ export class Agents {
       });
     }
     if (input.tags !== undefined) set.tags = this.tagIds(input.tags, agent);
-    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent))));
+    const space = () => String(set.space ?? post?.space ?? this.homeOf(set.under as string, agent));
+    if (input.canonical) {
+      const own = this.releases.url({ ...NEW_POST, ...post, ...set, space: space() } as Post, at.lang);
+      if (!firstOf(String(input.canonical), own)) throw new Mistake('That is on its own site, where its address is made of the space and the slug. canonical is only for a text that was on another site first.');
+    }
+    if (input.fields !== undefined) Object.assign(set, this.answers(input.fields, space()));
     return set as Partial<PostFields>;
   }
 
@@ -749,7 +754,7 @@ export class Agents {
             seo_title: inLang(post, 'seoTitle', lang),
             seo_description: inLang(post, 'seoDescription', lang),
             credits: creditsOf(post),
-            ...Object.fromEntries(MORE.filter(([, field]) => post[field] !== NEW_POST[field]).map(([name, field]) => [name, post[field]])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
+            ...Object.fromEntries(MORE.map(([name, field]) => [name, field, field === 'canonical' ? firstOf(post.canonical, this.releases.url(post, post.lang)) : post[field]] as const).filter(([, field, value]) => value !== NEW_POST[field]).map(([name, , value]) => [name, value])) as { [One in typeof MORE[number] as One[0]]?: Post[One[1]] },
             ...onPaper(post),
             ...(post.follows ? { from: post.follows } : {}),
             ...(may(agent, 'suggest') && rules?.page !== post.id ? toldOf(rules) : {}),

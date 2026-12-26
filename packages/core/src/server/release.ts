@@ -8,7 +8,7 @@ import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, firstOf, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Audio } from '../shared/speech.ts';
 import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
@@ -255,7 +255,7 @@ export class Releases {
       shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
       shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
       shareImageBy: post.shareImageBy,
-      canonical: post.canonical,
+      canonical: firstOf(post.canonical, this.url(post, post.lang)),
       noindex: post.noindex,
       comments: post.comments,
       fields: fieldsFor(post, this.fields(post)),

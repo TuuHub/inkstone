@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { DESCRIPTION_ROOM, room, TITLE_ROOM } from '#core/shared/checks.ts';
-import { inLang, langField, said, type Post, type PostFields } from '#core/shared/model.ts';
+import { firstOf, inLang, langField, said, type Post, type PostFields } from '#core/shared/model.ts';
 import { atWidth } from '#core/shared/pictures.ts';
 import { t } from '#core/shared/words.ts';
 import { Card, cardOf } from './Card.tsx';
@@ -10,6 +10,7 @@ import { Icon } from '#ui/icons.tsx';
 import { publicUrl, siteName, useSettings, useWorld } from './library.tsx';
 import { Logo } from './Marks.tsx';
 import { Area, Line, Row } from './parts.tsx';
+import { Moved, Slug } from './Slug.tsx';
 import { Button, Switch } from './ui/ui.tsx';
 
 /** Cuts where a results page would. */
@@ -85,17 +86,40 @@ export function Seo({ post, lang, opening }: { post: Post; lang: string; opening
           <Area label={t('Cover alt text')} className="field" value={post.shareImageAlt} onChange={(shareImageAlt) => set({ shareImageAlt })} />
         </div>
       )}
-      <div className="prop prop-tall" data-field="canonical">
-        <span className="prop-name">{t('First published at')}</span>
-        <span className="field"><Line
-          label={t('First published at')}
-          placeholder="https://"
-          value={post.canonical}
-          check={(text) => (!text || /^https?:\/\/\S+\.\S+$/u.test(text) ? { good: text } : { bad: t('Incomplete address') })}
-          onSave={(canonical) => set({ canonical })}
-        /></span>
-      </div>
+      <Canonical post={post} />
       <Row name={t('Search engines')} field="noindex"><Switch label={t('Search engines')} on={!post.noindex} onChange={(on) => set({ noindex: !on })} /></Row>
+    </div>
+  );
+}
+
+/** The address search engines are to know it by: its own, unless it was on another site first. */
+function Canonical({ post }: { post: Post }) {
+  const world = useWorld();
+  const first = firstOf(post.canonical, publicUrl(world, post));
+  const [asked, setAsked] = React.useState(false);
+  const set = (canonical: string) => world.sync.update('post', post.id, { canonical });
+  if (!first && !asked) return (
+    <div className="prop prop-tall" data-field="canonical">
+      <span className="prop-name">{t('Canonical address')}<Button onClick={() => setAsked(true)}>{t('First on another site')}</Button></span>
+      <Slug post={post} className="field" label={t('Canonical address')} whole />
+      <Moved post={post} />
+    </div>
+  );
+  return (
+    <div className="prop prop-tall" data-field="canonical">
+      <span className="prop-name">{t('First published at')}{first && <Button onClick={() => { setAsked(false); set(''); }}>{t('Remove')}</Button>}</span>
+      <span className="field"><Line
+        label={t('First published at')}
+        placeholder="https://"
+        value={first}
+        autoFocus={asked}
+        check={(text) => {
+          const good = firstOf(text, publicUrl(world, post));
+          return !good || /^https?:\/\/\S+\.\S+$/u.test(good) ? { good } : { bad: t('Incomplete address') };
+        }}
+        onSave={set}
+        onLeave={() => setAsked(false)}
+      /></span>
     </div>
   );
 }

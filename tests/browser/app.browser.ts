@@ -1262,6 +1262,40 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
 });
 
+test('of its address only the last part of a post can be typed, and another site is asked for by itself', async ({ inside: page }) => {
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  const panel = page.getByRole('complementary', { name: 'Properties' });
+  const address = panel.getByRole('textbox', { name: 'Address', exact: true });
+  await expect(panel.locator('[data-field="slug"] .line-prefix')).toHaveText(/^\/read\/$/u);
+  await panel.getByRole('button', { name: 'Search and sharing' }).click();
+  const field = panel.locator('[data-field="canonical"]');
+  const own = field.getByRole('textbox', { name: 'Canonical address' });
+  await expect(field.locator('.line-prefix')).toHaveText(/^localhost:\d+\/read\/$/u);
+  // However long that is, it does not make the panel wider than it is.
+  expect(await panel.evaluate((element) => [element, ...element.querySelectorAll('.panel-in, .panel-in *')].filter(({ scrollWidth, clientWidth, tagName }) => tagName !== 'INPUT' && clientWidth > 0 && scrollWidth > clientWidth + 20).length)).toBe(0);
+  // A whole address that is pasted gives its last part, and both places show the same one.
+  await own.fill('https://example.com/some-rain/');
+  await own.press('Enter');
+  await expect(own).toHaveValue('some-rain');
+  await expect(address).toHaveValue('some-rain');
+
+  const elsewhere = field.getByRole('button', { name: 'First on another site' });
+  const first = field.getByRole('textbox', { name: 'First published at' });
+  await elsewhere.click();
+  await expect(first).toBeFocused();
+  // One on the same site is no other site.
+  await first.fill(`${new URL(page.url()).origin}/some-rain`);
+  await first.press('Enter');
+  await expect(own).toHaveValue('some-rain');
+  await elsewhere.click();
+  await first.fill('https://other.example/rain');
+  await first.press('Enter');
+  await expect(first).toHaveValue('https://other.example/rain');
+  await field.getByRole('button', { name: 'Remove' }).click();
+  await expect(own).toHaveValue('some-rain');
+});
+
 test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {
   const head = page.locator('.head');
   const name = head.locator('.head-now');
