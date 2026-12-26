@@ -510,6 +510,13 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the 《rain》');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(line).toHaveText('Read the rain');
+  // All of a text, over two lines.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await compose('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
 });
 
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {

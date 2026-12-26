@@ -116,7 +116,9 @@ export const Around = Extension.create<AroundOptions>({
           compositionstart(view) {
             clearTimeout(timer);
             const chosen = wordsIn(view.state);
-            before = chosen && { doc: view.state.doc, chosen };
+            const { doc } = view.state;
+            // All of a text is chosen with its lines, and one of those stays for the sign: so from its first letter to its last.
+            before = chosen && { doc, chosen: chosen instanceof AllSelection ? TextSelection.between(doc.resolve(0), doc.resolve(doc.content.size)) : chosen };
             return false;
           },
           compositionend(view, { data }) {
