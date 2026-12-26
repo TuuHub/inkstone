@@ -54,8 +54,8 @@ export function WorldProvider({ value, children }: { value: World; children: Rea
   const you = React.useSyncExternalStore(sync.subscribe, () => sync.you ?? null);
   const host = React.useMemo(() => value.hostOf(blocks), [value, blocks]);
   const world = React.useMemo(() => {
-    const { may: level, without, spaces, places, people, faces } = you ?? value.library;
-    return { ...value, host, library: { ...value.library, may: level, without, spaces, places, people, faces } };
+    const { may: level, without, spaces, places, people, faces, asks } = you ?? value.library;
+    return { ...value, host, library: { ...value.library, may: level, without, spaces, places, people, faces, asks } };
   }, [value, host, you]);
   return <WorldContext.Provider value={world}><HostProvider value={world.host}>{children}</HostProvider></WorldContext.Provider>;
 }

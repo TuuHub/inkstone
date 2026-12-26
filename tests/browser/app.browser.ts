@@ -1717,6 +1717,29 @@ test('in focus mode the line that is written stays where it is', async ({ inside
   await seen('1');
 });
 
+test('a model is chosen under settings, by its maker or by its address, and no key is kept in the demo', async ({ inside: page }) => {
+  await page.goto('/settings/ai');
+  const row = (name: string) => page.locator(`.sets [data-name="${name}"]`);
+  await expect(page.getByRole('button', { name: 'OpenAI' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('Base URL')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Claude' }).click();
+  await expect(row('API Token').getByRole('link', { name: 'Get a key' })).toHaveAttribute('href', /claude/u);
+  await page.getByRole('button', { name: 'Custom' }).click();
+  // There is no list of what it has.
+  await row('Model').getByRole('textbox').fill('small');
+  await page.keyboard.press('Enter');
+  await row('API Token').getByLabel('API Token').fill('made-up');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The demo keeps no API tokens')).toBeVisible();
+  await row('Base URL').getByRole('textbox').fill('https://example.com/v1');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('The demo asks no service of your own')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Custom' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('Model').getByRole('textbox')).toHaveValue('small');
+  await expect(row('Connection')).toHaveCount(0);
+});
+
 test('what is read out is ticked in one menu', async ({ inside: page }) => {
   await page.goto('/settings/speech');
   const range = page.locator('[data-name="What is read"]').getByRole('button');
@@ -2443,10 +2466,36 @@ test('what happened here lately can be copied, without a word that was written',
   expect(log).not.toMatch(/Walden|secret/u);
 });
 
+/** As if the owner had set one up. The demo keeps nobody's key. */
+const withModel = async (page: Page) => {
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await page.routeWebSocket(/\/sync$/u, (line) => {
+    const server = line.connectToServer();
+    server.onMessage((said) => line.send(typeof said === 'string' ? said.replace('"asks":false', '"asks":true') : said));
+  });
+};
+
 /** In the menu that is open: the languages it could come in are one step further. */
 const addIn = async (page: Page, name: string) => {
   await page.getByRole('menuitem', { name: 'Add translation' }).click();
   await page.locator('.menu-beside').getByRole('menuitem', { name }).click();
+};
+
+/** The library comes in these too. A page opened anew before that was saved would not know. */
+const comesIn = async (page: Page, languages: Record<string, string>) => {
+  await page.goto('/settings/write');
+  for (const [code, name] of Object.entries(languages)) {
+    await page.getByRole('button', { name: 'Add translation' }).click();
+    await page.getByRole('combobox', { name: 'Search languages' }).fill(name);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate((lang) => new Promise<boolean>((done) => {
+      const open = indexedDB.open('inkstone');
+      open.onsuccess = () => {
+        const asked = open.result.transaction('records').objectStore('records').getAll();
+        asked.onsuccess = () => { open.result.close(); done(new RegExp(`"languages":\\[[^\\]]*"${lang}"`, 'u').test(JSON.stringify(asked.result))); };
+      };
+    }), code)).toBe(true);
+  }
 };
 
 /** What `/` offers first in a translation nobody has begun. */
@@ -2460,10 +2509,7 @@ const saysThere = (page: Page) => textOf(page).locator('p').first();
 
 test('the languages of a post are behind the one in sight, and one more is begun there', async ({ inside: page }) => {
   // One is to choose from only once the library has another.
-  await page.goto('/settings/write');
-  await page.getByRole('button', { name: 'Add translation' }).click();
-  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
-  await page.keyboard.press('Enter');
+  await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
   const now = page.locator('.head').getByRole('button', { name: /^Language / });
   await expect(now).toHaveText('English');
@@ -2482,10 +2528,7 @@ test('the languages of a post are behind the one in sight, and one more is begun
 });
 
 test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
-  await page.goto('/settings/write');
-  await page.getByRole('button', { name: 'Add translation' }).click();
-  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
-  await page.keyboard.press('Enter');
+  await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
   await page.locator('.head').getByRole('button', { name: /^Language / }).click();
   await addIn(page, '日本語');
@@ -2502,7 +2545,7 @@ test('what is copied from the original does not take the place of what was writt
 });
 
 test('with no agent, the model of the server translates, and says so when it cannot', async ({ inside: page }) => {
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await withModel(page);
   await page.evaluate(async () => {
     const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
     for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
@@ -2513,10 +2556,7 @@ test('with no agent, the model of the server translates, and says so when it can
     const status = await new Promise<number>((resolve) => { answers = resolve; });
     await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
   });
-  await page.goto('/settings/write');
-  await page.getByRole('button', { name: 'Add translation' }).click();
-  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
-  await page.keyboard.press('Enter');
+  await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
   await page.locator('.head').getByRole('button', { name: /^Language / }).click();
   await addIn(page, '日本語');
@@ -2542,7 +2582,7 @@ test('with no agent, the model of the server translates, and says so when it can
 });
 
 test('several languages are translated at once, each says how far it is, and any other can be added by its name', async ({ inside: page }) => {
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await withModel(page);
   await page.evaluate(async () => {
     const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
     for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });
@@ -2554,12 +2594,7 @@ test('several languages are translated at once, each says how far it is, and any
     waiting.delete(lang);
     await route.fulfill({ status, json: status === 200 ? { done: 'written' } : { error: 'answer' } });
   });
-  await page.goto('/settings/write');
-  for (const name of ['Japanese', 'French']) {
-    await page.getByRole('button', { name: 'Add translation' }).click();
-    await page.getByRole('combobox', { name: 'Search languages' }).fill(name);
-    await page.keyboard.press('Enter');
-  }
+  await comesIn(page, { ja: 'Japanese', fr: 'French' });
   await page.goto('/p/demo-start');
   await expect(textOf(page)).toContainText('Inkstone is a writing app');
   const now = page.locator('.head').getByRole('button', { name: /^Language / });
@@ -2649,10 +2684,7 @@ test('the first translation is found under more, and by its name in Chinese', as
 });
 
 test('a translation says when its original has changed, and stops once it has caught up', async ({ inside: page }) => {
-  await page.goto('/settings/write');
-  await page.getByRole('button', { name: 'Add translation' }).click();
-  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
-  await page.keyboard.press('Enter');
+  await comesIn(page, { ja: 'Japanese' });
   await page.goto('/p/demo-start');
   const now = page.locator('.head').getByRole('button', { name: /^Language / });
   await now.click();
@@ -2704,7 +2736,7 @@ test('a translation says when its original has changed, and stops once it has ca
 });
 
 test('once each suggestion of the model has a yes, the translation is up to date', async ({ inside: page }) => {
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });
+  await withModel(page);
   await page.evaluate(async () => {
     const { agents } = await (await fetch('/api/agents')).json() as { agents: { id: string }[] };
     for (const { id } of agents) await fetch(`/api/agents/${id}`, { method: 'DELETE' });

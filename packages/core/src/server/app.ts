@@ -34,6 +34,7 @@ import { nameOf } from './library-tools.ts';
 import { Notices } from './notices.ts';
 import { People, Sight, type Member } from './people.ts';
 import type { Lock } from './lock.ts';
+import { Models } from './model.ts';
 import { Photos } from './photos.ts';
 import { Preferences } from './prefs.ts';
 import { Newcomers } from './newcomers.ts';
@@ -200,8 +201,9 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   }
   const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me) } }; };
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me), asks: Boolean(models.now) } }; };
   const photos = new Photos(config, db, lock);
+  const models = new Models(db, config, lock);
   const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
   /** Every page of theirs that is open turns at once. Says what is wrong with it, or nothing. */
   const prefer = (person: string, set: Record<string, unknown>): string | null => {
@@ -297,7 +299,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
   const remarks = new Remarks(store, texts, people);
-  const translator = new Translator(store, texts, remarks, config);
+  const translator = new Translator(store, texts, remarks, models);
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
@@ -478,7 +480,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates, translator,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, once, prefs, prefer, backups, remarks, updates, translator,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard,
   };
 }

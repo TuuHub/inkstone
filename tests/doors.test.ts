@@ -63,7 +63,7 @@ const PEOPLE: [RegExp, string][] = [
   [/^DELETE \/api\/(?:trash|storage\/unused)/u, 'after which nothing brings it back'],
   [/^(?:PUT|DELETE) \/api\/drive$|^POST \/api\/drive\/(?:sign-in|key|key\/safe)$/u, 'where everything is copied to, and the key that opens it'],
   [/\/restore$/u, 'takes back all that anybody did since, and who may do what'],
-  [/ \/api\/(?:backups\/:name|speech\/key\/:maker|photos\/key)$/u, 'the keys to everything, and to what costs money'],
+  [/ \/api\/(?:backups\/:name|speech\/key\/:maker|photos\/key|model\/(?:settings|key\/:maker|test))$/u, 'the keys to everything, and to what costs money'],
   [/ \/api\/(?:restate\/:body|media\/:name\/preview|photos|mark\/:name|piece|speech\/tries\/:id|widgets\/:name)$/u, 'what an open page needs to draw, or says of what it drew'],
   [/ \/api\/(?:ask|blocks\/design|widgets\/design|posts\/:id\/translate)$/u, 'asking a model, which an agent is'],
 ];

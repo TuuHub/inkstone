@@ -1177,6 +1177,22 @@ export const zh = {
   'Fill in your email first': '请先填写邮箱',
   'You have no way to sign in yet, so you would need a new link': '你尚未设置登录方式，退出后需要新的邀请链接',
 
+  // The model
+  'AI service': 'AI 服务',
+  'Search, or type a name': '搜索，或直接输入名称',
+  'Name of the model': '模型名称',
+  'Use “{name}”': '使用“{name}”',
+  'Choose': '选择',
+  'Test': '测试',
+  'It works': '连接正常',
+  'It translates posts, answers questions in the help, and makes blocks and widgets. What it needs for that is sent to the service.': '用于翻译文章、回答写作帮助里的问题、制作模块和小组件。用到时，相关内容会发给所选服务。',
+  'Set up AI translation': '设置 AI 翻译',
+  'The service is busy, or its credit is used up': '服务繁忙，或额度已用完',
+  'The service does not have this model': '该服务没有这个模型',
+  'The demo asks no service of your own': '演示不能连接自己的服务',
+  'The AI service does not answer': 'AI 服务无响应',
+  'The AI service could not do it': 'AI 服务出错了',
+
   // Read out
   'Speech': '朗读',
   'Speech service': '语音服务',

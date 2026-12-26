@@ -1181,6 +1181,22 @@ export const ja = {
   'Fill in your email first': '先にメールアドレスを入力してください',
   'You have no way to sign in yet, so you would need a new link': 'ログイン方法が未設定のため、ログアウトすると新しいリンクが必要になります',
 
+  // The model
+  'AI service': 'AIサービス',
+  'Search, or type a name': '検索、または名前を入力',
+  'Name of the model': 'モデルの名前',
+  'Use “{name}”': '「{name}」を使う',
+  'Choose': '選択',
+  'Test': 'テスト',
+  'It works': '正常につながりました',
+  'It translates posts, answers questions in the help, and makes blocks and widgets. What it needs for that is sent to the service.': '記事の翻訳、ヘルプでの質問への回答、ブロックやウィジェットの作成に使います。必要な内容は選んだサービスに送信されます。',
+  'Set up AI translation': 'AI翻訳を設定',
+  'The service is busy, or its credit is used up': 'サービスが混み合っているか、残高がありません',
+  'The service does not have this model': 'このサービスにそのモデルはありません',
+  'The demo asks no service of your own': 'デモでは自分のサービスに接続できません',
+  'The AI service does not answer': 'AIサービスから応答がありません',
+  'The AI service could not do it': 'AIサービスでエラーが発生しました',
+
   // Read out
   'Speech': '読み上げ',
   'Speech service': '音声サービス',

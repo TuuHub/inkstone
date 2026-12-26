@@ -3,14 +3,17 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
+import type { ModelTrouble } from '#core/shared/models.ts';
 import { madeFrom, MODEL, type Behind } from '#core/shared/behind.ts';
 import { isEmpty } from '#core/shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
+import { modelTrouble, needsOwner } from './settings/Ai.tsx';
 import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { offers, take, useThreads, type Thread } from './Margin.tsx';
+import { go, to } from './route.ts';
 import type { SlashItem } from './editor/Slash.tsx';
 import { Button, Icon, NARROW, say, useLatest, useMedia } from './ui/ui.tsx';
 
@@ -54,6 +57,7 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
   const written: string[] = [];
   const suggested: string[] = [];
   const failed: string[] = [];
+  let why: ModelTrouble | undefined;
   const same = new Map<string, string>();
   let long = false;
   const one = async (lang: string) => {
@@ -67,7 +71,10 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
       const status = error instanceof Refused ? error.status : 0;
       // Somebody has begun to write meanwhile, and that is there to be seen.
       if (status === 413) long = true;
-      else if (status !== 409) failed.push(lang);
+      else if (status !== 409) {
+        failed.push(lang);
+        why ??= error instanceof Refused ? (error.data as { why?: ModelTrouble }).why : undefined;
+      }
     } finally {
       setGoing([...going].filter((other) => other !== body));
     }
@@ -83,7 +90,11 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
   if (several && suggested.length) say(t('Suggestions are there: {languages}', { languages: named(suggested) }));
   if (same.size) say(several ? t('Nothing to change: {languages}', { languages: named([...same.keys()]) }) : t('It found nothing to change'), { action: { label: t('Mark as up to date'), run: () => sync.update('post', post.id, Object.assign({}, ...[...same].map(([lang, marks]) => catchUp(lang, marks)))) } });
   if (long) say(t('This post is too long for that'), { bad: true });
-  if (failed.length) say(several ? t('No answer: {languages}', { languages: named(failed) }) : t('No answer, try again'), { bad: true, ...(several ? { action: { label: t('Try again'), run: () => void translate(world, post, failed) } } : {}) });
+  if (failed.length) {
+    // What is wrong with the service is the same in every language.
+    const action = why && needsOwner(why) ? (world.library.owner ? { label: t('Open settings'), run: () => go(to.settings('ai')) } : undefined) : { label: t('Try again'), run: () => void translate(world, post, failed) };
+    say(why ? modelTrouble(why) : several ? t('No answer: {languages}', { languages: named(failed) }) : t('No answer, try again'), { bad: true, ...(action && (why || several) ? { action } : {}) });
+  }
 }
 
 interface Translator {
@@ -113,7 +124,7 @@ function useTranslator(post: Post, lang: string, isNew: boolean): Translator | n
 export interface Translating { hint?: string; starts?: SlashItem[]; comes: boolean; bar: React.ReactElement | null }
 
 export function useTranslating({ post, lang, editor, reading, writes }: { post: Post; lang: string; editor: Editor | null; reading: Reading; writes: boolean }): Translating {
-  const { sync, read } = useWorld();
+  const { sync, read, library } = useWorld();
   const { marks, texts } = reading;
   const info = texts[lang];
   const body = bodyId(post, lang);
@@ -140,12 +151,15 @@ export function useTranslating({ post, lang, editor, reading, writes }: { post: 
     into.commands.focus('start');
   });
   const isOn = writes && lang !== post.lang;
+  // Nobody is there to ask, and whoever is here could change that.
+  const lacks = isOn && !translator && library.owner && !library.demo;
   const asks = isOn && translator && !translator.busy ? translator.name : null;
   const from = languageName(post.lang);
   const starts = React.useMemo((): SlashItem[] | undefined => (isOn ? [
     ...(asks ? [{ id: 'translate', label: t('Have {name} translate it', { name: asks }), words: ['translate', 'ai', 'fanyi', 'fy', '翻译'], icon: <Icon name="tongue" />, run: () => ask() }] : []),
+    ...(lacks ? [{ id: 'set-up-ai', label: t('Set up AI translation'), words: ['translate', 'ai', 'fanyi', 'fy', '翻译'], icon: <Icon name="tongue" />, run: () => go(to.settings('ai')) }] : []),
     { id: 'copy-original', label: t('Copy from {language}', { language: from }), words: ['copy', 'original', 'fuzhi', 'fz', 'yuanwen', 'yw', '复制', '原文'], icon: <Icon name="copy" />, run: (into) => void copy(into) },
-  ] : undefined), [isOn, asks, from, ask, copy]);
+  ] : undefined), [isOn, asks, lacks, from, ask, copy]);
   if (!isOn) return { comes: false, bar: null };
   const comes = Boolean(info?.empty && translator?.own && translator.busy);
   return {

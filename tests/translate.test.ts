@@ -13,7 +13,6 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
-const { readTranslation } = await import('#core/server/translate.ts');
 const { behindOf, madeFrom, marksOf, MODEL } = await import('#core/shared/behind.ts');
 
 type Turn = { role: string; content: string };
@@ -25,7 +24,7 @@ const model = Bun.serve({ port: 0, fetch: async (request) => {
   heard.push(((await request.json()) as { messages: Turn[] }).messages);
   await meanwhile();
   const content = says.shift();
-  return content === undefined ? new Response('', { status: 500 }) : Response.json({ choices: [{ message: { content } }] });
+  return content === undefined ? new Response('', { status: 400 }) : Response.json({ choices: [{ message: { content } }] });
 } });
 
 const port = 4703;
@@ -57,17 +56,20 @@ const begin = (title: string, markdown: string) => {
   return id;
 };
 const post = (id: string) => store.get('post', id)!;
-const answer = (title: string, text: string) => `<title>${title}</title>\n<text>\n${text}\n</text>`;
+const answer = (title: string, text: string) => JSON.stringify({ title, text });
 const open = (id: string) => store.by('remark', 'post', id).filter(({ closed }) => !closed);
 
-test('an answer is taken only when it is whole', () => {
-  expect(readTranslation(answer('雨', '一\n\n二'))).toEqual({ title: '雨', text: '一\n\n二' });
-  expect(readTranslation(`Here:\n\`\`\`\n${answer('雨', '一')}\n\`\`\``)).toEqual({ title: '雨', text: '一' });
-  // A text may speak of these marks itself.
-  expect(readTranslation(answer('', 'a\n</text>\nb'))).toEqual({ title: '', text: 'a\n</text>\nb' });
-  expect(readTranslation('<title>雨</title>\n<text>\n一\n\n二')).toBeNull();
-  expect(readTranslation(answer('雨', '  '))).toBeNull();
-  expect(readTranslation('I cannot do that.')).toBeNull();
+test('an answer is taken only when it is whole, whatever stands around it', async () => {
+  const id = begin('Rain', 'One\n\nTwo');
+  for (const broken of ['{"title":"雨","text":"一\\n\\n二', answer('雨', '  '), JSON.stringify({ text: '一' }), 'I cannot do that.']) {
+    says = [broken, broken];
+    expect(await translate(id)).toMatchObject({ status: 502, error: 'answer' });
+    expect(read(`${id}:zh`)).toBe('');
+  }
+  says = [`<think>Two blocks.</think>\n\`\`\`json\n${answer('雨', '一\n\n二')}\n\`\`\``];
+  expect(await translate(id)).toMatchObject({ done: 'written' });
+  expect(read(`${id}:zh`)).toBe('一\n\n二');
+  expect(post(id)['title:zh']).toBe('雨');
 });
 
 test('several languages asked for at once are all written, and each is in the post', async () => {

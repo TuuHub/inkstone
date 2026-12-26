@@ -2,7 +2,7 @@
 
 import { t } from '#core/shared/words.ts';
 import * as React from 'react';
-import { SetRow } from '../parts.tsx';
+import { Line, SetRow } from '../parts.tsx';
 import { Refused } from '../api.ts';
 import { NEW_PREFS, type Prefs } from '#core/shared/prefs.ts';
 import { prefer, usePrefs } from '../prefs.ts';
@@ -16,6 +16,17 @@ export const showWhole = (element: HTMLElement | null): void => void requestAnim
 });
 
 /** A key goes to the server and is never shown again. `there`: what to say of one that is set. */
+/** Where a service of one's own is. */
+export const BaseUrl = ({ value, onSave }: { value: string; onSave: (address: string) => void }) => (
+  <SetRow icon="link" name="Base URL">
+    <Line
+      label="Base URL" placeholder="https://example.com/v1" value={value}
+      check={(text) => { const url = text && !/^https?:/iu.test(text) ? `https://${text}` : text; return !url || URL.canParse(url) ? { good: url } : { bad: t('Invalid address') }; }}
+      onSave={onSave}
+    />
+  </SetRow>
+);
+
 export function KeyRow({ name, there, fixed = false, placeholder, onSave, saidOf, children }: {
   name: string;
   there: string | null;

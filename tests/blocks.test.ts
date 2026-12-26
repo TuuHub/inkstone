@@ -26,7 +26,7 @@ const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
 const { checkDirective } = await import('#core/shared/text/directives.ts');
 const { markOf } = await import('#core/shared/text/grammar.ts');
-type Config = import('#core/server/config.ts').Config;
+type Asks = import('#core/server/ask.ts').Asks;
 type BlockFields = import('#core/shared/blocks/define.ts').BlockFields;
 
 const eatery: BlockFields = {
@@ -372,7 +372,7 @@ test('a model behind it designs one, and gets to mend what is wrong once', async
   const good = writeBlock({ ...eatery, name: 'film', label: 'Film', example: '[!film name=Sea]' });
   let says = [good.replace('{{/if}}', ''), `Here:\n\`\`\`html\n${good}\`\`\``];
   const model = Bun.serve({ port: 0, fetch: async (request) => { heard.push(((await request.json()) as { messages: { role: string; content: string }[] }).messages); return Response.json({ choices: [{ message: { content: says[heard.length - 1] } }] }); } });
-  const config = { origin: 'https://ink.example', ask: { address: `http://localhost:${model.port}/`, model: 'm', key: '' } } as unknown as Config;
+  const config = { origin: 'https://ink.example', ask: { maker: 'server', address: `http://localhost:${model.port}/`, model: 'm', key: '' } } satisfies Asks;
   expect(await designBlock({ wish: 'A film' }, config)).toBe(good);
   expect(heard[0]![0]!.content).toStartWith('A film\n\n');
   expect(heard[1]!.map(({ role }) => role)).toEqual(['user', 'assistant', 'user']);
@@ -381,6 +381,6 @@ test('a model behind it designs one, and gets to mend what is wrong once', async
   says = ['No.', 'Still no.'];
   expect(await designBlock({ wish: 'Rounder', file: good }, config)).toBeNull();
   expect(heard[0]![0]!.content).toContain(good.trim());
-  expect(await designBlock({ wish: 'x' }, { ...config, ask: null } as unknown as Config)).toBeNull();
+  expect(await designBlock({ wish: 'x' }, { ...config, ask: null })).toBeNull();
   void model.stop(true);
 });

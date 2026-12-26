@@ -715,6 +715,8 @@ form.set-row { scroll-margin: 24px; }
 .set-off:hover { background: var(--danger-soft); color: var(--danger); }
 
 .pics + .set-box { margin-top: var(--space-4); }
+.pic .mark { width: 24px; height: 24px; background: none; font-size: 18px; }
+.pic .mark i { width: 20px; height: 20px; }
 .pic-face { font-size: 28px; font-weight: 450; line-height: 1; color: var(--ink); }
 .pic-face[data-id='serif'] { font-family: var(--serif); }
 .pic-face[data-id='kai'] { font-family: var(--kai); }
