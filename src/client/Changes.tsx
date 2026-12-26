@@ -13,6 +13,7 @@ import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf } from '#core/shared/needs.ts';
 import { FIELD_NAMES } from './parts.tsx';
+import { prefer, usePrefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
@@ -44,6 +45,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const { unread, asked } = post;
   const body = bodyId(post, lang);
   const narrow = useMedia(NARROW);
+  const { stacked } = usePrefs();
   const needs = useNeeds().get(post.id) ?? [];
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<Open | null>(null);
@@ -184,7 +186,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
             <Button icon="down" label={t('Next change')} onClick={() => step(1)} />
           </span>
         )}
-        <Button onClick={close}>{t('Collapse')}</Button>
+        {edits > 0 && <Button icon="stacked" label={t('Paragraph by paragraph')} aria-pressed={stacked} onClick={() => prefer({ stacked: !stacked })} />}
+        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
         {decide}
       </div>
     </div>

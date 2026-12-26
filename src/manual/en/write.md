@@ -180,7 +180,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did.
+A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 
