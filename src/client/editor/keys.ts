@@ -1,6 +1,7 @@
 import { Extension, type Editor } from '@tiptap/core';
 import type { ResolvedPos } from '@tiptap/pm/model';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 
 import type { TextKeyName } from '#core/shared/keys.ts';
 import { asLast } from '../prefs.ts';
@@ -45,6 +46,11 @@ function isFirstLine($at: ResolvedPos): boolean {
   return true;
 }
 
+/** Where the text has the focus and the page's own caret is elsewhere, it goes back to where it was in the text. */
+const caretBack = (view: EditorView): void => {
+  if (view.hasFocus() && !view.dom.contains(view.dom.ownerDocument.getSelection()?.anchorNode ?? null)) view.focus();
+};
+
 export const Keys = Extension.create<KeysOptions>({
   name: 'keys',
   priority: 900,
@@ -87,13 +93,15 @@ export const Keys = Extension.create<KeysOptions>({
       new Plugin({
         props: {
           handleDOMEvents: {
-            // A dialog that closes gives the focus back, but not the caret, and ProseMirror (1.45) leaves it at that: what is typed next would go nowhere. A click has set it by then.
+            // A dialog that closes gives the focus back, but not the caret, and ProseMirror (1.45) leaves it at that. A click has set it by then.
             focus(view) {
-              setTimeout(() => { if (!view.isDestroyed && view.hasFocus() && !view.dom.contains(view.dom.ownerDocument.getSelection()?.anchorNode ?? null)) view.focus(); });
+              setTimeout(() => { if (!view.isDestroyed) caretBack(view); });
               return false;
             },
             // Keys that were chosen anew, before any part of the text sees them.
             keydown(view, event) {
+              // A browser that has much to do hands over what is typed before it gets to that, and it would go nowhere.
+              caretBack(view);
               const meant = view.editable && !view.composing ? meantInText(event) : null;
               if (!meant) return false;
               if (meant === 'comment') onRemark();
