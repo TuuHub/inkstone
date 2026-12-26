@@ -6,9 +6,9 @@
 
 你的网站要做三件事：
 
-1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <站点密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。`visibility` 是 `public`；不进列表的是 `page` 和 `unlisted`。`fields` 里是[自定义字段](sites.md#自定义字段)的内容：数字就是数字，开关是 true 或 false，列表就是列表，没填的不会出现。
+1. **读取文章。** `GET /api/site/posts` 列出已发布的文章，`GET /api/site/posts/{id 或 slug}` 取其中一篇，都要带上 `Authorization: Bearer <访问密钥>`。一篇文章里有每种语言的 HTML 和 Markdown、标签、署名，以及网页头部需要的全部信息。加上 `?parts`，正文还会按顺序拆开给你：`styles` 是样式，`parts` 里每段有 `html`，意思不变时有 `markdown`，模块则有 `module`：`{ "name": "eatery", "fields": { "score": 4 } }`。加上 `?brief`，列表里就不带正文。列表都有 `ETag`，下次放在 `If-None-Match` 里发回来，没有变化时只回一个空的 304。文章的 `former` 是它用过的旧网址，用旧网址也能取到文章：返回的 `slug` 和你请求的不一样时，把读者带到新网址去。`visibility` 是 `public`；不进列表的是 `page` 和 `unlisted`。`fields` 里是[自定义字段](sites.md#自定义字段)的内容：数字就是数字，开关是 true 或 false，列表就是列表，没填的不会出现。
 2. **说明显示的是哪一版。** 把文章的 `release` 写进网页：`<meta name="inkstone-release" content="…">`。Inkstone 靠它判断这一版有没有上线。
-3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥对请求正文算出的 HMAC-SHA256。
+3. **核对是谁在调用。** 部署钩子不只是触发部署时才需要：请求头 `X-Inkstone-Signature` 是 `sha256=` 加上用访问密钥对请求正文算出的 HMAC-SHA256。
 
 列表里最新的在前。如果空间是[手动排序](notes.md#手动排序)的，就按排好的顺序给，`under` 是上一层那篇的 `id`。只改顺序不会调用部署钩子，网站下次构建时才会拿到新的顺序。
 
@@ -20,7 +20,7 @@ Inkstone 也会打开你公开的网页：看文章有没有上线，把草稿�
 
 - `User-Agent` 是 `inkstone`。
 - `X-Inkstone-Time` 是当时的时间，从 1970 年算起的秒数。
-- `X-Inkstone-Signature` 是 `sha256=` 加上用站点密钥算出的 HMAC-SHA256。被签名的是这个时间、一个英文句点和请求的完整网址，比如 `1767225600.https://example.com/blog/rain?inkstone=…`。
+- `X-Inkstone-Signature` 是 `sha256=` 加上用访问密钥算出的 HMAC-SHA256。被签名的是这个时间、一个英文句点和请求的完整网址，比如 `1767225600.https://example.com/blog/rain?inkstone=…`。
 
 签名正确、时间相差不超过五分钟，就放行。给它的要和读者看到的一样，不存在的网页要返回真正的 404。这份回答不要存进给别人用的缓存。
 
@@ -28,7 +28,7 @@ Inkstone 也会打开你公开的网页：看文章有没有上线，把草稿�
 
 不设置的话，预览会借用一篇已发布文章的页面，找到正文的位置，把草稿放进去。在正文最后放一个带 `data-inkstone-release` 的元素，就一定找得到。还没有已发布的文章时，用的是自带的阅读页。想让草稿和网站上显示得完全一样，把显示草稿的页面填到设置、网站、**草稿预览**：`https://example.com/draft/{key}/{lang}`。也可以[由网站自己说明](sites.md#让网站自己说明)。第一个网站也可以[在外面设置](#在外面设置)。
 
-这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <站点密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
+这个页面请求 `GET /api/site/drafts/{key}`，带上 `Authorization: Bearer <访问密钥>`，得到 `{ "post": … }`，格式和已发布的文章一样，照常显示就行。一个 key 只能打开一篇文章，12 小时内有效。这个页面不要缓存，不要让搜索引擎收录，并且要允许你的 Inkstone 把它放进框里。
 
 想在写的时候保持滚动位置，页面要和外面的框说几句话：
 
@@ -48,7 +48,7 @@ parent.postMessage('inkstone:ready', editor);
 
 模块用的是 Ghost 的类名，很多主题都有它们的样式：`kg-image-card`、`kg-gallery-card`、`kg-video-card`、`kg-audio-card`、`kg-file-card`、`kg-bookmark-card`、`kg-embed-card`、`kg-callout-card`、`kg-toggle-card`（一个 `<details>`）、`kg-button-card`，还有 `kg-width-wide` 和 `kg-width-full`。待办列表和 GitHub 一样，是 `contains-task-list`。自带阅读页的样式在 `packages/core/src/server/reader.ts`，不长，可以抄来开头。
 
-查得到标题的 YouTube 视频发布出去是一张卡片：画面和标题放在一个框里，按下去才变成播放器。在那之前，读者的浏览器只向 YouTube 要画面。标题由 Inkstone 的服务器在发布时去查。订阅源，以及在 `draws` 里写了 `film` 的站点，拿到的仍是播放器。
+查得到标题的 YouTube 视频发布出去是一张卡片：画面和标题放在一个框里，按下去才变成播放器。在那之前，读者的浏览器只向 YouTube 要画面。标题由 Inkstone 的服务器在发布时去查。订阅源，以及在 `draws` 里写了 `film` 的网站，拿到的仍是播放器。
 
 ## 文章之间的链接
 
@@ -235,7 +235,7 @@ layout: essay
 }
 ```
 
-部署钩子和站点密钥是环境变量 `SITE_HOOK` 和 `SITE_TOKEN`。
+部署钩子和访问密钥是环境变量 `SITE_HOOK` 和 `SITE_TOKEN`。
 
 ## 网站原有的标记
 

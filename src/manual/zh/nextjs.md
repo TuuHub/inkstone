@@ -233,7 +233,7 @@ export const getPost = unstable_cache((slug: string) => ink.post(slug), ['post']
 
 | 看到什么 | 怎么回事 |
 | --- | --- |
-| `generateStaticParams` must return at least one result | 还没有发布过文章，或者用了另一个站点的密钥。 |
+| `generateStaticParams` must return at least one result | 还没有发布过文章，或者用了另一个网站的密钥。 |
 | Inkstone does not know this site key | 密钥换过了，或者构建网站的地方没有设置 `INKSTONE_KEY`。 |
 | 网站返回 401 | 网站上的密钥和 Inkstone 里的不一样。 |
 | 网站返回 404 | 部署钩子的地址和接口的位置对不上。 |

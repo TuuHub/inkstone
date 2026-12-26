@@ -28,7 +28,7 @@ Open a block, and say in the box at the top what should be different. Below it y
 
 The built-in blocks can look different too. **Restore**, in the menu, brings the original back.
 
-A published post keeps the look it went out with. After a change, **Update published posts** brings those that have the block up to date. Deleting a block leaves published posts as they are, and the editor shows its source.
+A published post keeps the look it went out with. After a change, the page of the block offers to update those that have it. Deleting a block leaves published posts as they are, and the editor shows its source.
 
 ## The code of a block
 

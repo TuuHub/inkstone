@@ -25,13 +25,19 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
 
-## Adding a package
+## What the tests hold
 
-- First look whether the browser, Bun or something already in `package.json` does it. A few lines of our own are better than a package for a few lines.
-- Take the newest major version. If something holds it back, say what in `.github/dependabot.yml`, beside the line that ignores it.
-- The app has exact versions, which `bun add` writes by itself. What is published from `packages` has ranges.
-- Say in the pull request what the package is for and what you looked at instead.
-- When the last use of a package goes, the package goes with it.
+Nothing has to be remembered. Whatever is to be kept to fails a test when it is not, and the test says what to do instead:
+
+| | |
+| --- | --- |
+| `tests/rules.test.ts` | What went wrong in the code before |
+| `tests/copy.test.ts` | How the interface, the manual and the Chinese texts are written: signs, blanks, names, length |
+| `tests/asked.test.ts` | What there is only on purpose: settings, cookies, places asked over the network, packages |
+| `tests/ui.test.ts` | Measures, colours and parts |
+| `tests/browser/looks.browser.ts` | Every screen, in every language, on a computer and a phone: edges, broken lines, what jumps, what says "nothing here" too early |
+
+When something goes wrong that was put right before, add it to one of these with what it has to find, and what it must not. A number of what is left from before only goes down.
 
 ## A release
 
@@ -74,29 +80,6 @@ Posts, tags and settings travel as small changes with a number each. Texts are [
 Requests come in through [Hono](https://hono.dev), a file per subject in `packages/core/src/server/doors`. A route names who may use it before it says what it does. In the app, `route.ts` has every address, and links are made with `to` from there; `answers.ts` has what the server is asked while somebody looks at it.
 
 What can be done here by an agent or a script is said once, in the operations of `packages/core/src/server/agents.ts`. `/v1` and its OpenAPI document have each by itself. What each answers is read from the code: after a change to one, `bun run operations` writes `packages/core/src/server/answers.json` and the types of `packages/client` again. Agents get the few verbs of `packages/core/src/server/verbs.ts`, one for each kind of consequence; a new operation goes under one of them, and `tests/verbs.test.ts` fails until it does. Whoever adds a route for the app says in `tests/doors.test.ts` which of them does the same.
-
-## Things to keep to
-
-- Server code outside `machine.ts` runs in both places, so it uses neither `Bun` nor `node:fs`, and starts nothing when a module loads.
-- A change to what somebody sees or does comes with the change to its page in the manual, in both languages. A new page is named in `SHELF` in `src/client/docs.ts`; one called like a page of settings gives that page its question mark.
-- A new kind of content goes into `demo/bench/one-of-everything.md`. A test asks for it.
-- A new setting gets a type, a default and a check in `packages/core/src/shared/model.ts`. Storing and syncing come with that.
-- Colours, corners, spacing and letters are custom properties in `packages/ui/src/tokens.css`. What only the app has is at the top of `src/client/styles.css`.
-- Demo and test content is made up. Nothing in it is about a real person or site.
-- What went wrong more than once and can be seen in the code is a rule in `tests/rules.test.ts`. Each says why, and what to write in its place. Some have a number of what is left from before: it only ever goes down. When a mistake comes back, add a rule there, with a line it has to find and one it must not.
-- A new operation can be used by an agent as well as by hand.
-- A new cookie, another outside host or anything new that is stored goes into the privacy policy in `demo/privacy`, in every language.
-
-## What no test sees
-
-Look at these yourself, in light and dark, in English and Chinese, and at the width of a phone:
-
-- Edges line up, also those of an icon with the letters beside it. What stands in the middle looks as if it does.
-- Every word is needed. It is short and written, not spoken, and the same thing is called the same everywhere.
-- There is one obvious thing to do. What few people need is in the settings, and a menu does not hide a second one.
-- A new setting that stays is asked about first: the right default is better than a choice.
-- Nothing jumps while a page loads, and nothing says "empty" before the answer is there.
-- See how the best apps do it before drawing something new.
 
 ## Licence of what you send
 

@@ -1,8 +1,9 @@
 // What went wrong here more than once, and can be seen by reading the code. Each of these
-// was looked for by hand before, some of them five or six times.
+// was looked for by hand before, some of them five or six times. What is said to people is in
+// copy.test.ts, what a screen looks like in browser/looks.browser.ts, and what there is only
+// on purpose in asked.test.ts.
 
 import { expect, test } from 'bun:test';
-import { zh } from '#core/shared/words/zh.ts';
 
 type Rule = {
   /** Where to look. */
@@ -175,21 +176,3 @@ test('no two of these files listen at one port', async () => {
   // `PORT: '0'` takes a free one, as in tests/may-grants.test.ts.
   expect([...taken].filter(([, files]) => files.length > 1)).toEqual([]);
 });
-
-/** What the interface does not say, in any of its languages. The English words are the keys of the others. */
-const WORDS: Record<string, { of: string[]; finds: RegExp; why: string; bad: string; good: string }> = {
-  'an arrow': { of: [...Object.keys(zh), ...Object.values(zh)], finds: /[\u2190-\u21FF\u27F0-\u27FF]/u, why: 'Say where to go in words, or draw an icon.', bad: 'Settings → Sites', good: 'Settings, Sites' },
-  'three points': { of: [...Object.keys(zh), ...Object.values(zh)], finds: /\.\.\.|。。/u, why: 'One sign: “…”, in Chinese too.', bad: 'Saving...', good: 'Saving…' },
-  'an apology': { of: Object.keys(zh), finds: /\b(?:please|sorry|oops|successfully)\b/iu, why: 'Say what happened and what to do.', bad: 'Oops, please try again', good: 'Failed, try again' },
-  '您': { of: Object.values(zh), finds: /您/u, why: '用“你”，或者不写主语。', bad: '您的文章', good: '你的文章' },
-  '半角标点': { of: Object.values(zh), finds: /[\p{Script=Han}][,;:!?()]|[,;:!?()][\p{Script=Han}]/u, why: '汉字旁边用全角标点。', bad: '保存失败,重试', good: '保存失败，重试' },
-  '汉字挨着字母': { of: Object.values(zh), finds: /\p{Script=Han}[A-Za-z0-9]|[A-Za-z0-9]\p{Script=Han}/u, why: '汉字和字母、数字之间空一格。', bad: '导出为PDF', good: '导出为 PDF' },
-  '大白话': { of: Object.values(zh), finds: /进不去|没响应|搞定|在改$|在写$/u, why: '用书面、简短的说法，例如“无法登录”“修改中”。', bad: '进不去了', good: '无法登录' },
-};
-for (const [name, { of, finds, why, bad, good }] of Object.entries(WORDS)) {
-  test(`${name} is in no word of the interface`, () => {
-    expect([finds.test(bad), finds.test(good)]).toEqual([true, false]);
-    const said = of.filter((words) => finds.test(words));
-    if (said.length) throw new Error(`${why}\n  ${said.join('\n  ')}`);
-  });
-}
