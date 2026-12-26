@@ -521,17 +521,20 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+/** An agent changes two words in one line of the first post. */
+const letAgentChange = (page: Page) => page.evaluate(async () => {
+  const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+  const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+  const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
+  // Two in one line. What it is told first is how things are written here.
+  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  const told = JSON.stringify(await call(change));
+  await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+});
+
 test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
   await page.goto('/p/demo-start');
-  await page.evaluate(async () => {
-    const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
-    const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
-    const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-    // Two in one line. What it is told first is how things are written here.
-    const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
-    const told = JSON.stringify(await call(change));
-    await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
-  });
+  await letAgentChange(page);
   const bar = page.getByRole('region', { name: 'Agent changes' });
   const text = textOf(page);
   const [was, is] = [text.locator('.ed-was'), text.locator('.ed-touched')];
@@ -552,6 +555,28 @@ test('what an agent changed can be read paragraph by paragraph, and stays that w
   await expect(was).toHaveCount(1);
   await way.click();
   await expect(was).toHaveCount(0);
+});
+
+test('changes that are looked at before the changed text has come are counted once it has', async ({ inside: page }) => {
+  // The texts come in frames of bytes, and all else in words.
+  let come = () => { /* once there is something to let through */ };
+  let late = Promise.resolve();
+  await page.routeWebSocket(/./u, (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => server.send(said));
+    server.onMessage((said) => { if (typeof said === 'string') line.send(said); else void late.then(() => line.send(said)); });
+  });
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  late = new Promise((done) => { come = done; });
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(bar.getByRole('button', { name: 'Collapse' })).toBeVisible();
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  come();
+  await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+  await expect(bar.locator('.count-added')).toHaveText('+7');
 });
 
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
@@ -824,6 +849,9 @@ test.describe('with a picture that is answered here', () => {
   test.use({ serviceWorkers: 'block' });
 
   test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
+    // To be without a net is not to have this line either: Firefox speaks of an error, and WebKit goes on with it.
+    let isCut = false;
+    await page.routeWebSocket('**/sync', (line) => { if (isCut) void line.close(); else line.connectToServer(); });
     await page.goto('/settings/sites');
     const icon = page.locator('link[rel="icon"]');
     await expect(icon).toHaveAttribute('href', '/icon.svg');
@@ -844,9 +872,11 @@ test.describe('with a picture that is answered here', () => {
     // The icon, the ring's heavy side, and the empty well in it.
     expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
     // Without a net all of it fades, and the ring stays one.
+    isCut = true;
     await page.context().setOffline(true);
     await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
     expect((await at([49, 45]))[0]).toBe('0,0,0,0');
+    isCut = false;
     await page.context().setOffline(false);
     await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
     // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.

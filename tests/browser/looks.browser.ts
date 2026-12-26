@@ -49,10 +49,10 @@ function wrongOn(): string[] {
       if (new Set([...range.getClientRects()].filter(({ width }) => width > 1).map(({ top }) => Math.round(top / 4))).size > 1) wrong.push(`broken number: “${said}” in ${nameOf(around)}`);
     }
     // Cut off without a sign of it.
-    const { overflowX, textOverflow } = getComputedStyle(around);
+    const { display, overflowX, textOverflow } = getComputedStyle(around);
     if (/hidden|clip/u.test(overflowX) && textOverflow !== 'ellipsis' && around.scrollWidth > around.clientWidth + 1 && around.clientWidth > 1) wrong.push(`cut off: ${nameOf(around)} ${around.scrollWidth} of ${around.clientWidth}`);
-    // A name with so little room that nobody can tell which it is.
-    if (textOverflow === 'ellipsis' && around.clientWidth < 72 && around.scrollWidth > around.clientWidth * 2 && text.data.trim().length > 5) wrong.push(`squeezed: ${nameOf(around)} ${around.scrollWidth} in ${around.clientWidth}`);
+    // A name with so little room that nobody can tell which it is. What stands in a line has no width of its own, and is not cut.
+    if (display !== 'inline' && textOverflow === 'ellipsis' && around.clientWidth < 72 && around.scrollWidth > around.clientWidth * 2 && text.data.trim().length > 5) wrong.push(`squeezed: ${nameOf(around)} ${around.scrollWidth} in ${around.clientWidth}`);
   }
   // Edges that all but meet: of whatever stands first in its row.
   const ends: { x: number; y: number; one: Element; now: () => number }[] = [];
