@@ -24,6 +24,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') event.respondWith(page(event));
   else if (pathname.startsWith('/assets/')) event.respondWith(kept(APP, request));
   else if (pathname.startsWith('/media/')) event.respondWith(kept(MEDIA, request));
+  else if (pathname === '/faces/face-han.css') event.respondWith(listed(request));
   else event.respondWith(other(request));
 });
 
@@ -48,6 +49,13 @@ async function open(address) {
 
 /** As the server has it, or as it was here: a network that takes the question and never answers must not keep the page shut. */
 const other = async (request) => unless(request, await caches.match(request));
+
+/** Which files our Chinese letters are in, for a Linux without any (`fitted` in the app). Those a text needed are kept by their names, and are of no use without this. */
+async function listed(request) {
+  const response = await other(request);
+  if (response.ok) await (await caches.open(APP)).put(request, response.clone());
+  return response;
+}
 
 /** A picture of another site, which is only here with offline mode. One of Unsplash is kept in one size for all, by the name `nameOf` gives it. */
 async function elsewhere(request) {

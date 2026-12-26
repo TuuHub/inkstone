@@ -1,0 +1,66 @@
+// The Chinese letters that come with Inkstone, for a Linux that has none (src/parts/fitted.ts).
+// Machines have other fonts, so what a page finds on one is said here.
+
+import type { Browser } from '@playwright/test';
+
+import { expect, test } from './page.ts';
+
+const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+const WINDOWS = LINUX.replace('X11; Linux x86_64', 'Windows NT 10.0; Win64; x64');
+const PHONE = LINUX.replace('X11; Linux x86_64', 'Linux; Android 10; K');
+
+/** What of ours a page with Chinese on it asks for. `has`: a font that is there. */
+async function asked(browser: Browser, origin: string, path: string, userAgent: string, has = ''): Promise<{ sheet: boolean; drawn: string }> {
+  const context = await browser.newContext({ userAgent, baseURL: origin });
+  await context.addInitScript((name) => {
+    const { measureText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text) { return text === 'mmmiiiWWW' ? { width: name && this.font.includes(name) ? 2 : 1 } as TextMetrics : measureText.call(this, text); };
+  }, has);
+  const page = await context.newPage();
+  const wants: string[] = [];
+  page.on('request', (request) => wants.push(new URL(request.url()).pathname));
+  await page.goto(path);
+  await page.waitForLoadState('networkidle');
+  const sheet = wants.includes('/faces/face-han.css');
+  const drawn = await page.evaluate(async () => (await document.fonts.load("420 16px 'Chinese Fitted'", '雨')).map(({ weight, status }) => `${weight} ${status}`).join());
+  await context.close();
+  return { sheet, drawn };
+}
+
+for (const path of ['/docs/zh/start', '/read']) {
+  test(`only a Linux without Chinese letters asks for ours: ${path}`, async ({ browser, baseURL }) => {
+    expect(await asked(browser, baseURL!, path, LINUX)).toEqual({ sheet: true, drawn: '1 499 loaded' });
+    const nothing = { sheet: false, drawn: '' };
+    expect(await asked(browser, baseURL!, path, LINUX, 'Noto Sans CJK SC')).toEqual(nothing);
+    expect(await asked(browser, baseURL!, path, WINDOWS)).toEqual(nothing);
+    expect(await asked(browser, baseURL!, path, PHONE)).toEqual(nothing);
+  });
+}
+
+test('where there are no Chinese letters at all, a page waits for them, but not for ever', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ userAgent: LINUX, baseURL });
+  // Boxes are narrower than letters.
+  await context.addInitScript(() => { CanvasRenderingContext2D.prototype.measureText = () => ({ width: 12 }) as TextMetrics; });
+  const page = await context.newPage();
+  let come = () => {};
+  await page.route('**/faces/face-han.css', async (route) => { await new Promise<void>((done) => { come = done; }); await route.continue().catch(() => undefined); });
+  const seen = page.locator('.prose').first();
+  for (const path of ['/docs/zh/start', '/docs/zh/write']) {
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(seen).toBeAttached();
+    await expect(seen).toBeHidden();
+    if (path.endsWith('start')) come();
+    await expect(seen).toBeVisible({ timeout: 6000 });
+  }
+  come();
+  // One in Latin letters has nothing to wait for.
+  await page.goto('/docs/en/start', { waitUntil: 'commit' });
+  await expect(seen).toBeVisible({ timeout: 2000 });
+  await context.close();
+});
+
+test('offline mode does not fetch them for everybody', async ({ request }) => {
+  const files = await (await request.get('/files.json')).json() as string[];
+  expect(files.length).toBeGreaterThan(50);
+  expect(files.filter((name) => /fitted|face-han/u.test(name))).toEqual([]);
+});

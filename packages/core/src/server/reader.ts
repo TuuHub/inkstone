@@ -2,8 +2,11 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
+import { createHash } from 'node:crypto';
+
 import { underCover } from '../shared/caption.ts';
 import { dayIn } from '../shared/card.ts';
+import { fitted } from '../shared/fitted.ts';
 import { dirOf, isLatin, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
 import { coloured } from './coloured.ts';
@@ -15,6 +18,9 @@ const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&
 
 /** Cloudflare's Rocket Loader puts itself before a page's scripts unless they say no, and the rules of our pages do not let it run. Goes before `src`. */
 export const AS_IT_IS = 'data-cfasync="false"';
+
+/** Lets a script run that stands in the page itself. */
+export const allowed = (script: string): string => `'sha256-${createHash('sha256').update(script).digest('base64')}'`;
 
 /** What a text brings to a page to be more than it is by itself. */
 export const scriptsFor = (html: string, origin: string): string => ([['data-widget=', 'widgets'], ['data-speech=', 'speech']] as const)
@@ -61,10 +67,10 @@ const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
 [lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-synthesis-style:none}em:lang(ko):not(${BOLD}){font-weight:500}em${JOINED}{font-weight:600;font-synthesis-style:none}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
-ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
+ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
---sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
+--sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace,'Chinese Fitted';--writing:var(--sans)}
 :root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -122,8 +128,11 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 @media(max-width:860px){main{padding:28px 20px 80px}}@media(max-width:560px){.cover{--most:78vh}}
 `;
 
+/** The same in the page itself, before anything of it is drawn. */
+export const FITTED = `(${fitted.toString()})()`;
+
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
-const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
+const letters = (font: Look['font']) => `<script ${AS_IT_IS}>${FITTED}</script>` + [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
