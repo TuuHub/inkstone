@@ -1677,12 +1677,13 @@ test.describe('on a phone', () => {
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await page.goto('/p/demo-trip');
     const title = page.locator('textarea.title');
-    const { x, y } = (await title.boundingBox())!;
+    // Under a high cover it goes up to stay above the keyboard, so where it is by then is asked for each tap.
+    const tap = async (along: number) => { const { x, y } = (await title.boundingBox())!; await page.touchscreen.tap(x + along, y + 10); };
     const caret = () => title.evaluate((field: HTMLTextAreaElement) => [document.activeElement === field, field.selectionStart, field.value.length]);
-    await page.touchscreen.tap(x + 1, y + 10);
+    await tap(1);
     await expect.poll(caret).toEqual([true, 0, expect.any(Number)]);
     await title.evaluate((field) => field.blur());
-    await page.touchscreen.tap(x + 60, y + 10);
+    await tap(60);
     await expect.poll(async () => { const [on, at, length] = await caret(); return on && Number(at) > 0 && Number(at) < Number(length); }).toBe(true);
   });
 
