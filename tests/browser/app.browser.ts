@@ -2984,3 +2984,28 @@ test('a translation can stay in while the original goes out', async ({ inside: p
   await chinese.click();
   await expect(box.locator('.publish-held')).toHaveText('Readers keep the Chinese they have');
 });
+
+test('a button with an icon looks alike at both ends, and one beside the name of a card ends where the card does', async ({ inside: page }) => {
+  /** How far what is drawn or written is from either end. */
+  const ends = (button: Locator) => button.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const drawn = [...element.querySelectorAll('svg path')].map((path) => {
+      const [at, to] = [(path as SVGPathElement).getBBox(), (path as SVGPathElement).getScreenCTM()!];
+      return [at.x * to.a + to.e, (at.x + at.width) * to.a + to.e] as const;
+    });
+    const words = document.createRange();
+    const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (text.nextNode()) { words.selectNodeContents(text.currentNode); const { left, right } = words.getBoundingClientRect(); drawn.push([left, right]); }
+    return { before: Math.min(...drawn.map(([left]) => left)) - box.left, after: box.right - Math.max(...drawn.map(([, right]) => right)), right: Math.max(...drawn.map(([, right]) => right)) };
+  });
+  const alike = async (button: Locator) => { const { before, after } = await ends(button); expect(Math.abs(before - after)).toBeLessThan(2); };
+  await page.goto('/templates');
+  await alike(page.locator('.head-end').getByRole('button', { name: 'New' }));
+  await page.goto('/settings/look');
+  await alike(page.getByRole('button', { name: 'System' }).last());
+  await page.goto('/settings/team');
+  const invite = page.getByRole('button', { name: 'Invite' });
+  await alike(invite);
+  const card = (await page.locator('.set[data-name="Members"] .set-box').boundingBox())!;
+  expect(Math.abs((await ends(invite)).right - card.x - card.width)).toBeLessThan(1);
+});

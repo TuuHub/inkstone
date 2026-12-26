@@ -1222,7 +1222,7 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 
 .cover { position: relative; margin-bottom: var(--space-6); }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */
-.cover-add { --h: var(--size-s); position: absolute; top: var(--space-3); left: calc(56px - var(--sides) - var(--space-half)); }
+.cover-add { --h: var(--size-s); position: absolute; top: var(--space-3); left: calc(56px - var(--sides)); }
 .cover-add + h1 { position: relative; }
 .cover-add + h1::before { content: ''; position: absolute; z-index: -1; inset: -44px 0 0; }
 @media (hover: hover) {
@@ -1985,7 +1985,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* --- Publishing ---------------------------------------------------------------------------------------------------- */
 
 /* In the line above a text it is a word among signs, and only what it opens has the strong button. */
-.head .publish-button { margin: 0 var(--space-1); }
+:is(.head .publish-button, .head-end > .button-plain:last-child) { margin: 0 var(--space-1); }
 .head .publish-button.button-main, .head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); color: var(--accent); }
 .head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
 .publish-button[data-standing='trouble'] { color: var(--danger); }
@@ -2337,7 +2337,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .head .icon[data-of='more'] { stroke-width: 1.7; }
   .head .publish-button > .dot { --icon: 20px; }
   .head-end { gap: 0; }
-  .head .publish-button { margin: 0; }
+  :is(.head .publish-button, .head-end > .button-plain:last-child) { margin: 0; }
   .head .publish-button[data-asked]::after { top: var(--space-2); right: var(--space-2); width: 6px; height: 6px; border: 0; }
   .head-end.head-end.head-end .button:not(:active) { background: none; }
   /* The camera is in the middle of the screen, and so is a name under it. So both sides leave as much as the fuller one takes. */
@@ -2705,7 +2705,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-ask input { flex: 1; min-width: 0; height: var(--h); }
 .lend-ask .button { --h: var(--in); }
 .lend-ask:has(.button) { padding-right: var(--space-1); }
-.lend-may { flex: none; padding: 0 var(--space-1) 0 var(--space-2); color: var(--ink-2); }
+.lend-may { flex: none; padding: 0 var(--space-2); color: var(--ink-2); }
+/* What is chosen ends where it says who the owner is. */
+.lend-may:last-child { margin-inline-end: calc(var(--space-1) * -1); }
 .lend-may .icon { color: var(--ink-3); }
 .lend-found { margin-top: var(--space-1); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }

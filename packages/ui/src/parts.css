@@ -214,6 +214,10 @@
   white-space: nowrap;
 }
 .button-icon { width: var(--h); padding: 0; }
+/* An icon has room of its own around what is drawn in it, and words have none. So a button is narrower by that much on the side of the icon, and both its ends look alike. */
+.button-led { padding-inline-start: calc(var(--sides) - var(--icon) * 0.15); }
+.button:not(.button-icon, .button-led) > .icon:last-child { margin-inline-end: calc(var(--icon) * -0.15); }
+.button:not(.button-icon, .button-led) > .icon[data-small]:last-child { margin-inline-end: calc(var(--icon-small) * -0.22); }
 .button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
 .button:active:not(:disabled) { background: var(--press); }
@@ -297,6 +301,8 @@
 .set-over { display: flex; align-items: center; justify-content: space-between; min-height: 24px; }
 .set-over h2 { display: flex; align-items: center; gap: var(--space-1); font-weight: 550; }
 .set-over .button { margin: calc(var(--space-1) * -1) 0; color: var(--ink-2); }
+/* The name begins at the edge of the card, and words that can be pressed end at the other. */
+.set-over > .button-quiet:not(.button-icon):last-child { margin-inline-end: calc(var(--sides) * -1); }
 .set-box { border-radius: var(--radius-card); background: var(--raise); box-shadow: var(--shadow-edge); }
 .set-box:empty { display: none; }
 .set-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: 52px; padding: var(--space-2) var(--space-4); }

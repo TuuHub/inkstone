@@ -12,7 +12,7 @@ export function Button({ icon, label, shortcut, kind = 'quiet', children, classN
   kind?: 'quiet' | 'plain' | 'main' | 'danger';
 } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} {...tip(children ? undefined : label, shortcut)} {...rest}>
+    <button type="button" className={`button button-${kind} ${!children ? 'button-icon' : icon ? 'button-led' : ''} ${className}`} aria-label={label} {...tip(children ? undefined : label, shortcut)} {...rest}>
       {icon && <Icon name={icon} />}
       {children}
     </button>

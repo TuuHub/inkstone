@@ -63,7 +63,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
   const wasLive = Boolean(post.live);
   if (wasLive) {
     // Readers lose the page at once, and have it again as it was when this is undone.
-    if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'), t('Readers can no longer open it'))) return;
+    if (!await sure(t('Unpublish and delete {title}?', { title: titled(titleOf(post)) }), t('Delete'))) return;
     try {
       await api.unpublish(post.id);
       // The server keeps what readers can still see; it has to say first that they cannot.
