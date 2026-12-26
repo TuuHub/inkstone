@@ -14,6 +14,8 @@
     "./astro": "./dist/astro/src/index.js",
     "./client": "./dist/client/src/index.js",
     "./import": "./dist/import/src/index.js",
+    "./markdown": "./dist/markdown/src/index.js",
+    "./markdown/page": "./dist/markdown/src/page.js",
     "./merge": "./dist/merge/src/index.js",
     "./merge/yjs": "./dist/merge/src/yjs.js",
     "./site": "./dist/site/src/index.js",

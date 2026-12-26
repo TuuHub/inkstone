@@ -25,6 +25,7 @@ await ink.post('summer', 'en') // a translation, or null
 | `posts({ lang, unlisted })` | Every post that is out. With `lang` only those that have the language, in it. Unlisted ones only with `unlisted: true`. |
 | `pages({ lang })` | What is a page in Inkstone and no post, such as an About. |
 | `post(slug, lang?)` | One post. `html` is finished, footnotes and all, `headings` lists what its contents need, and carries the version for Inkstone to see when it is live. Asked for by a slug it had before, it comes with the one it has now: send the reader there. |
+| `markdown(slug, lang?)` | The answer to give at the post's address with `.md` at the end: the text as standard Markdown for agents, with whose it is and where the original stands. 404 when there is none. [How to](https://inkstone.tuuhub.com/docs/nextjs) set it up in Next.js. |
 | `draft(key, lang?)` | For the page set as Draft page in Inkstone. Null when the draft is no longer open. |
 | `hook(changed)` | A handler, `Request` to `Response`, for the deploy hook. Checks the signature, then calls `changed`. |
 

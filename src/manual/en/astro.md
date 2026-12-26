@@ -121,6 +121,28 @@ const { Content } = await render(post);
 ---
 ```
 
+## Posts for agents
+
+This is optional. It gives [agents](sites.md#posts-for-agents) a post as Markdown, at its address with `.md` at the end. In `src/pages/blog/[...slug].md.ts`:
+
+```ts
+import { getCollection, type CollectionEntry } from 'astro:content';
+import { markdownOf } from '@tuuhub/inkstone/astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+export const GET = ({ props }: { props: { post: CollectionEntry<'blog'> } }) => markdownOf(props.post);
+```
+
+In the head of a post's page, a line tells agents of it, with the entry's `id`:
+
+```astro
+<link rel="alternate" type="text/markdown" href={`/blog/${id}.md`} />
+```
+
 ## See drafts in your own design
 
 This is optional, and needs a site with an [adapter](https://docs.astro.build/en/guides/on-demand-rendering/), as the page is made when it is asked for. How is in [the package](https://github.com/TuuHub/inkstone/tree/main/packages/astro#drafts-in-your-own-theme).

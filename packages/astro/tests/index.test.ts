@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 
-import { inkstone, type Post } from '../src/index.ts';
+import { inkstone, markdownOf, type Post } from '../src/index.ts';
 
 const text = (title: string, html: string) => ({ title, excerpt: '', seo: { title, description: `About ${title}` }, html, markdown: title, words: 1, url: null, styles: {}, parts: [{ markdown: title, html }] });
 const post = (slug: string, more: Partial<Post> = {}): Post => ({
@@ -13,7 +13,7 @@ let status = 200;
 const server = Bun.serve({ port: 0, fetch: (request) => {
   const { pathname, search } = new URL(request.url);
   if (request.headers.get('authorization') !== 'Bearer k') return new Response('', { status: 401 });
-  if (pathname === '/ink/api/site/posts' && search === '?parts') return Response.json({ posts }, { status });
+  if (pathname === '/ink/api/site/posts' && search === '?parts&clean') return Response.json({ posts }, { status });
   if (pathname === '/ink/api/site/drafts/open') return Response.json({ post: { ...post('summer'), release: 'draft' } });
   return new Response('', { status: 404 });
 } });
@@ -44,6 +44,18 @@ test('posts are entries, drawn again only when they changed', async () => {
   posts = [post('late')];
   await load();
   expect([...kept.keys()]).toEqual(['late']);
+});
+
+test('an entry has a page for agents, unless the site wants none', async () => {
+  posts = [post('late'), post('told', { authors: [{ name: 'Moss', url: '', avatar: '', bio: '' }], texts: { zh: { ...text('夏', '<p>夏</p>'), markdown: ':::callout\n夏\n:::', clean: '> 夏', url: 'https://example.com/told' } } })];
+  await load();
+  expect(kept.get('told').body).toBe('> 夏');
+  const answer = markdownOf(kept.get('told'));
+  expect(answer.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+  expect(await answer.text()).toBe('# 夏\n\n- Author: Moss\n- Published: 2026-01-02T03:04Z\n- Original: <https://example.com/told>\n- Language: zh\n- Tags: 甲\n\n> 夏\n\n---\n\nBy Moss. The original is at <https://example.com/told>.\n');
+  expect(markdownOf(kept.get('late')).status).toBe(404);
+  posts = [post('late')];
+  await load();
 });
 
 test('a build without the posts fails, and work on the site goes on', async () => {
