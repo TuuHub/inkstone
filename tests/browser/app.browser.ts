@@ -1262,6 +1262,34 @@ test('what stands beside a post opens', async ({ inside: page }) => {
   await expect(page.getByRole('complementary', { name: 'Speech' })).toBeVisible();
 });
 
+test('the name of a text in the line above stands over the middle of the text, whatever is open beside it', async ({ inside: page }) => {
+  const head = page.locator('.head');
+  const name = head.locator('.head-now');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveAttribute('data-shown');
+  /** How far the letters are from the middle of the text, and from what stands on either side of them. */
+  const lies = () => name.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const [letters, text, line] = [range.getBoundingClientRect(), document.querySelector('.column')!.getBoundingClientRect(), element.closest('.head')!];
+    const beside = [...line.querySelectorAll('button')].map((button) => button.getBoundingClientRect()).filter(({ width }) => width > 0);
+    return { off: Math.abs((letters.left + letters.right) / 2 - (text.left + text.right) / 2), clear: beside.every(({ left, right }) => right <= letters.left || left >= letters.right) };
+  });
+  const over = async () => { await expect.poll(async () => { const { off, clear } = await lies(); return clear && off <= 1; }).toBe(true); };
+  await over();
+  await head.getByRole('button', { name: 'Show side panel' }).click();
+  await expect(page.locator('.desk')).toHaveAttribute('data-side', 'panel');
+  await over();
+  // As far as the panel can be drawn out, and with a name that has to be cut.
+  await page.evaluate(() => document.documentElement.style.setProperty('--aside', '400px'));
+  await page.getByRole('textbox', { name: 'Title', exact: true }).fill('A name that is far too long for the line above, whatever else there is in it, and goes on and on');
+  await page.locator('.spread').evaluate((element) => element.scrollTo(0, 600));
+  await expect(name).toHaveText(/…$/u);
+  await over();
+  await head.getByRole('button', { name: 'Hide side panel' }).click();
+  await over();
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
@@ -2121,51 +2149,56 @@ test('the line under a cover is one text, whose picture it is included', async (
   await expect(line).toHaveText('');
 });
 
-test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
-  /** Drawn here, so that it says how large it is and lies nowhere. */
-  const drawn = (w: number, h: number) => page.evaluate(([w, h]) => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    canvas.getContext('2d')!.fillRect(0, 0, w!, h!);
-    return canvas.toDataURL('image/png').split(',')[1]!;
-  }, [w, h]);
-  const cover = page.locator('.cover img');
-  const seen = () => cover.evaluate((image: HTMLImageElement) => {
-    const { width, height } = image.getBoundingClientRect();
-    return { off: Math.abs(width / height / (image.naturalWidth / image.naturalHeight) - 1), width, height, room: image.parentElement!.clientWidth };
-  });
-  for (const [name, w, h] of [['wide', 1600, 840], ['band', 1500, 400], ['tall', 600, 1500]] as const) {
-    const body = Buffer.from(await drawn(w, h), 'base64');
-    // It takes its time, as one does that comes from far away.
-    await page.context().route(`https://pictures.example/${name}.png`, async (route) => { await new Promise((done) => { setTimeout(done, 250); }); await route.fulfill({ contentType: 'image/png', body }); });
-    await page.goto('/p/demo-build');
-    await cover.hover();
-    await page.locator('.cover').getByRole('button', { name: 'Replace' }).click();
-    const panel = page.getByRole('dialog', { name: 'Choose a cover' });
-    await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.png`);
-    await panel.getByRole('button', { name: 'Use', exact: true }).click();
-    await expect(cover).toHaveAttribute('src', new RegExp(name, 'u'));
-    await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
-    const { width, height, room } = await seen();
-    if (name === 'tall') expect(height).toBeLessThanOrEqual(800 * 0.6 + 1);
-    else expect(width).toBeCloseTo(room, 0);
-    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+test.describe('with pictures that are answered here', () => {
+  // In WebKit a page with a service worker asks for them past the test.
+  test.use({ serviceWorkers: 'block' });
 
-    // Opened anew, by a browser that has never seen it.
-    await page.addInitScript(() => {
-      const tops: number[] = [];
-      Object.assign(window, { tops });
-      const look = () => {
-        const title = document.querySelector('.column h1');
-        if (title && getComputedStyle(title).opacity === '1') tops.push(Math.round(title.getBoundingClientRect().top));
-        requestAnimationFrame(look);
-      };
-      look();
+  test('a cover is seen whole, whatever its shape, and nothing moves when it comes', async ({ inside: page }) => {
+    /** Drawn here, so that it says how large it is and lies nowhere. */
+    const drawn = (w: number, h: number) => page.evaluate(([w, h]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+      canvas.getContext('2d')!.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL('image/png').split(',')[1]!;
+    }, [w, h]);
+    const cover = page.locator('.cover img');
+    const seen = () => cover.evaluate((image: HTMLImageElement) => {
+      const { width, height } = image.getBoundingClientRect();
+      return { off: Math.abs(width / height / (image.naturalWidth / image.naturalHeight) - 1), width, height, room: image.parentElement!.clientWidth };
     });
-    await page.reload();
-    await expect(textOf(page)).toBeVisible();
-    await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
-    expect(await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)])).toHaveLength(1);
-  }
+    for (const [name, w, h] of [['wide', 1600, 840], ['band', 1500, 400], ['tall', 600, 1500]] as const) {
+      const body = Buffer.from(await drawn(w, h), 'base64');
+      // It takes its time, as one does that comes from far away.
+      await page.route(`https://pictures.example/${name}.png`, async (route) => { await new Promise((done) => { setTimeout(done, 250); }); await route.fulfill({ contentType: 'image/png', body }); });
+      await page.goto('/p/demo-build');
+      await cover.hover();
+      await page.locator('.cover').getByRole('button', { name: 'Replace' }).click();
+      const panel = page.getByRole('dialog', { name: 'Choose a cover' });
+      await panel.getByRole('searchbox').fill(`https://pictures.example/${name}.png`);
+      await panel.getByRole('button', { name: 'Use', exact: true }).click();
+      await expect(cover).toHaveAttribute('src', new RegExp(name, 'u'));
+      await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+      const { width, height, room } = await seen();
+      if (name === 'tall') expect(height).toBeLessThanOrEqual(800 * 0.6 + 1);
+      else expect(width).toBeCloseTo(room, 0);
+      await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+
+      // Opened anew, by a browser that has never seen it.
+      await page.addInitScript(() => {
+        const tops: number[] = [];
+        Object.assign(window, { tops });
+        const look = () => {
+          const title = document.querySelector('.column h1');
+          if (title && getComputedStyle(title).opacity === '1') tops.push(Math.round(title.getBoundingClientRect().top));
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.reload();
+      await expect(textOf(page)).toBeVisible();
+      await expect.poll(async () => (await seen()).off).toBeLessThan(0.01);
+      expect(await page.evaluate(() => [...new Set((window as unknown as { tops: number[] }).tops)])).toHaveLength(1);
+    }
+  });
 });
 
 test('the key for a link works at once on a word just chosen', async ({ inside: page }) => {

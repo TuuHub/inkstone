@@ -27,7 +27,7 @@ import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
-import { Head, Middled } from './Head.tsx';
+import { Head, Middled, Named } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -372,7 +372,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
             {writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}
-            <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
+            <Named name={titleOf(post, lang)} shown={scrolled} />
             <Around post={post} narrow={false} />
           </>
         )}
