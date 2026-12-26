@@ -10,6 +10,7 @@ import { useRoute } from './route.ts';
 import { SECTION_NAMES } from './settings.ts';
 import { spaceName, useSpaces } from './spaces.tsx';
 import { callTab, signTab } from './tab.ts';
+import { useKnocks } from './Knocks.tsx';
 import { useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
 
@@ -40,7 +41,7 @@ export function Tab() {
   const posts = usePosts();
   const releases = useReleases();
   const needs = useNeeds();
-  const wants = useWants();
+  const asks = [...useKnocks(), ...useWants()];
   const trouble = useAlarm() !== null;
   const offline = useOffline();
 
@@ -49,7 +50,7 @@ export function Tab() {
     return posts.flatMap(({ id, live }) => { const state = live && of.get(live.release); return state ? [[id, state] as const] : []; });
   }, [posts, releases]);
   const going = states.some(([, state]) => state === 'sent');
-  const calls = useCalls([...needs.keys(), ...wants.map(({ id }) => id), ...states.filter(([, state]) => state === 'failed' || state === 'late').map(([id]) => `${id}!`)].sort().join(' '));
+  const calls = useCalls([...needs.keys(), ...asks.map(({ id }) => id), ...states.filter(([, state]) => state === 'failed' || state === 'late').map(([id]) => `${id}!`)].sort().join(' '));
   React.useEffect(() => signTab(trouble ? 'trouble' : offline ? 'offline' : going ? 'going' : calls ? 'calls' : null), [trouble, offline, going, calls]);
 
   const space = route.page === 'posts' && route.space !== MAIN ? spaces.find(({ id }) => id === route.space) : undefined;

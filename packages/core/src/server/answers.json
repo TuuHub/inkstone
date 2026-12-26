@@ -459,6 +459,9 @@
       "comments": {
        "type": "boolean"
       },
+      "edit": {
+       "type": "boolean"
+      },
       "code": {
        "type": "string"
       }
@@ -3380,6 +3383,9 @@
      "type": "string"
     },
     "comments": {
+     "type": "boolean"
+    },
+    "edit": {
      "type": "boolean"
     },
     "below": {

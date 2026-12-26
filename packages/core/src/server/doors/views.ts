@@ -87,17 +87,20 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
     })
     // The app's own page, saying which note it is to whatever shows a link before it is opened.
     .get('/n/:key?/:page?', async ({ req }) => {
-      const note = guests.lent(req.param('key') ?? '', req.param('page'));
+      const key = req.param('key') ?? '';
+      const [place, note] = [guests.leadsTo(key), guests.lent(key, req.param('page'))];
+      // A page that is not among those it leads to is not there, whoever may come in by it.
+      const isThere = req.param('page') && place?.shared ? note : place;
       const { name } = store.settings;
       const quote = (text: string) => text.replace(/[&<>"]/gu, (letter) => `&#${letter.charCodeAt(0)};`);
       // What asks for a code says nothing of itself before it has it.
       const face = note && !note.shared.code && guests.face(note.post);
-      const head = Object.entries(face ? { title: face.title || name, site_name: name, description: face.opening } : {})
+      const head = Object.entries(face ? { title: face.title || name, site_name: name, description: note!.shared.write ? '' : face.opening } : {})
         .map(([property, content]) => (content ? `<meta property="og:${property}" content="${quote(content)}">` : '')).join('');
       const page = (await pages.index())
         .replace(/<title>[^<]*<\/title>/u, () => `<title>${quote(face ? `${face.title || name} - ${name}` : name)}</title>${head}`)
         .replace(/<link rel="manifest"[^>]*>/u, '');
-      return new Response(page, { status: note ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
+      return new Response(page, { status: isThere ? 200 : 404, headers: { ...guard(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
     })
     // Installed on a phone or a desk, the app goes by the owner's name and mark.
     .get('/app.webmanifest', () => {

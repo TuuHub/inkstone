@@ -110,7 +110,7 @@ test('a page made later is there, and one that is moved, put away or deleted is 
   expect((await at(key, 'page-one')).status).toBe(404);
   expect((await at(key)).status).toBe(200);
   await share({ open: false });
-  expect((await at(key)).status).toBe(404);
+  expect([(await at(key)).status, (await at(key, 'page-two')).status]).toEqual([403, 403]);
 });
 
 test('a whole space goes by one link, and no other space with it', async () => {
@@ -132,7 +132,7 @@ test('a whole space goes by one link, and no other space with it', async () => {
   apply('update', 'page-above', { space: 'space-shelf' });
   expect((await at(key, 'page-deep')).status).toBe(200);
   await all({ open: false });
-  expect((await at(key)).status).toBe(404);
+  expect((await at(key)).status).toBe(403);
 });
 
 test('what is written for agents comes along with nothing, and goes by a link of its own', async () => {
@@ -181,12 +181,14 @@ test('a link with a code opens for whoever has both', async () => {
 
   // Without it there is not a word of the text, nor of what it is called.
   const shut = await at(key);
-  expect([shut.status, await shut.json()]).toEqual([403, { error: 'code' }]);
+  const door = await shut.text();
+  expect([shut.status, JSON.parse(door)]).toMatchObject([403, { error: 'code' }]);
+  expect(door).not.toContain('The book');
   expect(await (await fetch(`${origin}/n/${key}`)).text()).not.toContain('The book');
   expect((await at(key, '', '/remarks', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), name: 'A', text: 'B' }) })).status).toBe(403);
   expect((await at(key, '', '/songs/1')).status).toBe(403);
   // Whoever writes here needs none.
-  expect((await at(key, '', '', { headers: { cookie } })).status).toBe(200);
+  expect(await (await at(key, '', '', { headers: { cookie } })).json()).toEqual({ to: { post: 'page-book' } });
 
   const open = (said: unknown) => at(key, '', '/open', { method: 'POST', body: JSON.stringify({ code: said }) });
   for (const wrong of ['', undefined, null, {}, `${first}x`]) expect([(await open(wrong)).status]).toEqual([400]);
@@ -197,12 +199,11 @@ test('a link with a code opens for whoever has both', async () => {
   const seen = await at(key, '', '', { headers: { cookie: `a=b; ${pass}` } });
   expect([seen.status, (await seen.json() as GuestNote).note.title]).toEqual([200, 'The book']);
 
-  // Another code shuts out who knew the one before, and none lets everybody in.
+  // None lets everybody in, and taken up again it is the same one. Another one comes with another link.
   await share({ code: false });
   expect((await at(key)).status).toBe(200);
   await share({ code: true });
-  expect(code()).not.toBe(first);
-  expect((await at(key, '', '', { headers: { cookie: pass } })).status).toBe(403);
+  expect([code(), (await at(key, '', '', { headers: { cookie: pass } })).status]).toEqual([first, 200]);
 
   // Nobody gets to try them all, and whoever is in stays in.
   const now = (await open(code())).headers.get('set-cookie')!.split(';')[0]!;
@@ -238,10 +239,9 @@ test('it is given ready, and made anew when anything in it is not what it was', 
   await anew(() => app.store.set('settings', 'settings', { name: 'Harbour' }), 'Harbour');
   await anew(() => app.store.add('remark', 'remark-here', { ...NEW_REMARK, post: 'tale-whole', body: 'tale-whole', text: 'Well said', by: 'guest', guest: { id: 'somebody', name: 'Ann' } }), 'Well said');
 
-  // Whoever writes here finds the way back, and nobody else is told of it.
-  const mine = await asked({ headers: { cookie } });
-  expect([mine.status, (await mine.json() as { own?: string }).own]).toEqual([200, 'tale-whole']);
-  expect(await (await asked()).text()).not.toContain('"own"');
+  // Whoever writes here goes on where they write it, on the page they were led to.
+  expect(await (await at(key, '', '', { headers: { cookie } })).json()).toEqual({ to: { post: 'tale-whole' } });
+  expect(await (await at(key, 'tale-two', '', { headers: { cookie } })).json()).toEqual({ to: { post: 'tale-two' } });
 });
 
 test('each guest is told which words are theirs, and strangers that none are', async () => {

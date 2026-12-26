@@ -4,7 +4,7 @@ import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { encodeStateAsUpdate } from 'yjs';
 
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
-import { ID, isBody, isLang, langsOf, MOST_LANGS, postOfBody, type Post } from '../../shared/model.ts';
+import { ID, isBody, isLang, langsOf, MOST_LANGS, OWNER, postOfBody, type Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
 import { zip } from '../export.ts';
 import { DOCX, isKind, type Kind } from '../sheets/index.ts';
@@ -38,10 +38,18 @@ export const posts = (house: House) => {
   const agreed = (c: Context<Env>, by?: string) => { const post = store.get('post', c.req.param('id')!); if (post && mayAt(c.get('me'), 'publish', post) && !unread.parts(post.id).some((part) => part.by === by)) schedule.agree(post.id, by); };
 
   const share = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
-    const { open, remarks, under, code } = await sent<{ open: boolean; remarks: boolean; under: boolean; code: boolean }>(c);
+    const { open, remarks, write, under, code } = await sent<{ open: boolean; remarks: boolean; write: boolean; under: boolean; code: boolean }>(c);
+    // It lets people in, and that is the owner's alone.
+    if (write === true && c.get('me').id !== OWNER) return no(403, 'may');
     const flag = (value: unknown) => (typeof value === 'boolean' ? value : undefined);
-    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), under: flag(under), code: flag(code) }, c.get('me').id);
+    const shared = guests.share(model, c.req.param('id'), open === true, { remarks: flag(remarks), write: flag(write), under: flag(under), code: flag(code) }, c.get('me').id);
     return shared === undefined ? no(404) : json({ shared });
+  };
+  /** Its address, which is there before it is open to anybody. */
+  const linkTo = async (c: Context<Env, '/:id'>, model: 'post' | 'space') => {
+    const { anew } = await sent<{ anew: boolean }>(c);
+    const key = guests.keyTo(model, c.req.param('id'), anew === true, c.get('me').id);
+    return key === undefined ? no(404) : json({ key });
   };
   const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);
 
@@ -83,6 +91,8 @@ export const posts = (house: House) => {
     .post('/posts/:id/share', publishes, out, (c) => share(c, 'post'))
     // All of it, and all that will be in it: for whoever decides who gets in.
     .post('/spaces/:id/share', owner, (c) => share(c, 'space'))
+    .post('/posts/:id/link', publishes, out, (c) => linkTo(c, 'post'))
+    .post('/spaces/:id/link', owner, (c) => linkTo(c, 'space'))
     .post('/posts/:id/draft', writes, written, async (c) => {
       const id = c.req.param('id');
       const { lang } = await sent<{ lang: string }>(c);

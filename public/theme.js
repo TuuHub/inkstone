@@ -15,6 +15,8 @@ if (tongues) {
   const wanted = [chosen, ...navigator.languages.map((one) => one.toLowerCase().split('-')[0])].find((one) => told.includes(one)) ?? 'en';
   if (wanted !== document.documentElement.lang) {
     document.documentElement.style.visibility = 'hidden';
+    // The next time it comes right at once.
+    document.cookie = `tongue=${wanted}; Path=/docs; Max-Age=31536000; SameSite=Lax`;
     location.replace(`/docs/${wanted}/${location.pathname.split('/')[2] || 'start'}${location.search}${location.hash}`);
   }
 }

@@ -286,19 +286,21 @@ export interface RemarkFields {
 }
 export const NEW_REMARK: RemarkFields = { post: '', body: '', parent: null, start: '', end: '', quote: '', text: '', edit: null, wish: null, closed: null, asks: null };
 
-/** A link that lets anyone who has it read a note. */
+/** A link that lets anyone who has it read a note. Without one the address is kept all the same, and whoever opens it can ask to be let in. */
 export interface Shared {
   key: string;
   at: string;
   /** Whether they may answer in the margin, under a name they give. */
   remarks: boolean;
+  /** Whether they come in to write, once they have said who they are. */
+  write?: boolean;
   /** Whether all the pages under it come along, also those made later. */
   under?: boolean;
   /** Asked of whoever opens it. Made here and never somebody's own password, so it is kept as it is and can be read again. */
   code?: string;
 }
 /** What is asked of such a link. What is left out stays as it was. */
-export interface ShareHow { remarks?: boolean; under?: boolean; code?: boolean }
+export interface ShareHow { remarks?: boolean; write?: boolean; under?: boolean; code?: boolean }
 
 interface Dated { id: string; createdAt: string; updatedAt: string }
 /** An agent that may not publish asks the owner to. */

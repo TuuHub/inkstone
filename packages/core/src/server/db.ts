@@ -558,6 +558,31 @@ CREATE TABLE IF NOT EXISTS guests (
   created_at TEXT NOT NULL
 ) STRICT;
 
+/* The address of every place that was ever handed out by a link. It stays the same while the link is shut, and so does what was chosen for it. */
+CREATE TABLE IF NOT EXISTS lent_keys (
+  place TEXT PRIMARY KEY,
+  key TEXT NOT NULL UNIQUE,
+  code TEXT,
+  asks INTEGER NOT NULL DEFAULT 0,
+  under INTEGER NOT NULL DEFAULT 0
+) STRICT;
+
+/* Whoever opened such a link and asks to be let in. */
+CREATE TABLE IF NOT EXISTS knocks (
+  id TEXT PRIMARY KEY,
+  place TEXT NOT NULL,
+  /* A guest, or a person who is here already. */
+  who TEXT NOT NULL,
+  name TEXT NOT NULL,
+  avatar TEXT NOT NULL,
+  at TEXT NOT NULL,
+  /* waits, yes or no */
+  state TEXT NOT NULL DEFAULT 'waits',
+  /* Who they are here since the yes. */
+  person TEXT,
+  UNIQUE (place, who)
+) STRICT;
+
 /* Apps that introduced themselves, so that an agent can be let in with a click. */
 CREATE TABLE IF NOT EXISTS oauth_clients (
   id TEXT PRIMARY KEY,

@@ -76,7 +76,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
       <div className="lend-one"><span className="lend-mark"><Icon name="link" /></span><span className="lend-name">{app('Anyone with the link@who')}</span><May of="link" now={app('Read@may')} /></div>
       <div className="lend-foot"><button type="button" data-copy=""><span><Icon name="link" />{app('Copy link')}</span><span><Icon name="check" />{app('Copied')}</span></button></div>
       <Menu of="who" rows={[['read', app('Read@may')], ['suggest', app('Comment@ability')], ['write', app('Edit@may')], ['gone', app('Remove')]]} />
-      <Menu of="link" rows={[['off', app('No access')], ['read', app('Read@may')], ['suggest', app('Comment@ability')]]} />
+      <Menu of="link" rows={[['ask', app('Needs approval@link')], ['read', app('Read@may')], ['suggest', app('Comment@ability')], ['write', app('Edit@may')]]} />
     </div>
   );
   /** What can be tried where it is said. */

@@ -568,7 +568,7 @@ function tell(story: HTMLElement): void {
     one('span', button).textContent = one(`[data-menu="${who === 'link' ? 'link' : 'who'}"] [data-set="${what}"] span`, lend).textContent;
     if (what === 'write' && may.has(who) && barred(who)) again.set(who, clock);
     may.set(who, what);
-    mark(lend, 'unlinked', may.get('link') === 'off');
+    mark(lend, 'unlinked', may.get('link') === 'ask');
     stage.dataset.barred = ['guest', 'mate'].filter(barred).join(' ');
   };
   lend.addEventListener('click', ({ target }) => {

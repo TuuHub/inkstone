@@ -241,11 +241,12 @@ function plans(offers: Map<string, Offer>): Plan[] {
         off: [flag('Takes it away from readers. It is a draft again, and nothing is lost.'), 'unpublish_post'],
         again: [flag('Sends the last publish once more, after read said that its release failed or is late.'), 'retry_release'],
         already_out: [of('publish_post', 'already_out'), 'publish_post'],
-        link: [flag('For a note, which never goes out: true makes a link with which anybody can read it, false ends it.'), 'share_note'],
-        below: [flag('With link: whether every page under it comes along, also those made later.'), 'share_note'],
-        code: [flag('With link: whether it asks for a short access code, which the answer has.'), 'share_note'],
-        space: [string('With link, instead of a post: a whole space in an order of its own, by its id or name.'), 'share_note'],
-        comments: [flag('With link: whether they may write in the margin. They may when left out.'), 'share_note'],
+        link: [flag('For a note: true lets anybody with its link read it, false ends that.'), 'share_note'],
+        below: [flag('With link: all pages under it come along, also later ones.'), 'share_note'],
+        code: [flag('With link: with a short access code, which the answer has.'), 'share_note'],
+        new_link: [flag('With link: another one, and the old one ends.'), 'share_note'],
+        space: [string('With link, instead of a post: a whole space in manual order, by id or name.'), 'share_note'],
+        comments: [flag('With link: false keeps them from writing in the margin.'), 'share_note'],
       },
       steps: (input) => {
         const post = only(input, 'post');
@@ -255,7 +256,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         if (ways.length > 1) throw new Mistake(`One thing at a time: ${ways.join(' or ')}.`);
         if (ways[0] === 'off') return [{ name: 'unpublish_post', input: post }];
         if (ways[0] === 'again') return [{ name: 'retry_release', input: post }];
-        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'code', 'space') } }];
+        if (ways[0] === 'link') return [{ name: 'share_note', input: { ...post, open: input.link, ...only(input, 'comments', 'below', 'code', 'new_link', 'space') } }];
         return [{ name: 'publish_post', input: without(input, 'off', 'again') }];
       },
     },
