@@ -239,7 +239,7 @@ export class Sync {
     window.addEventListener('online', () => { if (sync.old) void renewSoon(); sync.drop(); sync.connect(true); });
     window.addEventListener('offline', () => sync.drop());
     // A phone puts the page to sleep and the socket dies quietly.
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } else sync.disk.leave(); });
     window.addEventListener('pagehide', () => sync.flush());
     window.addEventListener('beforeunload', (event) => { if (sync.disk.trouble) event.preventDefault(); });
     sync.sweeper = setInterval(() => void sync.sweep(), SWEEP_MS);
@@ -261,6 +261,20 @@ export class Sync {
     if (trouble === 'unkept' && !(this.greeted && !this.stuck.size)) return 'unkept';
     if (this.owes()) return line || this.disk.writing ? 'saving' : 'here';
     return line ? 'saved' : 'offline';
+  }
+
+  /** Whether all that was written here is on this browser's disk. */
+  get isHere(): boolean { return !this.disk.writing && !this.disk.trouble; }
+
+  /** By this browser's clock, for each post whose text the server took or told of since the page opened. */
+  private took = new Map<string, string>();
+  /** When what the server has of a post last changed. Empty while it has nothing of it. */
+  savedAt(post: string): string {
+    const record = this.base.post.get(post);
+    if (!record) return '';
+    // The post itself says it a minute late, as it is not written anew for every letter.
+    const texts = langsOf(record as unknown as Post).map((lang) => this.meta.get(bodyId(record as unknown as Post, lang))).map((meta) => (isDirty(meta) ? '' : meta?.at ?? ''));
+    return [String(record.updatedAt), this.took.get(post) ?? '', ...texts].sort().at(-1)!;
   }
 
   /** Whether the server has yet to confirm something this tab knows of. */
@@ -837,6 +851,7 @@ export class Sync {
       this.sendPending();
       for (const body of this.stuck) if (this.meta.has(body)) this.want(body);
     }
+    await this.disk.takeLate().catch(() => undefined);
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
     if (!bodies || !pending) return;
     const left = new Map<string, string | null>();
@@ -989,6 +1004,7 @@ export class Sync {
           this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
           void this.save(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
         } else this.dropText(body, sent);
+        if (frame.rev) this.took.set(postOfBody(body), new Date().toISOString());
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
       }
@@ -1034,6 +1050,7 @@ export class Sync {
       const rev = whole ? frame.rev : meta.rev;
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
+      if (whole) this.took.set(postOfBody(body), new Date().toISOString());
       const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
@@ -1696,6 +1713,7 @@ export class Sync {
     for (const hold of this.holds) this.takeHeld(hold);
     this.sendPending();
     for (const [body, text] of this.texts) this.sendText(body, text);
+    this.disk.leave();
   }
 
   async signOut(): Promise<void> {

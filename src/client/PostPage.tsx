@@ -342,7 +342,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         middle={(
           <div className="head-post" data-named={scrolled || undefined}>
             <Middled name={titleOf(post, lang)} aria-hidden={!scrolled} />
-            <div>{writes && <KeptAt onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
+            <div>{writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
           </div>
         )}
         end={(
@@ -371,7 +371,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
-            {writes && <KeptAt onHistory={() => setHistory(true)} />}
+            {writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}
             <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
             <Around post={post} narrow={false} />
           </>

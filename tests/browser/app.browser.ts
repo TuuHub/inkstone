@@ -2782,6 +2782,39 @@ test('a change made in the moment of leaving is kept, on a slow machine and with
   await expect(posts).toHaveAttribute('aria-checked', 'false');
 });
 
+test('the last letters typed before leaving are kept, on a slow machine and with no line', async ({ inside: page, browserName }) => {
+  await page.routeWebSocket(/sync/u, () => undefined);
+  await page.goto('/p/demo-start');
+  await textOf(page).click();
+  if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  await page.keyboard.type('Written in a hurry and then', { delay: 10 });
+  await Promise.all([page.waitForEvent('load'), page.evaluate(() => { document.execCommand('insertText', false, ' gone'); location.reload(); })]);
+  await expect(textOf(page)).toContainText('Written in a hurry and then gone');
+});
+
+test('the cloud says how long ago the server got the text, and what is only here', async ({ inside: page, context, browserName }) => {
+  const cloud = page.locator('.kept');
+  await textOf(page).click();
+  await page.keyboard.type('Some words.');
+  await expect(cloud).toHaveAttribute('data-at', 'saved');
+  await cloud.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/^Saved (?:just now|\d+ sec ago)$/u);
+  await cloud.click();
+  const told = page.getByRole('dialog', { name: 'Save status' });
+  await expect(told).toContainText('Saved to the server');
+  // It goes on counting while it is open.
+  await expect(told.locator('time')).toHaveText(/^[5-9] sec ago$/u);
+  await page.keyboard.press('Escape');
+  test.skip(browserName !== 'chromium', 'In the others Playwright does not cut a WebSocket that is open');
+  await context.setOffline(true);
+  await textOf(page).click();
+  await page.keyboard.type('And more.');
+  await expect(cloud).toHaveAttribute('data-at', 'here');
+  await cloud.click();
+  await expect(told).toContainText('Saved in this browser, synced once online');
+  await expect(told.locator('.kept-last')).toHaveText(/^Last synced\d+ (?:sec|min) ago$/u);
+});
+
 test('a pointer on its way to the menu beside a row does not lose it', async ({ inside: page }) => {
   await page.goto('/all');
   const entry = page.locator('.entry').nth(1);
