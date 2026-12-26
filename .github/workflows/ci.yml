@@ -25,6 +25,10 @@ jobs:
         with: { bun-version-file: package.json }
       - run: bun install --frozen-lockfile
       - run: bun run check
+      # OSV-Scanner asks one list of known holes, and this asks the registry the packages come from.
+      - name: Packages with known holes
+        if: ${{ !cancelled() }}
+        run: for of in . packages/theme packages/astro; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
       - name: Packages
         run: |
           (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)

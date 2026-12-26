@@ -23,6 +23,7 @@ const ROOT = resolve(import.meta.dirname, '..');
 const HERE = 'tests/model';
 const RUNS = process.env.RUNS ?? '100';
 const LIMIT_MS = 5 * 60_000;
+const LONG = /^sync\.tear\.ts/u;
 
 /** What is there, once, and what is put in its place. */
 export interface Edit { right: string; wrong: string }
@@ -132,7 +133,9 @@ if (import.meta.main) {
       ...(mine.length || why ? [] : [{ name: `${model} without a mistake`, start: () => Promise.resolve('Nothing shows that it can fail.') }]),
       ...mine.map((mistake) => ({ name: `${model} finds ${mistake.finds}`, start: () => plant(mistake) })),
     ];
-  }).filter((_, index) => index % of === part - 1);
+  }).filter((_, index) => index % of === part - 1)
+    // What takes minutes goes first. As the last one it would have the machine to itself.
+    .sort((a, b) => Number(LONG.test(b.name)) - Number(LONG.test(a.name)));
   let isGood = jobs.length > 0;
   const work = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
