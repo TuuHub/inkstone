@@ -36,14 +36,14 @@ export const mood = {
   calm(): void { Object.assign(mood, { sour: null, slow: 0, offered: null, broken: '', heard: null }); mood.asked.length = 0; },
 };
 
-const maker = Bun.serve<{ key: string; model: string; style: string; format: Any }>({
+const maker = Bun.serve<{ key: string; model: string; style: string; format: Any; text: string }>({
   port: 0,
   async fetch(request, server) {
     const url = new URL(request.url);
     if (url.pathname === '/realtime') {
       const [, key = ''] = (request.headers.get('sec-websocket-protocol') ?? '').split(', openai-insecure-api-key.');
       if (key !== KEY) return new Response(null, { status: 401 });
-      return server.upgrade(request, { headers: { 'Sec-WebSocket-Protocol': 'realtime' }, data: { key, model: url.searchParams.get('model')!, style: '', format: {} } }) ? undefined : new Response(null, { status: 400 });
+      return server.upgrade(request, { headers: { 'Sec-WebSocket-Protocol': 'realtime' }, data: { key, model: url.searchParams.get('model')!, style: '', format: {}, text: '' } }) ? undefined : new Response(null, { status: 400 });
     }
     if (request.method === 'GET') {
       mood.lookups += 1;
@@ -51,13 +51,14 @@ const maker = Bun.serve<{ key: string; model: string; style: string; format: Any
       return Response.json(url.pathname === '/v1beta/models' ? { models: mood.offered.map((id) => ({ name: `models/${id}` })) } : url.pathname === '/models' ? { data: mood.offered.map((id) => ({ id })) } : {});
     }
     const body = await request.json() as Any;
-    if (mood.broken && body.model === mood.broken) return Response.json({ error: { message: 'This model does not do that' } }, { status: 400 });
+    const spoken = url.pathname.match(/^\/v1beta\/models\/(.+):generateContent$/u)?.[1];
+    if (mood.broken && (spoken ?? body.model) === mood.broken) return Response.json({ error: { message: 'This model does not do that' } }, { status: 400 });
     if (mood.slow) await Bun.sleep(mood.slow);
     if (mood.sour) return Response.json(mood.sour.body, { status: mood.sour.status });
-    if (url.pathname === '/v1beta/interactions') {
-      const { text, annotations } = body.input[0].content[0];
-      mood.asked.push({ maker: 'gemini', body: { text, style: annotations?.[0].style ?? '', voice: body.generation_config.speech_config[0].voice, model: body.model }, key: request.headers.get('x-goog-api-key') });
-      return Response.json({ steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'audio', mime_type: 'audio/wav', data: Buffer.from(wave(hum(0.5 + text.length / 100))).toString('base64') }] }] });
+    if (spoken) {
+      const { text, speechMetadata } = body.contents[0].parts[0];
+      mood.asked.push({ maker: 'gemini', body: { text, style: speechMetadata?.style ?? '', voice: body.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName, model: spoken }, key: request.headers.get('x-goog-api-key') });
+      return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'audio/wav', data: Buffer.from(wave(hum(0.5 + text.length / 100))).toString('base64') } }] } }] });
     }
     if (url.pathname === '/v1/audio/speech') {
       mood.asked.push({ maker: 'custom', body, key: request.headers.get('authorization') });
@@ -69,7 +70,8 @@ const maker = Bun.serve<{ key: string; model: string; style: string; format: Any
     message(socket, message) {
       const event = JSON.parse(String(message)) as Any;
       if (event.type === 'session.update') { socket.data.style = event.session.instructions; socket.data.format = event.session.audio.output; return; }
-      const said = event.response.input[0].content[0].text.split('\n\n').slice(1).join('\n\n');
+      if (event.type === 'conversation.item.create') { socket.data.text = event.item.content[0].text; return; }
+      const said = socket.data.text.split('\n\n').slice(1).join('\n\n');
       mood.asked.push({ maker: 'openai', body: { text: said, style: socket.data.style, voice: socket.data.format.voice, model: socket.data.model }, key: socket.data.key });
       const sound = Buffer.from(hum(1));
       for (const at of [0, 1]) socket.send(JSON.stringify({ type: 'response.output_audio.delta', delta: sound.subarray(at * sound.length / 2, (at + 1) * sound.length / 2).toString('base64') }));
