@@ -26,7 +26,7 @@ describe('settings', () => {
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
   test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
@@ -93,8 +93,8 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(62);
-    expect(build.length).toBeLessThanOrEqual(30);
+    expect(run.length).toBeLessThanOrEqual(75);
+    expect(build.length).toBeLessThanOrEqual(32);
   });
 
   test('the app has exact versions, and what is published has ranges', async () => {

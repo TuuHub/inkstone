@@ -71,6 +71,8 @@ export interface SpaceFields {
   zone: string;
   /** Whether this server's own pages show its posts too, once they are somewhere else. Missing for yes. */
   reader?: boolean;
+  /** Whether agents get its posts as Markdown. Missing for yes. */
+  markdown?: boolean;
   /** The same for a translation: `https://example.com/{lang}/blog/{slug}`. */
   translation: string;
   /** Where its pages are, such as an About: `https://example.com/{slug}`. Empty for the address of its posts. */
@@ -540,7 +542,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     own: text(5000),
   },
   tag: { slug, name: text(80) },
-  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
+  space: { name: text(80), icon: text(16), kind: oneOf('site', 'notes'), sort: oneOf('date', 'hand'), steps: flag, order: number, address: pattern('{slug}'), zone: (value) => value === '' || (text(60)(value) && isZone(value as string)), reader: flag, markdown: flag, translation: pattern('{slug}', '{lang}'), pages: pattern('{slug}'), draft: pattern('{key}'), draws: (value) => Array.isArray(value) && value.length <= 200 && value.every((name) => typeof name === 'string' && /^(?:\*|[a-z][a-z0-9-]*)$/u.test(name)), card: (value) => value === '' || (pattern()(value) && readCard(value as string) === value), cardTheme: (value) => text(40)(value) && /^[a-z0-9-]*$/u.test(value as string), fields: BLOCK_CHECKS.fields, conventions: (value) => value === '' || id(value), begins: (value) => value === '' || id(value) },
   block: BLOCK_CHECKS,
   settings: {
     name: (value) => text(80)(value) && value !== '',

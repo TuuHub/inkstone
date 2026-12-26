@@ -6,7 +6,7 @@
 
 import { Node, type JSONContent, type MarkdownParseHelpers, type MarkdownRendererHelpers, type MarkdownToken } from '@tiptap/core';
 
-import { isFilm, isFrameable } from '../../import/src/embeds.ts';
+import { bareUrl, isFilm, isFrameable } from '../../import/src/embeds.ts';
 import { nameAt } from '../../import/src/names.ts';
 import { containerTokenizer, readPictures, writeContainer, writePicture, type Attributes } from './containers.ts';
 import { aboutFile, sizeFrom } from './files.ts';
@@ -280,9 +280,6 @@ export const FileNode = Node.create<FileOptions>({
 });
 
 // --- Pages from elsewhere --------------------------------------------------------------
-
-/** An address as it is said. */
-export const bareUrl = (url: string): string => url.replace(/^https?:\/\/(?:www\.)?/iu, '').replace(/\/$/u, '');
 
 export interface LinkFace { title: string; description: string; icon: string; site: string; author: string; image: string }
 
