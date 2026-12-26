@@ -1303,9 +1303,12 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
 .prose :is(pre, code) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .prose strong { font-weight: 640; }
-/* Nor have these an italic. Korean faces have a weight between; many of the others only regular and bold. */
-em:lang(ko) { font-style: normal; font-weight: 500; }
-em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-style: normal; font-weight: 600; }
+/* The Latin letters that come with Kai have no italic: there all of it slants. */
+:root[data-font='kai'] em:lang(ja) { font-synthesis-style: auto; }
+/* Nor are these slanted, only the Latin letters among them. Korean faces have a weight between; many of the others only regular and bold. */
+em:lang(ko) { font-synthesis-style: none; }
+em:lang(ko):not(:where(strong, h1, h2, h3, h4) *) { font-weight: 500; }
+em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-weight: 600; font-synthesis-style: none; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--accent); }
 .prose :is(ul, ol) { padding-inline-start: 1.6em; list-style: disc; }

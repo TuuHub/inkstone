@@ -27,15 +27,17 @@ type Look = Pick<SettingsFields, 'accent' | 'font'>;
 // there looks the same here. `:where` lets whatever brings its own styles win.
 /** Japanese as it is set in the editor (tokens.css), and what only stands still: lines that break between phrases, and commas past their end. */
 const GOTHIC = ([[3, '300 499'], [5, '500 599'], [6, '600 900']] as const).map(([w, weights]) => `@font-face{font-family:'Japanese Gothic';src:local('HiraginoSans-W${w}'),local('Hiragino Sans W${w}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+/** What is bold stays so where it is also in italics. */
+const BOLD = ':where(strong,h1,h2,h3,h4) *';
 const JAPANESE = `${GOTHIC}
 :root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
-em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
+em:lang(ja):not(${BOLD}){font-weight:500}:root[data-font=kai] em:lang(ja){font-synthesis-style:auto}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
 const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
 const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
-:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
+:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
  * on the last one alone. `text-wrap: pretty` would do it too, but Safari's own
@@ -56,7 +58,7 @@ const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
 :root${HANT}{--sans:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
 :root:lang(ko){--sans:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}:root:is([data-font=serif],[data-font=kai]):lang(ko){--writing:'Source Serif 4 Variable',AppleMyungjo,'Noto Serif CJK KR','Noto Serif KR',Batang,${SERIF_SCRIPTS},serif}
 :root${JOINED}{--sans:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}
-[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-style:normal;font-weight:500}em${JOINED}{font-style:normal;font-weight:600}
+[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-synthesis-style:none}em:lang(ko):not(${BOLD}){font-weight:500}em${JOINED}{font-weight:600;font-synthesis-style:none}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
 ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
