@@ -15,7 +15,7 @@ import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { openTo, spaceName, spacesOf } from './spaces.tsx';
 import { setSpace } from './SpaceSettings.tsx';
-import { allows, languageName, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
+import { allows, languageName, roomOf, titleOf, useKeptPosts, usePosts, useSettings, useWorld } from './library.tsx';
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
@@ -63,12 +63,14 @@ export function Command({ onClose }: { onClose: () => void }) {
   } } satisfies Act : null;
 
   const writes = here !== undefined && allows(world, 'write', here);
+  /** A note is in one language, as its page shows. */
+  const isNote = here !== undefined && !here.keptAs && roomOf(world, here).kind === 'notes';
   const placed = here !== undefined && !isLent(here.space);
   const [room] = openTo(world);
   const find = here && onPage('find');
   const acts: Act[] = [
     ...(here ? [
-      ...[...new Set([...langsOf(here), ...(writes ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
+      ...[...new Set([...langsOf(here), ...(writes && !isNote ? settings.languages : [])])].filter((lang) => lang !== (route.page === 'post' ? route.lang ?? here.lang : ''))
         .map((lang): Act => ({
           id: `lang:${lang}`,
           name: 'split',

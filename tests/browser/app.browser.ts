@@ -2423,3 +2423,74 @@ test('what happened here lately can be copied, without a word that was written',
   expect(log).toMatch(/ error TypeError No … here/u);
   expect(log).not.toMatch(/Walden|secret/u);
 });
+
+test('the languages of a post are behind the one in sight, and one more is begun there', async ({ inside: page }) => {
+  // One is to choose from only once the library has another.
+  await page.goto('/settings/write');
+  await page.getByRole('button', { name: 'Add translation' }).click();
+  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
+  await page.keyboard.press('Enter');
+  await page.goto('/p/demo-start');
+  const now = page.locator('.head').getByRole('button', { name: /^Language / });
+  await expect(now).toHaveText('English');
+  await expect(page.locator('.head').getByText('中文')).toHaveCount(0);
+  await now.click();
+  const rows = page.getByRole('menuitemradio').or(page.getByRole('menuitemcheckbox')).or(page.getByRole('menuitem'));
+  await expect(rows).toHaveText(['English', '中文', 'Add Japanese']);
+  await page.getByText('Add Japanese').click();
+  await expect(page).toHaveURL(/\/p\/demo-start\/ja$/u);
+  await expect(now).toHaveText('日本語');
+  await now.click();
+  await expect(rows).toHaveText(['English', '中文', /^日本語\s*Not written yet$/u]);
+  await page.getByText('中文', { exact: true }).click();
+  await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
+  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+});
+
+test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.getByRole('button', { name: 'Add translation' }).click();
+  await page.getByRole('combobox', { name: 'Search languages' }).fill('Japanese');
+  await page.keyboard.press('Enter');
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await page.getByText('Add Japanese').click();
+  await expect(page.getByRole('button', { name: 'Copy from English' })).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('.translate button')!.click();
+    document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!.editor.commands.insertContent('私の言葉');
+  });
+  // The title comes after the text would have.
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).not.toHaveValue('');
+  await expect(textOf(page)).toHaveText('私の言葉');
+});
+
+test('what is wrong in another language is shown where it is', async ({ inside: page }) => {
+  await page.goto('/p/demo-start/zh');
+  await expect(textOf(page)).toContainText('Inkstone 是写作工具');
+  await page.evaluate(() => {
+    const { editor } = document.querySelector<HTMLElement & { editor: Editor }>('.ProseMirror')!;
+    editor.commands.insertContentAt(editor.state.doc.content.size, { type: 'button', content: [{ type: 'text', text: '按这里' }] });
+  });
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await page.locator('.head').getByRole('button', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Chinese: A button has no link' }).click();
+  await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
+  await expect(textOf(page).locator('.ed-found')).toContainText('按这里');
+  await expect(textOf(page).getByText('按这里')).toBeInViewport();
+});
+
+test('a note is in one language', async ({ inside: page }) => {
+  await page.goto('/p/demo-day-snow');
+  await expect(textOf(page)).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('fanyi');
+  await expect(page.getByRole('option', { name: /^Add / })).toHaveCount(0);
+  // Where there may be several it is offered.
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is a writing app');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('fanyi');
+  await expect(page.getByRole('option', { name: /^(?:Add|Switch to) / }).first()).toBeVisible();
+});

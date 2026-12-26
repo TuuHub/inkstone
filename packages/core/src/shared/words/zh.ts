@@ -546,6 +546,7 @@ export const zh = {
   'the app on this computer': '这台电脑上的应用',
   'Switch to {language}': '切到{language}',
   'Add {language}': '加{language}版',
+  'Not written yet': '尚未写',
   'Font: {name}': '字体：{name}',
   'The link has expired. Ask for a new one, or run {command}': '链接已失效，请索取新的链接，或运行 {command}',
   'To search Unsplash, {add} an Access Key': '搜索 Unsplash 需要{add} Access Key',

@@ -343,7 +343,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.tabs button[data-blank]:not([aria-pressed='true']) { color: var(--ink-3); }
 
 .spinner { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); border-radius: 50%; animation: turn 800ms linear infinite; }
 

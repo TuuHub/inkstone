@@ -550,6 +550,7 @@ export const ja = {
   'the app on this computer': 'このコンピュータのアプリ',
   'Switch to {language}': '{language}に切り替え',
   'Add {language}': '{language}版を追加',
+  'Not written yet': 'まだ書かれていません',
   'Font: {name}': 'フォント：{name}',
   'The link has expired. Ask for a new one, or run {command}': 'リンクの有効期限が切れています。新しいリンクを依頼するか、{command}を実行してください',
   'To search Unsplash, {add} an Access Key': 'Unsplashを検索するにはAccess Keyを{add}してください',

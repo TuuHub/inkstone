@@ -31,7 +31,7 @@ export interface CheckedText {
   opening: string;
 }
 
-const isEmpty = (node: ProseMirrorNode) =>
+export const isEmpty = (node: ProseMirrorNode) =>
   node.childCount === 0 || (node.childCount === 1 && node.firstChild!.isTextblock && node.firstChild!.content.size === 0);
 /** What is said in it, without what is written for machines. */
 export const wordsOf = (node: ProseMirrorNode): string => {

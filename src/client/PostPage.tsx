@@ -2,7 +2,7 @@ import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import * as React from 'react';
 
-import type { Issue } from '#core/shared/checks.ts';
+import { isEmpty, type Issue } from '#core/shared/checks.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
@@ -112,6 +112,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [scrolled, setScrolled] = React.useState(false);
   const [desk, setDesk] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);
+  /** The text that editor holds. */
+  const editing = React.useRef<string | null>(null);
   useTextHistory(editor, post.id);
   const [looking, setLooking] = React.useState<Looking | null>(null);
   const [called, setCalled] = React.useState(0);
@@ -193,21 +195,31 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     else { if (view) setView(null); setSide('panel'); setColumn('panel'); }
     setFocusField(field);
   };
+  /** Where to look once its language is in the editor. */
+  const [sought, setSought] = React.useState<Issue | null>(null);
   const showIssue = (issue: Issue) => {
     setPublishing(false);
     if (issue.lang !== lang) go(to.text(post, issue.lang));
-    // After the other language, or the panel, is there.
-    window.setTimeout(() => {
-      if (issue.field) openField(issue.field);
-      else if (issue.at && editor && issue.lang === lang) {
-        const dom = editor.view.nodeDOM(issue.at.from) ?? editor.view.domAtPos(issue.at.from).node;
+    setSought(issue);
+  };
+  React.useEffect(() => {
+    if (!sought || sought.lang !== lang) return undefined;
+    // The editor of the language before is still at hand for a moment.
+    if (!sought.field && (!editor || editing.current !== bodyId(post, lang))) return undefined;
+    // After the panel is there.
+    const soon = window.setTimeout(() => {
+      setSought(null);
+      if (sought.field) openField(sought.field);
+      else if (sought.at && editor) {
+        const dom = editor.view.nodeDOM(sought.at.from) ?? editor.view.domAtPos(sought.at.from).node;
         const block = dom instanceof HTMLElement ? dom : dom.parentElement;
         block?.scrollIntoView({ block: 'center' });
         block?.classList.add('ed-found');
         window.setTimeout(() => block?.classList.remove('ed-found'), 1400);
       } else editor?.commands.focus('end');
     }, 60);
-  };
+    return () => window.clearTimeout(soon);
+  }, [sought, lang, editor]);
 
   // --- What is said about the text ---
 
@@ -350,7 +362,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!narrow && (
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
-            {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} narrow={false} />}
+            {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
             {writes && <KeptAt onHistory={() => setHistory(true)} />}
             <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
             <Around post={post} narrow={false} />
@@ -379,7 +391,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
             /></h1>
             <p className="meta">
               <Byline post={post} fixed={!writes} />
-              {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} narrow />}
+              {(!note || post.keptAs) && narrow && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow />}
               {speaksFor.length > 0 && <span><Icon name="bot" />{t('Agents read this before writing in {name}', { name: listed(speaksFor.map(spaceName)) })}</span>}
               {post.madeBy && !isMe(world, post.madeBy) && <span>{t('Drafted by {name}', { name: nameOf(world, post.madeBy) })}</span>}
               {begins && <Follows post={post} bare={narrow} onBegun={() => { title.current?.focus(); title.current?.select(); }} />}
@@ -405,7 +417,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 stays={looking?.stays}
                 hint={speaksFor.length ? t('Tone, how tags are used, what to avoid') : undefined}
                 goesOn={goesOn}
-                onEditor={setEditor}
+                onEditor={(next) => { editing.current = next && bodyId(post, lang); setEditor(next); }}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {
                   title.current?.focus();
@@ -569,31 +581,41 @@ function Here({ by, name, hue }: { by: string; name: string; hue: number }) {
   return <span className="around-one" {...signOf(t('{by} is here', { by: name }))} style={{ '--hue': hue } as React.CSSProperties}><ByMark by={by} size={22} /></span>;
 }
 
-function Languages({ post, lang, reading, narrow }: { post: Post; lang: string; reading: Reading; narrow: boolean }) {
+/** The language in sight. The others it comes in are behind it, and after them those it could come in. */
+function Languages({ post, lang, reading, writes, narrow }: { post: Post; lang: string; reading: Reading; writes: boolean; narrow: boolean }) {
+  const { sync } = useWorld();
+  const { languages } = useSettings();
   const all = langsOf(post);
   if (all.length < 2) return null;
-  if (narrow) {
-    return (
-      <Pop label={t('Language')} button={(props) => <button type="button" aria-label={`${t('Language')} ${ownName(lang)}`} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>}>
-        {(close) => <Menu onDone={close} items={all.map((code) => ({ id: code, label: ownName(code), checked: code === lang, run: () => go(to.text(post, code)) }))} />}
-      </Pop>
-    );
-  }
+  const items: MenuItem[] = [
+    ...all.map((code) => ({
+      id: code,
+      label: ownName(code),
+      checked: code === lang,
+      ...(code !== post.lang && reading.texts[code]?.empty ? { hint: t('Not written yet') } : {}),
+      run: () => go(to.text(post, code)),
+    })),
+    ...(writes ? languages.filter((code) => !all.includes(code)) : []).map((code, index) => ({
+      id: `add-${code}`,
+      label: t('Add {language}', { language: languageName(code) }),
+      icon: 'plus' as const,
+      apart: index === 0,
+      run: () => {
+        sync.update('post', post.id, { langs: [...post.langs, code] });
+        go(to.text(post, code));
+      },
+    })),
+  ];
+  const name = `${t('Language')} ${ownName(lang)}`;
   return (
-    <div className="tabs" role="group" aria-label={t('Language')}>
-      {all.map((code) => (
-        <button
-          key={code}
-          type="button"
-          lang={code}
-          aria-pressed={code === lang}
-          data-blank={(code !== post.lang && reading.texts[code]?.empty) || undefined}
-          onClick={() => go(to.text(post, code))}
-        >
-          {ownName(code)}
-        </button>
-      ))}
-    </div>
+    <Pop
+      label={t('Language')}
+      button={(props) => (narrow
+        ? <button type="button" aria-label={name} {...props}><Icon name="tongue" /><span lang={lang}>{ownName(lang)}</span></button>
+        : <Button icon="tongue" aria-label={name} {...props}><span lang={lang}>{ownName(lang)}</span></Button>)}
+    >
+      {(close) => <Menu onDone={close} items={items} />}
+    </Pop>
   );
 }
 
@@ -656,7 +678,8 @@ function Translate({ post, lang, editor }: { post: Post; lang: string; editor: E
   const from = async () => {
     const held = sync.open(post.id);
     await held.ready;
-    editor?.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
+    // Somebody may have begun to write while it was on its way.
+    if (editor && !editor.isDestroyed && isEmpty(editor.state.doc)) editor.commands.setContent(read(held.doc).toJSON() as object, { emitUpdate: true });
     held.release();
     if (!inLang(post, 'title', lang)) sync.update('post', post.id, { [langField(post, 'title', lang)]: post.title }, true);
     editor?.commands.focus('start');
