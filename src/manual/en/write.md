@@ -4,7 +4,7 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text. Rest the pointer on the number to read the whole note there.
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 

@@ -44,6 +44,14 @@ export function footnotes(doc: ProseMirrorNode): Notes {
   return { whole, marks: found.map(({ name, ...mark }) => ({ ...mark, number: numbers.get(name) })) };
 }
 
+/** Where the paragraph stands that explains the mark at this place. */
+export function noteFor(doc: ProseMirrorNode, pos: number): number | null {
+  const { marks } = footnotes(doc);
+  const number = marks.find(({ label, from, to }) => !label && from <= pos && pos < to)?.number;
+  const note = number && marks.find((mark) => mark.label && mark.number === number);
+  return note ? note.from - 1 : null;
+}
+
 /** The note somebody has just put in, for as long as the caret is in it. */
 const begun = new WeakMap<Editor, string>();
 export const beginNote = (editor: Editor, name: string) => { begun.set(editor, name); };

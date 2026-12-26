@@ -1303,9 +1303,12 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
 .prose :is(pre, code) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .prose strong { font-weight: 640; }
-/* Nor have these an italic. Korean faces have a weight between; many of the others only regular and bold. */
-em:lang(ko) { font-style: normal; font-weight: 500; }
-em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-style: normal; font-weight: 600; }
+/* The Latin letters that come with Kai have no italic: there all of it slants. */
+:root[data-font='kai'] em:lang(ja) { font-synthesis-style: auto; }
+/* Nor are these slanted, only the Latin letters among them. Korean faces have a weight between; many of the others only regular and bold. */
+em:lang(ko) { font-synthesis-style: none; }
+em:lang(ko):not(:where(strong, h1, h2, h3, h4) *) { font-weight: 500; }
+em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-weight: 600; font-synthesis-style: none; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--accent); }
 .prose :is(ul, ol) { padding-inline-start: 1.6em; list-style: disc; }
@@ -1413,7 +1416,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-note-label[data-number]::after { content: attr(data-number); font-size: 14px; font-variant-numeric: tabular-nums; }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
 .ed-reference[data-number] { font-size: 0; vertical-align: baseline; }
-.ed-reference[data-number]::after { content: attr(data-number); padding-inline: 1px; font-size: 12.5px; vertical-align: 6px; }
+/* The room around it, which moves nothing, is for the pointer. */
+.ed-reference[data-number]::after { content: attr(data-number); margin-inline: -3px; padding: 6px var(--space-1); font-size: 12.5px; vertical-align: 6px; }
 .ed-cite { color: var(--accent); cursor: default; }
 .ed-cite::before { content: attr(data-said); }
 .ed-cite[data-bad] { color: var(--danger); }
@@ -1822,6 +1826,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .lead-post > img { --round: var(--radius-xs); display: block; width: calc(100% + 2 * var(--space-1)); max-width: none; height: 120px; margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) var(--space-2); border-radius: var(--round); object-fit: cover; }
 .lead-post > b { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-strong); }
 .lead-post > p { display: -webkit-box; overflow: hidden; margin-top: var(--space-1); color: var(--ink-3); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.lead > .lead-note { max-width: 360px; max-height: min(320px, 50vh); padding: var(--space-2) var(--space-3); overflow: hidden auto; font: var(--font-row); line-height: 1.7; }
+.lead-note > p { margin: 0; }
 .ed-bar-line { align-self: center; width: var(--hair); height: 18px; margin: 0 var(--space-1); background: var(--line-2); }
 .ed-bar-menu .menu { min-width: 208px; }
 .ed-link-row { display: flex; align-items: center; }
