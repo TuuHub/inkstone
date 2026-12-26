@@ -521,7 +521,9 @@ test('whoever scrolls while the page goes to a change is not held up by it', asy
   await page.goto('/p/demo-recipe');
   const bar = page.getByRole('region', { name: 'Agent changes' });
   const at = () => page.locator('.spread').evaluate((box) => box.scrollTop);
-  const settled = async () => { let was = NaN; await expect.poll(async () => { const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
+  // By what has been drawn: a browser with much to do stands still for longer than that on its way.
+  const drawn = () => page.evaluate(async () => { for (let left = 10; left; left -= 1) await new Promise(requestAnimationFrame); });
+  const settled = async () => { let was = NaN; await expect.poll(async () => { await drawn(); const now = await at(); const same = now === was; was = now; return same; }, { intervals: [200] }).toBe(true); return at(); };
   const openFromTheEnd = async () => {
     await expect(textOf(page)).toContainText('with the lid on');
     await page.locator('.spread').evaluate((box) => { box.scrollTop = box.scrollHeight; });
