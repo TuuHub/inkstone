@@ -123,6 +123,18 @@ Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on
 
 Hold `⌘` and click to select a whole sentence. `⌥↑` and `⌥↓` then move that sentence within its paragraph. A second click selects the paragraph.
 
+## Several ways to say it
+
+Not sure how to put a sentence? With the caret in it, press `⌘⇧↵`, or select some words and choose **Add alternative** under **Aa**. What was there is kept, and you write the new one in its place.
+
+The number after it, such as `2/3`, says which one you are looking at. A click goes to the next, and resting on it lists them all. Once you have decided, choose **Keep only this one**. Readers get only the one that shows.
+
+## Hide words from readers
+
+To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa**. They fade and stay where they are. **Show to readers**, in the same place, brings them back.
+
+Hidden words are not counted, and are not on the page, behind a shared link, read out, translated or in the export of a post. Those who write with you and your agents do see them. Only words can be hidden, not a block such as a picture.
+
 ## In the middle or at the right
 
 Select some text and press **Aa** in the bar that comes up, then **Align**: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.

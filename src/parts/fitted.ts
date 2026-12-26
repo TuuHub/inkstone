@@ -26,6 +26,9 @@ const kept = join(root, 'node_modules/.cache/fitted');
 /** Where Noto is as heavy as PingFang's Regular, Medium and Semibold, and what CSS asks for them by (tokens.css). */
 export const WEIGHTS = [[380, '1 499'], [505, '500 599'], [585, '600 1000']] as const;
 
+/** Its lines are as high as PingFang's too. Noto asks for more above, and Firefox then takes the middle of a word to be where it is not. */
+const LINE = 'ascent-override:106%;descent-override:34%;line-gap-override:0%';
+
 /** The slices of the font, and what is in each. */
 export const slices = (css: string) => [...css.matchAll(/url\(\.\/(files\/[^)]+\.woff2)\)[^;]*;\s*unicode-range:\s*([^;}]+)/gu)].map(([, file, range]) => ({ file: file!, range: range!.trim() }));
 
@@ -68,7 +71,7 @@ async function make(): Promise<void> {
     const bytes = readFileSync(into);
     const name = `font-fitted-${weight}-${createHash('sha256').update(bytes).digest('hex').slice(0, 8)}.woff2`;
     writeFileSync(join(root, 'dist/assets', name), bytes);
-    return `@font-face{font-family:'Chinese Fitted';font-display:swap;font-weight:${asked};src:url(../assets/${name}) format('woff2');unicode-range:${range}}`;
+    return `@font-face{font-family:'Chinese Fitted';font-display:swap;${LINE};font-weight:${asked};src:url(../assets/${name}) format('woff2');unicode-range:${range}}`;
   });
   writeFileSync(join(root, 'dist/faces/face-han.css'), `${sheet.join('\n')}\n`);
   const theme = readFileSync(join(root, 'public/theme.js'), 'utf8').trimEnd();
