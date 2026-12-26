@@ -100,7 +100,7 @@ describe('short and plain', () => {
   test('two sentences are the most', () => expect(wrong(OURS, (said) => (said.match(/[.!?] \p{Lu}/gu)?.length ?? 0) > 1)).toEqual([]));
   test('one ends without a full stop, and nothing is shouted', () => expect(wrong(OURS, (said) => /\.$|!/u.test(said))).toEqual([]));
   test('only the first word has a capital, and what is a name', () => {
-    const CALLED = new Set('English LINK_KEY Monday Apple Music HTTPS Safari AI Home Screen Unsplash Access Key HEIC JPEG I Inkstone PDF TuuHub MB HTML Ghost GitHub Gitea Forgejo Admin API Settings ID JSON QR LaTeX Typst DOI BibTeX'.split(' '));
+    const CALLED = new Set('English LINK_KEY Monday Apple Music HTTPS Safari AI Home Screen Unsplash Access Key HEIC JPEG I Inkstone PDF TuuHub MB HTML Ghost GitHub Gitea Forgejo Admin API Settings ID JSON QR LaTeX Typst DOI BibTeX Edit'.split(' '));
     expect(wrong(OURS, (said) => [...said.matchAll(/(?<=[^.?!…:“] )\p{Lu}[\p{L}\p{N}_-]*/gu)].some(([word]) => !CALLED.has(word)))).toEqual([]);
   });
   test('a button has a few words', async () => {

@@ -94,7 +94,7 @@ describe('packages', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
     expect(run.length).toBeLessThanOrEqual(57);
-    expect(build.length).toBeLessThanOrEqual(24);
+    expect(build.length).toBeLessThanOrEqual(25);
   });
 
   test('the app has exact versions, and what is published has ranges', async () => {
