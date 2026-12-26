@@ -138,7 +138,11 @@ function Root() {
   const enter = React.useCallback(() => {
     // Whoever signed in at that address goes to where there is something to see.
     if (window.location.pathname === '/login') go(to.shelf(), 'replace');
-    localStorage.removeItem(KEPT); forgetPrefs(); if (world) window.location.reload(); else void start(); }, [world, start]);
+    localStorage.removeItem(KEPT);
+    forgetPrefs();
+    if (world) window.location.reload();
+    else void start();
+  }, [world, start]);
   const leave = React.useCallback(() => setDoor(null), []);
   // The manual is for everybody, so it does not wait to hear who this is.
   const [known] = React.useState(() => localStorage.getItem(KEPT) !== null);
