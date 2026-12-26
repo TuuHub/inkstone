@@ -1956,7 +1956,7 @@ test('what nobody needs is unticked in the settings: rows of the sidebar and of 
   await expect(drafts).toHaveCount(0);
   await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  await expect(offered.nth(1)).toHaveText('Music');
+  await expect(offered.nth(1)).toHaveText(/Heading 1/u);
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -2443,4 +2443,63 @@ test('what happened here lately can be copied, without a word that was written',
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
   expect(log).not.toMatch(/Walden|secret/u);
+});
+
+test('the insert menu begins with what most texts need, and the rest is one step away', async ({ inside: page }) => {
+  const offered = page.getByRole('listbox', { name: 'Insert' }).getByRole('option');
+  const row = (name: string) => offered.filter({ has: page.getByText(name, { exact: true }) });
+  await page.goto('/p/demo-start');
+  await textOf(page).waitFor();
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  await expect(row('Table')).toHaveCount(1);
+  await expect(row('Formula')).toHaveCount(0);
+  const few = await offered.count();
+  // All of it is in sight, and so is the way to the others.
+  await expect(row('More')).toBeInViewport({ ratio: 1 });
+  // The help is last, and over it the row for the others.
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(row('More')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(row('More')).toHaveCount(0);
+  await expect(offered.nth(few - 2)).toHaveAttribute('aria-selected', 'true');
+  expect(await offered.count()).toBeGreaterThan(few + 5);
+  await row('Formula').click();
+  await expect(textOf(page).locator('p', { hasText: /^\/$/u })).toHaveCount(0);
+
+  // By name each is found at once, and what was used is near from then on.
+  await page.goto('/p/demo-trip');
+  await textOf(page).waitFor();
+  await textOf(page).focus();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/');
+  await expect(offered.first()).toHaveText(/^Formula/u);
+  await page.keyboard.type('audio');
+  await expect(row('Audio')).toHaveCount(1);
+});
+
+test('addresses that follow from that of the posts, and a key few need, wait until they are asked for', async ({ inside: page }) => {
+  await page.goto('/settings/site');
+  const pages = page.locator('[data-name="Page address"]');
+  await expect(page.locator('[data-name="Post address"]')).toBeVisible();
+  await expect(pages).toHaveCount(0);
+  await page.getByRole('button', { name: 'Other addresses' }).click();
+  await expect(pages).toBeVisible();
+  await pages.getByRole('textbox').fill('https://example.com/{slug}');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Other addresses' })).toContainText('1 set');
+  await page.goto('/settings/data');
+  const key = page.locator('[data-name="Access Key"]');
+  await expect(key.getByRole('textbox')).toHaveCount(0);
+  await key.getByRole('button', { name: 'Add' }).click();
+  await expect(key.getByLabel('Access Key')).toBeFocused();
+  await key.getByRole('button', { name: 'Cancel' }).click();
+  // Looked for by name, it is opened.
+  await page.getByPlaceholder('Search settings').fill('draft preview');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-name="Draft preview"]')).toHaveAttribute('data-found', '');
 });

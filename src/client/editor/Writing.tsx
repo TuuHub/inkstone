@@ -308,7 +308,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
 
   const every = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine),
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine.map((item) => ({ ...item, far: true }))),
     [credit, openHelp, blocks, music, credits, bare, mine],
   );
   // The manual is written in by whoever reads it, and nothing of theirs is kept.

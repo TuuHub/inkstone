@@ -171,6 +171,12 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
     } catch { /* Then it is as somebody typed it. */ } finally { setLooking(''); }
     place(found || `${site}{slug}`);
   };
+  /** The addresses of what is not a post in the main language. For most sites they follow from that one. */
+  const [open, setOpen] = React.useState(false);
+  const inside = React.useId();
+  const translated = languages.length > 1 || Boolean(space.translation);
+  const others = [...(translated ? [t('Translation address')] : []), t('Page address'), t('Draft preview')];
+  const own = [space.translation, space.pages, space.draft].filter(Boolean).length;
   const place = (post: string) => set({ address: post, ...(isDated(post) && !space.zone ? { zone: zoneHere() } : {}) });
   return (
     <Group name={t('Posts@site')}>
@@ -179,12 +185,19 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
         <Line label={t('Post address')} placeholder={shortly(says?.address ?? usual.post)} value={shortly(looking || space.address)} check={placeOrSite} onSave={(next) => { if (!next || next.includes('{')) place(next); else void look(next); }} />
       </Row>
       {isDated(address || usual.post) && <Row name={t('Time zone')} icon="clock"><Line label={t('Time zone')} placeholder={says?.zone ?? 'UTC'} value={space.zone ?? ''} check={(zone) => (!zone || isZone(zone) ? { good: zone } : { bad: t('Not a time zone') })} onSave={(zone) => set({ zone })} /></Row>}
-      {(languages.length > 1 || space.translation) && (
-        <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || says?.translation || address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
-      )}
-      <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(says?.pages ?? (address || usual.post))} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
       {elsewhere && <SwitchRow name={t('Also public on Inkstone')} icon="globe" on={space.reader !== false} onChange={(reader) => set({ reader })} />}
-      <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly(says?.draft ?? ((main && library.draft) || `${library.origin}/draft/{key}/{lang}`))} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+      <button type="button" className="set-row" aria-expanded={open} aria-controls={inside} data-holds={others.join('\n')} onClick={() => setOpen(!open)}>
+        <Icon name="more" /><span>{t('Other addresses')}</span>{own > 0 && <span className="set-aside">{t('{n} set', { n: own })}</span>}<Icon name="down" small />
+      </button>
+      <Unfold open={open}>
+        <div id={inside} className="set-fold">
+          {translated && (
+            <Row name={t('Translation address')} icon="tongue"><Line label={t('Translation address')} placeholder={shortly(space.address || says?.translation || address || usual.translation)} value={shortly(space.translation)} check={pattern('{slug}', '{lang}')} onSave={(translation) => set({ translation })} /></Row>
+          )}
+          <Row name={t('Page address')} icon="file"><Line label={t('Page address')} placeholder={shortly(says?.pages ?? (address || usual.post))} value={shortly(space.pages ?? '')} check={pattern('{slug}')} onSave={(pages) => set({ pages })} /></Row>
+          <Row name={t('Draft preview')} icon="eye"><Line label={t('Draft preview')} placeholder={shortly(says?.draft ?? ((main && library.draft) || `${library.origin}/draft/{key}/{lang}`))} value={shortly(space.draft)} check={pattern('{key}')} onSave={(draft) => set({ draft })} /></Row>
+        </div>
+      </Unfold>
       {unlike && <p className="set-note set-none">{t('Could not read the posts at {host}, so the preview has the built-in look', { host: new URL(unlike).host })}<Button kind="plain" onClick={tellUnlike}>{t('What to do')}</Button></p>}
       {says && (
         <Row name={t('Set by the site')} icon="globe">

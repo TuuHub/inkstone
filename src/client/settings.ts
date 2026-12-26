@@ -125,12 +125,18 @@ export function findSettings(world: World, query: string): Found[] {
 /** Opens the page a setting is on and points at it for a moment. */
 export function openSetting({ section, row: name }: Pick<Found, 'section' | 'row'>): void {
   go(to.settings(section));
-  window.setTimeout(() => {
+  const point = (again = true) => {
     const row = document.querySelector(`.sets [data-name=${CSS.escape(name)}]`);
-    if (!row) return;
+    if (!row) {
+      // It may be among those that a row of its own opens.
+      const over = [...document.querySelectorAll<HTMLElement>('.sets [data-holds][aria-expanded="false"]')].find(({ dataset }) => dataset.holds!.split('\n').includes(name));
+      if (over && again) { over.click(); window.setTimeout(() => point(false), 250); }
+      return;
+    }
     row.scrollIntoView({ block: 'center' });
     row.removeAttribute('data-found');
     void (row as HTMLElement).offsetWidth;
     row.setAttribute('data-found', '');
-  }, 60);
+  };
+  window.setTimeout(point, 60);
 }

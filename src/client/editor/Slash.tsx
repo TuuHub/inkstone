@@ -37,6 +37,8 @@ export interface SlashItem {
   own?: boolean;
   /** One of so many that it is only there for whoever asks for it. */
   rest?: boolean;
+  /** Not needed in most texts: behind More, until it is used or asked for by name. */
+  far?: boolean;
   /** Somebody left it out. */
   out?: boolean;
   /** The first after those used last. */
@@ -65,7 +67,7 @@ function addFootnote(editor: Editor): void {
 function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
   const mark = (name: string) => (all.get(name)?.icon ? <span className="emoji" aria-hidden="true">{all.get(name)!.icon}</span> : icon('block'));
   const languages = Object.entries(code).flatMap(([language, { label, words = [], start = '' }]): SlashItem[] => (label ? [{
-    id: `code-${language}`, own: true, label, words: [language, ...words], icon: mark(language),
+    id: `code-${language}`, own: true, far: true, label, words: [language, ...words], icon: mark(language),
     run: (editor) => editor.chain().command(insertBlock(editor.schema.nodes.codeBlock!.create({ language }, start ? editor.schema.text(start) : null))).command(({ tr }) => {
       // On from what it starts with.
       tr.setSelection(TextSelection.create(tr.doc, tr.selection.$from.end()));
@@ -80,7 +82,7 @@ function ownItems({ all, grammar, code }: Blocks): SlashItem[] {
     const asks = block?.form === 'mark' && block.fields.length > 0;
     const opening = `[!${name}${asks ? '' : needs[0] ?? ''}`;
     return [{
-      id: `mark-${name}`, own: true, label, words: [name, ...words], icon: mark(name),
+      id: `mark-${name}`, own: true, far: true, label, words: [name, ...words], icon: mark(name),
       run: (editor) => {
         const { paragraph, blockquote } = editor.schema.nodes;
         // A quote says nothing of what goes into it, so it begins as its example, and the first letter typed takes the place of that.
@@ -124,15 +126,15 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
     { id: 'video', label: t('Video'), words: ['video', 'movie', 'film', 'mp4', 'shipin', 'sp'], icon: icon('video'), run: block('video') },
-    { id: 'music', label: t('Music'), words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
-    { id: 'audio', label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
-    { id: 'file', label: t('File@paper'), words: ['file', 'attachment', 'pdf', 'download', 'document', 'word', 'excel', 'wenjian', 'wj', 'fujian', 'fj', 'xiazai', '附件', '下载', '文档'], icon: icon('file'), run: block('file') },
-    { id: 'bookmark', label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
-    { id: 'embed', label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
-    { id: 'widget', label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
+    { id: 'music', far: true, label: t('Music'), words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
+    { id: 'audio', far: true, label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
+    { id: 'file', far: true, label: t('File@paper'), words: ['file', 'attachment', 'pdf', 'download', 'document', 'word', 'excel', 'wenjian', 'wj', 'fujian', 'fj', 'xiazai', '附件', '下载', '文档'], icon: icon('file'), run: block('file') },
+    { id: 'bookmark', far: true, label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
+    { id: 'embed', far: true, label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
+    { id: 'widget', far: true, label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
     { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
     { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
-    { id: 'h4', turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },
+    { id: 'h4', far: true, turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },
     { id: 'quote', turns: true, label: t('Quote'), hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
     { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
     { id: 'ordered', turns: true, label: t('Numbered list'), hint: '1.', words: ['ordered', 'number', 'ol', 'list', 'bianhao', 'bhlb', 'youxu', '有序'], icon: icon('ordered'), run: (editor) => editor.commands.toggleOrderedList() },
@@ -141,19 +143,19 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'callout', label: t('Callout'), words: ['callout', 'note', 'tip', 'info', 'tishi', 'tsk', 'ts', '提示'], icon: icon('bulb'), run: block('callout') },
     { id: 'toggle', label: t('Toggle'), words: ['toggle', 'details', 'collapse', 'accordion', 'zhedie', 'zd'], icon: icon('toggle'), run: block('toggle') },
     { id: 'table', label: t('Table'), words: ['table', 'grid', 'biaoge', 'bg'], icon: icon('table'), run: table },
-    { id: 'button', label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
+    { id: 'button', far: true, label: t('Button'), words: ['button', 'cta', 'anniu', 'an'], icon: icon('press'), run: block('button') },
     { id: 'code', turns: true, label: t('Code block'), hint: '```', words: ['code', 'pre', 'daima', 'dm'], icon: icon('code'), run: (editor) => editor.commands.setCodeBlock(asLast()) },
-    { id: 'note', label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
-    { id: 'math', label: t('Formula'), hint: '$$', words: ['formula', 'equation', 'math', 'latex', 'tex', 'gongshi', 'gs', 'shuxue', '数学', '方程'], icon: icon('sum'), run: block('equation') },
-    { id: 'inline-math', label: t('Inline formula'), hint: '$x$', words: ['formula', 'math', 'latex', 'tex', 'inline', 'gongshi', 'hngs', 'hangneigongshi', '数学'], icon: icon('sum'), run: (editor) => editor.commands.command(({ tr, dispatch }) => {
+    { id: 'note', far: true, label: t('Footnote'), hint: '[^1]', words: ['footnote', 'note', 'jiaozhu', 'jz', 'zhushi', '注释'], icon: glyph('1'), run: addFootnote },
+    { id: 'math', far: true, label: t('Formula'), hint: '$$', words: ['formula', 'equation', 'math', 'latex', 'tex', 'gongshi', 'gs', 'shuxue', '数学', '方程'], icon: icon('sum'), run: block('equation') },
+    { id: 'inline-math', far: true, label: t('Inline formula'), hint: '$x$', words: ['formula', 'math', 'latex', 'tex', 'inline', 'gongshi', 'hngs', 'hangneigongshi', '数学'], icon: icon('sum'), run: (editor) => editor.commands.command(({ tr, dispatch }) => {
       const at = tr.selection.from;
       if (dispatch) tr.replaceSelectionWith(editor.schema.nodes.math!.create(), false).setSelection(NodeSelection.create(tr.doc, at));
       return true;
     }) },
-    { id: 'references', label: t('References@works'), hint: 'BibTeX', words: ['references', 'bibliography', 'bibtex', 'citation', 'cite', 'cankaowenxian', 'ckwx', 'wenxian', 'wx', 'yinyong', '文献', '引用'], icon: icon('works'), run: addReferences },
+    { id: 'references', far: true, label: t('References@works'), hint: 'BibTeX', words: ['references', 'bibliography', 'bibtex', 'citation', 'cite', 'cankaowenxian', 'ckwx', 'wenxian', 'wx', 'yinyong', '文献', '引用'], icon: icon('works'), run: addReferences },
     { id: 'rule', turns: true, label: t('Divider'), hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
-    { id: 'credit', label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
-    { id: 'html', label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
+    { id: 'credit', far: true, label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
+    { id: 'html', far: true, label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
     ...ownItems(blocks),
     { id: 'help', label: t('Writing help'), hint: KEYS.help, words: ['help', 'syntax', 'ask', 'bangzhu', 'yufa', 'wen', '怎么写', '语法', '问'], icon: icon('help'), run: () => actions.help() },
   ];
@@ -185,11 +187,22 @@ function readTrigger(state: EditorState): Omit<SlashState, 'open'> | null {
 
 /** Those used last come first, in the order they always have: they would change places with every use otherwise. */
 export function usedFirst(items: SlashItem[], recent: readonly string[]): SlashItem[] {
-  const near = items.filter(({ id, out }) => recent.includes(id) && !out).map((item) => ({ ...item, rest: false }));
+  const near = items.filter(({ id, out }) => recent.includes(id) && !out).map((item) => ({ ...item, rest: false, far: false }));
   if (!near.length) return items;
   const others = items.filter((item) => !near.some(({ id }) => id === item.id));
   const first = others.find(({ rest }) => !rest);
   return [...near, ...others.map((item) => (item === first ? { ...item, apart: true } : item))];
+}
+
+const MORE = 'more';
+/** What most texts need, and a row that opens the others where it stood. The help stays last. */
+export function nearFirst(items: SlashItem[], whole: boolean): SlashItem[] {
+  const far = items.filter((item) => item.far);
+  // A row for one or two would take the place of them.
+  if (far.length < 3) return items;
+  const last = items.filter(({ id }) => id === 'help');
+  const near = items.filter((item) => !item.far && item.id !== 'help');
+  return [...near, ...(whole ? far : [{ id: MORE, label: t('More'), words: [], icon: icon('more'), run: () => undefined }]), ...last];
 }
 
 // --- Leaving some out ----------------------------------------------------------------
@@ -260,6 +273,8 @@ const MOST = 60;
 export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }: { editor: Editor; /** Or what makes them, once they are asked for. */ items: SlashItem[] | ((editor: Editor) => SlashItem[]); onKey: React.RefObject<KeyHandler | null>; of?: PluginKey<SlashState>; ask?: Asked }) {
   const [state, setState] = React.useState<SlashState>(CLOSED);
   const [active, setActive] = React.useState(0);
+  /** All of them, and not only what most texts need. */
+  const [whole, setWhole] = React.useState(false);
   const listId = React.useId();
 
   React.useEffect(() => {
@@ -268,6 +283,7 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }:
       setState((previous) => {
         if (previous.open === next.open && previous.query === next.query && previous.from === next.from) return previous;
         if (previous.query !== next.query || !previous.open) setActive(0);
+        if (!next.open || !previous.open) setWhole(false);
         return next;
       });
     };
@@ -276,7 +292,11 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }:
   }, [editor, key]);
 
   const items = React.useMemo(() => (typeof given !== 'function' ? given : state.open ? given(editor) : []), [given, editor, state.open]);
-  const listed = React.useMemo(() => (state.open ? matchItems(items, state.query).slice(0, MOST) : []), [items, state]);
+  const listed = React.useMemo(() => {
+    if (!state.open) return [];
+    const all = matchItems(items, state.query);
+    return (state.query ? all : nearFirst(all, whole)).slice(0, MOST);
+  }, [items, state, whole]);
   const asks = state.open && Boolean(ask?.meant(state.query));
   const asked = useQuery({
     queryKey: ['asked', state.query], enabled: asks, retry: false, staleTime: Infinity,
@@ -291,6 +311,8 @@ export function SlashMenu({ editor, items: given, onKey, of: key = SLASH, ask }:
   const open = state.open && (asks || found.length > 0);
 
   const choose = (item: SlashItem) => {
+    // The first of the others is where that row was.
+    if (item.id === MORE) { setWhole(true); return; }
     const range = key.getState(editor.state) ?? state;
     // The text already has the focus. Asking for it again would land a frame
     // later and take it back from a block that opened to ask something.

@@ -820,6 +820,8 @@ export const zh = {
 
   // The sites posts go out to
   'Connection': '连接',
+  'Other addresses': '其他地址',
+  '{n} set': '已设置 {n} 项',
   'Post address': '文章地址',
   'Translation address': '译文地址',
   'Page address': '页面地址',

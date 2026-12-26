@@ -41,6 +41,8 @@ When your site hands out a file at `/.well-known/inkstone.json`, its address is 
 
 ## What the rows are for
 
+The addresses of translations, pages and drafts are under **Other addresses**. Most sites need none of them.
+
 | Row | What it does |
 | --- | --- |
 | Post address | Where your site shows a post, with `{slug}` in the place of its name. Inkstone looks there to see whether a post is live. With the date in it: `{year}`, `{month}` and `{day}`. |
