@@ -4,7 +4,7 @@ import type { Locator, Page } from '@playwright/test';
 import type { Editor } from '@tiptap/core';
 
 import { SECTIONS } from '../../src/client/route.ts';
-import { expect, test, textOf } from './page.ts';
+import { copied, expect, test, textOf } from './page.ts';
 
 // The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
 const FRONT = { timeout: 40_000 };
@@ -635,7 +635,8 @@ test('a whole text pasted into the title of an empty post goes where it belongs'
       const data = new DataTransfer();
       data.setData('text/plain', plain!);
       if (rich) data.setData('text/html', rich);
-      at.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      // Firefox takes no data from whoever makes such an event.
+      at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
     }, [words, html]);
   };
   await paste('# Rain\n\nIt **rains**.\n\n- one\n- two\n');
@@ -1334,7 +1335,8 @@ test.describe('on a phone', () => {
     await expect(last).toHaveText('And on it goes.');
   });
 
-  test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page }) => {
+  test('in Safari a finger that comes down before the editor is there writes where it was', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Chromium acts as Safari here: the others let nobody make a Touch on a computer');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
     await readBefore(page, 'demo-year');
@@ -1366,7 +1368,8 @@ test.describe('on a phone', () => {
     expect(await page.evaluate(() => getSelection()!.focusOffset)).toBe(10);
   });
 
-  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page }) => {
+  test('in Safari a tap in the very moment the editor is there writes where it was', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Chromium acts as Safari here: the others let nobody make a Touch on a computer');
     await page.addInitScript(() => {
       const asked = CSS.supports.bind(CSS);
       CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports;
@@ -2201,12 +2204,13 @@ test('drafts can do without saying how far along they are, and say it again', as
   await expect(page.locator('.meta-state')).toBeVisible();
 });
 
-test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page }) => {
+test('a change made in the moment of leaving is kept, on a slow machine and with no line', async ({ inside: page, browserName }) => {
   await page.routeWebSocket(/sync/u, () => undefined);
   await page.goto('/settings/write');
   const kinds = page.locator('[data-name="Writing status"]').getByRole('button');
   await kinds.waitFor();
-  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+  // Only Chromium can be made slow.
+  if (browserName === 'chromium') await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
   await kinds.click();
   const posts = page.getByRole('menuitemcheckbox', { name: 'Posts' });
   await expect(posts).toHaveAttribute('aria-checked', 'true');
@@ -2283,6 +2287,9 @@ test('a day is chosen from a calendar of our own, by hand and by keys', async ({
   await page.keyboard.press('Enter');
   await expect(page.getByRole('gridcell', { selected: true })).toHaveText('1');
   await page.getByRole('spinbutton', { name: 'Hour' }).click();
+  // Also where the click itself takes back what was selected, as in Safari.
+  await page.getByRole('spinbutton', { name: 'Hour' }).evaluate((field: HTMLInputElement) => field.setSelectionRange(1, 1));
+  await page.getByRole('spinbutton', { name: 'Hour' }).dispatchEvent('click');
   await page.keyboard.type('1845');
   await page.getByRole('spinbutton', { name: 'Minute' }).press('ArrowUp');
   await expect(page.getByRole('spinbutton', { name: 'Hour' })).toHaveValue('18');
@@ -2411,7 +2418,7 @@ test.describe('in Japanese', () => {
   });
 });
 
-test('what happened here lately can be copied, without a word that was written', async ({ inside: page, context }) => {
+test('what happened here lately can be copied, without a word that was written', async ({ inside: page }) => {
   const kept = () => page.evaluate(() => localStorage.getItem('log'));
   // A visitor to a demo has none.
   await page.goto('/settings/data');
@@ -2427,12 +2434,11 @@ test('what happened here lately can be copied, without a word that was written',
   await page.goBack();
   await expect(page.locator('.entry').first()).toBeVisible();
   await page.evaluate(() => { window.dispatchEvent(new ErrorEvent('error', { error: new TypeError('No "secret words" here') })); });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
   await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied')).toBeVisible();
-  const log = await page.evaluate(() => navigator.clipboard.readText());
+  const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
   expect(log).not.toMatch(/Walden|secret/u);
