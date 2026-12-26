@@ -10,9 +10,9 @@ updates:
         patterns: ['@tiptap/*', 'yjs', 'y-protocols', 'lib0']
       react:
         patterns: ['react', 'react-dom', 'react-is', '@types/react', '@types/react-dom']
-      # Vite+ brings the Vite it was made with.
-      vite:
-        patterns: ['vite', 'vite-plus']
+      # The one that knows types is made for the other.
+      oxlint:
+        patterns: ['oxlint', 'oxlint-tsgolint']
       small:
         update-types: [minor, patch]
     ignore:
