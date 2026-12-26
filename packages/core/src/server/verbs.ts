@@ -83,7 +83,7 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the "bib
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Shows you read a space\'s conventions: the one read or find in spaces gave.');
+const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -134,7 +134,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
-        board: [string('Instead: a diagram\'s parts, by address.'), 'read_board'],
+        board: [string('Instead: a diagram, by address.'), 'read_board'],
         guide: [string('Instead: how to write a block (set_up) or a widget (attach). Read before your first.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
       },
       steps: (input) => {
@@ -293,7 +293,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture', 'change_board'],
-      description: () => 'Gives Markdown for something write can put in: a file kept here, a card for a link, a widget, part of a picture, or a changed diagram.',
+      description: () => 'Gives Markdown for something write can put in: a file kept here, a card for a link, a widget, part of a picture, a changed diagram.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to keep here.'), 'add_file'],
         data: [string('Or the file itself in base64, with type.'), 'add_file'],
@@ -306,7 +306,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
-        board: [string('A diagram to change. Never redraw one the owner edited.'), 'change_board'],
+        board: [string('A diagram to change. Never redraw an edited one.'), 'change_board'],
         change: [{ type: 'object', description: 'remove, add, set: see read with board.' }, 'change_board'],
       },
       steps: (input) => {

@@ -299,8 +299,10 @@ export function useReading(post: Post): Reading {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
     let gone = false;
+    // Until they are read from the disk they look as if nobody had written them, and would be offered to be translated.
+    let isRead = false;
     const look = () => {
-      if (gone) return;
+      if (gone || !isRead) return;
       const here = open.filter(({ lang }) => !sync.awaits(bodyId(latest.current, lang)));
       const texts: CheckedText[] = here.map(({ lang, held }) => {
         const node = read(held.doc);
@@ -324,7 +326,7 @@ export function useReading(post: Post): Reading {
     };
     again.current = soon;
     for (const { held } of open) held.doc.on('update', soon);
-    void Promise.all(open.map(({ held }) => held.ready)).then(look);
+    void Promise.allSettled(open.map(({ held }) => held.ready)).then(() => { isRead = true; look(); });
     return () => {
       gone = true;
       window.clearTimeout(timer);

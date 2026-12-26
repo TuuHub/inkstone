@@ -494,12 +494,15 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await page.keyboard.type('Read the rain');
   const line = text.locator('p').first();
   const keyboard = await page.context().newCDPSession(page);
+  const composeIn = async (sign: string) => {
+    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
+    await keyboard.send('Input.insertText', { text: sign });
+  };
   const compose = async (sign: string) => {
     // The bar is there once the editor knows what is chosen, and after what is one step with the last.
     await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeVisible();
     await page.waitForTimeout(600);
-    await keyboard.send('Input.imeSetComposition', { text: sign, selectionStart: 1, selectionEnd: 1 });
-    await keyboard.send('Input.insertText', { text: sign });
+    await composeIn(sign);
   };
   await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
   await compose('“');
@@ -510,6 +513,26 @@ test('a sign that is composed goes around what is chosen too', async ({ inside: 
   await expect(line).toHaveText('Read the 《rain》');
   await page.keyboard.press('ControlOrMeta+z');
   await expect(line).toHaveText('Read the rain');
+  // All of a text, over two lines.
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go');
+  await page.keyboard.press('ControlOrMeta+a');
+  await compose('（');
+  await expect(text.locator('p')).toHaveText(['（Read the rain', 'And go）']);
+  // And in a field.
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.fill('On rain');
+  await title.press('End');
+  await page.keyboard.press('ControlOrMeta+Shift+ArrowLeft');
+  await composeIn('《');
+  await expect(title).toHaveValue('On 《rain》');
+  expect(await title.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('rain');
+  await composeIn('《');
+  await expect(title).toHaveValue('On rain');
+  // What is no sign takes the place of the words, as ever.
+  await composeIn('雨');
+  await expect(title).toHaveValue('On 雨');
 });
 
 test('a block made of text begins as its example, and the first letter takes the place of that', async ({ inside: page }) => {
@@ -594,17 +617,20 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+/** An agent changes two words in one line of the first post. */
+const letAgentChange = (page: Page) => page.evaluate(async () => {
+  const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+  const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+  const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
+  // Two in one line. What it is told first is how things are written here.
+  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  const told = JSON.stringify(await call(change));
+  await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+});
+
 test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
   await page.goto('/p/demo-start');
-  await page.evaluate(async () => {
-    const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
-    const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
-    const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-    // Two in one line. What it is told first is how things are written here.
-    const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
-    const told = JSON.stringify(await call(change));
-    await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
-  });
+  await letAgentChange(page);
   const bar = page.getByRole('region', { name: 'Agent changes' });
   const text = textOf(page);
   const [was, is] = [text.locator('.ed-was'), text.locator('.ed-touched')];
@@ -625,6 +651,57 @@ test('what an agent changed can be read paragraph by paragraph, and stays that w
   await expect(was).toHaveCount(1);
   await way.click();
   await expect(was).toHaveCount(0);
+});
+
+test('changes that are looked at before the changed text has come are counted once it has', async ({ inside: page }) => {
+  // The texts come in frames of bytes, and all else in words.
+  let come = () => { /* once there is something to let through */ };
+  let late = Promise.resolve();
+  await page.routeWebSocket(/./u, (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => server.send(said));
+    server.onMessage((said) => { if (typeof said === 'string') line.send(said); else void late.then(() => line.send(said)); });
+  });
+  await page.goto('/p/demo-start');
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  late = new Promise((done) => { come = done; });
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  await bar.getByRole('button', { name: 'Show changes' }).click();
+  await expect(bar.getByRole('button', { name: 'Collapse' })).toBeVisible();
+  await expect(textOf(page)).toContainText('Inkstone is where you write');
+  come();
+  await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+  await expect(bar.locator('.count-added')).toHaveText('+7');
+});
+
+test.describe('in the moment before the editor is there', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('changes that are asked for are counted once it is', async ({ inside: page }) => {
+    await letAgentChange(page);
+    let come = () => { /* once there is something to let through */ };
+    const late = new Promise<void>((done) => { come = done; });
+    await page.route('**/api/posts/*/without*', async (route) => { await late; await route.continue(); });
+    // Nobody is as quick as this, but a slow machine makes the moment long.
+    await page.addInitScript(() => {
+      new MutationObserver((_, watch) => {
+        const show = [...document.querySelectorAll<HTMLButtonElement>('.agent-bar .button:enabled')].find(({ textContent }) => textContent === 'Show changes');
+        if (!show) return;
+        watch.disconnect();
+        Object.assign(window, { early: !document.querySelector('.ProseMirror') });
+        show.click();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).toContainText('Inkstone was where they write');
+    expect(await page.evaluate(() => (window as unknown as { early: boolean }).early)).toBe(true);
+    come();
+    const bar = page.getByRole('region', { name: 'Agent changes' });
+    await expect(bar.getByRole('button', { name: 'Paragraph by paragraph' })).toBeVisible();
+    await expect(bar.locator('.count-added')).toHaveText('+7');
+  });
 });
 
 test('whoever scrolls while the page goes to a change is not held up by it', async ({ inside: page }) => {
@@ -928,41 +1005,51 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
-test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
-  await page.goto('/settings/sites');
-  const icon = page.locator('link[rel="icon"]');
-  await expect(icon).toHaveAttribute('href', '/icon.svg');
-  // The demo takes no files, so the answer is given here: a picture that is there.
-  await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
-  const choosing = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
-  await (await choosing).setFiles('public/icon-180.png');
-  await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
-  const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
-    const image = new Image();
-    image.src = link.href;
-    await image.decode();
-    const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
-    pen.drawImage(image, 0, 0);
-    return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
-  }, spots);
-  // The icon, the ring's heavy side, and the empty well in it.
-  expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
-  // Without a net all of it fades, and the ring stays one.
-  await page.context().setOffline(true);
-  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
-  expect((await at([49, 45]))[0]).toBe('0,0,0,0');
-  await page.context().setOffline(false);
-  await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
-  // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
-  await page.goto('/settings/look');
-  await page.getByRole('button', { name: 'Indigo' }).click();
-  await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
-  await page.getByRole('switch', { name: 'Tab badge' }).click();
-  await expect(icon).toHaveAttribute('href', '/icon-180.png');
-  await page.goto('/settings/sites');
-  await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
-  await expect(icon).toHaveAttribute('href', '/icon.svg');
+test.describe('with a picture that is answered here', () => {
+  // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
+  test.use({ serviceWorkers: 'block' });
+
+  test('the tab of a site with an icon of its own is told from that site by the ring in its corner', async ({ inside: page }) => {
+    // To be without a net is not to have this line either: Firefox speaks of an error, and WebKit goes on with it.
+    let isCut = false;
+    await page.routeWebSocket('**/sync', (line) => { if (isCut) void line.close(); else line.connectToServer(); });
+    await page.goto('/settings/sites');
+    const icon = page.locator('link[rel="icon"]');
+    await expect(icon).toHaveAttribute('href', '/icon.svg');
+    // The demo takes no files, so the answer is given here: a picture that is there.
+    await page.route('**/api/media', (route) => route.fulfill({ json: { url: '/icon-180.png' } }));
+    const choosing = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Change', exact: true }).click();
+    await (await choosing).setFiles('public/icon-180.png');
+    await expect(icon).toHaveAttribute('href', /^data:image\/png/u);
+    const at = (...spots: [number, number][]) => icon.evaluate(async (link: HTMLLinkElement, spots) => {
+      const image = new Image();
+      image.src = link.href;
+      await image.decode();
+      const pen = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }).getContext('2d')!;
+      pen.drawImage(image, 0, 0);
+      return spots.map(([x, y]) => [...pen.getImageData(x, y, 1, 1).data].join());
+    }, spots);
+    // The icon, the ring's heavy side, and the empty well in it.
+    expect(await at([8, 8], [48, 61], [49, 45])).toEqual(['247,246,244,255', '38,37,35,255', '0,0,0,0']);
+    // Without a net all of it fades, and the ring stays one.
+    isCut = true;
+    await page.context().setOffline(true);
+    await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,102$/u);
+    expect((await at([49, 45]))[0]).toBe('0,0,0,0');
+    isCut = false;
+    await page.context().setOffline(false);
+    await expect.poll(async () => (await at([8, 8]))[0]).toMatch(/,255$/u);
+    // It takes the accent, made dark enough for a light tab, and goes when it is not wanted.
+    await page.goto('/settings/look');
+    await page.getByRole('button', { name: 'Indigo' }).click();
+    await expect.poll(async () => { const [r, , b] = (await at([48, 61]))[0]!.split(',').map(Number); return b! - r! > 60; }).toBe(true);
+    await page.getByRole('switch', { name: 'Tab badge' }).click();
+    await expect(icon).toHaveAttribute('href', '/icon-180.png');
+    await page.goto('/settings/sites');
+    await page.getByRole('button', { name: 'Remove', exact: true }).first().click();
+    await expect(icon).toHaveAttribute('href', '/icon.svg');
+  });
 });
 
 test('what takes the room is told by space and by post, and a large picture gets smaller', async ({ inside: page }) => {
@@ -2900,6 +2987,25 @@ test('the languages of a post are behind the one in sight, and one more is begun
   await page.getByText('中文', { exact: true }).click();
   await expect(page).toHaveURL(/\/p\/demo-start\/zh$/u);
   await expect(textOf(page)).toContainText('Inkstone 是写笔记和博客的工具');
+});
+
+test('a translation that is still being read from the disk does not count as one that nobody has begun', async ({ inside: page }) => {
+  await comesIn(page, { ja: 'Japanese' });
+  // A disk that does not get to it.
+  await page.addInitScript(() => {
+    const all = IDBIndex.prototype.getAll;
+    IDBIndex.prototype.getAll = function (this: IDBIndex, ...of: Parameters<typeof all>) {
+      const asked = all.apply(this, of);
+      return of[0] === 'demo-start:zh' ? {} as typeof asked : asked;
+    };
+  });
+  await page.goto('/p/demo-start');
+  await textOf(page).click();
+  // Whatever is written has all its languages looked at again, a quarter of a second later.
+  await page.keyboard.type('Rain. ');
+  await page.waitForTimeout(600);
+  await page.locator('.head').getByRole('button', { name: /^Language / }).click();
+  await expect(page.locator('[role^=menuitem]')).toHaveText(['English', '中文', 'Add translation']);
 });
 
 test('what is copied from the original does not take the place of what was written meanwhile', async ({ inside: page }) => {

@@ -2,6 +2,8 @@
 // and the environment. What the owner likes is a record like the others,
 // changed under settings.
 
+import { z } from 'zod';
+
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
 import type { SongSource } from '../../../text/src/songs.ts';
@@ -135,45 +137,36 @@ function texts(env: Record<string, unknown>): Record<string, string | undefined>
   return found as Record<string, string | undefined>;
 }
 
-type Check = (value: unknown, where: string) => void;
-const must = (holds: boolean, where: string, what: string) => { if (!holds) throw new WrongSetting(`The config has it wrong: ${where} has to be ${what}`); };
-const isMap = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
-const text: Check = (value, where) => must(typeof value === 'string', where, 'text');
-const list: Check = (value, where) => must(Array.isArray(value), where, 'a list');
-const pattern = (flags: string): Check => (value, where) => {
-  text(value, where);
-  try { new RegExp(value as string, flags); } catch { must(false, where, `a regular expression, and ${String(value)} is none`); }
-};
-/** `null` is as good as left out, but for what has to be there. */
-const fields = (checks: Record<string, Check>, needed: string[] = []): Check => (value, where) => {
-  must(isMap(value), where, 'an object, written { … }');
-  for (const [name, check] of Object.entries(checks)) {
-    const one = (value as Record<string, unknown>)[name];
-    if (needed.includes(name) || (one !== undefined && one !== null)) check(one, where ? `${where}.${name}` : name);
-  }
-};
-const listOf = (check: Check): Check => (value, where) => { list(value, where); (value as unknown[]).forEach((one, at) => check(one, `${where}[${at}]`)); };
-const mapOf = (check: Check): Check => (value, where) => { must(isMap(value), where, 'an object, written { … }'); for (const [name, one] of Object.entries(value as object)) check(one, `${where}.${name}`); };
-
-const ATTRIBUTE = fields({ pattern: pattern('u'), enum: list });
-const DIRECTIVE = fields({
-  kind: (value, where) => must(value === 'block' || value === 'inline', where, 'block or inline'),
-  attributes: mapOf(ATTRIBUTE), exactlyOneOf: listOf(list), from: text, stands: listOf(text), moves: mapOf(text), label: text, words: listOf(text), about: text,
+const text = z.string('text');
+const list = <One extends z.ZodType>(one: One) => z.array(one, 'a list');
+const map = <One extends z.ZodType>(one: One) => z.record(z.string(), one, 'an object, written { … }');
+const pattern = (flags: string) => text.superRefine((said, wrong) => {
+  try { new RegExp(said, flags); } catch { wrong.addIssue({ code: 'custom', message: `a regular expression, and ${said} is none` }); }
 });
+/** What is not known here is left as it is. `null` is as good as left out, but for what has to be there. */
+const fields = <Shape extends z.ZodRawShape>(may: Shape, needed: z.ZodRawShape = {}) => z.looseObject({
+  ...Object.fromEntries(Object.entries(may).map(([name, one]) => [name, (one as z.ZodType).nullish()])), ...needed,
+}, 'an object, written { … }');
+
+/** Each says what has to stand there. */
 const FILE = fields({
-  directives: mapOf(DIRECTIVE),
-  code: mapOf(fields({ label: text, words: listOf(text), about: text, start: text })),
+  directives: map(fields({
+    kind: z.enum(['block', 'inline'], 'block or inline'), attributes: map(fields({ pattern: pattern('u'), enum: list(z.unknown()) })), exactlyOneOf: list(list(z.unknown())),
+    from: text, stands: list(text), moves: map(text), label: text, words: list(text), about: text,
+  })),
+  code: map(fields({ label: text, words: list(text), about: text, start: text })),
   preview: text,
   draft: text,
-  songSources: listOf(fields({ key: text, label: text, address: pattern('iu'), lookup: text }, ['key', 'label', 'address', 'lookup'])),
-  site: fields({ post: text, translation: text }, ['post']),
+  songSources: list(fields({}, { key: text, label: text, address: pattern('iu'), lookup: text })),
+  site: fields({ translation: text }, { post: text }),
 });
 
 /** Whatever does not have the shape of `ConfigFile` would only fail later, wherever it is first used. */
 function checked(file: unknown): ConfigFile {
-  must(isMap(file), 'all of it', 'an object, written { … }');
-  FILE(file, '');
-  return Object.fromEntries(Object.entries(file as object).filter(([, value]) => value !== null)) as ConfigFile;
+  const { data, error } = FILE.safeParse(file);
+  if (!error) return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== null)) as ConfigFile;
+  const [{ path, message }] = error.issues as [z.core.$ZodIssue];
+  throw new WrongSetting(`The config has it wrong: ${path.length ? z.core.toDotPath(path) : 'all of it'} has to be ${message}`);
 }
 
 /** Links, sign-ins and passkeys all hang on it, so with a wrong one it is better not to start. */

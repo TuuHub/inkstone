@@ -1,8 +1,9 @@
 // The model that translates, answers and designs: whose it is, which one, and what is known of it.
 
-/** Whose models can be chosen by name. `custom`: any other that speaks as OpenAI does. */
-export const MODEL_MAKERS = ['openai', 'anthropic', 'google', 'deepseek', 'openrouter', 'custom'] as const;
-export type ModelMaker = (typeof MODEL_MAKERS)[number];
+import { MODEL_MAKERS, type ModelMaker } from '../../../models/src/names.ts';
+import type { ModelTrouble } from '../../../models/src/trouble.ts';
+
+export { MODEL_MAKERS, type ModelMaker, type ModelTrouble };
 
 export interface ModelChoice {
   maker: ModelMaker;
@@ -12,12 +13,6 @@ export interface ModelChoice {
   address: string;
 }
 export const NEW_MODEL_CHOICE: ModelChoice = { maker: 'openai', models: { openai: '', anthropic: '', google: '', deepseek: '', openrouter: '', custom: '' }, address: '' };
-
-/**
- * What went wrong when it was asked. `key`: it is not a good one. `busy`: asked too often, or nothing is left to pay with.
- * `missing`: there is no such model. `inside`: an address in the server's own network. `other`: see `said`.
- */
-export interface ModelTrouble { kind: 'key' | 'busy' | 'missing' | 'unreachable' | 'inside' | 'other'; said?: string }
 
 export interface ModelSettings {
   choice: ModelChoice;
