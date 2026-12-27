@@ -238,13 +238,17 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
  * The Content-Security-Policy to give the page out with, so that it is as shut
  * in when somebody opens it by itself. `scripts`: where `keep` puts libraries.
  */
-export const policyFor = (...scripts: string[]): string => policyShowing([], ...scripts);
-/** The same, and pictures from `pictures` too: those of a site without https, which `https:` does not let in. */
-export function policyShowing(pictures: string[], ...scripts: string[]): string {
+export const policyFor = (...scripts: string[]): string => policyShowing({}, ...scripts);
+/**
+ * The same, and what of the site itself a page of it takes: pictures from
+ * `pictures`, those of a site without https, which `https:` does not let in, and
+ * the letters of `site`.
+ */
+export function policyShowing({ pictures = [], site }: { pictures?: string[]; site?: string }, ...scripts: string[]): string {
   const hosts = HOSTS.map((host) => `https://${host}`).join(' ');
   return [
     `sandbox ${SANDBOX}`, "default-src 'none'",
-    `script-src 'unsafe-inline' 'unsafe-eval' ${(scripts.length ? scripts : ['data:']).join(' ')} ${hosts}`, `style-src 'unsafe-inline' ${hosts}`,
-    `font-src data: ${hosts}`, ['img-src data: blob: https:', ...pictures].join(' '), 'media-src data: blob: https:', 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
+    `script-src 'unsafe-inline' 'unsafe-eval' ${(scripts.length ? scripts : ['data:']).join(' ')} ${hosts}`, ['style-src', "'unsafe-inline'", hosts, ...(site ? [`${site}/faces/`] : [])].join(' '),
+    ['font-src data:', hosts, ...(site ? [`${site}/assets/`] : [])].join(' '), ['img-src data: blob: https:', ...pictures].join(' '), 'media-src data: blob: https:', 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
   ].join('; ');
 }

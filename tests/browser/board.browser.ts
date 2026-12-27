@@ -412,3 +412,15 @@ test('a board that was left before its picture was taken gets it when opened aga
   await expect(thing(page, 'Second')).toHaveCount(1);
   await expect(shown.getByText('Second')).toBeVisible();
 });
+
+test('a board in a text is set in the Chinese letters of the site, not in what the computer has', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('雨');
+  await page.keyboard.press('Escape');
+  await close(page);
+  // Its frame has no origin, so the letters have to be let in and be given out to strangers.
+  const card = cardOf(page).frameLocator('iframe');
+  await expect(card.getByText('雨')).toBeVisible();
+  await expect.poll(() => card.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+});

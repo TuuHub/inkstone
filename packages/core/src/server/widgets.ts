@@ -129,7 +129,10 @@ export class Widgets {
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     // Somebody is about to change it on the screen: with what takes hold of things in it.
     const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
-    return new Response(renew(row.page) + hand, {
+    // A board is set in the letters of the site (tokens.css), which a page of its own has to ask for before anything on it is measured.
+    const board = row.page.includes('<div class="inkboard"></div>');
+    const shown = board ? renew(row.page).replace('<head>', `<head><link rel="stylesheet" href="${this.origin}/faces/face-han.css">`) : renew(row.page);
+    return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         // What it is in is looked after here, and may be mended.
@@ -139,7 +142,7 @@ export class Widgets {
         'Referrer-Policy': 'no-referrer',
         // Opened by itself it is as shut in as in a frame.
         // The pictures on a board are files of this site, which may be one at `http:`.
-        'Content-Security-Policy': policyShowing([`${this.origin}/media/`], "'self'", `${this.origin}/widget/`),
+        'Content-Security-Policy': policyShowing({ pictures: [`${this.origin}/media/`], site: this.origin }, "'self'", `${this.origin}/widget/`),
       },
     });
   }

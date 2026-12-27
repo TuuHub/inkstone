@@ -40,7 +40,8 @@ box.append(canvas);
 const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  await document.fonts.load("450 14px 'Inter Variable'").catch(() => undefined);
+  const words = board.items.map((item) => item.text ?? '').join('');
+  await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), document.fonts.load("450 14px 'Chinese Fitted'", words)]).catch(() => undefined);
   draw(graph, board.items);
 
   /** All of it in sight: made smaller where it is wider than the page, never larger. */
