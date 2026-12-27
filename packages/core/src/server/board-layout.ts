@@ -73,6 +73,10 @@ function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map
   const out = new Map(things.map(({ id, w, h }) => { const at = g.node(id); return [id, { x: at.x! - w / 2, y: at.y! - h / 2, w, h }]; }));
   // Two that are a few points out of line with one another are put in line: the line between them would have a kink.
   const [across, size] = dir === 'TB' || dir === 'BT' ? ['x', 'w'] as const : ['y', 'h'] as const;
+  // Read from the start of a row, they stand as they were said, where the other way about is as good: seen in a mirror, no more lines cross.
+  let said = 0;
+  things.forEach((one, i) => { for (const two of things.slice(i + 1)) if (g.node(one.id).rank === g.node(two.id).rank) said += Math.sign(out.get(two.id)![across] - out.get(one.id)![across]); });
+  if (said < 0) for (const box of out.values()) box[across] = -box[across] - box[size];
   const coming = new Map<string, number>();
   for (const { from, to } of links) if (from !== to) coming.set(to, (coming.get(to) ?? 0) + 1);
   const downwards = links.filter(({ from, to }) => from !== to && coming.get(to) === 1).sort((a, b) => g.node(a.from).rank! - g.node(b.from).rank!);
@@ -89,7 +93,7 @@ function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map
  * joined follows in the direction of the whole; chains of their own, where that
  * is to the right, stand one below another.
  */
-function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>, pitch = 0): Map<string, Box> {
+function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>, pitch = 0, close = false): Map<string, Box> {
   const byId = new Map(things.map((one) => [one.id, one]));
   const own = links.filter(({ from, to }) => from !== to);
   const parts = joinedBy(things.map((one) => one.id), own).map((ids) => {
@@ -106,10 +110,12 @@ function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>, pitch =
   const widest = Math.max(0, ...parts.map(({ around }) => around.w));
   const tallest = Math.max(0, ...parts.map(({ around }) => around.h));
   const out = new Map<string, Box>();
+  // What only stands in a frame, one under another, reads as one list, and not as steps.
+  const between = close && down && parts.every(({ boxes }) => boxes.size === 1) ? PAD : GAP;
   let at = 0;
   for (const { boxes, around } of parts) {
     // Each in a stretch of its own, all as long as they are in the layers it belongs to.
-    const [long, gap] = pitch ? [pitch, 0] : [across ? around.w : around.h, GAP];
+    const [long, gap] = pitch ? [pitch, 0] : [across ? around.w : around.h, between];
     const start = at + (pitch ? (pitch - (across ? around.w : around.h)) / 2 : 0);
     // A heading begins where what it is over begins.
     const over = parts.length > 1 && boxes.size === 1 && byId.get([...boxes.keys()][0]!)!.kind === 'heading';
@@ -172,7 +178,7 @@ export function layOut(things: readonly Thing[], links: readonly Link[], root?: 
       const wide = Math.max(member.w, held.w + 2 * PAD, Math.min(360, member.text ? 32 + 8 * member.text.split('\n')[0]!.length : 0));
       Object.assign(member, { w: wide, h: Math.max(member.h, head(member.text, wide) + held.h + PAD) });
     }
-    const boxes = !members.length ? new Map<string, Box>() : dir === 'grid' ? grid(members, of === undefined ? ROW : ROW - 2 * PAD) : flow(members, between(of), dir, of === undefined ? 0 : pitches.get(of));
+    const boxes = !members.length ? new Map<string, Box>() : dir === 'grid' ? grid(members, of === undefined ? ROW : ROW - 2 * PAD) : flow(members, between(of), dir, of === undefined ? 0 : pitches.get(of), of !== undefined);
     if (dir !== 'grid') evened(boxes, members, dir);
     places.set(of, boxes);
     const around = bounds(boxes.values());

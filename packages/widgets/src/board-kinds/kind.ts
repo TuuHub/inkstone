@@ -3,8 +3,8 @@
 
 import type { Tone } from '../board.ts';
 
-/** The inside of one, as HTML: `first` is the first line of its words, `rest` the others, `text` all of them, `width` that of its box, `tone` its colour. */
-export type Draw = (first: string, rest: string[], text: string, width?: number, tone?: Tone) => string;
+/** The inside of one, as HTML: `first` is the first line of its words, `rest` the others, `text` all of them, `width` that of its box, `height` too, and `tone` its colour. */
+export type Draw = (first: string, rest: string[], text: string, width?: number, tone?: Tone, height?: number) => string;
 
 export const escaped = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 /** How much each of these is, written after a number. */

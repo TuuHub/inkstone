@@ -29,7 +29,7 @@ const checklist: Draw = (_first, _rest, text) => {
 const cells = (line: string) => line.trim().replace(/^\||(?<!\\)\|$/gu, '').split(/(?<!\\)\|/u).map((cell) => cell.trim().replaceAll('\\|', '|'));
 /** How much room the words of a cell ask for: Han and kana are twice as wide. */
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60\u{20000}-\u{3ffff}]/u;
-const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 2 : 1), 0);
+const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 2 : /[\dA-Z]/u.test(letter) ? 1.35 : 1), 0);
 /** How wide each column is, of 100, in a table so many pixels wide. */
 export function columns(rows: string[][], width: number): number[] {
   const many = Math.max(...rows.map((row) => row.length));
@@ -57,6 +57,19 @@ const table: Draw = (_first, _rest, text, width = SIZES.table[0]) => {
   const row = (said: string[], tag: string) => `<tr>${wide.map((_, at) => `<${tag}>${escaped(said[at] ?? '')}</${tag}>`).join('')}</tr>`;
   return `<div class="ink-table"><table><colgroup>${wide.map((one) => `<col style="width:${one.toFixed(2)}%">`).join('')}</colgroup><thead>${row(head, 'th')}</thead><tbody>${body.map((one) => row(one, 'td')).join('')}</tbody></table></div>`;
 };
+
+/** What a class or an entity is made of: its name, and under it each part that a line of dashes sets apart. */
+export const partsOf = (text: string): string[][] => {
+  const parts: string[][] = [[]];
+  for (const line of text.split('\n')) {
+    if (/^\s*-{2,}\s*$/u.test(line)) parts.push([]);
+    else if (line.trim()) parts.at(-1)!.push(line.trim());
+  }
+  // With nothing set apart, the name is the first line alone.
+  if (parts.length === 1 && parts[0]!.length > 1) parts.push(parts[0]!.splice(1));
+  return parts;
+};
+const entity: Draw = (_first, _rest, text) => `<div class="ink-class">${partsOf(text).map((lines, at) => `<div${at ? '' : ' data-name'}>${lined(lines)}</div>`).join('')}</div>`;
 
 const code: Draw = (first, rest, text) => {
   // A first line that is more than one word names no language: it is code already.
@@ -108,7 +121,7 @@ const image: Draw = (first, rest) => {
 };
 
 /** What a text holds, on a board. */
-export const CONTENT: Record<Content, Draw> = { checklist, table, code, formula, quote, qr, image };
+export const CONTENT: Record<Content, Draw> = { checklist, table, class: entity, code, formula, quote, qr, image };
 
 /** The colours of code, the same as in an article (core/src/server/reader.ts). */
 const COLOURS: Record<string, string> = {
@@ -138,6 +151,14 @@ export const CONTENT_CSS: string[] = [
   '.inkboard .ink-table tbody tr{border-top:var(--hair) solid var(--line-2)}',
   `.inkboard ${TONED}>.ink-table{border-color:${tint(32)}}`,
   `.inkboard ${TONED}>.ink-table th{background:${tint(8)}}`,
+
+  '.inkboard .ink-class{display:flex;flex-direction:column;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise);overflow:hidden}',
+  '.inkboard .ink-class>div{min-height:var(--space-3);padding:var(--space-2) var(--space-4);overflow-wrap:anywhere}',
+  '.inkboard .ink-class>div:last-child{flex:1}',
+  '.inkboard .ink-class>div+div{border-top:var(--hair) solid var(--line-2)}',
+  '.inkboard .ink-class>[data-name]{background:var(--ground);font-weight:650;text-align:center}',
+  `.inkboard ${TONED}>.ink-class{border-color:${tint(36)}}`,
+  `.inkboard ${TONED}>.ink-class>[data-name]{background:${tint(10)}}`,
 
   '.inkboard .ink-code{display:grid;padding:var(--space-1);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
   '.inkboard .ink-code pre{padding:var(--space-2) var(--space-3);border-radius:var(--radius-m);background:var(--raise);box-shadow:var(--shadow-edge);font:var(--font-code);white-space:pre-wrap;tab-size:2;font-variant-ligatures:none;direction:ltr;text-align:left}',

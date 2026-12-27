@@ -31,11 +31,11 @@ const AROUND: Partial<Record<Part, (inside: number) => number>> = {
   cylinder: (inside) => inside + 24, document: (inside) => inside + 24, note: (inside) => inside + 32, actor: (inside) => inside,
   card: (inside) => inside * 1.2 + 50, stat: (inside) => inside + 34, person: (inside) => inside + 80, callout: (inside) => inside + 70,
   text: (inside) => inside, heading: (inside) => inside * 1.43, checklist: (inside) => inside + 56,
-  quote: (inside) => inside * 1.07 + 34, code: (inside) => inside * 1.07 + 34, kanban: (inside) => inside + 44,
+  quote: (inside) => inside * 1.07 + 34, class: (inside) => inside + 34, code: (inside) => inside * 1.07 + 34, kanban: (inside) => inside + 44,
 };
 /** As wide as one grows by itself to keep its words in few lines. */
 const BROAD: Partial<Record<Part, number>> = {
-  diamond: 320, ellipse: 280, heading: 640, text: 480, code: 640, note: 240, kanban: 280, callout: 420, quote: 420, checklist: 360,
+  diamond: 320, ellipse: 280, heading: 640, text: 480, code: 640, note: 240, kanban: 280, callout: 420, quote: 420, class: 420, checklist: 360,
 };
 /** And never wider than this, however long one word is. */
 const WIDEST = 720;
@@ -51,6 +51,7 @@ function broad(kind: string, text: string, usual: number): number {
     case 'button': return Math.max(usual, wide(first) + 40);
     case 'tag': return Math.max(usual, wide(first) + 28);
     // Rows and labels that are cut off where they are longer.
+    case 'class': return Math.max(usual, Math.min(480, most + 34));
     case 'list': return Math.max(usual, Math.min(480, most + 44));
     case 'bars': case 'trend': return Math.max(usual, Math.min(720, all.length * Math.min(120, Math.max(32, ...all.map((row) => wide(row.replace(/[\s:：|｜]*[-+\d.,%]+\s*$/u, '')) + 16)))));
     case 'formula': return Math.max(usual, Math.min(WIDEST, text.length * 11 + 40));

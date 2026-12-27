@@ -1,6 +1,10 @@
 import { amount, escaped, split, type Draw } from './kind.ts';
 import type { Chart } from '../board.ts';
 
+/** What a `chart` can be (plot-read.ts). */
+export const PLOTS = ['bars', 'stacked', 'rows', 'line', 'area', 'radar', 'scatter'] as const;
+export type Plot = (typeof PLOTS)[number];
+
 // A drawing is told no width or height, so what is measured is left to CSS: the marks are placed in shares of
 // their box, the words are HTML and never stretched, and a column too narrow for its words asks by itself.
 
@@ -142,7 +146,7 @@ function progress(text: string): string {
 }
 
 /** Numbers, drawn. */
-export const CHARTS: Record<Chart, Draw> = {
+export const CHARTS: Record<Exclude<Chart, 'chart'>, Draw> = {
   bars: (_first, _rest, text) => columns('bars', text),
   trend: (_first, _rest, text) => columns('trend', text),
   pie: (_first, _rest, text) => pie(text),
@@ -211,5 +215,6 @@ export const CHARTS_ABOUT = [
   'bars (320x200): one upright bar a line, in the order given, negative ones below zero.',
   'trend (320x200): a line chart, one point a line, left to right; the scale runs from the smallest to the largest value, not from zero.',
   'pie (320x200): a donut with every label and value listed beside it; negative values take no share. Grows taller for a long list.',
+  `chart (440x300): several series side by side. The first line is "type: title", the type one of ${PLOTS.join(', ')}; then rows as in a table, "label | number | number", the first of them the names: "Subject | Ming | Hong". "rows" are bars that lie. A scatter has "label | x | y" a line.`,
   'progress (280x64): one bar a line, "label: 60" (percent) or "label: 3/5". Grows taller for more lines.',
 ].join('\n');

@@ -4,6 +4,7 @@
 export const CONTENT_ABOUT = [
   '`checklist` (240×128): a line `[x] done` or `[ ] to do`; a line without a mark is unchecked. A first line without a mark is the title.',
   '`table` (360×160): a line a row, cells split by `|`, the first row is the header. Markdown tables work; `---|---` rows are skipped.',
+  '`class` (220×120): a class of UML, or an entity of a data model: its name, then, each after a line `---`, its fields and its methods, one a line. A word over the name, such as `«interface»`, is a line before it.',
   '`code` (360×160): the first line the language (`js`, `python`, `text`…), the rest the code, coloured.',
   '`formula` (280×72): TeX, without `$`. Not markdown.',
   '`quote` (280×88): the lines of the quote; a last line beginning with `—` or `--` says who said it.',

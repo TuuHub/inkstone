@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import { partHtml } from '../src/board-parts.ts';
-import { CHARTS_ABOUT, CHARTS_CSS, unreadRows } from '../src/board-kinds/charts.ts';
+import { CHARTS_ABOUT, CHARTS_CSS, PLOTS, unreadRows } from '../src/board-kinds/charts.ts';
+import { plotRead } from '../src/board-kinds/plot-read.ts';
 
 const drawn = (kind: string, text = '') => partHtml({ kind, text });
 /** The values as they are said on the marks, and how far up each mark is and how tall. */
@@ -104,4 +105,21 @@ test('a title that holds a time or a colon is a title, and no point of the chart
   // A time is a label like any other, and one with no number after it says so, not the minutes.
   expect(values(drawn('bars', 'Seen\n14:00: 3\n14:10\n14:20：42\nQ1:30'))).toEqual(['3', '—', '42', '30']);
   expect(titled(drawn('progress', '到 14:30 为止\nA: 3/5'))).toBe('到 14:30 为止');
+});
+
+test('a chart of several series reads its type, its title, and the names of the series, also with an empty corner or years', () => {
+  expect(plotRead('radar: Marks\nSubject | Ming | Hong\nMaths | 95 | 72\nArt | 40 | -')).toEqual({ type: 'radar', title: 'Marks', names: ['Ming', 'Hong'], rows: [{ label: 'Maths', values: [95, 72] }, { label: 'Art', values: [40, null] }] });
+  expect(plotRead('stacked\n | Q1 | Q2\nEast | 1.2万 | 3').names).toEqual(['Q1', 'Q2']);
+  expect(plotRead('line: Sales\nPlace | 2025 | 2026\nEast | 3 | 4').names).toEqual(['2025', '2026']);
+  expect(plotRead('rows\nEast | 3\nWest | 4')).toMatchObject({ names: [''], rows: [{ label: 'East' }, { label: 'West' }] });
+});
+
+test('a chart is drawn in colours of the interface, whatever was made of its words', () => {
+  for (const type of PLOTS) {
+    const html = partHtml({ kind: 'chart', text: `${type}: <b>\n | A | B\nx | 1 | 2\ny | 3 | 4`, tone: 'green' });
+    expect(html).toContain('<h3>&lt;b&gt;</h3>');
+    expect(html).toContain('var(--green)');
+    expect([type, html.match(/NaN|undefined/u)]).toEqual([type, null]);
+  }
+  for (const text of ['', 'radar', 'bars: x', 'scatter\na | b', 'line\nx | y']) expect(partHtml({ kind: 'chart', text })).toContain('ink-plotted');
 });

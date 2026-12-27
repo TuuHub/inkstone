@@ -1734,6 +1734,8 @@ export const zh = {
   Funnel: '漏斗',
   Shapes: '图形',
   Content: '内容',
+  Chart: '数据图',
+  'Class or entity': '类或实体',
   Charts: '图表',
   Flows: '结构',
   Interface: '界面',

@@ -95,7 +95,7 @@ export const licencesOfParts = (): string => licenceTexts([
   ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
   'lucide-react', '@unocss/reset', '@antv/x6', 'libavoid-js', '@fontsource-variable/inter',
   // What a board draws code, formulas and QR codes with.
-  'highlight.js', 'temml', 'uqr',
+  'highlight.js', 'temml', 'uqr', 'echarts', 'zrender',
 ]);
 
 if (import.meta.main) {

@@ -7,6 +7,7 @@ import { CHARTS_CSS } from './board-kinds/charts.ts';
 import { CONTENT_CSS } from './board-kinds/content.ts';
 import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
+import { PLOT_CSS } from './board-kinds/plot.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { partHtml } from './board-parts.ts';
 import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
@@ -86,7 +87,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
-  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...FLOWS_CSS,
+  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------

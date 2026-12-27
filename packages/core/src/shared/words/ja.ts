@@ -1738,6 +1738,8 @@ export const ja = {
   Funnel: 'ファネル',
   Shapes: '図形',
   Content: 'コンテンツ',
+  Chart: 'データグラフ',
+  'Class or entity': 'クラスまたはエンティティ',
   Charts: 'グラフ',
   Flows: '構成',
   Interface: '画面部品',

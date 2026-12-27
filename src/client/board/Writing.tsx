@@ -16,7 +16,7 @@ export interface Writing extends Box { id: string; item: Item; fresh: boolean }
 /** Those that show their words as they are, which are written where they stand. Others make something of them: the field lies over that. */
 const IN_PLACE: ReadonlySet<string> = new Set<string>([...GROUPS.shapes, 'note', 'text', 'heading', 'callout', 'tag', 'button']);
 /** Those that are written on in several lines, whatever stands there now. */
-const LINES: ReadonlySet<string> = new Set(['note', 'text', 'card', 'list', 'checklist', 'table', 'code', 'formula', 'quote', 'callout', 'bars', 'trend', 'pie', 'progress', 'steps', 'timeline', 'kanban', 'quadrant', 'funnel']);
+const LINES: ReadonlySet<string> = new Set(['note', 'text', 'card', 'list', 'checklist', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'bars', 'trend', 'pie', 'chart', 'progress', 'steps', 'timeline', 'kanban', 'quadrant', 'funnel']);
 /** How much of its width the words of a round or pointed shape leave free at either side (shapes.ts). */
 const ROOM: Record<string, number> = { diamond: 0.21, ellipse: 0.14 };
 /** Under this, a phone comes nearer to a field that is written in. */

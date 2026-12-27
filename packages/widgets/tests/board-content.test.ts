@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { licencesOfParts } from '../parts/build.ts';
-import { CONTENT, CONTENT_CSS } from '../src/board-kinds/content.ts';
+import { columns, CONTENT, CONTENT_CSS } from '../src/board-kinds/content.ts';
 import { partHtml } from '../src/board-parts.ts';
 
 const KINDS = Object.keys(CONTENT);
@@ -89,11 +89,23 @@ test('no words make one of them throw, or become a tag', () => {
 
 test('what draws code, formulas and QR codes is named with its licence', () => {
   const said = licencesOfParts();
-  for (const name of ['highlight.js ', 'temml ', 'uqr ']) expect(said).toContain(name);
+  // With what it took from others, which lies in a folder.
+  expect(said).toContain('Michael Bostock');
+  for (const name of ['highlight.js ', 'temml ', 'uqr ', 'echarts ', 'zrender ']) expect(said).toContain(name);
 });
 
 test('a long cell leaves the columns beside it room for their words', () => {
   const widths = [...html('table', '功能 | 状态 | 负责人\n手机适配：触摸拖动、双指缩放、长按菜单 | 进行中 | 一个名字特别长的负责人甲').matchAll(/width:([\d.]+)%/gu)].map((one) => Number(one[1]));
   // Of 360 pixels, three Han letters and the room around them.
   expect(widths[1]! * 3.6).toBeGreaterThanOrEqual(3 * 14 + 24);
+});
+
+test('a class has its name, and each part that a line of dashes sets apart', () => {
+  expect(html('class', '«interface»\nStore\n---\nid: int\n---\nsave()')).toContain('<div data-name>«interface»<br>Store</div><div>id: int</div><div>save()</div>');
+  expect(html('class', 'User\nid\nname')).toContain('<div data-name>User</div><div>id<br>name</div>');
+});
+
+test('a time stands in one line in a table, however much its neighbours say', () => {
+  const [first] = columns([['When', 'What'], ['18:00', 'long '.repeat(30)]], 480);
+  expect(first! * 4.8 - 24).toBeGreaterThan(40);
 });

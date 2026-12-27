@@ -5,6 +5,7 @@ import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
 import type { Board, Node, Part, Tone } from './board.ts';
 import { CHARTS } from './board-kinds/charts.ts';
 import { CONTENT } from './board-kinds/content.ts';
+import { PLOT } from './board-kinds/plot.ts';
 import { FLOWS } from './board-kinds/flows.ts';
 import { escaped, lined, type Draw } from './board-kinds/kind.ts';
 import { SHAPES } from './board-kinds/shapes.ts';
@@ -16,7 +17,7 @@ const SIGNS: Record<Tone, string> = { gray: KNOW, blue: KNOW, green: '<circle cx
 
 /** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
 const DRAWN: Record<Part, Draw> = {
-  ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS,
+  ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS, chart: PLOT,
   card: (first, rest) => `<div class="ink-card ink-about"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
   button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
   tag: (first) => `<span class="chip ink-fill">${escaped(first)}</span>`,
@@ -33,12 +34,12 @@ const DRAWN: Record<Part, Draw> = {
 };
 
 /** What a component shows: its HTML with these words in it. */
-export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'> & { w?: number }, parts: Board['parts'] = {}): string {
+export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'> & { w?: number; h?: number }, parts: Board['parts'] = {}): string {
   const [first = '', ...rest] = (item.text ?? '').split('\n');
   const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Part] : null;
   const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
   // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
   // its links lead nowhere: this is drawn in the app itself.
-  const inside = known ? known(first, rest, item.text ?? '', item.w, item.tone) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
+  const inside = known ? known(first, rest, item.text ?? '', item.w, item.tone, item.h) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
   return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
 }

@@ -4,8 +4,9 @@
 // tests/browser/board-layout.browser.ts holds this to what is drawn.
 
 import { fit, LABELS, longest, read, step } from '../../../widgets/src/board-kinds/charts.ts';
-import { checklistRead, columns, tableRows } from '../../../widgets/src/board-kinds/content.ts';
+import { checklistRead, columns, partsOf, tableRows } from '../../../widgets/src/board-kinds/content.ts';
 import { funnelRead, quadrantRead, timelineRead } from '../../../widgets/src/board-kinds/flows.ts';
+import { legendOf, plotRead } from '../../../widgets/src/board-kinds/plot-read.ts';
 import { isPicture, lengthOf, taking } from '../../../widgets/src/board-routes.ts';
 import type { Part } from '../../../widgets/src/board.ts';
 
@@ -124,6 +125,7 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
     const heading = title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + (items.length ? 4 : 0) : 0;
     return items.reduce((sum, { said }) => sum + Math.max(1, lines([said], w - 58, { anywhere: true })) * 20 + 4, 26 + heading - (items.length ? 4 : 0));
   },
+  class: (all, w) => partsOf(all.join('\n')).reduce((sum, part, at) => sum + 17 + lines(part, w - 34, { bold: !at, anywhere: true }) * 20, 1),
   code: (all, w) => {
     const said = /^\s*(?:[a-z][\w+#-]{0,19})?\s*$/iu.test(all[0] ?? '') ? all.slice(1) : all;
     return 26 + lines(said.join('\n').trimEnd().split('\n'), w - 34, { size: 13, mono: true, anywhere: true }) * 20;
@@ -168,6 +170,11 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
     const list = inside < 240 ? inside - 56 : inside - Math.min(192, inside * 0.4) - 16;
     const names = data.reduce((sum, one) => sum + Math.max(1, lines([one.label], list - 24 - Math.min(list * 0.6, across(one.said, { size: 12, even: true })), { size: 12, anywhere: true })) * 20, 0);
     return 34 + chartTitle(title, w) + Math.max(64, names);
+  },
+  // Its drawing takes what is left, and that is never less than this.
+  chart: (all, w) => {
+    const read = plotRead(all.join('\n'));
+    return 34 + 120 + chartTitle(read.title, w) + (legendOf(read).length ? 28 : 0);
   },
   bars: plot,
   trend: plot,

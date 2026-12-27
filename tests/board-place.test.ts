@@ -297,6 +297,22 @@ test('frames that follow one another are layers: as broad as each other, what is
   for (const line of lines(board)) expect([line.fromSide, line.toSide]).toEqual(['bottom', 'top']);
 });
 
+test('what follows one thing stands in the order it was said in, and what only stands in a frame stands close', () => {
+  const { board } = made({ items: [
+    { id: 'root', kind: 'card', text: 'O1' }, ...['a', 'b', 'c'].map((id) => ({ id, kind: 'card', text: id })),
+    ...['a', 'b', 'c'].map((id) => ({ id: `l${id}`, kind: 'line', from: 'root', to: id })),
+  ] });
+  expect(of(board, 'a').x).toBeLessThan(of(board, 'b').x);
+  expect(of(board, 'b').x).toBeLessThan(of(board, 'c').x);
+  const { board: phone } = made({ layout: 'right', items: [
+    { id: 'one', kind: 'frame', text: 'Home' }, { id: 'two', kind: 'frame', text: 'Shop' },
+    { id: 'a', kind: 'card', in: 'one', text: 'a' }, { id: 'b', kind: 'card', in: 'one', text: 'b' }, { id: 'c', kind: 'card', in: 'two', text: 'c' },
+    { id: 'l', kind: 'line', from: 'a', to: 'two' },
+  ] });
+  tidy(phone);
+  expect(of(phone, 'b').y - of(phone, 'a').y - of(phone, 'a').h).toBe(24);
+});
+
 test('a line whose ends the agent moves so that its sides no longer fit is given others', () => {
   const { board } = made({ items: [card('a'), card('b'), line('a', 'b')] });
   const moved = changed(board, { items: [{ id: 'b', x: 400, y: 10 }] }).board;

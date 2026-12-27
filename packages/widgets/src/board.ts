@@ -9,8 +9,8 @@ import { mergeKept } from '../../merge/src/words.ts';
 /** The components every board has, by what they are for. A board can bring more of its own, and \`html\` runs anything. */
 export const GROUPS = {
   shapes: ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'frame'],
-  content: ['heading', 'text', 'note', 'card', 'list', 'checklist', 'table', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
-  charts: ['bars', 'trend', 'pie', 'progress', 'stat'],
+  content: ['heading', 'text', 'note', 'card', 'list', 'checklist', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
+  charts: ['bars', 'trend', 'pie', 'chart', 'progress', 'stat'],
   flows: ['steps', 'timeline', 'kanban', 'quadrant', 'funnel'],
   interface: ['button', 'segments', 'switch', 'field'],
 } as const;
@@ -19,8 +19,8 @@ export type Part = (typeof GROUPS)[Group][number];
 export const PARTS: readonly Part[] = Object.values(GROUPS).flat();
 /** Those a family of its own draws (board-kinds/). */
 export type Shape = Exclude<(typeof GROUPS)['shapes'][number], 'frame'> | 'note';
-export type Content = 'checklist' | 'table' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
-export type Chart = 'bars' | 'trend' | 'pie' | 'progress';
+export type Content = 'checklist' | 'table' | 'class' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
+export type Chart = 'bars' | 'trend' | 'pie' | 'progress' | 'chart';
 export type Flow = (typeof GROUPS)['flows'][number];
 export const TONES = ['gray', 'blue', 'green', 'yellow', 'orange', 'red'] as const;
 export type Tone = (typeof TONES)[number];
@@ -48,8 +48,8 @@ export const SIZES: Record<Part | 'html', [number, number]> = {
   callout: [280, 54], stat: [160, 94], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
   rect: [160, 72], rounded: [160, 72], terminal: [160, 56], ellipse: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
   hexagon: [176, 80], cylinder: [144, 104], document: [160, 96], actor: [64, 112], note: [176, 176],
-  checklist: [240, 128], table: [360, 160], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],
-  bars: [320, 200], trend: [320, 200], pie: [320, 200], progress: [280, 64],
+  checklist: [240, 128], table: [360, 160], class: [220, 120], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],
+  bars: [320, 200], trend: [320, 200], pie: [320, 200], chart: [440, 300], progress: [280, 64],
   steps: [480, 80], timeline: [280, 208], kanban: [240, 240], quadrant: [400, 320], funnel: [280, 200],
 };
 /** How far inside its box the middle of a side of one is, where a line takes hold: of a shape that leans. */
