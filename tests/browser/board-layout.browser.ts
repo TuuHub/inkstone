@@ -152,6 +152,8 @@ test('a line finds its own way once a person moves a thing so that the sides it 
   await page.goto(`/p/${post}`);
   const card = textOf(page).locator('.ed-widget').last();
   await card.hover();
+  // Until it is known for a board, "Edit" on it is for words to an agent: the sign for those is its own once it is.
+  await expect(card.getByRole('button', { name: 'Describe the change', exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Edit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Board' });
   const publish = dialog.locator('.x6-node').filter({ hasText: 'Publish' });
