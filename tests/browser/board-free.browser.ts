@@ -1,0 +1,139 @@
+// Whatever is no component: drawn by hand, looked after in figures and colours,
+// taken from SVG piece by piece, and held together in groups.
+
+import { begin, close, dialogOf, drag, things, writing } from './drawing.ts';
+import { expect, test, type Page } from './page.ts';
+
+const paths = (page: Page) => dialogOf(page).locator('.ink-path');
+const boxOf = async (page: Page, at: number) => (await things(page).nth(at).locator('.ink-body').boundingBox())!;
+const paste = (page: Page, words: string) => dialogOf(page).locator('.hand').evaluate((hand, said) => {
+  const data = new DataTransfer();
+  data.setData('text/plain', said);
+  hand.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}, words);
+
+/** A new board, once it has come. */
+const ready = async (page: Page) => { await begin(page); await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(1); };
+
+test('boxes, ovals, lines, words and lines of the hand are drawn where the pointer goes, one tool after another', async ({ inside: page }) => {
+  await ready(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 120], [500, 260]);
+  const box = await boxOf(page, 0);
+  expect([box.x, box.y, box.width, box.height].map(Math.round)).toEqual([300, 120, 200, 140]);
+  // A colour is chosen in between: the keys are the canvas's again after it.
+  await dialogOf(page).getByRole('button', { name: 'Fill', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Hex' }).fill('#FDBA74');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(things(page).first().locator('.ink-box')).toHaveCSS('background-color', 'rgb(253, 186, 116)');
+  await page.keyboard.press('o');
+  await drag(page, [600, 120], [700, 220]);
+  await expect(things(page).locator('.ink-oval')).toHaveCount(1);
+  await page.keyboard.press('p');
+  await page.mouse.move(320, 400);
+  await page.mouse.down();
+  for (let at = 0; at < 30; at += 1) await page.mouse.move(320 + at * 10, 420 + Math.sin(at / 4) * 60);
+  await page.mouse.up();
+  await expect(paths(page)).toHaveCount(1);
+  // The pencil stays in hand.
+  await drag(page, [320, 560], [420, 600]);
+  await expect(paths(page)).toHaveCount(2);
+  await page.keyboard.press('l');
+  await drag(page, [520, 180], [580, 180]);
+  await expect(dialogOf(page).locator('.x6-edge')).toHaveCount(1);
+  await page.keyboard.press('t');
+  await page.mouse.click(800, 300);
+  await expect(writing(page)).toBeFocused();
+  await page.keyboard.type('Anything');
+  await page.keyboard.press('Escape');
+  await expect(things(page).filter({ hasText: 'Anything' })).toHaveCount(1);
+  // And it is still so for whoever opens it next.
+  await close(page);
+  const card = page.locator('.ed-widget').last();
+  await expect(card.frameLocator('iframe:not([data-next])').locator('.ink-path')).toHaveCount(2);
+});
+
+const SVG = `<svg viewBox="0 0 400 300"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#g)"/><g id="house"><rect x="100" y="120" width="120" height="80" fill="#8a5a44"/><polygon points="90,120 160,60 230,120" fill="#5a2e2e"/></g><text x="20" y="40" font-size="24" fill="#fff">Home</text></svg>`;
+
+test('what is small is drawn as small as it is', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, '<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><circle cx="50" cy="50" r="3" fill="#111"/><rect x="90" y="50" width="5" height="9" stroke="#f00"/></svg>');
+  await expect(things(page)).toHaveCount(3);
+  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-free')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  expect(drawn).toEqual([[6, 6], [6, 10]]);
+});
+
+test('SVG that is pasted comes apart, and what was one group moves as one until it is opened', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, SVG);
+  await expect(things(page)).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  const [wall, roof] = [await boxOf(page, 1), await boxOf(page, 2)];
+  const middle = [wall.x + wall.width / 2, wall.y + wall.height / 2] as [number, number];
+  await drag(page, middle, [middle[0] + 60, middle[1] + 30]);
+  const shifted = async (at: number, was: { x: number; y: number }) => { const now = await boxOf(page, at); return [now.x - was.x, now.y - was.y].map(Math.round); };
+  await expect.poll(async () => [await shifted(1, wall), await shifted(2, roof)]).toEqual([[60, 30], [60, 30]]);
+  // Pressed twice, its things are taken hold of one by one.
+  await page.keyboard.press('Escape');
+  await page.mouse.dblclick(middle[0] + 60, middle[1] + 30);
+  await page.waitForTimeout(400);
+  await drag(page, [middle[0] + 60, middle[1] + 30], [middle[0] + 60, middle[1] + 70]);
+  await expect.poll(async () => [await shifted(1, wall), await shifted(2, roof)]).toEqual([[60, 70], [60, 30]]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => shifted(1, wall)).toEqual([60, 30]);
+});
+
+test('what is one group is sized and turned as one, and is one step to take back', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, SVG.replace('<rect width="400" height="300" fill="url(#g)"/>', ''));
+  await expect(things(page)).toHaveCount(3);
+  await page.keyboard.press('ControlOrMeta+a');
+  const hold = dialogOf(page).getByRole('group', { name: 'Selection' });
+  const [frame, wall, word] = [(await hold.boundingBox())!, await boxOf(page, 0), await boxOf(page, 2)];
+  // What is around each lies on what is around all, and not beside it.
+  const each = await dialogOf(page).locator('.x6-widget-selection-box').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ left, top, right, bottom }) => [left, top, right, bottom]));
+  const most = [Math.min(...each.map(([left]) => left!)), Math.min(...each.map(([, top]) => top!)), Math.max(...each.map(([, , right]) => right!)), Math.max(...each.map(([, , , bottom]) => bottom!))];
+  expect(most.map((value, at) => Math.abs(value - [frame.x - 1, frame.y - 1, frame.x + frame.width + 1, frame.y + frame.height + 1][at]!) < 0.6)).toEqual([true, true, true, true]);
+  await drag(page, [frame.x + frame.width, frame.y + frame.height], [frame.x + frame.width * 1.5, frame.y + frame.height * 1.5]);
+  const now = async (at: number) => { const { x, y, width, height } = await boxOf(page, at); return [x, y, width, height].map(Math.round); };
+  // Each as much larger, and as much further from the corner that stays.
+  const by = (box: { x: number; y: number; width: number; height: number }) => [frame.x + (box.x - frame.x) * 1.5, frame.y + (box.y - frame.y) * 1.5, box.width * 1.5, box.height * 1.5];
+  await expect.poll(async () => (await now(0)).every((value, at) => Math.abs(value - by(wall)[at]!) <= 1)).toBe(true);
+  await expect.poll(async () => (await now(2)).every((value, at) => Math.abs(value - by(word)[at]!) <= 1)).toBe(true);
+  await expect(things(page).nth(2).locator('.ink-text')).toHaveCSS('font-size', '36px');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => now(0)).toEqual([wall.x, wall.y, wall.width, wall.height].map(Math.round));
+  // By figures as well.
+  await page.keyboard.press('ControlOrMeta+a');
+  await dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true }).fill(String(frame.width / 2));
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => Math.round((await boxOf(page, 0)).width)).toBe(Math.round(wall.width / 2));
+});
+
+test('the points of an outline are moved, put in, made round and taken out', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, '<svg viewBox="0 0 300 200" width="300"><path d="M0 0L300 0L300 200L0 200Z" fill="#8ac"/></svg>');
+  await expect(paths(page)).toHaveCount(1);
+  const box = await boxOf(page, 0);
+  await page.keyboard.press('Escape');
+  await page.mouse.dblclick(box.x + 150, box.y + 100);
+  const points = dialogOf(page).getByRole('group', { name: 'Points' });
+  await expect(points.locator('rect')).toHaveCount(4);
+  await drag(page, [box.x + 300, box.y + 200], [box.x + 360, box.y + 240]);
+  await expect.poll(async () => { const { width, height } = await boxOf(page, 0); return [width, height].map(Math.round); }).toEqual([360, 240]);
+  // On the line between two there is a point more, which goes where it is pulled.
+  await drag(page, [box.x + 150, box.y], [box.x + 150, box.y - 60]);
+  await expect(points.locator('rect')).toHaveCount(5);
+  await expect.poll(async () => Math.round((await boxOf(page, 0)).y)).toBe(Math.round(box.y - 60));
+  await page.mouse.dblclick(box.x + 150, box.y - 60);
+  await expect(points.locator('circle')).toHaveCount(2);
+  await expect(paths(page).locator('path')).toHaveAttribute('d', /C/u);
+  await page.keyboard.press('Delete');
+  await expect(points.locator('rect')).toHaveCount(4);
+  await expect(paths(page)).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(points).toHaveCount(0);
+  await expect(paths(page)).toHaveCount(1);
+});

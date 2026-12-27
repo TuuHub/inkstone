@@ -23,12 +23,14 @@ const RISKS: [name: string, sign: RegExp, how: string][] = [
 
 /** Read, and there is nothing in it that an order of things could break: why, in a sentence. */
 const PLAIN: Record<string, string> = {
+  'src/client/board/Canvas.tsx': 'What it does to the board goes by live.ts (board-canvas.tear.ts), and beginning on one by joinLive and readyLive (board.tear.ts).',
   'src/client/History.tsx': 'It applies what it is sent only to a doc of its own, made to be looked at and thrown away, and writes into no shared text.',
   'src/client/Docs.tsx': 'It puts there only the manual of this repository, made of files that are built into the app.',
   'src/client/face/FacePicker.tsx': 'It puts there a face that it draws itself from a number. What a stranger gives is only ever the address of a picture.',
   'src/client/speech-anywhere.ts': 'It puts there words of its own that never change. What the page says goes in as text.',
   'packages/theme/src/scripts/sound.ts': 'It puts there an icon and some bars that never change. The title goes in as text.',
   'packages/widgets/src/board-draw.ts': 'It puts there what `partHtml` gives, which board-safe.fuzz.ts goes through.',
+  'src/client/board/Shelf.tsx': 'It shows what `partHtml` gives, which board-safe.fuzz.ts goes through, of words of its own.',
 };
 
 const bare = (code: string) => code.replaceAll(/(?<=^|[\s{(,;])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');

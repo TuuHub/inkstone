@@ -3,6 +3,8 @@ import type { Mistakes } from '../models.ts';
 const LIVE = 'packages/widgets/src/board-live.ts';
 const BOARD = 'packages/widgets/src/board.ts';
 const ROWS = 'packages/widgets/src/board-rows.ts';
+const CANVAS = 'src/client/board/live.ts';
+const PICTURE = 'src/client/board/picture.ts';
 const KIND = 'packages/widgets/src/board-kinds/kind.ts';
 const LOOKS = 'packages/widgets/src/board-looks.ts';
 
@@ -22,6 +24,21 @@ export default {
     { model: 'board.tear.ts', file: LIVE, right: 'else if (!same(map.get(key), value)) map.set(key, value); };', wrong: 'else map.set(key, value); };', finds: 'what-one-did-stays' },
     // The outline of one, and the size that another drew theirs at.
     { model: 'board.tear.ts', file: LIVE, right: ", ['outline', 'd', 'view']]", wrong: ']', finds: 'an-outline-is-of-one-hand' },
+    // All of a thing is said again when one thing of it changed, over what the other did meanwhile.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'const item = { ...current, id } as unknown as Record<string, unknown>;\n      for (const field of fields)', wrong: 'const item = { ...current, id } as unknown as Record<string, unknown>;\n      for (const field of Object.keys(now))', finds: 'what-one-did-stays' },
+    // What was written here goes over what the other wrote a moment before.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: "if (was && fields.includes('text')) item.text =", wrong: "if (was && fields.includes('words')) item.text =", finds: 'nothing-is-lost' },
+    // What the other took away is still seen.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (want.has(cell.id) || cell.id === drawing', wrong: 'if (want.size || cell.id === drawing', finds: 'the-canvas-shows-the-board' },
+    // What the other did is taken back with one's own.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'trackedOrigins: new Set([HAND])', wrong: "trackedOrigins: new Set([HAND, 'theirs'])", finds: 'taking-back-takes-ones-own' },
+    // It could not be made, and nobody tries again.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },
+    // What came to stand there while the picture was made is gone.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'const all = await find();\n      if (now() !== over) return false;', wrong: 'const all = await find();', finds: 'nothing-put-there-is-lost' },
+    // It is put over something that was not read yet.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: '      await place.heard();\n', wrong: '', finds: 'the-text-holds-the-board' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: "if (key === 'text') out[key] =", wrong: "if (key === 'words') out[key] =", finds: 'no-words-are-dropped' },
     { model: 'board-merge.exhaust.ts', file: ROWS, right: 'const row = same && to.row > from.row ? to.row - 1 : to.row;', wrong: 'const { row } = to;', finds: 'a-row-goes-where-it-is-put' },

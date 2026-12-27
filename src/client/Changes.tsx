@@ -152,12 +152,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const several = unread.by.length > 1;
   const whys = (unread.jobs ?? []).flatMap(({ why }) => why || []);
   const made = becameOf(post) || whys.join(' · ');
-  const decide = (
-    <>
-      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
-    </>
-  );
+  const decide = <Decide post={post} busy={busy} run={run} className="agent-decide" />;
   if (!open) {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
@@ -214,6 +209,35 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
         <i className="part-apart" />
         {decide}
       </div>
+    </div>
+  );
+}
+
+/** Keeps or takes back all that agents did to a post. */
+function Decide({ post, busy, run, className }: { post: Post; busy: boolean; run: (work: Promise<unknown>, done?: string) => void; className?: string }) {
+  const several = post.unread!.by.length > 1;
+  return (
+    <>
+      <Button className={className} kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className={className} kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+    </>
+  );
+}
+
+/** The same over what covers the page, as a board on its canvas does: who changed what, and what is done about it. */
+export function DecideHere({ post }: { post: Post }) {
+  const now = useNeeds().get(post.id)?.find(({ kind }) => kind === 'changes');
+  const [busy, setBusy] = React.useState(false);
+  if (!post.unread || !now) return null;
+  const run = (work: Promise<unknown>, done?: string) => {
+    setBusy(true);
+    work.then(() => { if (done) say(done); }, () => say(t('Failed, try again'), { bad: true })).finally(() => setBusy(false));
+  };
+  return (
+    <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
+      <Whose by={now.by} />
+      <div className="agent-said"><p>{t('{by} changed {what}', { by: named(now.by), what: touched(post.unread) })}</p></div>
+      <Decide post={post} busy={busy} run={run} />
     </div>
   );
 }

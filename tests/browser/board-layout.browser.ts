@@ -147,6 +147,35 @@ test('the words of one line are not put on those of another', async ({ inside: p
   await expect.poll(wrong).toEqual([]);
 });
 
+test('a line finds its own way once a person moves a thing so that the sides it was given do not fit', async ({ inside: page }) => {
+  const { post } = await drawnByAgent(page, { board: 1, mermaid: 'flowchart TD\n  a[Collect] --> b[Draft] --> c[Publish]' });
+  await page.goto(`/p/${post}`);
+  const card = textOf(page).locator('.ed-widget').last();
+  await card.hover();
+  // Until it is known for a board, "Edit" on it is for words to an agent: the sign for those is its own once it is.
+  await expect(card.getByRole('button', { name: 'Describe the change', exact: true })).toBeVisible();
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Board' });
+  const publish = dialog.locator('.x6-node').filter({ hasText: 'Publish' });
+  const [from, draft] = [(await publish.boundingBox())!, (await dialog.locator('.x6-node').filter({ hasText: 'Draft' }).boundingBox())!];
+  // Beside the one it follows, a little lower: from the foot of that one there is no way down into its top.
+  await page.mouse.move(from.x + from.width * 0.3, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(draft.x + draft.width * 1.8, draft.y + draft.height * 0.7, { steps: 8 });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const code = page.getByRole('textbox', { name: 'Code or description' });
+  // The code is read as it is when the box is opened: opened until what was drawn has been stored.
+  await expect.poll(async () => {
+    await card.hover();
+    await card.getByRole('button', { name: 'Code', exact: true }).click();
+    const { items } = JSON.parse(await code.inputValue()) as { items: { id: string; kind: string; fromSide?: string; toSide?: string }[] };
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    return items.filter(({ kind }) => kind === 'line').map(({ id, fromSide, toSide }) => [id, fromSide ?? null, toSide ?? null]);
+  }).toEqual([['a-b', 'bottom', 'top'], ['b-c', null, null]]);
+});
+
 /** One of each kind that grows with its words, in the widths agents give them. */
 const GROWING: [kind: string, w: number, text: string][] = [
   ['stat', 94, '3280 元\n本月支出'], ['stat', 292, '约 41.7 万元\n少收金额'], ['list', 196, '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元'],

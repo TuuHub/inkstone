@@ -517,6 +517,96 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand-lost { bottom: var(--space-3); left: 50%; padding-inline: var(--space-3); color: var(--ink-2); translate: -50% 0; }
 .hand-colours { flex-wrap: wrap; width: 200px; padding: var(--space-3); }
 .hand-pick .swatch { flex: none; }
+.hand-pick .ink-swatch { background: color-mix(in oklab, var(--wash) 55%, var(--raise)); }
+.hand-pick .ink-swatch.tone-none { border: var(--hair) solid var(--line-2); background: var(--raise); }
+.ink-canvas { cursor: default; background-image: radial-gradient(circle at 1px 1px, var(--line-2) 1px, transparent 1.5px); background-size: var(--dots) var(--dots); }
+.hand:has(> .ink-canvas[data-moving]) > .hand-pick { visibility: hidden; }
+.ink-canvas[data-tool], .ink-canvas[data-tool] * { cursor: crosshair; }
+/* What a tool draws, until it is let go. */
+.ink-hold, .ink-anchors { position: absolute; z-index: 5; top: 0; left: 0; pointer-events: none; }
+.ink-hold { outline: var(--hair) solid var(--blue); }
+.ink-hold > i { position: absolute; width: 10px; height: 10px; translate: -50% -50%; border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); background: var(--raise); pointer-events: auto; touch-action: none; }
+.ink-hold > i[data-turn] { top: calc(100% + 24px); left: 50%; border-radius: 50%; cursor: grab; }
+/* One frame around them is enough, and what is one group is one thing. */
+.hand:has(> div > .ink-hold) .x6-widget-selection-inner { border-color: transparent; }
+.hand:has(> div > .ink-hold) .x6-widget-selection-box { margin: calc(-1 * var(--hair)); padding: 0; border-radius: 0; }
+.hand:has(> div > .ink-hold[data-one], > div > .ink-anchors) .x6-widget-selection-box { border-color: transparent; }
+.ink-anchors { width: 100%; height: 100%; overflow: visible; }
+.ink-anchors > path { fill: none; stroke: var(--blue); stroke-width: 1.5; pointer-events: stroke; cursor: copy; }
+.ink-anchors > line { stroke: var(--blue); stroke-width: 1; }
+.ink-anchors > :is(rect, circle) { fill: var(--raise); stroke: var(--blue); stroke-width: 1.5; pointer-events: auto; touch-action: none; cursor: move; }
+.ink-anchors > rect[data-held] { fill: var(--blue); }
+/* A finger wants more than can be seen. */
+@media (pointer: coarse) { .ink-hold > i::after { content: ''; position: absolute; inset: -14px; } .ink-anchors > :is(rect, circle) { stroke-width: 4; } }
+.ink-canvas > .ink-trace { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ink-trace > path { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ink-inspect { top: var(--space-3); right: var(--space-3); flex-direction: column; align-items: stretch; gap: var(--space-3); width: 212px; padding: var(--space-3); border-radius: var(--radius-m); }
+.ink-figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.ink-figure { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.ink-inspect :is(.astryx-field-label, .ink-figure > span) { font: var(--font-note); color: var(--ink-2); }
+.ink-dye { height: var(--size-m); border: var(--hair) solid var(--line-2); border-radius: var(--radius-s); }
+.ink-dye[data-none] { background: linear-gradient(to top right, transparent 48%, var(--red) 48% 52%, transparent 52%); }
+.ink-paint { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
+@media (max-width: 860px) { .ink-inspect { display: none; } }
+/* The ground of the page around is that of a frame on paper. */
+.ink-canvas .ink-part.tone-none > .ink-section { background: color-mix(in oklab, var(--ink) 2%, var(--ground)); }
+.ink-canvas:active { cursor: default; }
+.ink-canvas[data-pan], .ink-canvas[data-pan] * { cursor: grab; }
+.ink-canvas > div { position: absolute; inset: 0; }
+.ink-canvas .ink-label-ground { fill: var(--ground); }
+.ink-canvas .ink-html > iframe { pointer-events: none; }
+/* What is drawn free is no place for a line to begin, unless the tool for lines is in hand. */
+.ink-canvas .x6-node:not(:has(.ink-free, .ink-own-lines)):hover .ink-port, .ink-canvas .x6-port-body.adsorbed, .ink-canvas .x6-port .available { opacity: 1; }
+.ink-canvas .ink-port { stroke: var(--blue); cursor: crosshair; }
+/* What X6 draws around what is held, in the colours of the interface. Said twice over, as it brings its own styles later. */
+.ink-canvas .x6-widget-selection-box { pointer-events: none; margin: -3px 0 0 -3px; padding: 0 4px 4px 0; border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); box-shadow: none; }
+.ink-canvas .x6-widget-selection-inner { pointer-events: none !important; border: var(--hair) solid var(--blue); box-shadow: none; }
+.ink-canvas .x6-widget-selection-rubberband { border: var(--hair) solid var(--blue); background: color-mix(in oklab, var(--blue) 10%, transparent); opacity: 1; }
+.ink-canvas .x6-widget-transform { border-color: transparent; }
+.ink-canvas .x6-widget-transform > div { border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); background: var(--raise); }
+.ink-canvas .x6-widget-transform > div:hover { background: var(--blue); }
+/* By its corners only: the middles of its sides are where lines are pulled from. */
+.ink-canvas .x6-widget-transform > div:is([data-position='top'], [data-position='right'], [data-position='bottom'], [data-position='left']) { display: none; }
+.ink-canvas .x6-widget-snapline-vertical, .ink-canvas .x6-widget-snapline-horizontal { stroke: var(--blue); }
+.ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
+/* A line that is held: its ends are dots to take it by (Canvas.tsx). */
+.ink-canvas .x6-edge.ink-picked .ink-line { stroke: var(--blue); }
+/* Under the fingers it is, and not the page (touch.ts). */
+.ink-canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A component on its way from the shelf. */
+.hand-drag { position: absolute; z-index: 6; inset: 0; pointer-events: none; }
+/* A row that is dragged, and the place it would go to (rows.ts). */
+.inkboard [data-taken] { opacity: 0.35; }
+.ink-taken { position: absolute; z-index: 6; overflow: hidden; padding: var(--space-half) var(--space-2); border-radius: var(--radius-xs); background: var(--raise); box-shadow: var(--shadow-lift); font-family: var(--sans); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; translate: -24px -50%; }
+.ink-goes { position: absolute; z-index: 6; height: 2px; border-radius: var(--radius-full); background: var(--accent); pointer-events: none; }
+.ink-canvas .ink-holder { pointer-events: none; }
+/* In the letters and the place of its thing (Writing.tsx), whose own words are not seen meanwhile. */
+.hand > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; box-shadow: var(--shadow-focus); transform-origin: 0 0; }
+.ink-canvas .ink-written .ink-part.ink-part *, .ink-canvas .ink-covered .ink-part.ink-part * { color: transparent; }
+.ink-canvas .ink-covered .ink-part.ink-part > * { visibility: hidden; }
+/* The others on the same board: what each holds, and their pointer, with their name. */
+.ink-seen-all { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ink-seen > div { position: absolute; top: 0; left: 0; }
+.ink-seen-box { box-sizing: border-box; border: 2px solid var(--one); border-radius: var(--radius-xs); }
+.ink-seen-box > .ink-seen-name { bottom: 100%; left: -2px; font: var(--font-note); }
+.ink-seen-pointer { transition: translate var(--quick) linear; }
+.ink-seen-pointer > svg { display: block; fill: var(--one); }
+.ink-seen-pointer > .ink-seen-name { top: 100%; left: var(--space-2); font: var(--font-note); }
+/* The components there are, each as it will be. */
+.ink-shelf { width: 520px; max-width: calc(100vw - 2 * var(--space-4)); max-height: var(--room, 70vh); overflow: auto; }
+.ink-shelf > .segments { position: sticky; top: 0; z-index: 1; display: grid; background-color: var(--page); }
+.ink-shelf > .inkboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
+.ink-shelf-one { position: relative; display: grid; place-content: center; min-height: 112px; padding: var(--space-1); border-radius: var(--radius-s); }
+.ink-shelf-one:hover { background: var(--hover); }
+.ink-shelf-one > button { position: absolute; inset: 0; border-radius: inherit; }
+.ink-shelf-code { display: grid; place-items: center; min-height: var(--size-l); color: var(--ink-2); font: var(--font-row); }
+.ink-shelf-one > [inert] { max-width: 100%; }
+@media (max-width: 640px) { .ink-shelf > .segments button { padding-inline: var(--space-half); font: var(--font-ui); } .ink-shelf > .inkboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Kept or taken back over the canvas, clear of the bar at its foot. */
+.dialog-hand .hand > .agent-bar { position: absolute; z-index: 7; bottom: calc(max(var(--space-3), var(--foot, 0px)) + var(--size-finger) + var(--space-5)); left: 50%; width: max-content; max-width: calc(100% - 2 * var(--space-3)); margin: 0; border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; }
+/* What an agent has just changed (marks.ts). */
+.ink-changed .ink-seen-box { animation: appear var(--base) var(--ease); background: color-mix(in oklab, var(--one) 12%, transparent); }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { --above: calc(var(--low) + max(20px, var(--foot))); bottom: calc(var(--above) + 72px); }
@@ -1529,9 +1619,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
 
 /* Somebody else's caret. The name shows as they move, then steps back so that it hides no words. */
-.ed-caret { --one: oklch(0.62 0.15 var(--hue)); position: relative; margin: 0 -1px; border-left: 2px solid var(--one); pointer-events: none; user-select: none; word-break: normal; }
+.ed-caret, .ink-seen { --one: oklch(0.62 0.15 var(--hue)); }
+.ed-caret { position: relative; margin: 0 -1px; border-left: 2px solid var(--one); pointer-events: none; user-select: none; word-break: normal; }
 .ed-caret::before { content: ''; position: absolute; top: -2px; left: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--one); }
-.ed-caret > span { position: absolute; z-index: 4; bottom: 100%; left: -2px; padding: 0 var(--space-2); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0; background: oklch(0.52 0.14 var(--hue)); font: 500 11px/18px var(--sans); font-style: normal; letter-spacing: 0; color: #fff; white-space: nowrap; opacity: 0; animation: caret-name 2.4s ease-out; }
+.ed-caret > span, .ink-seen-name { position: absolute; padding: 0 var(--space-2); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0; background: oklch(0.52 0.14 var(--hue)); color: #fff; white-space: nowrap; }
+.ed-caret > span { z-index: 4; bottom: 100%; left: -2px; font: 500 11px/18px var(--sans); font-style: normal; letter-spacing: 0; opacity: 0; animation: caret-name 2.4s ease-out; }
 @keyframes caret-name { 0%, 80% { opacity: 1; } }
 .ed-picked { background: oklch(0.62 0.15 var(--hue) / 0.2); }
 
@@ -2728,7 +2820,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
-  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
+  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *, .ink-writing) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
   .meta { --h: var(--size-l); --icon: 16px; }

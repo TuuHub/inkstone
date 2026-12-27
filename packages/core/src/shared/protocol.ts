@@ -80,12 +80,24 @@ export interface Presence {
 /** Where the caret stands in a text and what is picked, as places in the shared document. */
 export type Caret = [anchor: string, head: string];
 
+/** Where somebody is on a board of the text: where their pointer is on it, and what they hold there. */
+export interface BoardHere {
+  /** Which board. */
+  id: string;
+  /** Left out while the pointer is elsewhere. */
+  at?: [x: number, y: number];
+  /** The ids of the things. */
+  picked?: string[];
+}
+
 /** Somebody has a text open. It is told to those who may see the post, and never stored. */
 export interface Whereabouts {
   /** The text they have open, or null when they left. */
   body: string | null;
   /** Left out while they only look. */
   caret?: Caret;
+  /** While they have a board of it open, in place of a caret. */
+  board?: BoardHere;
 }
 
 /** An agent that can answer in the margin, and whether a word to it would reach it now. */

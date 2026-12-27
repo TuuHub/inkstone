@@ -12,6 +12,7 @@ import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
 import { matchItems } from './matches.ts';
 import { setAlign, SIDES } from './align.ts';
+import { newBoard } from '../Hand.tsx';
 import { insertBlock, insertPaywall } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
@@ -134,6 +135,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'widget', far: true, label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
     { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
     { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },
+    { id: 'board', label: t('Board'), words: ['board', 'whiteboard', 'canvas', 'draw', 'diagram', 'huaban', 'hb', 'baiban', 'bb', '画板', '白板'], icon: icon('oval'), run: (editor) => void newBoard(editor) },
     { id: 'h4', far: true, turns: true, label: t('Heading 3'), hint: '####', words: ['h4', 'heading', 'xiaobiaoti', 'biaoti', 'bt', '标题'], icon: glyph('H3'), run: (editor) => editor.commands.setNode('heading', { level: 4 }) },
     { id: 'quote', turns: true, label: t('Quote'), hint: '>', words: ['quote', 'blockquote', 'poem', 'yinyong', 'yy', 'shi', '诗'], icon: icon('quote'), run: (editor) => editor.commands.setBlockquote() },
     { id: 'bullet', turns: true, label: t('Bulleted list'), hint: '-', words: ['list', 'bullet', 'ul', 'liebiao', 'lb', 'wuxu'], icon: icon('bullet'), run: (editor) => editor.commands.toggleBulletList() },
