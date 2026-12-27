@@ -160,7 +160,10 @@ export class GuestRoom {
     const now = new Date().toISOString();
     this.waiting.set(id, { ...NEW_REMARK, heard: null, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
     this.tell();
-    const send = () => void this.run(() => api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
+    const send = () => {
+      // Taken back meanwhile: the offer to try again may still be on the screen.
+      if (this.waiting.has(id)) void this.run(() => api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
+    };
     send();
     return id;
   }
@@ -173,6 +176,8 @@ export class GuestRoom {
   }
 
   remove(_model: 'remark', id: string): void {
+    // One whose answer was lost is here twice: as the server has it, and as it still waits.
+    this.waiting.delete(id);
     this.theirs = this.theirs.filter((remark) => remark.id !== id);
     this.tell();
     void this.run(() => api.removeOnNote(this.key, this.asked, id));

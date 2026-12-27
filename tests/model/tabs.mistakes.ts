@@ -1,7 +1,7 @@
 import type { Mistakes } from '../models.ts';
-
 const DISK = 'src/client/sync/disk.ts';
 const FILES = 'src/client/sync/files.ts';
+const GUEST = 'src/client/guest.ts';
 
 export default {
   mistakes: [
@@ -25,5 +25,13 @@ export default {
     { model: 'pictures.tear.ts', file: FILES, right: "await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));", wrong: "await store('readwrite', (files) => files.delete(id));", finds: 'its-address-takes-its-place' },
     // Only what stands by itself gets its address, not what is inside another block.
     { model: 'pictures.tear.ts', file: FILES, right: '      visit(child);\n    }', wrong: '    }', finds: 'its-address-takes-its-place' },
+    // One whose answer was lost is shown twice: as the server has it and as it waits.
+    { model: 'guest-room.tear.ts', file: GUEST, right: '.filter(({ id }) => !this.theirs.some((remark) => remark.id === id))', wrong: '', finds: 'it-is-shown-once' },
+    // Told to wait a minute, and what they wrote is thrown away.
+    { model: 'guest-room.tear.ts', file: GUEST, right: '!(error instanceof Refused && error.status === 400)', wrong: '!(error instanceof Refused)', finds: 'nothing-said-is-lost' },
+    // Taken back, and the copy that still waits comes into sight.
+    { model: 'guest-room.tear.ts', file: GUEST, right: '    this.waiting.delete(id);\n    this.theirs', wrong: '    this.theirs', finds: 'what-is-taken-back-stays-away' },
+    // What the owner wrote since is not put on the page.
+    { model: 'guest-room.tear.ts', file: GUEST, right: 'if (JSON.stringify(seen.text) !== before) {', wrong: 'if (!before) {', finds: 'the-text-is-the-servers' },
   ],
 } satisfies Mistakes;
