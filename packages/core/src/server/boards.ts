@@ -168,8 +168,21 @@ function plainly(error: unknown): never {
   throw error;
 }
 
+/** Agents that change boards of one text take turns, so that none takes a picture without what another just did. */
+const turns = new Map<string, Promise<unknown>>();
+async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<Value> {
+  const before = turns.get(body);
+  const mine = (async () => { await before?.catch(() => {}); return work(); })();
+  turns.set(body, mine);
+  try { return await mine; } finally { if (turns.get(body) === mine) turns.delete(body); }
+}
+
 /** The board as it is this moment: what people have on their canvas, or else the code in the text. */
-export async function readBoard({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader): Promise<string> {
+export const readBoard = (boards: Boards, body: string, which: string, reader?: Reader): Promise<string> =>
+  // Where it counts as seen, only after the changes sent before it: none of those was written on what this shows.
+  (reader ? inTurn(body, () => read(boards, body, which, reader)) : read(boards, body, which));
+
+async function read({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader): Promise<string> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   for (;;) {
@@ -190,15 +203,6 @@ export async function readBoard({ store, texts, widgets }: Boards, body: string,
 
 /** How often a picture is taken again, where people change the board while it is taken. */
 const AGAIN = 3;
-
-/** Agents that change boards of one text take turns, so that none takes a picture without what another just did. */
-const turns = new Map<string, Promise<unknown>>();
-async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<Value> {
-  const before = turns.get(body);
-  const mine = (async () => { await before?.catch(() => {}); return work(); })();
-  turns.set(body, mine);
-  try { return await mine; } finally { if (turns.get(body) === mine) turns.delete(body); }
-}
 
 /**
  * What came of a change. `own`: the change itself and the text just before it,
