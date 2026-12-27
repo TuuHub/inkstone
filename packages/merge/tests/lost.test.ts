@@ -99,3 +99,42 @@ test('and when what they stood in was cleared away before they came', () => {
   line(writer.doc, 0).delete(5, 9);
   expect(lostIn([folded, writer.update, Y.encodeStateAsUpdate(writer.doc, before)])).toEqual([]);
 });
+
+/** Two copies of one map, each of which then says something else under the same name. */
+function twice(name: string, one: unknown, other: unknown) {
+  const [mine, theirs] = apart((doc) => doc.getMap('things').set(name, one), (doc) => doc.getMap('things').set(name, other));
+  return [bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)];
+}
+
+test('two who move one thing at once lose no words to one another', () => {
+  const none = { gone: false, own: false, unborn: false, late: [] };
+  for (const [one, other] of [[10, 20], [true, false], [[1, 2], [3, 4]]]) expect(twice('a', one, other)).toEqual([none, none]);
+});
+
+test('words that two put under one name at once are a loss, and so are two levels of one heading', () => {
+  const lost = (all: ReturnType<typeof twice>) => all.some(({ gone }) => gone) && all.some(({ unborn }) => unborn);
+  expect(lost(twice('a', 'mine', 'theirs'))).toBe(true);
+  const level = (to: number) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('level', to as never);
+  const [mine, theirs] = apart(level(2), level(3));
+  expect(lost([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)])).toBe(true);
+});
+
+test('of a writer who has written very much, only what a change can have to do with is looked at', () => {
+  const doc = new Y.Doc();
+  const map = doc.getMap('things');
+  for (let step = 0; step < 4000; step += 1) doc.transact(() => { map.set('a', step); map.set('b', step); });
+  const mine = new Y.Doc();
+  Y.applyUpdate(mine, Y.encodeStateAsUpdate(doc));
+  // As a browser sends it: only what was done, not all that was ever thrown out.
+  const done: Uint8Array[] = [];
+  mine.on('update', (update: Uint8Array) => done.push(update));
+  mine.getMap('things').set('c', 'new');
+  mine.getMap('things').set('a', 'mine');
+  map.set('a', 'theirs');
+  let looks = 0;
+  const all = (doc.store as unknown as { clients: Map<number, unknown[]> }).clients;
+  for (const [client, structs] of all) all.set(client, new Proxy(structs, { get: (of, name, self) => { if (typeof name === 'string' && /^\d+$/u.test(name)) looks += 1; return Reflect.get(of, name, self); } }));
+  bring(doc, Y.mergeUpdates(done));
+  expect(all.get(doc.clientID)!.length).toBeGreaterThan(7000);
+  expect(looks).toBeLessThan(500);
+});
