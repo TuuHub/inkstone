@@ -412,3 +412,16 @@ test('the bar of what is held is out of the way while it is dragged, and the dot
   });
   expect(dots).toContain(line!);
 });
+
+test('the bar of what is held is not under the panel beside it', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'One', 'Rectangle', 'Shapes');
+  await hold(page, 'One');
+  await drag(page, await middle(page, 'One'), [960, 200]);
+  const at = async (one: string) => (await dialogOf(page).locator(one).boundingBox())!;
+  await expect.poll(async () => { const [held, panel] = [await at('.hand-pick'), await at('.ink-inspect')]; return held.x + held.width <= panel.x; }).toBe(true);
+  // Beside the thing still, and not somewhere else.
+  const [held, box] = [await at('.hand-pick'), await boxOf(page, 'One')];
+  expect(held.x).toBeLessThan(box.x + box.width);
+  expect(held.x + held.width).toBeGreaterThan(box.x);
+});

@@ -64,8 +64,12 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
     const below = picked.bottom + GAP;
     // How far in the bar at the side reaches, where the two would meet.
     const least = stage.clientWidth <= 640 ? Number.parseFloat(getComputedStyle(at).getPropertyValue('--hand-side')) : 8;
-    at.style.left = `${Math.round(Math.max(least, Math.min(stage.clientWidth - w - 8, (picked.left + picked.right - w) / 2)))}px`;
-    at.style.top = `${Math.round(above >= 8 ? above : below + h <= stage.clientHeight - 8 ? below : 8)}px`;
+    const top = above >= 8 ? above : below + h <= stage.clientHeight - 8 ? below : 8;
+    // Nor under the panel with its figures, which lies over the canvas at the other side.
+    const panel = at.parentElement!.querySelector<HTMLElement>(':scope > .ink-inspect');
+    const most = panel?.offsetWidth && top < panel.offsetTop + panel.offsetHeight + 8 ? panel.offsetLeft : stage.clientWidth;
+    at.style.left = `${Math.round(Math.max(least, Math.min(most - w - 8, (picked.left + picked.right - w) / 2)))}px`;
+    at.style.top = `${Math.round(top)}px`;
   });
   const several = picked.things > 1;
   return (
