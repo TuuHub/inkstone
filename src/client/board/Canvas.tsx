@@ -348,7 +348,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       let pulled: string | null = null;
       const at: Graph = new Graph({
         container: holder, async: false, autoResize: stage,
-        grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
+        // Its own dots are a picture, which knows none of the interface's colours: the stage has them (`dots`).
+        grid: { visible: false, size: 10 },
         scaling: { min: FARTHEST, max: CLOSEST },
         // A row that is held goes by itself, and not the thing it is on.
         interacting: (view) => ({ edgeLabelMovable: false, nodeMovable: !rows?.holds(view.cell.id) }),
@@ -420,7 +421,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       stage.addEventListener('pointerleave', away);
       tell();
 
-      const moved = () => { setZoom(at.zoom()); along(); look(); view.tick(); };
+      /** The dots of the ground go with what lies on it, and are never close together. */
+      const dots = () => {
+        const [s, { tx, ty }] = [at.zoom(), at.translate()];
+        stage.style.setProperty('--dots', `${(s < 0.6 ? 80 : 20) * s}px`);
+        stage.style.backgroundPosition = `${tx}px ${ty}px`;
+      };
+      dots();
+      const moved = () => { dots(); setZoom(at.zoom()); along(); look(); view.tick(); };
       at.on('scale', moved);
       at.on('translate', moved);
       at.on('cell:changed', view.tick);
@@ -489,10 +497,13 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       let was: { x: number; y: number } | null = null;
       at.on('node:move', ({ node }) => { was = node.getPosition(); });
       at.on('node:moving', ({ node }) => {
+        // The bar of what is held would lie over where it goes.
+        stage.toggleAttribute('data-moving', true);
         const now = node.getPosition();
         if (was) for (const other of within) other.translate(now.x - was.x, now.y - was.y);
         was = now;
       });
+      at.on('node:moved', () => stage.toggleAttribute('data-moving', false));
       // Pressed twice, a box is ticked and ticked no more, and nothing is written.
       at.on('cell:dblclick', ({ cell }) => { if (!rows!.boxed()) write(cell); });
       at.on('blank:dblclick', ({ x, y }) => write(put('text', x, y), true));

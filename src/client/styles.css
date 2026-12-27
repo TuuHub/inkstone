@@ -518,29 +518,32 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand-lost { bottom: var(--space-3); left: 50%; padding-inline: var(--space-3); color: var(--ink-2); translate: -50% 0; }
 .hand-colours { flex-wrap: wrap; width: 200px; padding: var(--space-3); }
 .hand-pick .swatch { flex: none; }
-.hand-pick .ink-swatch { background: color-mix(in oklab, var(--hue) 55%, var(--raise)); }
+.hand-pick .ink-swatch { background: color-mix(in oklab, var(--wash) 55%, var(--raise)); }
 .hand-pick .ink-swatch.tone-none { border: var(--hair) solid var(--line-2); background: var(--raise); }
-.ink-canvas { cursor: default; }
+.ink-canvas { cursor: default; background-image: radial-gradient(circle at 1px 1px, var(--line-2) 1px, transparent 1.5px); background-size: var(--dots) var(--dots); }
+.hand:has(> .ink-canvas[data-moving]) > .hand-pick { visibility: hidden; }
+/* The ground of the page around is that of a frame on paper. */
+.ink-canvas .ink-part.tone-none > .ink-section { background: color-mix(in oklab, var(--ink) 2%, var(--ground)); }
 .ink-canvas:active { cursor: default; }
 .ink-canvas[data-pan], .ink-canvas[data-pan] * { cursor: grab; }
 .ink-canvas > div { position: absolute; inset: 0; }
 .ink-canvas .ink-label-ground { fill: var(--ground); }
 .ink-canvas .ink-html > iframe { pointer-events: none; }
 .ink-canvas .x6-node:hover .ink-port, .ink-canvas .x6-port-body.adsorbed, .ink-canvas .x6-port .available { opacity: 1; }
-.ink-canvas .ink-port { cursor: crosshair; }
+.ink-canvas .ink-port { stroke: var(--blue); cursor: crosshair; }
 /* What X6 draws around what is held, in the colours of the interface. Said twice over, as it brings its own styles later. */
-.ink-canvas .x6-widget-selection-box { pointer-events: none; margin: -3px 0 0 -3px; padding: 0 4px 4px 0; border: var(--hair) solid var(--accent); border-radius: var(--radius-xs); box-shadow: none; }
-.ink-canvas .x6-widget-selection-inner { border: var(--hair) solid var(--accent); box-shadow: none; }
-.ink-canvas .x6-widget-selection-rubberband { border: var(--hair) solid var(--accent); background: var(--accent-soft); opacity: 1; }
+.ink-canvas .x6-widget-selection-box { pointer-events: none; margin: -3px 0 0 -3px; padding: 0 4px 4px 0; border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); box-shadow: none; }
+.ink-canvas .x6-widget-selection-inner { border: var(--hair) solid var(--blue); box-shadow: none; }
+.ink-canvas .x6-widget-selection-rubberband { border: var(--hair) solid var(--blue); background: color-mix(in oklab, var(--blue) 10%, transparent); opacity: 1; }
 .ink-canvas .x6-widget-transform { border-color: transparent; }
-.ink-canvas .x6-widget-transform > div { border: var(--hair) solid var(--accent); border-radius: var(--radius-xs); background: var(--raise); }
-.ink-canvas .x6-widget-transform > div:hover { background: var(--accent); }
+.ink-canvas .x6-widget-transform > div { border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); background: var(--raise); }
+.ink-canvas .x6-widget-transform > div:hover { background: var(--blue); }
 /* By its corners only: the middles of its sides are where lines are pulled from. */
 .ink-canvas .x6-widget-transform > div:is([data-position='top'], [data-position='right'], [data-position='bottom'], [data-position='left']) { display: none; }
 .ink-canvas .x6-widget-snapline-vertical, .ink-canvas .x6-widget-snapline-horizontal { stroke: var(--blue); }
 .ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
 /* A line that is held: its ends are dots to take it by (Canvas.tsx). */
-.ink-canvas .x6-edge.ink-picked .ink-line { stroke: var(--accent); }
+.ink-canvas .x6-edge.ink-picked .ink-line { stroke: var(--blue); }
 /* Under the fingers it is, and not the page (touch.ts). */
 .ink-canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 /* A component on its way from the shelf. */

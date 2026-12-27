@@ -384,3 +384,29 @@ test.describe('by touch', () => {
     }
   });
 });
+
+test('the bar of what is held is out of the way while it is dragged, and the dots of the ground are as faint as its lines', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await page.keyboard.press('Escape');
+  const node = things(page).first();
+  await node.click();
+  const bar = dialogOf(page).locator('.hand-pick');
+  await expect(bar).toBeVisible();
+  const box = (await node.locator('.ink-body').boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 80, { steps: 5 });
+  await expect(bar).toBeHidden();
+  await page.mouse.up();
+  await expect(bar).toBeVisible();
+  // A name that stands for a colour is not known in a picture: it would come out black.
+  const [dots, line] = await dialogOf(page).locator('.ink-canvas').evaluate((stage) => {
+    const probe = Object.assign(document.createElement('i'), { style: 'color: var(--line-2)' });
+    stage.append(probe);
+    const colour = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(stage).backgroundImage, colour];
+  });
+  expect(dots).toContain(line!);
+});
