@@ -28,6 +28,14 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
   const shown = textOf(page).locator('.ed-widget').last().frameLocator('iframe');
   await expect(shown.getByText('and round')).toBeVisible();
 
+  // It is made smaller on a narrower page and is less high there, and its frame is as high as it is.
+  const frame = textOf(page).locator('.ed-widget').last().locator('iframe');
+  const address = (await frame.getAttribute('src'))!.split('#')[0]!;
+  await expect.poll(async () => ((await (await page.request.get(`${address}?room`)).json()) as { sizes: number[] | null }).sizes?.length ?? 0).toBeGreaterThan(0);
+  const { sizes } = await (await page.request.get(`${address}?room`)).json() as { sizes: number[] };
+  expect(sizes[0]).toBeLessThan(sizes.at(-1)!);
+  await expect.poll(async () => (await frame.boundingBox())!.height - await shown.locator(':root').evaluate((root) => root.scrollHeight)).toBeGreaterThanOrEqual(-1);
+
   // The line and its words are in the page, not above its edge.
   await expect.poll(() => shown.locator('.x6-edge').evaluate((edge) => {
     const box = edge.getBoundingClientRect();

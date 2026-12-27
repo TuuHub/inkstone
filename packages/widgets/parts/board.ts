@@ -58,7 +58,10 @@ void (async () => {
   }
   fit();
   let wide = innerWidth;
-  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; fit(); } });
+  const again = () => { if (innerWidth !== wide) { wide = innerWidth; fit(); } };
+  addEventListener('resize', again);
+  // One that is only looked at, to know how tall it is at each width, is told of no new size by a browser.
+  if (new URLSearchParams(location.hash.slice(1)).has('measure')) setInterval(again, 4);
 
   const light = () => { for (const frame of frames) theme(frame); };
   light();
