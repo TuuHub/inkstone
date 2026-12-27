@@ -27,8 +27,10 @@ export interface Incoming {
   tags: { name: string; slug: string; image?: string }[];
   /** Names of those who wrote it, when it says. */
   authors?: string[];
-  /** Only some could read it, or read all of it. */
+  /** Only some could read it, or read all of it, in a way that there is nothing for here. */
   closed?: boolean;
+  /** Who reads on below the paywall in its text. */
+  paywall?: 'paid' | 'members';
   /** Where readers found it, for links to it in other texts. */
   address?: string;
   archived?: boolean;

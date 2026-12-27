@@ -10,9 +10,11 @@ import type { Shelf } from './blocks.ts';
 import type { Cards } from './cards.ts';
 import { Ghosts, GhostTrouble, isGhostKey, openGhost, type Ghost } from './ghost.ts';
 import { canHide, frontTrouble, GENERATORS, isApart, isPlace, pagesOf, PROFILES, recognise, type Form, type Generator } from './pages.ts';
-import type { Published } from './release.ts';
+import { allOf } from './paid.ts';
+import type { Published, PublishedText } from './release.ts';
 import { commit, listed, nameOf, openRepo, RepoTrouble, type Changes, type Repo, type RepoField } from './repos.ts';
 import type { Sites } from './sites.ts';
+import { withAudio } from './speech/player.ts';
 import type { Store } from './store.ts';
 import { contentOf } from './out.ts';
 
@@ -23,6 +25,9 @@ export interface OutletRefusal { field: OutletField | null; error: string }
 
 /** Between one look at Ghost and the next. */
 const LOOK_MS = 2 * 60_000;
+
+/** All of it, since Ghost holds back what is not for everybody. A reading of that would stand before the paywall, and stays here. */
+const forGhost = (said: PublishedText, lang: string): PublishedText => (said.paid ? withAudio(allOf(said), null, lang, false) : said);
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
@@ -161,7 +166,7 @@ export class Outlets {
       const given = row && this.cards.give(JSON.parse(contentOf(this.store.db, post, row.content)) as Published);
       // Ghost lists every post it shows.
       if (given?.visibility === 'unlisted') hidden += 1;
-      return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(given!.texts[lang]!), lang), blocks: (lang: string) => this.shelf.inBlocks(given!.texts[lang]!.markdown) };
+      return { post, out: given && given.visibility !== 'unlisted' ? this.outside(given) : null, whole: (lang: string) => this.outside(this.shelf.whole(forGhost(given!.texts[lang]!, lang)), lang), blocks: (lang: string) => this.shelf.inBlocks(allOf(given!.texts[lang]!).markdown) };
     });
     try {
       return await this.ghosts.write(space, ghost, all, asked) ?? (hidden ? 'This site cannot hide posts from its lists' : null);

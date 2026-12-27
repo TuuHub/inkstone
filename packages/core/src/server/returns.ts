@@ -114,6 +114,7 @@ export function blockOf(node: Lexical, home: Home): JSONContent | null {
       }
       case 'image': return { type: 'figure', attrs: { src: home(said('src')), alt: said('alt'), href: said('href') && home(said('href')), w: Number(node.width) || null, h: Number(node.height) || null, ...(['wide', 'full'].includes(said('cardWidth')) ? { width: said('cardWidth') } : {}) }, content: lineOf(said('caption'), home) };
       case 'callout': return { type: 'callout', attrs: { emoji: said('calloutEmoji'), color: said('backgroundColor') }, content: lineOf(said('calloutText'), home) };
+      case 'paywall': return { type: 'paywall' };
       case 'html': return { type: 'htmlBlock', attrs: { html: said('html') } };
       default: return null;
     }

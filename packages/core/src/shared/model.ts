@@ -117,6 +117,8 @@ export const STAGES = ['idea', 'writing', 'revising', 'ready'] as const;
 export type Stage = (typeof STAGES)[number];
 
 export const VISIBILITIES = ['public', 'page', 'unlisted'] as const;
+/** Whom a text with a paywall in it goes on for. */
+export const PAYWALLS = ['paid', 'members'] as const;
 
 /** What a text can be kept as, to be used again. */
 export const KEPT_AS = ['template', 'snippet'] as const;
@@ -141,6 +143,8 @@ export interface PostFields {
    * search shows it.
    */
   visibility: (typeof VISIBILITIES)[number];
+  /** Who reads on below the paywall, one answer for every language. It says nothing as long as no text has one: see text/paywall.ts. */
+  paywall: (typeof PAYWALLS)[number];
   featured: boolean;
   /** Tag ids, the main one first. */
   tags: string[];
@@ -371,7 +375,7 @@ export const isWritable = (model: string): model is Writable => Object.hasOwn(CH
 
 export const NEW_POST: PostFields = {
   space: MAIN, under: '', order: 0,
-  slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', featured: false, tags: [], authors: [], lang: 'en', langs: [], keptBack: [], credits: [],
+  slug: '', status: 'draft', stage: 'writing', deferred: '', visibility: 'public', paywall: 'paid', featured: false, tags: [], authors: [], lang: 'en', langs: [], keptBack: [], credits: [],
   shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null, cardOver: null, canonical: '', noindex: false, comments: 'open', publishedAt: null, archivedAt: null, sheet: null, numbering: '', facts: [], follows: '',
   title: '', excerpt: '', seoTitle: '', seoDescription: '',
 };
@@ -527,6 +531,7 @@ const CHECKS: Record<Writable, Record<string, Check>> = {
     stage: oneOf(...STAGES),
     deferred: (value) => value === '' || isDeferral(value),
     visibility: oneOf(...VISIBILITIES),
+    paywall: oneOf(...PAYWALLS),
     featured: flag,
     tags: ids(30),
     authors: ids(20),

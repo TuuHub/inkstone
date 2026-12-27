@@ -17,6 +17,7 @@ import { alignAttribute, alignContainers, alignOf, inCell } from './align.ts';
 import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type FileOptions, type Width } from './cards.ts';
 import { codeInfo, withName } from './info.ts';
 import { paperNodes } from './paper.ts';
+import { PaywallNode } from './paywall.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { writePicture } from './containers.ts';
 import { kindOf, placed } from './maths.ts';
@@ -344,4 +345,4 @@ export interface PostOptions extends WritingOptions {
 
 /** All of it, without what only an editor in a browser needs. */
 export const postNodes = ({ songs = [], files = {}, more = [], ...writing }: PostOptions = {}): Extensions =>
-  [...textNodes(writing), MusicNode.configure({ sources: songs }), FigureNode, ...cardNodes(files), ...more, HtmlBlockNode, ...paperNodes()];
+  [...textNodes(writing), MusicNode.configure({ sources: songs }), FigureNode, ...cardNodes(files), ...more, HtmlBlockNode, PaywallNode, ...paperNodes()];

@@ -9,7 +9,7 @@ export type Fields = Record<string, string | number | boolean | string[]>;
 
 export interface Heading { id: string; level: number; text: string }
 
-/** A post in one language. */
+/** A post in one language. Where it has a paywall, these words are only those before it. */
 export interface Text {
   title: string;
   excerpt: string;
@@ -27,6 +27,8 @@ export interface Text {
   audio?: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] };
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
+  /** All of it, for whoever may read that. Only when asked for, and where there is a paywall. */
+  paid?: Pick<Text, 'html' | 'headings' | 'markdown' | 'clean' | 'audio'>;
 }
 export interface Post {
   release: string;
@@ -36,6 +38,8 @@ export interface Post {
   former?: string[];
   /** `page`: for everybody, but no post, such as an About. */
   visibility: 'public' | 'page' | 'unlisted';
+  /** Who may read all of it. `members`: whoever signed up, `paid`: whoever pays. An Inkstone from before there were paywalls does not say. */
+  access?: 'public' | 'members' | 'paid';
   featured: boolean;
   authors: { name: string; url: string; avatar: string; bio: string }[];
   tags: { slug: string; name: string; names: Record<string, string>; /** The picture behind its name, whole, or empty. */ image?: string; imageBy?: { name: string; url: string } | null }[];
@@ -58,7 +62,7 @@ export interface Post {
 }
 
 /** What the page of a post for agents needs to know. */
-type Told = Pick<Post, 'authors' | 'tags' | 'publishedAt' | 'updatedAt' | 'visibility' | 'noindex' | 'canonical' | 'shareImage' | 'shareImageAlt' | 'shareImageCaption' | 'shareImageBy' | 'lang'> & { texts: Record<string, Pick<Text, 'title' | 'excerpt' | 'seo' | 'url' | 'clean'>> };
+type Told = Pick<Post, 'authors' | 'tags' | 'publishedAt' | 'updatedAt' | 'visibility' | 'access' | 'noindex' | 'canonical' | 'shareImage' | 'shareImageAlt' | 'shareImageCaption' | 'shareImageBy' | 'lang'> & { texts: Record<string, Pick<Text, 'title' | 'excerpt' | 'seo' | 'url' | 'clean'>> };
 
 /** A post as one page of Markdown, with whose it is and where from, and the headers that go with it. Null when there is none for agents. */
 export function forAgents(post: Told, lang = post.lang): { body: string; headers: Record<string, string> } | null {
@@ -67,7 +71,7 @@ export function forAgents(post: Told, lang = post.lang): { body: string; headers
   const isPage = post.visibility === 'page';
   const url = post.canonical || text.url;
   const body = documentOf({
-    title: text.title || text.seo.title, description: text.excerpt || undefined, lang, url,
+    title: text.title || text.seo.title, description: text.excerpt || undefined, lang, url, access: post.access,
     // Who wrote an About and when is no news.
     ...(isPage ? {} : { authors: post.authors, published: post.publishedAt, updated: post.updatedAt }),
     others: Object.entries(post.texts).flatMap(([other, { url: at }]) => (other !== lang && at ? [{ lang: other, url: at }] : [])),

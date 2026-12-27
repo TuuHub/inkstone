@@ -250,7 +250,7 @@ export interface Operations {
     generator?: 'hugo' | 'hexo' | 'other';
     /** Where a post goes, such as content/posts/{slug}.{lang}.md. The site's usual language does without the {lang} part. */
     place?: string;
-    /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
+    /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {access} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
     front?: string;
     /** Writes every published post there. For after connecting it or changing how pages are written. */
     send_all?: boolean;
@@ -302,17 +302,17 @@ export interface Operations {
     seo_title?: string;
     /** Only when search results should not say the excerpt. */
     seo_description?: string;
-    /** The last part of the address, one for all languages. Words joined by hyphens. */
+    /** Last part of the address, for all languages. Words joined by hyphens. */
     slug?: string;
     /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
     /** At the top of lists. */
     featured?: boolean;
-    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: such as an About, in no list. unlisted: anyone with the address can read it, in no list or search. */
     visibility?: 'public' | 'page' | 'unlisted';
-    /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
+    /** How far along a draft is, in a space that says so. ready: only publishing is left, or nothing in a space for notes. It asks nobody; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
+    /** Puts a draft away until a day such as 2026-05-01, or "someday". Empty brings it back now. */
     deferred?: string;
     /** The cover, by its address. */
     share_image?: string;
@@ -329,20 +329,22 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
+    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
+    /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: the lowest first. */
+    /** Where sorted by hand: the lowest first. */
     order?: number;
     /** Title over the cover on shared links. */
     card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
-    /** Ask search engines to leave it out. */
+    /** Keeps it out of search engines. */
     noindex?: boolean;
+    /** Who reads on below a line <!--members-only-->. */
+    paywall?: 'paid' | 'members';
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
     /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
@@ -677,6 +679,7 @@ export interface Operations {
     card_over?: boolean | null;
     comments?: 'closed' | 'open' | 'verified';
     noindex?: boolean;
+    paywall?: 'members' | 'paid';
     share_image?: string;
     share_image_alt?: string;
     share_image_caption?: string;
@@ -929,17 +932,17 @@ export interface Operations {
     seo_title?: string;
     /** Only when search results should not say the excerpt. */
     seo_description?: string;
-    /** The last part of the address, one for all languages. Words joined by hyphens. */
+    /** Last part of the address, for all languages. Words joined by hyphens. */
     slug?: string;
     /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
     /** At the top of lists. */
     featured?: boolean;
-    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: such as an About, in no list. unlisted: anyone with the address can read it, in no list or search. */
     visibility?: 'public' | 'page' | 'unlisted';
-    /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
+    /** How far along a draft is, in a space that says so. ready: only publishing is left, or nothing in a space for notes. It asks nobody; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
+    /** Puts a draft away until a day such as 2026-05-01, or "someday". Empty brings it back now. */
     deferred?: string;
     /** The cover, by its address. */
     share_image?: string;
@@ -956,20 +959,22 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
+    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
+    /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: the lowest first. */
+    /** Where sorted by hand: the lowest first. */
     order?: number;
     /** Title over the cover on shared links. */
     card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
-    /** Ask search engines to leave it out. */
+    /** Keeps it out of search engines. */
     noindex?: boolean;
+    /** Who reads on below a line <!--members-only-->. */
+    paywall?: 'paid' | 'members';
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
     /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */

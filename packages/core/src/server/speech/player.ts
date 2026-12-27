@@ -3,7 +3,7 @@
 
 import { escapeHtml } from '../../shared/blocks/safe.ts';
 import type { Audio } from '../../shared/speech.ts';
-import type { PublishedText } from '../release.ts';
+import type { Words } from '../release.ts';
 
 export const SPEECH = 'speech';
 /** Whoever listens is told that nobody is speaking, in the language of the text. */
@@ -15,7 +15,7 @@ function player({ url, parts }: Audio, lang: string): string {
 }
 
 /** The text with this reading and no other. Without one, with none. */
-export function withAudio<Text extends Pick<PublishedText, 'html' | 'blocks' | 'audio'>>(text: Text, audio: Audio | null, lang: string, shown: boolean): Text {
+export function withAudio<Text extends Pick<Words, 'html' | 'blocks' | 'audio'>>(text: Text, audio: Audio | null, lang: string, shown: boolean): Text {
   const { audio: _, ...rest } = text;
   const old = text.blocks?.find(({ name }) => name === SPEECH);
   const cut = old ? old.at[1] - old.at[0] : 0;

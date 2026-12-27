@@ -7,6 +7,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { patternOf } from '../../../import/src/feed.ts';
 import type { Incoming, Shelf as Import } from '../../../import/src/shelf.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
+import { PAYWALL_MARK } from '../../../text/src/paywall-sign.ts';
 import { underCover } from '../shared/caption.ts';
 import { BROUGHT } from '../shared/words.ts';
 import { linked, type Whole } from './body.ts';
@@ -45,7 +46,7 @@ function token(key: string): string {
 
 /** What Ghost calls the two kinds there are. */
 type Kind = 'posts' | 'pages';
-interface Entry { id: string; slug: string; title: string; url: string; status: string; updated_at: string; published_at: string | null; lexical?: string | null; mobiledoc?: string | null; html?: string | null; custom_excerpt?: string | null; feature_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; featured?: boolean; canonical_url?: string | null; meta_title?: string | null; meta_description?: string | null; tags?: { name: string }[] }
+interface Entry { id: string; slug: string; title: string; url: string; status: string; updated_at: string; published_at: string | null; lexical?: string | null; mobiledoc?: string | null; html?: string | null; custom_excerpt?: string | null; feature_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; featured?: boolean; canonical_url?: string | null; visibility?: string; meta_title?: string | null; meta_description?: string | null; tags?: { name: string }[] }
 type Answer = { [kind in Kind]?: Entry[] } & { site?: { title: string; url: string; version: string }; images?: { url: string }[]; errors?: { message?: string; context?: string }[]; meta?: { pagination?: { next: number | null } } };
 
 async function ask({ api, key }: { api: string; key?: string }, method: string, path: string, body?: object): Promise<Answer | null> {
@@ -129,7 +130,7 @@ export function ghostParts({ styles, parts, release }: Pick<Whole, 'styles' | 'p
   const whole = parts.map(({ html }) => html);
   const htmls = whole.some((html) => /\[\^[^\]<]+\]/u.test(html)) ? withFootnotes(whole.join(CUT)).split(CUT) : whole;
   const sought = new Set([...htmls.join('').matchAll(/\shref="#([^"]+)"/gu)].map(([, id]) => { try { return decodeURIComponent(id!); } catch { return id!; } }));
-  const lines = htmls.map((html, of) => {
+  const lines = htmls.map((html, of): { html: string; of: number | null } => {
     if (!html.trim()) return { html: '', of };
     // By its own name for the heading, Ghost's script would shut what the reader opens.
     if (parts[of]!.module || !isGhosts(html, sought)) return { html: asCard(html.replaceAll('<summary class="kg-toggle-heading">', '<summary>')), of };
@@ -137,8 +138,10 @@ export function ghostParts({ styles, parts, release }: Pick<Whole, 'styles' | 'p
     return { html: html.replace(SIZE, '$1$2').replace(/^(\s*<figure class="kg-card kg-video-card[^>]*)>([\s\S]*?\sposter="([^"]+)")/u, '$1 data-kg-custom-thumbnail="$3">$2'), of };
   });
   const sheet = linked(styles);
-  // Which version this is: Inkstone looks for it in the page, whatever the theme.
-  return [{ html: sheet && asCard(sheet), of: null }, ...lines, { html: asCard(`<div hidden data-inkstone-release="${release}"></div>`), of: null }].filter(({ html }) => html);
+  // Which version this is: Inkstone looks for it in the page, whatever the theme, and as somebody who has not paid.
+  const mark = { html: asCard(`<div hidden data-inkstone-release="${release}"></div>`), of: null };
+  const wall = whole.findIndex((html) => PAYWALL_MARK.test(html));
+  return [{ html: sheet && asCard(sheet), of: null }, ...lines.toSpliced(wall < 0 ? lines.length : wall, 0, mark)].filter(({ html }) => html);
 }
 export const ghostBody = (text: Parameters<typeof ghostParts>[0]): string => ghostParts(text).map(({ html }) => html).join('\n');
 
@@ -171,7 +174,7 @@ const restOf = (entry: Entry): string => JSON.stringify([
   entry.slug, entry.feature_image ?? '', entry.feature_image_alt ?? '', plainly(entry.feature_image_caption ?? ''), Boolean(entry.featured), entry.canonical_url ?? '', entry.published_at, (entry.tags ?? []).map(({ name }) => name),
 ]);
 /** How it stood there when it was last looked at. `parts`: null when nobody can say which is which. `out`: the fields as they were here. */
-interface Stood { parts: Sent[] | null; said: Said; out: Said; rest: string; release?: string }
+interface Stood { parts: Sent[] | null; said: Said; out: Said; rest: string; release?: string; /** Set from here, since the text has a paywall. */ gated?: boolean }
 /** Which version from here it is. */
 const releaseIn = ({ lexical }: Entry): string | undefined => lexical?.match(/data-inkstone-release=\\?"([\da-f]+)/u)?.[1];
 
@@ -268,9 +271,13 @@ export class Ghosts {
     const cover = out.shareImage;
     // It does not let a post be of the future, and its clock may be a little behind.
     const fresh = !there && Date.now() - Date.parse(out.publishedAt) < 5 * 60_000;
+    // The sign for it in the text says nothing in a post that Ghost has as public. One that a person made for some tiers stays that way.
+    const access = out.access && out.access !== 'public' ? out.access : null;
+    const gated = mine && row!.stood && (JSON.parse(row!.stood) as Stood).gated;
+    const visibility = !access ? gated ? 'public' : null : access === 'paid' && there?.entry.visibility === 'tiers' ? null : access;
     const said = {
       title: (text.title || out.titles[lang] || out.titles[out.lang] || out.slug).slice(0, 255), slug, status: 'published', ...(fresh ? {} : { published_at: out.publishedAt }),
-      html: pieces.map(({ html }) => html).join('\n'),
+      html: pieces.map(({ html }) => html).join('\n'), ...(visibility ? { visibility } : {}),
       custom_excerpt: text.excerpt.slice(0, 300) || null, featured: out.featured, canonical_url: out.canonical || null,
       feature_image: cover || null, feature_image_alt: (cover && out.shareImageAlt.slice(0, 191)) || null, feature_image_caption: (cover && underCover(out, lang)) || null,
       meta_title: text.seo.title.slice(0, 300) || null, meta_description: text.seo.description.slice(0, 500) || null, ...(image && image !== cover ? { og_image: image, twitter_image: image } : { og_image: null, twitter_image: null }),
@@ -282,7 +289,7 @@ export class Ghosts {
     const entry = answer?.[kind]?.[0];
     if (!entry) throw new GhostTrouble(null, 'Ghost did not answer');
     const stood: Stood = {
-      parts: partsOf(pieces, whole, blocks, nodesOf(entry.lexical)), said: saidOf(entry), rest: restOf(entry), release: out.release,
+      parts: partsOf(pieces, whole, blocks, nodesOf(entry.lexical)), said: saidOf(entry), rest: restOf(entry), release: out.release, ...(access ? { gated: true } : {}),
       out: { title: text.title, custom_excerpt: text.excerpt, meta_title: text.seo.title, meta_description: text.seo.description },
     };
     this.keep(space, { post: out.id, lang, id: entry.id, kind, print: printOf(entry), seen: null, stood: JSON.stringify(stood), brought: null, brought_at: null, apart: 0 });

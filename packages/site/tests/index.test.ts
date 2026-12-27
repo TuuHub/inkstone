@@ -9,7 +9,7 @@ const post = (slug: string, more: Partial<Post> = {}): Post => ({
   release: `r-${slug}`, id: `id-${slug}`, slug, visibility: 'public', featured: false, authors: [], tags: [{ slug: 'a', name: '甲', names: { en: 'A' } }], shareImage: '', shareImageAlt: '', shareImageCaption: '', shareImageBy: null,
   canonical: '', noindex: false, comments: 'open', publishedAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-01-02T03:04:05.000Z', lang: 'zh', texts: { zh: text('夏', '<p>夏[^1]</p><p>[^1]: 注</p>') }, ...more,
 });
-const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '<p>Summer</p>') } }), post('late'), post('quiet', { visibility: 'unlisted' }), post('about', { visibility: 'page' })];
+const posts = [post('summer', { texts: { ...post('').texts, en: text('Summer', '<p>Summer</p>') } }), post('late'), post('paid', { access: 'paid', texts: { zh: text('雨', '<p>免费</p>') } }), post('quiet', { visibility: 'unlisted' }), post('about', { visibility: 'page' })];
 
 let status = 200;
 const server = Bun.serve({ port: 0, fetch: (request) => {
@@ -19,6 +19,7 @@ const server = Bun.serve({ port: 0, fetch: (request) => {
   if (pathname === '/ink/api/site/drafts/open') return Response.json({ post: { ...posts[0], release: 'draft' } });
   const found = posts.find(({ id, slug }) => [id, slug].includes(pathname.replace('/ink/api/site/posts/', '')));
   if (found && search === '?clean') return Response.json({ post: { ...found, texts: Object.fromEntries(Object.entries(found.texts).map(([lang, one]) => [lang, { ...one, url: `https://example.com/${lang}/${found.slug}`, ...(found.slug === 'late' ? {} : { clean: `**${one.title}**` }) }])) } });
+  if (found?.slug === 'paid' && search === '?paid') return Response.json({ post: { ...found, texts: { zh: { ...found.texts.zh, paid: { html: '<p>免费</p><p>付费</p>', headings: [], markdown: '' } } } } });
   return found ? Response.json({ post: found }) : new Response('', { status: 404 });
 } });
 afterAll(() => void server.stop(true));
@@ -27,7 +28,7 @@ const ink = inkstone({ url, key: 'k' });
 
 test('a list has what lists show, and unlisted posts only when asked', async () => {
   const all = await ink.posts();
-  expect(all.map(({ slug }) => slug)).toEqual(['summer', 'late']);
+  expect(all.map(({ slug }) => slug)).toEqual(['summer', 'late', 'paid']);
   expect(all[0]).toMatchObject({ title: '夏', lang: 'zh', langs: ['zh', 'en'], tags: [{ slug: 'a', name: '甲' }] });
   expect(all[0]).not.toHaveProperty('html');
   expect((await ink.posts({ lang: 'en' })).map(({ title, tags }) => [title, tags[0]!.name])).toEqual([['Summer', 'A']]);
@@ -43,6 +44,12 @@ test('a post is finished and says which version it is', async () => {
   expect(await ink.post('late', 'en')).toBeNull();
   expect(await ink.post('none')).toBeNull();
   expect(await ink.post('id-late')).toBeNull();
+});
+
+test('a post with a paywall is its beginning, and all of it only for whoever says so', async () => {
+  expect(await ink.post('paid')).toMatchObject({ access: 'paid', html: expect.not.stringContaining('付费') });
+  expect(await ink.post('paid', undefined, { paid: true })).toMatchObject({ access: 'paid', html: expect.stringContaining('付费') });
+  expect(await ink.post('summer', undefined, { paid: true })).toMatchObject({ access: 'public', html: expect.stringContaining('夏') });
 });
 
 test('a post is there for agents too, and says where it is from', async () => {

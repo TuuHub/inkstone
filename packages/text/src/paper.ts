@@ -43,7 +43,7 @@ export class Paper {
   readonly places = new Map<string, Place>();
   readonly works = new Map<string, Work>();
   /** The keys of what is referred to, the first first. */
-  readonly cited: string[] = [];
+  cited: string[] = [];
   style: Style = 'numbers';
   /** Whether there is a list for what is referred to. */
   listed = false;
