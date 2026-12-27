@@ -129,15 +129,16 @@ const AT = { tag: 'text', cls: '', geo: '80|55', text: 'Draft */ -->', data: '',
 const moved: Changes = { width: 640, list: [{ op: 'box', at: AT, dx: 12, dy: -3 }, { op: 'text', at: AT, index: 0, from: 'Draft */ -->', to: '</script><!-- done' }] };
 
 test('what a person changed stands at the end of the code, and ends no comment or script', async () => {
-  for (const [code, component] of [['<svg viewBox="0 0 1 1"></svg>', false], [COUNTER, true]] as const) {
-    const both = withChanges(code, moved, component);
+  for (const [code, open, close] of [['<svg viewBox="0 0 1 1"></svg>', '<!--inkstone:changes ', '-->'], [COUNTER, '/*inkstone:changes ', '*/']] as const) {
+    const both = withChanges(code, moved);
     expect(changesIn(both)).toEqual(moved);
     expect(withoutChanges(both)).toBe(code);
-    expect(both.slice(code.length + 1, -(component ? 2 : 3))).not.toMatch(/<\/|-->|\*\//u);
+    expect(both.slice(code.length + 1, code.length + 1 + open.length)).toBe(open);
+    expect(both.slice(code.length + 1 + open.length, -close.length)).not.toMatch(/[<>/*]/u);
     expect(kindOf(both)).toBe(kindOf(code));
     // Changed again it stands there once, and with nothing changed not at all.
-    expect(withChanges(both, moved, component)).toBe(both);
-    expect(withChanges(both, { width: 640, list: [] }, component)).toBe(code);
+    expect(withChanges(both, moved)).toBe(both);
+    expect(withChanges(both, { width: 640, list: [] })).toBe(code);
   }
 });
 
@@ -159,10 +160,19 @@ test('a page with changes brings what lays them over it, and one without brings 
   const make = widgetMaker({ read: async (file) => new TextEncoder().encode(FILES[file]), keep: async () => '/widget/lay.js' });
   const code = '<div><p>Draft</p></div>';
   expect((await make(code)).page).not.toContain('__changes');
-  const made = await make(withChanges(code, moved, false));
+  const made = await make(withChanges(code, moved));
   expect(made.page).toContain('window.__changes=');
   expect(made.page).toContain('<script src="/widget/lay.js"></script>');
   // The code keeps them, and what is said in them ends no script.
   expect(changesIn(made.code)).toEqual(moved);
   expect(made.page.split('window.__changes=')[1]!.split('</script>')[0]).not.toContain('<');
+});
+
+test('a comment is only taken for changes where it is the last line by itself', () => {
+  expect(changesIn('<p></p><!--inkstone:changes {"width":1,"list":[]}-->')).toBeNull();
+  // A long line of its beginnings is read at once.
+  const long = '/*inkstone:changes {'.repeat(50_000);
+  const from = performance.now();
+  expect(withoutChanges(long)).toBe(long);
+  expect(performance.now() - from).toBeLessThan(200);
 });

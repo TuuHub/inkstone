@@ -20,7 +20,9 @@ export interface Changes {
 }
 
 const MOST = 2000;
-const BLOCK = /\n?(?:<!--|\/\*)inkstone:changes (\{[^\n]*\})(?:-->|\*\/)\s*$/u;
+/** How the comment begins and ends: in HTML, and in JSX. */
+const HTML = ['<!--inkstone:changes ', '-->'] as const;
+const JSX = ['/*inkstone:changes ', '*/'] as const;
 
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const word = (value: unknown): value is string => typeof value === 'string' && value.length <= 4000;
@@ -47,26 +49,40 @@ export function asChanges(value: unknown): Changes | null {
   return { width: Math.round(all.width), list: all.list.filter(whole) };
 }
 
-export const withoutChanges = (code: string): string => code.replace(BLOCK, '');
+/** The comment, where the last line is one. Read without a pattern, which a long line could keep busy. */
+function block(code: string): { from: number; said: string } | null {
+  const whole = code.trimEnd();
+  const from = whole.lastIndexOf('\n') + 1;
+  const line = whole.slice(from);
+  const marks = [HTML, JSX].find(([open, close]) => line.startsWith(`${open}{`) && line.endsWith(`}${close}`));
+  return marks ? { from, said: line.slice(marks[0].length, -marks[1].length) } : null;
+}
+
+export function withoutChanges(code: string): string {
+  const found = block(code);
+  return found ? code.slice(0, Math.max(0, found.from - 1)) : code;
+}
 
 export function changesIn(code: string): Changes | null {
-  const [, said] = code.match(BLOCK) ?? [];
-  if (!said) return null;
+  const found = block(code);
+  if (!found) return null;
   try {
-    const changes = asChanges(JSON.parse(said));
+    const changes = asChanges(JSON.parse(found.said));
     return changes?.list.length ? changes : null;
   } catch {
     return null;
   }
 }
 
-/** The code with these changes at its end, or with none. `component`: whether it is JSX, which has other comments than HTML. */
-export function withChanges(code: string, changes: Changes | null, component: boolean): string {
+/** The code with these changes at its end, or with none. */
+export function withChanges(code: string, changes: Changes | null): string {
   const bare = withoutChanges(code).trimEnd();
   if (!changes?.list.length) return bare;
   // Nothing in there may end the comment, or be taken for a tag.
   const said = JSON.stringify(changes).replace(/[<>/*]/gu, (letter) => `\\u00${letter.charCodeAt(0).toString(16).padStart(2, '0')}`);
-  return `${bare}\n${component ? '/*' : '<!--'}inkstone:changes ${said}${component ? '*/' : '-->'}`;
+  // HTML begins with a tag, or with a comment that begins like one.
+  const [open, close] = bare.trimStart().startsWith('<') ? HTML : JSX;
+  return `${bare}\n${open}${said}${close}`;
 }
 
 /** Which thing a change is about, and what about it. Two with the same are one. */

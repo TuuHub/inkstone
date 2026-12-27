@@ -8,7 +8,7 @@ import * as React from 'react';
 
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
-import { asChanges, changesIn, hold, kindOf, mergeChanges, SANDBOX, withChanges, withoutChanges, type Changes } from '#widgets/host.ts';
+import { asChanges, changesIn, hold, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
 import { openText } from './editor/here.ts';
 import { isDark, onDark } from './theme.ts';
@@ -69,10 +69,9 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
       const [was, made] = all.some((one) => one.name === name) ? [name, undefined] : [all.find((one) => !others.has(one.name))?.name ?? name, true];
       const base = made && was !== name ? await api.widgetCode(was) : code;
       const merged = base === code ? changes : mergeChanges(changesIn(base), changes);
-      const written = withoutChanges(base);
       const pos = () => widgets(text(), at).find((one) => one.name === was)?.pos;
       const title = String(text().state.doc.nodeAt(pos() ?? -1)?.attrs.title ?? '');
-      const outcome = await makeWidget(withChanges(written, merged, kindOf(written) === 'jsx'), title);
+      const outcome = await makeWidget(withChanges(base, merged), title);
       if ('wrong' in outcome) throw told(outcome.wrong.message);
       const editor = text();
       const { doc, tr } = editor.state;

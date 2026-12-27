@@ -7,7 +7,7 @@ import RESET_SHEET from '@unocss/reset/tailwind.css' with { type: 'text' };
 import { transform } from 'sucrase';
 
 import { base64, bring, HOSTS, type Ask } from './bring.ts';
-import { changesIn, withoutChanges, type Changes } from './changes.ts';
+import { changesIn, withChanges, withoutChanges, type Changes } from './changes.ts';
 import { codeIn, kindOf, titleOf, type Kind } from './code.ts';
 import { APP, CHAT, GIVEN, prelude, TOKENS } from './frame.ts';
 import { WidgetError, type Note } from './notes.ts';
@@ -35,7 +35,8 @@ export interface Made {
 
 /** Takes in what somebody wrote, or the answer of a model that it stands in. Throws a WidgetError that says what is wrong with it, and in which line. */
 export interface Maker {
-  (said: string, title?: string): Promise<Made>;
+  /** `before`: the code of the one this replaces. What a person changed on that comes along, unless the new code says itself what was changed. */
+  (said: string, title?: string, before?: string): Promise<Made>;
   /** Keeps one of the parts that are no library, such as `hand`, and gives its address. */
   part(name: 'lay' | 'hand'): Promise<string>;
 }
@@ -188,8 +189,9 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
   /** After the page, what a person changed on it, and the script that lays that over it. */
   const changed = async (changes: Changes) => `<script>window.__changes=${JSON.stringify(changes).replace(/</gu, '\\u003c')}</script><script src="${await libraries.place('lay')}"></script>`;
 
-  const make = async (said: string, title = ''): Promise<Made> => {
-    const code = codeIn(said).replace(/\r\n?/gu, '\n').trim();
+  const make = async (said: string, title = '', before = ''): Promise<Made> => {
+    const given = codeIn(said).replace(/\r\n?/gu, '\n').trim();
+    const code = changesIn(given) ? given : withChanges(given, changesIn(before));
     if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
     const written = withoutChanges(code);
     const changes = changesIn(code);
