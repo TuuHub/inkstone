@@ -6,7 +6,7 @@
 // who change different things of one item both keep what they did, and no two
 // can each make a container that only one of which stays.
 
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 
 import { boardCode, boardFrom, itemFrom, mergeBoards, type Board, type Custom, type Item } from './board.ts';
 
@@ -60,16 +60,42 @@ export function writeLive(map: Y.Map<unknown>, next: Board): void {
   const ids = new Set(next.items.map((item) => item.id));
   for (const [id, said] of now) if (!ids.has(id)) for (const field of Object.keys(said)) if (field !== 'id') map.delete(`${id}${OF}${field}`);
   // What lies on what: an item keeps its number where the order allows, so that putting one in moves no other.
+  // Two put in at once can have one number: they lie by their ids, as `readLive` has them, and stay so.
   let top = -Infinity;
+  let under = '';
   for (const item of next.items) {
     const was = now.get(item.id);
-    const z = typeof was?.z === 'number' && was.z > top ? was.z : Number.isFinite(top) ? Math.floor(top) + 1 : 0;
-    top = z;
+    const holds = typeof was?.z === 'number' && (was.z > top || (was.z === top && item.id > under));
+    const z = holds ? was.z as number : Number.isFinite(top) ? Math.floor(top) + 1 : 0;
+    [top, under] = [z, item.id];
     for (const field of new Set([...Object.keys(was ?? {}), ...Object.keys(item), 'z'])) {
       if (field !== 'id') set(`${item.id}${OF}${field}`, field === 'z' ? z : (item as unknown as Record<string, unknown>)[field]);
     }
   }
   for (const [name, part] of Object.entries(next.parts ?? {})) set(`${PART}${name}`, part);
+  for (const key of map.keys()) if (key.startsWith(PART) && !Object.hasOwn(next.parts ?? {}, key.slice(1))) map.delete(key);
+}
+
+/** A number for a text, the same wherever it is worked out. */
+const numberOf = (text: string): number => {
+  let number = 0x811c9dc5;
+  for (let index = 0; index < text.length; index += 1) number = Math.imul(number ^ text.charCodeAt(index), 0x01000193);
+  return number >>> 0;
+};
+
+/**
+ * Fills a map nobody began on. Written as if by one writer that is made of the
+ * code, so that two who begin at once write the very same, and what one of them
+ * changes before the other's arrives is not undone by it.
+ */
+function seed(map: Y.Map<unknown>, board: Board, code: string): void {
+  const doc = map.doc!;
+  const name = [...doc.share].find(([, type]) => (type as unknown) === map)![0];
+  const made = new Y.Doc();
+  made.clientID = numberOf(code);
+  made.transact(() => { const to = made.getMap(name); to.set(BASE, code); writeLive(to, board); });
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(made));
+  made.destroy();
 }
 
 /**
@@ -83,8 +109,9 @@ export function joinLive(map: Y.Map<unknown>, code: string): Board {
   const base = map.get(BASE);
   const given = boardFrom(code);
   const said = boardCode(given);
-  if (base !== said) {
-    const next = typeof base === 'string' ? mergeBoards(boardFrom(base), readLive(map)!, given) : given;
+  if (typeof base !== 'string') seed(map, given, said);
+  else if (base !== said) {
+    const next = mergeBoards(boardFrom(base), readLive(map)!, given);
     map.set(BASE, said);
     writeLive(map, next);
   }

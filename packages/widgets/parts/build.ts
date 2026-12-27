@@ -87,7 +87,7 @@ export async function buildParts(out: string): Promise<void> {
 /** The licences of all that is in them, word for word. */
 export const licencesOfParts = (): string => licenceTexts([
   ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
-  'lucide-react', '@unocss/reset', '@antv/x6', '@fontsource-variable/inter', 'dompurify',
+  'lucide-react', '@unocss/reset', '@antv/x6', '@fontsource-variable/inter',
 ]);
 
 if (import.meta.main) {

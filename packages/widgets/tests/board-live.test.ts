@@ -77,3 +77,37 @@ test('code written from elsewhere goes into the map, beside what was done in it 
   mine.transact(() => joinLive(map(mine), theirs));
   expect(Y.encodeStateVector(mine)).toEqual(state);
 });
+
+test('what one does after beginning is not undone by another who began at the same time', () => {
+  for (const [a, b] of [[1, 2], [2, 1]] as const) {
+    const { mine, theirs, map, pass, say } = two();
+    [mine.clientID, theirs.clientID] = [a, b];
+    mine.transact(() => joinLive(map(mine), code));
+    theirs.transact(() => joinLive(map(theirs), code));
+    say(theirs, { id: 'b', gone: true }, { id: 'a', x: 40 });
+    pass();
+    expect(readLive(map(mine))!.items.map((item) => item.id)).toEqual(['a']);
+    expect(by(readLive(map(mine))!).a).toMatchObject({ x: 40 });
+  }
+});
+
+test('a part that the text no longer brings is gone from the map', () => {
+  const { mine, map } = two();
+  const more = boardCode(patchBoard(boardFrom(code), JSON.stringify({ board: 1, parts: { seal: { html: '<b>ok</b>' } }, items: [{ id: 's', kind: 'seal', x: 0, y: 300 }] })));
+  mine.transact(() => joinLive(map(mine), code));
+  mine.transact(() => joinLive(map(mine), more));
+  mine.transact(() => joinLive(map(mine), code));
+  expect(boardCode(readLive(map(mine))!)).toBe(code);
+});
+
+test('two put in at once lie by their ids, and writing the board again moves neither', () => {
+  const { mine, theirs, map, pass, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  pass();
+  say(mine, { id: 'p', kind: 'tag', x: 0, y: 300 });
+  say(theirs, { id: 'q', kind: 'tag', x: 0, y: 400 });
+  pass();
+  const before = Y.encodeStateVector(mine);
+  mine.transact(() => writeLive(map(mine), readLive(map(mine))!));
+  expect(Y.encodeStateVector(mine)).toEqual(before);
+});

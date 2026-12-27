@@ -31,6 +31,8 @@ export const SIZES: Record<Part | 'html', [number, number]> = {
 };
 export const sizeOf = (kind: string, parts: Board['parts'] = {}): [number, number] => SIZES[kind as Part] ?? [parts[kind]?.w ?? 240, parts[kind]?.h ?? 80];
 const MOST = 2000;
+/** Each of them is a page of its own inside the board's. */
+const MOST_HTML = 50;
 const FAR = 100_000;
 const LONGEST = 200_000;
 
@@ -45,6 +47,8 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
   if (!plain(said) || typeof said.id !== 'string' || !said.id || said.id.length > 80) throw new BoardError('Every item needs an "id", a short string');
   const { id, kind, text, tone, code } = said;
   const not = (what: string): never => { throw new BoardError(`Item "${id}": ${what}`); };
+  // What every object has of itself, such as `constructor`, would be taken for that where ids are looked up.
+  if (id in {}) not('that id cannot be, take another');
   if (text !== undefined && (typeof text !== 'string' || text.length > 10_000)) not('"text" is a string');
   if (tone !== undefined && !(TONES as readonly unknown[]).includes(tone)) not(`"tone" is one of ${TONES.join(', ')}`);
   const words = { ...(text ? { text: text as string } : {}), ...(tone ? { tone: tone as Tone } : {}) };
@@ -75,7 +79,7 @@ function parsed(code: string): { id?: string; items: unknown[]; parts: NonNullab
   if (!plain(said) || said.board !== 1 || !Array.isArray(said.items) || (said.parts !== undefined && !plain(said.parts))) throw new BoardError('A board is {"board":1,"items":[…]}');
   const parts: NonNullable<Board['parts']> = {};
   for (const [name, one] of Object.entries((said.parts ?? {}) as Record<string, unknown>)) {
-    if (!/^[a-z][a-z0-9-]{0,39}$/u.test(name) || [...PARTS, 'html', 'line'].includes(name)) throw new BoardError(`A part of your own needs a new name in small letters, not "${name}"`);
+    if (!/^[a-z][a-z0-9-]{0,39}$/u.test(name) || name in {} || [...PARTS, 'html', 'line'].includes(name)) throw new BoardError(`A part of your own needs a new name in small letters, not "${name}"`);
     if (!plain(one) || typeof one.html !== 'string' || !one.html.trim() || one.html.length > 20_000) throw new BoardError(`Part "${name}" needs "html"`);
     const { html, w, h } = one as unknown as Custom;
     parts[name] = { html, ...(near(w) && w >= 1 ? { w } : {}), ...(near(h) && h >= 1 ? { h } : {}) };
@@ -87,6 +91,7 @@ function parsed(code: string): { id?: string; items: unknown[]; parts: NonNullab
 /** What is whole in a list: no id twice, and no line to what is not there. */
 function whole(items: Item[], parts: NonNullable<Board['parts']>, id?: string): Board {
   if (items.length > MOST) throw new BoardError(`A board holds ${MOST} items at most`);
+  if (items.filter((item) => item.kind === 'html').length > MOST_HTML) throw new BoardError(`A board holds ${MOST_HTML} html items at most`);
   const ids = new Set<string>();
   for (const { id } of items) {
     if (ids.has(id)) throw new BoardError(`Two items have the id "${id}"`);
@@ -122,19 +127,71 @@ export function patchBoard(before: Board, code: string): Board {
   return whole([...items.values()], parts, before.id ?? said.id);
 }
 
-const same = (a: Item | undefined, b: Item | undefined) => JSON.stringify(a) === JSON.stringify(b);
+/** Said the same, in whatever order it was said. */
+const inOrder = (value: unknown) => JSON.stringify(value, (_key, part: unknown) => (plain(part) ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1))) : part));
+const same = (a: unknown, b: unknown) => a === b || inOrder(a) === inOrder(b);
 
-/** Two changed one board. What I changed is mine, and all else is as they have it. */
+/** One item that two changed, field by field: what I changed of it is mine, and the rest is as they have it. */
+function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): Item {
+  const out = { ...theirs } as unknown as Record<string, unknown>;
+  const [before, now] = [was, mine] as unknown as Record<string, unknown>[];
+  for (const key of new Set([...Object.keys(before!), ...Object.keys(now!)])) {
+    if (same(before![key], now![key])) continue;
+    if (now![key] === undefined) delete out[key];
+    else out[key] = now![key];
+  }
+  // Both together can be nothing, as when one made a line of what the other sized.
+  try { return itemFrom(out, parts); } catch { return mine; }
+}
+
+/** Of the ids both orders have, those that stand elsewhere than they did: all but the longest run still in order. */
+function movedIn(was: Item[], now: Item[]): Set<string> {
+  const at = new Map(was.map((item, index) => [item.id, index]));
+  const seen = now.filter((item) => at.has(item.id)).map((item) => ({ id: item.id, at: at.get(item.id)! }));
+  const ends: number[] = [];
+  const from: number[] = [];
+  seen.forEach((one, index) => {
+    let [low, high] = [0, ends.length];
+    while (low < high) { const middle = (low + high) >> 1; if (seen[ends[middle]!]!.at < one.at) low = middle + 1; else high = middle; }
+    from[index] = low ? ends[low - 1]! : -1;
+    ends[low] = index;
+  });
+  const moved = new Set(seen.map((one) => one.id));
+  for (let index = ends.at(-1) ?? -1; index >= 0; index = from[index]!) moved.delete(seen[index]!.id);
+  return moved;
+}
+
+/** Two changed one board. What I changed is mine, down to the field, and all else is as they have it. */
 export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   const was = new Map(base.items.map((item) => [item.id, item]));
   const my = new Map(mine.items.map((item) => [item.id, item]));
   const their = new Map(theirs.items.map((item) => [item.id, item]));
+  const parts: NonNullable<Board['parts']> = {};
+  for (const name of new Set([...Object.keys(mine.parts ?? {}), ...Object.keys(theirs.parts ?? {})])) {
+    const part = same(base.parts?.[name], mine.parts?.[name]) ? theirs.parts?.[name] : mine.parts?.[name];
+    if (part) parts[name] = part;
+  }
   const out: Item[] = [];
   for (const item of theirs.items) {
-    const now = same(was.get(item.id), my.get(item.id)) ? item : my.get(item.id);
-    if (now) out.push(now);
+    const [before, now] = [was.get(item.id), my.get(item.id)];
+    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, parts) : now);
   }
-  // What only I have: what I put in, and what I changed that they took away.
-  for (const item of mine.items) if (!their.has(item.id) && !same(was.get(item.id), item)) out.push(item);
-  return whole(out, { ...mine.parts, ...theirs.parts }, base.id ?? theirs.id ?? mine.id);
+  // What only I have: what I put in, and what I changed that they took away, with the lines that hold on to it.
+  const kept = new Set<string>();
+  for (const item of mine.items) if (!their.has(item.id) && !same(was.get(item.id), item)) kept.add(item.id);
+  for (const item of mine.items) {
+    const line = item as Line;
+    if (!their.has(item.id) && item.kind === 'line' && [line.from, line.to].some((end) => typeof end === 'string' && kept.has(end) && was.has(end))) kept.add(item.id);
+  }
+  out.push(...mine.items.filter((item) => kept.has(item.id)));
+  // And where I put one over or under others, it stays there.
+  const moved = movedIn(base.items, mine.items);
+  for (const [index, item] of mine.items.entries()) {
+    const at = out.findIndex((one) => one.id === item.id);
+    if (!moved.has(item.id) || at < 0) continue;
+    const [taken] = out.splice(at, 1);
+    const under = mine.items.slice(0, index).findLast((one) => out.some((other) => other.id === one.id));
+    out.splice(under ? out.findIndex((one) => one.id === under.id) + 1 : 0, 0, taken!);
+  }
+  return whole(out, parts, base.id ?? theirs.id ?? mine.id);
 }

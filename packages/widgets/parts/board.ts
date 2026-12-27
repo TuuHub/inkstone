@@ -15,7 +15,7 @@ const MARGIN = 16;
 
 const style = document.createElement('style');
 // The interface's own colours, letters and parts, which a frame of its own has none of.
-style.textContent = `${TOKENS}\n${PARTS}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}`;
+style.textContent = `${TOKENS}\n${PARTS}\n.inkboard .x6-graph{touch-action:auto}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}`;
 document.head.append(style);
 const box = document.querySelector<HTMLElement>('.inkboard')!;
 
@@ -45,7 +45,10 @@ void (async () => {
 
   /** All of it in sight: made smaller where it is wider than the page, never larger. */
   function fit() {
-    const all = around(board.items, board.parts);
+    // Where the things are, and also where the lines go around them and their words stand.
+    const [things, drawn] = [around(board.items, board.parts), graph.getContentArea({ useCellGeometry: false })];
+    const [x, y] = [Math.min(things.x, drawn.x), Math.min(things.y, drawn.y)];
+    const all = { x, y, width: Math.max(things.x + things.width, drawn.x + drawn.width) - x, height: Math.max(things.y + things.height, drawn.y + drawn.height) - y };
     const width = innerWidth;
     const scale = Math.min(1, (width - MARGIN * 2) / Math.max(1, all.width));
     const height = Math.ceil(all.height * scale + MARGIN * 2);

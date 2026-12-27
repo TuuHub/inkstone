@@ -2,8 +2,8 @@
 // given and the canvas it is changed on, so that neither can look unlike the other.
 
 import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type Node as CellNode, type NodeMetadata } from '@antv/x6';
-import DOMPurify from 'dompurify';
 
+import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
 import { SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 // --- Looks ----------------------------------------------------------------------------------------
@@ -25,9 +25,9 @@ export const BOARD_CSS = [
   ':where(.inkboard) :is(h2,h3,p){margin:0;font:inherit}',
   ':where(.inkboard) button{border:0;padding:0;background:none;font:inherit;color:inherit}',
   '.inkboard .ink-body{fill:transparent;stroke:none}',
-  // What a board brings stays in its own box, whatever it says of itself.
-  '.inkboard .ink-holder{width:100%;height:100%;overflow:hidden;contain:layout paint}',
-  '.inkboard .ink-part{display:flex;flex-direction:column;width:100%;height:100%;color:var(--ink);font:var(--font-row);text-align:start}',
+  '.inkboard .ink-holder{width:100%;height:100%}',
+  // What a board brings stays in its own box, whatever it says of itself, wherever it is drawn.
+  '.inkboard .ink-part{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;contain:layout paint;color:var(--ink);font:var(--font-row);text-align:start}',
   '.ink-measure{position:absolute;visibility:hidden;left:-9999px;top:0}.ink-measure .ink-part{height:auto}',
   '.inkboard .ink-part>*{flex:1 0 auto}',
   '.inkboard .ink-part>.ink-fill{width:100%;height:auto;min-height:var(--h);justify-content:center}',
@@ -37,7 +37,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-part h3{font-weight:var(--weight-strong)}',
   '.inkboard .ink-part p{color:var(--ink-2)}',
   '.inkboard .ink-part .chip.ink-fill{background:var(--press);color:var(--ink)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>:is(.chip,.button-main){background:${tint(24)};color:var(--ink)}`,
+  `.inkboard .ink-part:is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>:is(.chip,.button-main).ink-fill{background:${tint(24)};color:var(--ink)}`,
   '.inkboard .ink-list{justify-content:flex-start;padding:var(--space-3) var(--space-2)}',
   '.inkboard .ink-list h3{padding:0 var(--space-2)}',
   '.inkboard .ink-list .row{cursor:inherit}',
@@ -54,7 +54,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-person{justify-content:flex-start}',
   '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red) .ink-person>i{background:${tint(36)}}`,
-  '.inkboard .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
+  '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
   '.inkboard .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head)}',
   '.inkboard .ink-section{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--hover);color:var(--ink-2)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-section{border-color:${tint(45)};background:${tint(8)}}`,
@@ -94,23 +94,31 @@ const DRAWN: Record<Part, (first: string, rest: string[]) => string> = {
 /** What a component shows: its HTML with these words in it. */
 export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'>, parts: Board['parts'] = {}): string {
   const [first = '', ...rest] = (item.text ?? '').split('\n');
-  const known = DRAWN[item.kind as Part];
-  const own = parts[item.kind];
-  // One a board brings was written by somebody: nothing in it runs.
-  const inside = known ? known(first, rest) : own ? DOMPurify.sanitize(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), { FORBID_TAGS: ['style', 'form'] }) : '';
+  const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Part] : null;
+  const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
+  // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
+  // its links lead nowhere: this is drawn in the app itself.
+  const inside = known ? known(first, rest) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
   return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
 }
 
+/** What was measured, as long as the same parts are drawn. */
+const heights = new Map<string, number>();
 /** How tall it has to be at this width for all that is in it. */
 function fitted(item: Node, parts: Board['parts']): number {
   if (item.kind === 'html' || item.kind === 'frame') return item.h;
-  const trial = document.createElement('div');
-  trial.className = 'inkboard ink-measure';
-  trial.style.width = `${item.w}px`;
-  trial.innerHTML = partHtml(item, parts);
-  document.body.append(trial);
-  const need = trial.offsetHeight;
-  trial.remove();
+  const key = JSON.stringify([item.kind, item.w, item.text]);
+  let need = heights.get(key);
+  if (need === undefined) {
+    const trial = document.createElement('div');
+    trial.className = 'inkboard ink-measure';
+    trial.style.width = `${item.w}px`;
+    trial.innerHTML = partHtml(item, parts);
+    document.body.append(trial);
+    need = trial.offsetHeight;
+    trial.remove();
+    heights.set(key, need);
+  }
   return Math.max(item.h, need);
 }
 
@@ -147,7 +155,8 @@ function lineLooks(item: Line) {
   };
 }
 
-export function edgeOf(item: Line, z: number): EdgeMetadata {
+/** `router`: the one that goes around things takes long where there are very many lines. */
+export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'manhattan'): EdgeMetadata {
   const between = typeof item.from === 'string' && typeof item.to === 'string';
   return {
     // Under the things, so that where they are taken hold of stays free; over what frames them.
@@ -155,24 +164,33 @@ export function edgeOf(item: Line, z: number): EdgeMetadata {
     source: terminal(item.from, item.fromSide), target: terminal(item.to, item.toSide),
     // Between two things it goes in right angles, around them. From or to a point it is straight.
     // What frames things is not in the way of the lines between them.
-    ...(between ? { router: { name: 'manhattan', args: { padding: 16, excludeShapes: ['ink-frame'] } }, connector: { name: 'rounded', args: { radius: 8 } } } : {}),
+    ...(between ? { router: router === 'orth' ? { name: 'orth' } : { name: 'manhattan', args: { padding: 16, excludeShapes: ['ink-frame'] } }, connector: { name: 'rounded', args: { radius: 8 } } } : {}),
     ...lineLooks(item),
   };
 }
 
-/** Draws again what was changed of it. */
+/** Draws again what is now said of it: its words, its place, its size, and a line's ends. */
 export function redraw(cell: Cell, item: Item): void {
   cell.setData({ ...item }, { overwrite: true });
   if (item.kind === 'line') {
+    const edge = cell as Edge;
+    const { source, target, router, connector } = edgeOf(item as Line, 0);
+    edge.setSource(source as never);
+    edge.setTarget(target as never);
+    if (router) { edge.setRouter(router as never); edge.setConnector(connector as never); } else { edge.removeRouter(); edge.removeConnector(); }
     const { attrs, labels } = lineLooks(item as Line);
-    (cell as Edge).setAttrs(attrs);
-    (cell as Edge).setLabels(labels);
+    edge.setAttrs(attrs);
+    if ((item as Line).head === false) edge.removeAttrByPath('line/targetMarker');
+    edge.setLabels(labels);
     return;
   }
   const node = cell as CellNode;
+  const { x, y, w } = item as Node;
+  const at = node.getPosition();
+  if (Math.abs(at.x - x) >= 0.5 || Math.abs(at.y - y) >= 0.5) node.setPosition(x, y);
   const height = fitted(item as Node, given?.parts);
   const size = node.getSize();
-  if (size.height !== height || size.width !== (item as Node).w) node.resize((item as Node).w, height);
+  if (size.height !== height || size.width !== w) node.resize(w, height);
 }
 /** What a cell is now, as a thing of the list. */
 export function itemOf(cell: Cell): Item {
@@ -185,16 +203,22 @@ export function itemOf(cell: Cell): Item {
   }
   const node = cell as CellNode;
   const [{ x, y }, { width, height }] = [node.getPosition(), node.getSize()];
+  const before = said as Node;
+  // Only what was moved or sized is said anew: one that grew for its words has not been given another height.
+  const near = (now: number, was: number) => (Math.abs(now - was) < 0.5 ? was : Math.round(now));
   // The cell's own id: one that was pasted still carries the data of what it is a copy of.
-  return { ...said as Node, id: cell.id, x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
+  return { ...before, id: cell.id, x: near(x, before.x), y: near(y, before.y), w: near(width, before.w), h: Math.abs(height - fitted(before, given?.parts)) < 0.5 ? before.h : Math.round(height) };
 }
 
+/** Where a cell stands in the list: lines and frames are drawn lower than their place in it. */
+const placeOf = (cell: Cell) => (cell.getZIndex() ?? 0) + (cell.isEdge() ? 5000 : cell.getData<Item>().kind === 'frame' ? 10_000 : 0);
 /** Everything on the graph, the lowest first. */
-export const itemsOf = (graph: Graph): Item[] => graph.getCells().toSorted((a, b) => (a.getZIndex() ?? 0) - (b.getZIndex() ?? 0)).map(itemOf);
+export const itemsOf = (graph: Graph): Item[] => graph.getCells().toSorted((a, b) => placeOf(a) - placeOf(b)).map(itemOf);
 
 /** Puts a list of things on the graph. */
 export function draw(graph: Graph, items: Item[]): void {
-  const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, z)) : graph.createNode(nodeOf(item as Node, z))));
+  const router = items.filter((item) => item.kind === 'line').length > 150 ? 'orth' : 'manhattan';
+  const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, z, router)) : graph.createNode(nodeOf(item as Node, z))));
   graph.resetCells(cells);
 }
 
@@ -205,6 +229,7 @@ let registered = false;
  */
 export function shapes(next: Given): void {
   given = next;
+  heights.clear();
   if (registered) return;
   registered = true;
   for (const shape of ['ink-part', 'ink-frame', 'ink-html']) {

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 
+import { partHtml } from '../src/board-draw.ts';
 import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item } from '../src/board.ts';
 import { codeIn, kindOf, widgetMaker } from '../src/index.ts';
 
@@ -45,6 +46,46 @@ test('a board brings components of its own, and keeps them', () => {
   expect(Object.keys(next.parts!)).toEqual(['price', 'seal']);
   expect(mergeBoards(board, board, next)).toEqual(next);
   for (const parts of [{ card: { html: 'x' } }, { 'Big One': { html: 'x' } }, { price: {} }]) expect(() => boardFrom(JSON.stringify({ board: 1, parts, items: [] }))).toThrow();
+});
+
+test('what a board brings of its own cannot run, lead away or cover what is around it', () => {
+  const said = '<a href="https://e.test" style="position:fixed;inset:0">go</a><button popovertarget=y>b</button><div id=y popover>p</div><dialog open>d</dialog><img src=x onerror=alert(1)><script>1</script><div class="ink-card">{title}</div><p>{body}</p>';
+  const html = partHtml({ kind: 'x', text: '<i>t</i>\n"u"' }, { x: { html: said } });
+  expect(html).not.toMatch(/<a[\s>]|<button|<dialog|<script|<img|popover|onerror|position|<i>/u);
+  expect(html).toContain('<div class="ink-card">&lt;i&gt;t&lt;/i&gt;</div>');
+});
+
+test('ids and names that every object has are refused, and there are not too many pages inside', () => {
+  for (const id of ['constructor', 'toString', '__proto__']) expect(() => boardFrom(code({ id, kind: 'card', x: 0, y: 0 }))).toThrow('cannot be');
+  expect(() => boardFrom(JSON.stringify({ board: 1, parts: { constructor: { html: 'x' } }, items: [] }))).toThrow('new name');
+  expect(() => boardFrom(code(...Array.from({ length: 51 }, (_, at) => ({ id: `h${at}`, kind: 'html', x: 0, y: 0, code: '<p>x</p>' }))))).toThrow('50 html');
+});
+
+test('two change one item, and both changes stay', () => {
+  const mine = patchBoard(BOARD, code({ id: 'a', x: 40 }));
+  const theirs = patchBoard(BOARD, code({ id: 'a', text: 'Write' }));
+  expect(by(mergeBoards(BOARD, mine, theirs)).a).toMatchObject({ x: 40, text: 'Write' });
+});
+
+test('a line said in another order is the same line', () => {
+  const base = patchBoard(BOARD, code({ id: 'ab', fromSide: 'right', toSide: 'left', text: 'then' }));
+  const { text, fromSide, toSide, ...line } = by(base).ab as unknown as Record<string, string>;
+  const mine = { ...base, items: base.items.map((item) => (item.id === 'ab' ? { ...line, text, fromSide, toSide } as unknown as Item : item)) };
+  expect(mergeBoards(base, mine, patchBoard(base, code({ id: 'ab', gone: true }))).items.map((item) => item.id)).toEqual(['a', 'b']);
+});
+
+test('what one put over the others stays over them, whatever else was changed', () => {
+  const mine = { ...BOARD, items: [BOARD.items[1]!, BOARD.items[2]!, BOARD.items[0]!] };
+  const theirs = patchBoard(BOARD, code({ id: 'b', text: 'Publish' }, { id: 'c', kind: 'tag', x: 0, y: 200 }));
+  const both = mergeBoards(BOARD, mine, theirs).items.map((item) => item.id);
+  expect(both.indexOf('a')).toBeGreaterThan(both.indexOf('b'));
+  expect(both.toSorted()).toEqual(['a', 'ab', 'b', 'c']);
+});
+
+test('one that I changed while it was taken away stays, with the line that holds it', () => {
+  const mine = patchBoard(BOARD, code({ id: 'b', x: 320 }));
+  const theirs = patchBoard(BOARD, code({ id: 'b', gone: true }));
+  expect(mergeBoards(BOARD, mine, theirs).items.map((item) => item.id).toSorted()).toEqual(['a', 'ab', 'b']);
 });
 
 test('an agent changes what it names, and all else stays', () => {
