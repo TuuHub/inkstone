@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 
 import { SECTIONS } from '../../src/client/route.ts';
-import { expect, test } from './page.ts';
+import { expect, quiet, test } from './page.ts';
 
 const SCREENS = ['/', '/waiting', '/drafts', '/deferred', '/published', '/pages', '/archived', '/s/demo-notes', '/spaces', '/tags', '/templates', '/trash', '/p/demo-start', '/p/demo-case', '/p/demo-build', '/p/demo-letter', '/docs/start', '/docs/write', '/settings', ...SECTIONS.map((section) => `/settings/${section}`)];
 
@@ -104,7 +104,7 @@ test('what is wrong with a screen is found', async ({ page }) => {
   expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters']);
 });
 
-const settled = async (page: Page) => { await page.waitForLoadState('networkidle').catch(() => undefined); await page.waitForTimeout(500); };
+const settled = async (page: Page) => { await quiet(page).catch(() => undefined); await page.waitForTimeout(500); };
 
 for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']] as const) for (const [on, width, height] of [['a computer', 1280, 800], ['a phone', 375, 700]] as const) {
   test.describe(`${lang}, on ${on}`, () => {

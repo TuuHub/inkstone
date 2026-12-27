@@ -253,8 +253,9 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
   };
 
   if (bare || (!place && !open && !held)) return null;
+  const beside = place && editor.state.doc.nodeAt(place.pos)?.type.name;
   return (
-    <div className="ed-insert" data-fold={(place && editor.state.doc.nodeAt(place.pos)?.type.name === 'toggle') || undefined} style={{ top: place?.top }}>
+    <div className="ed-insert" data-fold={beside === 'toggle' || undefined} data-heading={beside === 'heading' || undefined} style={{ top: place?.top }}>
       <Pop
         label={t('Insert')}
         open={open}

@@ -82,6 +82,7 @@ export const PARTS: Part[] = [
     { label: t('Code block'), of: ['block'], words: 'code daima' },
     { label: t('Move block'), of: ['raise', 'lower'], words: 'move block yidong' },
     { label: t('Add alternative'), of: ['alternative'], words: 'alternative wording version beixuan xiefa' },
+    { label: t('Markdown source'), of: ['source'], words: 'markdown source code raw typora yuanma daima 源码 源代码' },
     { label: t('Find and replace'), of: ['find'], words: 'find search replace chazhao tihuan sousuo' },
     { label: t('Undo'), of: [], more: ['⌘Z'], words: 'undo chexiao' },
     { label: t('Redo'), of: [], more: ['⌘⇧Z'], words: 'redo chongzuo' },
