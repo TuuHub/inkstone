@@ -33,10 +33,10 @@ void main(){
   }else if(kind==2){
     // Two fine lines, as of a wave, with a breath of light behind them. They come apart as they go.
     float t=mix(1.6,.6,age),far=(d-.92)*size;
-    // Most of it is empty, and is left at once.
-    if(far>6.||far<-(20.+size*.42))discard;
-    float torn=smoothstep(0.,.22,noise(q/max(d,.01)*4.+seed*40.)-age*1.05+.18);
-    a=line(far/t)+line((far+4.+9.*age)/.75)*.42;a*=torn;a+=step(far,0.)*exp(far/(10.+size*.09))*mix(.07,.13,night)*(1.-age);
+    // Most of it is empty and is left at once, and what is dear is worked out only where the lines are.
+    if(far>5.||far<-(24.+size*.3))discard;
+    if(far>-28.){float torn=smoothstep(0.,.22,noise(q/max(d,.01)*4.+seed*40.)-age*1.05+.18);a=(line(far/t)+line((far+4.+9.*age)/.75)*.42)*torn;}
+    a+=step(far,0.)*exp(far/(10.+size*.09))*mix(.07,.13,night)*(1.-age);
     c=mix(c,HOT,line(far/t)*(1.-age)*.75*night);
   }else if(kind==3){float n=noise(q*2.3+seed*31.+age)*.65+noise(q*5.1-seed*17.)*.35;a=smoothstep(1.,0.,d+n*.6-.2)*n*1.2;}
   else if(kind==4){

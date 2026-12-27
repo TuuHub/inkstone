@@ -76,10 +76,12 @@ test('every key is counted, and the text and the way back are what they are with
     await page.waitForTimeout(500);
     await expect(count).toHaveText('×27');
   }
-  for (let n = 0; n < 12 && (await lines.first().textContent()) !== ''; n++) await page.keyboard.press('ControlOrMeta+z');
+  // The slower the machine, the more steps there are.
+  for (let n = 0; n < 40 && (await lines.allTextContents()).join('') !== ''; n++) await page.keyboard.press('ControlOrMeta+z');
   await expect(lines).toHaveText(['']);
-  for (let n = 0; n < 12; n++) await page.keyboard.press('ControlOrMeta+Shift+z');
-  await expect(lines).toHaveText(['Read the rain', browserName === 'chromium' ? 'And go我去' : 'And go']);
+  const all = ['Read the rain', browserName === 'chromium' ? 'And go我去' : 'And go'];
+  for (let n = 0; n < 40 && (await lines.allTextContents()).join('\n') !== all.join('\n'); n++) await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(lines).toHaveText(all);
   // Whoever stops begins from nothing.
   await expect(count).not.toHaveAttribute('data-on');
 

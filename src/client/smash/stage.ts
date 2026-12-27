@@ -91,6 +91,7 @@ export function build(): Stage {
   let held = 0;
   const later: { at: number; run: () => void }[] = [];
   let night = false;
+  let ringed = -Infinity;
   /** Where it burns. */
   let fire: { x: number; y: number } | null = null;
 
@@ -239,7 +240,8 @@ export function build(): Stage {
       const long = (heavy ? 120 : 74) * reach * (1 + 0.6 * hot);
       flying.add({ kind: STAR, x, y, colour: bright, life: heavy ? 0.2 : 0.13, long, wide: long, angle: any(-0.3, 0.3), alpha: night ? 0.95 : 0.8, glows: 0.95, grows: 1.25 });
     }
-    flying.add({ kind: RING, x, y, colour: bright, life: 0.36 + 0.1 * force, long: 12, wide: 12, glows: 0.85, grows: (6.5 + 5 * hot) * sqrt(force) * reach });
+    // Two rings within a moment are seen as one, and are the dearest of all that flies.
+    if (clock - ringed > 0.045 || heavy) { ringed = clock; flying.add({ kind: RING, x, y, colour: bright, life: 0.36 + 0.1 * force, long: 12, wide: 12, glows: 0.85, grows: (6.5 + 5 * hot) * sqrt(force) * reach }); }
     if (heavy) for (const [grows, after] of [[17, 0.03]] as const) flying.add({ kind: RING, x, y, colour: dull, life: 0.66, long: 16, wide: 16, glows: 0.7, grows: grows * sqrt(force), after });
 
     // Out to all sides, and most of them up.
@@ -482,7 +484,8 @@ export function build(): Stage {
 
   /** `from`: how large it is up there. It is back where it stands after `ms`, gives way a little, and springs back. */
   function fallen(letter: Letter, from: number, ms: number): void {
-    if (calm || !letter.said.trim()) return;
+    // More of them than that are only a blur.
+    if (calm || !letter.said.trim() || letters.childElementCount > 18) return;
     const [hot, bright] = burning().map(said) as [string, string];
     // Where the letter itself cannot go on glowing, this one does.
     const whole = ms + (letter.range ? 230 : 520);
@@ -519,10 +522,16 @@ export function build(): Stage {
     line?.cancel();
     line = count.animate([{ scale: '1 1' }, { scale: '0 1' }], { duration: PATIENCE_S * 1000, fill: 'forwards', pseudoElement: '::after' });
   }
+  /** The heaviest blow of this frame. Whoever is faster than the screen is told of all of them at once. */
+  let came = 0;
   function counted(force: number): void {
     combo++;
     blows++;
     last = clock;
+    came = max(came, force);
+  }
+  function tells(force: number): void {
+    came = 0;
     if (combo < COUNTED) return;
     many.textContent = count.dataset.said = String(combo);
     const [hot, bright] = burning().map(said) as [string, string];
@@ -601,6 +610,7 @@ export function build(): Stage {
     clock += real;
     see();
     for (const one of later.filter(({ at }) => at <= clock)) { later.splice(later.indexOf(one), 1); one.run(); }
+    if (came) tells(came);
     sway(real);
     if (held > 0) held -= real; else {
       flying.step(real, view.floor, view.wide);
