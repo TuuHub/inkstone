@@ -139,8 +139,8 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
         await page.goto(`/docs/${tongue}/${id}`, { waitUntil: 'commit' });
         await page.locator('link[rel="stylesheet"][href^="/assets/"]').waitFor({ state: 'attached' });
         await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
-        // `ready` would wait for the held file too, but for in Chromium.
-        const many = await page.evaluate(async () => { while ([...document.fonts].some(({ status }) => status === 'loading')) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
+        // `ready` would wait for the held file too, but for in Chromium. WebKit says of letters that are on their way, as of those a computer has not got, that they failed.
+        const many = await page.evaluate(async () => { while ([...document.fonts].some(({ family, status }) => status === 'loading' || (status === 'error' && / Variable$/u.test(family.replaceAll('"', ''))))) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
         expect(many, id).toBeGreaterThan(150);
         come();
         await page.waitForLoadState('load');
