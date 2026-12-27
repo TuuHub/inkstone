@@ -63,7 +63,7 @@ export function readGhost(text: string): Shelf {
     const mine = tagsOf.get(post.id) ?? [];
     const { visibility = 'public' } = post;
     const paywall = visibility === 'public' ? undefined : visibility === 'members' ? 'members' : 'paid';
-    const closed = /<!--\s*kg-gated-block:begin[^>]*nonMember:false/u.test(post.html ?? '');
+    const closed = /<!--\s*kg-gated-block:begin[^<>]*nonMember:false/u.test(post.html ?? '');
     const translation = mine.map((tag) => tag.name.match(/^#([a-z]{2,3}(?:-[a-z0-9]+)?):(\S+)$/iu)).find(Boolean);
     // What Ghost knows of a picture, it knows of the one on top of the page.
     const known = meta?.og_image && meta.og_image !== post.feature_image ? undefined : meta;

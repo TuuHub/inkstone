@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { freePart, Texts } from '../src/index.ts';
+import { PAYWALL_MARK } from '../src/paywall-sign.ts';
 
 const texts = new Texts();
 const SIGN = '<!--members-only-->';
@@ -19,6 +20,10 @@ test('the sign comes and goes as Ghost writes it', () => {
   // Other comments are still nothing, and code says what it says.
   for (const other of ['Free.\n\n<!-- more -->\n\nFree.', `Write \`${SIGN}\` there.`, `\`\`\`\n${SIGN}\n\`\`\``]) expect(free(other)).toBeNull();
 });
+
+test('a sign that is never finished is given up at once', () => {
+  for (const begin of ['<!--members-only', '<!--wp:jetpack/paywall']) for (const rest of [' '.repeat(200_000), begin.repeat(20_000)]) expect(PAYWALL_MARK.test(begin + rest)).toBe(false);
+}, 2000);
 
 test('it cuts wherever somebody put it, and rather too early than too late', () => {
   expect(texts.toMarkdown(read(`Free ${SIGN} paid`))).toBe(`Free\n\n${SIGN}\n\npaid`);

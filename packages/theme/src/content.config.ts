@@ -24,7 +24,8 @@ const data = (post: Post, text: Text, lang: string) => ({
   image: text.seo.image,
   heading: text.seo.title,
   former: post.former,
-  access: post.access,
+  // Not said by the package that is out.
+  access: (post as Post & { access?: 'public' | 'members' | 'paid' }).access ?? 'public',
   unlisted: post.visibility === 'unlisted',
   noindex: post.noindex,
   canonical: post.canonical,
