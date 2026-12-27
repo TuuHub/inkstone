@@ -121,3 +121,11 @@ test('what the parts are called is drawn in their own sheets', async () => {
     expect([file, names.filter((name) => !new RegExp(`\\.${name}(?![\\w-])`, 'u').test(drawn))]).toEqual([file, []]);
   }
 });
+
+test('what is put into a text has a sign of its own, and not that of a tool to draw with', async () => {
+  const [slash, canvas] = await Promise.all(['src/client/editor/Slash.tsx', 'src/client/board/Canvas.tsx'].map((file) => Bun.file(file).text()));
+  const tools = [.../const TOOL_ICONS = \{([^}]+)\}/u.exec(canvas!)![1]!.matchAll(/: '(\w+)'/gu)].map(([, name]) => name);
+  const put = [...slash!.matchAll(/\bicon\('(\w+)'\)/gu)].map(([, name]) => name);
+  expect(tools.length).toBeGreaterThan(4);
+  expect(put.filter((name) => tools.includes(name))).toEqual([]);
+});
