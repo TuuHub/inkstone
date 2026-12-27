@@ -56,7 +56,8 @@ const BROKEN: [string, Check[], Said[]][] = [
   // Words are moved off things, and off other lines where there is room. Between two that run close by there is none.
   ['a label is covered', ['label'], [...CLEAN, line('l', [640, 36], [840, 36], { text: '好' }), line('m', [640, 29], [840, 29]), line('o', [640, 43], [840, 43])]],
   // Painted last, so nothing covers them: with a line close on each side, no place is clear, and they hide both.
-  ['a label lies across the lines that run beside its own', ['label'], [...CLEAN, line('l', [640, 29], [840, 29]), line('o', [640, 43], [840, 43]), line('m', [640, 36], [840, 36], { text: '好' })]],
+  // As close as that whatever letters the computer has: some are lower than others.
+  ['a label lies across the lines that run beside its own', ['label'], [...CLEAN, line('l', [640, 31], [840, 31]), line('o', [640, 41], [840, 41]), line('m', [640, 36], [840, 36], { text: '好' })]],
   ['lines lie on each other', ['lines'], [...CLEAN, line('l', [640, 0], [840, 0]), line('m', [700, 0], [900, 0])]],
   ['a line is curled up on itself', ['lines'], [...CLEAN, ...KNOTTED, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' })]],
   ['edges miss by a little', ['align'], [...CLEAN, node('d', 640, 0, ''), node('e', 645, 136, '')]],
