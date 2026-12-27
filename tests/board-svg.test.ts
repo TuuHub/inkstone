@@ -55,3 +55,8 @@ test('it goes under what is on the board, takes no name that is there, and nothi
   expect(() => made('')).toThrow('Nothing in this SVG');
   expect(() => placedCode(JSON.stringify({ board: 1, svg: 'a house' }), null)).toThrow('one <svg>');
 });
+
+test('a size that no browser takes is passed over, and the rest of the picture is taken', () => {
+  const { items } = made('<text x="5" y="20" font-size="-1">one</text><rect width="10" height="10" fill="red"/>');
+  expect(items.map(({ kind }) => kind)).toEqual(['text', 'box']);
+});

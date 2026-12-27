@@ -127,6 +127,7 @@ const still = (html: string) => html
   .replace(/ tabindex="-?\d+"/gu, '')
   .replace(/<input(?=[^>]*\stype="text")[^>]*?( class="[^"]*")[^>]*? value="([^"]*)"\/>/gu, '<span$1>$2</span>')
   .replace(/<button type="button"/gu, '<span').replaceAll('</button>', '</span>')
+  .replace(/<template[^>]*><\/template>/gu, '')
   // What is pressed of a switch lies over it, and is not seen.
   .replace(/<input[^>]*>/gu, '');
 

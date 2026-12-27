@@ -5,9 +5,9 @@
 
 import { Path } from '@antv/x6/es/geometry/index.js';
 
-import { gradientOf, isColour, type Looks } from './board-looks.ts';
+import { gradientOf, isColour, looksFrom, type Looks } from './board-looks.ts';
 import { lengthOf } from './board-routes.ts';
-import { OUTLINE, type Node } from './board.ts';
+import { BoardError, itemFrom, OUTLINE, type Node } from './board.ts';
 
 export interface Tag { name: string; at: Record<string, string>; inside: (Tag | string)[] }
 type Matrix = readonly [number, number, number, number, number, number];
@@ -45,6 +45,9 @@ const round = (value: number) => Math.round(value * 100) / 100;
 
 /** The most things one picture is taken apart into. */
 export const MOST_TAGS = 1500;
+/** Of these looks, those that a thing on a board can have. */
+const sayable = (looks: Looks): Looks => Object.assign({}, ...Object.entries(looks).map(([name, value]) => { try { return looksFrom({ [name]: value }, (what) => { throw new BoardError(what); }); } catch { return {}; } })) as Looks;
+
 /** As wide as a board is good to read in a text (core/src/server/board-notes.ts). */
 const WIDE = 900;
 
@@ -106,7 +109,9 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
 
   const add = (node: Omit<Node, 'id'>, id: string | undefined, looks: Looks) => {
     if (items.length >= MOST_TAGS) { left.add(`everything after ${MOST_TAGS} of them`); return; }
-    items.push({ id: named(id), ...node, x: round(node.x), y: round(node.y), w: round(Math.max(1, node.w)), h: round(Math.max(1, node.h)), ...looks });
+    const item = { id: named(id), ...node, x: round(node.x), y: round(node.y), w: round(Math.max(1, node.w)), h: round(Math.max(1, node.h)), ...sayable(looks) };
+    // What a browser passes over is no reason to refuse the rest of the picture.
+    try { items.push(itemFrom(item) as Node); } catch { left.add('a shape that is out of bounds'); }
   };
   const outline = (d: string, matrix: Matrix, id: string | undefined, looks: Looks): [number, number][] => {
     const path = Path.parse(d);
