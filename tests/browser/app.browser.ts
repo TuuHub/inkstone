@@ -595,6 +595,25 @@ test('what an agent changed can be read paragraph by paragraph, and stays that w
   await expect(was).toHaveCount(0);
 });
 
+test('an agent that changed something is known for one, with what came of it, and what else waits is not counted as more of it', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  await expect(bar.locator('.agent-whose > .icon')).toBeVisible();
+  await expect(bar.locator('.agent-said')).toContainText('Barometer changed Search description');
+  await expect(bar.locator('.agent-made')).toHaveText('Shen Fu, Austen, Thoreau and Eliot, a sentence on each.');
+  // It is a comment, and says so.
+  const rest = bar.getByRole('button', { name: 'Xiaoman waits for an answer' });
+  await expect(rest).toHaveText('1');
+  await rest.click();
+  await expect(page.getByRole('menuitem', { name: /^Xiaoman: / })).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Where there is less room it still says that something was changed, in full.
+  await page.setViewportSize({ width: 360, height: 780 });
+  const said = bar.locator('.agent-said p').first();
+  await expect(said).toHaveText('Search description changed');
+  expect(await said.evaluate((words) => words.scrollHeight - words.clientHeight)).toBeLessThanOrEqual(1);
+});
+
 test('what just happened is told over the changes and never on them', async ({ inside: page }) => {
   await letAgentChange(page);
   const bar = page.getByRole('region', { name: 'Agent changes' });

@@ -609,7 +609,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 button.entry-need { position: relative; z-index: 1; margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-full); }
 button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .entry-words { overflow: hidden; text-overflow: ellipsis; }
-.entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.entry-rest { position: relative; flex: none; gap: var(--space-1); margin-inline-start: var(--space-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.entry-rest::before { content: ''; position: absolute; inset-block: var(--space-1); inset-inline-start: calc(var(--space-2) * -1); width: var(--hair); background: var(--line-2); }
 /* Several who belong together, each in front of the one before. The edge between
    two is cut out of the one behind, so it is clean on any ground. */
 .whose { --face: 18px; --over: 5px; --edge: 1.5px; display: inline-flex; flex: none; align-items: center; }
@@ -623,6 +624,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
 .agent-bar .whose { --face: 34px; --over: 10px; --edge: 2px; }
 .agent-bar .whose > .mark-letter { font-size: 15px; }
+.agent-whose { position: relative; flex: none; display: inline-flex; }
+/* On the edge of the last face, with as much cut out around it as there is between two. */
+.agent-whose > .icon { --icon: 14px; position: absolute; right: -4px; bottom: -4px; box-sizing: content-box; padding: 2px; border-radius: 50%; background: var(--raise); color: var(--ink); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
 .entry-more .button { background: var(--raise); box-shadow: var(--shadow-edge); }
@@ -2112,6 +2116,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
+/* What came of it, in one line that never makes the notice wider than it has to be. */
+.agent-said > .agent-made { display: block; width: 0; min-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.agent-said:has(> .agent-made)::after { content: ''; display: block; width: 280px; max-width: 100%; }
 /* Open, it is the list of who changed what, with what is done about it below. */
 .agent-open { display: block; width: min(560px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2); }
 /* The change that is looked at is never below it. */
@@ -2635,6 +2642,13 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) .whose { --face: 24px; --over: 8px; }
   .agent-bar:not(.agent-open) .whose > .mark-letter { font-size: 11px; }
   .agent-bar .whose > :nth-child(n + 3) { display: none; }
+  /* Further out and smaller, or nothing would be left of the letter. */
+  .agent-whose > .icon { --icon: 11px; right: -5px; bottom: -5px; padding: 1.5px; background: linear-gradient(var(--hover), var(--hover)), var(--page); }
+  .agent-bar:not(.agent-open) .agent-whose + .agent-said { margin-inline-start: 10px; }
+  /* That it is to go out stands on the button for that already. */
+  .entry-rest > .icon:not(:last-child) { display: none; }
+  .agent-bar .entry-rest.entry-rest:not(.button-icon) { --sides: var(--space-2); margin-inline-start: var(--space-1); }
+  .entry-rest::before { inset-inline-start: calc(var(--space-half) * -1); }
   .agent-bar:not(.agent-open) .agent-said { margin: 0 4px 0 6px; }
   .agent-bar:not(.agent-open) .agent-said p { -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; }
   .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
@@ -2642,7 +2656,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
   /* One size for the whole line. What changed is darker, and nothing in it is heavier. */
   .agent-bar:not(.agent-open) .agent-said p { font: var(--font-touch-second); }
-  .agent-bar .entry-rest { color: var(--ink-2); }
   .part-who time { font: var(--font-touch-note); }
   .part-foot { gap: 0; }
   .part-foot .button-icon { width: 30px; }
