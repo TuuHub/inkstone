@@ -118,3 +118,16 @@ test('what was dead on arrival is found by the one it came to, whoever else says
   line(writer.doc, 0).delete(5, 9);
   expect(lostOnArrival(dropper.doc, [writer.update, Y.encodeStateAsUpdate(writer.doc, before)], [writer.before])).toEqual([]);
 });
+
+test('and when what they stand on is not among what was put by', () => {
+  const [writer, dropper] = apart((doc) => line(doc, 0).insert(5, ' and more'), drop);
+  bring(dropper.doc, writer.update);
+  const before = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 0).insert(9, ' the last');
+  const last = Y.encodeStateAsUpdate(writer.doc, before);
+  expect(bring(dropper.doc, last).unborn).toBe(true);
+  // The change before that one is still on its way to the disk.
+  expect(lostIn([writer.before, last])).toEqual([]);
+  const states = lostOnArrival(dropper.doc, [last], [writer.before]);
+  expect(states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); })).toEqual(['second| the last']);
+});

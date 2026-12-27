@@ -148,8 +148,9 @@ export function lostOnArrival(doc: Y.Doc, came: Uint8Array[], beside: Uint8Array
     dead.set(client, [...(dead.get(client) ?? []), ...without(unseen, stands)]);
   }
   const meant: Spans = new Map([...gone].map(([client, spans]) => [client, without(spans, dead.get(client))]));
-  // First, before any that says more than was meant, or knows the words as gone only.
-  return before([taking(meant), ...came, ...beside], field, dead);
+  // First, before any that says more than was meant, or knows the words as gone only. Last what is here, or words
+  // that stand on something not put by yet would wait for it, and nobody would hear of them.
+  return before([taking(meant), ...came, ...beside, Y.encodeStateAsUpdate(doc)], field, dead);
 }
 
 /** A change that takes these away and does nothing else. */
