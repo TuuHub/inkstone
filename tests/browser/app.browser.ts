@@ -761,6 +761,38 @@ test('what an agent changed can be read paragraph by paragraph, and stays that w
   await expect(was).toHaveCount(0);
 });
 
+test('what just happened is told over the changes and never on them', async ({ inside: page }) => {
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const note = page.locator('.note:not([data-leaving])');
+  for (const [width, height] of [[1280, 800], [390, 780]] as const) {
+    await page.setViewportSize({ width, height });
+    await bar.getByRole('button', { name: width < 860 ? 'View' : 'Show changes' }).click();
+    await expect(bar.getByRole('button', { name: 'Collapse' })).toBeVisible();
+    await textOf(page).focus();
+    await page.keyboard.press('ControlOrMeta+s');
+    await expect(note.first()).toBeVisible();
+    // A little room between them, and one over the middle of the other.
+    await expect.poll(async () => {
+      const [lowest, card] = [await note.last().boundingBox(), await bar.boundingBox()];
+      return { over: Math.round(card!.y - lowest!.y - lowest!.height), beside: Math.round(Math.abs(card!.x + card!.width / 2 - lowest!.x - lowest!.width / 2)) };
+    }).toEqual({ over: 8, beside: 0 });
+    await bar.getByRole('button', { name: 'Collapse' }).click();
+  }
+});
+
+test('that a post was changed is no news any more once it is open', async ({ inside: page }) => {
+  await page.getByRole('link', { name: 'Tags' }).click();
+  await expect(page.getByRole('heading', { name: 'Tags' })).toBeVisible();
+  await letAgentChange(page);
+  const note = page.locator('.note', { hasText: 'AI changed' });
+  await expect(note).toBeVisible();
+  // By another way than the one it offers.
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Agent changes' })).toBeVisible();
+  await expect(note).toHaveCount(0, { timeout: 2000 });
+});
+
 test('changes that are looked at before the changed text has come are counted once it has', async ({ inside: page }) => {
   // The texts come in frames of bytes, and all else in words.
   let come = () => { /* once there is something to let through */ };
