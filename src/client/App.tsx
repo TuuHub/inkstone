@@ -104,13 +104,21 @@ export function App() {
   // Asked again each time until there is an answer.
   React.useEffect(() => void offerBack(world).then(() => handBack(world)), [sync]);
 
+  /** What was told of posts that were not open, and how to take it back. */
+  const told = React.useRef<{ post: string; hush: () => void }[]>([]);
   React.useEffect(() => sync.onEdit((body, by) => {
     const post = postOfBody(body);
     if (openPost() !== post) {
       const title = sync.posts.find((entry) => entry.id === post)?.title;
-      if (title) say(t('{by} changed {title}', { by: nameOf(world, by), title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(post)) } });
+      if (title) told.current.push({ post, hush: say(t('{by} changed {title}', { by: nameOf(world, by), title: titled(title) }), { action: { label: t('Open'), run: () => go(to.post(post)) } }) });
     }
   }), [sync]);
+  // Open, it says so itself.
+  const opened = route.page === 'post' ? route.id : null;
+  React.useEffect(() => {
+    for (const { post, hush } of told.current) if (post === opened) hush();
+    told.current = told.current.filter(({ post }) => post !== opened);
+  }, [opened]);
 
   // Not everybody is let into the first site, which is where the app opens.
   const spaces = useSpaces();
