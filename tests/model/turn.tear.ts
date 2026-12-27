@@ -55,6 +55,8 @@ function open() {
     asked: [] as ((how: 'took' | 'pace' | 'broke') => void)[],
     words: [] as string[],
     broke: new Set<string>(),
+    /** What `keepTurning` asks to be told of. */
+    turned: () => undefined as void,
   };
   Object.assign(globalThis, {
     window: {
@@ -89,10 +91,9 @@ function open() {
     onTurn: (work: () => void) => { world.turned = work; },
   };
   const app = { sync, read: reader.read, schema: reader.schema, host: reader.hostOf([]) } as unknown as App;
-  const whole = Object.assign(world, { turned: () => undefined as void });
-  for (const body of BODIES) hear(whole, body);
+  for (const body of BODIES) hear(world, body);
   keepTurning(app);
-  return whole;
+  return world;
 }
 type World = ReturnType<typeof open>;
 

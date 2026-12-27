@@ -5,6 +5,7 @@ const GUEST = 'src/client/guest.ts';
 const TEXT = 'src/client/outside/text.ts';
 const LIBRARY = 'src/client/library.tsx';
 const TURN = 'src/client/outside/turn.ts';
+const SOURCE = 'src/client/editor/source-shared.ts';
 
 export default {
   mistakes: [
@@ -44,5 +45,11 @@ export default {
     { model: 'turn.tear.ts', file: TURN, right: 'return changeIn(copy, () => write(copy, next));', wrong: 'return changeIn(doc, () => write(doc, next));', finds: 'a-text-is-changed-only-by-the-server' },
     // Looked at is written down before the server took it, which it may not.
     { model: 'turn.tear.ts', file: TURN, right: 'if (update) await api.restate(body, rev, new Uint8Array(update));\n      else seen.revs[body] = rev;', wrong: 'seen.revs[body] = rev;\n      if (update) await api.restate(body, rev, new Uint8Array(update));', finds: 'all-that-can-be-blocks-is' },
+    // What others wrote is put in the place of what was typed meanwhile.
+    { model: 'source.tear.ts', file: SOURCE, right: ': both(base, mine, theirs);', wrong: ': theirs;', finds: 'no-word-is-lost' },
+    // What is typed goes in without first hearing what came in the meantime.
+    { model: 'source.tear.ts', file: SOURCE, right: 'hear(view);\n    const mine', wrong: 'const mine', finds: 'all-of-it-gets-there' },
+    // What was heard is heard again, and put in once more.
+    { model: 'source.tear.ts', file: SOURCE, right: '    base = theirs;\n', wrong: '', finds: 'no-word-stands-twice' },
   ],
 } satisfies Mistakes;
