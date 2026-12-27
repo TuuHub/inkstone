@@ -3659,10 +3659,14 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   const number = line.locator('.ed-nth');
   // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
   const still = () => page.waitForTimeout(100);
+  // Home has been heard of once the caret is at the start for the editor too: on a busy machine the next key can be there first.
+  const home = async () => {
+    await page.keyboard.press('Home');
+    await expect.poll(() => text.evaluate((element) => (element as unknown as { editor: Editor }).editor.state.selection.$head.parentOffset)).toBe(0);
+  };
   const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await expect(number).toContainText('2/2');
   await page.keyboard.type('Water fell.');
@@ -3676,14 +3680,13 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
 
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await page.keyboard.type('The sky leaked.');
   await expect(number).toContainText('3/3');
   await still();
   await page.keyboard.press('Shift+Home');
-  await still();
+  await expect.poll(() => text.evaluate((element) => { const { $from, empty } = (element as unknown as { editor: Editor }).editor.state.selection; return [$from.parentOffset, empty]; })).toEqual([0, false]);
   // Deleted, by whichever key, it is only this one that goes.
   await page.keyboard.press('Alt+Backspace');
   await expect(number).toContainText('2/2');
