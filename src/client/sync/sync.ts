@@ -18,7 +18,7 @@ import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type Age
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
-import { Disk, furthest, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
+import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -209,9 +209,8 @@ export class Sync {
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     // Before the texts that it speaks of, as those may only become more.
     const whole = await sync.disk.get<Whole | null>('whole');
-    const [records, pending, bodies, last, db, known, unseen, there] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
-      sync.disk.get<string[]>('unseen'), sync.disk.get<There>('there'),
+    const [{ records, pending, sync: last, there }, bodies, db, known, unseen] = await Promise.all([
+      sync.disk.records(), sync.disk.bodies(), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'), sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -223,11 +222,11 @@ export class Sync {
     sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
-    sync.there = there ?? sync.there;
-    sync.pending = pending.map(sync.onward);
+    sync.there = there;
+    sync.pending = sync.withoutThere(pending).map(sync.onward);
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
-    sync.lastSync = last ?? 0;
+    sync.lastSync = last;
     sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
@@ -503,6 +502,12 @@ export class Sync {
     this.changed(model);
     window.clearTimeout(this.sendTimer);
     this.sendTimer = window.setTimeout(() => this.sendPending(), op === 'update' ? SEND_AFTER_MS : 0);
+  }
+
+  /** Leaves out what the server has, though it still waits on the disk: a slow page may have put it there after it was sent. */
+  private withoutThere(pending: PendingTx[]): PendingTx[] {
+    for (const { tx } of pending) if (isThere(this.there, tx.id)) void this.disk.dropPending(tx.id);
+    return pending.filter(({ tx }) => !isThere(this.there, tx.id));
   }
 
   /** Notes how far a change is with the server. */
@@ -834,7 +839,7 @@ export class Sync {
     const known = new Set(this.pending.map(({ tx }) => tx.id));
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
     // has told this tab too what came of it, or what is written next would take it back.
-    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id) && partOf(tx.id) > (this.there.get(changeOf(tx.id))?.part ?? -1))]
+    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...this.withoutThere(pending).filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
       .map(this.onward).sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
     // On the screen at once. What another tab wrote would count as seen by whoever writes next, and as taken out again.
@@ -1000,7 +1005,7 @@ export class Sync {
         if (frame.rev || Object.keys(open).length) {
           this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
           void this.save(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
-        } else this.dropText(body, sent);
+        } else void this.letGoOfUnknown(body, sent);
         if (frame.rev) this.took.set(postOfBody(body), new Date().toISOString());
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
@@ -1059,6 +1064,32 @@ export class Sync {
       this.changed();
       this.turned(body);
     }
+  }
+
+  /**
+   * The server has no post for this one, and neither has this page. A tab that is no more may have made it and not sent
+   * it: what was written in it was only ahead of its post. Otherwise that is deleted, and nobody wants it any more.
+   */
+  private async letGoOfUnknown(body: string, sent: Record<string, number>): Promise<void> {
+    await this.disk.takeLate().catch(() => undefined);
+    const pending = await this.disk.pending().catch(() => null);
+    // It stays as something the server has yet to take.
+    if (!pending) return;
+    if (pending.some(({ tx }) => tx.op === 'create' && tx.record === postOfBody(body))) {
+      await this.recall(true);
+      if (!this.greeted) return;
+      this.sendPending();
+      this.want(body);
+      return;
+    }
+    const meta = this.meta.get(body);
+    const open = strike(meta?.open ?? {}, sent);
+    if (meta && Object.keys(open).length) {
+      this.meta.set(body, { ...meta, open });
+      void this.save(body, { sent });
+    } else this.dropText(body, sent);
+    this.changed();
+    this.letGo(body);
   }
 
   /** Brings the texts nobody has open up to date, a few at a time, so that what is written meanwhile does not wait behind them all. */

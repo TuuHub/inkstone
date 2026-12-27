@@ -294,6 +294,28 @@ test('nor does it stand twice in a page that is opened once the one that went on
   expect(at.store.get('post', id).title).toBe('Soft Rain and all day fog in the hills again');
 });
 
+test('what was written in a new post is not taken for deleted by a tab that sends it before the post', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [first, other] = [await mine.open(), await mine.open()];
+  // Its line is down while that of the other is up, and it is closed before it comes back.
+  const inside = first.sync as unknown as { connect(): void };
+  inside.connect = () => undefined;
+  first.cut();
+  await until(() => first.sync.status === 'offline');
+  const id = first.sync.createPost({ title: 'One' });
+  write(await first.text(id), 'only here');
+  await quiet();
+  first.kill();
+  expect(other.sync.posts).toHaveLength(0);
+  await other.text(id, false);
+  await quiet();
+  await settled(other);
+  expect(other.sync.posts.map((post) => post.id)).toEqual([id]);
+  expect(at.text(id)).toBe('only here');
+  expect(words(await other.text(id))).toBe('only here');
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];
@@ -525,9 +547,10 @@ test('a browser that cannot keep things says so, and keeps them once it can', as
   expect(words(await next.text(id))).toBe('first|nowhere to put it');
 }, 10_000);
 
-test('what was still on its way to the disk when the page was left is there the next time', async () => {
+for (const [where, room] of [['', 5_000_000], [', though it is more than fits on the shelf', 0]] as const) test(`what was still on its way to the disk when the page was left is there the next time${where}`, async () => {
   const at = await place();
   const mine = browser(at);
+  mine.shelf.room = room;
   const tab = await mine.open();
   const id = await begin(tab);
   await settled(tab);
@@ -544,7 +567,25 @@ test('what was still on its way to the disk when the page was left is there the 
   mine.goOnline();
   await settled(next);
   expect(at.text(id)).toBe('first|the last words');
+  expect(mine.shelf.length).toBe(0);
 }, 10_000);
+
+test('who signs out leaves nothing on the shelf', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  mine.goOffline();
+  await quiet();
+  tab.slow();
+  write(await tab.text(id), 'the last words');
+  (tab.sync as unknown as { flush(): void }).flush();
+  expect(mine.shelf.length).toBeGreaterThan(0);
+  const { disk } = tab.sync as unknown as { disk: { clear(): Promise<void>; write: () => Promise<void> } };
+  disk.write = () => Promise.resolve();
+  await disk.clear();
+  expect(mine.shelf.length).toBe(0);
+});
 
 test('the last words are kept too where the disk let go of the text, or began it anew, before they came', async () => {
   const at = await place();
@@ -678,6 +719,7 @@ test('a page that is shown again after it was left leaves nothing behind', async
   await settled(tab);
   const next = await mine.open();
   await settled(next);
+  expect(mine.shelf.length).toBe(0);
   expect(words(await next.text(id))).toBe('first|one|two|three');
   expect(at.text(id)).toBe('first|one|two|three');
   expect(at.store.get('post', id).title).toBe('three');
@@ -845,6 +887,70 @@ test('a page that closes just as the server has taken a change opens again with 
   await settled(again);
   expect(at.store.get('post', id).title).toBe('Two');
 });
+
+test('a title does not hold twice what a page that is gone had sent, and another heard of', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [writer, other] = [await mine.open(), await mine.open()];
+  const id = await begin(writer, 'Rain');
+  await settled(writer, other);
+  // It is gone before it hears of its own change, which the other tab is told of.
+  const { disk } = writer.sync as unknown as { disk: { dropPending: () => Promise<void>; saveRecords: () => Promise<void> } };
+  disk.dropPending = disk.saveRecords = () => new Promise(() => undefined);
+  writer.sync.update('post', id, { title: 'Rain again' });
+  const title = (tab: Tab) => tab.sync.posts.find((post) => post.id === id)!.title;
+  await until(() => at.store.get('post', id).title === 'Rain again' && title(other) === 'Rain again');
+  writer.kill();
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, again and again' }, at: new Date().toISOString() });
+  await until(() => title(other) === 'Soft rain, again and again');
+  await quiet();
+  // The same from one that puts it by on its way out, and as it leaves sends it too.
+  const last = await mine.open();
+  await settled(last);
+  last.slow();
+  last.sync.update('post', id, { title: 'Soft rain, again and again and on' });
+  last.leave();
+  await until(() => title(other) === 'Soft rain, again and again and on');
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, on and on' }, at: new Date().toISOString() });
+  await until(() => title(other) === 'Soft rain, on and on');
+  await quiet();
+  mine.goOffline();
+  other.kill();
+  const next = await mine.open();
+  expect(title(next)).toBe('Soft rain, on and on');
+  expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(0);
+}, 10_000);
+
+test('a title does not hold twice what came to it while its post was deleted', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [writer, other] = [await mine.open(), await mine.open()];
+  const id = await begin(writer, 'Rain');
+  await settled(writer, other);
+  // Somebody deletes it a moment before the change gets there, and its writer is gone before the answer.
+  const { store } = at;
+  const { apply } = store;
+  let came = '';
+  store.apply = (tx: { id: string; at: string }, ...who: unknown[]) => {
+    store.apply = apply;
+    came = tx.id;
+    store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: tx.at });
+    writer.kill();
+    return store.apply(tx, ...who);
+  };
+  writer.sync.update('post', id, { title: 'Rain again' });
+  await until(() => came !== '' && !other.sync.posts.some((post) => post.id === id), 'the other tab to hear that it is gone');
+  expect(store.restore(id, 'owner')).toBe(true);
+  expect(store.get('post', id).title).toBe('Rain again');
+  store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, again and again' }, at: new Date().toISOString() });
+  await until(() => other.sync.posts.find((post) => post.id === id)?.title === 'Soft rain, again and again', 'the title');
+  await quiet();
+  mine.goOffline();
+  other.kill();
+  const next = await mine.open();
+  expect(next.sync.posts.find((post) => post.id === id)!.title).toBe('Soft rain, again and again');
+  expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(0);
+}, 10_000);
 
 test('a line that died without a word is given up on', async () => {
   const at = await place();

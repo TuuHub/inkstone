@@ -1277,8 +1277,8 @@ test('nothing of the text shows through what opens over it', async ({ inside: pa
   });
   const signs = page.locator('.ed-insert');
   const text = (await textOf(page).boundingBox())!;
-  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
-  await expect(signs).toBeVisible();
+  // The text is there a moment before the editor listens to the pointer.
+  await expect(async () => { await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 }); await expect(signs).toBeVisible({ timeout: 1000 }); }).toPass();
   const marks = (await page.locator('.outline-marks').boundingBox())!;
   await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2, { steps: 2 });
   await expect(page.locator('.outline ul')).toHaveCSS('opacity', '1');
@@ -2816,7 +2816,7 @@ test('a change made in the moment of leaving is kept while the page is still put
   await expect(posts).toHaveAttribute('aria-checked', 'true');
   // As with much to put by on a slow disk: what comes next has to wait until all of that is done.
   await page.evaluate(async () => {
-    const [{ name }] = (await indexedDB.databases()).filter((one) => !one.name!.endsWith('-late')) as [{ name: string }];
+    const [{ name }] = (await indexedDB.databases()).filter((one) => !/-(?:late|files)$/u.test(one.name!)) as [{ name: string }];
     const db = await new Promise<IDBDatabase>((resolve) => { const asked = indexedDB.open(name); asked.onsuccess = () => resolve(asked.result); });
     const store = db.transaction('pending', 'readwrite').objectStore('pending');
     await new Promise<void>((resolve) => { const on = () => { store.count().onsuccess = on; resolve(); }; on(); });

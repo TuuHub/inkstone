@@ -107,11 +107,26 @@ class TabSocket extends RealSocket {
   override get onmessage() { return super.onmessage as ((event: MessageEvent) => void) | null; }
 }
 
+/** What a browser keeps by name, with room for so much. */
+class Shelf {
+  private kept = new Map<string, string>();
+  room = 5_000_000;
+  get length(): number { return this.kept.size; }
+  key(at: number): string | null { return [...this.kept.keys()][at] ?? null; }
+  getItem(name: string): string | null { return this.kept.get(name) ?? null; }
+  setItem(name: string, what: string): void {
+    if (name.length + what.length > this.room) throw new Error('No room');
+    this.kept.set(name, what);
+  }
+  removeItem(name: string): void { this.kept.delete(name); }
+}
+
 /** One browser on one device. Its tabs share what it keeps. */
 export class Browser {
   private static count = 0;
   readonly name = `b${Browser.count++}`;
   readonly database = new IDBFactory();
+  readonly shelf = new Shelf();
   tabs = new Set<Tab>();
   online = true;
   /** How long what it says and hears is on its way, in ms. */
@@ -126,6 +141,7 @@ export class Browser {
     const target = new EventTarget();
     const g = globalThis as Any;
     g.indexedDB = this.database;
+    g.localStorage = this.shelf;
     g.BroadcastChannel = class extends RealChannel {
       constructor(name: string) { super(`${browser.name}:${name}`); (this as Any).unref?.(); channels.add(this); }
     };

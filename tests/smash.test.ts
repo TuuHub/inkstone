@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { Flight, SPARK } from '../src/client/smash/flight.ts';
+import { Pace } from '../src/client/smash/pace.ts';
 import { Pile } from '../src/client/smash/pile.ts';
 import { calledUp, programme, SHOWS } from '../src/client/smash/shows.ts';
 import { Sound, WAVES } from '../src/client/smash/sound.ts';
@@ -145,4 +146,22 @@ test('once it has ended nothing is heard of it, however late it comes', () => {
     sound.play('quack', 0, 1, 0, true);
     expect(opened).toBe(1);
   } finally { globalThis.AudioContext = before; }
+});
+
+describe('how much a machine can bear', () => {
+  const after = (...frames: number[]) => { const pace = new Pace(); for (const seconds of frames) pace.took(seconds); return pace.bears; };
+  const often = (seconds: number, times: number) => Array.from({ length: times }, () => seconds);
+  test('a fast one gets all of it, also after a frame that came late', () => {
+    expect(after(...often(1 / 60, 100))).toBe(1);
+    expect(after(...often(1 / 60, 100), 3, ...often(1 / 60, 100))).toBe(1);
+  });
+  test('the slower it is the less it gets, within a few seconds', () => {
+    expect(after(...often(0.04, 75))).toBeLessThan(0.13);
+    expect(after(...often(0.25, 8))).toBeLessThan(0.2);
+    // The slowest of all most of all.
+    expect(after(...often(1, 4))).toBeLessThan(0.13);
+  });
+  test('and once it is fast again there is more', () => {
+    expect(after(...often(0.1, 30), ...often(1 / 120, 700))).toBe(1);
+  });
 });

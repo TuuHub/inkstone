@@ -29,10 +29,12 @@ type Act =
 /** What one look found wrong, by the name of the rule. */
 interface Seen { wrong: [string, string][] }
 
+/** Ports of its own for every process, below those the system gives to whoever asks: one of these could be somebody else's between two looks, and whenever the server is down for a moment. */
+const PORTS = 10_000 + (process.pid % 2000) * 10;
+let opened = 0;
+
 async function open() {
-  const probe = Bun.serve({ port: 0, fetch: () => new Response() });
-  (Place as unknown as { next: number }).next = probe.port!;
-  await probe.stop(true);
+  (Place as unknown as { next: number }).next = PORTS + (opened++ % 10);
   const place = await new Place().start();
   const mine = new Browser(place);
   const a0 = await mine.open();

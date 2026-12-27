@@ -1,6 +1,8 @@
 // The copy of everything that lives in this browser, so the app opens from it
 // and writing never waits for a network.
 
+import { fromBase64, toBase64 } from 'lib0/buffer';
+
 import type { Packed } from '#core/shared/packs.ts';
 import { changeOf, partOf, type Snapshot, type SyncAction, type Tx } from '#core/shared/protocol.ts';
 
@@ -11,6 +13,8 @@ const begunAt = ({ begun, tx }: PendingTx) => begun ?? tx.at;
 export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order || begunAt(a).localeCompare(begunAt(b));
 /** How far changes are with the server, by its last word, and what each was made of. */
 export type There = Map<string, { part: number; made: NonNullable<SyncAction['made']> }>;
+/** Whether the server has this one: these records then have it in them. */
+export const isThere = (there: There | undefined, id: string): boolean => partOf(id) <= (there?.get(changeOf(id))?.part ?? -1);
 /** So many of them are remembered. */
 const MANY = 200;
 /** Both together, with the later part of each change. */
@@ -51,6 +55,11 @@ interface LateText { body: string; open: Record<string, number>; at?: string; da
 /** The same of a change to anything else. */
 interface LateChange { entry: PendingTx }
 type Late = LateText | LateChange;
+const pack = (row: Late): string => JSON.stringify('entry' in row ? row : { ...row, data: toBase64(row.data), ...(row.whole ? { whole: toBase64(row.whole) } : {}) });
+function unpack(kept: string): Late {
+  const row = JSON.parse(kept) as LateChange | (Omit<LateText, 'data' | 'whole'> & { data: string; whole?: string });
+  return 'entry' in row ? row : { ...row, data: fromBase64(row.data), whole: row.whole === undefined ? undefined : fromBase64(row.whole) };
+}
 const AGAIN_MS = 2000;
 /** The writing is on its way to the disk at once, and sure to be on it this much later. */
 const SURE_MS = 1000;
@@ -70,6 +79,9 @@ const finished = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => 
   tx.onabort = tx.onerror = () => reject(tx.error);
 });
 
+/** A browser told to keep nothing says so by throwing. */
+const shelfHere = (): Storage | null => { try { return localStorage; } catch { return null; } };
+
 export class Disk {
   /** Said when the browser stops taking things in, and when it does again. */
   onTrouble: () => void = () => undefined;
@@ -82,20 +94,21 @@ export class Disk {
   private stays = false;
   private sure: ReturnType<typeof setTimeout> | undefined;
 
-  private constructor(private db: IDBDatabase, private factory: IDBFactory, readonly name: string) { this.mind(); }
+  private constructor(private db: IDBDatabase, private factory: IDBFactory, private shelf: Storage | null, readonly name: string) { this.mind(); }
 
   /** `person`: whose copy. What one wrote must not go out under another's name. */
   static async open(person = 'owner'): Promise<Disk> {
     const factory = indexedDB;
+    const shelf = shelfHere();
     const name = person === 'owner' ? NAME : `${NAME}-${person}`;
-    const disk = new Disk(await Disk.reach(factory, name), factory, name);
+    const disk = new Disk(await Disk.reach(factory, name), factory, shelf, name);
     await disk.openDoor();
     // Without room for them they stay where they are, and the app opens all the same.
     await disk.takeLate().catch((error: unknown) => console.error('Left for the next time:', error));
     return disk;
   }
 
-  /** Without it all goes on as well, but for a page that is slow and left. */
+  /** Without it all goes on as well, but for a page that is left with more than the shelf takes. */
   private async openDoor(): Promise<void> {
     const request = this.factory.open(`${this.name}-${LATE}`, 1);
     request.onupgradeneeded = () => { request.result.createObjectStore(LATE); };
@@ -194,8 +207,8 @@ export class Disk {
   }
 
   /**
-   * A place of its own for what is put by on the way out: what is asked for while something else is under way in the same
-   * one has to wait for that, and a page that goes takes all that waits along.
+   * For what the shelf has no room for on the way out. A place of its own: what is asked for while something else is
+   * under way in the same one has to wait for that, and a page that goes takes all that waits along.
    */
   private door: IDBDatabase | null = null;
   /** Typed or chosen, and not on the disk yet. */
@@ -212,33 +225,49 @@ export class Disk {
   }
   /**
    * The page is about to go. A change to a text reads before it writes, any other waits for what is being written down
-   * of the library, and whoever is gone hears no answer. So what has not got through is put by in one stroke that waits
-   * for none.
+   * of the library, and whoever is gone hears no answer. So what has not got through goes on the shelf, `localStorage`,
+   * where it lies before the next line of this runs. A database takes nothing more in from a page that is left: Safari
+   * never, Chrome now and then.
    */
   leave(): void {
     const late = [...this.late].filter(([key]) => !this.putLate.has(key));
-    if (!late.length || !this.door) return;
+    const said = new Set<string>();
+    const over: [string, Late][] = [];
+    for (const [key, one] of late) {
+      let row: Late;
+      if ('entry' in one) row = one;
+      else {
+        const { all, ...change } = one;
+        // All of it once, with the first change to it.
+        const whole = said.has(change.body) ? undefined : all?.();
+        said.add(change.body);
+        row = { ...change, born: this.born.get(change.body), ...(whole ? { whole } : {}) };
+      }
+      if (this.shelve(key, row)) this.putLate.add(key); else over.push([key, row]);
+    }
+    if (!over.length || !this.door) return;
     try {
       const tx = this.door.transaction(LATE, 'readwrite');
-      const said = new Set<string>();
-      for (const [key, one] of late) {
-        let row: Late;
-        if ('entry' in one) row = one;
-        else {
-          const { all, ...change } = one;
-          // All of it once, with the first change to it.
-          const whole = said.has(change.body) ? undefined : all?.();
-          said.add(change.body);
-          row = { ...change, born: this.born.get(change.body), ...(whole ? { whole } : {}) };
-        }
-        tx.objectStore(LATE).put(row, key);
-        this.putLate.add(key);
-      }
+      for (const [key, row] of over) { tx.objectStore(LATE).put(row, key); this.putLate.add(key); }
       tx.commit();
     } catch (error) { console.error('Not put by on the way out:', error); }
   }
+  /** Whether it had room for it. */
+  private shelve(key: string, row: Late): boolean {
+    if (!this.shelf) return false;
+    try { this.shelf.setItem(`${this.name}-${LATE} ${key}`, pack(row)); return true; } catch { return false; }
+  }
+  private shelved(): [string, Late][] {
+    const start = `${this.name}-${LATE} `;
+    const names = Array.from({ length: this.shelf?.length ?? 0 }, (_, at) => this.shelf!.key(at) ?? '').filter((name) => name.startsWith(start));
+    return names.flatMap((name): [string, Late][] => {
+      const kept = this.shelf!.getItem(name);
+      try { return kept ? [[name.slice(start.length), unpack(kept)]] : []; } catch { return []; }
+    });
+  }
   /** These, or all. */
-  private async dropLate(keys?: IDBValidKey[]): Promise<void> {
+  private async dropLate(keys?: string[]): Promise<void> {
+    for (const key of keys ?? this.shelved().map(([one]) => one)) this.shelf?.removeItem(`${this.name}-${LATE} ${key}`);
     if (!this.door) return;
     const tx = this.door.transaction(LATE, 'readwrite');
     if (keys) for (const key of keys) tx.objectStore(LATE).delete(key); else tx.objectStore(LATE).clear();
@@ -247,23 +276,28 @@ export class Disk {
   }
   /** Puts what a page left on its way out where it belongs. It may have got there after all: once more changes nothing. */
   async takeLate(): Promise<void> {
-    if (!this.door) return;
-    const store = this.door.transaction(LATE).objectStore(LATE);
-    const [keys, rows] = await Promise.all([done(store.getAllKeys()), done(store.getAll()) as Promise<Late[]>]);
-    if (!keys.length) return;
-    const tx = this.db.transaction(['bodies', 'updates', 'pending'], 'readwrite');
+    const store = this.door?.transaction(LATE).objectStore(LATE);
+    const [names, big] = store ? await Promise.all([done(store.getAllKeys()) as Promise<string[]>, done(store.getAll()) as Promise<Late[]>]) : [[], []];
+    const all = [...this.shelved(), ...names.map((name, at): [string, Late] => [name, big[at]!])].sort(([a], [b]) => (a < b ? -1 : 1));
+    if (!all.length) return;
+    const [keys, rows] = [all.map(([key]) => key), all.map(([, row]) => row)];
+    const tx = this.db.transaction(['bodies', 'updates', 'pending', 'records', 'meta'], 'readwrite');
     const [bodies, updates, pending] = [tx.objectStore('bodies'), tx.objectStore('updates'), tx.objectStore('pending')];
-    const waits = pending.getAll();
+    const [known, made, waits] = [tx.objectStore('meta').get('there'), tx.objectStore('records').getAllKeys(), pending.getAll()];
+    // The last to be asked, so the others have been answered.
     waits.onsuccess = () => {
       const last = new Map((waits.result as PendingTx[]).map((entry) => [changeOf(entry.tx.id), entry.tx.id]));
       for (const { entry } of rows.filter((row) => 'entry' in row)) {
-        const change = changeOf(entry.tx.id);
-        const known = last.get(change);
+        const { id, op, model, record } = entry.tx;
+        // It went out by the line after all, and is in the records.
+        if (isThere(known.result as There | undefined, id) || (op === 'create' && made.result.includes(`${model}/${record}`))) continue;
+        const change = changeOf(id);
+        const other = last.get(change);
         // Its writer may have gone on with it since.
-        if (known !== undefined && partOf(known) >= partOf(entry.tx.id)) continue;
-        if (known !== undefined) pending.delete(known);
+        if (other !== undefined && partOf(other) >= partOf(id)) continue;
+        if (other !== undefined) pending.delete(other);
         pending.put(entry);
-        last.set(change, entry.tx.id);
+        last.set(change, id);
       }
     };
     for (const { body, open, at, data, born, whole } of rows.filter((row) => 'body' in row)) {
@@ -302,8 +336,15 @@ export class Disk {
     if (holds()) await this.set('whole', whole);
   }
 
-  records(): Promise<Snapshot[]> {
-    return done(this.db.transaction('records').objectStore('records').getAll()) as Promise<Snapshot[]>;
+  /** The records, how far they are, and what waits to be sent: as they were at one moment, or a page that opens could take a change for one that its records have. */
+  async records(): Promise<{ records: Snapshot[]; pending: PendingTx[]; sync: number; there: There }> {
+    const tx = this.db.transaction(['records', 'pending', 'meta']);
+    const meta = tx.objectStore('meta');
+    const [records, pending, sync, there] = await Promise.all([
+      done(tx.objectStore('records').getAll()) as Promise<Snapshot[]>, done(tx.objectStore('pending').getAll()) as Promise<PendingTx[]>,
+      done(meta.get('sync')) as Promise<number | undefined>, done(meta.get('there')) as Promise<There | undefined>,
+    ]);
+    return { records, pending: pending.sort(inTurn), sync: sync ?? 0, there: there ?? new Map() };
   }
 
   /**
@@ -325,6 +366,9 @@ export class Disk {
         const meta = tx.objectStore('meta');
         const known = meta.get('there');
         known.onsuccess = () => meta.put(furthest(known.result as There | undefined, there), 'there');
+        // Written by a tab that is gone, or has yet to hear of it: a page that opens would put it on top of itself.
+        const names = pending.getAllKeys();
+        names.onsuccess = () => { for (const id of names.result as string[]) if (isThere(there, id)) pending.delete(id); };
       }
       if (!onward) return;
       const waits = pending.getAll();

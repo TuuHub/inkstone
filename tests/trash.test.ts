@@ -227,8 +227,8 @@ test('what came to it while it lay there is made once, however often it is sent'
   expect(store.restore('post-tags', 'owner')).toBe(true);
   expect(store.get('post', 'post-tags')!.tags).toEqual(['tag-wet-a', 'tag-wet-b']);
   store.apply({ ...change('update', 'post-tags', { tags: ['tag-wet-a'] }), was: { tags: ['tag-wet-a', 'tag-wet-b'] } });
-  // The line went down before the answer got there, so it comes again.
-  expect(store.apply(put)).toEqual({ refused: 'gone' });
+  // The line went down before the answer got there, so it comes again. By now its writer can be told that it is in there.
+  expect(store.apply(put)).toMatchObject({ tx: put.id, by: 'owner', set: {}, made: { was: put.was, set: put.set } });
   expect(store.get('post', 'post-tags')!.tags).toEqual(['tag-wet-a']);
   // Its writer went on with it: only what is new in that counts.
   store.apply({ ...put, id: `${put.id}.1`, set: { tags: ['tag-wet-a', 'tag-wet-b', 'tag-wet-c'] } });
