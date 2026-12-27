@@ -495,6 +495,18 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); }
 .dialog-head h2 { flex: 1; font-weight: 600; }
 
+/* A widget changed by hand: what can be done above it, what is held below, and the widget at its own width between. */
+.dialog-hand { width: min(1100px, calc(100vw - 24px)); height: min(860px, calc(var(--tall) - 48px)); background: var(--page); }
+.dialog-hand .dialog-in, .hand { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.hand-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border-bottom: var(--hair) solid var(--line); }
+.hand-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-half); }
+.hand-stage { position: relative; flex: 1; min-height: 0; margin: var(--space-4); overflow: auto; overscroll-behavior: contain; }
+.hand-stage > .spinner { position: absolute; inset: 0; margin: auto; }
+.hand-room { margin-inline: auto; overflow: hidden; }
+.hand-room > iframe { display: block; border: 0; transform-origin: 0 0; }
+.hand-foot { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border-top: var(--hair) solid var(--line); }
+.hand-foot > span { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-3); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }
 

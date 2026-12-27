@@ -118,7 +118,7 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     })
     .post('/widgets/design', writes, async (c) => {
       const asked = await sent<{ code: string; title: string; wish: string; trouble: string; around: string }>(c);
-      const make = (code: string) => widgets.make(code, asked.title).catch((error: unknown) => {
+      const make = (code: string) => widgets.make(code, asked.title, asked.code).catch((error: unknown) => {
         const { note, line } = wrongWith(error);
         return { wrong: `${line ? `Line ${line}: ` : ''}${typeof note === 'string' ? note : said(note)}` };
       });

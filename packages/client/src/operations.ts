@@ -601,12 +601,14 @@ export interface Operations {
     out?: boolean;
   }, how?: How): Promise<Speech & { given_to_readers?: boolean }>;
 
-  /** Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again and put the new address in its place. */
+  /** Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place. */
   make_widget(input: {
     /** All of the code. */
     code: string;
     /** What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail. */
     title: string;
+    /** The address of the widget this one replaces. What a person changed on that one is carried over. */
+    from?: string;
   }, how?: How): Promise<{ address: string; page: string; markdown: string; notes?: string[] }>;
 
   /** Gives a version a name, which keeps it for good and makes it easy to find. Without version, the text as it is now. */
@@ -730,7 +732,7 @@ export interface Operations {
     post?: string;
   }, how?: How): Promise<{ markdown: string }>;
 
-  /** The code of a widget that stands in a text, by the address the text has for it. */
+  /** The code of a widget that stands in a text, by the address the text has for it. A comment at its end, inkstone:changes, is what a person moved, wrote or took away on the screen. */
   read_widget(input: {
     /** Its src. */
     address: string;

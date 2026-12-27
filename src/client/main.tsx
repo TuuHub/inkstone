@@ -9,6 +9,7 @@ import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
 import { GuestPage } from './Guest.tsx';
+import { Hands } from './Hand.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
@@ -188,6 +189,7 @@ catchStray(window);
 createRoot(document.getElementById('root')!, { onCaughtError: (error) => { console.error(error); noteError(error, 'page broke'); } }).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestPage of={lent} /> : <RouterProvider router={router} />}
+    <Hands />
     <Over />
     <Notes />
   </QueryClientProvider>,

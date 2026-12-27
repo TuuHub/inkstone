@@ -4,7 +4,7 @@ import { GUIDE } from '../../../../widgets/src/guide.ts';
 
 const HAND_OVER = (origin: string) => `## Handing it over
 
-If you have the tools of Inkstone (\`${origin}/mcp\`): give the code to \`attach\` as \`code\`, with a \`title\`. It answers with what is wrong, or with the Markdown that puts the widget in a text, which goes in with \`write\`. To change one that is in a text, read it with \`read\` as \`widget\`, make it again, and put the new address where the old one was.
+If you have the tools of Inkstone (\`${origin}/mcp\`): give the code to \`attach\` as \`code\`, with a \`title\`. It answers with what is wrong, or with the Markdown that puts the widget in a text, which goes in with \`write\`. To change one that is in a text, read it with \`read\` as \`widget\`, make it again with that address as \`from\`, and put the new address where the old one was. A person can change a widget on the screen: move things, rewrite words, take them away. That stands in a comment at the end of the code, \`inkstone:changes\`, and \`from\` carries it over.
 
 If not: answer with the whole code in one code block. It is pasted into the article in Inkstone, which shows it and says what is wrong.`;
 

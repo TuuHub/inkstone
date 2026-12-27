@@ -7,6 +7,7 @@ import RESET_SHEET from '@unocss/reset/tailwind.css' with { type: 'text' };
 import { transform } from 'sucrase';
 
 import { base64, bring, HOSTS, type Ask } from './bring.ts';
+import { changesIn, withoutChanges, type Changes } from './changes.ts';
 import { codeIn, kindOf, titleOf, type Kind } from './code.ts';
 import { APP, CHAT, GIVEN, prelude, TOKENS } from './frame.ts';
 import { WidgetError, type Note } from './notes.ts';
@@ -33,7 +34,11 @@ export interface Made {
 }
 
 /** Takes in what somebody wrote, or the answer of a model that it stands in. Throws a WidgetError that says what is wrong with it, and in which line. */
-export type Maker = (said: string, title?: string) => Promise<Made>;
+export interface Maker {
+  (said: string, title?: string): Promise<Made>;
+  /** Keeps one of the parts that are no library, such as `hand`, and gives its address. */
+  part(name: 'lay' | 'hand'): Promise<string>;
+}
 
 type Index = Record<string, { gives: string[]; needs: string[] }>;
 type Icons = { names: Record<string, string>; nodes: Record<string, unknown> };
@@ -180,16 +185,22 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
     place: (name) => once(name, async () => keep(await read(`${name}.js`))),
   };
 
-  return async (said, title = '') => {
+  /** After the page, what a person changed on it, and the script that lays that over it. */
+  const changed = async (changes: Changes) => `<script>window.__changes=${JSON.stringify(changes).replace(/</gu, '\\u003c')}</script><script src="${await libraries.place('lay')}"></script>`;
+
+  const make = async (said: string, title = ''): Promise<Made> => {
     const code = codeIn(said).replace(/\r\n?/gu, '\n').trim();
     if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
-    const kind = kindOf(code);
+    const written = withoutChanges(code);
+    const changes = changesIn(code);
+    const kind = kindOf(written);
     if (!kind) throw new WidgetError({ say: 'Not a component or HTML' });
-    const called = title || titleOf(code);
+    const called = title || titleOf(written);
     const notes: Note[] = [];
-    const page = kind === 'jsx' ? await componentPage(code, called, libraries, notes) : await htmlPage(code, kind, called, { keep, ask }, notes);
-    return { page, code, kind, title: called, notes };
+    const page = kind === 'jsx' ? await componentPage(written, called, libraries, notes) : await htmlPage(written, kind, called, { keep, ask }, notes);
+    return { page: changes ? page + await changed(changes) : page, code, kind, title: called, notes };
   };
+  return Object.assign(make, { part: (name: 'lay' | 'hand') => libraries.place(name) });
 }
 
 /**
