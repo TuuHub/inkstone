@@ -4,8 +4,7 @@
 // A text with blocks or marks that this page does not know is read (library.tsx): the text itself
 // is left as it was, for whoever knows them.
 //
-// Not here, as these are dropped today and none is made here: words that stand loose in a figure
-// beside its picture, outside its caption; a form's button inside preformatted text; a second
+// Not here, as these are dropped today and none is made here: a form's button inside preformatted text; a second
 // summary in one fold. How the blocks look (tests/blocks.test.ts), and marks that speak of the whole
 // post, which leave the text on purpose (tests/outside.test.ts).
 import { JSDOM } from 'jsdom';
@@ -31,7 +30,7 @@ const host = reader.hostOf([]);
 
 let words = 0;
 const word = () => `w${words += 1}q`;
-const BOXES = ['div', 'p', 'section', 'span', 'blockquote', 'ul', 'li', 'em', 'a', 'center', 'article', 'figcaption', 'h2', 'font', 'marquee', 'x-card', 'label', 'small', 'table', 'tr', 'td', 'pre', 'code', 'details'];
+const BOXES = ['div', 'p', 'section', 'span', 'blockquote', 'ul', 'li', 'em', 'a', 'center', 'article', 'figure', 'figcaption', 'h2', 'font', 'marquee', 'x-card', 'label', 'small', 'table', 'tr', 'td', 'pre', 'code', 'details'];
 const markup = (deep: number): string => Array.from({ length: 1 + next(3) }, () => {
   if (!deep || !next(3)) return pick([word(), ` ${word()} `, '<br>', '<br><br>', '<hr>', `<img src="https://a.example/1.png">`, '<!-- -->', ' ', `<svg><text>${word()}</text></svg>`]);
   const tag = pick(BOXES);

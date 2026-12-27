@@ -7,9 +7,10 @@
 // server says it cannot be; it is there once; what they took back stays away,
 // also when they send again; the text is the one the server last gave.
 // Bounds: journeys of twelve steps.
-// Not here: answers that arrive in another order than they were asked, and
-// changing or taking back what has not arrived: that is not heard of by the one
-// who sends it, and can go wrong today. The server itself (guests.ts).
+// They change and take back also what has not arrived, and what they changed it
+// to is what the server has in the end.
+// Not here: answers that arrive in another order than they were asked. The
+// server itself (guests.ts).
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 
@@ -41,7 +42,11 @@ function open() {
     /** What the guest has said and not taken back, by its id. */
     said: new Set<string>(),
     taken: new Set<string>(),
+    /** As the guest last had it, by its id, while nothing went wrong with it. */
+    last: new Map<string, string>(),
     again: new Map<string, () => void>(),
+    /** Those whose sending did not come to an end: they are offered to be sent again. */
+    unsent: new Set<string>(),
     words: 0,
     looked: false,
   };
@@ -60,7 +65,7 @@ async function enter(world: World): Promise<void> {
     world.asked.push({
       id, what,
       answer: (how) => {
-        if (how === 'ok' || how === 'lost') done();
+        try { if (how === 'ok' || how === 'lost') done(); } catch (error) { reject(error); return; }
         if (how === 'ok') resolve();
         else reject(how === 'pace' ? new Refused(429, { error: 'pace' }) : how === 'bad' ? new Refused(400, { error: 'text' }) : new TypeError('the line'));
       },
@@ -70,14 +75,15 @@ async function enter(world: World): Promise<void> {
     readNote: async () => given(world),
     sayOnNote: (_key: string, _page: string, { id, text }: Said) => held(id, 'say', () => { if (!world.server.remarks.some((one) => one.id === id)) world.server.remarks.push({ id, text }); }),
     changeOnNote: (_key: string, _page: string, id: string, text: string) => held(id, 'change', () => { world.server.remarks = world.server.remarks.map((one) => (one.id === id ? { ...one, text } : one)); }),
-    removeOnNote: (_key: string, _page: string, id: string) => held(id, 'remove', () => { world.server.remarks = world.server.remarks.filter((one) => one.id !== id); }),
+    removeOnNote: (_key: string, _page: string, id: string) => held(id, 'remove', () => {
+      if (!world.server.remarks.some((one) => one.id === id)) throw new Refused(403, { error: 'theirs' }); world.server.remarks = world.server.remarks.filter((one) => one.id !== id); }),
   });
   const entered = await GuestRoom.enter('key');
   world.room = (entered as { guest: GuestRoom }).guest;
 }
 
-/** The one on the screen that has arrived, the last of them. */
-const arrived = (world: World) => world.room.remarks.findLast(({ id }) => world.server.remarks.some((one) => one.id === id))?.id;
+/** The last on the screen, whether it has arrived or not. */
+const last = (world: World) => world.room.remarks.at(-1)?.id;
 
 async function move(world: World, act: Act): Promise<void> {
   const { room } = world;
@@ -89,6 +95,7 @@ async function move(world: World, act: Act): Promise<void> {
       // What the toast would offer to do again.
       inside.run = (work, again, over) => { send = again; return run(work, again, over); };
       const id = room.createRemark({ text: `w${world.words += 1}` });
+      world.last.set(id, `w${world.words}`);
       delete (inside as { run?: unknown }).run;
       world.said.add(id);
       world.again.set(id, send!);
@@ -100,9 +107,9 @@ async function move(world: World, act: Act): Promise<void> {
       one?.[1]();
       break;
     }
-    case 'edit': { const id = arrived(world); if (id) room.update('remark', id, { text: `w${world.words += 1}` }); break; }
+    case 'edit': { const id = last(world); if (id) { room.update('remark', id, { text: `w${world.words += 1}` }); world.last.set(id, `w${world.words}`); } break; }
     case 'remove': {
-      const id = arrived(world);
+      const id = last(world);
       if (!id) break;
       room.remove('remark', id);
       world.said.delete(id);
@@ -119,6 +126,9 @@ async function move(world: World, act: Act): Promise<void> {
       }
       // It cannot be said, and they are told so.
       if (call.what === 'say' && act.how === 'bad') world.said.delete(call.id);
+      if (call.what === 'say') { if (act.how === 'ok') world.unsent.delete(call.id); else world.unsent.add(call.id); }
+      // It was told, and what it was before stands.
+      if (call.what === 'change' && act.how !== 'ok') world.last.delete(call.id);
       call.answer(act.how);
       break;
     }
@@ -136,6 +146,10 @@ function look(world: World): [string, string][] {
   for (const id of world.said) if (!shown.includes(id) && !unsure.has(id)) wrong.push(['nothing-said-is-lost', id]);
   if (new Set(shown).size !== shown.length) wrong.push(['it-is-shown-once', shown.join()]);
   for (const id of world.taken) if (!unsure.has(id) && (shown.includes(id) || world.server.remarks.some((one) => one.id === id))) wrong.push(['what-is-taken-back-stays-away', id]);
+  for (const [id, text] of world.last) {
+    const there = world.server.remarks.find((one) => one.id === id);
+    if (there && !world.asked.some((call) => call.id === id) && !world.unsent.has(id) && there.text !== text) wrong.push(['what-it-was-changed-to-stands', `${there.text} for ${text}`]);
+  }
   const text = world.room.doc.getXmlFragment('default').toString();
   if (world.looked && world.server.note.some((line) => !text.includes(line))) wrong.push(['the-text-is-the-servers', text]);
   return wrong;

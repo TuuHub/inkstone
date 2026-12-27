@@ -72,7 +72,7 @@ export function settleMarkdown(content: JSONContent[], schema: Schema, grammar: 
 }
 
 // Boxes opened in one piece of markup and closed in another hold nothing themselves.
-const SHELL = /^(?:\s|<!--[\s\S]*?-->|<\/?(?:div|p|center|section|article|main|figure|span|picture|a|table|tbody|tr|td|font)\b[^>]*>)*$/iu;
+const SHELL = /^(?:\s|<!--(?:(?!-->)[\s\S])*-->|<\/?(?:div|p|center|section|article|main|figure|span|picture|a|table|tbody|tr|td|font)\b[^>]*>)*$/iu;
 
 /**
  * The same text with the markup it kept from an earlier import as blocks, or

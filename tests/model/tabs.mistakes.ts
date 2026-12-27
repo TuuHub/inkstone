@@ -35,7 +35,11 @@ export default {
     // Told to wait a minute, and what they wrote is thrown away.
     { model: 'guest-room.tear.ts', file: GUEST, right: '!(error instanceof Refused && error.status === 400)', wrong: '!(error instanceof Refused)', finds: 'nothing-said-is-lost' },
     // Taken back, and the copy that still waits comes into sight.
-    { model: 'guest-room.tear.ts', file: GUEST, right: '    this.waiting.delete(id);\n    this.theirs', wrong: '    this.theirs', finds: 'what-is-taken-back-stays-away' },
+    { model: 'guest-room.tear.ts', file: GUEST, right: '    this.waiting.delete(id);\n    const isThere', wrong: '    const isThere', finds: 'what-is-taken-back-stays-away' },
+    // It is taken back while it is on its way, and arrives all the same.
+    { model: 'guest-room.tear.ts', file: GUEST, right: 'if (!this.waiting.has(id)) void this.run(() => this.away(id, false));', wrong: '', finds: 'what-is-taken-back-stays-away' },
+    // It is changed while it is on its way, and stays as it was sent.
+    { model: 'guest-room.tear.ts', file: GUEST, right: 'now && now.text !== said;', wrong: 'now && !said;', finds: 'what-it-was-changed-to-stands' },
     // What the owner wrote since is not put on the page.
     { model: 'guest-room.tear.ts', file: GUEST, right: 'if (JSON.stringify(seen.text) !== before) {', wrong: 'if (!before) {', finds: 'the-text-is-the-servers' },
     // What no block can hold is thrown away with its words.

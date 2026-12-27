@@ -24,6 +24,7 @@ const RISKS: [name: string, sign: RegExp, how: string][] = [
 /** Read, and there is nothing in it that an order of things could break: why, in a sentence. */
 const PLAIN: Record<string, string> = {
   'src/client/board/Canvas.tsx': 'What it does to the board goes by live.ts (board-canvas.tear.ts), and beginning on one by joinLive and readyLive (board.tear.ts).',
+  'src/client/History.tsx': 'It applies what it is sent only to a doc of its own, made to be looked at and thrown away, and writes into no shared text.',
   'src/client/Docs.tsx': 'It puts there only the manual of this repository, made of files that are built into the app.',
   'src/client/face/FacePicker.tsx': 'It puts there a face that it draws itself from a number. What a stranger gives is only ever the address of a picture.',
   'src/client/speech-anywhere.ts': 'It puts there words of its own that never change. What the page says goes in as text.',
@@ -31,25 +32,6 @@ const PLAIN: Record<string, string> = {
   'packages/widgets/src/board-draw.ts': 'It puts there what `partHtml` gives, which board-safe.fuzz.ts goes through.',
   'src/client/board/Shelf.tsx': 'It shows what `partHtml` gives, which board-safe.fuzz.ts goes through, of words of its own.',
 };
-
-/** From before this was asked for. It only gets shorter: whoever changes one of these gives it its model. */
-const OPEN = new Set<string>([
-  'packages/core/src/server/board-before.ts',
-  'packages/core/src/server/boards.ts',
-  'packages/core/src/server/unread.ts',
-  'packages/merge/src/lost.ts',
-  'packages/merge/src/reconcile.ts',
-  'packages/text/src/yjs.ts',
-  'src/client/Desk.tsx',
-  'src/client/History.tsx',
-  'src/client/editor/Source.tsx',
-  'src/client/guest.ts',
-  'src/client/library.tsx',
-  'src/client/outside/text.ts',
-  'src/client/outside/turn.ts',
-  'src/client/sync/disk.ts',
-  'src/client/sync/files.ts',
-]);
 
 const bare = (code: string) => code.replaceAll(/(?<=^|[\s{(,;])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');
 const files = ['packages/*/src/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}', 'cloudflare/**/*.{ts,js}'].flatMap((place) => [...new Bun.Glob(place).scanSync()]).filter((file) => !/node_modules|\/dist\//u.test(file)).toSorted();
@@ -61,7 +43,7 @@ for (const file of files) {
 }
 
 test('what can go wrong by the order of things has a model that has shown it would notice', () => {
-  const without = [...risky].filter(([file]) => !SHOWN.has(file) && !Object.hasOwn(PLAIN, file) && !OPEN.has(file));
+  const without = [...risky].filter(([file]) => !SHOWN.has(file) && !Object.hasOwn(PLAIN, file));
   if (without.length) {
     throw new Error([
       'No model has shown that it would notice a mistake here:',
@@ -70,14 +52,12 @@ test('what can go wrong by the order of things has a model that has shown it wou
       '  1. `bun run test:models --list` says what there is. One of them may only need a step more.',
       '  2. How: node_modules/@anomaly/tear/skills/tear/SKILL.md for *.tear.ts, node_modules/tla/README.md for *.tla.ts. For sums and comparisons, LemmaScript proves them for all there is: board-order.proof.ts.',
       '  3. Plant a mistake in this very file, in a *.mistakes.ts, and see that it is found: `bun run test:models <name>`.',
-      'Do not add it to OPEN. If nothing in it depends on an order, say why in PLAIN.',
+      'If nothing in it depends on an order, say why in PLAIN.',
     ].join('\n'));
   }
 });
 
-test('the list of what has none yet only gets shorter', () => {
-  const done = [...OPEN].filter((file) => SHOWN.has(file) || !risky.has(file));
-  if (done.length) throw new Error(`Take out of OPEN what has its model now, or needs none any more: ${done.join(', ')}`);
+test('what is said to need none still does, and says why', () => {
   expect(Object.entries(PLAIN).filter(([file, why]) => !risky.has(file) || SHOWN.has(file) || why.length < 30)).toEqual([]);
 });
 
