@@ -120,9 +120,15 @@ test.describe('for whom things may move', () => {
     await turnOn(page);
     expect(await (await word).jsonValue()).toBe('DUANG!');
     await expect(page.locator('.smash strong')).toHaveCount(0);
-    const shaken = page.waitForFunction(() => document.querySelector<HTMLElement>('.app')!.style.translate);
+    // Every move is noted as it is made: on a slow machine all of them may fall between two looks at the page.
+    const moves = await page.evaluateHandle(() => {
+      const app = document.querySelector<HTMLElement>('.app')!;
+      const seen: string[] = [];
+      new MutationObserver(() => { if (app.style.translate) seen.push(app.style.translate); }).observe(app, { attributeFilter: ['style'] });
+      return seen;
+    });
     await page.keyboard.type('Boom');
-    await shaken;
+    await expect.poll(() => moves.evaluate((seen) => seen.length)).toBeGreaterThan(0);
     await expect.poll(() => moved(page)).toBe('');
     // Where a browser has nothing to draw with, as Firefox without a graphics card, nothing is thrown up, and all else is as it is elsewhere.
     const draws = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
