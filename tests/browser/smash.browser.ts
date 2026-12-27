@@ -148,15 +148,18 @@ test.describe('for whom things may move', () => {
     await expect.poll(() => moved(page)).toBe('');
     // Five pictures a second.
     await page.evaluate(() => { window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 200); });
-    const took = page.evaluate(() => new Promise<number>((done) => {
-      const { style } = document.querySelector<HTMLElement>('.app')!;
+    // Somebody looks before the key is pressed, and at every move: a busy page may be still again before it is asked.
+    const shaken = await page.evaluateHandle(() => {
+      const app = document.querySelector<HTMLElement>('.app')!;
       let from = 0;
-      const look = setInterval(() => {
-        if (style.translate) from ||= performance.now();
-        else if (from) { clearInterval(look); done(performance.now() - from); }
-      }, 20);
-    }));
+      return { took: new Promise<number>((done) => {
+        new MutationObserver(() => {
+          if (app.style.translate) from ||= performance.now();
+          else if (from) done(performance.now() - from);
+        }).observe(app, { attributeFilter: ['style'] });
+      }) };
+    });
     await page.keyboard.type('B');
-    expect(await took).toBeLessThan(1500);
+    expect(await shaken.evaluate(({ took }) => took)).toBeLessThan(1500);
   });
 });
