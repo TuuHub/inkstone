@@ -2579,7 +2579,7 @@ test('what nobody needs is unticked in the settings: rows of the sidebar and of 
   await expect(drafts).toHaveCount(0);
   await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  await expect(offered.nth(1)).toHaveText(/Heading 1/u);
+  await expect(offered.nth(1)).toHaveText(/Board/u);
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
