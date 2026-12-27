@@ -139,6 +139,11 @@ export class Exports {
       blocks: this.store.list('block'),
       entries: posts.map((post) => ({ ...post, live: post.live && { at: post.live.at, url: post.live.url }, texts: Object.fromEntries(langsOf(post).map((lang) => [lang, this.text(post, lang, whole).toJSON() as unknown])) })),
     }, null, 1), '');
+    // What is put on a board is named in the board's page, and nowhere in a text.
+    for (const name of [...media].filter((one) => one.endsWith('.html'))) {
+      const page = await this.files.open(name, false).then(async (file) => file && new Response(await file.stream()).text()).catch(() => null);
+      for (const inside of this.media(page ?? '')) media.add(inside);
+    }
     const files = await Promise.all([...media].map(async (name): Promise<Entry[]> => {
       // Not looked at first: a bucket at Cloudflare may be asked a thousand times at a go, and each file is read anyway.
       const file = await this.files.open(name, false);
