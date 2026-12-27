@@ -120,15 +120,16 @@ export function dressed(item: Looks): { classes: string; style: string } {
 
 /** The rules of the above. */
 export const LOOKS_CSS: string[] = [
+  // Only the words of a box keep off its edge: a dot has no room for that, and would be drawn wide.
   // What is drawn free reaches over its box, as a thick edge or a long word does, and is no less seen for it.
   '.inkboard foreignObject{overflow:visible}',
   '.inkboard .ink-part:is(:has(>.ink-free),.ink-own-lines){overflow:visible;contain:none}',
   '.inkboard .ink-free{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:0;text-align:center;color:var(--ink)}',
-  '.inkboard :is(.ink-box,.ink-oval){--own-fill:color-mix(in oklab,var(--wash,var(--ink)) 14%,var(--raise));padding:0 var(--space-2);border:0 solid var(--own-stroke,transparent);border-radius:var(--own-radius,0);background:var(--own-fill)}',
+  '.inkboard :is(.ink-box,.ink-oval){--own-fill:color-mix(in oklab,var(--wash,var(--ink)) 14%,var(--raise));border:0 solid var(--own-stroke,transparent);border-radius:var(--own-radius,0);background:var(--own-fill)}',
   '.inkboard .ink-own-fill>:is(.ink-box,.ink-oval){--own-fill:inherit}',
   '.inkboard .ink-own-stroke>:is(.ink-box,.ink-oval){border-width:var(--own-width,1px)}',
   '.inkboard .ink-oval{border-radius:50%}',
-  '.inkboard .ink-part .ink-free>p{color:inherit;overflow-wrap:anywhere;font:inherit}',
+  '.inkboard .ink-part .ink-free>p{padding:0 var(--space-2);color:inherit;overflow-wrap:anywhere;font:inherit}',
   '.inkboard .ink-path{display:block}',
   '.inkboard .ink-path>svg{display:block;width:100%;height:100%;overflow:visible}',
 

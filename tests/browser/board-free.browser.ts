@@ -57,6 +57,14 @@ test('boxes, ovals, lines, words and lines of the hand are drawn where the point
 const SVG = `<svg viewBox="0 0 400 300"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs>
 <rect width="400" height="300" fill="url(#g)"/><g id="house"><rect x="100" y="120" width="120" height="80" fill="#8a5a44"/><polygon points="90,120 160,60 230,120" fill="#5a2e2e"/></g><text x="20" y="40" font-size="24" fill="#fff">Home</text></svg>`;
 
+test('what is small is drawn as small as it is', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, '<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><circle cx="50" cy="50" r="3" fill="#111"/><rect x="90" y="50" width="5" height="9" stroke="#f00"/></svg>');
+  await expect(things(page)).toHaveCount(3);
+  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-free')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  expect(drawn).toEqual([[6, 6], [6, 10]]);
+});
+
 test('SVG that is pasted comes apart, and what was one group moves as one until it is opened', async ({ inside: page }) => {
   await ready(page);
   await paste(page, SVG);
