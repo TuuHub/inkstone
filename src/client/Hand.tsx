@@ -93,7 +93,7 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
 // --- The screen it is changed on -------------------------------------------------------------
 
 const TALK = 'inkstone-hand';
-interface State { changes: Changes; lost: number; picked: string | null; undo: number }
+interface State { changes: Changes; lost: number; picked: boolean; undo: number }
 type Said = { type?: string; is?: 'ready' | 'state' | 'save'; width?: number } & Partial<State>;
 
 /** A button that opens a field for any colour. */
@@ -191,7 +191,7 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
 
   const scale = Math.min(1, room / width);
   const still = mode === 'edit';
-  const picked = still ? state?.picked ?? null : null;
+  const picked = still && Boolean(state?.picked);
   return (
     <Dialog label={t('Change on screen')} className="dialog-hand" onClose={() => void leave()}>
       <div
@@ -218,9 +218,7 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
           {!state && <span className="spinner" role="status" aria-label={t('Reading')} />}
         </div>
         <div className="hand-foot">
-          <span role="status">
-            {state?.lost ? t('{count} changes no longer have anything to apply to', { count: state.lost }) : picked ?? t('Drag to move, double-click to write')}
-          </span>
+          <span role="status">{state?.lost ? t('{count} changes no longer have anything to apply to', { count: state.lost }) : ''}</span>
           <Button kind="plain" onClick={() => void leave()}>{t('Cancel')}</Button>
           <Button kind="main" disabled={!state || busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button>
         </div>

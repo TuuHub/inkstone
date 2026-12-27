@@ -1667,7 +1667,6 @@ export const zh = {
   'Change on screen': '在画面上改',
   'Change@hand': '修改',
   'Choose what is around it': '选中外面一层',
-  'Drag to move, double-click to write': '拖动移位置，双击改文字',
   'Fill colour': '填充色',
   'It was changed meanwhile. Your changes are on the new one': '期间它被改过，你的改动已套到新版上',
   'It was removed meanwhile, so yours was put back': '期间它被删掉了，你的版本已放回来',

@@ -38,6 +38,8 @@ test('a drawing is moved and written in by hand, and stays so', async ({ inside:
   const first = (await card.getAttribute('src'))!;
 
   await open(page);
+  // Nothing is explained where nothing is wrong.
+  await expect(dialogOf(page).getByRole('status')).toBeEmpty();
   const inside = '.dialog-hand iframe';
   const there = page.frameLocator(inside);
   const [x, y] = await middle(page, inside, 'Draft');

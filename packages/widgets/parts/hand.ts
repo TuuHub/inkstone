@@ -444,10 +444,9 @@ const commands: Record<string, (asked: Asked) => void> = {
   },
 };
 
-const nameOf = (element: Drawn) => (element.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, 24) || element.localName;
 let last = '';
 function tell() {
-  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: selected ? nameOf(selected) : null, undo: history.length };
+  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: selected !== null, undo: history.length };
   const said = JSON.stringify(state);
   if (said !== last) { last = said; parent.postMessage(JSON.parse(said), '*'); }
 }

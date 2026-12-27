@@ -1671,7 +1671,6 @@ export const ja = {
   'Change on screen': '画面上で直す',
   'Change@hand': '編集',
   'Choose what is around it': '外側を選ぶ',
-  'Drag to move, double-click to write': 'ドラッグで移動、ダブルクリックで文字を編集',
   'Fill colour': '塗りの色',
   'It was changed meanwhile. Your changes are on the new one': '編集中に更新されました。あなたの変更は新しい版に反映しました',
   'It was removed meanwhile, so yours was put back': '編集中に削除されたため、あなたの版を戻しました',
