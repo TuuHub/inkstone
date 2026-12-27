@@ -21,7 +21,7 @@ test('a model is made again when anything it imports has changed', async () => {
     for (const { path } of new Bun.Transpiler({ loader }).scanImports(await Bun.file(join(ROOT, file)).text())) {
       const alias = (imports as Record<string, string>)[`${path.split('/')[0]}/*`];
       if (!alias && !path.startsWith('.')) continue;
-      const to = relative(ROOT, alias ? join(ROOT, alias.replace('*', path.slice(path.indexOf('/') + 1))) : resolve(ROOT, dirname(file), path));
+      const to = relative(ROOT, alias ? join(ROOT, dirname(alias), path.slice(path.indexOf('/') + 1)) : resolve(ROOT, dirname(file), path));
       for (const [model, files] of seen) if (files.has(file) && !files.has(to)) missed.push(`${model}: ${file} imports ${to}`);
     }
   }

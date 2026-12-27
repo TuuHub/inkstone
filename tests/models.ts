@@ -140,7 +140,7 @@ export function madeOf(model: string, more: string[] = []): string[] {
     if (dirname(path) === join(ROOT, HERE)) for (const [name] of code.matchAll(FROM_ROOT)) if (isFile(join(ROOT, name))) take(join(ROOT, name));
     for (const [, , name] of code.matchAll(NAMED)) {
       const alias = imports[`${name!.split('/')[0]}/*`];
-      const to = alias ? join(ROOT, alias.replace('*', name!.slice(name!.indexOf('/') + 1))) : resolve(dirname(path), name!);
+      const to = alias ? join(ROOT, dirname(alias), name!.slice(name!.indexOf('/') + 1)) : resolve(dirname(path), name!);
       if (isFile(to)) take(to);
     }
   };
@@ -200,7 +200,8 @@ if (import.meta.main) {
   })
     // What takes minutes goes first, and to each part as much of it. As the last one it would have the machine to itself.
     .sort((a, b) => Number(LONG.test(b.name)) - Number(LONG.test(a.name)))
-    .filter((_, index) => index % of === part - 1);
+    // There and back: what passes comes before its mistake, and takes longer.
+    .filter((_, index) => { const at = index % (of * 2); return Math.min(at, of * 2 - 1 - at) === part - 1; });
   const jobs = all.filter((job) => !kept?.has(job));
   if (kept) console.log(`${all.length - jobs.length} of ${all.length} passed before, and nothing they are made of has changed`);
   let isGood = all.length > 0;
