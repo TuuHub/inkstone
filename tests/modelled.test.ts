@@ -1,0 +1,67 @@
+// What goes wrong only when things happen in an unlucky order is not found by trying it, and
+// nobody thinks of it by themselves. So it is asked for here: code that several change at once,
+// that has to be done whole or not at all, or that puts what strangers wrote on the page has a
+// model in tests/model, and the model has shown that it notices a mistake in that very file.
+
+import { expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { Mistakes } from './models.ts';
+
+const HERE = join(import.meta.dir, 'model');
+const lists = await Promise.all(readdirSync(HERE).filter((file) => file.endsWith('.mistakes.ts')).map(async (file) => (await import(join(HERE, file)) as { default: Mistakes }).default));
+/** Every file that a mistake was put into, and a model found it. */
+const SHOWN = new Set(lists.flatMap(({ mistakes }) => mistakes.map(({ file }) => file)));
+
+/** What gives such code away, and what to do about it. */
+const RISKS: [name: string, sign: RegExp, how: string][] = [
+  ['several change it at once', /\.transact\(|\bapplyUpdate\(|new (?:Y\.)?UndoManager\(/u, '*.tear.ts: several copies, each hearing of the others late (sync.tear.ts)'],
+  ['it is done whole or not at all', /\bdb\.transaction\(|\.transactionSync\(|blockConcurrencyWhile\(|navigator\.locks|\bindexedDB\.open\(|\.setAlarm\(/u, '*.tear.ts: the code itself, stopped at any step (once.tear.ts); or *.tla.ts, where what it talks to is not here (wants.tla.ts)'],
+  ['what others wrote becomes a part of the page', /dangerouslySetInnerHTML|\.innerHTML = /u, '*.fuzz.ts: thousands of nasty ones, looked at as a browser reads them (editor-html.fuzz.ts); or a proof'],
+];
+
+/** Read, and there is nothing in it that an order of things could break: why, in a sentence. */
+const PLAIN: Record<string, string> = {
+  'src/client/History.tsx': 'It applies what it is sent only to a doc of its own, made to be looked at and thrown away, and writes into no shared text.',
+  'src/client/Docs.tsx': 'It puts there only the manual of this repository, made of files that are built into the app.',
+  'src/client/face/FacePicker.tsx': 'It puts there a face that it draws itself from a number. What a stranger gives is only ever the address of a picture.',
+  'src/client/speech-anywhere.ts': 'It puts there words of its own that never change. What the page says goes in as text.',
+  'packages/theme/src/scripts/sound.ts': 'It puts there an icon and some bars that never change. The title goes in as text.',
+  'packages/core/src/server/unread.ts': 'Its model comes with the boards, on which a person and an agent write at once: board-agent.tear.ts, further up this stack.',
+};
+
+const bare = (code: string) => code.replaceAll(/(?<=^|[\s{(,;])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');
+const files = ['packages/*/src/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}', 'cloudflare/**/*.{ts,js}'].flatMap((place) => [...new Bun.Glob(place).scanSync()]).filter((file) => !/node_modules|\/dist\//u.test(file)).toSorted();
+const risky = new Map<string, string[]>();
+for (const file of files) {
+  const code = bare(await Bun.file(file).text());
+  const found = RISKS.filter(([, sign]) => sign.test(code)).map(([name, , how]) => `${name}. ${how}`);
+  if (found.length) risky.set(file, found);
+}
+
+test('what can go wrong by the order of things has a model that has shown it would notice', () => {
+  const without = [...risky].filter(([file]) => !SHOWN.has(file) && !Object.hasOwn(PLAIN, file));
+  if (without.length) {
+    throw new Error([
+      'No model has shown that it would notice a mistake here:',
+      ...without.map(([file, found]) => `  ${file}\n${found.map((one) => `    ${one}`).join('\n')}`),
+      'Write one now, before the rest of the change:',
+      '  1. `bun run test:models --list` says what there is. One of them may only need a step more.',
+      '  2. How: node_modules/@anomaly/tear/skills/tear/SKILL.md for *.tear.ts, node_modules/tla/README.md for *.tla.ts. For sums and comparisons, LemmaScript proves them for all there is: range.proof.ts.',
+      '  3. Plant a mistake in this very file, in a *.mistakes.ts, and see that it is found: `bun run test:models <name>`.',
+      'If nothing in it depends on an order, say why in PLAIN.',
+    ].join('\n'));
+  }
+});
+
+test('what is said to need none still does, and says why', () => {
+  expect(Object.entries(PLAIN).filter(([file, why]) => !risky.has(file) || SHOWN.has(file) || why.length < 30)).toEqual([]);
+});
+
+test('the line that a mistake is planted in is there, once', () => {
+  // Else it is found out only when the models are gone through, which takes minutes.
+  const root = join(import.meta.dir, '..');
+  const often = lists.flatMap(({ mistakes }) => mistakes.flatMap(({ file, right }) => { const times = readFileSync(join(root, file), 'utf8').split(right).length - 1; return times === 1 ? [] : [`${file} has this ${times} times: ${right}`]; }));
+  expect(often).toEqual([]);
+});

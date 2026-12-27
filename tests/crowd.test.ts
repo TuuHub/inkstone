@@ -100,6 +100,22 @@ test('what was undone is not told', async () => {
   expect(far.said()).toBe('ab');
 });
 
+test('what all who are there have already is not put together for nobody', async () => {
+  const lines = new Lines();
+  let turns = 0;
+  const letters = new Letters(lines, (all, to = lines) => { for (const one of to) for (const letter of all) if (![...letter.but].includes(one)) one.send(letter.frame); turns += 1; });
+  stops.push(() => letters.stop());
+  let heard = 0;
+  const near: Line = { id: 'near', session: '', ready: true, many: true, here: null, awake: 0, send: () => { heard += 1; }, close: () => undefined };
+  lines.add(near);
+  lines.move(near, { body: 'post-a' });
+  // No updates at all, so that whoever tries to make one of the two of them is told so.
+  const data = new Uint8Array([255, 255, 255]);
+  for (let rev = 1; rev <= 2; rev += 1) letters.add({ body: 'post-a', rev, by: 'owner', data, all: false, from: null }, false);
+  await until(() => turns > 2, 'its turn');
+  expect(heard).toBe(2);
+});
+
 test('of very many texts not all is told at once, but all of it is told', async () => {
   const lines = new Lines();
   const told: number[] = [];

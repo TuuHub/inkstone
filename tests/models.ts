@@ -10,6 +10,8 @@
 //
 //     bun run test:models             all of them
 //     bun run test:models schedule    those with this in their name
+//     bun run test:models --changed   those of what is other than on main
+//     bun run test:models --list      what each of them is about, and which files it has shown it watches
 //     bun run test:models --part=2/4  the second of four parts of about the same size
 //     bun run test:models --kept=build/models  without those that passed before, with all they are
 //                                     made of as it is now. That is remembered in this folder.
@@ -157,6 +159,15 @@ export function madeOf(model: string, more: string[] = []): string[] {
   return [...seen].map((path) => relative(ROOT, path)).sort();
 }
 
+/** What is other here than on main, also what is not committed. */
+function changed(): Set<string> {
+  const git = (...what: string[]) => Bun.spawnSync(['git', ...what], { cwd: ROOT }).stdout.toString().split('\n').filter(Boolean);
+  const [from = 'HEAD'] = git('merge-base', 'origin/main', 'HEAD');
+  return new Set([...git('diff', '--name-only', from), ...git('ls-files', '--others', '--exclude-standard')]);
+}
+/** What a model says of itself: the first lines, as far as what it covers. */
+const aboutOf = (model: string): string => readFileSync(join(ROOT, HERE, model), 'utf8').replace(/^\s*(?:\/\*\*|\(\*)?\s*\n?/u, '').split('\n').map((line) => line.replace(/^\s*(?:\/\/|\*|\(\*)\s?/u, '')).join('\n').split(/\n\s*\n|\nimport |\nexport /u)[0]!.replace(/\s+/gu, ' ').trim();
+
 /** What has passed, by what it was made of: an empty file for each. */
 class Kept {
   private static readonly DAYS = 14;
@@ -193,7 +204,16 @@ if (import.meta.main) {
   const lists = await Promise.all(files.filter((file) => file.endsWith('.mistakes.ts')).map(async (file) => (await import(join(ROOT, HERE, file)) as { default: Mistakes }).default));
   const mistakes = lists.flatMap((list) => list.mistakes);
   const known = new Map(lists.flatMap((list) => list.known ?? []).map((one) => [one.model, one]));
-  const models = files.filter((file) => /\.(?:(?:tla|tear|proof|exhaust|fuzz)\.ts|fst)$/u.test(file) && file.includes(only));
+  const named = files.filter((file) => /\.(?:(?:tla|tear|proof|exhaust|fuzz)\.ts|fst)$/u.test(file) && file.includes(only));
+  /** The files a model is about: those it has found a mistake in, and those it names itself. */
+  const watched = (model: string) => new Set([join(HERE, model), ...mistakes.filter((mistake) => mistake.model === model).map(({ file }) => file)]);
+  if (process.argv.includes('--list')) {
+    for (const model of named) console.log(`${model}\n  ${aboutOf(model)}\n  Watches: ${[...watched(model)].slice(1).join(', ') || 'only itself, a model of the code and not the code'}\n`);
+    process.exit(0);
+  }
+  const other = process.argv.includes('--changed') ? changed() : null;
+  const models = other ? named.filter((model) => [...watched(model)].some((file) => other.has(file))) : named;
+  if (other && !models.length) { console.log('No model watches anything that has changed'); process.exit(0); }
   const all = models.flatMap((model): Job[] => {
     const mine = mistakes.filter((mistake) => mistake.model === model);
     const why = known.get(model);
