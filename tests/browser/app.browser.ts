@@ -3779,6 +3779,7 @@ test('the signs of Markdown come back where the caret is, and are letters again'
   // One press for each side of the sign.
   for (let count = 0; count < 4; count += 1) await page.keyboard.press('ArrowLeft');
   await page.keyboard.type('啊');
+  await expect.poll(seen).toBe('今天**很冷啊**，明天');
   await expect(text.locator('strong')).toHaveText('很冷啊');
 
   await page.keyboard.press('End');
