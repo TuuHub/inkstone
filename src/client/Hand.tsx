@@ -8,7 +8,7 @@ import * as React from 'react';
 
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
-import { changesIn, hold, kindOf, mergeChanges, SANDBOX, withChanges, withoutChanges, type Changes } from '#widgets/host.ts';
+import { asChanges, changesIn, hold, kindOf, mergeChanges, SANDBOX, withChanges, withoutChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
 import { openText } from './editor/here.ts';
 import { isDark, onDark } from './theme.ts';
@@ -181,7 +181,8 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
     const hear = ({ source: from, data }: MessageEvent<Said | null>) => {
       if (from !== frame.current?.contentWindow || data?.type !== TALK) return;
       if (data.is === 'ready' && data.width) setWidth(data.width);
-      else if (data.is === 'state') setState(data as State);
+      // What runs in there is the widget's too: only what has the shape of changes is taken from it.
+      else if (data.is === 'state') { const changes = asChanges(data.changes); if (changes) setState({ ...data as State, changes }); }
       else if (data.is === 'save') void latest.current();
     };
     addEventListener('message', hear);
