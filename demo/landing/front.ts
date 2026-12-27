@@ -2,11 +2,15 @@
 // all of it inside, and the few files that it asks for afterwards.
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 
 import type { Pages } from '#core/server/app.ts';
 import { AS_IT_IS } from '#core/server/reader.ts';
 import tokens from '../../packages/ui/src/tokens.css' with { type: 'text' };
+import dayLarge from '../../src/client/ui/stone/day-2048.avif' with { type: 'file' };
+import daySmall from '../../src/client/ui/stone/day-1280.avif' with { type: 'file' };
+import nightLarge from '../../src/client/ui/stone/night-2048.avif' with { type: 'file' };
+import nightSmall from '../../src/client/ui/stone/night-1280.avif' with { type: 'file' };
 import { drawLanding } from './page.tsx';
 import { WORDS, type Tongue } from './words.ts';
 
@@ -48,6 +52,7 @@ async function script(): Promise<string> {
 export async function openFront(pages: Pages): Promise<Front> {
   const files = new Map<string, { path: string; hash: string } | { text: string; hash: string }>();
   for (const name of (readdirSync(HERE, { recursive: true }) as string[]).filter((one) => /\.(?:webp|woff2)$/u.test(one))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
+  for (const [name, path] of Object.entries({ 'day-2048.avif': dayLarge, 'day-1280.avif': daySmall, 'night-2048.avif': nightLarge, 'night-1280.avif': nightSmall })) { const at = join(import.meta.dir, isAbsolute(path) ? relative(import.meta.dir, path) : path); files.set(name, { path: at, hash: hash(readFileSync(at)) }); }
   const client = await script();
   files.set('client.js', { text: client, hash: hash(client) });
   const asset = (name: string) => `/welcome/${name}?${files.get(name)?.hash.replaceAll(/\W/gu, '').slice(0, 10) ?? ''}`;
@@ -100,7 +105,7 @@ export async function openFront(pages: Pages): Promise<Front> {
     file(path) {
       const file = files.get(path.replace(/^\/welcome\//u, ''));
       if (!file) return null;
-      const [body, type] = 'text' in file ? [file.text, `text/${path.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`] : [Bun.file(file.path), path.endsWith('.woff2') ? 'font/woff2' : 'image/webp'];
+      const [body, type] = 'text' in file ? [file.text, `text/${path.endsWith('.css') ? 'css' : 'javascript'}; charset=utf-8`] : [Bun.file(file.path), path.endsWith('.woff2') ? 'font/woff2' : path.endsWith('.avif') ? 'image/avif' : 'image/webp'];
       return new Response(body, { headers: { 'Content-Type': type, 'Cache-Control': YEAR, 'X-Content-Type-Options': 'nosniff' } });
     },
   };

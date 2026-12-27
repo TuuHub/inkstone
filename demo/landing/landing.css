@@ -26,9 +26,13 @@ button:focus-visible { border-radius: var(--radius-full); }
   --falls: light-dark(rgb(38 37 35 / 0.24), rgb(0 0 0 / 0.6));
   /* One size for all that is large, one line down the left, and one height that every screen begins at. */
   --size: clamp(56px, min(6.25vw, 11.2vh), 124px);
+  /* What each screen claims is set smaller than the headline. */
+  --act: 0.76;
   --left: max(40px, 8.333vw);
   --right: max(40px, 8.333vw);
   --from: 27vh;
+  /* What each screen claims begins higher: under it stand three facts. */
+  --says: 24vh;
   --edge: 36px;
   /* The one at the end, and what stands in it. */
   --last: min(35vh, 34vw);
@@ -39,21 +43,23 @@ button:focus-visible { border-radius: var(--radius-full); }
   --mid-y: 107vh;
   /* How wide the headline may get before it would run into the stone. */
   --most: 35vw;
-  /* Where what is written begins, and the paper under it. */
-  --second: calc(100vw - var(--right) - 40vw);
+  /* The window of the app. */
+  --desk-x: 43.5vw;
+  --desk-y: 15vh;
 }
 .landing:lang(ja) { --large: 'large latin', 'large han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; --written: 'text latin', 'text han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; }
-@supports (height: 1svh) { .landing { --from: 27svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
+@supports (height: 1svh) { .landing { --from: 27svh; --says: 24svh; --desk-y: 15svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
 
 /* --- What is large --- */
 .say { position: relative; padding: 0 var(--right) 0 var(--left); }
+.say[data-act] h2 { --fit: var(--act); }
 .say :is(h1, h2, strong) { display: block; font: 400 calc(var(--size) * var(--fit, 1))/1.22 var(--large); letter-spacing: 0.01em; margin-left: -0.03em; white-space: nowrap; }
 :lang(en) .say :is(h1, h2, strong) { line-height: 1.02; letter-spacing: -0.022em; word-spacing: 0.05em; margin-left: -0.03em; }
 .line { display: block; }
 .say p { margin-top: calc(var(--size) * 0.3); color: var(--ink-2); font-size: clamp(16px, 1.3vw, 21px); }
 
 /* A line of Japanese ends where a phrase does, and not in the middle of a word. The large kana are cut as wide as they are drawn: letters.py. */
-:lang(ja) :is(.say p, .sheet > p, .piece :is(h3, p, q), .post :is(strong, p)):not([data-free], .yours) { word-break: auto-phrase; hanging-punctuation: allow-end; }
+:lang(ja) :is(.say p, .facts :is(b, span), .post :is(strong, p)):not([data-free], .yours) { word-break: auto-phrase; hanging-punctuation: allow-end; }
 :lang(ja) :is(.say :is(h1, h2, strong), .post strong) { letter-spacing: 0; }
 /* Both can be written over: the caret says so before anybody has tried. */
 [data-writes] { width: fit-content; min-width: 2em; max-width: var(--most); outline: none; cursor: text; caret-color: var(--ink); }
@@ -105,48 +111,56 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .water { display: none; }
 .hello { padding-top: var(--from); min-height: 100vh; min-height: 100svh; }
 
-/* As wide as the longest of its clauses that belong together. */
-.sheet { --wide: 19.7em; font: 500 clamp(17px, min(1.6vw, 2.7vh), 29px)/2.1 var(--written); }
-:lang(en) .sheet { --wide: 25em; font-size: clamp(17px, min(1.46vw, 2.4vh), 27px); font-weight: 400; line-height: 1.72; }
-:lang(ja) .sheet { --wide: 21.2em; }
-.sheet strong { display: block; margin-bottom: 0.55em; font: 400 1.7em/1.4 var(--large); }
-:lang(en) .sheet strong { letter-spacing: -0.005em; word-spacing: 0.04em; font-size: 1.75em; line-height: 1.3; }
-.sheet > p + p, .correction + p { margin-top: 0.75em; }
-.sheet > p { transition: color 600ms, opacity 500ms; }
+/* Three facts for each claim: what it is, and a line on it. */
+.facts { display: grid; margin: calc(var(--size) * 0.52) 0 0; padding: 0; width: min(calc(var(--desk-x) - var(--left) - 56px), 27em); list-style: none; }
+.facts li { position: relative; border-top: 1px solid var(--edge-line); }
+.facts li:last-child { border-bottom: 1px solid var(--edge-line); }
+.facts :is(a, button) { display: grid; gap: 3px; width: 100%; padding: clamp(13px, 1.9vh, 19px) 0 clamp(14px, 2vh, 20px); border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.facts b { display: flex; align-items: center; gap: 6px; font: 550 17px/24px var(--sans); }
+.facts span { color: var(--ink-2); font: 400 15px/22px var(--sans); }
+.facts svg { width: 14px; height: 14px; color: var(--ink-3); transition: translate var(--base); }
+@media (hover: hover) { .facts a:hover svg { translate: 2px -2px; } }
+
+/* --- The app, with one text open in it: the bar, the text, and what stands over it --- */
+.desk { --pad: clamp(24px, 3.2vw, 52px); position: relative; border-radius: 14px; background: var(--page); box-shadow: 0 0 0 1px var(--line-2), 0 2px 6px -2px var(--falls), 0 48px 96px -44px var(--falls); color: var(--ink); }
+.desk button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+.desk-top { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 12px; font-size: 14px; line-height: 20px; white-space: nowrap; }
+.desk-top svg { width: 18px; height: 18px; }
+.desk-top > i, .cloud { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--ink-2) !important; padding: 0; }
+.cloud svg { grid-area: 1 / 1; transition: opacity 250ms; }
+.cloud[aria-pressed='false'] svg + svg, .cloud[aria-pressed='true'] svg:first-child { opacity: 0; }
+.state { flex: 1; min-width: 0; margin-left: 2px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.faces { display: flex; margin-right: 6px; }
+.faces > span { width: 0; opacity: 0; scale: 0.4; transition: width 500ms var(--ease), opacity 300ms, scale 500ms var(--ease); }
+.faces > [data-in] { width: 30px; opacity: 1; scale: none; }
+.faces .lend-face { width: 26px; height: 26px; }
+.logo { display: grid; place-items: center; background: var(--chatgpt); color: var(--page); }
+.logo[data-logo='claude'] { background: #d97757; color: #fff; }
+.logo svg { width: 15px !important; height: 15px !important; fill: currentColor; }
+.desk-does { height: 32px; padding: 0 12px; border-radius: 8px; font-weight: 550 !important; }
+.publish-top { background: var(--under) !important; }
+@media (hover: hover) { :is(.desk-does, .cloud):hover { background: var(--hover) !important; } .publish-top:hover { background: color-mix(in srgb, var(--ink) 12%, transparent) !important; } }
+.sheet { width: calc(19.7em + 2px); margin: clamp(18px, 4.4vh, 48px) 0 0 var(--pad); font: 400 clamp(15.5px, min(1.3vw, 2.1vh), 21px)/2 var(--sans); }
+:lang(en) .sheet { width: 25.5em; line-height: 1.7; }
+:lang(ja) .sheet { width: 21.2em; }
+.sheet strong { display: block; margin-bottom: 0.7em; font: 650 1.65em/1.35 var(--sans); letter-spacing: -0.005em; }
+:lang(en) .sheet strong { letter-spacing: -0.02em; }
+.sheet > p + p { margin-top: 0.7em; }
+.sheet > p { transition: opacity 500ms; }
 :lang(en) .sheet > p { text-wrap: pretty; }
 .types { transition: color 600ms; }
 .caret { position: relative; display: none; font-style: normal; }
-.caret::before { content: ''; position: absolute; bottom: -0.1em; left: 0; width: 2px; height: 1.36em; background: currentColor; }
+.caret::before { content: ''; position: absolute; bottom: -0.16em; left: 0; width: 2px; height: 1.36em; background: currentColor; }
 [data-who='mate'] { --whose: var(--mate); }
 [data-who='guest'] { --whose: var(--guest); }
-/* A mistake is struck out and put right above it, as a teacher does. */
-.mends { position: relative; display: inline-grid; line-height: 1; }
-.mends > * { grid-area: 1 / 1; text-decoration: none; }
-.mends del { position: relative; display: none; }
-.mends svg { position: absolute; left: 50%; top: 50%; width: 1.5em; height: 1.5em; margin: -0.72em 0 0 -0.75em; overflow: visible; fill: var(--claude); clip-path: inset(-20% calc(110% - 130% * var(--struck, 0)) -20% -20%); }
-:lang(en) .mends svg { width: 2.5em; margin-left: -1.25em; }
-:lang(ja) .mends svg { width: 3.4em; margin-left: -1.7em; }
-.correction, .press, .hands, .by-hand { display: none; }
-.with { display: flex; align-items: center; gap: 8px; color: var(--ink) !important; font-weight: 500; }
-.with svg { width: 22px; fill: currentColor; }
-.with svg:first-child { fill: #d97757; }
-.with svg + svg, .with svg:not(:first-child) { margin-left: 16px; }
-
-/* A post. Each thing in it is there twice: as it was noted, and as it is set. */
-.piece { font: 500 clamp(15px, min(1.16vw, 1.95vh), 19px)/1.85 var(--written); }
-:lang(en) .piece { font-size: clamp(15px, min(1.22vw, 2vh), 20px); font-weight: 400; line-height: 1.6; }
-.set { display: grid; }
-.set > * { grid-area: 1 / 1; min-width: 0; }
-.set + .set { margin-top: 1.1em; }
-.piece h3 { font: 400 2.1em/1.35 var(--large); }
-:lang(en) .piece h3 { letter-spacing: -0.006em; }
-.piece h3 + .by { margin-top: 0.4em; margin-bottom: 1.7em; color: var(--ink-2); font: 400 15px/20px var(--sans); }
-.facts table { width: 100%; border-collapse: collapse; }
-.facts :is(th, td) { padding: 0.46em 0; border-block: 0.75px solid var(--edge-line); font-weight: inherit; text-align: left; }
-.facts th { width: 34%; }
-.facts td { color: var(--ink-2); }
-.quote q { display: block; padding-left: 1.1em; border-left: 2px solid var(--ink); font-size: 1.12em; quotes: none; }
-.raw { display: none; }
+/* What an agent would change is marked as in the app. */
+.mends del { display: none; }
+.mends ins { text-decoration: none; }
+.press, .hands, .by-hand, .advice, .lend, .desk .yours { display: none; }
+.lend-face { display: block; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
+.lend-face:not(.logo) svg { display: block; width: 100%; height: 100%; }
+.lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
+.far-screen { display: none !important; }
 
 .last { position: relative; }
 .fill { display: grid; place-items: center; place-content: center; border: 0; padding: 0; background: none; cursor: pointer; }
@@ -162,10 +176,10 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .maker-wave { stroke-width: 1.4; }
 
 /* Without a script, and for whoever wants nothing to move: one below the other. */
-html:not(.pinned) :is(.site, .tries, .yours, .top-go, .say[data-act='write'], .fill small, .stone[data-stone='last']) { display: none; }
+html:not(.pinned) :is(.site, .top-go, .say[data-act='write'] h2, .fill small, .stone[data-stone='last'], .state, .desk-top button, .faces) { display: none; }
 html:not(.pinned) .paper { position: absolute; inset: 100vh 0 0; background: var(--page); }
-html:not(.pinned) :is(.say[data-act], .sheet, .piece, .last) { position: relative; padding-top: clamp(96px, 16vh, 200px); }
-html:not(.pinned) :is(.sheet, .piece) { max-width: 760px; padding-inline: var(--left) var(--right); box-sizing: content-box; }
+html:not(.pinned) :is(.say[data-act], .last) { position: relative; padding-top: clamp(96px, 16vh, 200px); }
+html:not(.pinned) .desk { max-width: 760px; margin: clamp(96px, 16vh, 200px) var(--right) 0 var(--left); padding-bottom: 40px; }
 html:not(.pinned) .hill { position: relative; padding-top: clamp(96px, 16vh, 200px); }
 html:not(.pinned) .hill img { width: 100%; height: auto; }
 html:not(.pinned) .fill { margin-left: var(--left); height: 64px; padding: 0 34px; border-radius: 32px; background: var(--ink); color: var(--page); }
@@ -173,19 +187,19 @@ html:not(.pinned) .last .trouble { left: var(--left); }
 html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 
 /* As high as all the scenes are, in client.ts, and the screen itself. */
-.pinned .story { height: 647vh; height: 647lvh; }
+.pinned .story { height: 767vh; height: 767lvh; }
 .pinned .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; min-height: 0; }
 .pinned .stage > * { position: absolute; }
-.pinned .with { display: none; }
 .pinned .water { display: block; inset: 0; width: 100%; height: 100%; opacity: 0; color: var(--ink); }
 .pinned .stage[data-pours] .water { opacity: 1; }
 .pinned .stage[data-pours] .stone { visibility: hidden; transition: visibility 0s 400ms; }
-.pinned .stage:is([data-step='hello'], [data-step='dive']) .stone[data-stone='last'], .pinned .stage[data-step='last'] .stone[data-stone='hello'] { visibility: hidden; transition: none; }
+.pinned .stage:is([data-step='hello'], [data-step='dive'], [data-step='yours']) .stone[data-stone='last'], .pinned .stage[data-step='last'] .stone[data-stone='hello'] { visibility: hidden; transition: none; }
 .pinned .paper { inset: 0; opacity: 0; background: var(--page); pointer-events: none; }
 .pool { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 200ms; }
 [data-pools] .pool { opacity: 1; }
 [hidden] { display: none !important; }
-.pinned .say, .pinned .stage > .sheet { top: var(--from); padding-top: 0; min-height: 0; pointer-events: none; }
+.pinned .say { top: var(--from); padding-top: 0; min-height: 0; pointer-events: none; }
+.pinned .say[data-act] { top: var(--says); }
 .pinned .say[data-act='write'] h2 { display: block; }
 .pinned .say > *, .pinned .hello .line { transition: opacity 500ms, translate 700ms var(--ease); }
 .pinned .stage[data-step='hello'] .hello > *, .pinned .say :is(a, button) { pointer-events: auto; }
@@ -199,10 +213,27 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='friends'] .say[data-act='friends'] > *,
 .pinned .stage[data-step='agents'] .say[data-act='agents'] > *,
 .pinned .stage[data-step='publish'] .say[data-act='publish'] > *,
-.pinned .stage[data-step='kinds'] .say[data-act='kinds'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
-.pinned .stage .say p { transition-delay: 60ms; }
-/* The first words stay where they are: one goes and the other comes at once. What somebody wrote there goes as all the others do. */
-.pinned .stage:not([data-theirs]) .hello h1, .pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: none !important; transition: none !important; }
+.pinned .stage[data-step='yours'] .say[data-act='yours'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
+/* All of them lie in one place: only what is seen can be pressed. */
+.pinned .stage:not([data-step='write']) .say[data-act='write'] .facts,
+.pinned .stage:not([data-step='friends']) .say[data-act='friends'] .facts,
+.pinned .stage:not([data-step='agents']) .say[data-act='agents'] .facts,
+.pinned .stage:not([data-step='publish']) .say[data-act='publish'] .facts,
+.pinned .stage:not([data-step='yours']) .say[data-act='yours'] .facts { visibility: hidden; transition: opacity 500ms, translate 700ms var(--ease), visibility 0s 500ms; }
+.pinned .stage .say :is(p, .facts) { transition-delay: 60ms; }
+/* The first words stay, and go up to where all claims stand. What somebody wrote there goes as all the others do. */
+.pinned .stage:not([data-theirs]) :is(.hello h1, .say[data-act='write'] h2) { transform-origin: 0 0; }
+.pinned .stage:not([data-theirs]) .hello h1 { transition: opacity 0s 420ms, translate 0s, scale 0s; }
+.pinned .stage:not([data-theirs], [data-step='hello'], [data-step='dive']) .hello h1 { opacity: 0; translate: 0 calc(var(--says) - var(--from)); scale: var(--act); transition: translate 700ms var(--ease), scale 700ms var(--ease), opacity 200ms 500ms; }
+.pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: 0 calc(var(--from) - var(--says)); scale: calc(1 / var(--act)); transition: opacity 160ms, translate 0s 160ms, scale 0s 160ms; }
+.pinned .stage[data-step='write']:not([data-theirs]) .say[data-act='write'] h2 { translate: none; scale: none; transition: opacity 0s, translate 700ms var(--ease), scale 700ms var(--ease); }
+/* Of the three, the one that is shown now. How far that is runs along the line over it. */
+.pinned .facts li:not([data-now]) :is(b, span) { opacity: 0.42; }
+.pinned .facts :is(b, span) { transition: opacity 400ms; }
+.pinned [data-act='yours'] .facts :is(b, span) { opacity: 1 !important; }
+.pinned .facts li::before { content: ''; position: absolute; top: -1px; left: 0; width: 100%; height: 1px; background: var(--ink); transform-origin: 0 0; scale: var(--told, 0) 1; opacity: 0; transition: opacity 400ms; }
+.pinned .facts li[data-now]::before { opacity: 1; }
+@media (hover: hover) { .pinned .facts li:hover :is(b, span) { opacity: 1; } }
 /* While the rim of the stone goes by under them, they are light on dark. By night they are that anyway. */
 @media not (prefers-color-scheme: dark) {
   .pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
@@ -212,54 +243,45 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 /* The bar: ways out at first and at last, the way in between. */
 .pinned .top-go { display: block; position: absolute; right: 0; }
 .pinned .top :is(.brand, nav, .top-go) { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
-.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='kinds']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
-/* Its title stands on the line that the large words stand on. */
-.pinned .stage > .sheet { left: var(--second); width: min(40vw, var(--wide)); margin-top: calc(var(--size) * 0.99 - 1.7em); opacity: 0; transition: opacity 600ms, translate 900ms var(--ease); }
-:lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 0.8 - 1.68em); }
-.pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish']) > .sheet { opacity: 1; }
+.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='yours']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
+.pinned .desk { left: var(--desk-x); right: var(--edge); top: var(--desk-y); bottom: 13vh; max-height: max(560px, 66vw); opacity: 0; visibility: hidden; translate: 0 26px; transition: opacity 500ms, translate 900ms var(--ease), visibility 0s 500ms; }
+.pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .desk { opacity: 1; visibility: visible; translate: none; transition: opacity 600ms 100ms, translate 900ms var(--ease) 100ms, visibility 0s; }
+/* It goes up as it goes out. */
+.pinned .stage:is([data-step='site'], [data-step='yours'], [data-step='last']) .desk { translate: 0 -26px; }
 .pinned [data-to-come] { opacity: 0; }
+/* What others will write takes no room before they begin: as in the app, the text makes way for it then. */
+.pinned .types:not([data-who='you']) [data-there]:empty ~ [data-to-come] { display: none; }
 .pinned .types[data-now] .caret { display: inline; }
+[data-old] .caret { visibility: hidden; }
 /* What a friend writes is theirs to see: in their colour, and marked as with a wide pen. */
 .pinned .types[data-who]:not([data-who='you']) .caret { color: var(--whose); }
 .pinned .types:not([data-who='you']) [data-there] { padding-block: 0.16em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 600ms, color 600ms; }
 .pinned .stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 15%, transparent); color: var(--whose); }
 .pinned .types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
 /* Only what it is about now is black. */
-.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: color-mix(in srgb, var(--ink) 42%, transparent); }
+.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: color-mix(in srgb, var(--ink) 48%, transparent); }
 .pinned .mends { transition: color 600ms; }
 .pinned .mends:not([data-written]) { opacity: 0; }
-.pinned .mends del { display: block; transition: opacity 350ms; }
-.pinned .mends ins { position: absolute; left: 50%; bottom: 0; white-space: nowrap; color: var(--claude); opacity: 0; transform: translateX(-50%); translate: 0 -1.16em; transition: opacity 400ms, translate 600ms var(--ease), color 500ms 300ms; }
-.pinned .mends[data-found] ins { opacity: 1; }
-.pinned .mends[data-taken] del { position: absolute; opacity: 0; }
-.pinned .mends[data-taken] ins { position: static; color: inherit; transform: none; translate: none; }
-
-/* What comes after makes room for the red pen. */
-.pinned .stage[data-step='agents'] .correction ~ p { opacity: 0; }
-.pinned .correction { position: absolute; display: flex; flex-wrap: wrap; align-items: center; margin-top: 1.5em; opacity: 0; transition: opacity 400ms; }
-.pinned .stage[data-step='agents'] .correction { opacity: 1; transition: opacity 0s; }
-.sum { height: 3.3em; overflow: visible; fill: var(--claude); }
-.sum [data-by='chatgpt'] { fill: var(--chatgpt); }
-.sum mask path { stroke-width: 13; }
+.pinned .mends del { display: inline; text-decoration-thickness: 1.5px; }
+.pinned .mends ins { display: none; border-radius: 3px; background: var(--added-soft); box-shadow: 0 1.5px var(--added); color: var(--added); }
+.pinned .mends[data-found] del { color: var(--ink-3); text-decoration-line: line-through; }
+.pinned .mends:not([data-found]) del, .stage[data-left] .mends del { text-decoration-line: none; color: inherit; }
+.pinned .mends[data-found] ins { display: inline; animation: comes 500ms; }
+.pinned .stage[data-left] .mends ins, .pinned .mends[data-taken] del { display: none; }
+.pinned .mends[data-taken] ins { background: none; box-shadow: none; color: inherit; transition: background-color 700ms, color 700ms; }
+@keyframes comes { 0% { opacity: 0; } }
+.pinned .advice { display: grid; gap: 8px; position: absolute; z-index: 1; right: 16px; top: calc(52px + clamp(18px, 4.4vh, 48px) + 4.6em); width: min(250px, 17.5vw); padding: 14px 16px 16px; border-radius: 14px; box-shadow: 0 0 0 1px var(--line-2); background: var(--raise); font-size: 15px; line-height: 22px; opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity 350ms, translate 600ms var(--ease), visibility 0s 350ms; }
+.stage[data-step='agents'][data-asks] .advice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
+.advice p:first-child { display: flex; align-items: center; gap: 9px; }
+.advice b { font-weight: 550; }
+.choice { display: flex; gap: 8px; margin-top: 6px; }
+.choice button { --h: 32px !important; }
+.choice .press { background: var(--ink); color: var(--page); }
+.choice .chip { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .press { transition: opacity 400ms, translate 600ms var(--ease), scale 160ms var(--ease), background-color 300ms, color 300ms, box-shadow 300ms; }
-.press svg { flex: none; width: 1.05em; height: 1.05em; margin-right: 0.4em; stroke-width: 1.7; }
-.press span + span, .press[data-done] span { max-width: 0; opacity: 0; visibility: hidden; }
-.press[data-done] span + span { max-width: 8em; opacity: 1; visibility: inherit; }
-@media (hover: hover) { .press:not([data-done]):hover { background: light-dark(#000, #fff); } }
+@media (hover: hover) { .press:hover { background: light-dark(#000, #fff); } }
 .press:active { scale: 0.95; }
 .pinned .press { display: flex; }
-.pinned .press { visibility: hidden; pointer-events: none; }
-.choice { display: flex; align-items: center; gap: 12px; margin-top: 1.9em; opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity 400ms, translate 600ms var(--ease), visibility 0s 400ms; }
-.stage[data-step='agents'][data-asks] .choice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
-.answer { position: relative; }
-.stage[data-step='agents'][data-asks] .choice button { visibility: visible !important; pointer-events: auto !important; }
-.stage[data-left] .correction { opacity: 0 !important; transition: opacity 500ms !important; }
-.stage[data-left] .mends :is(ins, svg) { opacity: 0 !important; transition: opacity 300ms !important; }
-.sum { flex-basis: 100%; max-width: calc(3.3em * 316 / 72); }
-.stage[data-step='publish'] .publish { visibility: visible !important; opacity: 1; translate: none; }
-.stage[data-step='publish'] .publish { pointer-events: auto !important; }
-.press[data-done] { background: var(--under); color: var(--ink); box-shadow: none; }
-.tries:has(.publish) { margin-top: 28px; }
 
 .pinned .hill { inset: 0; opacity: 0; pointer-events: none; transition: opacity 900ms; }
 .pinned .hill img { width: 100%; height: 100%; object-fit: cover; object-position: 62% 42%; transform-origin: 62% 46%; scale: 1.06; transition: scale 1600ms var(--ease); }
@@ -274,8 +296,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-pools]:not([data-coarse]) .hill img { scale: none; }
 .pinned .stage[data-step='site'] .hill img { scale: 1; }
 
-/* What can be tried: a light one beside the dark ones that go on. */
-.tries { display: flex; align-items: center; gap: 14px; height: 40px; margin-top: 24px; font-size: 15px; white-space: nowrap; }
+/* A light one beside the dark ones that go on. */
 .chip { background: color-mix(in srgb, var(--raise) 80%, transparent); box-shadow: inset 0 0 0 1px var(--edge-line); color: var(--ink); transition: background-color var(--base), box-shadow var(--base), scale 160ms var(--ease); }
 .chip span { display: flex; align-items: center; gap: 0.5em; }
 .chip:has(svg) { padding-left: calc(var(--h) * 0.42); }
@@ -285,34 +306,23 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .address svg { width: 1.05em; height: 1.05em; }
 .chip:active { scale: 0.96; }
 @media (hover: hover) { .chip:hover, .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } }
-.state { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .one-of { display: flex; padding: 3px; border-radius: 20px; background: var(--under); }
 .one-of button { --h: 34px; gap: 0.45em; font-size: 15px; background: none; color: var(--ink-2); transition: background-color var(--base), color var(--base); }
 .one-of svg { width: 1.1em; height: 1.1em; margin-left: -0.15em; }
 .one-of [aria-pressed='true'] { background: light-dark(#fff, #3a3937); color: var(--ink); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); }
-.pinned .stage .say:is([data-act='write'], [data-act='friends']) button { pointer-events: none; }
-.pinned .stage[data-step='write'] .say[data-act='write'] button, .pinned .stage[data-step='friends'] .say[data-act='friends'] button { pointer-events: auto; }
-.pinned .stage:not([data-step='write']) [data-act='write'] :is(.tries, .far), .pinned .stage:not([data-step='friends']) [data-act='friends'] .tries, .pinned .stage:not([data-step='publish']) [data-act='publish'] .tries { visibility: hidden; transition: opacity 300ms, translate 500ms var(--ease), visibility 0s 300ms; }
-
 /* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
 [data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
-[data-kept], .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
+[data-kept], .pinned .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
 [data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
 [data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
-.far { display: flex; justify-content: space-between; gap: 20px; width: min(100%, 30vw); margin-top: clamp(26px, 5.4vh, 56px); }
-.far > * { margin: 0 !important; }
-.say .far-name { flex: none; padding-top: calc(var(--phone, 224px) * 0.06); color: var(--ink); font: 510 15px/22px var(--sans); }
-.far-name b { font-weight: inherit; }
-.far-name b span + span { display: none; }
-.far-how { display: grid; color: var(--ink-2); font-weight: 400; }
-.far-how span { grid-area: 1 / 1; transition: opacity 300ms; }
-[data-net='on'] .far-how span + span, [data-net='off'] .far-how span:first-child { opacity: 0; }
 /* An iPhone, 434 points wide with its frame. One em is ten of them. */
-.far-screen { --metal: light-dark(#bdb9b1, #57544f); position: relative; isolation: isolate; flex: none; box-sizing: border-box; top: var(--sinks, 0); width: var(--phone, 224px); height: calc(var(--phone, 224px) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 34px 64px -28px var(--falls), 0 10px 22px -14px var(--falls); font-size: calc(var(--phone, 224px) / 43.4); }
+.pinned .far-screen { display: block !important; --metal: light-dark(#bdb9b1, #57544f); --phone: clamp(150px, min(15.2vw, 25.5vh), 260px); position: absolute; z-index: 2; right: 4%; bottom: -5.5vh; isolation: isolate; box-sizing: border-box; width: var(--phone); height: calc(var(--phone) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 34px 64px -28px var(--falls), 0 10px 22px -14px var(--falls); font-size: calc(var(--phone) / 43.4); }
+.pinned .stage:not([data-step='write']) .far-screen { opacity: 0; visibility: hidden; translate: 0 60px; }
+.pinned .far-screen { transition: opacity 400ms, translate 700ms var(--ease), visibility 0s 700ms; }
+.pinned .stage[data-step='write'] .far-screen { transition: opacity 500ms 250ms, translate 900ms var(--ease) 250ms, visibility 0s; }
 /* What one presses at its sides. */
 .far-screen::before { content: ''; position: absolute; z-index: -1; inset: -0.55em -0.9em; background: linear-gradient(var(--metal) 0 0) 0 16.6em / 0.35em 3.2em, linear-gradient(var(--metal) 0 0) 0 23em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 0 30.9em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 100% 25.4em / 0.35em 9.8em; background-repeat: no-repeat; }
 .glass { position: relative; box-sizing: border-box; height: 100%; padding: 12.4em 2.2em 0; border-radius: 6.1em; background: var(--page); overflow: hidden; }
-[data-short] .glass { padding-top: 7em; }
 .glass::after { content: ''; position: absolute; bottom: 0.8em; left: 50%; width: 13.9em; height: 0.5em; margin-left: -6.95em; border-radius: 1em; background: var(--ink); }
 .status b, .status i, .status svg { position: absolute; }
 .status b { left: 0; top: 1.4em; width: 8.05em; font: 600 1.72em/1 -apple-system, BlinkMacSystemFont, var(--sans); text-align: center; }
@@ -324,20 +334,30 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .bar i + i { min-width: 8.8em; }
 .bar svg { width: 1.9em; height: 1.9em; }
 .bar [data-of] { stroke-width: 2.4; }
-[data-short] .bar { display: none; }
-.say .glass strong { margin: 0 0 0.35em; font: 400 3.4em/1.4 var(--large); letter-spacing: 0; }
-.say .glass p { margin: 0; color: var(--ink); font: 500 2.3em/1.8 var(--written); }
-.say .glass p + p { margin-top: 0.5em; }
-:lang(en) .glass p { font-weight: 400 !important; line-height: 1.5 !important; }
+.glass strong { display: block; margin: 0 0 0.45em; font: 650 2.9em/1.4 var(--sans); }
+.glass p { margin: 0; font: 400 2.05em/1.85 var(--sans); }
+.glass p + p { margin-top: 0.5em; }
+:lang(en) .glass p { line-height: 1.55; }
 .glass > :is(strong, p) { transition: opacity 500ms; }
 [data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
 [data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
 
 /* What shares it, as it is in the app. */
-.lend { position: relative; z-index: 1; width: min(384px, 28vw); min-width: 328px; margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; transform-origin: 32px 0; }
+.pinned .lend { display: block; position: absolute; z-index: 3; top: 48px; right: 12px; width: 356px; max-width: calc(100% - 24px); padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; transform-origin: calc(100% - 40px) 0; }
 .lend button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .lend .menu, .lend-people { margin: 0; padding: 0; list-style: none; }
 .lend svg { flex: none; width: 16px; height: 16px; }
+.lend-title { padding: 2px 4px 8px; font-weight: 550; }
+.lend[data-panel='write'] { width: 230px; }
+.lend-versions { margin: 0; padding: 0; list-style: none; }
+.lend-versions li { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; border-radius: 8px; color: var(--ink-2); transition: background-color 300ms, color 300ms; }
+.lend-versions [data-on] { background: var(--under); color: var(--ink); }
+.lend-versions .lend-face { width: 20px; height: 20px; }
+.lend dl { margin: 0; }
+.lend dl div { display: flex; justify-content: space-between; height: 40px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.lend dt { color: var(--ink-2); }
+.lend dd { margin: 0; font-weight: 500; text-autospace: no-autospace; }
+.lend .publish { --h: 40px; width: 100%; margin-top: 10px; background: var(--ink); color: var(--page); font: 550 16px/20px var(--sans); }
 .lend-ask { display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-radius: 9px; background: var(--hover); }
 .lend-ask:focus-within { background: var(--page); box-shadow: var(--shadow-focus); }
 .lend-ask input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; user-select: text; }
@@ -348,9 +368,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .lend-people li { height: 40px; overflow: hidden; transition: height 420ms var(--ease), opacity 420ms; }
 .lend-people [data-lent]:not([data-in]) { height: 0; opacity: 0; visibility: hidden; }
 .lend-one { display: flex; align-items: center; gap: 12px; height: 40px; }
-.lend-face { flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
-.lend .lend-face svg { display: block; width: 100%; height: 100%; }
-.lend .lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
 .lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lend-name b { font-weight: 500; }
 .lend-name span { margin-left: 8px; color: var(--ink-3); transition: opacity 300ms; }
@@ -373,17 +390,16 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .menu li:has([data-set='gone']) { margin-top: 5px; padding-top: 4px; border-top: var(--hair) solid var(--line); }
 .menu [data-set='gone'] { color: var(--danger) !important; }
 @media (hover: hover) { .lend-may:hover, .lend-foot button:hover, .menu button:hover { background: var(--hover) !important; color: var(--ink); } }
-.pinned .stage .say .lend { opacity: 0; visibility: hidden; scale: 0.96; translate: none; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; transition-delay: 0s; }
-.pinned .stage[data-step='friends'] .say .lend[data-open] { opacity: 1; visibility: visible; scale: none; pointer-events: auto; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s; }
-.say[data-act='friends'] { z-index: 3; }
+.pinned .stage .lend { opacity: 0; visibility: hidden; scale: 0.96; translate: none; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; transition-delay: 0s; }
+.pinned .stage .lend[data-open] { opacity: 1; visibility: visible; scale: none; pointer-events: auto; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s; }
 
 /* The last line is whoever's who reads this. */
 .yours { min-height: 2.1em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; }
 .yours:empty::before { content: attr(data-empty); opacity: 0.36; }
 .yours:empty:not(:focus)::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 0.12em; vertical-align: -0.22em; background: currentColor; animation: blinks 1.15s steps(1) infinite; }
-.pinned .yours { opacity: 0; visibility: hidden; }
+.pinned .desk .yours { display: block; opacity: 0; visibility: hidden; }
 .pinned .stage:is([data-step='friends'], [data-step='publish']) .yours[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
-.pinned .stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0.6; }
+.pinned .stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0; }
 
 /* The site: its own name and address, and the mountain behind all of it. */
 .pinned .site { inset: 0; z-index: 5; opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
@@ -414,8 +430,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .post .is, [data-taken] .post .was, .post [data-out]:empty, [data-barred~='mate'] .post [data-said-by='mate'], [data-barred~='guest'] .post [data-said-by='guest'] { display: none; }
 [data-barred~='mate'] .types[data-who='mate'] .caret, [data-barred~='guest'] .types[data-who='guest'] .caret { visibility: hidden; }
 [data-taken] .post .is { display: inline; }
-.looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 18px; color: var(--ink-2); font-size: 15px; }
-.looks .one-of { backdrop-filter: blur(12px); }
+.looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); backdrop-filter: blur(12px); }
 /* Three of the themes that come with it, on the same text. */
 .post, .post * { transition: opacity 300ms; }
 [data-look='blog'] .post { font: 400 16px/1.85 var(--sans); width: min(34vw, 560px); }
@@ -427,25 +442,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 [data-look='photos'] .post strong { margin: 0; font: 600 20px/30px var(--sans); letter-spacing: 0; white-space: normal; }
 [data-look='photos'] .post .by { flex-direction: column; gap: 0; margin-block: 6px 20px; font-size: 14px; line-height: 22px; }
 [data-look='photos'] .post p:not(.by, .lead, [data-out]) { display: none; }
-
-/* The note stands where the sheet stood, and the page comes around it. */
-.pinned .piece { --room: clamp(28px, 3.4vw, 60px); left: calc(var(--second) - var(--room)); top: 50%; width: calc(40vw + var(--room) * 1.6); padding: calc(var(--room) * 0.95) var(--room); translate: 0 -48%; opacity: 0; pointer-events: none; transition: opacity 500ms, translate 700ms var(--ease); }
-.pinned .piece::before { content: ''; position: absolute; inset: 0; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 40px 80px -36px var(--falls); opacity: 0; scale: 0.985; transition: opacity 600ms, scale 900ms var(--ease); }
-.pinned .stage[data-step='kinds'] .piece { opacity: 1; translate: 0 -50%; transition-delay: 160ms; }
-.pinned .piece[data-set]::before { opacity: 1; scale: 1; }
-.pinned .set { position: relative; }
-.pinned .raw { position: absolute; inset: 0; display: block; font: 400 14.5px/1.75 var(--sans); text-align: left; letter-spacing: 0; }
-.raw span { display: block; white-space: nowrap; }
-.pinned h3 .raw { font: 600 21px/1.5 var(--sans); }
-.pinned .facts .raw { display: grid; align-content: center; color: var(--ink-2); font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-size: 13px; }
-.pinned .set > * { transition: opacity 450ms, translate 800ms var(--ease), filter 450ms; transition-delay: calc(var(--at) * 70ms); }
-.pinned .done { opacity: 0; translate: 0 6px; }
-.pinned [data-set] .done { opacity: 1; translate: none; }
-.pinned [data-set] .raw { opacity: 0; translate: 0 -6px; }
-.set:nth-child(1) { --at: 0; } .set:nth-child(2) { --at: 1; } .set:nth-child(3) { --at: 2; } .set:nth-child(4) { --at: 3; } .set:nth-child(5) { --at: 4; } .set:nth-child(6) { --at: 5; }
-/* Of the two lines, the one that is seen now. */
-.pinned [data-act='kinds'] .line { transition: color 700ms; }
-.pinned [data-act='kinds']:not(:has(~ [data-set])) .line + .line, .pinned [data-act='kinds']:has(~ [data-set]) .line:first-child { color: light-dark(#c9c6c0, #55534e); }
 
 /* Whoever else is here: a pointer, a name, and now and then a word. */
 .pinned .hands { display: block; z-index: 7; inset: 0; pointer-events: none; }
@@ -471,9 +467,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .hand[data-hand='you'] .tag b { background: var(--raise); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
 .hand[data-hand^='reader'] .tag b { background: light-dark(rgb(255 255 255 / 0.94), #2c2c2a); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
 .hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
-.pinned [data-kinds] .line { width: fit-content; cursor: pointer; }
-.pinned .stage[data-step='kinds'] [data-kinds] { pointer-events: auto; }
-@media (hover: hover) { .pinned .stage [data-kinds] .line:hover { color: var(--ink-3) !important; } }
 
 /* The stone at the end is the way in, and how far it is filled is how near that is. */
 .pinned .last { left: calc(50% + 0.086 * var(--last)); top: calc(var(--last-y) - 0.179 * var(--last)); width: 0; height: 0; opacity: 0; visibility: hidden; mix-blend-mode: difference; transition: opacity 200ms, visibility 0s 200ms; }
@@ -483,7 +476,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .fill > * { transition: opacity 250ms; }
 .pinned .fill [data-says='ready'] { display: none; }
 .pinned .fill .by-hand { display: block; grid-area: 1 / 1; width: calc(1.1 * var(--last)); fill: currentColor; }
-.by-hand mask path, .sum mask path { fill: none; stroke: #fff; stroke-linecap: butt; stroke-linejoin: round; }
+.by-hand mask path { fill: none; stroke: #fff; stroke-linecap: butt; stroke-linejoin: round; }
 .by-hand mask path { stroke-width: 42; }
 [data-going] .fill .by-hand { opacity: 0; }
 .fill small { margin-top: 0.4em; color: light-dark(#b4b4b4, #f4f4f4); font-size: 15px; }
@@ -497,9 +490,10 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned[data-going] .stage :is(.top, .foot) { opacity: 0; transition: opacity 300ms; }
 .pinned[data-going] .stage[data-step='hello'] .hello > * { opacity: 0; transition: opacity 260ms 60ms; }
 
-/* --- On a phone: the same line down the left, and what is seen below what is said --- */
+/* --- On a phone: the same line down the left, and the app below what is said --- */
 @media (max-width: 760px) {
-  .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(48px, 15.4vw, 72px); --from: calc(104px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); }
+  .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(46px, 14.4vw, 68px); --act: 0.8; --from: calc(104px + env(safe-area-inset-top)); --says: calc(84px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); --desk-y: calc(var(--says) + var(--size) * var(--act) * 1.22 + 104px); }
+  .landing:lang(en) { --desk-y: calc(var(--says) + var(--size) * var(--act) * 2.04 + 104px); }
   @supports (height: 1svh) { .landing { --mid-y: max(100svh, 396px + 91vw); } }
   .wide-only { display: none !important; }
   .arrow { width: 22px; height: 24px; }
@@ -509,45 +503,44 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .tag b svg { width: 17px; height: 17px; }
   .top { margin-top: calc(14px + env(safe-area-inset-top)); }
   .landing .top nav { gap: 26px; }
-  .say p { margin-top: 14px; font-size: 16px; }
   .hello > p { margin-top: 18px; font-size: min(16px, 4.05vw); }
   /* A phone comes closer to letters smaller than these. */
   .hello > p:focus { font-size: 16px; }
   .ways { margin-top: 28px; }
-  .pinned .stage > .sheet { left: var(--left); width: auto; right: var(--right); margin-top: calc(var(--size) * 1.22 + 112px); font-size: min(18px, calc((100vw - 56px) / 19.7)); line-height: 1.9; }
-  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 108px); font-size: 16px; line-height: 1.55; }
-  :lang(ja).pinned .stage > .sheet { font-size: min(18px, calc((100vw - 56px) / 21.2)); }
-  .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
-  .pinned .piece { --room: 20px; left: 14px; right: 14px; top: calc(var(--from) + var(--size) * 2.44 + 62px); width: auto; padding: 24px 18px; translate: 0 14px; font-size: 13.5px; line-height: 1.7; }
-  .pinned .stage[data-step='kinds'] .piece { translate: none; }
-  .pinned .raw { font-size: 13px; line-height: 1.65; }
-  .pinned h3 .raw { font-size: 17px; }
-  .pinned .facts .raw { font-size: 12px; }
-  .tries { margin-top: 14px; gap: 10px; }
-  /* There it is the other way round: this is the phone, and the other one looks in from below. */
-  .pinned .far { position: absolute; left: var(--left); right: var(--right); top: calc(100vh - var(--from) - 104px); top: calc(100svh - var(--from) - 104px - env(safe-area-inset-bottom)); right: auto; display: block; width: calc(100vw - 56px); margin: 0; }
-  .state { font-size: 13px; }
-  .say .far-name { display: flex; justify-content: space-between; padding: 0 0 8px; font-size: 13px; line-height: 20px; }
-  .far-name b span:first-child { display: none; }
-  .far-name b span + span { display: block; }
-  .far-how { justify-items: end; }
-  .far-screen { top: 0; width: auto; height: 82px; margin-bottom: -90px !important; padding: 5px 5px 0; border: 0; border-radius: 15px 15px 0 0; background: #070707; box-shadow: 0 0 0 1px light-dark(#a19d96, #55524d); font-size: 5px; }
-  .glass { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 12px 8px !important; border-radius: 10px 10px 0 0; }
-  .far-screen::before, .glass::after, .status :is(b, svg), .bar, .glass strong, .glass [data-far] span + span { display: none; }
-  /* What goes up under the notch fades. */
-  .status { position: absolute; z-index: 1; inset: 0 0 auto; height: 24px; background: linear-gradient(var(--page) 40%, transparent); }
-  .status i { top: 0; width: 58px; height: 9px; margin-left: -29px; border-radius: 0 0 6px 6px; background: #070707; }
-  .say .glass p { flex: none; font-size: 12.5px; }
-  .lend { width: calc(100vw - 56px); min-width: 0; margin-top: 8px; }
+  .pinned .say[data-act] { width: 100%; }
+  .facts { width: 100%; }
+  /* One fact at a time, and three lines that say which. */
+  .pinned .say:not([data-act='yours']) .facts { grid-template: 2px auto / repeat(3, 1fr); gap: 0 6px; margin-top: 16px; }
+  .pinned .say:not([data-act='yours']) .facts li { display: contents; }
+  .pinned .say:not([data-act='yours']) .facts li::before { position: relative; top: 0; grid-row: 1; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--ink) calc(var(--told, 0) * 100%), var(--edge-line) 0); scale: none; opacity: 1; }
+  .pinned .say:not([data-act='yours']) .facts button { grid-area: 2 / 1 / 3 / 4; gap: 1px; padding: 12px 0; visibility: hidden; }
+  .pinned .say:not([data-act='yours']) .facts [data-now] button { visibility: inherit; }
+  .pinned .say:not([data-act='yours']) .facts li:not([data-now]) :is(b, span) { opacity: 0; transition: none; }
+  .facts b { font-size: 16px; }
+  .facts span { font-size: 14.5px; }
+  .desk { --pad: 20px; border-radius: 16px; }
+  .pinned .desk { left: 12px; right: 12px; bottom: -20px; max-height: none; }
+  .desk-top { height: 48px; padding: 0 8px; }
+  .faces > [data-in] { width: 27px; }
+  .faces .lend-face { width: 24px; height: 24px; }
+  .state { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
+  .sheet { width: auto; margin: 10px var(--pad) 0; font-size: min(17px, calc((100vw - 66px) / 19.7)); line-height: 1.85; }
+  :lang(en) .sheet { width: auto; font-size: 16px; line-height: 1.55; }
+  :lang(ja) .sheet { width: auto; font-size: min(17px, calc((100vw - 66px) / 21.2)); }
+  .sheet strong { margin-bottom: 0.45em; font-size: 1.5em; }
+  .sheet > p + p { margin-top: 0.55em; }
+  .pinned .far-screen { --phone: min(33vw, 17vh); right: 14px; bottom: calc(100lvh - 100svh + 8px); }
+  .pinned .lend { top: 44px; right: 8px; width: calc(100% - 16px); max-width: 356px; }
   .lend-ask input { font-size: 16px; }
-  .tries:has(.publish) { margin-top: 14px; }
+  .pinned .advice { top: calc(48px + 10px + 7.4em); right: var(--pad); left: var(--pad); width: auto; }
+  .stage[data-step='agents'][data-asks] .sheet > [data-mends] ~ p { opacity: 0; }
   .yours { min-height: 0; font-size: max(16px, 1em); }
+  .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
   .site-top { margin-top: calc(14px + env(safe-area-inset-top)); }
   .site-top span { gap: 22px; }
   /* As in a phone's own browser, the address is at the bottom. */
   .address { top: auto; bottom: calc(20px + env(safe-area-inset-bottom)); min-width: calc(100vw - 56px); height: 44px; border-radius: 22px; }
-  .looks { left: 0; right: 0; bottom: calc(76px + env(safe-area-inset-bottom)); flex-direction: column; gap: 10px; }
-  .looks > span { display: none; }
+  .looks { left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); translate: -50% 0; }
   .post { width: auto; right: var(--right); font-size: 15px; }
   .post .by { margin-block: 8px 14px; font-size: 14px; }
   .post p:not(.by, .lead, [data-out]) { display: none; }
@@ -559,29 +552,20 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 }
 /* With the bars of a browser around it, or a small phone. */
 @media (max-width: 760px) and (max-height: 750px) {
-  .landing { --from: calc(84px + env(safe-area-inset-top)); --mid-y: max(100vh, 380px + 91vw); }
+  .landing { --from: calc(84px + env(safe-area-inset-top)); --says: calc(72px + env(safe-area-inset-top)); --size: clamp(42px, 12.6vw, 60px); --mid-y: max(100vh, 380px + 91vw); }
   .hello > p { margin-top: 14px; }
   .ways { margin-top: 24px; }
-  .pinned .piece { padding-block: 18px; font-size: 13px; line-height: 1.6; }
-  .piece h3 { font-size: 1.75em; }
-  .piece h3 + .by { margin: 0.2em 0 1em; }
-  .set + .set { margin-top: 0.8em; }
-  .pinned .stage > .sheet { margin-top: calc(var(--size) * 1.22 + 108px); font-size: min(15.5px, calc((100vw - 56px) / 19.7)); line-height: 1.75; }
-  .pinned .far { margin-top: 14px; }
-  .far-screen { height: 68px; }
-  :lang(en).pinned .stage > .sheet { margin-top: calc(var(--size) * 2.04 + 104px); font-size: 15px; line-height: 1.45; }
-  .pinned .sheet p + p { margin-top: 0.5em; }
+  .sheet { font-size: min(15.5px, calc((100vw - 66px) / 19.7)); line-height: 1.75; }
+  :lang(en) .sheet { font-size: 15px; line-height: 1.45; }
 }
-/* All of the text and another device beside it are too much for these. */
-@media (max-width: 760px) and (max-height: 700px) { :lang(en) .far { display: none !important; } }
-@media (max-width: 760px) and (max-height: 600px) {
-  .landing { --from: calc(70px + env(safe-area-inset-top)); }
-  .pinned .stage > .sheet { font-size: 15px; line-height: 1.65; }
-  .far { display: none !important; }
-}
-@media (max-width: 400px) { .one-of button { padding: 0 14px; } .tries .one-of svg { display: none; } }
 /* A low window: whoever writes a line there sees it on the site. */
 @media (min-width: 761px) and (max-height: 760px) {
-  .landing { --from: 22vh; }
+  .landing { --from: 22vh; --says: 19vh; }
   .post:has([data-out]:not(:empty)) p:is(:nth-of-type(4), :nth-of-type(5)) { display: none; }
+}
+/* What an agent says goes under it where there is no room beside it. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .landing { --desk-x: 45vw; }
+  .sheet { margin-left: 28px; font-size: min(15.5px, calc((55vw - 36px - 56px) / 19.7)); }
+  .pinned .advice { width: 250px; top: calc(52px + clamp(18px, 4.4vh, 48px) + 8.4em); }
 }

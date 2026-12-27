@@ -59,10 +59,11 @@ export function fly(hand: Hand, aim: Aim | undefined, { home, wide, took, clock,
   element.toggleAttribute('data-quiet', aim?.quiet ?? false);
   if (hand.says !== aim?.says) {
     hand.says = aim?.says;
-    for (const line of element.querySelectorAll<HTMLElement>('[data-says-when]')) line.toggleAttribute('data-on', line.dataset.saysWhen === hand.says);
+    hand.long = 0;
+    for (const line of element.querySelectorAll<HTMLElement>('[data-says-when]')) if (line.toggleAttribute('data-on', line.dataset.saysWhen === hand.says)) hand.long = line.offsetWidth;
   }
-  // Its name stays in the window.
-  hand.long ||= hand.tag.firstElementChild!.clientWidth;
+  // Its name stays in the window, and what it says.
+  hand.long = Math.max(hand.long, hand.tag.firstElementChild!.clientWidth);
   const over = aim ? Math.max(0, Math.min(hand.long + 26, hand.x + 27 + hand.long - wide)) : 0;
   hand.tag.style.translate = over > 0.5 ? `${-over}px 0` : '';
   if (!aim && Math.hypot(home.x - hand.x, home.y - hand.y) < 30) { hand.seen = false; delete element.dataset.seen; return false; }

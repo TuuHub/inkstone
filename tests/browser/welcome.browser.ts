@@ -32,7 +32,7 @@ test('what somebody writes over the headline is the post they go on with', async
 test('scrolling on at the end of the first page leads in', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/en');
-  await page.evaluate(() => scrollTo(0, 4.6 * innerHeight));
+  await page.evaluate(() => scrollTo(0, 5.6 * innerHeight));
   await expect(page.locator('.stage')).toHaveAttribute('data-step', 'last', FRONT);
   // Nobody is taken in for having come this far.
   await page.waitForTimeout(1500);
@@ -45,8 +45,10 @@ test('the first page can be read without a script, and is as wide as a phone', a
   const context = await browser.newContext({ baseURL, locale: 'zh-CN', viewport: { width: 360, height: 640 }, javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('/');
-  for (const name of ['和喜欢的人写', '和 AI Agent 写', '一条笔记', '船上有三个人']) await expect(page.getByRole('heading', { name })).toBeVisible();
+  for (const name of ['和喜欢的人写', '和 AI Agent 写', '随手发布', '都是你的']) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   await expect(page.getByText('湖中焉得更有此人').first()).toBeVisible();
+  await expect(page.getByText('不用注册，留个名字就行')).toBeVisible();
+  await expect(page.getByRole('link', { name: /代码公开/u })).toHaveAttribute('href', /github\.com/u);
   await context.close();
 });
 
@@ -60,7 +62,7 @@ test('the first page tells its story as far as somebody has scrolled, and nothin
   await page.goto('/zh');
   const stage = page.locator('.stage');
   const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
-  for (const [screens, step] of [[0, 'hello'], [0.4, 'dive'], [1, 'write'], [1.6, 'friends'], [2.2, 'agents'], [2.8, 'publish'], [3.3, 'site'], [3.9, 'kinds'], [4.5, 'last']] as const) { await to(screens); await expect(stage).toHaveAttribute('data-step', step, FRONT); }
+  for (const [screens, step] of [[0, 'hello'], [0.4, 'dive'], [1, 'write'], [1.9, 'friends'], [2.8, 'agents'], [3.7, 'publish'], [4.4, 'site'], [5, 'yours'], [5.6, 'last']] as const) { await to(screens); await expect(stage).toHaveAttribute('data-step', step, FRONT); }
   // Whoever scrolls past what an agent suggests has not said yes to it.
   await expect(stage).toHaveAttribute('data-left', '');
   await expect(stage.locator('.mends')).not.toHaveAttribute('data-taken', '');
@@ -83,17 +85,33 @@ async function plays(page: Page) {
   };
 }
 
+test('each claim of the first page has three facts, and a press on one shows it again', async ({ page }) => {
+  const { stage, press, to } = await plays(page);
+  await to(1.9);
+  const facts = stage.locator('[data-act="friends"] .facts li');
+  await expect(facts).toHaveCount(3);
+  await expect(facts.nth(2)).toHaveAttribute('data-now', '', FRONT);
+  await press(facts.nth(0).getByRole('button'));
+  await expect(facts.nth(0)).toHaveAttribute('data-now', '');
+  await expect(stage.locator('[data-panel="friends"]')).toHaveAttribute('data-open', '', FRONT);
+  // And it goes on from there by itself.
+  await expect(facts.nth(1)).toHaveAttribute('data-now', '', FRONT);
+  await to(2.8);
+  await expect(stage).toHaveAttribute('data-step', 'agents', FRONT);
+});
+
 test('without a net the text on the first page goes on being written, and the other device has it once there is one again', async ({ page }) => {
   const { stage, press, to, written, button } = await plays(page);
   const kept = stage.locator('.types[data-who="you"] [data-kept]').last();
-  const far = stage.locator('.far [data-far] > :first-child').last();
+  const far = stage.locator('.far-screen [data-far] > :first-child').last();
   const last = 'Washing and mending were done out of the house,';
   await to(1);
-  await press(button('Offline'));
-  await expect(stage).toHaveAttribute('data-net', 'off');
+  // At first the net goes away by itself. Whoever presses the sign has it back, or takes it away for longer.
+  await expect(stage).toHaveAttribute('data-net', 'off', FRONT);
+  for (const net of ['on', 'off']) { await press(button('Offline mode')); await expect(stage).toHaveAttribute('data-net', net); }
   await expect(kept).toHaveText(last, FRONT);
   await expect(far).toBeEmpty();
-  await press(button('Online'));
+  await press(button('Offline mode'));
   await expect(stage).toHaveAttribute('data-net', 'on');
   await expect(far).toHaveText(last, FRONT);
   await expect(written('you').last()).toHaveText(last);
@@ -101,11 +119,12 @@ test('without a net the text on the first page goes on being written, and the ot
 });
 
 test('on the first page friends come to write as far as they are let, and so does whoever is asked by name', async ({ page }) => {
-  const { stage, press, to, hand, written } = await plays(page);
-  await to(1.6);
+  const { stage, press, to, hand, written, button } = await plays(page);
+  await to(1.9);
   for (const who of ['mate', 'guest']) await expect(hand(who)).toHaveAttribute('data-seen', '', FRONT);
   await expect(written('mate')).toHaveText('by me. You’re welcome.', FRONT);
   // Who may only read has written nothing, and the other has all the same.
+  await press(button('Share'));
   const lent = (who: string) => stage.locator(`[data-lent="${who}"]`);
   const lets = async (who: string, what: string) => { await press(lent(who).locator('button')); await press(stage.locator('.menu').getByRole('button', { name: what, exact: true })); };
   await lets('mate', 'Read');
@@ -121,13 +140,13 @@ test('on the first page friends come to write as far as they are let, and so doe
 
 test('what the agents found on the first page is up to whoever reads it, and goes out as they left it', async ({ page }) => {
   const { stage, press, to, hand, button } = await plays(page);
-  await to(2.2);
+  await to(2.8);
   // They wait for a yes, and who it is about comes to hear it.
   await press(button('Accept'));
   await expect(stage.locator('.mends')).toHaveAttribute('data-taken', '', FRONT);
   await expect(hand('mate')).toHaveAttribute('data-seen', '', FRONT);
-  await to(2.8);
-  await press(button('Publish'));
+  await to(3.7);
+  await press(stage.locator('[data-panel="publish"]').getByRole('button', { name: 'Publish' }));
   await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
   await expect(stage.locator('.post').getByText('near Mom', { exact: true })).toBeVisible();
   await press(button('Photos'));
@@ -139,17 +158,17 @@ test('a line that somebody puts under the text of the first page goes out with i
   await page.goto('/en');
   const stage = page.locator('.stage');
   const to = (screens: number) => page.evaluate((far) => scrollTo(0, far * innerHeight), screens);
-  await to(1.6);
+  await to(1.9);
   const line = stage.getByRole('textbox', { name: 'Add a line of your own' });
   await expect(line).toBeVisible(FRONT);
   await line.click({ force: true });
   await page.keyboard.type('Room for one more?');
   await page.keyboard.press('Enter');
-  await to(3.3);
+  await to(4.4);
   await expect(stage).toHaveAttribute('data-step', 'site', FRONT);
   await expect(stage.locator('.post')).toContainText('Room for one more?');
-  await to(3.9);
-  await expect(stage).toHaveAttribute('data-step', 'kinds', FRONT);
+  await to(5);
+  await expect(stage).toHaveAttribute('data-step', 'yours', FRONT);
   await page.locator('.top').getByRole('button').first().click({ force: true });
   await expect(textOf(page)).toContainText('Room for one more?', FRONT);
   await expect(page).toHaveURL(/\/p\/demo-lake$/u);
