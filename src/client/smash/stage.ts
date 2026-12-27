@@ -145,10 +145,13 @@ export function build(): Stage {
     if (wild < 0.004 && Math.abs(moved.x) + Math.abs(moved.y) < 0.15 && Math.abs(moved.vy) < 4) { rest(); return; }
     // It trembles as something heavy does, and not as a bad picture.
     const most = (isNarrow() ? 8 : 15) * wild;
-    off.x = moved.x + most * (0.62 * sin(clock * 88) + 0.38 * sin(clock * 137 + 1.7));
-    off.y = moved.y + most * (0.62 * sin(clock * 97 + 0.8) + 0.38 * sin(clock * 151 + 2.9));
+    const whole = flying.bears < 0.5 ? Math.round : (px: number) => px;
+    off.x = whole(moved.x + most * (0.62 * sin(clock * 88) + 0.38 * sin(clock * 137 + 1.7)));
+    off.y = whole(moved.y + most * (0.62 * sin(clock * 97 + 0.8) + 0.38 * sin(clock * 151 + 2.9)));
     for (const { style } of [shaken, letters]) {
       style.translate = `${off.x.toFixed(2)}px ${off.y.toFixed(2)}px`;
+      // To turn a whole page is much to ask of a machine without a graphics card.
+      if (flying.bears < 0.5) { style.rotate = style.scale = ''; continue; }
       style.rotate = `${(0.6 * wild * sin(clock * 71 + 0.4)).toFixed(3)}deg`;
       style.scale = String((1 + 0.014 * wild).toFixed(4));
     }
@@ -210,7 +213,7 @@ export function build(): Stage {
     const [first, bright, dull] = burning();
     const fires = all();
     const heavy = force > 1.4;
-    const more = force * (1 + 1.6 * hot) * (calm ? 0.3 : isNarrow() ? 0.85 : 1);
+    const more = flying.bears * force * (1 + 1.6 * hot) * (calm ? 0.3 : isNarrow() ? 0.85 : 1);
     const reach = size / 17;
 
     // On a dark page the last of the glow would be too dark to read.
@@ -322,7 +325,7 @@ export function build(): Stage {
   function opens(x: number, y: number): void {
     const [one, two] = [oneOf(all()), oneOf(all())];
     const shape = oneOf(['ball', 'ball', 'ring', 'heart', 'willow', 'star'] as const);
-    const many = (isNarrow() ? 74 : 110) * (shape === 'ball' || shape === 'willow' ? 1 : 0.7);
+    const many = flying.bears * (isNarrow() ? 74 : 110) * (shape === 'ball' || shape === 'willow' ? 1 : 0.7);
     const [far, turned] = [any(330, 560) * (isNarrow() ? 0.72 : 1), random() * PI * 2];
     flying.add({ kind: STAR, x, y, colour: one, life: 0.22, long: 110, wide: 110, alpha: 0.9, glows: 0.95, grows: 1.3 });
     for (let n = 0; n < many; n++) {
@@ -431,7 +434,7 @@ export function build(): Stage {
     const whole = ms + (letter.range ? 230 : 520);
     const tilt = any(-16, 16);
     // The ones behind it are where it was a moment ago.
-    for (const [late, seen] of from > 5 ? [[0, 1], [22, 0.3], [44, 0.14]] as const : [[0, 1], [18, 0.22]] as const) {
+    for (const [late, seen] of flying.bears < 0.5 ? [[0, 1]] as const : from > 5 ? [[0, 1], [22, 0.3], [44, 0.14]] as const : [[0, 1], [18, 0.22]] as const) {
       const it = document.createElement('span');
       it.textContent = letter.said;
       it.lang = document.activeElement?.closest<HTMLElement>('[lang]')?.lang ?? '';
@@ -493,7 +496,7 @@ export function build(): Stage {
     pile.jolt(calm ? 0 : 1500, at.x, floor());
     const fires = all();
     for (const [grows, life] of [[84, 0.9], [66, 1], [46, 1.1], [28, 1.2]] as const) flying.add({ kind: RING, ...at, colour: oneOf(fires), life, long: 16, wide: 16, glows: 0.8, grows });
-    for (let n = 0; n < (calm ? 60 : 1300 * (show.less ?? 1)); n++) {
+    for (let n = 0; n < flying.bears * (calm ? 60 : 1300 * (show.less ?? 1)); n++) {
       const way = any(-PI, PI);
       const fast = any(300, 2300);
       bit(at.x, at.y, cos(way) * fast, sin(way) * fast - 200, oneOf(fires), 1.2, any(0.6, 2.6));
@@ -502,7 +505,7 @@ export function build(): Stage {
     slam();
     for (let n = 0; n < 4; n++) later.push({ at: clock + n * 0.07, run: () => lightning(any(0.1, 0.9) * window.innerWidth, any(0.5, 1) * floor()) });
     // From below too, where all that fell lies.
-    for (let n = 0; n < 380; n++) bit(random() * window.innerWidth, floor() - 1, any(-160, 160), -any(400, 2100), oneOf(fires), 1.2, any(0.8, 2));
+    for (let n = 0; n < 380 * flying.bears; n++) bit(random() * window.innerWidth, floor() - 1, any(-160, 160), -any(400, 2100), oneOf(fires), 1.2, any(0.8, 2));
     for (let n = 0; n < 6; n++) later.push({ at: clock + 0.1 + n * 0.09, run: () => thrown(any(0.1, 0.9) * window.innerWidth, floor() * any(0.3, 0.8), oneOf([...DUANG]), 2) });
   }
   /** After so many blows the next show begins, and with a bang. */
@@ -530,6 +533,7 @@ export function build(): Stage {
   }
 
   function tick(now: number): void {
+    flying.paced((now - then) / 1000);
     const real = min(0.034, (now - then) / 1000);
     then = now;
     clock += real;

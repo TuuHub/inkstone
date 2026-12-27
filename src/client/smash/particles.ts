@@ -77,8 +77,11 @@ export class Particles extends Flight {
   readonly #dense: WebGLUniformLocation | null = null;
   readonly pictures: Pictures;
   readonly pile: Pile;
+  /** From 1 down to 0.12: how much of it the machine can bear. Where there is no graphics card, or an old one, there is less of it, and the page goes on as smoothly as it does without. */
+  bears = 1;
   /** A new picture is there in one size only. */
   #fresh = false;
+  #takes = 1 / 60;
 
   constructor(most: number, letters: () => string) {
     super();
@@ -127,11 +130,20 @@ export class Particles extends Flight {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  /** `took`: from one frame to the next, in seconds. */
+  paced(took: number): void {
+    // One that is late says nothing, and neither does a page that nobody looked at.
+    if (took > 0.5) return;
+    this.#takes += (took - this.#takes) * 0.2;
+    if (this.#takes > 0.03) this.bears = Math.max(0.12, this.bears * 0.93);
+    else if (this.#takes < 0.021) this.bears = Math.min(1, this.bears * 1.004);
+  }
+
   draw(width: number, height: number, night: boolean, ash: Colour): void {
     const gl = this.#gl;
     if (!gl) return;
     // On a very large screen a little coarser, which nobody sees in what flies.
-    const scale = Math.min(window.devicePixelRatio, 2, Math.sqrt(6e6 / (width * height)));
+    const scale = Math.min(window.devicePixelRatio, 2, Math.sqrt(6e6 / (width * height))) * Math.max(0.4, Math.sqrt(this.bears));
     const [across, down] = [Math.round(width * scale), Math.round(height * scale)];
     if (this.canvas.width !== across || this.canvas.height !== down) { this.canvas.width = across; this.canvas.height = down; }
     const [all, sent] = [this.all, this.#sent];
