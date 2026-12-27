@@ -39,6 +39,9 @@ const TASK: Task = {
 const changed = (id: string, more: object) => CLEAN.map((item) => (item.id === id ? { ...item, ...more } : item));
 const without = (...ids: string[]) => CLEAN.filter((item) => !ids.includes(item.id));
 
+// A frame is given no way by libavoid: with so little room between two, what X6 finds is knotted.
+const KNOTTED: Said[] = [164, 284].map((y, at) => node(['d', 'e'][at]!, 640, y, '', { kind: 'frame', w: 160, h: 72 }));
+
 const FIELD: Said = { id: 'code', kind: 'field', x: 640, y: 400, w: 160, text: '验证码\n请输入' };
 
 const BROKEN: [string, Check[], Said[]][] = [
@@ -48,13 +51,12 @@ const BROKEN: [string, Check[], Said[]][] = [
   ['words are cut off', ['clipped'], [...CLEAN, { id: 'd', kind: 'bars', x: 640, y: 400, text: `${'很长的标签'.repeat(12)}: 3\n乙: 5` }]],
   ['a line runs through a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 36], [840, 36])]],
   ['a line runs along the edge of a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 72], [840, 72])]],
-  // The way there is too long to be gone round, so the line goes straight through both, and its arrow is under the second.
-  ['a line runs under the things it joins', ['through'], [...CLEAN, node('d', 640, 400, ''), node('e', 2440, 752, ''), line('l', 'd', 'e', { fromSide: 'left', toSide: 'bottom' })]],
+  // It leaves by the left for what is to the right, and goes straight there.
+  ['a line runs under the thing it joins', ['through'], [...CLEAN, node('d', 640, 400, ''), line('l', 'd', [900, 436], { fromSide: 'left' })]],
   // Words are moved off things, and off other lines where there is room. Between two that run close by there is none.
   ['a label is covered', ['label'], [...CLEAN, line('l', [640, 36], [840, 36], { text: '好' }), line('m', [640, 29], [840, 29]), line('o', [640, 43], [840, 43])]],
   ['lines lie on each other', ['lines'], [...CLEAN, line('l', [640, 0], [840, 0]), line('m', [700, 0], [900, 0])]],
-  // The side it is to reach is only 20px on from where it leaves.
-  ['a line is curled up on itself', ['lines'], [...CLEAN, node('d', 640, 400, ''), node('e', 740, 528, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'left' })]],
+  ['a line is curled up on itself', ['lines'], [...CLEAN, ...KNOTTED, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' })]],
   ['edges miss by a little', ['align'], [...CLEAN, node('d', 640, 0, ''), node('e', 645, 136, '')]],
   ['a word is missing', ['words'], changed('c', { text: '打款' })],
   ['a connection is missing', ['links'], without('bc')],
@@ -94,8 +96,7 @@ test.describe('the scorer of boards', () => {
   });
 
   test('a knot in a line under its own words is not seen', async () => {
-    const two = [node('d', 640, 124, '', { kind: 'diamond' }), node('e', 640, 284, '', { kind: 'diamond' })];
-    const joined = (more: object) => code([...CLEAN, ...two, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top', ...more })]);
+    const joined = (more: object) => code([...CLEAN, ...KNOTTED, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top', ...more })]);
     expect(Object.keys(await wrong(TASK, [joined({})]))).toEqual(['lines']);
     expect(await wrong(TASK, [joined({ text: '正常' })])).toEqual({});
   });
@@ -120,11 +121,17 @@ test.describe('the scorer of boards', () => {
     expect(Object.keys(await found(pill('启动资金\n35 万')))).toEqual(['clipped']);
   });
 
-  // With little room between two, the way found for a line can be a hook along the side of each.
+  // With too little room between two for libavoid to give a way, what X6 finds can be a hook along the side of each.
   test('a line that runs along the sides of the things it joins goes into neither', async () => {
-    const joined = (y: number) => found(node('d', 640, 0, ''), node('e', 640, y, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' }));
+    const joined = (y: number) => found(node('d', 640, 0, ''), node('e', 720, y, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' }));
     expect(await joined(208)).toEqual({});
-    expect(await joined(112)).toEqual({ through: ['line l runs along the side of d, which it joins', 'line l runs along the side of e, which it joins'] });
+    expect(await joined(80)).toEqual({ through: ['line l runs along the side of d, which it joins', 'line l runs along the side of e, which it joins'] });
+  });
+
+  // A title stands in one line however long it is, unlike the words of a line, and is gone around to its end.
+  test('a line is found a way that crosses no part of a long title of a frame', async () => {
+    const frame: Said = { id: 'g', kind: 'frame', x: 640, y: 100, w: 640, h: 260, text: 'The services that take a request from outside and pass it on to the others' };
+    expect(await found(frame, node('d', 840, 0, ''), node('e', 840, 260, ''), line('l', 'd', 'e'))).toEqual({});
   });
 
   test('a button level with the box of the field it stands beside', async () => {

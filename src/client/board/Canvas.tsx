@@ -11,8 +11,9 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { BOARD_CSS, edgeOf, itemOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
+import { BOARD_CSS, edgeOf, itemOf, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
 import { tableFrom, ticked } from '#widgets/board-rows.ts';
+import { loadWays } from '#widgets/board-ways.ts';
 import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
@@ -24,6 +25,8 @@ import { isDark } from '../theme.ts';
 import { Button, Dialog, Notes, say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 import { SHAPES, wordsFor } from './kinds.ts';
+// By its file: the library gives no name for it.
+import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
 import { keepLive, raise, type Live } from './live.ts';
 import { keepMarks, type Mark } from './marks.ts';
 import { Pick, stay, type Picked } from './Pick.tsx';
@@ -469,7 +472,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         window.setTimeout(() => { if (!left) { at.resetSelection(node); write(node, true); } });
       };
       // A line goes by right angles only while both of its ends are at things.
-      at.on('edge:connected', ({ edge }: { edge: Edge }) => redraw(edge, itemOf(edge)));
+      // Put back where it was, nothing of it is different and it would keep the way it was drawn anew with.
+      at.on('edge:connected', ({ edge }: { edge: Edge }) => { redraw(edge, itemOf(edge)); tidy(at); });
       // Let go on the ground, the graph says of a line that was pulled out only that the press on it is over.
       at.on('edge:mouseup', ({ edge }) => {
         const was = pulled;
@@ -578,6 +582,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     };
     // What goes wrong here is not caught by what catches it while the app is drawn.
     void held.ready.then(async () => {
+      // Without it the lines go as X6 finds them.
+      await loadWays(AVOID).catch((error: unknown) => console.warn(error));
       const standing = body && !gone ? await inText(held.doc, on.name, code) : null;
       if (!gone) end = begin(held.doc, standing);
     }).catch(onWrong);

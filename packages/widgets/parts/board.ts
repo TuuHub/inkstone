@@ -6,12 +6,15 @@
 import { Graph } from '@antv/x6';
 
 import INTER from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2' with { type: 'dataurl' };
+// By its file: the library gives no name for it.
+import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm' with { type: 'dataurl' };
 import PARTS from '../../ui/src/parts.css' with { type: 'text' };
 import TOKENS from '../../ui/src/tokens.css' with { type: 'text' };
 import { iconMarkup, type IconName } from '../../ui/src/icons.tsx';
 import { boardChanges, wordChanges } from '../src/board-changes.ts';
 import { around, BOARD_CSS, draw, shapes } from '../src/board-draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
+import { loadWays } from '../src/board-ways.ts';
 
 const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
 const root = document.documentElement;
@@ -104,6 +107,10 @@ void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
   const written = board.items.map((item) => item.text ?? '').join('');
   await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), document.fonts.load("450 14px 'Chinese Fitted'", written)]).catch(() => undefined);
+  // What finds the ways of the lines, out of the page itself. Without it they go as X6 finds them.
+  // To Bun's types a .wasm is a module; here it is its bytes in words.
+  const engine = AVOID as unknown as string;
+  await loadWays(Uint8Array.from(atob(engine.slice(engine.indexOf(',') + 1)), (letter) => letter.charCodeAt(0))).catch((error: unknown) => console.warn(error));
   /** What is drawn: what is on the board, and under it what is not any more. */
   let { items, parts } = board;
   /** The board as it was, while what was changed since is looked at. */

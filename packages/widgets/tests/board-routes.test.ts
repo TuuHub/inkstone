@@ -68,3 +68,15 @@ test('sides fit while the line need not turn back from them', () => {
   expect([fits(a, above, 'top', 'bottom'), fits(a, above, 'bottom', 'top'), fits(a, above, 'right', 'right')]).toEqual([true, false, true]);
   expect([fits(a, beside, 'right', 'left'), fits(a, beside, 'bottom', 'top')]).toEqual([true, false]);
 });
+
+test('the words of a line keep off a line beside it, and off a thing before a line', () => {
+  // As a run drew it: "fine" lay across the way back, 9px beside its own.
+  const along = (ratio: number) => ({ x: 100, y: 400 * ratio });
+  const beside = Array.from({ length: 101 }, (_, at) => ({ x: 109, y: at * 4 }));
+  const size = labelSize('没问题');
+  const { distance, offset } = labelPlace(along, size, [], beside);
+  expect(along(distance).x + (offset?.x ?? 0) + size[0] / 2).toBeLessThanOrEqual(109);
+  // Lines all about it: a thing is still worse to lie on than a line.
+  const about = Array.from({ length: 61 }, (_, x) => Array.from({ length: 101 }, (__, y) => ({ x: x * 10 - 200, y: y * 4 }))).flat();
+  expect(labelPlace(along, size, [box(20, 150)], about)).toEqual(labelPlace(along, size, [box(20, 150)]));
+});
