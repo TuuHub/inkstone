@@ -209,9 +209,8 @@ export class Sync {
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     // Before the texts that it speaks of, as those may only become more.
     const whole = await sync.disk.get<Whole | null>('whole');
-    const [records, pending, bodies, last, db, known, unseen, there] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
-      sync.disk.get<string[]>('unseen'), sync.disk.get<There>('there'),
+    const [{ records, pending, sync: last, there }, bodies, db, known, unseen] = await Promise.all([
+      sync.disk.records(), sync.disk.bodies(), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'), sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -223,11 +222,11 @@ export class Sync {
     sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
-    sync.there = there ?? sync.there;
+    sync.there = there;
     sync.pending = sync.withoutThere(pending).map(sync.onward);
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
-    sync.lastSync = last ?? 0;
+    sync.lastSync = last;
     sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.

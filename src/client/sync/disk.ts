@@ -336,8 +336,15 @@ export class Disk {
     if (holds()) await this.set('whole', whole);
   }
 
-  records(): Promise<Snapshot[]> {
-    return done(this.db.transaction('records').objectStore('records').getAll()) as Promise<Snapshot[]>;
+  /** The records, how far they are, and what waits to be sent: as they were at one moment, or a page that opens could take a change for one that its records have. */
+  async records(): Promise<{ records: Snapshot[]; pending: PendingTx[]; sync: number; there: There }> {
+    const tx = this.db.transaction(['records', 'pending', 'meta']);
+    const meta = tx.objectStore('meta');
+    const [records, pending, sync, there] = await Promise.all([
+      done(tx.objectStore('records').getAll()) as Promise<Snapshot[]>, done(tx.objectStore('pending').getAll()) as Promise<PendingTx[]>,
+      done(meta.get('sync')) as Promise<number | undefined>, done(meta.get('there')) as Promise<There | undefined>,
+    ]);
+    return { records, pending: pending.sort(inTurn), sync: sync ?? 0, there: there ?? new Map() };
   }
 
   /**
