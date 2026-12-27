@@ -45,7 +45,7 @@ export function inShort({ kind, by, at }: Need): string {
 /** In a row that shows their faces. */
 const ASKED: Partial<Record<Need['kind'], string>> = { publish: t('Asks to publish'), answer: t('Waiting for you'), changes: t('Made changes') };
 /** In a list of them. */
-const inFull = (need: Need): string => (need.kind === 'changes' ? t('{by} changed {what}', { by: named(need.by), what: touched(need.unread) })
+export const inFull = (need: Need): string => (need.kind === 'changes' ? t('{by} changed {what}', { by: named(need.by), what: touched(need.unread) })
   : need.kind === 'answer' && need.by.length > 1 ? t('{by} wait for an answer', { by: named(need.by) }) : inShort(need));
 
 const AT_MOST = 3;

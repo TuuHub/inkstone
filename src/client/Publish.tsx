@@ -162,7 +162,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
       open={open}
       onOpen={onOpen}
       button={(props) => (
-        <Button {...props} kind={canSend ? 'main' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
+        <Button {...props} kind={canSend ? 'plain' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
           {canSend ? (narrow ? undefined : label) : <><Dot state={standing} />{!narrow && label}</>}
         </Button>
       )}

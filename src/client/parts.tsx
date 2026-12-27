@@ -213,6 +213,23 @@ function follow(was: string, now: string, at: number): number {
   return Math.max(start, at >= was.length - end ? at + now.length - was.length : now.length - end);
 }
 
+/**
+ * What a notice at the foot of a post is about, which opens to show it. Looking
+ * decides nothing, so it is no button beside those that do. `made`: what came of it.
+ */
+export function Looks({ mark, words, made, tip, disabled, onOpen }: { mark: React.ReactNode; words: string; made?: string | null; /** When and why, on hover. */ tip?: string; disabled?: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className="agent-look" aria-expanded={false} disabled={disabled} data-tip={tip ?? t('Show changes')} onClick={onOpen}>
+      {mark}
+      <span className="agent-said">
+        <span className="agent-line"><span>{words}</span><Icon name="right" /></span>
+        {made && <span className="agent-made">{made}</span>}
+      </span>
+      <span className="unseen">{t('Show changes')}</span>
+    </button>
+  );
+}
+
 /** As high as its lines, where a browser does not do that by itself. */
 export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, shown: string): void {
   React.useLayoutEffect(() => {

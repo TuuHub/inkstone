@@ -5,18 +5,19 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { bodyId, type Part, type Post } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { bodyId, isPerson, type Part, type Post } from '#core/shared/model.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { countOf } from '#core/shared/needs.ts';
-import { FIELD_NAMES } from './parts.tsx';
+import { countOf, type Caller } from '#core/shared/needs.ts';
+import { FIELD_NAMES, Looks } from './parts.tsx';
 import { prefer, usePrefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
-import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
+import { Faces, inFull, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
@@ -125,32 +126,40 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
   const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');
-  // The faces say who, where there is no room for the names.
+  // What else waits is not more of the same: its sign says what it is, and it stands apart from what is done about this.
+  const others = rest.flatMap((need) => (need.kind === 'changes' ? [] : inFull(need)));
   const more = rest.length > 0 && (
-    <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
+    <Pop label={t('For you')} placement="top-end" button={(props) => (
+      <button type="button" className="button button-quiet entry-rest" aria-label={listed(others)} data-tip={others.join('\n')} {...props}>
+        {rest.map((need) => <React.Fragment key={need.kind}><Icon name={need.kind === 'answer' ? 'comment' : 'upload'} />{need.kind === 'answer' && countOf([need])}</React.Fragment>)}
+      </button>
+    )}>
       {(shut) => <Menu items={needItems(post, rest, seeing)} onDone={shut} />}
     </Pop>
   );
   if (!unread) {
     return (
       <div className="agent-bar" role="region" aria-label={t('For you')}>
-        <Faces of={now.by} size={34} />
+        <Whose by={now.by} />
         <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p data-whole>{asked!.note}</p>}</div>
-        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
-        <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
+        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button kind="plain" disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
+        <Button kind="main" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
       </div>
     );
   }
 
   const several = unread.by.length > 1;
+  const whys = (unread.jobs ?? []).flatMap(({ why }) => why || []);
+  const made = becameOf(post) || whys.join(' · ');
   const decide = <Decide post={post} busy={busy} run={run} className="agent-decide" />;
   if (!open) {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-        <Faces of={now.by} size={34} />
-        <div className="agent-said" data-tip={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
-        <Button disabled={busy || (!editor && !comes)} aria-expanded={false} onClick={show}>{narrow ? t('View') : t('Show changes')}</Button>
+        <Looks
+          mark={<Whose by={now.by} />} words={narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })} made={made}
+          tip={[...whys, ago(unread.at)].join(' · ')} disabled={busy || (!editor && !comes)} onOpen={show}
+        />
         {decide}
         {more}
       </div>
@@ -188,6 +197,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
         ))}
       </ul>
       <div className="part-foot">
+        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
         {edits > 1 && (
           <span className="history-steps">
             <Button icon="down" className="history-back" label={t('Previous change')} onClick={() => step(-1)} />
@@ -196,7 +206,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
           </span>
         )}
         {edits > 0 && <Button icon="stacked" label={t('Paragraph by paragraph')} aria-pressed={stacked} onClick={() => prefer({ stacked: !stacked })} />}
-        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
+        <i className="part-apart" />
         {decide}
       </div>
     </div>
@@ -208,8 +218,8 @@ function Decide({ post, busy, run, className }: { post: Post; busy: boolean; run
   const several = post.unread!.by.length > 1;
   return (
     <>
-      <Button className={className} disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button className={className} kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+      <Button className={className} kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className={className} kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
 }
@@ -225,11 +235,24 @@ export function DecideHere({ post }: { post: Post }) {
   };
   return (
     <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-      <Faces of={now.by} size={34} />
+      <Whose by={now.by} />
       <div className="agent-said"><p>{t('{by} changed {what}', { by: named(now.by), what: touched(post.unread) })}</p></div>
       <Decide post={post} busy={busy} run={run} />
     </div>
   );
+}
+
+/** Their faces, with the sign of an agent on them: a letter alone could be anybody's. */
+function Whose({ by }: { by: Caller[] }) {
+  return <span className="agent-whose"><Faces of={by} size={34} />{by.every((one) => !one.guest && !isPerson(one.by)) && <Icon name="bot" />}</span>;
+}
+
+/** What a field says now, where one of words is all that was changed. */
+function becameOf(post: Post): string {
+  const { bodies, fields } = post.unread!;
+  const [field] = fields;
+  const now = field && fields.length === 1 && !bodies.length && WORDS.has(field.split(':')[0]!) ? post[field as keyof Post] : '';
+  return typeof now === 'string' ? now : '';
 }
 
 /** What stood in the properties and what stands there now, as far as words can say it. */
