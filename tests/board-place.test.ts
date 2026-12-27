@@ -223,6 +223,86 @@ test('all is laid out anew only when that is asked for outright', () => {
   expect(lines(board)[0]).toMatchObject({ fromSide: 'bottom', toSide: 'top' });
 });
 
+test('frames drawn around things that are there hold them where they are, or are left out and said to be', () => {
+  const { board } = made({ mermaid: 'flowchart LR\n a --> b --> c --> d' });
+  const grouped = changed(board, { mermaid: 'flowchart LR\n subgraph one [Prepare]\n  a\n  b\n end\n subgraph two [Model]\n  c\n  d\n end' });
+  tidy(grouped.board);
+  expect(grouped.notes).toEqual([]);
+  for (const [frame, held] of [['one', ['a', 'b']], ['two', ['c', 'd']]] as const) {
+    for (const id of held) expect(within(standing(of(grouped.board, id)), standing(of(grouped.board, frame)))).toBe(true);
+  }
+  expect(['a', 'b', 'c', 'd'].map((id) => [of(grouped.board, id).x, of(grouped.board, id).y])).toEqual(['a', 'b', 'c', 'd'].map((id) => [of(board, id).x, of(board, id).y]));
+  // Around the first and the last, the two in between would be taken in too.
+  const apart = changed(board, { items: [{ id: 'odd', kind: 'frame', text: 'Ends' }, { id: 'a', in: 'odd' }, { id: 'd', in: 'odd' }] });
+  tidy(apart.board);
+  expect(apart.board.items.some(({ id }) => id === 'odd')).toBe(false);
+  expect(apart.notes).toEqual([expect.stringContaining('Frame "odd" is not drawn')]);
+});
+
+test('a step put between two goes between them, as near as there is room', () => {
+  const { board } = made({ items: [card('a'), card('b'), line('a', 'b')] });
+  const more = changed(board, { items: [card('mid'), line('a', 'mid'), line('mid', 'b'), { id: 'a-b', gone: true }] });
+  tidy(more.board);
+  const [a, mid, b] = ['a', 'mid', 'b'].map((id) => of(more.board, id)) as [Node, Node, Node];
+  // Level with the middle of the two, and beside them, which is where the room is.
+  expect(Math.abs(mid.y + mid.h / 2 - (a.y + b.y + b.h) / 2)).toBeLessThanOrEqual(1);
+  expect(apart(mid, a) && apart(mid, b)).toBe(true);
+  // With a way back down the right of the two, it goes to the left, and crosses nothing.
+  const looped = made({ items: [card('a'), card('b'), line('a', 'b'), line('b', 'a')] }).board;
+  const left = changed(looped, { items: [card('mid'), line('a', 'mid'), line('mid', 'b'), { id: 'a-b', gone: true }] }).board;
+  expect(of(left, 'mid').x + of(left, 'mid').w).toBeLessThan(of(left, 'a').x);
+});
+
+test('arranged anew, what stood side by side in a frame does so again', () => {
+  const { board } = made({ items: [{ id: 'f', kind: 'frame', text: 'Team', layout: 'right' }, ...['a', 'b', 'c'].map((id) => card(id, id, { in: 'f' }))] });
+  const again = changed(board, { arrange: true }).board;
+  expect(new Set(['a', 'b', 'c'].map((id) => of(again, id).y)).size).toBe(1);
+});
+
+test('a line between two frames does not lie on one between things in them', () => {
+  const { board } = made({ mermaid: 'flowchart TD\n subgraph a\n  a1 --> a2\n end\n subgraph b\n  b1 --> b2\n end\n a --> b\n a2 --> b1' });
+  const sides = Object.fromEntries(lines(board).map(({ id, fromSide, toSide }) => [id, `${fromSide} ${toSide}`]));
+  expect(sides['a-b']).toBe('bottom top');
+  expect(sides['a2-b1']).not.toBe('bottom top');
+});
+
+test('two a few points out of line are put in line, so that the line between them is straight', () => {
+  const { board } = made({ items: [card('a'), { id: 'q', kind: 'diamond', text: 'Is it good enough to go?' }, card('b'), line('a', 'q'), line('q', 'b'), line('q', 'a')] });
+  const [q, b] = [of(board, 'q'), of(board, 'b')];
+  expect(q.x + q.w / 2).toBe(b.x + b.w / 2);
+});
+
+test('a line whose ends the agent moves so that its sides no longer fit is given others', () => {
+  const { board } = made({ items: [card('a'), card('b'), line('a', 'b')] });
+  const moved = changed(board, { items: [{ id: 'b', x: 400, y: 10 }] }).board;
+  const [only] = lines(moved);
+  expect([only!.fromSide, only!.toSide]).not.toEqual(['bottom', 'top']);
+});
+
+test('a line to nothing is said to be left out, and a picture of several code points takes the room of one', () => {
+  const { board, notes } = made({ items: [card('a'), line('a', 'nobody'), { id: 'go', kind: 'button', text: '👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦' }] });
+  expect(lines(board)).toEqual([]);
+  expect(notes).toEqual(['Line "a-nobody" is not drawn: "nobody" is no item on the board.']);
+  expect(of(board, 'go').w).toBeLessThan(160);
+});
+
+test('what would hold the server up, or fit on no board, is refused or set out simply, at once', () => {
+  const chart = (count: number, of_: (i: number) => string) => ({ mermaid: `flowchart TD\n${Array.from({ length: count }, (_, i) => of_(i)).join('\n')}` });
+  const before = performance.now();
+  // Too many lines to lay out by: rows, and said.
+  const many = made(chart(400, (i) => `n${i % 90} --> n${(i * 7 + 1) % 90}`));
+  expect(many.notes[0]).toContain('400 lines are too many to lay out by');
+  tidy(many.board);
+  expect(() => made(chart(1500, (i) => `n${i % 900} --> n${(i + 1) % 900}`))).toThrow('A board holds 2000 items at most');
+  expect(() => made(chart(1, () => `a["${'word '.repeat(14_000)}"]`))).toThrow('mermaid: at most 60000 characters');
+  expect(() => made(chart(1, () => `a["${'x'.repeat(10_001)}"]`))).toThrow('a label is longer than 10000 characters');
+  expect(() => made(chart(1, () => `${'n'.repeat(90)} --> b`))).toThrow('is longer than 80 characters');
+  expect(() => made({ items: Array.from({ length: 60 }, (_, i) => card(`n${i}`, '字'.repeat(9000))) })).toThrow('too large for one board');
+  // Numbers that stand for no letter are signs, not a crash.
+  expect(of(made(chart(1, () => 'a["#99999999999; #55296;"]')).board, 'a').text).toBe('\ufffd \ufffd');
+  expect(performance.now() - before).toBeLessThan(5000);
+});
+
 test('what cannot be meant is refused', () => {
   expect(() => made({ items: [card('a', 'A', { x: 3 })] })).toThrow('Item "a": needs "x" and "y", numbers');
   expect(() => made({ items: [card('a', 'A', { in: 'nowhere' })] })).toThrow('"in" names a frame');

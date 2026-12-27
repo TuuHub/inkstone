@@ -55,10 +55,12 @@ export const SIZES: Record<Part | 'html', [number, number]> = {
 /** How far inside its box the middle of a side of one is, where a line takes hold: of a shape that leans. */
 export const INSET: Partial<Record<Part, number>> = { parallelogram: 8 };
 export const sizeOf = (kind: string, parts: Board['parts'] = {}): [number, number] => SIZES[kind as Part] ?? [parts[kind]?.w ?? 240, parts[kind]?.h ?? 80];
-const MOST = 2000;
+/** How many things, lines among them, a board holds. */
+export const MOST = 2000;
 /** Each of them is a page of its own inside the board's. */
 const MOST_HTML = 50;
-const FAR = 100_000;
+/** How far from its corner anything can be. */
+export const FAR = 100_000;
 /** How long the code of an html thing, and the words of any, can be. What is longer is no item: who writes must stop there. */
 export const LONGEST = 200_000;
 export const WORDS = 10_000;

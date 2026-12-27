@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { holds, labelPlace, labelSize, type Box } from '../src/board-routes.ts';
+import { fits, holds, labelPlace, labelSize, lengthOf, wrapped, type Box } from '../src/board-routes.ts';
 import type { Line } from '../src/board.ts';
 
 const box = (x: number, y: number, more: Partial<Box> = {}): Box => ({ x, y, w: 160, h: 72, ...more });
@@ -36,4 +36,35 @@ test('the words of a line are put where no thing lies on them', () => {
   const at = { x: along(distance).x + (offset?.x ?? 0), y: along(distance).y + (offset?.y ?? 0) };
   for (const one of boxes) expect(at.x + size[0] / 2 > one.x && at.y + size[1] / 2 > one.y && at.y - size[1] / 2 < one.y + one.h).toBe(false);
   expect(labelPlace(along, size, [])).toEqual({ distance: 0.5 });
+});
+
+test('nor where another line runs or other words are, where there is room beside', () => {
+  // Down the page, with another line on the same way for all of it.
+  const along = (ratio: number) => ({ x: 100, y: 300 * ratio });
+  const others = Array.from({ length: 76 }, (_, at) => ({ x: 100, y: at * 4 }));
+  const size = labelSize('读写');
+  const { offset } = labelPlace(along, size, [], others);
+  expect(Math.abs(offset!.x)).toBeGreaterThanOrEqual(size[0] / 2);
+  // Another line's words are in the way as a thing is: these take another place along.
+  const words = { x: 100 - size[0] / 2, y: 150 - size[1] / 2, w: size[0], h: size[1] };
+  expect(labelPlace(along, size, [words])).not.toEqual({ distance: 0.5 });
+});
+
+test('long words of a line go onto several lines, and a picture is measured as one however it is written', () => {
+  const long = wrapped('这是一条很长很长的连线说明，写了整整两句话，好让它必须分成几行才放得下 and_a_word_without_end_that_is_longer_than_any_line_could_be_at_all');
+  expect(long.split('\n').length).toBeGreaterThan(2);
+  for (const line of long.split('\n')) expect(lengthOf(line, 12, 6.5)).toBeLessThanOrEqual(220);
+  expect(long.replaceAll(/\s/gu, '')).toBe('这是一条很长很长的连线说明，写了整整两句话，好让它必须分成几行才放得下and_a_word_without_end_that_is_longer_than_any_line_could_be_at_all');
+  expect(wrapped('yes')).toBe('yes');
+  expect(labelSize(long)[1]).toBe(long.split('\n').length * 15 + 2);
+  // Seven code points, one picture; two, one flag.
+  expect(lengthOf('👨‍👩‍👧‍👦', 12, 6.5)).toBeCloseTo(14.4);
+  expect(lengthOf('🇨🇳', 12, 6.5)).toBeCloseTo(14.4);
+  expect(lengthOf('👍🏽❤️', 12, 6.5)).toBeCloseTo(28.8);
+});
+
+test('sides fit while the line need not turn back from them', () => {
+  const [a, above, beside] = [box(0, 200), box(0, 0), box(300, 230)];
+  expect([fits(a, above, 'top', 'bottom'), fits(a, above, 'bottom', 'top'), fits(a, above, 'right', 'right')]).toEqual([true, false, true]);
+  expect([fits(a, beside, 'right', 'left'), fits(a, beside, 'bottom', 'top')]).toEqual([true, false]);
 });

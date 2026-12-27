@@ -17,6 +17,16 @@ const middle = ({ x, y, w, h }: Box): Point => ({ x: x + w / 2, y: y + h / 2 });
 /** The room between two, sideways and up: below nothing where they overlap that way. */
 export const gaps = (a: Box, b: Box): [number, number] => [Math.max(b.x - a.x - a.w, a.x - b.x - b.w), Math.max(b.y - a.y - a.h, a.y - b.y - b.h)];
 
+/** The middle of a side of a box. */
+export const hand = ({ x, y, w, h }: Box, side: Side): Point => ({ x: side === 'left' ? x : side === 'right' ? x + w : x + w / 2, y: side === 'top' ? y : side === 'bottom' ? y + h : y + h / 2 });
+
+/** A line runs at least this far out from a side before it can turn. */
+const STUB = 24;
+const ahead = (side: Side, from: Point, to: Point): boolean => (side === 'right' ? to.x - from.x : side === 'left' ? from.x - to.x : side === 'top' ? from.y - to.y : to.y - from.y) >= STUB;
+
+/** Whether a line can leave `a` by one side and reach `b` by the other without turning back on itself, as it may have to once one of the two was moved. */
+export const fits = (a: Box, b: Box, from: Side, to: Side): boolean => from === to || (ahead(from, hand(a, from), hand(b, to)) && ahead(to, hand(b, to), hand(a, from)));
+
 const boxOf = (end: End, boxes: Map<string, Box>): Box | undefined => (typeof end === 'string' ? boxes.get(end) : { x: end[0], y: end[1], w: 0, h: 0 });
 
 /** The side of `a` that faces `b`, where one of them plainly does. A figure is taken hold of at a hand wherever it can be, for its name is under it. */
@@ -89,28 +99,74 @@ export function holds(lines: readonly Line[], boxes: Map<string, Box>): Map<stri
   return out;
 }
 
+// --- Words ----------------------------------------------------------------------------------------
+
+const HAN = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/u;
+const PICTURE = /\p{Extended_Pictographic}/u;
+const FLAG = /\p{Regional_Indicator}/u;
+const UNSEEN = /[\ufe0f\p{Emoji_Modifier}]/u;
+
+/** About how long a line of words is, by what a Han letter, a space and any other take of it. A picture is as wide as a Han letter and a little more, however many code points make it. */
+export function lengthOf(text: string, han: number, letter: number, space = letter): number {
+  let [sum, joined] = [0, false];
+  for (const one of text) {
+    if (one === '\u200d') { joined = true; continue; }
+    if (joined && PICTURE.test(one)) { joined = false; continue; }
+    joined = false;
+    if (UNSEEN.test(one)) continue;
+    sum += HAN.test(one) ? han : one === ' ' ? space : FLAG.test(one) ? han * 0.6 : PICTURE.test(one) && one > '\u2000' ? han * 1.2 : letter;
+  }
+  return sum;
+}
+
+const said = (line: string) => lengthOf(line, 12, 6.5);
+/** As long as the words on a line get before they go onto the next. */
+const BROADEST = 220;
+/** The words of a line of the board as they are written on it: a long one in several lines, broken between words or Han letters. */
+export function wrapped(text: string): string {
+  return text.split('\n').map((line) => {
+    if (said(line) <= BROADEST) return line;
+    const out = [''];
+    for (const token of line.match(new RegExp(`${HAN.source}|\\s+|(?:(?!${HAN.source})\\S)+`, 'gu')) ?? []) {
+      if (said(out.at(-1)! + token) <= BROADEST) out[out.length - 1] += token;
+      else if (said(token) <= BROADEST) { if (token.trim()) out.push(token); }
+      // Longer than a line by itself, it is broken wherever a line is full.
+      else for (const letter of token) { if (said(out.at(-1)! + letter) > BROADEST) out.push(letter); else out[out.length - 1] += letter; }
+    }
+    return out.map((one) => one.trim()).filter(Boolean).join('\n');
+  }).join('\n');
+}
+
 /** About how much room the words of a line take: they are 12 high. */
 export const labelSize = (text: string): [number, number] => {
-  const lines = text.split('\n');
-  const long = (line: string) => [...line].reduce((sum, letter) => sum + (/[\u2e80-\u9fff\uac00-\ud7af\uff00-\uff60]/u.test(letter) ? 12 : 6.5), 0);
-  return [Math.ceil(Math.max(...lines.map(long))) + 6, lines.length * 15 + 2];
+  const lines = wrapped(text).split('\n');
+  return [Math.ceil(Math.max(...lines.map(said))) + 6, lines.length * 15 + 2];
 };
 
 const meets = (at: Point, [w, h]: [number, number], boxes: readonly Box[]) =>
   boxes.some((box) => at.x + w / 2 > box.x && at.x - w / 2 < box.x + box.w && at.y + h / 2 > box.y && at.y - h / 2 < box.y + box.h);
+const under = (at: Point, [w, h]: [number, number], others: readonly Point[]) =>
+  others.some((point) => Math.abs(point.x - at.x) < w / 2 && Math.abs(point.y - at.y) < h / 2);
 
 /** Along the line, the middle first. */
 const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78, 0.14, 0.86];
 
-/** Where the words of a line are clear of every thing: along it, or else beside its middle. `point`: the place so far along it. */
-export function labelPlace(point: (ratio: number) => Point, size: [number, number], boxes: readonly Box[]): { distance: number; offset?: Point } {
-  for (const distance of ALONG) if (!meets(point(distance), size, boxes)) return { distance };
+/**
+ * Where the words of a line are clear of every thing and of the words of other
+ * lines: along it, or else beside its middle. Where there is room, no other line
+ * runs through them either. `point`: the place so far along it. `others`: points
+ * along the other lines, close together.
+ */
+export function labelPlace(point: (ratio: number) => Point, size: [number, number], boxes: readonly Box[], others: readonly Point[] = []): { distance: number; offset?: Point } {
   const [w, h] = size;
-  for (const distance of ALONG) {
-    const at = point(distance);
-    for (const offset of [{ x: -(w / 2 + 4), y: 0 }, { x: w / 2 + 4, y: 0 }, { x: 0, y: -(h / 2 + 4) }, { x: 0, y: h / 2 + 4 }]) {
-      if (!meets({ x: at.x + offset.x, y: at.y + offset.y }, size, boxes)) return { distance, offset };
-    }
-  }
-  return { distance: 0.5 };
+  const tries = [
+    ...ALONG.map((distance) => ({ distance, at: point(distance), offset: undefined as Point | undefined })),
+    ...ALONG.flatMap((distance) => {
+      const on = point(distance);
+      return [{ x: -(w / 2 + 4), y: 0 }, { x: w / 2 + 4, y: 0 }, { x: 0, y: -(h / 2 + 4) }, { x: 0, y: h / 2 + 4 }].map((offset) => ({ distance, at: { x: on.x + offset.x, y: on.y + offset.y }, offset }));
+    }),
+  ];
+  const free = tries.filter(({ at }) => !meets(at, size, boxes));
+  const found = free.find(({ at }) => !under(at, size, others)) ?? free[0];
+  return found ? { distance: found.distance, ...(found.offset ? { offset: found.offset } : {}) } : { distance: 0.5 };
 }
