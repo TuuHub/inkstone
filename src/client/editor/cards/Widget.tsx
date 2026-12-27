@@ -310,7 +310,7 @@ function WidgetView(props: NodeViewProps) {
             <Numbered {...props} />
             {!board && <Button icon="brush" label={t('Change on screen')} onClick={byHand} />}
             {/* Of a board, "Edit" is its canvas, and what is said to an agent has a sign of its own. */}
-            <Button icon={board ? 'bot' : 'pencil'} label={t('Describe the change')} onClick={() => void change(false)} />
+            <Button icon={board ? 'bot' : 'pencil'} label={board ? t('Describe the change') : t('Edit@verb')} onClick={() => void change(false)} />
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />
             {(fills || height) && <Ask label={t('Height in pixels')} value={height ? String(height) : ''} onSave={(next) => updateAttributes({ height: Number.parseInt(next, 10) || null })} check={(next) => (/^\d{2,4}$/u.test(next) ? null : t('Not a number'))} button={(more) => <Button {...more} icon="tall" label={t('Height')} />} />}
