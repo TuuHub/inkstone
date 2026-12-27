@@ -921,6 +921,37 @@ test('a title does not hold twice what a page that is gone had sent, and another
   expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(0);
 }, 10_000);
 
+test('a title does not hold twice what came to it while its post was deleted', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [writer, other] = [await mine.open(), await mine.open()];
+  const id = await begin(writer, 'Rain');
+  await settled(writer, other);
+  // Somebody deletes it a moment before the change gets there, and its writer is gone before the answer.
+  const { store } = at;
+  const { apply } = store;
+  let came = '';
+  store.apply = (tx: { id: string; at: string }, ...who: unknown[]) => {
+    store.apply = apply;
+    came = tx.id;
+    store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: tx.at });
+    writer.kill();
+    return store.apply(tx, ...who);
+  };
+  writer.sync.update('post', id, { title: 'Rain again' });
+  await until(() => came !== '' && !other.sync.posts.some((post) => post.id === id), 'the other tab to hear that it is gone');
+  expect(store.restore(id, 'owner')).toBe(true);
+  expect(store.get('post', id).title).toBe('Rain again');
+  store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, again and again' }, at: new Date().toISOString() });
+  await until(() => other.sync.posts.find((post) => post.id === id)?.title === 'Soft rain, again and again', 'the title');
+  await quiet();
+  mine.goOffline();
+  other.kill();
+  const next = await mine.open();
+  expect(next.sync.posts.find((post) => post.id === id)!.title).toBe('Soft rain, again and again');
+  expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(0);
+}, 10_000);
+
 test('a line that died without a word is given up on', async () => {
   const at = await place();
   const mine = browser(at);

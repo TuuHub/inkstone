@@ -429,7 +429,7 @@ export class Store {
       this.hush = true;
       try { return make(); } finally {
         this.hush = false;
-        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had) SELECT tx, ?, fields, was, sent, had FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
+        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had, model, record, op, by) SELECT tx, ?, fields, was, sent, had, model, record, op, by FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
         this.records.remove('remark', this.by('remark', 'post', id).map((remark) => remark.id));
@@ -507,7 +507,19 @@ export class Store {
     if (this.kindOf(post) === 'site') post.slug = this.freeSlug('post', row.id, post.slug, post.space);
     const said = this.db.query<Row, [string]>("SELECT * FROM trash WHERE model = 'remark' AND fields ->> 'post' = ? ORDER BY created_at").all(row.id);
     // Nobody says it now, so no agent is to hear of it as something new.
-    return [insert(row, post as unknown as Fields), ...said.map((remark) => insert(remark, JSON.parse(remark.fields) as Fields, 'server'))];
+    return [insert(row, post as unknown as Fields), ...said.map((remark) => insert(remark, JSON.parse(remark.fields) as Fields, 'server')), ...this.cameLate(row.id)];
+  }
+  /**
+   * What came to a post while it was deleted is in it, and is said now to have come. Another browser tab of its writer
+   * may still have it as not sent, and would lay it over the post once more.
+   */
+  private cameLate(id: string): SyncAction[] {
+    const came = this.db.query<LogRow, [string]>("SELECT 0 AS sync, tx, model, record, op, fields, by, was, sent, had FROM late WHERE post = ? AND op = 'update' AND by IS NOT NULL ORDER BY rowid").all(id);
+    return came.map((row) => {
+      this.db.query('DELETE FROM late WHERE tx = ?').run(row.tx);
+      const { set, was } = toAction(row).made!;
+      return this.log('update', row.model, row.record, {}, row.by, row.tx, {}, { sent: set, had: was });
+    });
   }
 
   /** Deletes for good: this one with what went with it, or whatever has been there too long. */

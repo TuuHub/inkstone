@@ -189,7 +189,7 @@ CREATE TABLE IF NOT EXISTS trash (
 ) STRICT;
 
 /* Changes that came to a post after it was deleted. The log does not have them, as nobody was told,
-   but one that is sent once more must not be made once more. */
+   but one that is sent once more must not be made once more. They go into the log when it comes back. */
 CREATE TABLE IF NOT EXISTS late (
   tx TEXT PRIMARY KEY,
   post TEXT NOT NULL,
@@ -676,7 +676,8 @@ const SINCE: Record<string, Record<string, string>> = {
   files: { at: 'TEXT', lean: 'TEXT' },
   // What the change took the place of, what its writer sent where it came to something else, and what they had where that was something else.
   log: { was: 'TEXT', sent: 'TEXT', had: 'TEXT' },
-  late: { was: 'TEXT', had: 'TEXT' },
+  // by: who sent it. Without that, what it came to is not told when its post comes back.
+  late: { was: 'TEXT', had: 'TEXT', model: 'TEXT', record: 'TEXT', op: 'TEXT', by: 'TEXT' },
   // Who wrote in a text last, and when.
   bodies: { by: 'TEXT', at: 'TEXT' },
   body_updates: { by: 'TEXT', at: 'TEXT' },
