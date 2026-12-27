@@ -10,7 +10,7 @@ const KINDS = [...Object.keys(CONTENT), ...Object.keys(ASTRYX)];
 const html = (kind: string, text: string) => partHtml({ kind, text });
 /** What stands in each of these tags, and the words alone of any of it. */
 const rows = (made: string, tag: string) => [...made.matchAll(new RegExp(`<${tag}(?=[\\s>])[\\s\\S]*?</${tag}>`, 'gu'))].map(([row]) => row);
-const words = (made: string) => made.replace(/<[^>]*>/gu, '');
+const words = (made: string) => [...`>${made}<`.matchAll(/>([^<>]*)(?=<)/gu)].map(([, said]) => said).join('');
 const titles = (made: string) => rows(made, 'h3').map(words);
 
 test('a checklist has a title where its first line is not marked, and ticks what is done', () => {
