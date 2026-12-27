@@ -5,7 +5,7 @@
 //
 // Covers: once everybody has heard of everything all have the same board, and it is whole; no word
 // is gone that nobody took away, and none stands twice; what only one of them changed is as they
-// left it; taking back takes nothing of the others; the picture says the board.
+// left it; an outline is all of one of them; taking back takes nothing of the others; the picture says the board.
 // Bounds: two columns and a card to begin with, three who write, journeys of fourteen steps.
 // Not here: the canvas itself (tests/browser/board*.ts), the line to the server (sync.tear.ts), when
 // a picture is taken (board-picture.tear.ts), code that somebody puts into the text past the map.
@@ -22,7 +22,7 @@ import { boardCode, boardFrom, type Board, type Item, type Line, type Node } fro
 const WHO = ['ada', 'lin', 'agent'] as const;
 type Who = (typeof WHO)[number];
 type Act =
-  | { op: 'write' | 'move' | 'take' | 'front' | 'drag'; who: Who; at: number; to: number }
+  | { op: 'write' | 'move' | 'take' | 'front' | 'drag' | 'bend'; who: Who; at: number; to: number }
   | { op: 'put' | 'link' | 'undo' | 'redo' | 'picture'; who: Who }
   | { op: 'hear'; who: Who; from: Who }
   | { op: 'quiet' };
@@ -34,6 +34,7 @@ const FIRST = JSON.stringify({ board: 1, id: 'b', items: [
   { id: 'done', kind: 'kanban', x: 300, y: 0, w: 240, h: 240, text: 'Done\nk003' },
   { id: 'card', kind: 'card', x: 600, y: 0, w: 240, h: 96, text: 'k004' },
   { id: 'line', kind: 'line', from: 'todo', to: 'card' },
+  { id: 'shape', kind: 'path', x: 900, y: 0, w: 10, h: 10, d: 'M0 0L1 1L10 10', view: [10, 10] },
 ] });
 
 function open() {
@@ -129,6 +130,12 @@ function act(world: World, step: Act): void {
     return;
   }
   if (!('at' in step)) return;
+  if (step.op === 'bend') {
+    const n = 20 + (world.count += 1);
+    // A point at the edge, with which the outline is larger, or one inside it.
+    change(world, who, (items) => items.map((one) => { const { view: [wide, high] = [1, 1] } = one as Node; return one.kind !== 'path' ? one : step.at ? { ...one, d: `M0 0L1 ${n}L${wide} ${high}` } as Item : { ...one, w: n, h: n, d: `M0 0L1 1L${n} ${n}`, view: [n, n] } as Item; }));
+    return;
+  }
   const item = all[step.at % (all.length || 1)];
   if (!item) return;
   if (step.op === 'write') {
@@ -167,6 +174,7 @@ function glance(world: World): [string, string][] {
     if (new Set(now.items.map(({ id }) => id)).size !== now.items.length) wrong.push(['a-board-is-whole', `${who}: an id twice`]);
     for (const item of now.items) if (item.kind === 'line' && [(item as Line).from, (item as Line).to].some((end) => !there.has(end as string))) wrong.push(['a-board-is-whole', `${who}: ${item.id} leads nowhere`]);
     if (boardCode(boardFrom(boardCode(now))) !== boardCode(now)) wrong.push(['a-board-is-whole', `${who}: its code says another`]);
+    for (const item of now.items as Node[]) if (item.kind === 'path' && !item.d!.endsWith(`L${item.view!.join(' ')}`)) wrong.push(['an-outline-is-of-one-hand', `${who}: ${item.d} drawn at ${String(item.view)}`]);
     const words = wordsIn(now.items);
     for (const word of new Set(words)) if (words.filter((one) => one === word).length > 1 && (world.dragged.get(word)?.size ?? 0) < 2 && !lostWith(world, word)) wrong.push(['no-word-stands-twice', `${who}: ${word} in ${JSON.stringify(now.items.map(({ text }) => text))}`]);
   }
@@ -219,6 +227,7 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
     ...WHO.flatMap((who) => [
       ...WHO.filter((from) => from !== who).map((from) => choice<Act>({ op: 'hear', who, from }, 2)),
       ...(['put', 'link', 'undo', 'redo', 'picture'] as const).map((op) => choice<Act>({ op, who }, op === 'undo' ? 2 : 1)),
+      ...[0, 1].map((at) => choice<Act>({ op: 'bend', who, at, to: 0 }, 2)),
       ...(['write', 'move', 'take', 'front', 'drag'] as const).flatMap((op) => [0, 1, 2].flatMap((at) => (op === 'drag' ? [0, 1] : [0]).map((to) => choice<Act>({ op, who, at, to })))),
     ]),
   ]),

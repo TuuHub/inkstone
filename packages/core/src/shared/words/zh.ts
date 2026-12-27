@@ -1741,7 +1741,7 @@ export const zh = {
   Vector: '矢量图形',
   Oval: '椭圆形',
   Drawing: '绘图',
-  Rotation: '旋转',
+  Rotation: '旋转', Points: '锚点', Selection: '所选',
   Corner: '圆角',
   Fill: '填充',
   Stroke: '描边',

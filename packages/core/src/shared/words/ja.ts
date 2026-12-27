@@ -1745,7 +1745,7 @@ export const ja = {
   Vector: 'ベクター',
   Oval: '楕円形',
   Drawing: '描画',
-  Rotation: '回転',
+  Rotation: '回転', Points: 'アンカー', Selection: '選択範囲',
   Corner: '角丸',
   Fill: '塗り',
   Stroke: '線',

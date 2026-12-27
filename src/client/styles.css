@@ -523,6 +523,20 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand:has(> .ink-canvas[data-moving]) > .hand-pick { visibility: hidden; }
 .ink-canvas[data-tool], .ink-canvas[data-tool] * { cursor: crosshair; }
 /* What a tool draws, until it is let go. */
+.ink-hold, .ink-anchors { position: absolute; z-index: 5; top: 0; left: 0; pointer-events: none; }
+.ink-hold { outline: 1px solid var(--blue); }
+.ink-hold > i { position: absolute; width: 10px; height: 10px; margin: -5px; border: 1px solid var(--blue); border-radius: 3px; background: var(--raise); pointer-events: auto; touch-action: none; }
+.ink-hold > i[data-turn] { top: calc(100% + 24px); left: 50%; border-radius: 50%; cursor: grab; }
+/* One frame around them is enough, and what is one group is one thing. */
+.hand:has(> div > .ink-hold) .x6-widget-selection-inner { border-color: transparent; }
+.hand:has(> div > .ink-hold[data-one], > div > .ink-anchors) .x6-widget-selection-box { border-color: transparent; }
+.ink-anchors { width: 100%; height: 100%; overflow: visible; }
+.ink-anchors > path { fill: none; stroke: var(--blue); stroke-width: 1.5; pointer-events: stroke; cursor: copy; }
+.ink-anchors > line { stroke: var(--blue); stroke-width: 1; }
+.ink-anchors > :is(rect, circle) { fill: var(--raise); stroke: var(--blue); stroke-width: 1.5; pointer-events: auto; touch-action: none; cursor: move; }
+.ink-anchors > rect[data-held] { fill: var(--blue); }
+/* A finger wants more than can be seen. */
+@media (pointer: coarse) { .ink-hold > i::after { content: ''; position: absolute; inset: -14px; } .ink-anchors > :is(rect, circle) { stroke-width: 4; } }
 .ink-canvas > .ink-trace { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ink-trace > path { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .ink-inspect { top: var(--space-3); right: var(--space-3); flex-direction: column; align-items: stretch; gap: var(--space-3); width: 212px; padding: var(--space-3); border-radius: var(--radius-m); }

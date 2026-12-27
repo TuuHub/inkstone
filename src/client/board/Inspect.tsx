@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { gradientOf, type Looks } from '#widgets/board-looks.ts';
-import type { Item, Node } from '#widgets/board.ts';
+import type { Area, Item, Node } from '#widgets/board.ts';
 import { Button, Colour, Pop } from '../ui/ui.tsx';
 import { stay } from './Pick.tsx';
 import { wordsIn } from './Writing.tsx';
@@ -76,8 +76,8 @@ function Paint({ label, value, none, among, onChange }: { label: string; value: 
 /** The words of these are their own, and can be set as any words are. */
 const WORDED: ReadonlySet<string> = new Set(['text', 'heading', 'box', 'oval', 'rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'note', 'card', 'callout']);
 
-/** `items`: what is chosen. `drawn`: the first of them on the stage. */
-export function Inspect({ items, drawn, stage, onChange }: { items: Item[]; drawn: Element | null; stage: Element; onChange: (change: Change, run: string) => void }) {
+/** `items`: what is chosen. `area`: what several take up together. `drawn`: the first of them on the stage. */
+export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items: Item[]; area: Area | null; drawn: Element | null; stage: Element; onArea: (to: Area, run: string) => void; onChange: (change: Change, run: string) => void }) {
   const [first] = items as [Item];
   const line = first.kind === 'line' ? first : null;
   const node = first as Node;
@@ -100,6 +100,14 @@ export function Inspect({ items, drawn, stage, onChange }: { items: Item[]; draw
           <Figure label={t('H@size')} value={node.h} least={1} most={20_000} onChange={(h) => set({ h })} />
           <Figure label={t('Rotation')} value={node.rotate ?? 0} least={-360} most={360} units="°" onChange={(rotate) => set({ rotate: rotate || undefined })} />
           {['box', 'rect', 'rounded', 'card', 'image', 'note'].includes(first.kind) && <Figure label={t('Corner')} value={node.radius ?? (figures ? Number.parseFloat(getComputedStyle(figures).borderTopLeftRadius) || 0 : 0)} least={0} most={1000} onChange={(radius) => set({ radius })} />}
+        </div>
+      )}
+      {area && (
+        <div className="ink-figures">
+          <Figure label="X" value={area.x} least={-100_000} most={100_000} onChange={(x) => onArea({ ...area, x }, 'x')} />
+          <Figure label="Y" value={area.y} least={-100_000} most={100_000} onChange={(y) => onArea({ ...area, y }, 'y')} />
+          <Figure label={t('W@size')} value={area.w} least={1} most={20_000} onChange={(w) => onArea({ ...area, w, h: (area.h * w) / area.w }, 'w')} />
+          <Figure label={t('H@size')} value={area.h} least={1} most={20_000} onChange={(h) => onArea({ ...area, h, w: (area.w * h) / area.h }, 'h')} />
         </div>
       )}
       <div className="ink-figures">

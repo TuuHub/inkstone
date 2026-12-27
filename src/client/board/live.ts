@@ -6,6 +6,7 @@
 import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
+import { mergeKept } from '#merge/words.ts';
 import { moveRow, readLive, writeLive } from '#widgets/board-live.ts';
 import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#widgets/board-draw.ts';
 import { fits, type Box } from '#widgets/board-routes.ts';
@@ -123,6 +124,8 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       if (!fields.length || (was && !current)) continue;
       const item = { ...current, id } as unknown as Record<string, unknown>;
       for (const field of fields) if (field !== 'z') { if (now[field] === undefined) delete item[field]; else item[field] = now[field]; }
+      // What another wrote in it since it was last looked at stays beside what was written here.
+      if (was && fields.includes('text')) item.text = mergeKept(String(was.text ?? ''), String(now.text ?? ''), current?.text ?? '').text || undefined;
       items.set(id, item as unknown as Item);
       if (fields.includes('z')) raised.push([now.z as number, id]);
       seen.delete(id);

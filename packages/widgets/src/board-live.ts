@@ -34,8 +34,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 // Where a thing is and how large it is are one key each. A place is one thing,
 // not two numbers that two people could each decide half of; and what a key held
-// before is cleared away best where one writer set it many times running.
-const PAIRS = [['at', 'x', 'y'], ['size', 'w', 'h']] as const;
+// before is cleared away best where one writer set it many times running. And an
+// outline is nothing without the size it was drawn at.
+const PAIRS = [['at', 'x', 'y'], ['size', 'w', 'h'], ['outline', 'd', 'view']] as const;
 
 /** An item as its keys say it. */
 function told(said: Record<string, unknown>): Record<string, unknown> {

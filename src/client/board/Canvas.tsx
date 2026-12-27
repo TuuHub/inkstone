@@ -15,6 +15,7 @@ import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
 import { astryxCss, BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
 import { tableFrom, ticked } from '#widgets/board-rows.ts';
+import { bent, pointGone, scaled, strokesOf, type Stroke } from '#widgets/board-shape.ts';
 import { fromSvg, type Tag } from '#widgets/board-svg.ts';
 import { loadWays } from '#widgets/board-ways.ts';
 import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
@@ -31,6 +32,8 @@ import ASTRYX from '@astryxdesign/core/astryx.css?inline';
 import { SHAPES, wordsFor } from './kinds.ts';
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
+import { Anchors, type Held } from './Anchors.tsx';
+import { Hold } from './Hold.tsx';
 import { keepLive, raise, type Live } from './live.ts';
 import { keepMarks, type Mark } from './marks.ts';
 import { Inspect, type Change } from './Inspect.tsx';
@@ -155,6 +158,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   inHand.current = tool;
   /** The group whose things are taken hold of one by one, since it was pressed twice. */
   const opened = React.useRef<string | null>(null);
+  /** The outline whose points are taken hold of, and which of them. */
+  const [bending, setBending] = React.useState<{ id: string; held: Held | null } | null>(null);
+  const bends = React.useRef(bending);
+  bends.current = bending;
   const [coding, setCoding] = React.useState<Coding | null>(null);
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
   /** What an agent has just changed. */
@@ -220,7 +227,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
   const write = React.useCallback((cell: Cell, fresh = false) => {
     const item = itemOf(cell);
-    if (item.kind === 'path') return;
+    if (item.kind === 'path') { graph.current!.clearTransformWidgets(); return setBending({ id: item.id, held: null }); }
     if (item.kind === 'html') return setCoding({ item: item as Node, code: (item as Node).code! });
     typed.current = item.text ?? '';
     setWriting({ id: cell.id, item, fresh, ...boxOf(graph.current!, cell) });
@@ -497,7 +504,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       // The dots it is sized by are on the one thing that is chosen, and on nothing else.
       const handles = () => {
         const [one, another] = at.getSelectedCells();
-        if (one?.isNode() && !another) at.createTransformWidget(one); else at.clearTransformWidgets();
+        if (one?.isNode() && !another && bends.current?.id !== one.id) at.createTransformWidget(one); else at.clearTransformWidgets();
       };
       at.on('selection:changed', ({ added, removed }) => {
         // With one of a group come the others, unless the group was opened.
@@ -508,6 +515,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         if (more.length) return void at.select(more);
         for (const cell of removed) if (cell.isEdge() && at.getCellById(cell.id)) { cell.removeTools(); at.findViewByCell(cell)?.removeClass('ink-picked'); }
         const cells = at.getSelectedCells();
+        if (bends.current && (cells.length !== 1 || cells[0]!.id !== bends.current.id)) { bends.current = null; setBending(null); }
         for (const cell of cells) {
           if (!cell.isEdge()) continue;
           at.findViewByCell(cell)?.addClass('ink-picked');
@@ -790,6 +798,33 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       redraw(cell, next as unknown as Item);
     }
   }, `look ${run} ${chosen().map((cell) => cell.id).join(' ')}`);
+  /** What several things are to be instead, all of them in one step as long as one drag lasts. */
+  const together = (items: Item[], run: string) => step((at) => { for (const item of items) { const cell = at.getCellById(item.id); if (cell) redraw(cell, item); } }, run);
+  /** What several things take up together. */
+  const spread = (): Area | null => {
+    const nodes = chosen().filter((cell) => cell.isNode());
+    const box = nodes.length > 1 ? graph.current!.getCellsBBox(nodes) : null;
+    return box && { x: box.x, y: box.y, w: Math.max(1, box.width), h: Math.max(1, box.height) };
+  };
+  const bend = (strokes: Stroke[], run: string) => step((at) => {
+    const cell = bends.current && at.getCellById(bends.current.id);
+    if (!cell) return;
+    const next = bent(itemOf(cell) as Node, strokes);
+    if (next) redraw(cell, next); else at.removeCell(cell);
+  }, run);
+  const unpoint = ([stroke, index]: Held) => {
+    const cell = graph.current!.getCellById(bends.current!.id);
+    if (!cell) return;
+    setBending({ id: cell.id, held: null });
+    bend(pointGone(strokesOf(itemOf(cell) as Node), stroke, index), '');
+  };
+  /** Done with its points: the whole of it is held again. */
+  const straight = () => {
+    bends.current = null;
+    setBending(null);
+    const [one, another] = chosen();
+    if (one?.isNode() && !another) graph.current!.createTransformWidget(one);
+  };
   const grouped = () => step(() => {
     const cells = chosen();
     const own = new Set(cells.map((cell) => cell.getData<Node>().group));
@@ -894,11 +929,13 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }
     else if (command && key === 'd') again();
     else if (command && key === 'g') { if (chosen().length > 1) grouped(); }
+    else if ((key === 'delete' || key === 'backspace') && bending?.held) unpoint(bending.held);
     else if (key === 'delete' || key === 'backspace') remove();
     // One press of an arrow after another is one step.
     else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); }, `nudge ${chosen().map((cell) => cell.id).join(' ')}`);
     else if (key === 'escape' && adding) setAdding(null);
     else if (key === 'escape' && inHand.current !== 'select') setTool('select');
+    else if ((key === 'escape' || key === 'enter') && bending) straight();
     else if (key === 'escape' && chosen().length) at.cleanSelection();
     else if (key === 'enter' && chosen().length === 1) write(chosen()[0]!);
     else return;
@@ -928,6 +965,17 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         <style>{BOARD_STYLE}</style>
         <div className="hand-stage inkboard ink-canvas" data-tool={tool === 'select' ? undefined : tool} ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
+        {/* The keys stay the canvas's while these are pressed. */}
+        <div onPointerDownCapture={() => stage?.focus({ preventScroll: true })} onMouseDown={stay}>
+          {picked && picked.things > 1 && !writing && graph.current && <Hold graph={graph.current} view={view} ids={picked.ids} items={() => chosen().map(itemOf)} onChange={together} onDone={() => live.current?.step()} />}
+          {bending && graph.current && (
+            <Anchors
+              graph={graph.current} view={view} held={bending.held} onHeld={(held) => setBending({ ...bending, held })} onChange={bend} onDone={() => live.current?.step()}
+              item={() => { const cell = graph.current?.getCellById(bending.id); return cell ? itemOf(cell) as Node : null; }}
+            />
+          )}
+        </div>
+
         {body && board && <Seen graph={graph} body={body} board={board} view={view} marks={marks} />}
 
         <input ref={chooser} type="file" accept={PICTURES} multiple hidden onChange={(event) => { const files = [...event.target.files ?? []].filter(isPicture); event.target.value = ''; stage!.focus({ preventScroll: true }); void addPictures(files); }} />
@@ -951,7 +999,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
             onAgain={again} onFront={() => step(() => raise(chosen(), live.current!.top()))} onRemove={remove}
           />
         )}
-        {picked && stage && !writing && picked.items.length > 0 && <Inspect key={picked.ids.join(' ')} items={picked.items} drawn={graph.current?.findViewByCell(picked.ids[0]!)?.container ?? null} stage={stage} onChange={restyled} />}
+        {picked && stage && !writing && picked.items.length > 0 && <Inspect key={picked.ids.join(' ')} items={picked.items} area={spread()} onArea={(to, run) => { const from = spread(); if (from) together(scaled(chosen().map(itemOf), from, to), `area ${run} ${picked.ids.join(' ')}`); }} drawn={graph.current?.findViewByCell(picked.ids[0]!)?.container ?? null} stage={stage} onChange={restyled} />}
         {writing && (
           // The key: writing in another one starts over.
           <WritingField key={writing.id} writing={writing} drawn={graph.current?.findViewByCell(writing.id)?.container ?? null} onWords={(words) => { typed.current = words; }} onDone={written} onEnd={() => stage!.focus({ preventScroll: true })} />
