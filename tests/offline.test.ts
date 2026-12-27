@@ -263,6 +263,37 @@ test('a title that one tab goes on with stands once, though another sent the fir
   expect(at.store.get('post', id).title).toBe('Once, A tale of rain, twice');
 });
 
+test('nor does it stand twice in a page that is opened once the one that went on with it is closed', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [first, other] = [await mine.open(), await mine.open()];
+  const id = await begin(first, 'Rain in the hills');
+  await until(() => other.sync.posts.length === 1);
+  const title = (tab: Tab) => tab.sync.posts.find((post) => post.id === id)!.title;
+  // It has no line for a while, and what it wrote goes out by the other tab.
+  const inside = first.sync as unknown as { connect(): void };
+  inside.connect = () => undefined;
+  first.cut();
+  await until(() => first.sync.status === 'offline');
+  first.sync.update('post', id, { title: 'Rain all day in the hills' });
+  await quiet();
+  other.cut();
+  await until(() => at.store.get('post', id).title === 'Rain all day in the hills', 'the first half');
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft Rain and all day fog in the hills' }, at: new Date().toISOString() });
+  await until(() => title(other) === 'Soft Rain and all day fog in the hills', 'what somebody else made of it');
+  await quiet();
+  first.sync.update('post', id, { title: 'Rain all day in the hills again' });
+  await quiet();
+  mine.goOffline();
+  first.kill();
+  other.kill();
+  const next = await mine.open();
+  expect(title(next)).toBe('Soft Rain and all day fog in the hills again');
+  mine.goOnline();
+  await settled(next);
+  expect(at.store.get('post', id).title).toBe('Soft Rain and all day fog in the hills again');
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];

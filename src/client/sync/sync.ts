@@ -18,7 +18,7 @@ import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type Age
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
-import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type Whole } from './disk.ts';
+import { Disk, furthest, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -63,8 +63,6 @@ const LACKS = 100;
 /** How long a new browser waits for the library as one piece. */
 const LIBRARY_MS = 60_000;
 const REMOTE = Symbol('remote');
-/** Of how many changes it is kept how far they are. */
-const MANY = 200;
 
 const MODELS = Object.keys(NEW) as ModelName[];
 
@@ -169,7 +167,7 @@ export class Sync {
   private mine = new Set<string>();
   private sentOnce = new Set<string>();
   /** How far those changes are with the server, by its last word: one of these tabs may have gone on with one that another sent. */
-  private there = new Map<string, { part: number; made: NonNullable<SyncAction['made']> }>();
+  private there: There = new Map();
   /** The server's life this page last spoke to. */
   private run = '';
   /** Put by, and not yet among the versions. */
@@ -211,9 +209,9 @@ export class Sync {
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     // Before the texts that it speaks of, as those may only become more.
     const whole = await sync.disk.get<Whole | null>('whole');
-    const [records, pending, bodies, last, db, known, unseen] = await Promise.all([
+    const [records, pending, bodies, last, db, known, unseen, there] = await Promise.all([
       sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
-      sync.disk.get<string[]>('unseen'),
+      sync.disk.get<string[]>('unseen'), sync.disk.get<There>('there'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -225,7 +223,8 @@ export class Sync {
     sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
-    sync.pending = pending;
+    sync.there = there ?? sync.there;
+    sync.pending = pending.map(sync.onward);
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
     sync.lastSync = last ?? 0;
@@ -511,9 +510,7 @@ export class Sync {
     if (!tx || !made) return;
     const [change, part] = [changeOf(tx), partOf(tx)];
     if (part < (this.there.get(change)?.part ?? 0)) return;
-    this.there.delete(change);
-    this.there.set(change, { part, made });
-    if (this.there.size > MANY) this.there.delete(this.there.keys().next().value!);
+    this.there = furthest(this.there, new Map([[change, { part, made }]]));
     const same = this.pending.filter((entry) => changeOf(entry.tx.id) === change);
     // Another tab went on with it, and that got there first.
     for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id, over);
@@ -1588,7 +1585,8 @@ export class Sync {
     this.lastSync = Math.max(this.lastSync, upTo);
     const put = [...touched.values()].filter((snapshot) => snapshot !== null);
     const gone = [...touched].filter(([, snapshot]) => snapshot === null).map(([key]) => key);
-    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(actions.some(({ made }) => made) && { onward: this.onward }) });
+    const there: There = new Map(actions.flatMap(({ tx }) => { const one = tx && this.there.get(changeOf(tx)); return one ? [[changeOf(tx), one]] : []; }));
+    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(there.size && { onward: this.onward, there }) });
     this.changed(...MODELS);
     if (!revived.length) return;
     // Before the greeting, it sees to these itself.
