@@ -22,8 +22,8 @@ export interface Changes {
 
 const MOST = 2000;
 /** How the comment begins and ends: in HTML, and in JSX. */
-const HTML = ['<!--inkstone:changes ', '-->'] as const;
-const JSX = ['/*inkstone:changes ', '*/'] as const;
+const HTML = { open: '<!--inkstone:changes ', close: '-->', ends: /\}--!?>$/u };
+const JSX = { open: '/*inkstone:changes ', close: '*/', ends: /\}\*\/$/u };
 
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const word = (value: unknown): value is string => typeof value === 'string' && value.length <= 4000;
@@ -55,8 +55,10 @@ function block(code: string): { from: number; said: string } | null {
   const whole = code.trimEnd();
   const from = whole.lastIndexOf('\n') + 1;
   const line = whole.slice(from);
-  const marks = [HTML, JSX].find(([open, close]) => line.startsWith(`${open}{`) && line.endsWith(`}${close}`));
-  return marks ? { from, said: line.slice(marks[0].length, -marks[1].length) } : null;
+  const marks = [HTML, JSX].find(({ open }) => line.startsWith(`${open}{`));
+  // A browser ends a comment at `--!>` too.
+  const end = marks?.ends.exec(line);
+  return marks && end ? { from, said: line.slice(marks.open.length, end.index + 1) } : null;
 }
 
 export function withoutChanges(code: string): string {
@@ -82,7 +84,7 @@ export function withChanges(code: string, changes: Changes | null): string {
   // Nothing in there may end the comment, or be taken for a tag.
   const said = JSON.stringify(changes).replace(/[<>/*]/gu, (letter) => `\\u00${letter.charCodeAt(0).toString(16).padStart(2, '0')}`);
   // HTML begins with a tag, or with a comment that begins like one.
-  const [open, close] = bare.trimStart().startsWith('<') ? HTML : JSX;
+  const { open, close } = bare.trimStart().startsWith('<') ? HTML : JSX;
   return `${bare}\n${open}${said}${close}`;
 }
 

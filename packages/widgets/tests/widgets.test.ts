@@ -41,6 +41,15 @@ test('what runs is told from what is read', () => {
   expect(titleOf('<h1>{name}</h1><h2>Pond</h2>')).toBe('Pond');
 });
 
+test('nothing pasted keeps the reading of it busy', () => {
+  const long = 100_000;
+  for (const text of ['<!---->'.repeat(long / 7), `${' \n'.repeat(long)}x`, `let A=a${'0'.repeat(long)}`, `export default 1\nreturn${' '.repeat(long)}`]) expect(runs(text)).toBeNull();
+  expect(codeIn(`\`\`\`${'\t'.repeat(long)}`)).toStartWith('```');
+  // What stands before a page does not hide it, and a comment ends where a browser ends it.
+  expect(kindOf('<!-- one --> <!-- two -->\n<!doctype html><p>x</p>')).toBe('page');
+  expect(changesIn('<p>x</p>\n<!--inkstone:changes {"width":1,"list":[{"op":"add","key":"a","kind":"text","text":"t","x":0,"y":0,"w":1,"h":1}]}--!>')?.width).toBe(1);
+});
+
 test('a component becomes one page, with what it asks for and no more', async () => {
   const asked: string[] = [];
   const make = widgetMaker({ read: async (file) => { asked.push(file); return new TextEncoder().encode(FILES[file]); } });
