@@ -61,6 +61,9 @@ export async function quiet(page: Page): Promise<void> {
   await expect.poll(() => now.open.size === 0 && Date.now() - now.changed >= 500, { message: 'the page goes on fetching', timeout: 30_000, intervals: [100] }).toBe(true);
 }
 
+/** The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes. */
+export const FRONT = { timeout: 40_000 };
+
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { compact, lostIn, overruledBy, takesAway } from '../src/yjs.ts';
+import { changeIn, compact, lostIn, lostOnArrival, overruledBy, takesAway } from '../src/yjs.ts';
 import { line, words, write } from './hands.ts';
 
 interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
@@ -98,4 +98,51 @@ test('and when what they stood in was cleared away before they came', () => {
   const before = Y.encodeStateVector(writer.doc);
   line(writer.doc, 0).delete(5, 9);
   expect(lostIn([folded, writer.update, Y.encodeStateAsUpdate(writer.doc, before)])).toEqual([]);
+});
+
+test('what was dead on arrival is found by the one it came to, whoever else says that it was thrown out', () => {
+  const said = (states: Uint8Array[]) => states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); });
+  const [writer, dropper] = apart(more, drop);
+  bring(dropper.doc, writer.update);
+  // Nobody else knows that the paragraph is gone.
+  expect(lostIn([writer.before, writer.update])).toEqual([]);
+  expect(said(lostOnArrival(dropper.doc, [writer.update], [writer.before]))).toEqual(['first and more|second']);
+  // Taken after the words came, the whole text names them among all that was thrown out.
+  const whole = Y.encodeStateAsUpdate(dropper.doc);
+  expect(lostIn([writer.before, writer.update, whole])).toEqual([]);
+  expect(said(lostOnArrival(dropper.doc, [writer.update], [writer.before, whole]))).toEqual(['first and more|second']);
+  // Without the paragraph the words are all there is left.
+  expect(said(lostOnArrival(dropper.doc, [writer.update], [whole]))).toEqual(['second| and more']);
+  // What its own writer took back is nobody's loss.
+  const before = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 0).delete(5, 9);
+  expect(lostOnArrival(dropper.doc, [writer.update, Y.encodeStateAsUpdate(writer.doc, before)], [writer.before])).toEqual([]);
+});
+
+test('and when what they stand on is not among what was put by', () => {
+  const [writer, dropper] = apart((doc) => line(doc, 0).insert(5, ' and more'), drop);
+  bring(dropper.doc, writer.update);
+  const before = Y.encodeStateVector(writer.doc);
+  line(writer.doc, 0).insert(9, ' the last');
+  const last = Y.encodeStateAsUpdate(writer.doc, before);
+  expect(bring(dropper.doc, last).unborn).toBe(true);
+  // The change before that one is still on its way to the disk.
+  expect(lostIn([writer.before, last])).toEqual([]);
+  const states = lostOnArrival(dropper.doc, [last], [writer.before]);
+  expect(states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); })).toEqual(['second| the last']);
+});
+
+test('a change says what it took out itself, and nothing of what was gone before', () => {
+  const [writer, dropper] = apart((doc) => line(doc, 0).insert(5, ' and more'), drop);
+  bring(dropper.doc, writer.update);
+  const before = Y.encodeStateVector(dropper.doc);
+  const change = changeIn(dropper.doc, () => { write(dropper.doc, 'third'); line(dropper.doc, 1).delete(0, 2); })!;
+  expect(changeIn(dropper.doc, () => undefined)).toBeNull();
+  const { doc } = writer;
+  expect(overruledBy(doc, [dropper.update, change], () => { for (const update of [dropper.update, change]) Y.applyUpdate(doc, update); }).own).toBe(true);
+  expect(words(doc)).toBe('second|ird');
+  // The other way, it looks as if the one who wrote these words had been read.
+  const [again] = apart((there) => line(there, 0).insert(5, ' and more'), drop);
+  Y.applyUpdate(again.doc, writer.update);
+  expect(overruledBy(again.doc, [Y.encodeStateAsUpdate(dropper.doc, before)], () => Y.applyUpdate(again.doc, Y.encodeStateAsUpdate(dropper.doc, before))).own).toBe(false);
 });

@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { changeIn } from '../../../merge/src/yjs.ts';
 import { postOfBody } from '../shared/model.ts';
 import type { Store } from './store.ts';
 import { contentOf, inPieces } from './out.ts';
@@ -80,8 +81,8 @@ export function moveIn(store: Store, origin: string): void {
     const { state } = store.body(body);
     if (!mayHold(state)) continue;
     const doc = store.docFrom(state);
-    const since = Y.encodeStateVector(doc);
-    if (move(doc)) store.whereItLies(postOfBody(body), () => store.restate(body, Y.encodeStateAsUpdate(doc, since), rev));
+    const change = changeIn(doc, () => { move(doc); });
+    if (change) store.whereItLies(postOfBody(body), () => store.restate(body, change, rev));
     doc.destroy();
   }
   // Somebody may go back to one of these.
