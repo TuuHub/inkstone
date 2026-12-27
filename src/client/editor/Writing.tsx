@@ -11,13 +11,14 @@ import type * as Y from 'yjs';
 import { isEmpty } from '#core/shared/checks.ts';
 import { dirOf, MAIN } from '#core/shared/model.ts';
 import { photoBlock } from '#core/shared/pictures.ts';
+import { floats } from '#core/shared/prefs.ts';
 import { LINED, type Picture } from '#text/cards.ts';
 import { Code, CodeColours } from './Code.tsx';
 import { CODE, textNodes } from '#text/nodes.ts';
 import type { Numbering } from '#text/numbering.ts';
 import { CiteNode } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
+import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, MarkdownSigns, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
@@ -27,6 +28,8 @@ import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
 import { Pictures } from '../Pictures.tsx';
 import { prefer, prefs, used, usePrefs } from '../prefs.ts';
+import { KIND } from '../screen.ts';
+import { late } from '../sync/renew.ts';
 import { hasArrived, keep, keepNow, settleFiles, takeFilm, takePicture, takePaper, takeSound } from '../sync/files.ts';
 import { keepSnippet, keepsIn, snippetCalled } from '../templates.ts';
 import { say, useLatest } from '../ui/ui.tsx';
@@ -72,7 +75,9 @@ import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type 
 import { followTaps } from './tap.ts';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Align } from './align.ts';
-import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
+import { readAddress, Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
+
+const Source = React.lazy(() => late(() => import('./Source.tsx')));
 
 /** What a text can hold by itself. */
 const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
@@ -111,6 +116,9 @@ export interface WritingProps {
   onSave?: () => void;
   onCredit?: () => void;
   onEditor?: (editor: Editor | null) => void;
+  /** All of it as Markdown, in place of how it looks, and the editor for that while there is one. */
+  source?: boolean;
+  onSource?: (editor: Editor | null) => void;
   /** Where the others are in it, and where this page tells them that it is. */
   carets?: CaretHost;
   /** What is said beside the text. Left out where nothing is. */
@@ -134,7 +142,7 @@ const cards = (post: string, files: Parameters<typeof insertFiles>[2] & Pick<Gal
   ];
 };
 
-export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stacked = false, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, carets, remarks }: WritingProps) {
+export function Writing({ body, doc, lang, numbering = '', editable = true, scroller, bare = false, space, before = null, edit, stacked = false, stays = false, hint, starts, goesOn, onTop, onSave, onCredit, onEditor, source = false, onSource, carets, remarks }: WritingProps) {
   const around = useHost();
   const { grammar, songSources, blocks } = around;
   const draws = useDraws(space);
@@ -170,6 +178,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   const { music, credits } = useSettings();
   const likes = usePrefs();
   const { spell } = likes;
+  const tools = floats(likes, KIND);
   const takesSongs = useLatest(() => music);
   const files = React.useMemo(() => ({
     picture: bare ? refuse : (file: File) => takePicture(file, body),
@@ -199,6 +208,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Music.configure({ sources: songSources }),
       ...cards(body.split(':')[0]!, files),
       CjkTyping.configure({ wide: isWide }), MarkdownHabits.configure({ wide: isWide }), LinkTyping,
+      MarkdownSigns.configure({ enabled: () => prefs().markdown, address: (written) => { const read = readAddress(written); return 'href' in read ? read.href : null; }, addressLabel: () => t('Link address') }),
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
@@ -379,6 +389,14 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
 
   return (
     <div ref={host} className="ed">
+      {source && ready && editable && (
+        <React.Suspense>
+          <Source
+            editor={editor} doc={doc} lang={lang} spell={spell} hold={() => sync.compose(body)} onTop={top} onSave={save} onEditor={(next) => onSource?.(next)}
+            take={(file) => files.picture(file).then(({ src }) => `![](${src})`, () => { files.onTrouble(t('Cannot open the picture')); return null; })}
+          />
+        </React.Suspense>
+      )}
       <EditorContent editor={editor} className="ed-host" />
       {editable && (
         <div
@@ -393,11 +411,11 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       {ready && !editable && remarks?.onRemark && <Remarker editor={editor} fragment={doc.getXmlFragment('default')} onRemark={remarks.onRemark} />}
       {ready && <Lead editor={editor} targets={targets} lang={lang} />}
       {ready && editable && <Alternatives editor={editor} lang={lang} />}
-      {ready && editable && <Toolbar editor={editor} quiet={!likes.tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
+      {ready && editable && <Toolbar editor={editor} quiet={!tools} handle={toolbar} targets={targets} onRemark={remarks && remark} keep={keepIt} />}
       {ready && editable && <SlashMenu editor={editor} items={itemsIn} onKey={slashKey} />}
       {ready && editable && <SlashMenu editor={editor} items={named} onKey={citeKey} of={CITES} ask={bare ? undefined : LOOKUP} />}
       {ready && editable && <Formula editor={editor} />}
-      {ready && editable && <Insert editor={editor} bare={!likes.tools} items={itemsIn} host={host} scroller={scroller} onKeep={keepIt && askName} />}
+      {ready && editable && <Insert editor={editor} bare={!tools} items={itemsIn} host={host} scroller={scroller} onKeep={keepIt && askName} />}
       {ready && editable && <Tables editor={editor} host={host} />}
       {ready && editable && <Fill editor={editor} blocks={blocks} />}
       {picking && (
