@@ -159,6 +159,11 @@ test('any shape of graph written as mermaid comes out with nothing on anything e
   }
 });
 
+test('no tag is left in a label by taking another out of its middle', () => {
+  const { items } = made({ mermaid: 'flowchart TD\n A["<<b>script>x</<i>script>"]' }).board;
+  expect((items[0] as Node).text).toBe('x');
+});
+
 test('what is not a flowchart, or does not parse, is refused with what the parser says', () => {
   expect(() => made({ mermaid: 'sequenceDiagram\n A->>B: hi' })).toThrow('mermaid, line 1: Expected `graph` or `flowchart`');
   expect(() => made({ mermaid: 'flowchart TD\n A[open' })).toThrow('mermaid, line 2: Unclosed node label');

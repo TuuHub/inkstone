@@ -51,7 +51,10 @@ function words(label: string, type: string, styled: () => void): string {
   // Before it is looked through for marks, which takes long for one of no end.
   if (label.length > WORDS) throw new Mistake(`mermaid: a label is longer than ${WORDS} characters.`);
   let out = label.replace(/<br\s*\/?>|\\n/giu, '\n');
-  const bare = out.replace(/<\/?[a-z][^<>]*>/giu, '').replace(/\bfa[bsrl]?:fa-[\w-]+\s*/gu, '');
+  // Until there is none: taking one out can leave another where it stood.
+  let untagged = out;
+  for (let was = ''; was !== untagged;) { was = untagged; untagged = was.replace(/<\/?[a-z][^<>]*>/giu, ''); }
+  const bare = untagged.replace(/\bfa[bsrl]?:fa-[\w-]+\s*/gu, '');
   if (bare !== out) styled();
   out = bare;
   if (type === 'markdown') {
