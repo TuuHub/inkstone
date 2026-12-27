@@ -60,3 +60,17 @@ test('while a word is composed, what others write is held', async () => {
   editor.destroy();
   expect(told).toEqual(['hold', 'go on']);
 });
+
+test('a sign that is composed counts, also when the next word begins at once', async () => {
+  const editor = open('<p></p>', Composing);
+  const { dom } = editor.view;
+  const compose = (words: string) => {
+    dom.dispatchEvent(new window.Event('compositionstart'));
+    editor.view.dispatch(editor.state.tr.insertText(words));
+    dom.dispatchEvent(new window.Event('compositionend'));
+  };
+  for (const words of ['It was ', '**', 'cold', '**', ', and ', '`', 'wet', '`', '.']) compose(words);
+  await Bun.sleep(10);
+  expect(editor.getHTML()).toBe('<p>It was <strong>cold</strong>, and <code>wet</code>.</p>');
+  editor.destroy();
+});
