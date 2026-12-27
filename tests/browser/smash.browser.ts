@@ -123,7 +123,9 @@ test.describe('for whom things may move', () => {
     await page.keyboard.type('Boom');
     await expect.poll(() => moved(page)).not.toBe('');
     await expect.poll(() => moved(page)).toBe('');
-    expect((await foot()).equals(bare)).toBe(false);
+    // Where a browser has nothing to draw with, as Firefox without a graphics card, nothing is thrown up, and all else is as it is elsewhere.
+    const draws = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    expect((await foot()).equals(bare)).toBe(!draws);
     await expect.poll(async () => (await foot()).equals(bare)).toBe(true);
     await expect(textOf(page).locator('p')).toHaveText(['Boom']);
     await page.keyboard.press('ControlOrMeta+k');
