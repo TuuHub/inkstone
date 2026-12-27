@@ -8,3 +8,4 @@ export { HighlightMark, readHighlights, UnderlineMark } from './marks.ts';
 export { bringMaths, drawMaths, hasMaths, isMaths, type Drawing } from './maths.ts';
 export { CellNode, CodeNode, FigureNode, HeaderCellNode, HtmlBlockNode, MusicNode, postNodes, TableNode, TaskItemNode, TaskListNode, textNodes, type PostOptions, type WritingOptions } from './nodes.ts';
 export { CiteNode, EquationNode, MathNode, Paper, paperNodes, readPaper, ReferencesNode } from './paper.ts';
+export { freePart, PaywallNode, paywallIn } from './paywall.ts';

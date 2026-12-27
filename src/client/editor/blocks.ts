@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
 import { LINED } from '#text/cards.ts';
+import { PAYWALL } from '#text/paywall.ts';
 
 /** What a block at the caret takes the place of: an empty line, or nothing under the current one. */
 export function spotFor({ $from, to: end }: Selection): { from: number; to: number } {
@@ -53,6 +54,24 @@ export function insertBlock(node: ProseMirrorNode): Command {
     return true;
   };
 }
+
+/** Puts it under the line with the caret, never inside another block, and takes away the one there was: a text stops only once. */
+export const insertPaywall: Command = ({ tr, dispatch }) => {
+  const { nodes } = tr.doc.type.schema;
+  const { $from } = tr.selection;
+  const { from, to } = $from.depth > 1 ? { from: $from.after(1), to: $from.after(1) } : spotFor(tr.selection);
+  if (!dispatch) return true;
+  const old: number[] = [];
+  tr.doc.descendants(({ type }, pos) => { if (type.name === PAYWALL) old.push(pos); });
+  tr.replaceWith(from, to, nodes[PAYWALL]!.create());
+  const steps = tr.steps.length;
+  for (const pos of old.toReversed()) { const at = tr.mapping.map(pos, 1); if (tr.doc.nodeAt(at)?.type.name === PAYWALL && tr.doc.childCount > 1) tr.delete(at, at + 1); }
+  const after = tr.mapping.slice(steps).map(from) + 1;
+  // Somewhere to go on writing.
+  if (!tr.doc.nodeAt(after)?.isTextblock) tr.insert(after, nodes.paragraph!.create());
+  tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1), 1)).scrollIntoView();
+  return true;
+};
 
 const HOLDERS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'toggle']);
 

@@ -30,8 +30,10 @@ looking. `dropped(event.dataTransfer)` gives you the files of a folder that was 
 
 A post also has its authors, excerpt, cover, language, canonical address, what is there for
 search engines, and in `more` whatever else it said of itself: all that stood on top of a
-file, or WordPress's custom fields. One that only some could read is `closed`, so that you
-do not publish it by accident.
+file, or WordPress's custom fields. One for members says so in `paywall`, `members` or `paid`,
+and its `html` has the line `<!--members-only-->` where the free part ends: publish no more
+than what is above it. One that was private or had a password is `closed`, so that you do not
+publish it by accident.
 
 ## In Node
 

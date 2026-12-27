@@ -24,6 +24,7 @@ const data = (post: Post, text: Text, lang: string) => ({
   image: text.seo.image,
   heading: text.seo.title,
   former: post.former,
+  access: post.access,
   unlisted: post.visibility === 'unlisted',
   noindex: post.noindex,
   canonical: post.canonical,
@@ -51,6 +52,8 @@ const schema = z.object({
   image: z.string().optional(),
   heading: z.string().optional(),
   former: z.array(z.string()).default([]),
+  /** Who may read all of it. What is here is only the beginning where that is not everybody. */
+  access: z.enum(['public', 'members', 'paid']).default('public'),
   unlisted: z.boolean().default(false),
   noindex: z.boolean().default(false),
   canonical: z.string().optional(),

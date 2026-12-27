@@ -85,7 +85,7 @@ export function inkstone({ url, key, data = dataOf, translations = false, unlist
      * to give instead. It keeps to the frame in Inkstone and out of searches.
      */
     async draft(astro: Pick<AstroGlobal, 'params' | 'response'>): Promise<{ post: Post; data: Record<string, unknown>; html: string } | Response> {
-      const response = await ask(`drafts/${encodeURIComponent(astro.params.key ?? '')}`);
+      const response = await ask(`drafts/${encodeURIComponent(astro.params.key ?? '')}?paid`);
       if (!response.ok) return new Response('This draft is no longer open', { status: 404 });
       const { post } = await response.json() as { post: Post };
       const lang = astro.params.lang && post.texts[astro.params.lang] ? astro.params.lang : post.lang;
@@ -95,7 +95,7 @@ export function inkstone({ url, key, data = dataOf, translations = false, unlist
       headers.set('X-Robots-Tag', 'noindex');
       headers.set('Referrer-Policy', 'no-referrer');
       headers.append('Content-Security-Policy', `frame-ancestors ${origin}`);
-      return { post, data: data(post, text, lang), html: `${withFootnotes(text.html)}${following(origin)}` };
+      return { post, data: data(post, text, lang), html: `${withFootnotes((text.paid ?? text).html)}${following(origin)}` };
     },
   };
 }

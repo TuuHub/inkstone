@@ -137,6 +137,7 @@
 .beside b { margin-inline-end: .5em; font-weight: inherit; }
 .beside.shown { display: block; margin-block: 8px; padding-inline-start: 1.4em; }
 .beside.shown b { margin-inline: -1.4em 0; display: inline-block; width: 1.4em; }
+.prose .paywall { margin-block-start: 48px; padding-block-start: 24px; border-top: 1px solid var(--faint); font-size: var(--small); line-height: 24px; color: var(--soft); text-align: center; }
 .notes { margin-block-start: 56px; font-size: var(--small); line-height: 24px; color: var(--soft); }
 .prose .notes ol { margin: 0; padding-inline-start: 1.6em; }
 .prose .notes li { padding-inline-start: 0; }

@@ -223,9 +223,10 @@ function cutsIn(node: ProseMirrorNode, start: number, goes: (line: ProseMirrorNo
   };
 }
 
-const NOTE = /^\s*\[\^([^\]\r\n]+)\]:/u;
+/** What a footnote's own line begins with. */
+export const NOTE = /^\s*\[\^([^\]\r\n]+)\]:/u;
 /** The footnotes that a text speaks of. */
-function noted(doc: ProseMirrorNode): Set<string> {
+export function noted(doc: ProseMirrorNode): Set<string> {
   const names = new Set<string>();
   doc.descendants((node) => {
     if (!node.isTextblock || node.type.spec.code) return !node.type.spec.code;

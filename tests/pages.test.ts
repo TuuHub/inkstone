@@ -118,7 +118,7 @@ test('footnotes are left to sites that know them, and links elsewhere', () => {
 });
 
 test('the lines on top are filled in, and say nothing where there is nothing', () => {
-  const values = { title: 'yes: "no"', slug: 'a', lang: 'en', date: new Date('2026-01-02T03:04:05Z'), updated: new Date('2026-01-02T03:04:05Z'), description: '', excerpt: 'on', tags: ['a, b', 'c'], authors: [], cover: '', cover_alt: '', cover_caption: '', share_image: '', canonical: '', featured: '', noindex: '', unlisted: '', list: '', comments: false, former: [], words: 3 };
+  const values = { title: 'yes: "no"', slug: 'a', lang: 'en', date: new Date('2026-01-02T03:04:05Z'), updated: new Date('2026-01-02T03:04:05Z'), description: '', excerpt: 'on', tags: ['a, b', 'c'], authors: [], cover: '', cover_alt: '', cover_caption: '', share_image: '', canonical: '', featured: '', noindex: '', unlisted: '', access: '', list: '', comments: false, former: [], words: 3 };
   const text = frontOf('title: {title}\nsaid: {excerpt}\ndate: {date}\ntags: {tags}\nauthor: {authors}\nimages: [{cover}]\ncover: { image: {cover}, alt: {cover_alt} }\ncomments: {comments}\nurl: /blog/{slug}/\nlayout: post\n', values);
   expect(parse(text.split('---\n')[1]!)).toEqual({ title: 'yes: "no"', said: 'on', date: '2026-01-02T03:04:05Z', tags: ['a, b', 'c'], comments: false, url: '/blog/a/', layout: 'post' });
   // A word that older YAML takes for a switch is quoted.

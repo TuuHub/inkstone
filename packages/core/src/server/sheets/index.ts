@@ -9,6 +9,7 @@ import { langsOf, inLang, type Post } from '../../shared/model.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
 import type { Links } from '../links.ts';
+import { opened } from '../paid.ts';
 import type { Published, Releases } from '../release.ts';
 import type { Shelf } from '../blocks.ts';
 import type { Store } from '../store.ts';
@@ -46,7 +47,7 @@ export class Sheets {
   private async sheet(post: Post, wanted: string, kind: Kind): Promise<Sheet> {
     const lang = langsOf(post).includes(wanted) ? wanted : post.lang;
     await this.releases.ready(post);
-    const composed = this.releases.compose(post, 'draft');
+    const composed = opened(this.releases.compose(post, 'draft'));
     // Nobody listens to paper.
     composed.texts = Object.fromEntries(Object.entries(composed.texts).map(([code, said]) => [code, withAudio(said, null, code, false)]));
     const given = this.shelf.give(composed, { draws: new Set(), plain: kind !== 'pdf' });
