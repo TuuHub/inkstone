@@ -3795,7 +3795,7 @@ test('the signs of Markdown come back where the caret is, and are letters again'
   await page.keyboard.type('## ');
   // What an empty one says is still said, beside its sign.
   const around = () => text.locator('[data-signs]').evaluate((one) => [getComputedStyle(one, '::before').content, getComputedStyle(one, '::after').content]);
-  await expect.poll(around).toEqual(['"Heading"', '"##"']);
+  await expect.poll(around).toEqual(['"Title"', '"##"']);
   await page.keyboard.type('标题');
   await expect.poll(seen).toBe('##标题');
   await page.keyboard.press('Home');
