@@ -1,12 +1,12 @@
 // What flies, one show after the other, and what a word calls up. Each show has
 // its own colours, its own small bits, its own large things and its own sound.
 
-import { CONFETTI, DROP, PIXEL, SPARK } from './flight.ts';
+import { CONFETTI, DROP, PIXEL, SPARK, STAR } from './flight.ts';
 import type { Drawn } from './pictures.ts';
 import type { SoundName } from './sound.ts';
 
 export interface Show {
-  name: 'fireworks' | 'type' | 'coins' | 'sea' | 'ducks' | 'pixels' | 'fruit';
+  name: 'fireworks' | 'type' | 'coins' | 'sea' | 'ducks' | 'pixels' | 'fruit' | 'space' | 'new year';
   /** On a dark page they are a little lighter, and on a light one a little deeper. */
   colours: string[];
   bits: number;
@@ -20,6 +20,8 @@ export interface Show {
   /** So many large ones with each blow, and how large, in px. */
   many: number;
   size: [least: number, most: number];
+  /** How much of the earth they feel. */
+  pull?: number;
 }
 
 export const SHOWS: Show[] = [
@@ -30,6 +32,8 @@ export const SHOWS: Show[] = [
   { name: 'ducks', colours: ['#ffd21c', '#ffd21c', '#ffd21c', '#ff7fb6', '#4cc6ff', '#7be06a', '#b58bff'], bits: DROP, less: 0.55, sound: 'quack', loud: 0.32, many: 2, size: [17, 32] },
   { name: 'pixels', colours: ['#00e0c0', '#ff3fa4', '#ffe02e', '#15a8ff', '#a04bff', '#ff7a1f'], bits: PIXEL, less: 0.8, sound: 'blip', loud: 0.26, drawn: ['alien', 'ghost', 'heart', 'bolt'], many: 3, size: [14, 26] },
   { name: 'fruit', colours: ['#ff2f4f', '#ff8f1f', '#ffd52e', '#7bd63a', '#c13bd6', '#ff5f8a'], bits: DROP, less: 0.75, sound: 'splat', loud: 0.55, emoji: ['🍉', '🍓', '🍊', '🍋', '🥝', '🍒', '🍇', '🍑'], many: 3, size: [16, 28] },
+  { name: 'space', colours: ['#7c5cff', '#22c8ff', '#ff5fd2', '#ffd83d', '#3fe6a0', '#ff8a4c'], bits: STAR, less: 0.7, sound: 'laser', loud: 0.28, emoji: ['🚀', '🛸', '🪐', '👽', '🌍', '🌙', '🛰️', '⭐'], many: 2, size: [16, 30], pull: 0.13 },
+  { name: 'new year', colours: ['#ff2430', '#ff2430', '#e0001f', '#ffb81c', '#ffd75e', '#ff7a1a'], bits: CONFETTI, sound: 'cracker', loud: 0.5, emoji: ['🧧', '🏮', '🧨', '🐲', '🍊', '🥟'], many: 3, size: [16, 28] },
 ];
 
 /** So many blows, and the next one begins. */

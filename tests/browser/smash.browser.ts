@@ -24,10 +24,14 @@ test('nothing of it is there until somebody finds it, and it leaves nothing behi
   await begin(page);
   await page.keyboard.type('Quiet');
   await expect(textOf(page).locator('p').first()).toHaveText('Quiet');
+  // It stirs. Whoever goes on writing something else has seen a ghost.
   await page.keyboard.type(' duang duang');
-  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang');
+  await expect(page.locator('.smash')).toBeAttached();
+  await page.keyboard.type(', so');
   await expect(page.locator('.smash')).toHaveCount(0);
-  await page.keyboard.type(' duang');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang, so');
+  for (let n = 0; n < 4; n++) await page.keyboard.press('Backspace');
+  await page.keyboard.type(' duang duang duang');
   await expect(page.locator('.smash[data-on]')).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(page.locator('.smash')).toHaveCount(0);
@@ -35,9 +39,9 @@ test('nothing of it is there until somebody finds it, and it leaves nothing behi
   await textOf(page).click();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('!');
-  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang!');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang duang duang!');
   await page.reload();
-  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang!');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang duang duang!');
   await expect(page.locator('.smash')).toHaveCount(0);
 });
 
@@ -96,7 +100,7 @@ test.describe('for whom things may move', () => {
     const foot = () => page.screenshot({ clip: { x: 420, y: 536, width: 180, height: 24 } });
     const bare = await foot();
     // The word itself comes down over all of it, and goes. It is looked for on every frame, for it does not stay long.
-    const word = page.waitForFunction(() => document.querySelector('.smash strong')?.textContent);
+    const word = page.waitForFunction(() => document.querySelector('.smash')?.shadowRoot?.querySelector('strong')?.textContent);
     await turnOn(page);
     expect(await (await word).jsonValue()).toBe('DUANG!');
     await expect(page.locator('.smash strong')).toHaveCount(0);

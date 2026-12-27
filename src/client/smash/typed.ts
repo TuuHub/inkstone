@@ -15,7 +15,10 @@ export function landed(held: string, chosen: string): string[] {
   return bare(held) === bare(chosen) && !/[^\p{ASCII}]/u.test(chosen) ? [] : [...chosen].filter((letter) => letter.trim());
 }
 
-/** The word that lets all of it loose, three times. */
-export const asked = (typed: string): boolean => /(?:duang[\s,.!，。！～~]*){3}$/iu.test(typed);
-/** Long enough to hold it. */
+/** How many times in a row the word stands at the end, which was just finished. Three of them let all of it loose. */
+export function duangs(typed: string): number {
+  if (!/duang$/iu.test(typed)) return 0;
+  return /(?:duang[\s,.!，。！～~…]*)+$/iu.exec(typed)?.[0].match(/duang/giu)?.length ?? 0;
+}
+/** Long enough to hold them. */
 export const HELD = 40;

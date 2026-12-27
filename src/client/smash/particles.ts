@@ -2,7 +2,7 @@
 // graphics card in one go.
 
 import { AGE, ALPHA, ANGLE, BLUE, BUBBLE, CONFETTI, FIELDS, Flight, GREEN, GROWS, KIND, LANDS, LIFE, LONG, MOST, PIXEL, RED, RING, SEED, SMOKE, SPLINTER, STAR, STREAKS, THING, VX, VY, WIDE, X, Y, type Colour } from './flight.ts';
-import { ACROSS, CELL, DOWN, Pictures } from './pictures.ts';
+import { ACROSS, CELL, DOWN, GIANT, LARGE, Pictures } from './pictures.ts';
 import { GOES_S, Pile } from './pile.ts';
 
 const VERTEX = `#version 300 es
@@ -19,7 +19,7 @@ void main(){
   int kind=int(is.y);float glows=fract(is.y)*2.*night,age=is.w,seed=is.z,a=0.,d=length(q);vec3 c=ink.rgb;
   if(kind==12){
     // A picture, from its cell of the sheet.
-    vec2 at=(vec2(mod(seed,${ACROSS}.),floor(seed/${ACROSS}.))+q*.5+.5)/vec2(${ACROSS}.,${DOWN}.);vec4 t=textureLod(cells,at,max(0.,log2(${CELL}./(size*2.*dense))));
+    vec2 at=(vec2(mod(seed,${ACROSS}.),floor(seed/${ACROSS}.))+q*.5+.5)/vec2(${ACROSS}.,${DOWN}.);float full=${CELL}.;if(seed>${GIANT}.-.5){at=(q*.5+.5)*vec2(4./${ACROSS}.,4./${DOWN}.)+vec2(0.,1.-4./${DOWN}.);full=${LARGE}.;}vec4 t=textureLod(cells,at,max(0.,log2(full/(size*2.*dense))));
     seen=vec4(t.rgb*ink.rgb,t.a)*ink.a;return;
   }
   if(kind==0){
@@ -32,7 +32,10 @@ void main(){
     a=smoothstep(.07,-.07,far);c=mix(c*.72,mix(c,HOT,.22),step(0.,q.x*cos(seed*9.)+q.y*sin(seed*9.)));c=mix(c,HOT,smoothstep(-.2,0.,far)*.35);
   }else if(kind==2){
     // Two fine lines, as of a wave, with a breath of light behind them. They come apart as they go.
-    float t=mix(1.6,.6,age),far=(d-.92)*size;float torn=smoothstep(0.,.22,noise(q/max(d,.01)*4.+seed*40.)-age*1.05+.18);
+    float t=mix(1.6,.6,age),far=(d-.92)*size;
+    // Most of it is empty, and is left at once.
+    if(far>6.||far<-(20.+size*.42))discard;
+    float torn=smoothstep(0.,.22,noise(q/max(d,.01)*4.+seed*40.)-age*1.05+.18);
     a=line(far/t)+line((far+4.+9.*age)/.75)*.42;a*=torn;a+=step(far,0.)*exp(far/(10.+size*.09))*mix(.07,.13,night)*(1.-age);
     c=mix(c,HOT,line(far/t)*(1.-age)*.75*night);
   }else if(kind==3){float n=noise(q*2.3+seed*31.+age)*.65+noise(q*5.1-seed*17.)*.35;a=smoothstep(1.,0.,d+n*.6-.2)*n*1.2;}

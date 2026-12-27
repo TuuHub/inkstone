@@ -4,7 +4,7 @@ import { Flight, SPARK } from '../src/client/smash/flight.ts';
 import { Pile } from '../src/client/smash/pile.ts';
 import { calledUp, programme, SHOWS } from '../src/client/smash/shows.ts';
 import { WAVES } from '../src/client/smash/sound.ts';
-import { asked, composed, landed } from '../src/client/smash/typed.ts';
+import { composed, duangs, landed } from '../src/client/smash/typed.ts';
 
 /** What is struck while an input method holds one thing after the other. */
 const struck = (...holds: string[]) => holds.map((now, n) => composed(holds[n - 1] ?? '', now));
@@ -118,9 +118,13 @@ describe('what is shown', () => {
     expect(names[0]).toBe('fireworks');
     expect(names.toSorted()).toEqual(SHOWS.map(({ name }) => name).toSorted());
   });
-  test('it is let loose by the word three times, and by nothing less', () => {
-    for (const typed of ['duang duang duang', 'duangduangduang', 'so Duang, duang! DUANG']) expect([typed, asked(typed)]).toEqual([typed, true]);
-    for (const typed of ['duang', 'duang duang', 'duang duang dua', 'duang then duang then duang', 'the ring rang and sang']) expect([typed, asked(typed)]).toEqual([typed, false]);
+  test('the word is counted as it is finished, and three of them are enough', () => {
+    for (const typed of ['duang duang duang', 'duangduangduang', 'so Duang, duang! DUANG']) expect([typed, duangs(typed)]).toEqual([typed, 3]);
+    expect(duangs('duang')).toBe(1);
+    expect(duangs('duang duang')).toBe(2);
+    // Between them stands nothing else, and only its last letter counts.
+    expect(duangs('duang then duang')).toBe(1);
+    for (const typed of ['', 'dua', 'duang ', 'duang duang d', 'the ring rang and sang']) expect([typed, duangs(typed)]).toEqual([typed, 0]);
   });
   test('a word calls up what it says, once it is finished', () => {
     expect(calledUp('这个牛')).toBeNull();

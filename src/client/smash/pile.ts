@@ -13,6 +13,8 @@ export interface Thing {
   age: number; life: number;
   /** How flat it is from a fall, and how fast that changes. */
   flat: number; gives: number;
+  /** How much of the earth it feels: on the moon it is a sixth. */
+  pull: number;
   /** Goes up and through all others, as in water. */
   rises: boolean;
   /** Turns over like a coin. */
@@ -20,6 +22,8 @@ export interface Thing {
   /** To the left. */
   mirrored: boolean;
 }
+/** How long it is on its way down, in seconds. */
+export const fallsFor = (far: number, fast: number): number => (Math.sqrt(fast * fast + 2 * PULL * far) - fast) / PULL;
 
 const PULL = 2300;
 /** How much of its speed it has back from the floor, and from another. */
@@ -36,7 +40,7 @@ export class Pile {
   constructor(public most: number) {}
 
   add(thing: Partial<Thing> & Pick<Thing, 'cell' | 'x' | 'y' | 'r' | 'life'>): void {
-    this.all.push({ vx: 0, vy: 0, colour: [1, 1, 1], angle: 0, spin: 0, age: 0, flat: 0, gives: 0, rises: false, flips: false, mirrored: false, ...thing });
+    this.all.push({ vx: 0, vy: 0, colour: [1, 1, 1], angle: 0, spin: 0, age: 0, flat: 0, gives: 0, pull: 1, rises: false, flips: false, mirrored: false, ...thing });
     const those = this.all.filter(({ rises, age, life }) => !rises && age < life - GOES_S);
     for (const old of those.slice(0, Math.max(0, those.length - this.most))) old.life = Math.max(old.age, 0) + GOES_S;
   }
@@ -45,7 +49,8 @@ export class Pile {
   jolt(much: number, x: number, floor: number): void {
     for (const it of this.all) {
       if (it.rises || it.age < 0 || Math.hypot(it.vx, it.vy) > 260 || it.y < floor - 420) continue;
-      const near = 1 / (1 + Math.abs(it.x - x) / 420);
+      // What is as large as a house is not easily moved.
+      const near = Math.min(1, 50 / it.r) / (1 + Math.abs(it.x - x) / 420);
       it.vy -= much * near * (0.3 + 0.7 * Math.random());
       it.vx += (Math.random() - 0.5) * much * near * 0.5;
       it.spin += (Math.random() - 0.5) * 9;
@@ -70,7 +75,7 @@ export class Pile {
         it.vx += (Math.sin(it.age * 3 + it.r * 5) * 60 - it.vx) * 2.4 * dt;
         it.angle = Math.sin(it.age * 2.4 + it.r) * 0.24;
       } else {
-        it.vy += PULL * dt;
+        it.vy += PULL * it.pull * dt;
         it.vx *= Math.exp(-0.25 * dt);
         it.angle += it.spin * dt;
         solid.push(it);

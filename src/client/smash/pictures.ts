@@ -2,11 +2,16 @@
 // sheet. What is painted in white takes the colour that it is thrown in.
 
 export const CELL = 128;
-export const ACROSS = 8, DOWN = 16;
+export const ACROSS = 8, DOWN = 20;
+/** Below all others is room for one that is four times as large. */
+export const GIANT = 128;
+export const LARGE = CELL * 4;
 type Pen = CanvasRenderingContext2D;
 
 const EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 
+/** In the pixels of a cell, from its middle, however large it is. */
+const toCell = (pen: Pen) => { const { width } = pen.canvas; pen.setTransform(width / CELL, 0, 0, width / CELL, width / 2, width / 2); };
 /** From -1 to 1 both ways. */
 const disc = (pen: Pen, x: number, y: number, rx: number, ry: number, colour: string | CanvasGradient, turn = 0) => {
   pen.fillStyle = colour;
@@ -83,6 +88,9 @@ export type Drawn = 'coin' | 'heart' | 'alien' | 'ghost' | 'bolt';
 export class Pictures {
   readonly #pen: Pen;
   readonly #cells = new Map<string, number>();
+  readonly #large = Object.assign(document.createElement('canvas'), { width: LARGE, height: LARGE }).getContext('2d')!;
+  /** The next one is to be the giant. */
+  #isGiant = false;
   #next = 0;
   /** `put`: hands a cell to whoever draws. */
   constructor(private readonly put: (cell: number, picture: HTMLCanvasElement) => void, private readonly letters: () => string) {
@@ -90,9 +98,18 @@ export class Pictures {
   }
 
   #cell(name: string, paint: (pen: Pen) => void): number {
+    if (this.#isGiant) {
+      this.#isGiant = false;
+      this.#large.setTransform(1, 0, 0, 1, 0, 0);
+      this.#large.clearRect(0, 0, LARGE, LARGE);
+      this.#large.setTransform(LARGE * 0.47, 0, 0, LARGE * 0.47, LARGE / 2, LARGE / 2);
+      paint(this.#large);
+      this.put(GIANT, this.#large.canvas);
+      return GIANT;
+    }
     const known = this.#cells.get(name);
     if (known !== undefined) return known;
-    const cell = this.#next++ % (ACROSS * DOWN);
+    const cell = this.#next++ % GIANT;
     // Nobody types so many different letters that the one it takes the place of still flies.
     for (const [other, at] of this.#cells) if (at === cell) this.#cells.delete(other);
     this.#pen.setTransform(1, 0, 0, 1, 0, 0);
@@ -103,6 +120,7 @@ export class Pictures {
     this.put(cell, this.#pen.canvas);
     return cell;
   }
+  giant(which: () => number): number { this.#isGiant = true; return which(); }
   drawn(name: Drawn): number { return this.#cell(name, PAINTERS[name]!); }
   /** A duck of any colour, whose bill is none the less that of a duck. */
   duck(colour: string): number {
@@ -110,7 +128,7 @@ export class Pictures {
       duck(pen);
       // Its own shape once more, to cut the colour out by.
       const shape = document.createElement('canvas');
-      shape.width = shape.height = CELL;
+      shape.width = shape.height = pen.canvas.width;
       shape.getContext('2d')!.drawImage(pen.canvas, 0, 0);
       pen.globalCompositeOperation = 'multiply';
       pen.fillStyle = colour;
@@ -123,12 +141,12 @@ export class Pictures {
     });
   }
   emoji(said: string): number {
-    return this.#cell(said, (pen) => { pen.setTransform(1, 0, 0, 1, CELL / 2, CELL / 2); pen.font = `${CELL * 0.76}px ${EMOJI}`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(said, 0, CELL * 0.05); });
+    return this.#cell(said, (pen) => { toCell(pen); pen.font = `${CELL * 0.76}px ${EMOJI}`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(said, 0, CELL * 0.05); });
   }
   /** Cast in one piece, and as thick as type is. */
   letter(said: string): number {
     return this.#cell(`letter ${said}`, (pen) => {
-      pen.setTransform(1, 0, 0, 1, CELL / 2, CELL / 2);
+      toCell(pen);
       pen.font = `900 ${CELL * 0.72}px ${this.letters()}`;
       pen.textAlign = 'center';
       pen.textBaseline = 'alphabetic';

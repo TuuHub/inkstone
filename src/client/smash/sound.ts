@@ -42,6 +42,10 @@ export const WAVES = {
   quack: () => wave(0.27, (t, noise) => { const high = 720 + 560 * Math.sin(Math.PI * Math.min(1, t / 0.2)); return (1.1 * Math.tanh(3 * Math.sin(TURN * high * t)) * (0.7 + 0.3 * Math.sin(TURN * 58 * t)) + 0.12 * noise) * Math.exp(-9 * t); }),
   blip: () => wave(0.26, (t) => hollow([523, 784, 1047, 1568][Math.min(3, Math.floor(t / 0.045))]!, t) * 0.9 * Math.exp(-9 * t)),
   splat: () => { const low = rumble(); return wave(0.36, (t, noise) => 1.8 * low(noise) * Math.exp(-9 * t) * (1 + 0.7 * Math.sin(TURN * 31 * t)) + 1.5 * fall(t, 340, 80, 18) * Math.exp(-15 * t) + 0.5 * noise * Math.exp(-50 * t)); },
+  laser: () => wave(0.3, (t) => 0.9 * Math.tanh(2.5 * fall(t, 2100, 170, 13)) * Math.exp(-8 * t)),
+  cracker: () => { const bangs = [0, 0.05, 0.085, 0.15, 0.19, 0.27, 0.33]; return wave(0.46, (t, noise) => 1.8 * noise * bangs.reduce((all, at) => all + (t < at ? 0 : Math.exp(-95 * (t - at))), 0)); },
+  /** Something very large, a long way down, has turned over. */
+  omen: () => { const low = rumble(); return wave(1.4, (t, noise) => 2.6 * fall(t, 92, 36, 14) * Math.exp(-8 * t) + (t < 0.3 ? 0 : 2 * fall(t - 0.3, 80, 32, 14) * Math.exp(-6 * (t - 0.3))) + low(noise) * 0.8 * Math.exp(-2.2 * t)); },
 } as const;
 export type SoundName = keyof typeof WAVES;
 
