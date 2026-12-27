@@ -39,8 +39,8 @@ const ITEMS = [
   { id: 'z', kind: 'line', from: 'card', to: 'who' },
 ];
 
-/** A post with a board in it that an agent attached and wrote, and the board as it is stored. */
-const drawnByAgent = (page: Page, board: object) => page.evaluate(async (board) => {
+/** A post with a board in it, after `before`, that an agent attached and wrote, and the board as it is stored. */
+const drawnByAgent = (page: Page, board: object, before = 'Before.\n\n') => page.evaluate(async ({ board, before }) => {
 
     const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
     const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
@@ -52,10 +52,25 @@ const drawnByAgent = (page: Page, board: object) => page.evaluate(async (board) 
       return JSON.parse(text);
     };
     const made = await call('attach', { code: JSON.stringify(board), title: 'Plan' });
-    const post = (await call('write', { title: 'Drawn', markdown: `Before.\n\n${made.markdown}` })).id as string;
+    const post = (await call('write', { title: 'Drawn', markdown: `${before}${made.markdown}` })).id as string;
     const { code } = await (await fetch(`/api/widgets/${(made.address as string).split('/').at(-1)}`)).json() as { code: string };
     return { post, stored: (JSON.parse(code) as { items: { id: string; kind: string; h?: number; from?: string; to?: string }[] }).items };
-}, board);
+}, { board, before });
+
+test('a text that is only a board has nothing to write written over it', async ({ inside: page }) => {
+  const { post } = await drawnByAgent(page, { board: 1, mermaid: 'flowchart LR\n  a --> b' }, '');
+  await page.goto(`/p/${post}`);
+  const card = textOf(page).locator('.ed-widget');
+  await expect(card.locator('iframe:not([data-next])')).toHaveCount(1);
+  // The board's line holds its caption, which asks for one in its own words.
+  await expect(textOf(page).locator('[data-placeholder="Write, or press / to insert"]')).toHaveCount(0);
+  // With the board gone there is a line to write in, which says it.
+  await card.locator('.ed-caption').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await expect(textOf(page).locator('p[data-placeholder="Write, or press / to insert"]')).toHaveCount(1);
+});
 
 test('what was drawn without places has no box on another and no line through one', async ({ inside: page }) => {
   const { post, stored } = await drawnByAgent(page, { board: 1, mermaid: MERMAID, items: ITEMS });

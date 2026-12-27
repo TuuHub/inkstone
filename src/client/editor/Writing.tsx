@@ -193,7 +193,8 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
           if (node.type.name === 'heading') return t('Title');
-          return ed.state.doc.childCount === 1 ? blank() : '';
+          // A card's line under it is a textblock too: only a paragraph is a line to write and press / in.
+          return node.type.name === 'paragraph' && ed.state.doc.childCount === 1 ? blank() : '';
         },
         showOnlyCurrent: true,
       }),
