@@ -1,5 +1,7 @@
 // All that flies: sparks, splinters, smoke, rings and cracks, drawn by the
-// graphics card in one go. Where each of them is gets worked out here.
+// graphics card in one go.
+
+import { AGE, ALPHA, ANGLE, BLUE, FIELDS, Flight, GREEN, GROWS, KIND, LANDS, LIFE, LONG, MOST, RED, RING, SEED, SMOKE, SPLINTER, STAR, STREAKS, VX, VY, WIDE, X, Y, type Colour } from './flight.ts';
 
 const VERTEX = `#version 300 es
 in vec2 corner;in vec4 place,how,colour;uniform vec2 screen;out vec2 q;flat out vec4 is;flat out vec4 ink;flat out float size;
@@ -40,44 +42,19 @@ void main(){
   a=min(a,1.)*ink.a;seen=vec4(c*a,a*(1.-min(glows,1.)));
 }`;
 
-export const SPARK = 0, SPLINTER = 1, RING = 2, SMOKE = 3, STAR = 4, DUST = 5, CRACK = 6, BEAM = 7;
-export type Colour = readonly [red: number, green: number, blue: number];
-
-export interface Flying {
-  kind: number; x: number; y: number; colour: Colour; life: number;
-  /** Half of how long and how wide it is, in px. */
-  long: number; wide: number;
-  vx?: number; vy?: number; angle?: number; spin?: number; alpha?: number;
-  /** How much of itself it adds to a dark page, from 0 to 1. */
-  glows?: number;
-  falls?: number; slows?: number;
-  /** How many times as large it gets. */
-  grows?: number;
-  /** So many seconds from now. */
-  after?: number;
-  /** Comes back up from the edge of the window. */
-  lands?: boolean;
-  /** As long as it is fast. */
-  streaks?: boolean;
-}
-
-const FIELDS = 21;
-const [X, Y, VX, VY, LONG, WIDE, ANGLE, SPIN, KIND, SEED, AGE, LIFE, RED, GREEN, BLUE, ALPHA, FALLS, SLOWS, GROWS, LANDS, STREAKS] = Array.from({ length: FIELDS }, (_, n) => n) as unknown as Record<number, number> & number[] as [number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number, number];
 /** What the card gets of each. */
 const SENT = 12;
-const MOST = 7000;
 
-export class Particles {
+export class Particles extends Flight {
   readonly canvas = document.createElement('canvas');
   readonly #gl: WebGL2RenderingContext | null;
-  readonly #all = new Float32Array(MOST * FIELDS);
   readonly #sent = new Float32Array(MOST * SENT);
   readonly #screen: WebGLUniformLocation | null = null;
   readonly #night: WebGLUniformLocation | null = null;
   readonly #ash: WebGLUniformLocation | null = null;
-  count = 0;
 
   constructor() {
+    super();
     // Some have none to draw with. Then there is still all else.
     const gl = this.#gl = this.canvas.getContext('webgl2', { premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
     if (!gl) return;
@@ -110,42 +87,6 @@ export class Particles {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
-  add({ kind, x, y, colour, life, long, wide, vx = 0, vy = 0, angle = 0, spin = 0, alpha = 1, glows = 0, falls = 0, slows = 0, grows = 1, after = 0, lands = false, streaks = false }: Flying): void {
-    if (!this.#gl || this.count >= MOST) return;
-    // What it is stands before the point, and how much it glows after it.
-    this.#all.set([x, y, vx, vy, long, wide, angle, spin, kind + Math.min(0.98, glows) / 2, Math.random(), -after, life, ...colour, alpha, falls, slows, grows, lands ? 1 : 0, streaks ? 1 : 0], this.count++ * FIELDS);
-  }
-
-  /** `floor`: how far down the window goes. */
-  step(seconds: number, floor: number): void {
-    const all = this.#all;
-    for (let n = 0; n < this.count; n++) {
-      const at = n * FIELDS;
-      const age = all[at + AGE]! + seconds;
-      if (age >= all[at + LIFE]!) {
-        // The last one takes its place.
-        this.count--;
-        all.copyWithin(at, this.count * FIELDS, (this.count + 1) * FIELDS);
-        n--;
-        continue;
-      }
-      all[at + AGE] = age;
-      if (age < 0) continue;
-      const slowed = Math.exp(-all[at + SLOWS]! * seconds);
-      all[at + VX]! *= slowed;
-      all[at + VY] = all[at + VY]! * slowed + all[at + FALLS]! * seconds;
-      all[at + X]! += all[at + VX]! * seconds;
-      all[at + Y]! += all[at + VY]! * seconds;
-      all[at + ANGLE]! += all[at + SPIN]! * seconds;
-      if (all[at + LANDS] && all[at + Y]! > floor && all[at + VY]! > 0) {
-        all[at + Y] = floor;
-        all[at + VY]! *= -0.42;
-        all[at + VX]! *= 0.7;
-        all[at + SPIN]! *= -0.6;
-      }
-    }
-  }
-
   draw(width: number, height: number, night: boolean, ash: Colour): void {
     const gl = this.#gl;
     if (!gl) return;
@@ -153,7 +94,7 @@ export class Particles {
     const scale = Math.min(window.devicePixelRatio, 2, Math.sqrt(6e6 / (width * height)));
     const [across, down] = [Math.round(width * scale), Math.round(height * scale)];
     if (this.canvas.width !== across || this.canvas.height !== down) { this.canvas.width = across; this.canvas.height = down; }
-    const [all, sent] = [this.#all, this.#sent];
+    const [all, sent] = [this.all, this.#sent];
     for (let n = 0; n < this.count; n++) {
       const [from, to] = [n * FIELDS, n * SENT];
       const past = Math.max(0, all[from + AGE]! / all[from + LIFE]!);
@@ -174,7 +115,7 @@ export class Particles {
       sent[to + 8] = all[from + RED]!;
       sent[to + 9] = all[from + GREEN]!;
       sent[to + 10] = all[from + BLUE]!;
-      sent[to + 11] = all[from + AGE]! < 0 ? 0 : all[from + ALPHA]! * (what === SMOKE || what === STAR ? (1 - past) ** 1.4 : what === RING ? 1 - past : Math.min(1, (1 - past) * 2.2));
+      sent[to + 11] = all[from + AGE]! < 0 ? 0 : all[from + ALPHA]! * (what === SMOKE || what === STAR ? (1 - past) ** 1.4 : what === RING ? 1 - past : Math.min(1, (1 - past) * (all[from + LANDS] ? 3.4 : 2.2)));
     }
     gl.viewport(0, 0, across, down);
     gl.clearColor(0, 0, 0, 0);

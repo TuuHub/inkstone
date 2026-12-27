@@ -78,9 +78,14 @@ test.describe('for whom things may move', () => {
   test('the page is shaken, stands as it did, and is left alone once it is off', async ({ inside: page }) => {
     await turnOn(page);
     await begin(page);
+    // At the foot of the page there is nothing, until what was thrown up has come down there and lies.
+    const foot = () => page.screenshot({ clip: { x: 420, y: 536, width: 180, height: 24 } });
+    const bare = await foot();
     await page.keyboard.type('Boom');
     await expect.poll(() => moved(page)).not.toBe('');
     await expect.poll(() => moved(page)).toBe('');
+    expect((await foot()).equals(bare)).toBe(false);
+    await expect.poll(async () => (await foot()).equals(bare)).toBe(true);
     await expect(textOf(page).locator('p')).toHaveText(['Boom']);
     await page.keyboard.press('ControlOrMeta+k');
     await page.keyboard.type('smash');

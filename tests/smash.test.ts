@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
+import { Flight, SPARK } from '../src/client/smash/flight.ts';
 import { WAVES } from '../src/client/smash/sound.ts';
 import { composed, landed } from '../src/client/smash/typed.ts';
 
@@ -36,4 +37,34 @@ test('every sound is one: loud at first, never beyond what a speaker does, and s
     expect(loudest(0, 0.2)).toBeGreaterThan(0.6);
     expect(loudest(0.995, 1)).toBeLessThan(0.02);
   }
+});
+
+describe('what falls', () => {
+  const FLOOR = 600;
+  const thrown = (many: number) => {
+    const air = new Flight();
+    for (let n = 0; n < many; n++) air.add({ kind: SPARK, x: 200, y: 200, vx: (n % 9) * 200 - 800, vy: -300, colour: [1, 1, 1], life: 9, long: 1, wide: 1, falls: 2100, lands: true });
+    return air;
+  };
+  /** How high they all are, sixty times a second. */
+  const seen = (air: Flight, seconds: number) => Array.from({ length: seconds * 60 }, () => { air.step(1 / 60, FLOOR, 390); return air.heights(FLOOR); });
+
+  test('comes to the floor, hops up from it more than once, and lies there', () => {
+    const all = seen(thrown(200), 6);
+    expect(Math.min(...all.flat())).toBeGreaterThanOrEqual(0);
+    for (let n = 0; n < 200; n++) {
+      const way = all.map((heights) => heights[n]!);
+      const hops = way.filter((height, at) => at > 1 && way[at - 1]! < 8 && way[at - 2]! >= way[at - 1]! && height > way[at - 1]!).length;
+      expect(hops).toBeGreaterThan(1);
+      expect(way.at(-1)).toBeLessThan(8);
+    }
+    // They are still there, and have not gone out on the way.
+    expect(all.at(-1)).toHaveLength(200);
+  });
+  test('what lies there is thrown up by the next blow, and most where that was', () => {
+    const air = thrown(200);
+    seen(air, 6);
+    air.jolt(600, 200, FLOOR);
+    expect(Math.max(...seen(air, 1).flat())).toBeGreaterThan(20);
+  });
 });

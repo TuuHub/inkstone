@@ -1,7 +1,7 @@
 // Letters that were struck are still hot, and cool down where they stand. The
 // browser paints them so, over the text and not in it.
 
-import type { Colour } from './particles.ts';
+import type { Colour } from './flight.ts';
 
 const STEPS = 10;
 const name = (step: number) => `smash-${step}`;
