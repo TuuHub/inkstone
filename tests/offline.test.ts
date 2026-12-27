@@ -632,6 +632,33 @@ test('the last words of a page that closed at once are kept where their paragrap
   const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
   expect(kept).toContain('first thoughts|second');
 });
+test('what else was changed in the moment of leaving is there the next time too, once and as it was last', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  tab.sync.update('post', id, { title: 'First' });
+  await settled(tab);
+  mine.goOffline();
+  await quiet();
+  tab.sync.update('post', id, { title: 'Second' });
+  await quiet();
+  tab.slow();
+  // One goes on with what is on the disk already, one is new.
+  tab.sync.update('post', id, { title: 'Second and more' });
+  tab.sync.set({ name: 'Changed on the way out' });
+  tab.leave();
+  await quiet();
+  const next = await mine.open();
+  const shown = () => [next.sync.posts.find((post) => post.id === id)!.title, next.sync.settings.name];
+  expect(shown()).toEqual(['Second and more', 'Changed on the way out']);
+  expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(2);
+  mine.goOnline();
+  await settled(next);
+  expect(shown()).toEqual(['Second and more', 'Changed on the way out']);
+  expect(at.store.get('post', id).title).toBe('Second and more');
+  expect(next.sync.settings.name).toBe('Changed on the way out');
+}, 10_000);
 
 test('a page that is shown again after it was left leaves nothing behind', async () => {
   const at = await place();
@@ -643,6 +670,7 @@ test('a page that is shown again after it was left leaves nothing behind', async
   const before = versions();
   for (const word of ['one', 'two', 'three']) {
     write(await tab.text(id), word);
+    tab.sync.update('post', id, { title: word });
     window.dispatchEvent(new Event('pagehide'));
   }
   const disk = (tab.sync as unknown as { disk: { late: Map<string, unknown>; putLate: Set<string>; db: IDBDatabase } }).disk;
@@ -652,6 +680,7 @@ test('a page that is shown again after it was left leaves nothing behind', async
   await settled(next);
   expect(words(await next.text(id))).toBe('first|one|two|three');
   expect(at.text(id)).toBe('first|one|two|three');
+  expect(at.store.get('post', id).title).toBe('three');
   // The one that any writing begins with.
   expect(versions()).toBe(before + 1);
 }, 10_000);
