@@ -24,7 +24,7 @@ import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
 import { openShortcuts } from './Shortcuts.tsx';
 import { hitOf, readied } from './search.ts';
-import { showSmash } from './smash.ts';
+import { beginSmash, endSmash, isSmashing } from './smash.ts';
 import { setTheme } from './theme.ts';
 import { beginsAs, iconOf, newAs, templatesOf, titleIn } from './templates.ts';
 import { Dialog, Picker, type Choice } from './ui/ui.tsx';
@@ -111,7 +111,7 @@ export function Command({ onClose }: { onClose: () => void }) {
       run: () => setSpace(space.id),
     })) : []),
     ...FONT_NAMES.filter(([font]) => font !== (prefs().font ?? settings.font)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => prefer({ font }) })),
-    { id: 'smash', name: 'bolt', label: prefs().smash === 'off' ? t('Turn on smash mode') : t('Turn off smash mode'), words: 'smash power impact sparks zhongji baoli 重击 暴力 特效', run: () => { const smash = prefs().smash === 'off' ? 'loud' : 'off'; prefer({ smash }); showSmash(null, smash); } },
+    { id: 'smash', name: 'bolt', label: isSmashing() ? t('Turn off smash mode') : t('Turn on smash mode'), words: 'duang smash power impact zhongji 重击 特效 彩蛋', run: () => (isSmashing() ? endSmash() : beginSmash()) },
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
   ];

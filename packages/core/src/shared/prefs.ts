@@ -41,8 +41,6 @@ export interface Prefs {
   spaced: boolean;
   /** The line that is written stays at one height. By a sentence or a paragraph, the rest of the text steps back too. */
   focus: 'off' | 'typewriter' | 'sentence' | 'paragraph';
-  /** Every key lands like a blow: not at all, to be seen, or to be heard as well. */
-  smash: 'off' | 'silent' | 'loud';
   /** How long the text is, over it. */
   count: boolean;
   spell: boolean;
@@ -90,7 +88,7 @@ export const NEW_PREFS: Prefs = {
   accent: null, badge: true, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', smash: 'off', count: true, spell: true, quotes: true, wide: true,
+  focus: 'off', count: true, spell: true, quotes: true, wide: true,
   tools: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
@@ -123,7 +121,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
-  focus: one('off', 'typewriter', 'sentence', 'paragraph'), smash: one('off', 'silent', 'loud'), count: yes, spell: yes, quotes: yes, wide: yes,
+  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes, wide: yes,
   tools: yes, asks: yes, remind: { is: `any of ${REMINDS.join(', ')}`, good: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every((each) => REMINDS.includes(each as Remind)) }, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, maths: one('tex', 'typst'), stacked: yes, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };

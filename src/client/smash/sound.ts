@@ -23,6 +23,9 @@ const spring = (t: number, height: number, slow: number) => {
   return [[1, 0.6], [2.02, 0.3], [2.76, 0.2], [5.4, 0.07]].reduce((all, [part, loud]) => all + Math.sin(TURN * height * part! * bent) * loud! * Math.exp(-t * slow * (0.7 + part! * 0.3)), 0);
 };
 
+/** As the first machines that played games sounded. */
+const hollow = (height: number, t: number) => Math.tanh(4 * Math.sin(TURN * height * t));
+
 /** Low noise, as of something large that gives way. */
 const rumble = () => { let low = 0; return (noise: number) => { low += (noise - low) * 0.045; return low * 5; }; };
 
@@ -31,11 +34,19 @@ export const WAVES = {
   heavy: () => { const low = rumble(); return wave(0.95, (t, noise) => 2.6 * fall(t, 230, 38, 21) * Math.exp(-5.6 * t) + 1.05 * spring(t, 98, 4.6) + 1.2 * noise * Math.exp(-90 * t) + low(noise) * 0.9 * Math.exp(-6 * t)); },
   shatter: () => { let grain = 0; return wave(0.34, (t, noise) => { if (Math.random() < 0.012) grain = 1; grain *= 0.992; return noise * (0.95 * grain + Math.exp(-70 * t)) * Math.exp(-9 * t) + 0.9 * fall(t, 420, 70, 16) * Math.exp(-15 * t); }); },
   burst: () => { const low = rumble(); return wave(2.4, (t, noise) => 2.8 * fall(t, 180, 29, 7) * Math.exp(-2.1 * t) + 0.95 * spring(t, 73, 1.9) + 0.4 * spring(t, 219, 3) + 1.4 * noise * Math.exp(-28 * t) + low(noise) * 1.3 * Math.exp(-2.4 * t)); },
+  // One for each show, over the blow itself.
+  crackle: () => { let grain = 0; return wave(0.7, (t, noise) => { if (t > 0.09 && Math.random() < 0.004) grain = 0.9; grain *= 0.985; return 1.5 * noise * Math.exp(-60 * t) + 1.4 * fall(t, 420, 60, 30) * Math.exp(-22 * t) + noise * grain * Math.exp(-4 * t); }); },
+  click: () => wave(0.2, (t, noise) => 1.6 * noise * Math.exp(-260 * t) + 0.9 * Math.sin(TURN * 1870 * t) * Math.exp(-70 * t) + 0.8 * Math.sin(TURN * 640 * t) * Math.exp(-34 * t)),
+  coin: () => wave(0.55, (t) => { const at = Math.max(0, t - 0.07); return 0.9 * (hollow(t < 0.07 ? 988 : 1319, t) * Math.exp(-7 * at)); }),
+  bloop: () => wave(0.24, (t) => 1.5 * fall(t, 260, 1150, 9) * Math.exp(-13 * t)),
+  quack: () => wave(0.27, (t, noise) => { const high = 720 + 560 * Math.sin(Math.PI * Math.min(1, t / 0.2)); return (1.1 * Math.tanh(3 * Math.sin(TURN * high * t)) * (0.7 + 0.3 * Math.sin(TURN * 58 * t)) + 0.12 * noise) * Math.exp(-9 * t); }),
+  blip: () => wave(0.26, (t) => hollow([523, 784, 1047, 1568][Math.min(3, Math.floor(t / 0.045))]!, t) * 0.9 * Math.exp(-9 * t)),
+  splat: () => { const low = rumble(); return wave(0.36, (t, noise) => 1.8 * low(noise) * Math.exp(-9 * t) * (1 + 0.7 * Math.sin(TURN * 31 * t)) + 1.5 * fall(t, 340, 80, 18) * Math.exp(-15 * t) + 0.5 * noise * Math.exp(-50 * t)); },
 } as const;
 export type SoundName = keyof typeof WAVES;
 
 /** More at once than this is only noise. */
-const MOST = 10;
+const MOST = 16;
 /** So fast the one before makes room, in seconds. */
 const HUSH = 0.022;
 /** Whatever is struck, it is in tune: five notes that go with each other in any order, a low one first. */
@@ -96,8 +107,8 @@ export class Sound {
   #before: GainNode | null = null;
   #note = 2;
 
-  /** `heat`: the hotter, the higher. `side`: from -1 on the left to 1 on the right. */
-  play(name: SoundName, heat = 0, loud = 1, side = 0): void {
+  /** `heat`: the hotter, the higher. `side`: from -1 on the left to 1 on the right. `over`: goes with another, and neither hushes it nor is hushed. */
+  play(name: SoundName, heat = 0, loud = 1, side = 0, over = false): void {
     if (this.#playing >= MOST) return;
     const context = this.#context ??= new AudioContext({ latencyHint: 'interactive' });
     const out = this.#out ??= wire(context);
@@ -105,10 +116,10 @@ export class Sound {
     if (context.state !== 'running') void context.resume().catch(() => undefined);
     // Up or down by a note or two, as a tune goes, and never the same twice.
     const step = 1 + Math.floor(Math.random() * 2);
-    this.#note += this.#note - step < 0 || (this.#note + step < NOTES.length && Math.random() < 0.5) ? step : -step;
-    const rate = name === 'hit' ? NOTES[this.#note]! * (1 + heat * 0.12) : (0.97 + Math.random() * 0.06) * (1 + heat * 0.12);
-    const { source, gain } = strike(context, out, { name, at: context.currentTime, rate, loud, side, before: this.#before }, this.#made);
-    this.#before = name === 'burst' ? null : gain;
+    if (!over) this.#note += this.#note - step < 0 || (this.#note + step < NOTES.length && Math.random() < 0.5) ? step : -step;
+    const rate = name === 'hit' || over ? NOTES[this.#note]! * (1 + heat * 0.12) : (0.97 + Math.random() * 0.06) * (1 + heat * 0.12);
+    const { source, gain } = strike(context, out, { name, at: context.currentTime, rate, loud, side, before: over ? null : this.#before }, this.#made);
+    if (!over) this.#before = name === 'burst' ? null : gain;
     this.#playing++;
     source.onended = () => { this.#playing--; };
   }

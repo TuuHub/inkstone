@@ -14,3 +14,8 @@ export function landed(held: string, chosen: string): string[] {
   const bare = (text: string) => text.replaceAll(/[\s'’]/gu, '');
   return bare(held) === bare(chosen) && !/[^\p{ASCII}]/u.test(chosen) ? [] : [...chosen].filter((letter) => letter.trim());
 }
+
+/** The word that lets all of it loose, three times. */
+export const asked = (typed: string): boolean => /(?:duang[\s,.!，。！～~]*){3}$/iu.test(typed);
+/** Long enough to hold it. */
+export const HELD = 40;

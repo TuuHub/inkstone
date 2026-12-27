@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 
 import { Flight, SPARK } from '../src/client/smash/flight.ts';
+import { Pile } from '../src/client/smash/pile.ts';
+import { calledUp, programme, SHOWS } from '../src/client/smash/shows.ts';
 import { WAVES } from '../src/client/smash/sound.ts';
-import { composed, landed } from '../src/client/smash/typed.ts';
+import { asked, composed, landed } from '../src/client/smash/typed.ts';
 
 /** What is struck while an input method holds one thing after the other. */
 const struck = (...holds: string[]) => holds.map((now, n) => composed(holds[n - 1] ?? '', now));
@@ -66,5 +68,64 @@ describe('what falls', () => {
     seen(air, 6);
     air.jolt(600, 200, FLOOR);
     expect(Math.max(...seen(air, 1).flat())).toBeGreaterThan(20);
+  });
+});
+
+describe('the large ones, that are in each other\'s way', () => {
+  const [FLOOR, WIDE] = [600, 390];
+  const heap = (many: number) => {
+    const pile = new Pile(80);
+    for (let n = 0; n < many; n++) pile.add({ cell: 0, x: 60 + (n * 37) % 270, y: -n * 12, r: 12 + (n % 5) * 2, vx: (n % 7) * 60 - 180, life: 60 });
+    return pile;
+  };
+  const wait = (pile: Pile, seconds: number) => { for (let n = 0; n < seconds * 60; n++) pile.step(1 / 60, FLOOR, WIDE); };
+
+  test('fall into a heap, and lie in it one beside and upon the other', () => {
+    const pile = heap(60);
+    wait(pile, 9);
+    expect(pile.all).toHaveLength(60);
+    for (const { x, y, r } of pile.all) {
+      expect(y + r * 0.84).toBeLessThanOrEqual(FLOOR + 0.01);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(WIDE);
+    }
+    // Not all in one row, and none within another.
+    expect(Math.min(...pile.all.map(({ y }) => y))).toBeLessThan(FLOOR - 50);
+    const within = pile.all.flatMap((a, n) => pile.all.slice(n + 1).map((b) => 1 - Math.hypot(a.x - b.x, a.y - b.y) / ((a.r + b.r) * 0.84)));
+    expect(Math.max(...within)).toBeLessThan(0.3);
+    const before = pile.all.map(({ x, y }) => ({ x, y }));
+    wait(pile, 1);
+    expect(Math.max(...pile.all.map(({ x, y }, n) => Math.hypot(x - before[n]!.x, y - before[n]!.y)))).toBeLessThan(6);
+  });
+  test('are thrown up by a blow, make room for newer ones, and go', () => {
+    const pile = heap(60);
+    wait(pile, 9);
+    const top = Math.min(...pile.all.map(({ y }) => y));
+    pile.jolt(900, 200, FLOOR);
+    wait(pile, 0.15);
+    expect(Math.min(...pile.all.map(({ y }) => y))).toBeLessThan(top - 20);
+    for (let n = 0; n < 60; n++) pile.add({ cell: 1, x: 200, y: 0, r: 12, life: 60 });
+    wait(pile, 0.5);
+    expect(pile.all).toHaveLength(80);
+    wait(pile, 61);
+    expect(pile.all).toHaveLength(0);
+  });
+});
+
+describe('what is shown', () => {
+  test('every show once, and the fireworks first', () => {
+    const names = programme().map(({ name }) => name);
+    expect(names[0]).toBe('fireworks');
+    expect(names.toSorted()).toEqual(SHOWS.map(({ name }) => name).toSorted());
+  });
+  test('it is let loose by the word three times, and by nothing less', () => {
+    for (const typed of ['duang duang duang', 'duangduangduang', 'so Duang, duang! DUANG']) expect([typed, asked(typed)]).toEqual([typed, true]);
+    for (const typed of ['duang', 'duang duang', 'duang duang dua', 'duang then duang then duang', 'the ring rang and sang']) expect([typed, asked(typed)]).toEqual([typed, false]);
+  });
+  test('a word calls up what it says, once it is finished', () => {
+    expect(calledUp('这个牛')).toBeNull();
+    expect(calledUp('这个牛逼')).toContain('🍺');
+    expect(calledUp('HaHa')).toContain('😂');
+    expect(calledUp('')).toBeNull();
   });
 });

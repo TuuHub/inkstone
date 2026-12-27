@@ -3,24 +3,26 @@
 
 import { still } from '#ui/hooks.ts';
 import { isNarrow } from '#ui/sheet.ts';
-import { letterAt, lettersOf, type Letter } from './caret.ts';
-import { BEAM, CRACK, DUST, RING, SMOKE, SPARK, SPLINTER, STAR, type Colour } from './flight.ts';
+import { letterAt, type Letter } from './caret.ts';
+import { BEAM, BUBBLE, CONFETTI, CRACK, DROP, DUST, PIXEL, RING, SMOKE, SPARK, SPLINTER, STAR, type Colour } from './flight.ts';
 import { Glow } from './glow.ts';
 import { Particles } from './particles.ts';
+import { calledUp, EACH, programme } from './shows.ts';
 import './smash.css';
 import { Sound, type SoundName } from './sound.ts';
+import { HELD } from './typed.ts';
 
 export interface Stage {
-  /** A letter was typed. */
-  hit: (target: Element, letter: string) => void;
+  /** A letter was typed. `held`: by an input method, which has yet to say what it is to be. */
+  hit: (target: Element, letter: string, held?: boolean) => void;
   /** So many letters came down at once, from an input method. */
   land: (target: Element, many: number) => void;
   /** A new line. */
   pound: (target: Element) => void;
   /** The letter before the caret is about to go. */
   shatter: (target: Element) => void;
-  /** What it is like, on words of the page or in the middle of it. */
-  show: (on: Element | null) => void;
+  /** All of it breaks loose, where the caret is or in the middle of the page. */
+  open: (target: Element | null) => void;
   end: () => void;
 }
 
@@ -31,22 +33,27 @@ const HOTTEST = 160;
 /** From there on it is counted where everybody can see it. */
 const COUNTED = 5;
 type Fire = [hot: Colour, bright: Colour, dull: Colour];
-/** The colours it burns in, from which blow on, from the hottest to what is left of it: on a dark page, and deeper on a light one. */
-const FIRES: { from: number; night: Fire; day: Fire }[] = [
-  { from: 0, night: [[1, 0.86, 0.5], [1, 0.55, 0.13], [0.93, 0.22, 0.06]], day: [[1, 0.56, 0.06], [0.97, 0.33, 0.03], [0.76, 0.12, 0.05]] },
-  { from: 50, night: [[1, 0.74, 0.6], [1, 0.26, 0.36], [0.82, 0.04, 0.42]], day: [[1, 0.36, 0.32], [0.93, 0.1, 0.32], [0.58, 0.02, 0.36]] },
-  { from: 100, night: [[0.88, 0.76, 1], [0.62, 0.3, 1], [0.35, 0.12, 0.92]], day: [[0.64, 0.38, 1], [0.45, 0.14, 0.94], [0.25, 0.05, 0.68]] },
-  { from: 200, night: [[0.76, 0.97, 1], [0.16, 0.74, 1], [0.05, 0.38, 0.98]], day: [[0.06, 0.68, 0.96], [0.02, 0.45, 0.9], [0.03, 0.2, 0.7]] },
-];
+/** The word itself. */
+const DUANG = 'DUANG!';
 const { PI, random, cos, sin, min, max, exp, sqrt } = Math;
 const any = (least: number, most: number) => least + random() * (most - least);
 const oneOf = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
 
-export function build(loud: () => boolean): Stage {
+const mixed = (one: Colour, other: Colour, much: number) => one.map((part, n) => part + (other[n]! - part) * much) as unknown as Colour;
+const said = (colour: Colour) => `rgb(${colour.map((part) => Math.round(part * 255)).join(' ')})`;
+/** Lighter on a dark page. On a light one a yellow has to be deeper, or nobody would see it. */
+function toned(hex: string, night: boolean): Colour {
+  const colour = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255) as unknown as Colour;
+  const light = 0.3 * colour[0] + 0.59 * colour[1] + 0.11 * colour[2];
+  return night ? mixed(colour, [1, 1, 1], 0.14) : mixed(colour, [0.62, 0.2, 0], max(0, light - 0.6) * 0.75);
+}
+
+export function build(): Stage {
   const over = document.createElement('div');
   over.className = 'smash';
   over.ariaHidden = 'true';
-  const flying = new Particles();
+  const flying = new Particles(isNarrow() ? 80 : 170, () => getComputedStyle(document.body).fontFamily);
+  const { pile, pictures } = flying;
   const glow = new Glow();
   const letters = document.createElement('div');
   const count = document.createElement('b');
@@ -60,6 +67,13 @@ export function build(loud: () => boolean): Stage {
   const calm = still();
 
   let combo = 0;
+  /** All of them, also those before a rest. */
+  let blows = 0;
+  let to = 0;
+  const shows = programme();
+  let show = shows[0]!;
+  /** The last letters, for the words that call something up. */
+  let typed = '';
   /** When the last one was, by the clock of what is drawn. */
   let last = -Infinity;
   let clock = 0;
@@ -73,7 +87,21 @@ export function build(loud: () => boolean): Stage {
   let fire: { x: number; y: number } | null = null;
 
   const heat = () => min(1, combo / HOTTEST);
-  const burning = () => (FIRES.findLast(({ from }) => combo >= from) ?? FIRES[0]!)[night ? 'night' : 'day'];
+  const colours = new Map<string, Colour[]>();
+  /** Those of the show. */
+  function all(): Colour[] {
+    const known = colours.get(show.name + night);
+    if (known) return known;
+    const those = show.colours.map((hex) => toned(hex, night));
+    colours.set(show.name + night, those);
+    return those;
+  }
+  /** What this blow burns in. The next one burns in another. */
+  function burning(): Fire {
+    const those = all();
+    const main = those[blows % those.length]!;
+    return [mixed(main, [1, 1, 1], night ? 0.45 : 0.1), main, those[(blows + 1) % those.length]!];
+  }
 
   // --- The page, which is shaken ----------------------------------------------------
 
@@ -179,8 +207,8 @@ export function build(loud: () => boolean): Stage {
     const ink = inkOf(letter.style.color);
     night = isNight(ink);
     const hot = heat();
-    const fires = burning();
-    const [first, bright, dull] = fires;
+    const [first, bright, dull] = burning();
+    const fires = all();
     const heavy = force > 1.4;
     const more = force * (1 + 1.6 * hot) * (calm ? 0.3 : isNarrow() ? 0.85 : 1);
     const reach = size / 17;
@@ -197,17 +225,19 @@ export function build(loud: () => boolean): Stage {
     if (heavy) for (const [grows, after] of [[17, 0.03]] as const) flying.add({ kind: RING, x, y, colour: dull, life: 0.66, long: 16, wide: 16, glows: 0.7, grows: grows * sqrt(force), after });
 
     // Out to all sides, and most of them up.
-    for (let n = 0; n < 60 * more; n++) {
+    const small = more * (show.less ?? 1);
+    for (let n = 0; n < 60 * small; n++) {
       const way = random() < 0.65 ? any(-PI, 0) : any(-PI, PI);
       const fast = (330 + 1250 * random() ** 1.8) * sqrt(force) * (1 + 0.5 * hot);
       const start = any(2, 9) * reach;
-      flying.add({ kind: SPARK, x: x + cos(way) * start, y: y + sin(way) * start, vx: cos(way) * fast, vy: sin(way) * fast, colour: oneOf(fires), life: random() < 0.6 ? any(0.18, 0.6) : any(0.7, 1.7), long: any(18, 64), wide: any(2.4, 5.6) * sqrt(reach), falls: 1700, slows: 2.6, glows: 0.95, streaks: true, lands: true });
+      bit(x + cos(way) * start, y + sin(way) * start, cos(way) * fast, sin(way) * fast, oneOf(fires), sqrt(reach), random() < 0.6 ? any(0.18, 0.6) : any(0.7, 1.7));
     }
     // Embers, heavy enough to fall. They hop over the floor, roll out, and lie there until they are cold.
-    for (let n = 0; n < 26 * more; n++) {
+    for (let n = 0; n < 26 * small; n++) {
       const way = random() < 0.8 ? any(-PI * 0.96, -PI * 0.04) : any(-PI, PI);
       const fast = any(160, 980) * sqrt(force);
-      flying.add({ kind: SPARK, x, y, vx: cos(way) * fast, vy: sin(way) * fast, colour: oneOf(fires), life: any(1.7, 3.6), long: any(9, 20), wide: any(3.2, 6.4) * sqrt(reach), falls: any(1900, 2500), slows: 0.35, glows: 0.95, streaks: true, lands: true });
+      if (show.bits === SPARK) flying.add({ kind: SPARK, x, y, vx: cos(way) * fast, vy: sin(way) * fast, colour: oneOf(fires), life: any(1.7, 3.6), long: any(9, 20), wide: any(3.2, 6.4) * sqrt(reach), falls: any(1900, 2500), slows: 0.35, glows: 0.95, streaks: true, lands: true });
+      else bit(x, y, cos(way) * fast, sin(way) * fast, oneOf(fires), 1.25 * sqrt(reach), any(1.7, 3.6));
     }
     // Fine ones, that hang in the air and glitter.
     for (let n = 0; n < 26 * more; n++) {
@@ -235,8 +265,108 @@ export function build(loud: () => boolean): Stage {
     }
     // The page breaks under it.
     if (!calm) shard(x, y + size * 0.15, heavy ? 5 + Math.round(2 * hot) : 3, (heavy ? 25 + 14 * hot : 15) * reach, bright, heavy ? 0.46 : 0.24, heavy ? 1.35 : 0.95);
-    if (!calm && random() < hot * 0.45) lightning(x, y);
+    if (!calm && show.bits === SPARK && random() < hot * 0.45) lightning(x, y);
+    if (!calm) thrown(x, y, letter.said, force);
     fire = { x, y };
+  }
+
+  /** A small one, of the kind that the show has. */
+  function bit(x: number, y: number, vx: number, vy: number, colour: Colour, large: number, life: number): void {
+    const one = { x, y, vx, vy, colour, lands: true };
+    if (show.bits === CONFETTI) flying.add({ ...one, kind: CONFETTI, life: life * 1.7, long: any(3.4, 6.6) * large, wide: any(2.2, 4) * large, angle: any(-3, 3), spin: any(-13, 13), falls: 1100, slows: 1.7 });
+    else if (show.bits === PIXEL) { const side = oneOf([1.5, 3, 3, 4.5]) * large; flying.add({ ...one, kind: PIXEL, life, long: side, wide: side, falls: 2000, slows: 1.1 }); }
+    else if (show.bits === DROP) { const round = (random() < 0.12 ? any(4, 7) : any(0.9, 2.8)) * large; flying.add({ ...one, kind: DROP, life, long: round, wide: round, falls: 2100, slows: 1.2 }); }
+    else flying.add({ ...one, kind: SPARK, life, long: any(18, 64), wide: any(2.4, 5.6) * large, falls: 1700, slows: 2.6, glows: 0.95, streaks: true });
+  }
+
+  /** The large ones, that knock about and lie in a heap. */
+  function thrown(x: number, y: number, letter: string, force: number): void {
+    const phone = isNarrow() ? 0.82 : 1;
+    if (show.name === 'fireworks') for (let n = 0; n < (force > 1.4 ? 2 : 1) + (random() < heat() * 1.6 ? 1 : 0); n++) rocket(x);
+    if (show.name === 'sea') bubbles(x, y, 9 * force * (1 + heat()));
+    for (let n = 0; n < Math.round(show.many * sqrt(force) * (1 + 0.6 * heat())); n++) {
+      const r = any(...show.size) * phone * (force > 1.4 ? 1.15 : 1);
+      const colour = oneOf(all());
+      const { cell, own, flips } = picture(letter);
+      const rises = show.name === 'sea';
+      // What swims comes up from the ground.
+      const from = rises ? { x: x + any(-0.3, 0.3) * window.innerWidth, y: floor() + r, vy: -any(200, 460) } : { x, y, vx: any(-560, 560) * sqrt(force), vy: -any(280, 1080) * sqrt(force), angle: any(-0.6, 0.6), spin: any(-11, 11) };
+      pile.add({ ...from, cell, r, colour: own ? [1, 1, 1] : colour, life: any(5.5, 9), rises, flips, mirrored: random() < 0.5 && show.name !== 'type' });
+    }
+  }
+  /** `own`: it has its own colours, and takes none. */
+  function picture(letter: string): { cell: number; own: boolean; flips: boolean } {
+    if (show.name === 'type') return { cell: pictures.letter(letter.trim() || oneOf(['!', '¶', '&', '…', '★'])), own: false, flips: false };
+    if (show.name === 'ducks') return { cell: pictures.duck(oneOf(show.colours)), own: true, flips: false };
+    const { drawn = [], emoji = [] } = show;
+    const n = Math.floor(random() * (drawn.length + emoji.length));
+    const name = drawn[n];
+    return name ? { cell: pictures.drawn(name), own: name === 'coin', flips: name === 'coin' } : { cell: pictures.emoji(emoji[n - drawn.length]!), own: true, flips: false };
+  }
+  function bubbles(x: number, y: number, much: number): void {
+    for (let n = 0; n < much; n++) {
+      const [way, fast, round] = [any(-PI, PI), any(40, 620), any(5, 30) * random() + 4];
+      flying.add({ kind: BUBBLE, x, y, vx: cos(way) * fast, vy: sin(way) * fast, colour: oneOf(all()), life: any(1.1, 3.4), long: round, wide: round, angle: any(-0.2, 0.2), falls: -any(180, 420), slows: 2.3 });
+    }
+  }
+  /** Up from the ground, and there it opens. */
+  function rocket(x: number): void {
+    const [wide, high] = [window.innerWidth, floor()];
+    const from = min(wide - 20, max(20, x + any(-0.32, 0.32) * wide));
+    const [there, up, takes] = [min(wide * 0.94, max(wide * 0.06, from + any(-0.1, 0.1) * wide)), any(0.1, 0.62) * high, any(0.24, 0.4)];
+    const colour = oneOf(all());
+    flying.add({ kind: SPARK, x: from, y: high, vx: (there - from) / takes, vy: (up - high) / takes, colour, life: takes, long: 60, wide: 4.6, glows: 0.95, streaks: true });
+    for (let n = 1; n < 9; n++) flying.add({ kind: DUST, x: from + (there - from) * (n / 9), y: high + (up - high) * (n / 9), vx: any(-20, 20), vy: any(0, 60), colour, life: 0.5, long: 1.5, wide: 1.5, falls: 200, glows: 0.9, after: takes * (n / 9) });
+    later.push({ at: clock + takes, run: () => opens(there, up) });
+  }
+  function opens(x: number, y: number): void {
+    const [one, two] = [oneOf(all()), oneOf(all())];
+    const shape = oneOf(['ball', 'ball', 'ring', 'heart', 'willow', 'star'] as const);
+    const many = (isNarrow() ? 74 : 110) * (shape === 'ball' || shape === 'willow' ? 1 : 0.7);
+    const [far, turned] = [any(330, 560) * (isNarrow() ? 0.72 : 1), random() * PI * 2];
+    flying.add({ kind: STAR, x, y, colour: one, life: 0.22, long: 110, wide: 110, alpha: 0.9, glows: 0.95, grows: 1.3 });
+    for (let n = 0; n < many; n++) {
+      const way = (n / many) * PI * 2;
+      // As seen from the side: a ball has more of them in its middle.
+      let [dx, dy] = [cos(way + turned), sin(way + turned)];
+      if (shape === 'ball' || shape === 'willow') { const out = sqrt(1 - random() ** 2.2); dx *= out; dy *= out; }
+      else if (shape === 'heart') [dx, dy] = [sin(way) ** 3, -(13 * cos(way) - 5 * cos(2 * way) - 2 * cos(3 * way) - cos(4 * way)) / 16];
+      else if (shape === 'star') { const out = 0.55 + 0.45 * Math.abs(((n / many) * 10) % 2 - 1); dx *= out; dy *= out; }
+      const willow = shape === 'willow';
+      flying.add({ kind: SPARK, x, y, vx: dx * far * 2.1, vy: dy * far * 2.1, colour: n % 3 ? one : two, life: willow ? any(1.6, 2.7) : any(0.9, 1.8), long: willow ? 56 : 42, wide: any(3, 5.4), falls: willow ? 420 : 260, slows: 2.3, glows: 0.95, streaks: true, lands: true });
+    }
+    for (let n = 0; n < many * 0.35; n++) { const way = any(-PI, PI); const fast = any(0, far * 1.7); flying.add({ kind: DUST, x, y, vx: cos(way) * fast, vy: sin(way) * fast, colour: two, life: any(1, 2.2), long: 1.6, wide: 1.6, falls: 170, slows: 2, glows: 0.9 }); }
+  }
+  /** What a word has called up rains down over all of the page. */
+  function rain(those: string[]): void {
+    const phone = isNarrow();
+    for (let n = 0; n < (phone ? 18 : 36); n++) {
+      const r = any(15, 34) * (phone ? 0.85 : 1);
+      pile.add({ cell: pictures.emoji(oneOf(those)), x: random() * window.innerWidth, y: -r - any(0, 60), vx: any(-90, 90), vy: any(100, 700), r, angle: any(-0.7, 0.7), spin: any(-7, 7), age: -any(0, 0.8), life: any(4.5, 7.5) });
+    }
+  }
+  /** The word itself, as large as the page. */
+  function slam(): void {
+    if (calm) return;
+    const word = document.createElement('strong');
+    const size = min(window.innerWidth / 3.9, 250);
+    Object.assign(word.style, { fontSize: `${size}px`, top: `${floor() * 0.42}px` });
+    const those = all();
+    const falls = [...DUANG].map((letter, n) => {
+      const it = document.createElement('i');
+      it.textContent = letter;
+      it.style.setProperty('--hot', said(those[n % those.length]!));
+      it.style.rotate = `${any(-9, 9)}deg`;
+      word.append(it);
+      return it.animate([
+        { scale: 5, opacity: 0, easing: 'cubic-bezier(0.6, 0, 1, 0.7)' },
+        { scale: '1.3 0.72', opacity: 1, offset: 0.13 }, { scale: '0.92 1.14', offset: 0.2 }, { scale: '1.03 0.98', offset: 0.27 }, { scale: 1, offset: 0.33 },
+        { scale: 1, translate: '0 0', opacity: 1, offset: 0.66, easing: 'cubic-bezier(0.5, 0, 0.9, 0.5)' },
+        { scale: 0.9, translate: `${any(-0.5, 0.5)}em 3em`, rotate: `${any(-70, 70)}deg`, opacity: 0 },
+      ], { duration: 1250, delay: n * 34, fill: 'both' }).finished;
+    });
+    over.append(word);
+    void Promise.allSettled(falls).then(() => word.remove());
   }
 
   /** As glass breaks: straight out from where it was struck, with a sharp turn here and there, and from one crack across to the next. `stays`: in seconds. What is typed fast must be readable again at once. */
@@ -296,7 +426,7 @@ export function build(loud: () => boolean): Stage {
   /** `from`: how large it is up there. It is back where it stands after `ms`, gives way a little, and springs back. */
   function fallen(letter: Letter, from: number, ms: number): void {
     if (calm || !letter.said.trim()) return;
-    const [hot, bright] = burning().map((colour) => `rgb(${colour.map((part) => Math.round(part * 255)).join(' ')})`) as [string, string];
+    const [hot, bright] = burning().map(said) as [string, string];
     // Where the letter itself cannot go on glowing, this one does.
     const whole = ms + (letter.range ? 230 : 520);
     const tilt = any(-16, 16);
@@ -328,10 +458,11 @@ export function build(loud: () => boolean): Stage {
 
   function counted(force: number): void {
     combo++;
+    blows++;
     last = clock;
     if (combo < COUNTED) return;
     many.textContent = count.dataset.said = String(combo);
-    const [hot, bright] = burning().map((colour) => `rgb(${colour.map((part) => Math.round(part * 255)).join(' ')})`) as [string, string];
+    const [hot, bright] = burning().map(said) as [string, string];
     count.style.setProperty('--hot', hot);
     count.style.setProperty('--glow', bright);
     count.style.setProperty('--heat', `${Math.round(12 + 60 * heat())}%`);
@@ -346,33 +477,53 @@ export function build(loud: () => boolean): Stage {
     // Its outline goes off as a wave does.
     count.animate([{ scale: 1, opacity: 0.8 }, { scale: 1.35 + 0.2 * force, opacity: 0 }], { duration: 420, easing: 'cubic-bezier(0.1, 0.8, 0.3, 1)', pseudoElement: '::before' });
   }
-  /** From where on the page, too. */
-  function noise(name: SoundName, x: number, strength = 1): void { if (loud()) sound.play(name, heat(), strength, (x / window.innerWidth) * 1.2 - 0.6); }
+  /** From where on the page, too, and with what the show has to say to it. */
+  function noise(name: SoundName, x: number, strength = 1): void {
+    const side = (x / window.innerWidth) * 1.2 - 0.6;
+    sound.play(name, heat(), strength, side);
+    if (name === 'hit' || name === 'heavy') sound.play(show.sound, heat(), show.loud, side, true);
+  }
 
-  /** Every fifty the whole window goes up. */
-  function milestone(at: { x: number; y: number }): void {
-    if (!combo || combo % 50) return;
+  /** The whole window goes up. */
+  function goesUp(at: { x: number; y: number }): void {
     noise('burst', at.x);
     shake(1, 900);
     held = calm ? 0 : 0.07;
     flying.jolt(calm ? 0 : 1300, at.x, floor());
-    const fires = burning();
+    pile.jolt(calm ? 0 : 1500, at.x, floor());
+    const fires = all();
     for (const [grows, life] of [[84, 0.9], [66, 1], [46, 1.1], [28, 1.2]] as const) flying.add({ kind: RING, ...at, colour: oneOf(fires), life, long: 16, wide: 16, glows: 0.8, grows });
-    for (let n = 0; n < (calm ? 60 : 1300); n++) {
+    for (let n = 0; n < (calm ? 60 : 1300 * (show.less ?? 1)); n++) {
       const way = any(-PI, PI);
       const fast = any(300, 2300);
-      flying.add({ kind: SPARK, ...at, vx: cos(way) * fast, vy: sin(way) * fast - 200, colour: oneOf(fires), life: any(0.6, 2.6), long: 74, wide: any(2.4, 6), falls: 1000, slows: 1.7, glows: 0.95, streaks: true, lands: true });
+      bit(at.x, at.y, cos(way) * fast, sin(way) * fast - 200, oneOf(fires), 1.2, any(0.6, 2.6));
     }
     if (calm) return;
+    slam();
     for (let n = 0; n < 4; n++) later.push({ at: clock + n * 0.07, run: () => lightning(any(0.1, 0.9) * window.innerWidth, any(0.5, 1) * floor()) });
     // From below too, where all that fell lies.
-    for (let n = 0; n < 380; n++) flying.add({ kind: SPARK, x: random() * window.innerWidth, y: floor() + any(0, 90), vx: any(-160, 160), vy: -any(400, 2100), colour: oneOf(fires), life: any(0.6, 1.6), long: 66, wide: any(2.4, 5.6), falls: 1500, slows: 0.8, glows: 0.95, streaks: true });
+    for (let n = 0; n < 380; n++) bit(random() * window.innerWidth, floor() - 1, any(-160, 160), -any(400, 2100), oneOf(fires), 1.2, any(0.8, 2));
+    for (let n = 0; n < 6; n++) later.push({ at: clock + 0.1 + n * 0.09, run: () => thrown(any(0.1, 0.9) * window.innerWidth, floor() * any(0.3, 0.8), oneOf([...DUANG]), 2) });
+  }
+  /** After so many blows the next show begins, and with a bang. */
+  function milestone(at: { x: number; y: number }): void {
+    if (blows % EACH) return;
+    to = (to + 1) % shows.length;
+    show = shows[to]!;
+    goesUp(at);
+  }
+  function wrote(letter: string): void {
+    typed = (typed + letter).slice(-HELD);
+    const those = calledUp(typed);
+    if (!those) return;
+    typed = '';
+    if (!calm) rain(those);
   }
 
   function strike(letter: Letter, force: number, name: SoundName): void {
     counted(force);
     blast(letter, force);
-    if (!calm) flying.jolt((300 + 260 * heat()) * sqrt(force), middle(letter).x, floor());
+    if (!calm) for (const those of [flying, pile]) those.jolt((300 + 260 * heat()) * sqrt(force), middle(letter).x, floor());
     shake((0.24 + 0.3 * heat()) * force, (190 + 170 * heat()) * force);
     noise(name, letter.x, min(1, 0.72 + 0.2 * force));
     milestone(middle(letter));
@@ -386,14 +537,15 @@ export function build(loud: () => boolean): Stage {
     sway(real);
     if (held > 0) held -= real; else {
       flying.step(real, floor(), window.innerWidth);
+      pile.step(real, floor(), window.innerWidth);
       // It goes on burning there for as long as nobody stops.
-      if (fire && combo > 25 && clock - last < 0.9 && !calm) for (let n = 0; n < 1 + 3 * heat(); n++) if (random() < 0.8) flying.add({ kind: DUST, x: fire.x + any(-9, 9), y: fire.y + 6, vx: any(-34, 34), vy: any(-260, -90), colour: oneOf(burning()), life: any(0.25, 0.7), long: 1.3, wide: 1.3, falls: -260, slows: 1.4, glows: 0.95 });
+      if (fire && combo > 25 && clock - last < 0.9 && !calm) for (let n = 0; n < 1 + 3 * heat(); n++) if (random() < 0.8) flying.add({ kind: DUST, x: fire.x + any(-9, 9), y: fire.y + 6, vx: any(-34, 34), vy: any(-260, -90), colour: oneOf(all()), life: any(0.25, 0.7), long: 1.3, wide: 1.3, falls: -260, slows: 1.4, glows: 0.95 });
     }
     if (combo && clock - last > PATIENCE_S) { combo = 0; fire = null; delete count.dataset.on; }
     count.style.setProperty('--left', String(max(0, 1 - (clock - last) / PATIENCE_S)));
     glow.cool(real);
     flying.draw(window.innerWidth, window.innerHeight, night, known.ink);
-    const goes = flying.count || combo || later.length || shaken || glow.any;
+    const goes = flying.count || pile.all.length || combo || later.length || shaken || glow.any;
     over.toggleAttribute('data-on', Boolean(goes));
     frame = goes ? requestAnimationFrame(tick) : 0;
   }
@@ -405,19 +557,20 @@ export function build(loud: () => boolean): Stage {
     const ms = calm ? 0 : 85;
     later.push({ at: clock + after, run: () => {
       fallen(letter, from, ms);
-      later.push({ at: clock + ms / 1000, run: () => strike(letter, force, name) });
+      later.push({ at: clock + ms / 1000, run: () => { strike(letter, force, name); wrote(letter.said); } });
     } });
     wake();
   }
 
   return {
-    hit: (target, said) => next(() => {
+    hit: (target, said, held) => next(() => {
       const letter = standing(target);
       if (!letter) return;
       // A sign that became another, or a blank, is struck where it stands all the same.
       const it = said.trim() ? letter : { ...letter, said: '' };
       strike(it, said.trim() ? 1 : 0.8, 'hit');
       fallen(it, 3 + 1.6 * heat(), 60);
+      if (!held) wrote(said);
       if ('vibrate' in navigator) navigator.vibrate(12);
     }),
     land: (target, many) => next(() => {
@@ -448,6 +601,7 @@ export function build(loud: () => boolean): Stage {
       night = isNight(ink);
       const { x, y } = middle(letter);
       last = clock;
+      typed = [...typed].slice(0, -1).join('');
       noise('shatter', x, 0.8);
       shake(0.2, -120);
       flying.add({ kind: RING, x, y, colour: ink, life: 0.26, long: 9, wide: 9, alpha: 0.6, grows: 4 });
@@ -456,21 +610,20 @@ export function build(loud: () => boolean): Stage {
         const [dx, dy] = [gx - letter.width / 2, gy - letter.height / 2];
         flying.add({ kind: random() < 0.12 ? SPLINTER : DUST, x: letter.x + gx, y: letter.y + gy, vx: dx * any(4, 26) + any(-70, 70), vy: dy * any(2, 16) - any(40, 330), colour: random() < 0.16 ? [0.9, 0.14, 0.1] : ink, life: any(0.9, 2.3), long: any(0.7, 1.9), wide: any(0.7, 1.9), angle: random() * 6, spin: any(-20, 20), falls: 1900, slows: 0.8, lands: true });
       }
-      for (let n = 0; n < 14; n++) { const way = random() * PI * 2; flying.add({ kind: SPARK, x, y, vx: cos(way) * any(150, 700), vy: sin(way) * any(150, 700), colour: [0.94, 0.2, 0.12], life: any(0.15, 0.4), long: 34, wide: any(2.2, 4.6), falls: 1200, slows: 2, glows: 0.9, streaks: true, lands: true }); }
+      for (let n = 0; n < 14; n++) { const way = random() * PI * 2; flying.add({ kind: SPARK, x, y, vx: cos(way) * any(150, 700), vy: sin(way) * any(150, 700), colour: oneOf(all()), life: any(0.15, 0.4), long: 34, wide: any(2.2, 4.6), falls: 1200, slows: 2, glows: 0.9, streaks: true, lands: true }); }
     },
-    show: (on) => {
-      const said = on ? lettersOf(on).slice(0, 12) : [];
+    open: (target) => next(() => {
+      const letter = target && standing(target);
       const { innerWidth: width, innerHeight: height } = window;
-      if (!said.length) said.push({ said: '', x: width / 2, y: height / 2, width: 0, height: 0, style: getComputedStyle(document.body) });
-      said.forEach((letter, n) => comes(letter, 0.1 + n * 0.16, 1.9, 'heavy', 8));
-    },
+      if (!letter) night = isNight(inkOf(getComputedStyle(document.body).color));
+      goesUp(letter ? middle(letter) : { x: width / 2, y: height * 0.42 });
+    }),
     end: () => {
-      cancelAnimationFrame(frame);
-      rest();
-      flying.end();
       glow.end();
       sound.end();
-      over.remove();
+      // What still flies goes out of sight, and does not vanish.
+      over.style.opacity = '0';
+      window.setTimeout(() => { cancelAnimationFrame(frame); rest(); flying.end(); over.remove(); }, 300);
     },
   };
 }

@@ -1,8 +1,11 @@
 /* Over the page and what is beside it, and under whatever opens. */
-.smash { position: fixed; z-index: var(--z-bar); inset: 0; overflow: clip; pointer-events: none; contain: strict; visibility: hidden; }
+.smash { position: fixed; z-index: var(--z-bar); inset: 0; overflow: clip; pointer-events: none; contain: strict; visibility: hidden; transition: opacity 0.28s; }
 .smash[data-on] { visibility: visible; }
 .smash :is(canvas, div) { position: absolute; inset: 0; width: 100%; height: 100%; }
 .smash div span { position: absolute; color: var(--hot); text-align: center; text-shadow: 0 0 0.22em var(--glow); white-space: pre; transform-origin: 50% 82%; will-change: scale, opacity; }
+/* Cut out of thick paper, a letter over the next. */
+.smash strong { position: absolute; left: 50%; display: flex; font-family: var(--sans); font-weight: 900; line-height: 1; letter-spacing: -0.03em; translate: -50% -50%; }
+.smash strong i { margin: 0 -0.012em; color: var(--hot); font-style: normal; text-shadow: 0.012em 0.012em 0 #1d1a18, 0.025em 0.025em 0 #1d1a18, 0.038em 0.038em 0 #1d1a18, 0.05em 0.05em 0 #1d1a18; -webkit-text-stroke: 0.055em #1d1a18; paint-order: stroke fill; will-change: scale, opacity; }
 /* How many in a row, hotter from below the more there are, and how long there is to go on. */
 .smash b { position: absolute; top: 68px; display: flex; align-items: baseline; font-family: var(--sans); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.055em; opacity: 0; transition: opacity var(--slow); }
 .smash b[data-narrow] { top: calc(env(safe-area-inset-top) + 4px); right: 50%; align-items: center; height: var(--size-touch); padding: 0 18px 0 16px; border-radius: var(--radius-full); background: var(--raise); box-shadow: var(--shadow-glass); translate: 50% 0; }

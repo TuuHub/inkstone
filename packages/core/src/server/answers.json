@@ -2880,14 +2880,6 @@
       "typewriter"
      ]
     },
-    "smash": {
-     "type": "string",
-     "enum": [
-      "loud",
-      "off",
-      "silent"
-     ]
-    },
     "length": {
      "type": "boolean"
     },
@@ -3237,7 +3229,6 @@
     "indent",
     "space_between_scripts",
     "focus",
-    "smash",
     "length",
     "spelling",
     "smart_punctuation",

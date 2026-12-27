@@ -1,7 +1,7 @@
 // Where each of all that flies is: thrown, slowed by the air, pulled down, and
 // back up from the floor. Nothing here is drawn.
 
-export const SPARK = 0, SPLINTER = 1, RING = 2, SMOKE = 3, STAR = 4, DUST = 5, CRACK = 6, BEAM = 7;
+export const SPARK = 0, SPLINTER = 1, RING = 2, SMOKE = 3, STAR = 4, DUST = 5, CRACK = 6, BEAM = 7, CONFETTI = 8, PIXEL = 9, DROP = 10, BUBBLE = 11, THING = 12;
 export type Colour = readonly [red: number, green: number, blue: number];
 
 export interface Flying {

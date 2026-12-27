@@ -55,12 +55,3 @@ export function letterAt(target: Element, back = 1): Letter | null {
   const style = getComputedStyle(line);
   return { said: '', x: box.left, y: box.top, width: 0, height: Math.min(box.height, parseFloat(style.lineHeight) || box.height), style };
 }
-
-/** Each letter of some words of the page. */
-export function lettersOf(element: Element): Letter[] {
-  const node = [...element.childNodes].find((child) => child instanceof Text && child.data.trim());
-  if (!(node instanceof Text)) return [];
-  const ends: number[] = [];
-  for (let end = node.length; end > 0; end = before(node.data, end)) ends.unshift(end);
-  return ends.flatMap((end) => inText(node, end, 1) ?? []).filter(({ said }) => said.trim());
-}

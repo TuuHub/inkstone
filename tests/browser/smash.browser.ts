@@ -2,12 +2,13 @@
 
 import { expect, test, textOf, type Page } from './page.ts';
 
+/** Without the word for it, which would stand in the text. */
 const turnOn = async (page: Page) => {
-  await page.goto('/settings/write');
-  await page.locator('[data-name="Smash mode"]').getByRole('button').click();
-  await page.getByRole('menuitemradio', { name: 'Silent' }).click();
-  await expect(page.locator('.smash')).toBeAttached();
-  await page.goto('/p/demo-start');
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('duang');
+  await page.getByRole('option', { name: 'Turn on smash mode' }).click();
+  await expect(page.locator('.smash[data-on]')).toBeAttached();
+  await textOf(page).click();
 };
 const begin = async (page: Page) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
@@ -19,16 +20,30 @@ const hot = (page: Page) => page.evaluate(() => ('highlights' in CSS ? [...CSS.h
 /** What the page was moved by. */
 const moved = (page: Page) => page.locator('.app').evaluate(({ style }: HTMLElement) => style.translate + style.rotate + style.scale);
 
-test('nothing of it is there until somebody asks for it', async ({ inside: page }) => {
+test('nothing of it is there until somebody finds it, and it leaves nothing behind', async ({ inside: page }) => {
   await begin(page);
   await page.keyboard.type('Quiet');
   await expect(textOf(page).locator('p').first()).toHaveText('Quiet');
+  await page.keyboard.type(' duang duang');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang');
+  await expect(page.locator('.smash')).toHaveCount(0);
+  await page.keyboard.type(' duang');
+  await expect(page.locator('.smash[data-on]')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.smash')).toHaveCount(0);
+  // The key has left the text too, as it always does.
+  await textOf(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('!');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang!');
+  await page.reload();
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang duang!');
   await expect(page.locator('.smash')).toHaveCount(0);
 });
 
 test('every key is counted, and the text and the way back are what they are without it', async ({ inside: page, browserName }) => {
-  await turnOn(page);
   await begin(page);
+  await turnOn(page);
   const lines = textOf(page).locator('p');
   const count = page.locator('.smash b');
   // On a slow machine what comes of a key comes long after it, and is one blow with it all the same.
@@ -76,11 +91,15 @@ test('every key is counted, and the text and the way back are what they are with
 test.describe('for whom things may move', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: { width: 900, height: 560 } });
   test('the page is shaken, stands as it did, and is left alone once it is off', async ({ inside: page }) => {
-    await turnOn(page);
     await begin(page);
     // At the foot of the page there is nothing, until what was thrown up has come down there and lies.
     const foot = () => page.screenshot({ clip: { x: 420, y: 536, width: 180, height: 24 } });
     const bare = await foot();
+    // The word itself comes down over all of it, and goes. It is looked for on every frame, for it does not stay long.
+    const word = page.waitForFunction(() => document.querySelector('.smash strong')?.textContent);
+    await turnOn(page);
+    expect(await (await word).jsonValue()).toBe('DUANG!');
+    await expect(page.locator('.smash strong')).toHaveCount(0);
     await page.keyboard.type('Boom');
     await expect.poll(() => moved(page)).not.toBe('');
     await expect.poll(() => moved(page)).toBe('');
