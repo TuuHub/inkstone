@@ -3124,7 +3124,8 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   const middle = async () => { const at = (await handle.boundingBox())!; return at.y + at.height / 2; };
   await expect.poll(async () => Math.abs(await middle() - (await cells.first().boundingBox())!.y)).toBeLessThan(2);
 
-  await handle.click();
+  // Not with `click`: when the others write a line above it meanwhile, that tries again and scrolls the page to do so.
+  await handle.evaluate((button: HTMLElement) => button.click());
   const last = page.getByRole('menuitem', { name: 'Delete column' });
   await last.hover();
   const near = () => page.evaluate(() => { const [menu, on] = ['.hang', '.ed-table-col'].map((name) => document.querySelector(name)!.getBoundingClientRect()); return [Math.round(menu!.x - on!.x), Math.round(menu!.y - on!.bottom)].join(' '); });
