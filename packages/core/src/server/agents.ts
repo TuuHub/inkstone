@@ -673,7 +673,7 @@ export class Agents {
   /** Made anew each time: what is on offer follows the settings. */
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
-    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const LANG = string('The post\'s own when left out.', { enum: languages });
     const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
@@ -1408,7 +1408,7 @@ export class Agents {
       const strange = Object.keys(input).find((one) => !Object.hasOwn(verb.schema.properties, one));
       if (strange && verb.held.includes(strange)) return { wrong: `The owner does not let you do that: ${name} with "${strange}".`, why: 'refused' };
       if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(verb.schema.properties).join(', ')}.`);
-      const left = verb.schema.required.find((one) => input[one] === undefined);
+      const left = verb.schema.required?.find((one) => input[one] === undefined);
       if (left) throw new Mistake(`"${left}" is missing.`);
       const steps = verb.steps(input);
       const rules = this.heeds(steps, input.conventions_version ?? (input.version === undefined ? undefined : rulesIn(String(input.version))), agent);

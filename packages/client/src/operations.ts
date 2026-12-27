@@ -192,7 +192,7 @@ export interface Operations {
   add_comment(input: {
     /** The post or note: its id, its slug, or its title. */
     post?: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     /** The words it is about, exactly as they stand and only once in the text. The whole post when left out. */
     on?: string;
@@ -362,7 +362,7 @@ export interface Operations {
     }[];
     /** The text. */
     markdown?: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     /** Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used. */
     kept_as?: 'template' | 'snippet';
@@ -406,14 +406,21 @@ export interface Operations {
     block?: string;
   }, how?: How): Promise<{ deleted: boolean; can_be_restored_for_days?: number }>;
 
-  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap. */
+  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind and is placed for you without x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap. */
   edit_board(input: {
     /** The post it stands in: its id, its slug, or its title. */
     post: string;
     /** Which language of it. The post's own when left out. */
     lang?: string;
-    /** What changes on it. */
-    board: Record<string, unknown>;
+    /** Changes its board: see read. items: id, kind (rect rounded terminal ellipse diamond parallelogram hexagon cylinder document actor frame heading text note card list checklist table code formula quote callout image qr tag person bars trend pie progress stat steps timeline kanban quadrant funnel button segments switch field html line, or its own), text, tone (gray blue green yellow orange red), in (a frame), from, to, fromSide, toSide (top right bottom left). x, y, w, h may be left out. */
+    board: {
+      /** Also of a frame. */
+      layout?: 'down' | 'right' | 'grid';
+      /** A flowchart, drawn as items. */
+      mermaid?: string;
+      /** Lays all of it out anew. */
+      arrange?: boolean;
+    };
     /** What for, in a few words of the owner's language. */
     why?: string;
   }, how?: How): Promise<{
@@ -429,7 +436,7 @@ export interface Operations {
   edit_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     edits?: {
       /** Exact text. */
@@ -466,9 +473,9 @@ export interface Operations {
     style?: string;
     /** Stretches to change. */
     parts?: {
-      /** Its number from read_speech. */
+      /** Its number in read_speech. */
       part: number;
-      /** Its text from read_speech, to be sure it is still the one. */
+      /** Its text there, to check it is still the one. */
       text?: string;
       /** What is said in place of the text. Empty for the text itself. */
       spoken?: string;
@@ -486,7 +493,7 @@ export interface Operations {
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     /** markdown when left out. */
     as?: 'markdown' | 'word' | 'pdf' | 'typst';
@@ -502,7 +509,7 @@ export interface Operations {
   find_photos(input: {
     /** What it should show. */
     query: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{ photos: { shows: string; by: string; size: string; share_image: string; markdown: string }[] }>;
 
@@ -591,7 +598,7 @@ export interface Operations {
   list_versions(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{
     versions: Version[];
@@ -622,7 +629,7 @@ export interface Operations {
 
   /** Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place; a board that is already in a post, change with edit_board. */
   make_widget(input: {
-    /** All of the code. */
+    /** All of the code. A board's items may leave out x, y, w, h. */
     code: string;
     /** What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail. */
     title: string;
@@ -636,7 +643,7 @@ export interface Operations {
     version?: number;
     /** Whose it is. Needed without version. */
     post?: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     /** A few words, such as "Before the rewrite". */
     name: string;
@@ -646,7 +653,7 @@ export interface Operations {
   preview_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<{ url: string | null; note?: string }>;
 
@@ -674,7 +681,7 @@ export interface Operations {
   read_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
   }, how?: How): Promise<Post & {
     conventions?: string;
@@ -944,7 +951,7 @@ export interface Operations {
   set_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     /** In the given language. */
     title?: string;
@@ -1250,7 +1257,7 @@ export interface Operations {
   suggest_edits(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** The post's own when left out. */
     lang?: string;
     edits?: {
       /** Exact text. Occurs exactly once in the Markdown read_post returned. */

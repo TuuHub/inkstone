@@ -12,6 +12,7 @@ import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoar
 import { joinLive, liveName, readLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
+import { placed, spelled } from './board-place.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -91,7 +92,7 @@ function patched(before: Board, said: unknown): Board {
   const named = items as unknown[] as { id?: unknown; kind?: unknown; gone?: unknown }[];
   const there = new Set(before.items.map((item) => item.id));
   const stays = named.filter((item) => typeof item?.id === 'string' && item.gone !== true) as { id: string; kind?: unknown }[];
-  for (const { id, kind } of stays) if (!there.has(id) && kind === undefined) throw new BoardError(`There is no item "${id}" on the board now. Read it again. A new one needs "kind", "x" and "y"`);
+  for (const { id, kind } of stays) if (!there.has(id) && kind === undefined) throw new BoardError(`There is no item "${id}" on the board now. Read it again. A new one needs "kind"`);
   const next = patchBoard(before, JSON.stringify({ board: 1, parts, items }));
   const kept = new Set(next.items.map((item) => item.id));
   // A line to what is not there is left out of a board. Whoever names it is told.
@@ -203,7 +204,7 @@ async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<
  * for whoever may take it back. `now`: words that stand there otherwise than
  * said, with what others wrote. `covers`: what has come to lie over what.
  */
-export interface Changed { id: string; src: string; now?: Words; covers?: string[]; own?: { before: Uint8Array; update: Uint8Array; was: string[] } }
+export interface Changed { id: string; src: string; now?: Words; covers?: string[]; notes?: string[]; own?: { before: Uint8Array; update: Uint8Array; was: string[] } }
 
 /**
  * Changes a board in a text, naming only what changes, and writes nothing where
@@ -243,10 +244,11 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const map = doc.getMap(liveName(board.id));
       const since = Y.encodeStateVector(doc);
       const knew = said === null ? null : reader?.knew(body, board.id) ?? null;
-      const [was, next, meant] = doc.transact(() => {
+      const [was, next, meant, notes] = doc.transact(() => {
         const live = joined(map, board);
-        if (said === null) return [live, live, null] as const;
-        const meant = against(knew ?? {}, live, said);
+        if (said === null) return [live, live, null, []] as const;
+        const drawn = spelled(said, live);
+        const meant = against(knew ?? {}, live, drawn.said);
         if (Object.keys(meant.clashed).length) {
           // It has been told how that stands, and its next change is made on it.
           const all = { ...knew };
@@ -254,13 +256,17 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
           reader!.saw(body, board.id, all);
           throw new BoardError(sayClash(meant.clashed));
         }
-        return [live, { ...patched(live, meant.said), id: board.id }, meant] as const;
+        // Last, so that it is placed on the board as it is this moment.
+        const done = placed(meant.said, live, drawn.chart);
+        // Asked to arrange what is arranged already, nothing is left to change.
+        const still = (meant.said as { arrange?: unknown }).arrange === true && !(done.said as { items: unknown[] }).items.length;
+        return [live, still ? live : { ...patched(live, done.said), id: board.id }, meant, done.notes] as const;
       });
       /** What the agent is told beside the change, and what it has read with that. */
-      const heard = (): Pick<Changed, 'now'> => {
+      const heard = (): Pick<Changed, 'now' | 'notes'> => {
         if (!meant) return {};
         reader?.saw(body, board.id, learned(knew, meant.said));
-        return Object.keys(meant.told).length ? { now: meant.told } : {};
+        return { ...(Object.keys(meant.told).length ? { now: meant.told } : {}), ...(notes.length ? { notes: [...notes] } : {}) };
       };
       if (boardCode(next) === (said === null ? boardCode({ ...boardFrom(board.code), id: board.id }) : boardCode(was))) return { id: board.id, src: String(board.places[0]!.getAttribute('src')), ...heard() };
       const code = boardCode(next);

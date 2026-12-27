@@ -29,6 +29,9 @@ export type End = string | [number, number];
 /** By which side of a thing a line leaves or reaches it. Without one it takes the nearest way. */
 export const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 export type Side = (typeof SIDES)[number];
+/** How things that say no place are laid out, on a board or in a frame of it (core/src/server/board-place.ts). */
+export const LAYOUTS = ['down', 'right', 'grid'] as const;
+export type Layout = (typeof LAYOUTS)[number];
 
 /** `kind`: one of `PARTS`, `html`, or one the board brings. */
 export interface Node { id: string; kind: string; x: number; y: number; w: number; h: number; text?: string; tone?: Tone; code?: string }

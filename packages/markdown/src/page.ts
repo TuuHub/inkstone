@@ -4,7 +4,6 @@
 
 import { parseAccept } from 'hono/utils/accept';
 import type { ListItem, PhrasingContent, RootContent } from 'mdast';
-import { estimateTokenCount } from 'tokenx';
 
 import { link, text, write } from './write.ts';
 
@@ -67,13 +66,19 @@ export const indexOf = ({ title, parts }: { title: string; parts: { title: strin
 export const wantsMarkdown = (accept: string | null | undefined): boolean =>
   parseAccept((accept ?? '').toLowerCase()).find(({ type, q }) => q > 0 && (type === 'text/markdown' || type === 'text/html'))?.type === 'text/markdown';
 
+/** About as many tokens as a model counts: one for a Chinese, Japanese or Korean letter, one for four of the rest. */
+const tokensOf = (text: string): number => {
+  const east = text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu)?.length ?? 0;
+  return east + Math.ceil(([...text].length - east) / 4);
+};
+
 /** What goes with such a page. `isHidden`: search engines are to leave it out. */
 export const headersOf = (markdown: string, { url, isHidden = false }: { url?: string | null; isHidden?: boolean } = {}): Record<string, string> => ({
   'Content-Type': 'text/markdown; charset=utf-8',
   'X-Content-Type-Options': 'nosniff',
   Vary: 'Accept',
   // About as many as a model counts, so that an agent knows before it reads.
-  'X-Markdown-Tokens': String(estimateTokenCount(markdown)),
+  'X-Markdown-Tokens': String(tokensOf(markdown)),
   ...(url ? { Link: `<${encodeURI(decode(url))}>; rel="canonical"` } : {}),
   ...(isHidden ? { 'X-Robots-Tag': 'noindex' } : {}),
 });

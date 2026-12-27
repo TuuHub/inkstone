@@ -37,25 +37,43 @@ export function checkFields(said: unknown, kindOf: (id: string) => string | unde
   }
 }
 
-/** Code as an agent gave it, ready to be made: a board that does not say it is one is told so. */
-export function checkedCode(said: string): string {
+/** What an agent meant for a board, where its code is one: also one that does not say so, with its items or a flowchart. */
+export function boardSaid(said: string): Record<string, unknown> | null {
   // One that does not say it is a board is not known for code, fence and all.
   const inside = codeIn(said).trim().replace(/^```[\w-]*\n/u, '').replace(/\n```$/u, '').trim();
-  if (!inside.startsWith('{')) return said;
+  if (!inside.startsWith('{')) return null;
   let board: unknown;
   // Broken as it is, the maker says what is wrong with it.
-  try { board = JSON.parse(inside); } catch { return said; }
-  if (!plain(board) || !Array.isArray(board.items)) return said;
+  try { board = JSON.parse(inside); } catch { return null; }
+  return plain(board) && (Array.isArray(board.items) || board.mermaid !== undefined) ? board : null;
+}
+
+/** Code as an agent gave it, ready to be made: a board that does not say it is one is told so. */
+export function checkedCode(said: string): string {
+  const board = boardSaid(said);
+  if (!board) return said;
   if (board.board !== 1) throw new Mistake('A board begins {"board":1,"items":[…]}: "board":1 is missing.');
   checkFields(board);
   // It is known by its first name.
   return JSON.stringify({ board: 1, ...board });
 }
 
+/** What only says where things are to go, which board-place.ts reads and takes out. */
+function withoutPlacing(change: unknown): unknown {
+  if (!plain(change)) return change;
+  const { mermaid: _, layout: __, arrange: ___, ...rest } = change;
+  if (!Array.isArray(change.items)) return rest;
+  return { ...rest, items: change.items.map((item) => {
+    if (!plain(item)) return item;
+    const { in: _in, layout: _layout, ...one } = item;
+    return one;
+  }) };
+}
+
 /** For a change to the board `now` is the code of. Says what was to be taken away and was not there. */
 export function checkChange(change: unknown, now: string): string[] {
   const kinds = new Map(boardFrom(now).items.map((item) => [item.id, item.kind]));
-  checkFields(change, (id) => kinds.get(id));
+  checkFields(withoutPlacing(change), (id) => kinds.get(id));
   const items = plain(change) && Array.isArray(change.items) ? change.items : [];
   return items.flatMap((item) => (plain(item) && item.gone === true && typeof item.id === 'string' && !kinds.has(item.id) ? [`There was no item "${item.id}" to take away.`] : []));
 }
@@ -63,9 +81,10 @@ export function checkChange(change: unknown, now: string): string[] {
 // --- How tall ---------------------------------------------------------------------------------------
 
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/u;
-const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 14 : letter === ' ' ? 4 : 7.3), 0);
+/** About how many points of the board a line of words takes. */
+export const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 14 : letter === ' ' ? 4 : 7.3), 0);
 /** How many lines it takes at this width, about. */
-const lines = (said: string[], width: number, scale = 1) => said.reduce((sum, line) => sum + Math.max(1, Math.ceil((long(line) * scale) / Math.max(14, width))), 0);
+export const lines = (said: string[], width: number, scale = 1) => said.reduce((sum, line) => sum + Math.max(1, Math.ceil((long(line) * scale) / Math.max(14, width))), 0);
 const said = (all: string[]) => all.map((line) => line.trim()).filter(Boolean);
 
 /** How high each has to be for its words, as board-draw.ts would find by looking. What is not here keeps the height it has. */
