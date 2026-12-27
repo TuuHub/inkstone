@@ -545,3 +545,15 @@ test('a board that is written from elsewhere stays as it was until the new one i
   await expect(card.locator('iframe')).toHaveCount(1);
   expect(await page.evaluate(() => { const seen = window as unknown as { bare: number; heights: Set<number> }; return [seen.bare, seen.heights.size]; })).toEqual([0, 1]);
 });
+
+test('a board in a text is set in the Chinese letters of the site, not in what the computer has', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('雨');
+  await page.keyboard.press('Escape');
+  await close(page);
+  // Its frame has no origin, so the letters have to be let in and be given out to strangers.
+  const card = cardOf(page).frameLocator('iframe:not([data-next])');
+  await expect(card.getByText('雨')).toBeVisible();
+  await expect.poll(() => card.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+});

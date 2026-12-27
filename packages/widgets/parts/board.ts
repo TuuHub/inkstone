@@ -98,7 +98,8 @@ box.append(canvas);
 const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  await document.fonts.load("450 14px 'Inter Variable'").catch(() => undefined);
+  const written = board.items.map((item) => item.text ?? '').join('');
+  await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), document.fonts.load("450 14px 'Chinese Fitted'", written)]).catch(() => undefined);
   /** What is drawn: what is on the board, and under it what is not any more. */
   let { items, parts } = board;
   /** The board as it was, while what was changed since is looked at. */

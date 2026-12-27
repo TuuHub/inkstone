@@ -1,39 +1,21 @@
-// The Chinese letters that come with Inkstone, for a Linux that has none (src/parts/fitted.ts).
-// Machines have other fonts, so what a page finds on one is said here.
-
-import type { Browser } from '@playwright/test';
+// The Chinese letters that come with Inkstone (src/parts/fitted.ts), which every computer is set in.
 
 import { expect, test } from './page.ts';
 
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const WINDOWS = LINUX.replace('X11; Linux x86_64', 'Windows NT 10.0; Win64; x64');
-const PHONE = LINUX.replace('X11; Linux x86_64', 'Linux; Android 10; K');
-
-/** What of ours a page with Chinese on it asks for. `has`: a font that is there. */
-async function asked(browser: Browser, origin: string, path: string, userAgent: string, has = ''): Promise<{ sheet: boolean; drawn: string }> {
-  const context = await browser.newContext({ userAgent, baseURL: origin });
-  await context.addInitScript((name) => {
-    const { measureText } = CanvasRenderingContext2D.prototype;
-    CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text) { return text === 'mmmiiiWWW' ? { width: name && this.font.includes(name) ? 2 : 1 } as TextMetrics : measureText.call(this, text); };
-  }, has);
-  const page = await context.newPage();
-  const wants: string[] = [];
-  page.on('request', (request) => wants.push(new URL(request.url()).pathname));
-  await page.goto(path);
-  await page.waitForLoadState('networkidle');
-  const sheet = wants.includes('/faces/face-han.css');
-  const drawn = await page.evaluate(async () => (await document.fonts.load("420 16px 'Chinese Fitted'", '雨')).map(({ weight, status }) => `${weight} ${status}`).join());
-  await context.close();
-  return { sheet, drawn };
-}
 
 for (const path of ['/docs/zh/start', '/read']) {
-  test(`only a Linux without Chinese letters asks for ours: ${path}`, async ({ browser, baseURL }) => {
-    expect(await asked(browser, baseURL!, path, LINUX)).toEqual({ sheet: true, drawn: '1 499 loaded' });
-    const nothing = { sheet: false, drawn: '' };
-    expect(await asked(browser, baseURL!, path, LINUX, 'Noto Sans CJK SC')).toEqual(nothing);
-    expect(await asked(browser, baseURL!, path, WINDOWS)).toEqual(nothing);
-    expect(await asked(browser, baseURL!, path, PHONE)).toEqual(nothing);
+  test(`every computer is set in ours, whatever it has of its own: ${path}`, async ({ browser, baseURL }) => {
+    for (const userAgent of [LINUX, WINDOWS]) {
+      const context = await browser.newContext({ userAgent, baseURL });
+      const page = await context.newPage();
+      const sheet = page.waitForRequest('**/faces/face-han.css');
+      await page.goto(path);
+      await sheet;
+      await expect.poll(() => page.evaluate(async () => (await document.fonts.load("420 16px 'Chinese Fitted'", '\u96e8')).map(({ weight, status }) => `${weight} ${status}`).join())).toBe('1 499 loaded');
+      await context.close();
+    }
   });
 }
 

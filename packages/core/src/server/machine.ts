@@ -323,6 +323,8 @@ export function pagesFrom(dist: string): Pages {
           ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
           Vary: 'Accept-Encoding',
           'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+          // The page of a board has no origin, and asks for its letters as a stranger would.
+          ...(path.startsWith('/assets/') ? { 'Access-Control-Allow-Origin': '*' } : {}),
           ...headers,
         },
       });
