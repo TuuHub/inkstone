@@ -11,6 +11,8 @@ const begunAt = ({ begun, tx }: PendingTx) => begun ?? tx.at;
 export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order || begunAt(a).localeCompare(begunAt(b));
 /** How far changes are with the server, by its last word, and what each was made of. */
 export type There = Map<string, { part: number; made: NonNullable<SyncAction['made']> }>;
+/** Whether the server has this one: these records then have it in them. */
+export const isThere = (there: There | undefined, id: string): boolean => partOf(id) <= (there?.get(changeOf(id))?.part ?? -1);
 /** So many of them are remembered. */
 const MANY = 200;
 /** Both together, with the later part of each change. */
@@ -251,19 +253,23 @@ export class Disk {
     const store = this.door.transaction(LATE).objectStore(LATE);
     const [keys, rows] = await Promise.all([done(store.getAllKeys()), done(store.getAll()) as Promise<Late[]>]);
     if (!keys.length) return;
-    const tx = this.db.transaction(['bodies', 'updates', 'pending'], 'readwrite');
+    const tx = this.db.transaction(['bodies', 'updates', 'pending', 'records', 'meta'], 'readwrite');
     const [bodies, updates, pending] = [tx.objectStore('bodies'), tx.objectStore('updates'), tx.objectStore('pending')];
-    const waits = pending.getAll();
+    const [known, made, waits] = [tx.objectStore('meta').get('there'), tx.objectStore('records').getAllKeys(), pending.getAll()];
+    // The last to be asked, so the others have been answered.
     waits.onsuccess = () => {
       const last = new Map((waits.result as PendingTx[]).map((entry) => [changeOf(entry.tx.id), entry.tx.id]));
       for (const { entry } of rows.filter((row) => 'entry' in row)) {
-        const change = changeOf(entry.tx.id);
-        const known = last.get(change);
+        const { id, op, model, record } = entry.tx;
+        // It went out by the line after all, and is in the records.
+        if (isThere(known.result as There | undefined, id) || (op === 'create' && made.result.includes(`${model}/${record}`))) continue;
+        const change = changeOf(id);
+        const other = last.get(change);
         // Its writer may have gone on with it since.
-        if (known !== undefined && partOf(known) >= partOf(entry.tx.id)) continue;
-        if (known !== undefined) pending.delete(known);
+        if (other !== undefined && partOf(other) >= partOf(id)) continue;
+        if (other !== undefined) pending.delete(other);
         pending.put(entry);
-        last.set(change, entry.tx.id);
+        last.set(change, id);
       }
     };
     for (const { body, open, at, data, born, whole } of rows.filter((row) => 'body' in row)) {
@@ -325,6 +331,9 @@ export class Disk {
         const meta = tx.objectStore('meta');
         const known = meta.get('there');
         known.onsuccess = () => meta.put(furthest(known.result as There | undefined, there), 'there');
+        // Written by a tab that is gone, or has yet to hear of it: a page that opens would put it on top of itself.
+        const names = pending.getAllKeys();
+        names.onsuccess = () => { for (const id of names.result as string[]) if (isThere(there, id)) pending.delete(id); };
       }
       if (!onward) return;
       const waits = pending.getAll();

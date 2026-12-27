@@ -18,7 +18,7 @@ import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type Age
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
-import { Disk, furthest, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
+import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -224,7 +224,7 @@ export class Sync {
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
     sync.there = there ?? sync.there;
-    sync.pending = pending.map(sync.onward);
+    sync.pending = sync.withoutThere(pending).map(sync.onward);
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
     sync.lastSync = last ?? 0;
@@ -503,6 +503,12 @@ export class Sync {
     this.changed(model);
     window.clearTimeout(this.sendTimer);
     this.sendTimer = window.setTimeout(() => this.sendPending(), op === 'update' ? SEND_AFTER_MS : 0);
+  }
+
+  /** Leaves out what the server has, though it still waits on the disk: a slow page may have put it there after it was sent. */
+  private withoutThere(pending: PendingTx[]): PendingTx[] {
+    for (const { tx } of pending) if (isThere(this.there, tx.id)) void this.disk.dropPending(tx.id);
+    return pending.filter(({ tx }) => !isThere(this.there, tx.id));
   }
 
   /** Notes how far a change is with the server. */
@@ -834,7 +840,7 @@ export class Sync {
     const known = new Set(this.pending.map(({ tx }) => tx.id));
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
     // has told this tab too what came of it, or what is written next would take it back.
-    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id) && partOf(tx.id) > (this.there.get(changeOf(tx.id))?.part ?? -1))]
+    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...this.withoutThere(pending).filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
       .map(this.onward).sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
     // On the screen at once. What another tab wrote would count as seen by whoever writes next, and as taken out again.

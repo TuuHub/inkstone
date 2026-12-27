@@ -868,6 +868,39 @@ test('a page that closes just as the server has taken a change opens again with 
   expect(at.store.get('post', id).title).toBe('Two');
 });
 
+test('a title does not hold twice what a page that is gone had sent, and another heard of', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [writer, other] = [await mine.open(), await mine.open()];
+  const id = await begin(writer, 'Rain');
+  await settled(writer, other);
+  // It is gone before it hears of its own change, which the other tab is told of.
+  const { disk } = writer.sync as unknown as { disk: { dropPending: () => Promise<void>; saveRecords: () => Promise<void> } };
+  disk.dropPending = disk.saveRecords = () => new Promise(() => undefined);
+  writer.sync.update('post', id, { title: 'Rain again' });
+  const title = (tab: Tab) => tab.sync.posts.find((post) => post.id === id)!.title;
+  await until(() => at.store.get('post', id).title === 'Rain again' && title(other) === 'Rain again');
+  writer.kill();
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, again and again' }, at: new Date().toISOString() });
+  await until(() => title(other) === 'Soft rain, again and again');
+  await quiet();
+  // The same from one that puts it by on its way out, and as it leaves sends it too.
+  const last = await mine.open();
+  await settled(last);
+  last.slow();
+  last.sync.update('post', id, { title: 'Soft rain, again and again and on' });
+  last.leave();
+  await until(() => title(other) === 'Soft rain, again and again and on');
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { title: 'Soft rain, on and on' }, at: new Date().toISOString() });
+  await until(() => title(other) === 'Soft rain, on and on');
+  await quiet();
+  mine.goOffline();
+  other.kill();
+  const next = await mine.open();
+  expect(title(next)).toBe('Soft rain, on and on');
+  expect((next.sync as unknown as { pending: unknown[] }).pending).toHaveLength(0);
+}, 10_000);
+
 test('a line that died without a word is given up on', async () => {
   const at = await place();
   const mine = browser(at);
