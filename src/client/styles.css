@@ -581,7 +581,12 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-changed .ink-seen-box { animation: appear var(--base) var(--ease); background: color-mix(in oklab, var(--one) 12%, transparent); }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
-:root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }
+:root:has(.agent-bar) .said { --above: calc(var(--low) + max(20px, var(--foot))); bottom: calc(var(--above) + 72px); }
+/* However high that is, and over the middle of it. */
+.agent-bar { anchor-name: --waits; }
+@supports (top: anchor(top)) {
+  :root:has(.agent-bar) .said { position-anchor: --waits; bottom: max(var(--above), anchor(--waits top, 0px) + var(--space-2)); justify-self: anchor-center; }
+}
 
 /* --- Pictures: from here, from an address, from Unsplash ------------------------------------ */
 
@@ -2689,7 +2694,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
-  :root:has(.agent-bar:not(.agent-open)) .said { bottom: calc(var(--low) + max(20px, var(--foot))); }
+  :root:has(.agent-bar:not(.agent-open)) .said { bottom: var(--above); justify-self: auto; }
   .dock { position: fixed; bottom: var(--low); }
   /* Under it, for as long as it is on its way with the keyboard. */
   .dock::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 100vh; background: inherit; }
