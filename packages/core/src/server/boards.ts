@@ -8,6 +8,7 @@
 import * as Y from 'yjs';
 
 import { mergeText } from '../../../merge/src/words.ts';
+import { changeIn } from '../../../merge/src/yjs.ts';
 import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
 import { joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
@@ -249,9 +250,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
       const board = pick(standing(texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
-      const since = Y.encodeStateVector(doc);
       const knew = said === null ? null : reader?.knew(body, board.id) ?? null;
-      const [was, next, meant, notes] = doc.transact(() => {
+      const work = () => {
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;
         const drawn = spelled(said, live);
@@ -268,7 +268,11 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         // Asked to arrange what is arranged already, nothing is left to change.
         const still = (meant.said as { arrange?: unknown }).arrange === true && !(done.said as { items: unknown[] }).items.length;
         return [live, still ? live : { ...patched(live, done.said), id: board.id }, meant, done.notes] as const;
-      });
+      };
+      // What is done to it here is what is written: see `changeIn` for why nothing else.
+      let worked!: ReturnType<typeof work>;
+      const begun = changeIn(doc, () => { worked = doc.transact(work); });
+      const [was, next, meant, notes] = worked;
       /** What the agent is told beside the change, and what it has read with that. */
       const heard = (): Pick<Changed, 'now' | 'notes'> => {
         if (!meant) return {};
@@ -287,20 +291,20 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const old = board.places.map((node) => String(node.getAttribute('src')));
       // From here on nothing waits, so nobody comes between. Beginning the map is apart from
       // the change itself: taking that back leaves the board begun, with all that people did.
-      const [before, begun] = [Y.encodeStateAsUpdate(doc), Y.encodeStateVector(doc)];
-      doc.transact(() => {
+      const before = Y.encodeStateAsUpdate(doc);
+      const made = changeIn(doc, () => doc.transact(() => {
         writeLive(map, next);
         // Whoever has it open sees who changed what.
         if (said !== null) signLive(map, by, changedOf(was, next));
         // Where people go on faster than a picture is taken, it is a little behind the map, which the next one mends.
         tookLive(map, picture.code);
         for (const node of board.places) node.setAttribute('src', picture.src);
-      });
-      const update = Y.encodeStateAsUpdate(doc, since);
+      }))!;
+      const update = begun ? Y.mergeUpdates([begun, made]) : made;
       store.room(state.length + update.length);
       if (store.write(body, update, by) === null) throw missing('That post is gone.');
       const covers = said === null ? [] : covered(was, next);
-      return { id: board.id, src: picture.src, ...heard(), ...(covers.length ? { covers } : {}), own: { before, update: Y.encodeStateAsUpdate(doc, begun), was: old } };
+      return { id: board.id, src: picture.src, ...heard(), ...(covers.length ? { covers } : {}), own: { before, update: made, was: old } };
     }
   } catch (error) {
     return plainly(error);

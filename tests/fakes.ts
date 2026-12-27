@@ -79,7 +79,8 @@ const RealFetch = globalThis.fetch;
 
 export * from '../packages/merge/tests/hands.ts';
 
-const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket> }>();
+const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket>; lag: () => number }>();
+interface Way { due: number; waits: (() => void)[] }
 class TabSocket extends RealSocket {
   constructor(address: string, options?: unknown) {
     // Tests that come after these in one run open real lines by this name.
@@ -87,7 +88,23 @@ class TabSocket extends RealSocket {
     super(line ? line.reach() : address, (line ? { headers: { cookie: line.cookie() } } : options) as never);
     line?.sockets.add(this);
     this.addEventListener('close', () => line?.sockets.delete(this));
+    this.lag = line?.lag ?? (() => 0);
   }
+  private readonly lag: () => number;
+  private readonly there: Way = { due: 0, waits: [] };
+  private readonly back: Way = { due: 0, waits: [] };
+  /** In the order they went, and never where the line went down before. */
+  private later(way: Way, work: () => void): void {
+    const now = performance.now();
+    way.due = Math.max(way.due, now + this.lag());
+    if (way.due <= now && !way.waits.length) { work(); return; }
+    way.waits.push(work);
+    // Timers may change places, so each takes whatever is first.
+    setTimeout(() => { const next = way.waits.shift()!; if (this.readyState === WebSocket.OPEN) next(); }, way.due - now);
+  }
+  override send(data: Parameters<WebSocket['send']>[0]): void { this.later(this.there, () => super.send(data)); }
+  override set onmessage(hear: ((event: MessageEvent) => void) | null) { super.onmessage = hear && ((event: MessageEvent) => this.later(this.back, () => hear(event))); }
+  override get onmessage() { return super.onmessage as ((event: MessageEvent) => void) | null; }
 }
 
 /** One browser on one device. Its tabs share what it keeps. */
@@ -97,6 +114,8 @@ export class Browser {
   readonly database = new IDBFactory();
   tabs = new Set<Tab>();
   online = true;
+  /** How long what it says and hears is on its way, in ms. */
+  lag = (): number => 0;
   /** `packs`: a new one gets its texts in packs, however few there are. */
   constructor(readonly place: Place, readonly person?: { id: string; cookie: string }, readonly packs = false) {}
 
@@ -113,7 +132,7 @@ export class Browser {
     const channels = new Set<BroadcastChannel>();
     // The name is looked up anew for each line, by whichever tab wants one: the address says which that is.
     const me = String(lines.size);
-    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.person?.cookie ?? browser.place.cookie, sockets });
+    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.person?.cookie ?? browser.place.cookie, sockets, lag: () => browser.lag() });
     g.WebSocket = TabSocket;
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });

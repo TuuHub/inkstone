@@ -139,6 +139,15 @@ const RULES: Record<string, Rule> = {
     bad: ['<<<<<<< HEAD\n'],
     good: ['a << 7'],
   },
+  'a change put together after it was made': {
+    in: ['packages/*/src/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    // Where two are compared after they were apart. What was thrown out unseen is put by before.
+    not: ['src/client/sync/sync.ts'],
+    finds: /encodeStateAsUpdate\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))*,/gu,
+    why: 'It says of all that is gone from the text that it was taken out by this one, also of words nobody has read yet, and they are lost without a word. Use `changeIn` of packages/merge.',
+    bad: ['Y.encodeStateAsUpdate(doc, before)', 'write(body, Y.encodeStateAsUpdate(this.without(post, body)!, now), by)'],
+    good: ['listen({ data: Y.encodeStateAsUpdate(doc), all: true })', 'changeIn(doc, () => write(doc, next))'],
+  },
 };
 
 /** Comments say what not to do, and are none of it. The lines stay where they are. */

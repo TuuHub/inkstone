@@ -7,6 +7,7 @@
 import * as Y from 'yjs';
 
 import { mergeKept } from '../../../merge/src/words.ts';
+import { changeIn } from '../../../merge/src/yjs.ts';
 import { liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
 import type { Item } from '../../../widgets/src/board.ts';
 import { mergeRecord } from '../shared/merge.ts';
@@ -119,7 +120,10 @@ export class UnreadEdits {
   }
 
   /** The text as it would stand had no agent, or not this one, touched it since the owner last looked. */
-  without(post: string, body: string, by?: string, why?: string): Y.Doc | null {
+  without(post: string, body: string, by?: string, why?: string): Y.Doc | null { return this.undoing(post, body, by, why)?.doc ?? null; }
+
+  /** The same, and the change that takes it there from how it stands. */
+  private undoing(post: string, body: string, by?: string, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
     const rows = this.rows(post, by, why).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
@@ -134,13 +138,14 @@ export class UnreadEdits {
     }
     const { state } = this.store.body(body);
     Y.applyUpdate(doc, state);
-    while (undo.undo()) { /* until there is nothing of theirs left */ }
-    undo.destroy();
-    if (boards.length) {
+    const change = changeIn(doc, () => {
+      while (undo.undo()) { /* until there is nothing of theirs left */ }
+      undo.destroy();
+      if (!boards.length) return;
       const now = docOf(state);
       for (const name of boards) keepWords(doc, name, rows, now);
-    }
-    return doc;
+    });
+    return { doc, change };
   }
 
   keep(post: string, whose?: string, why?: string): void {
@@ -156,8 +161,8 @@ export class UnreadEdits {
     if (!rows.length) return [];
     const bodies = [...new Set(rows.flatMap((row) => row.body ?? []))];
     for (const body of bodies) {
-      const now = Y.encodeStateVectorFromUpdate(this.store.body(body).state);
-      this.store.write(body, Y.encodeStateAsUpdate(this.without(post, body, whose, why)!, now), by);
+      const { change } = this.undoing(post, body, whose, why)!;
+      if (change) this.store.write(body, change, by);
     }
     this.passOn(post, rows);
     const record = this.store.get('post', post) as unknown as Record<string, unknown> | null;

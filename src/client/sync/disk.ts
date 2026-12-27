@@ -2,13 +2,23 @@
 // and writing never waits for a network.
 
 import type { Packed } from '#core/shared/packs.ts';
-import type { Snapshot, Tx } from '#core/shared/protocol.ts';
+import type { Snapshot, SyncAction, Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
 export interface PendingTx { order: number; begun?: string; tx: Tx }
 const begunAt = ({ begun, tx }: PendingTx) => begun ?? tx.at;
 /** The order they were made in. Two tabs may have given two of them one number. */
 export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order || begunAt(a).localeCompare(begunAt(b));
+/** How far changes are with the server, by its last word, and what each was made of. */
+export type There = Map<string, { part: number; made: NonNullable<SyncAction['made']> }>;
+/** So many of them are remembered. */
+const MANY = 200;
+/** Both together, with the later part of each change. */
+export function furthest(known: There = new Map(), news: There): There {
+  const all = new Map(known);
+  for (const [change, one] of news) if (one.part >= (all.get(change)?.part ?? 0)) { all.delete(change); all.set(change, one); }
+  return new Map([...all].slice(-MANY));
+}
 /**
  * How a text stands here. `open` holds what the server has not confirmed yet,
  * as the number of the last such change by each tab that made one. A tab only
@@ -269,9 +279,10 @@ export class Disk {
   /**
    * Records and the number they are true as of, together or not at all. `onward` fits what waits here to them, where
    * they have an earlier part of it. `over`: what waited here and is in them now. Dropped by itself, a page that closes
-   * just then would open again as if it had never been made.
+   * just then would open again as if it had never been made. `there`: how far that got, for a page that opens later. What
+   * its writer goes on with may be written here only after this, and these records have the first part of it already.
    */
-  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, over = [], onward }: { all?: boolean; over?: string[]; onward?: (entry: PendingTx) => PendingTx } = {}): Promise<void> {
+  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, over = [], onward, there = new Map() }: { all?: boolean; over?: string[]; onward?: (entry: PendingTx) => PendingTx; there?: There } = {}): Promise<void> {
     return this.write(['records', 'meta', 'pending'], (tx) => {
       const records = tx.objectStore('records');
       if (all) records.clear();
@@ -280,6 +291,11 @@ export class Disk {
       tx.objectStore('meta').put(sync, 'sync');
       const pending = tx.objectStore('pending');
       for (const id of over) pending.delete(id);
+      if (there.size) {
+        const meta = tx.objectStore('meta');
+        const known = meta.get('there');
+        known.onsuccess = () => meta.put(furthest(known.result as There | undefined, there), 'there');
+      }
       if (!onward) return;
       const waits = pending.getAll();
       waits.onsuccess = () => {

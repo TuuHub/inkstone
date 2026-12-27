@@ -11,6 +11,7 @@
 import * as Y from 'yjs';
 
 import { edits } from '../../merge/src/words.ts';
+import { changeIn } from '../../merge/src/yjs.ts';
 import { moved, ROWED, type Splice } from './board-rows.ts';
 import { boardCode, boardFrom, itemFrom, mergeBoards, WORDS, type Board, type Custom, type Item } from './board.ts';
 
@@ -163,16 +164,17 @@ export function readyLive(map: Y.Map<unknown>): void {
   const made = new Y.Doc();
   Y.applyUpdate(made, Y.encodeStateAsUpdate(doc));
   const to = made.getMap(nameOfMap(map));
-  const since = Y.encodeStateVector(made);
-  for (const { id } of lacking) {
-    const key = `${id as string}${OF}text`;
-    // What this takes the place of, or else what began the item.
-    const before = (to._map.get(key) ?? to._map.get(`${id as string}${OF}kind`))!.id;
-    made.clientID = numberOf(`${key}:${before.client}:${before.clock}`);
-    const held = to.get(key);
-    to.set(key, new Y.Text(typeof held === 'string' ? held : ''));
-  }
-  Y.applyUpdate(doc, Y.encodeStateAsUpdate(made, since));
+  const change = changeIn(made, () => {
+    for (const { id } of lacking) {
+      const key = `${id as string}${OF}text`;
+      // What this takes the place of, or else what began the item.
+      const before = (to._map.get(key) ?? to._map.get(`${id as string}${OF}kind`))!.id;
+      made.clientID = numberOf(`${key}:${before.client}:${before.clock}`);
+      const held = to.get(key);
+      to.set(key, new Y.Text(typeof held === 'string' ? held : ''));
+    }
+  });
+  Y.applyUpdate(doc, change!);
   made.destroy();
 }
 

@@ -29,6 +29,7 @@ const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
 const { boardFrom, boardCode } = await import('#widgets/board.ts');
 const { joinLive, liveName, readLive, tookLive, writeLive } = await import('#widgets/board-live.ts');
+const { changeIn } = await import('#merge/yjs.ts');
 type Asks = import('#core/server/ask.ts').Asks;
 
 const port = 4793;
@@ -270,6 +271,23 @@ test('that only a board was changed is told, and it is held against as it was, w
   // With words of the text changed too, it is the text that was changed.
   await tool('write', { post, edits: [{ find: 'After.', replace: 'Later.' }] });
   expect(app.store.get('post', post)!.unread!.boards).toBeUndefined();
+});
+
+test('an agent\'s change to a board says what it took out itself, and nothing of words that nobody has read', async () => {
+  const { post, arrived } = await boardPost('Unread', [card('a', 0)]);
+  // A page writes in a paragraph that is taken out elsewhere before the words get to the server.
+  const page = app.store.doc(post);
+  const since = Y.encodeStateVector(page);
+  const line = (page.getXmlFragment('default').get(0) as Y.XmlElement).get(0) as Y.XmlText;
+  line.insert(line.length, ' and more');
+  const there = app.store.doc(post);
+  app.store.write(post, changeIn(there, () => there.getXmlFragment('default').delete(0, 1))!, 'owner');
+  app.store.write(post, Y.encodeStateAsUpdate(page, since), 'owner');
+  arrived.length = 0;
+  expect(await change(post, { items: [{ id: 'a', text: 'Draft' }] })).toMatchObject({ changed: true });
+  // Named, the page would take its words for read and meant to go.
+  expect(arrived).toHaveLength(1);
+  expect(Y.decodeUpdate(arrived[0]!).ds.clients.has(page.clientID)).toBe(false);
 });
 
 /** The words of a column, a line each. */
