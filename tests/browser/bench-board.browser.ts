@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 
-import { CHECKS, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
+import { CHECKS, followUp, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
 import tasks from '../../bench/board/tasks.json' with { type: 'json' };
 import { DONE, line, node, type Said } from './boards-done.ts';
 import { SCENES } from './scenes-done.ts';
@@ -39,6 +39,9 @@ const TASK: Task = {
 const changed = (id: string, more: object) => CLEAN.map((item) => (item.id === id ? { ...item, ...more } : item));
 const without = (...ids: string[]) => CLEAN.filter((item) => !ids.includes(item.id));
 
+// A frame is given no way by libavoid: with so little room between two, what X6 finds is knotted.
+const KNOTTED: Said[] = [164, 284].map((y, at) => node(['d', 'e'][at]!, 640, y, '', { kind: 'frame', w: 160, h: 72 }));
+
 const FIELD: Said = { id: 'code', kind: 'field', x: 640, y: 400, w: 160, text: '验证码\n请输入' };
 
 const BROKEN: [string, Check[], Said[]][] = [
@@ -48,13 +51,14 @@ const BROKEN: [string, Check[], Said[]][] = [
   ['words are cut off', ['clipped'], [...CLEAN, { id: 'd', kind: 'bars', x: 640, y: 400, text: `${'很长的标签'.repeat(12)}: 3\n乙: 5` }]],
   ['a line runs through a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 36], [840, 36])]],
   ['a line runs along the edge of a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 72], [840, 72])]],
-  // The way there is too long to be gone round, so the line goes straight through both, and its arrow is under the second.
-  ['a line runs under the things it joins', ['through'], [...CLEAN, node('d', 640, 400, ''), node('e', 2440, 752, ''), line('l', 'd', 'e', { fromSide: 'left', toSide: 'bottom' })]],
+  // It leaves by the left for what is to the right, and goes straight there.
+  ['a line runs under the thing it joins', ['through'], [...CLEAN, node('d', 640, 400, ''), line('l', 'd', [900, 436], { fromSide: 'left' })]],
   // Words are moved off things, and off other lines where there is room. Between two that run close by there is none.
   ['a label is covered', ['label'], [...CLEAN, line('l', [640, 36], [840, 36], { text: '好' }), line('m', [640, 29], [840, 29]), line('o', [640, 43], [840, 43])]],
+  // Painted last, so nothing covers them: with a line close on each side, no place is clear, and they hide both.
+  ['a label lies across the lines that run beside its own', ['label'], [...CLEAN, line('l', [640, 29], [840, 29]), line('o', [640, 43], [840, 43]), line('m', [640, 36], [840, 36], { text: '好' })]],
   ['lines lie on each other', ['lines'], [...CLEAN, line('l', [640, 0], [840, 0]), line('m', [700, 0], [900, 0])]],
-  // The side it is to reach is only 20px on from where it leaves.
-  ['a line is curled up on itself', ['lines'], [...CLEAN, node('d', 640, 400, ''), node('e', 740, 528, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'left' })]],
+  ['a line is curled up on itself', ['lines'], [...CLEAN, ...KNOTTED, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' })]],
   ['edges miss by a little', ['align'], [...CLEAN, node('d', 640, 0, ''), node('e', 645, 136, '')]],
   ['a word is missing', ['words'], changed('c', { text: '打款' })],
   ['a connection is missing', ['links'], without('bc')],
@@ -94,10 +98,42 @@ test.describe('the scorer of boards', () => {
   });
 
   test('a knot in a line under its own words is not seen', async () => {
-    const two = [node('d', 640, 124, '', { kind: 'diamond' }), node('e', 640, 284, '', { kind: 'diamond' })];
-    const joined = (more: object) => code([...CLEAN, ...two, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top', ...more })]);
+    const joined = (more: object) => code([...CLEAN, ...KNOTTED, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top', ...more })]);
     expect(Object.keys(await wrong(TASK, [joined({})]))).toEqual(['lines']);
     expect(await wrong(TASK, [joined({ text: '正常' })])).toEqual({});
+  });
+
+  const found = async (...more: Said[]) => wrong(TASK, [code([...CLEAN, ...more])]);
+
+  test('a miss of two px is not seen, and one of three is', async () => {
+    expect(await found(node('d', 640, 0, ''), node('e', 642, 136, ''))).toEqual({});
+    expect(await found(node('d', 640, 0, ''), node('e', 643, 136, ''))).toEqual({ align: ['d and e are 3px off in x'] });
+  });
+
+  // A heading has no border: of its box, what is seen is where its words are.
+  test('the edge of a heading that no word reaches lines up with nothing', async () => {
+    const heading: Said = { id: 'h', kind: 'heading', x: 640, y: 0, w: 292, text: '经过' };
+    expect(await found(heading, node('d', 768, 120, ''))).toEqual({});
+    expect(await found(heading, node('d', 644, 120, ''))).toEqual({ align: ['h and d are 4px off in x'] });
+  });
+
+  test('one line in a pill given less than it takes is no growth to see, two lines are', async () => {
+    const pill = (text: string) => node('d', 640, 400, text, { kind: 'rounded', h: 32 });
+    expect(await found(pill('启动资金 35 万'))).toEqual({});
+    expect(Object.keys(await found(pill('启动资金\n35 万')))).toEqual(['clipped']);
+  });
+
+  // With too little room between two for libavoid to give a way, what X6 finds can be a hook along the side of each.
+  test('a line that runs along the sides of the things it joins goes into neither', async () => {
+    const joined = (y: number) => found(node('d', 640, 0, ''), node('e', 720, y, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' }));
+    expect(await joined(208)).toEqual({});
+    expect(await joined(80)).toEqual({ through: ['line l runs along the side of d, which it joins', 'line l runs along the side of e, which it joins'] });
+  });
+
+  // A title stands in one line however long it is, unlike the words of a line, and is gone around to its end.
+  test('a line is found a way that crosses no part of a long title of a frame', async () => {
+    const frame: Said = { id: 'g', kind: 'frame', x: 640, y: 100, w: 640, h: 260, text: 'The services that take a request from outside and pass it on to the others' };
+    expect(await found(frame, node('d', 840, 0, ''), node('e', 840, 260, ''), line('l', 'd', 'e'))).toEqual({});
   });
 
   test('a button level with the box of the field it stands beside', async () => {
@@ -117,6 +153,35 @@ test.describe('the scorer of boards', () => {
     expect(await seen(['我也该动一动了', 'release plan', '280'])).toEqual({});
     expect(await seen(['3280', '蓝牙芯片晚到一周'])).toEqual({ words: ['"3280" is not to be seen', '"蓝牙芯片晚到一周" is not to be seen'] });
     expect(await wrong({ ...TASK, order: ['提交', '我也该动一动了'] }, [code(items)])).toEqual({});
+  });
+
+  // A line that only crosses the words of another leaves no doubt which they name.
+  test('a line that crosses under a label leaves it clear whose it is', async () => {
+    const crossed = [line('l', [600, 100], [900, 100]), line('m', [700, 0], [700, 200], { text: '审核不通过' })];
+    expect(await found(...crossed)).toEqual({});
+  });
+
+  test('a blank between two numbers keeps them two', async () => {
+    const said = [...CLEAN, node('d', 640, 0, '版本 5.2 7天')];
+    const seen = (words: string[]) => wrong({ ...TASK, words }, [code(said)]);
+    expect(await seen(['版本5.2', '7天'])).toEqual({});
+    expect(await seen(['5.27天'])).toEqual({ words: ['"5.27天" is not to be seen'] });
+  });
+
+  test('a digit in a circle is not the digit', async () => {
+    const said = [...CLEAN, node('d', 640, 0, '① 3天')];
+    const seen = (words: string[]) => wrong({ ...TASK, words }, [code(said)]);
+    expect(await seen(['①3天', '3天'])).toEqual({});
+    expect(await seen(['13天'])).toEqual({ words: ['"13天" is not to be seen'] });
+  });
+
+  test('a follow-up is scored on the changed board, with the words of the first drawing still there', async () => {
+    const task = followUp({ ...TASK, then: { ask: '', words: ['归档'], links: [['打款', '归档']], absent: ['好'] } });
+    const more = [node('z', 280, 408, '归档'), line('cz', 'c', 'z')];
+    const changedBoard = [...changed('ab', { text: '' }), ...more];
+    expect(await wrong(task, [code(changedBoard)])).toEqual({});
+    expect(Object.keys(await wrong(task, [code(CLEAN)]))).toEqual(['words', 'links', 'asked']);
+    expect(await wrong(task, [code(changedBoard.filter((item) => item.id !== 'b' && item.id !== 'ab' && item.id !== 'bc'))])).toEqual({ words: ['"审批" is not to be seen'] });
   });
 
   test('no board, one that cannot be read, an empty one', async () => {

@@ -1,7 +1,7 @@
 // How a board is drawn, by AntV X6. One drawing for both: the page a reader is
 // given and the canvas it is changed on, so that neither can look unlike the other.
 
-import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
+import { Graph, routerPresets, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
 import { CHARTS_CSS } from './board-kinds/charts.ts';
 import { CONTENT_CSS } from './board-kinds/content.ts';
@@ -9,7 +9,8 @@ import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { partHtml } from './board-parts.ts';
-import { holds, labelPlace, labelSize, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
+import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
+import { MOST_WAYS, ways, waysReady } from './board-ways.ts';
 import { INSET, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
@@ -154,8 +155,13 @@ function lineLooks(item: Line) {
   };
 }
 
-/** `router`: the one that goes around things takes long where there are very many lines. `held`: where its ends have to take hold (board-routes.ts). */
-export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'manhattan', held: Holds = {}): EdgeMetadata {
+/**
+ * A line as X6 takes it, before it has a way of its own (`tidy`). `router`: what
+ * finds one until then, or for good where libavoid gives none. X6's that goes
+ * around things takes long where there are many lines, so it is not asked for
+ * nothing. `held`: where its ends have to take hold (board-routes.ts).
+ */
+export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = waysReady() ? 'orth' : 'manhattan', held: Holds = {}): EdgeMetadata {
   // An end that is held leaves by its side, and not by whichever is nearest.
   const toward = { ...(held.from ? { startDirections: [held.from.side] } : {}), ...(held.to ? { endDirections: [held.to.side] } : {}) };
   const between = typeof item.from === 'string' && typeof item.to === 'string';
@@ -168,6 +174,25 @@ export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'ma
     ...(between ? { router: router === 'orth' ? { name: 'orth' } : { name: 'manhattan', args: { padding: 16, excludeShapes: ['ink-frame'], ...toward } }, connector: { name: 'rounded', args: { radius: 8 } } } : {}),
     ...lineLooks(item),
   };
+}
+
+const WAY = 'ink-way';
+/** What was found for a line (board-ways.ts): its ends where it leaves and arrives, and the turns between. */
+function alongWay(item: Line, way: readonly Point[], boxes: ReadonlyMap<string, Box>) {
+  const [from, to] = [way[0]!, way.at(-1)!];
+  // Whole numbers: X6 takes what is between 0 and 1 for a part of the width.
+  const end = (id: string, at: Point) => ({ cell: id, anchor: { name: 'topLeft', args: { dx: Math.round(at.x - boxes.get(id)!.x), dy: Math.round(at.y - boxes.get(id)!.y) } }, connectionPoint: 'anchor' });
+  return { source: end(item.from as string, from), target: end(item.to as string, to), router: { name: WAY, args: { from, to, turns: way.slice(1, -1) } } };
+}
+
+/**
+ * Goes the way it was given. While a thing it joins is being moved, or sized,
+ * that way is not its own any more, and it goes by right angles until there is a
+ * new one.
+ */
+function goes(this: EdgeView, vertices: Parameters<typeof routerPresets.orth>[0], { from, to, turns }: { from: Point; to: Point; turns: Point[] }, view: EdgeView) {
+  const near = (a: Point, b: Point) => Math.abs(a.x - b.x) <= 1 && Math.abs(a.y - b.y) <= 1;
+  return near(view.sourceAnchor, from) && near(view.targetAnchor, to) ? turns : routerPresets.orth.call(this, vertices, { padding: 16 }, view);
 }
 
 /** Draws again what is now said of it: its words, its place, its size, and a line's ends. */
@@ -226,27 +251,66 @@ const placeOf = (cell: Cell) => (cell.getZIndex() ?? 0) + (cell.isEdge() ? 5000 
 /** Everything on the graph, the lowest first. */
 export const itemsOf = (graph: Graph): Item[] => graph.getCells().toSorted((a, b) => placeOf(a) - placeOf(b)).map(itemOf);
 
-/** Sets the lines so that none lies on another going the other way, and their words so that none lies under a thing. Again after anything moved. `pulled`: what a hand has hold of this moment, which is left as it is. */
-export function tidy(graph: Graph, pulled?: ReadonlySet<string>): void {
+/** How long the ways of a graph took to find, the last time. */
+const took = new WeakMap<Graph, number>();
+/** Where they take longer than this, they are found anew only once a hand has let go. */
+const LIVE_MS = 40;
+
+/** The ways of the lines of a graph (board-ways.ts). The title of a frame is in the way of them, and the rest of it is not. */
+function found(graph: Graph, lines: readonly Line[], boxes: ReadonlyMap<string, Box>, held: ReadonlyMap<string, Holds>): Map<string, Point[]> {
+  const titles = graph.getNodes().flatMap((node) => {
+    const { kind, text } = node.getData<Node>();
+    if (kind !== 'frame' || !text) return [];
+    // Its middle line alone: libavoid keeps its room around that.
+    const { x, y } = node.getPosition();
+    // As long as it is in one line: `labelSize` is of words on a line, which are broken.
+    return [{ x: x + 20, y: y + 18, w: Math.max(1, Math.ceil(lengthOf(text.split('\n')[0]!, 12, 6.5)) - 2), h: 1 }];
+  });
+  const before = performance.now();
+  try {
+    return ways(lines, boxes, titles, held);
+  } catch (error) {
+    // Each then goes as X6 finds.
+    console.warn(error);
+    return new Map();
+  } finally {
+    took.set(graph, performance.now() - before);
+  }
+}
+
+/**
+ * Sets each line on its way, so that none lies on another or runs through a
+ * thing, and its words so that none lies under a thing or across a line. Again
+ * after anything moved. `pulled`: what a hand has hold of this moment, which is
+ * left as it is. False: it takes too long to be done while the hand moves, and
+ * is to be asked again once it has let go.
+ */
+export function tidy(graph: Graph, pulled?: ReadonlySet<string>): boolean {
   const boxes = new Map<string, Box>(graph.getNodes().map((node) => {
     const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
     return [node.id, { x, y, w, h, kind: node.getData<Node>().kind }];
   }));
   const edges = graph.getEdges().toSorted((a, b) => placeOf(a) - placeOf(b));
   const lines = edges.map((edge) => itemOf(edge) as Line);
+  const many = lines.length > MOST_WAYS;
+  const find = waysReady() && !many;
+  if (find && pulled?.size && (took.get(graph) ?? 0) > LIVE_MS) return false;
+  // Also for those that are given no way.
   const held = holds(lines, boxes);
+  const way = find ? found(graph, lines, boxes, held) : new Map<string, Point[]>();
   const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
   edges.forEach((edge, at) => {
     if (pulled?.has(edge.id)) return;
     const item = lines[at]!;
-    const { source, target, router } = edgeOf(item, 0, (edge.getRouter() as { name?: string } | undefined)?.name === 'orth' ? 'orth' : 'manhattan', held.get(edge.id));
+    const its = way.get(item.id);
+    const { source, target, router } = its ? alongWay(item, its, boxes) : edgeOf(item, 0, many ? 'orth' : 'manhattan', held.get(edge.id));
     if (!same(edge.getSource(), source)) edge.setSource(source as never);
     if (!same(edge.getTarget(), target)) edge.setTarget(target as never);
     if (router && !same(edge.getRouter(), router)) edge.setRouter(router as never);
   });
   // What frames things holds the lines between them, and their words.
   const inTheWay = [...boxes.values()].filter((box) => box.kind !== 'frame');
-  if (!edges.some((edge) => edge.getData<Line>().text)) return;
+  if (!edges.some((edge) => edge.getData<Line>().text)) return true;
   const views = edges.map((edge) => graph.findViewByCell(edge) as EdgeView | null);
   /** Points along each line, close together: the words of one are not put where another runs. */
   const runs = edges.length > MANY ? [] : views.map((view) => {
@@ -267,6 +331,7 @@ export function tidy(graph: Graph, pulled?: ReadonlySet<string>): void {
     // The words of the next are not put on these.
     inTheWay.push({ x: along.x + (place.offset?.x ?? 0) - size[0] / 2, y: along.y + (place.offset?.y ?? 0) - size[1] / 2, w: size[0], h: size[1] });
   });
+  return true;
 }
 
 /** With more lines than this, the words are only kept off the things: looking at every other line takes too long. */
@@ -274,7 +339,8 @@ const MANY = 200;
 
 /** Puts a list of things on the graph. */
 export function draw(graph: Graph, items: Item[]): void {
-  const router = items.filter((item) => item.kind === 'line').length > 150 ? 'orth' : 'manhattan';
+  // Those that are to be given a way need none found for them first.
+  const router = waysReady() || items.filter((item) => item.kind === 'line').length > MOST_WAYS ? 'orth' : 'manhattan';
   const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, z, router)) : graph.createNode(nodeOf(item as Node, z))));
   graph.resetCells(cells);
   tidy(graph);
@@ -290,6 +356,7 @@ export function shapes(next: Given): void {
   heights.clear();
   if (registered) return;
   registered = true;
+  Graph.registerRouter(WAY, goes as never, true);
   for (const shape of ['ink-part', 'ink-frame', 'ink-html']) {
     Shape.HTML.register({
       shape, effect: ['data'],

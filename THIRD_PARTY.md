@@ -30,6 +30,8 @@ Pictures are written as AVIF by [libavif](https://github.com/AOMediaCodec/libavi
 
 The sound of speech is written as MP3 by [lamejs](https://github.com/shijinyu/lamejs), a port of [LAME](https://lame.sourceforge.io), under the GNU Lesser General Public License 3.0. It is used unchanged from the package `@breezystack/lamejs`. To run Inkstone with another version of it, change that line in `package.json` and build again. The texts of the LGPL and the GPL are in `src/parts/licences`.
 
+The ways of the lines on a board are found by libavoid, of [Adaptagrams](https://github.com/mjwybrow/adaptagrams), as built for browsers by [libavoid-js](https://github.com/Aksem/libavoid-js), under the GNU Lesser General Public License 2.1 or later. It is used unchanged from the package `libavoid-js`. To run Inkstone with another version of it, change that line in `package.json` and build again; 0.5 of it writes functions out of words as it loads, which the app does not let a page do.
+
 ## Beside it in the image
 
 Two programs come with the Docker image and run on their own when a backup goes to a drive. They are built from their own sources, without the drives and commands that Inkstone has no use for:

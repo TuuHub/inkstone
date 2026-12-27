@@ -72,6 +72,8 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   /** A line that is being pulled out. It is nobody's business until it is let go. */
   let drawing: string | null = null;
   let held = false;
+  /** The ways of the lines were left as they were while a hand was on the board. */
+  let left = false;
 
   /** Where each thing stood when no hand was on it last. */
   let stood = new Map<string, Box>();
@@ -131,7 +133,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     // What moved may have brought two lines onto one another, or a thing over the words of one.
     const before = following;
     following = true;
-    tidy(graph, pulled);
+    if (!tidy(graph, pulled)) left = true;
     following = before;
     const lifted = new Set(raised.map(([, id]) => id));
     const list = [
@@ -234,8 +236,13 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     held = false;
     // After the graph has heard of it too.
     window.setTimeout(() => {
-      if (drawing) { drawing = null; flush(); }
+      if (drawing || left) { drawing = null; flush(); }
       loosen();
+      if (!left) return;
+      left = false;
+      following = true;
+      tidy(graph);
+      following = false;
     });
   };
   area.addEventListener('pointerdown', down, true);
