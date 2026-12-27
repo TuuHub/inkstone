@@ -187,3 +187,15 @@ test('a board that has the window to itself lies clear of the buttons on it', as
     return thing.y + thing.height <= over.y || thing.x + thing.width <= over.x;
   }).toBe(true);
 });
+
+test('a board is measured with the letters it is written in, also the heavier ones of titles and names', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // The files for headings and names come later than the one for plain words.
+  await context.route(/\/assets\/font-fitted-(?!380)\d+-.*\.woff2$/u, async (route) => { await new Promise((done) => setTimeout(done, 2000)); await route.continue(); });
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'heading', x: 0, y: 0, w: 240, text: '四个页面' }, { id: 'b', kind: 'person', x: 0, y: 100, w: 196, text: '王芳' }] });
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(2);
+  expect(await frame.locator(':root').evaluate(() => [document.fonts.check("550 14px 'Chinese Fitted'", '王芳'), document.fonts.check("650 14px 'Chinese Fitted'", '四个页面')])).toEqual([true, true]);
+  await context.close();
+});

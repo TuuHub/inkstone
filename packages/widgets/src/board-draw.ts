@@ -82,6 +82,12 @@ export const BOARD_CSS = [
 
 // --- How tall -------------------------------------------------------------------------------------
 
+/** Waits for the letters of these words, in each weight a board is written in: each is a file of its own. A thing is measured by them, and what was measured is kept. */
+export const letters = (written: string): Promise<unknown> => Promise.all([
+  document.fonts.load("450 14px 'Inter Variable'"),
+  ...[450, 550, 650].map((weight) => document.fonts.load(`${weight} 14px 'Chinese Fitted'`, written)),
+]).catch(() => undefined);
+
 /** What was measured, as long as the same parts are drawn. */
 const heights = new Map<string, number>();
 /** How tall it has to be at this width for all that is in it. */

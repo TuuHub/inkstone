@@ -10,7 +10,7 @@ import PARTS from '../../ui/src/parts.css' with { type: 'text' };
 import TOKENS from '../../ui/src/tokens.css' with { type: 'text' };
 import { iconMarkup, type IconName } from '../../ui/src/icons.tsx';
 import { boardChanges, wordChanges } from '../src/board-changes.ts';
-import { around, BOARD_CSS, draw, shapes } from '../src/board-draw.ts';
+import { around, BOARD_CSS, draw, letters, shapes } from '../src/board-draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
 
 const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
@@ -102,8 +102,7 @@ box.append(canvas);
 const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  const written = board.items.map((item) => item.text ?? '').join('');
-  await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), document.fonts.load("450 14px 'Chinese Fitted'", written)]).catch(() => undefined);
+  await letters(board.items.map((item) => item.text ?? '').join(''));
   /** What is drawn: what is on the board, and under it what is not any more. */
   let { items, parts } = board;
   /** The board as it was, while what was changed since is looked at. */

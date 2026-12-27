@@ -11,7 +11,7 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { BOARD_CSS, edgeOf, itemOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
+import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
 import { tableFrom, ticked } from '#widgets/board-rows.ts';
 import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
@@ -578,7 +578,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     };
     // What goes wrong here is not caught by what catches it while the app is drawn.
     void held.ready.then(async () => {
-      const standing = body && !gone ? await inText(held.doc, on.name, code) : null;
+      const [standing] = await Promise.all([body && !gone ? inText(held.doc, on.name, code) : null, letters(code)]);
       if (!gone) end = begin(held.doc, standing);
     }).catch(onWrong);
     return () => {
