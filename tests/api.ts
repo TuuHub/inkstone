@@ -23,16 +23,25 @@ async function documentOf(root: string): Promise<object> {
   return document;
 }
 
+// Each is read by a process of its own: the two may have different copies of one package.
+if (import.meta.main && process.argv[2] === '--of') {
+  const [root, out] = process.argv.slice(3);
+  await Bun.write(out!, JSON.stringify(await documentOf(root!)));
+  process.exit(0);
+}
+
 if (import.meta.main) {
   const [ref = 'HEAD^1'] = process.argv.slice(2);
+  const read = (root: string, out: string) => Bun.$`${process.execPath} ${import.meta.path} --of ${root} ${join(at, out)}`.cwd(HOME).quiet();
   const before = join(at, 'before');
   rmSync(before, { recursive: true, force: true });
   mkdirSync(at, { recursive: true });
-  // In here it finds the packages of this one.
   await Bun.$`git worktree prune && git worktree add --detach ${before} ${ref}`.cwd(HOME).quiet();
   try {
-    await Bun.write(join(at, 'before.json'), JSON.stringify(await documentOf(before)));
-    await Bun.write(join(at, 'after.json'), JSON.stringify(await documentOf(HOME)));
+    // It has the packages it asked for, which this one may no longer have.
+    await Bun.$`bun install --frozen-lockfile --ignore-scripts`.cwd(before).quiet();
+    await read(before, 'before.json');
+    await read(HOME, 'after.json');
   } finally { await Bun.$`git worktree remove --force ${before}`.cwd(HOME).quiet(); }
   const { exitCode } = Bun.spawnSync(['oasdiff', 'breaking', '--fail-on', 'ERR', '--err-ignore', join(HOME, 'tests/api.broken.txt'), join(at, 'before.json'), join(at, 'after.json')], { stdio: ['ignore', 'inherit', 'inherit'] });
   process.exit(exitCode);

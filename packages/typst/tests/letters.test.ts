@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { bringMaths, drawMaths } from '../../text/src/maths.ts';
 import { byTemml } from '../../text/src/temml.ts';
 import { gather } from '../src/gather.ts';
-import { dressed, together, wanted, type Letters } from '../src/letters.ts';
+import { dressed, together, unshaped, wanted, type Letters } from '../src/letters.ts';
 import { unpack } from '../src/unpack.ts';
 import { toTypst } from '../src/write.ts';
 import { unpacker } from '../unpacker.ts';
@@ -31,6 +31,12 @@ test('slices of a face become one, with the letters of all', async () => {
   expect(all).toEqual([...new Set([...a, ...b])].sort((x, y) => x - y));
 });
 
+test('a letter the style sheet names and the font does not hold is missed', async () => {
+  // Slice 105 of Noto Sans SC is said to have 한.
+  const fonts = await Promise.all(['noto-sans-sc/files/noto-sans-sc-105', 'inter/files/inter-latin'].map((file) => unpack(bytesOf(`@fontsource/${file}-400-normal.woff2`))));
+  expect(unshaped('a한é', fonts)).toBe('한');
+});
+
 test('only the letters a text has are asked for', () => {
   const slices = (name: string): [string, number][] => [[`${name}-latin`, 0], [`${name}-han`, 1]];
   const face = (name: string) => ({ '400': slices(name), '700': slices(`${name}-bold`), '400i': [], '700i': [] });
@@ -46,6 +52,18 @@ test('only the letters a text has are asked for', () => {
   // The letters of a formula are its own, and ask for none of the text's.
   expect(files(`<p>a ${drawMaths('\\alpha', false)}</p>`)).toEqual(['inter', 'maths']);
   expect(wanted(letters, toTypst(page('<p>비</p>')).main).lacks).toBe('비');
+});
+
+test('words drawn in an SVG have their letters too', () => {
+  const letters: Pick<Letters, 'cuts' | 'faces'> = { cuts: [[0x4E00, 0x4E00], [0x4E8C, 0x4E8C], [0x20, 0x7E]], faces: { Inter: { '400': [['inter', 2]] }, 'Noto Sans SC': { '400': [['one', 0], ['two', 1]], '700': [['bold-one', 0], ['bold-two', 1]] } } };
+  const main = toTypst(page('<p>a</p>')).main;
+  const of = (...svgs: string[]) => { const { fonts, lacks } = wanted(letters, main, svgs); return [fonts.flatMap((font) => font.files), lacks]; };
+  expect(of('<svg><text x="1">一</text></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><text><tspan>&#x4E00;</tspan> <![CDATA[二]]></text></svg>')).toEqual([['inter', 'one', 'two'], '']);
+  expect(of('<svg><g font-weight="bold"><text>一</text></g></svg>', '<svg><text>&#20108;</text></svg>')).toEqual([['inter', 'one', 'two', 'bold-one'], '']);
+  // What is not drawn asks for nothing.
+  expect(of('<svg><title>二</title><!-- <text>二</text> --><text x="1"/><desc>二</desc></svg>')).toEqual([['inter'], '']);
+  expect(of('<svg><text>비 😀</text></svg>')[1]).toBe('비😀');
 });
 
 test('words Typst writes by itself have their letters too', () => {

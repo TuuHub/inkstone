@@ -100,6 +100,54 @@ test('and when what they stood in was cleared away before they came', () => {
   expect(lostIn([folded, writer.update, Y.encodeStateAsUpdate(writer.doc, before)])).toEqual([]);
 });
 
+/** Two copies of one map, each of which then says something else under the same name. */
+function twice(name: string, one: unknown, other: unknown) {
+  const [mine, theirs] = apart((doc) => doc.getMap('things').set(name, one), (doc) => doc.getMap('things').set(name, other));
+  return [bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)];
+}
+
+test('two who move one thing at once lose no words to one another', () => {
+  const none = { gone: false, own: false, unborn: false, late: [] };
+  for (const [one, other] of [[10, 20], [true, false], [[1, 2], [3, 4]]]) expect(twice('a', one, other)).toEqual([none, none]);
+});
+
+test('words that two put under one name at once are a loss, and so are two levels of one heading', () => {
+  const lost = (all: ReturnType<typeof twice>) => all.some(({ gone }) => gone) && all.some(({ unborn }) => unborn);
+  expect(lost(twice('a', 'mine', 'theirs'))).toBe(true);
+  const level = (to: number) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('level', to as never);
+  const [mine, theirs] = apart(level(2), level(3));
+  expect(lost([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)])).toBe(true);
+});
+
+test('two who say the same under one name at once lose nothing', () => {
+  // As where two who have one board open put the same picture of it into the text at once.
+  const none = { gone: false, own: false, unborn: false, late: [] };
+  expect(twice('a', 'same', 'same')).toEqual([none, none]);
+  const src = (to: string) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('src', to);
+  const [mine, theirs] = apart(src('/media/a.html'), src('/media/a.html'));
+  expect([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)]).toEqual([none, none]);
+});
+
+test('of a writer who has written very much, only what a change can have to do with is looked at', () => {
+  const doc = new Y.Doc();
+  const map = doc.getMap('things');
+  for (let step = 0; step < 4000; step += 1) doc.transact(() => { map.set('a', step); map.set('b', step); });
+  const mine = new Y.Doc();
+  Y.applyUpdate(mine, Y.encodeStateAsUpdate(doc));
+  // As a browser sends it: only what was done, not all that was ever thrown out.
+  const done: Uint8Array[] = [];
+  mine.on('update', (update: Uint8Array) => done.push(update));
+  mine.getMap('things').set('c', 'new');
+  mine.getMap('things').set('a', 'mine');
+  map.set('a', 'theirs');
+  let looks = 0;
+  const all = (doc.store as unknown as { clients: Map<number, unknown[]> }).clients;
+  for (const [client, structs] of all) all.set(client, new Proxy(structs, { get: (of, name, self) => { if (typeof name === 'string' && /^\d+$/u.test(name)) looks += 1; return Reflect.get(of, name, self); } }));
+  bring(doc, Y.mergeUpdates(done));
+  expect(all.get(doc.clientID)!.length).toBeGreaterThan(7000);
+  expect(looks).toBeLessThan(500);
+});
+
 test('what was dead on arrival is found by the one it came to, whoever else says that it was thrown out', () => {
   const said = (states: Uint8Array[]) => states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return words(doc); });
   const [writer, dropper] = apart(more, drop);
@@ -145,4 +193,34 @@ test('a change says what it took out itself, and nothing of what was gone before
   const [again] = apart((there) => line(there, 0).insert(5, ' and more'), drop);
   Y.applyUpdate(again.doc, writer.update);
   expect(overruledBy(again.doc, [Y.encodeStateAsUpdate(dropper.doc, before)], () => Y.applyUpdate(again.doc, Y.encodeStateAsUpdate(dropper.doc, before))).own).toBe(false);
+});
+
+test('nor is a thing moved, or said the same, a loss to the one who finds it dead on arrival', () => {
+  // Whichever of the two gives way was dead on arrival where it came to.
+  for (const [one, other] of [[[1, 2], [3, 4]], ['same', 'same']]) {
+    const [mine, theirs] = apart((doc) => doc.getMap('things').set('a', one), (doc) => doc.getMap('things').set('a', other));
+    for (const [here, came] of [[mine, theirs], [theirs, mine]] as const) {
+      bring(here.doc, came.update);
+      expect(lostOnArrival(here.doc, [came.update], [came.before])).toEqual([]);
+    }
+  }
+});
+
+test('words written on a thing of a board that was taken away here are found when they come', () => {
+  const start = new Y.Doc();
+  start.getMap('things').set('a', new Y.Text('milk'));
+  const before = Y.encodeStateAsUpdate(start);
+  const [writer, dropper] = [new Y.Doc(), new Y.Doc()];
+  for (const doc of [writer, dropper]) Y.applyUpdate(doc, before);
+  const since = Y.encodeStateVector(writer);
+  (writer.getMap('things').get('a') as Y.Text).insert(4, ' and bread');
+  const update = Y.encodeStateAsUpdate(writer, since);
+  dropper.getMap('things').delete('a');
+  const taken = Y.encodeStateAsUpdate(dropper);
+  expect(bring(dropper, update).unborn).toBe(true);
+  const read = (states: Uint8Array[]) => states.map((state) => { const doc = new Y.Doc(); Y.applyUpdate(doc, state); return doc; });
+  // Where it came to, the thing is put by as it was, with the words on it.
+  expect(read(lostOnArrival(dropper, [update], [before])).map((doc) => String(doc.getMap('things').get('a')))).toEqual(['milk and bread']);
+  // From what the server has on the disk, only the words are left, and go into the text.
+  expect(read(lostIn([taken, update])).map(words)).toEqual([' and bread']);
 });

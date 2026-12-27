@@ -55,6 +55,13 @@ export async function buildParts(out: string): Promise<void> {
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
 
+  // Not libraries of a widget: what lays a person's changes over one, and what they are made with.
+  await Promise.all(['lay', 'hand'].map(async (name) => {
+    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true });
+    if (!built.success) throw new AggregateError(built.logs, name);
+    await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
+  }));
+
   writeFileSync(join(out, 'index.json'), JSON.stringify(Object.fromEntries(Object.entries(PARTS).map(([name, { gives, needs = [] }]) => [name, { gives: Object.keys(gives), needs }]))));
 
   // Of the icons only those that are used go into a widget. By their older names too.

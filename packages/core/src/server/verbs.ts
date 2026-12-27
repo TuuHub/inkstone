@@ -83,7 +83,7 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenc
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
+const CONVENTIONS = string('The one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -300,7 +300,8 @@ function plans(offers: Map<string, Offer>): Plan[] {
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of.'), 'make_link_card'],
         code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and use the new address.'), 'make_widget'],
-        title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
+        from: [string('With code: the widget being changed.'), 'make_widget'],
+        title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
         part: [{ type: 'object', description: 'With picture: a shape, or left, top, width and height as shares of it from 0 to 1, from its top left.', properties: Object.fromEntries(Object.entries(offers.get('crop_picture')?.schema.properties ?? {}).filter(([name]) => !['picture', 'shows'].includes(name)).map(([name, schema]) => [name, ['left', 'top', 'width', 'height'].includes(name) ? { type: 'number' } : schema])) }, 'crop_picture'],
       },
@@ -309,7 +310,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         if (about.length !== 1) throw new Mistake('Give one of file, data, link, code or picture.');
         switch (about[0]) {
           case 'link': return [{ name: 'make_link_card', input: { url: input.link } }];
-          case 'code': return [{ name: 'make_widget', input: only(input, 'code', 'title') }];
+          case 'code': return [{ name: 'make_widget', input: only(input, 'code', 'title', 'from') }];
           case 'picture': return [{ name: 'crop_picture', input: { ...only(input, 'picture', 'shows'), ...object(input.part ?? {}, 'part') } }];
           default: return [{ name: 'add_file', input: { ...only(input, 'data', 'type', 'name', 'shows'), ...(input.file === undefined ? {} : { url: input.file }) } }];
         }

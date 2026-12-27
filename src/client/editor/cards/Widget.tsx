@@ -11,6 +11,7 @@ import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { said, t } from '#core/shared/words.ts';
 import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
 import { api } from '../../api.ts';
+import { changeByHand } from '../../Hand.tsx';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';
 import { Button, composing, say } from '../../ui/ui.tsx';
@@ -201,6 +202,7 @@ function WidgetView(props: NodeViewProps) {
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
+            <Button icon="brush" label={t('Change on screen')} onClick={() => changeByHand(editor, getPos()!, name, { width: frame.current!.clientWidth, height: frame.current!.clientHeight, fills })} />
             <Button icon="pencil" label={t('Edit@verb')} onClick={() => void change(false)} />
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />

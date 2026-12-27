@@ -4,7 +4,6 @@
 
 import type { Element } from 'hast';
 import { fromParse5 } from 'hast-util-from-parse5';
-import { select } from 'hast-util-select';
 import { defaultHandlers, toMdast, type Handle, type State } from 'hast-util-to-mdast';
 import { toText } from 'hast-util-to-text';
 import type { Code, Link, ListItem, Nodes, Paragraph, Root, RootContent } from 'mdast';
@@ -17,6 +16,17 @@ const line = (words: string) => words.replace(/\s+/gu, ' ').trim();
 const said = (node: Element | null | undefined) => (node ? line(toText(node)) : '');
 const has = (node: Element, name: string) => String(node.properties[name] ?? '');
 const isA = (node: Element, name: string) => Array.isArray(node.properties.className) && node.properties.className.includes(name);
+/** The first in it, itself among them, that is what is asked for. */
+function first(node: Element, is: (one: Element) => boolean): Element | undefined {
+  if (is(node)) return node;
+  for (const child of node.children) {
+    const found = child.type === 'element' ? first(child, is) : undefined;
+    if (found) return found;
+  }
+  return undefined;
+}
+const named = (name: string) => (node: Element) => node.tagName === name;
+const classed = (...names: string[]) => (node: Element) => names.some((name) => isA(node, name));
 const flow = (state: State, node: Element) => state.toFlow(state.all(node)) as RootContent[];
 const isParagraph = (node: Nodes): node is Paragraph => node.type === 'paragraph';
 
@@ -24,11 +34,11 @@ const SAFE = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 /** Somewhere to go to. A place within the page is not there any more, and a script never was one. */
 const leads = (href: string) => Boolean(href) && !href.startsWith('#') && SAFE.has(URL.parse(href, 'https://example.com')?.protocol ?? '');
 
-const texOf = (node: Element) => said(select('annotation[encoding="application/x-tex"]', node)) || has(node, 'alttext');
+const texOf = (node: Element) => said(first(node, (one) => one.tagName === 'annotation' && one.properties.encoding === 'application/x-tex')) || has(node, 'alttext');
 
 const all: Handle = (state, node) => state.all(node);
 const media = (name: string): Handle => (_state, node) => {
-  const src = has(node, 'src') || has(select('source[src]', node) ?? node, 'src');
+  const src = has(node, 'src') || has(first(node, (one) => one.tagName === 'source' && one.properties.src !== undefined) ?? node, 'src');
   return src ? link(has(node, 'title') || name, src) : undefined;
 };
 
@@ -36,7 +46,7 @@ const handlers: Record<string, Handle> = {
   a(state, node: Element) {
     const href = has(node, 'href');
     if (!leads(href)) return state.all(node);
-    const [title, about] = ['.kg-bookmark-title, .kg-file-card-title', '.kg-bookmark-description, .kg-file-card-metadata'].map((name) => said(select(name, node)));
+    const [title, about] = [classed('kg-bookmark-title', 'kg-file-card-title'), classed('kg-bookmark-description', 'kg-file-card-metadata')].map((is) => said(first(node, is)));
     const [only, more] = flow(state, node);
     if (!title && only && isParagraph(only) && !more) return { type: 'link', url: href, children: only.children } as Link;
     // A card is a link around whole blocks. A picture in it is only there to be looked at.
@@ -44,16 +54,16 @@ const handlers: Record<string, Handle> = {
     return [link(words, href), ...(about && about !== words ? [{ type: 'break' } as const, text(about)] : [])];
   },
   div(state, node: Element) {
-    const words = isA(node, 'kg-callout-card') && select('.kg-callout-text', node);
+    const words = isA(node, 'kg-callout-card') && first(node, classed('kg-callout-text'));
     if (words) {
-      const emoji = said(select('.kg-callout-emoji', node));
+      const emoji = said(first(node, classed('kg-callout-emoji')));
       return { type: 'blockquote', children: state.toFlow([...(emoji ? [text(`${emoji} `)] : []), ...state.all(words)]) } as RootContent;
     }
-    const sound = isA(node, 'kg-audio-card') && select('audio', node);
-    if (sound) return { type: 'paragraph', children: [link(said(select('.kg-audio-title', node)) || 'Audio', has(sound, 'src'))] };
+    const sound = isA(node, 'kg-audio-card') && first(node, named('audio'));
+    if (sound) return { type: 'paragraph', children: [link(said(first(node, classed('kg-audio-title'))) || 'Audio', has(sound, 'src'))] };
     const tex = isA(node, 'math') && texOf(node);
     if (tex) {
-      const number = said(select('.math-number', node)).replace(/^\(|\)$/gu, '');
+      const number = said(first(node, classed('math-number'))).replace(/^\(|\)$/gu, '');
       return { type: 'math', value: `${tex}${number && !tex.includes('\\tag') ? ` \\tag{${number}}` : ''}` };
     }
     return defaultHandlers.div(state, node);
@@ -61,7 +71,7 @@ const handlers: Record<string, Handle> = {
   figure(state, node: Element) {
     const inside = flow(state, node);
     const code = inside.find((one): one is Code => one.type === 'code');
-    const caption = said(select('figcaption', node));
+    const caption = said(first(node, named('figcaption')));
     if (code && caption) return { ...code, lang: code.lang || 'text', meta: `title=${JSON.stringify(caption)}` };
     // What stands under a picture stays with it.
     return inside.every(isParagraph) ? { type: 'paragraph', children: inside.flatMap(({ children }, index) => (index ? [{ type: 'break' } as const, ...children] : children)) } : inside;
@@ -99,12 +109,12 @@ const handlers: Record<string, Handle> = {
   },
   summary: (state, node: Element) => ({ type: 'paragraph', children: [{ type: 'strong', children: state.all(node) as Paragraph['children'] }] }),
   sup(state, node: Element) {
-    const note = has(select('a', node) ?? node, 'href').match(/^#fn(.+)$/u)?.[1];
+    const note = has(first(node, named('a')) ?? node, 'href').match(/^#fn(.+)$/u)?.[1];
     return note ? { type: 'footnoteReference', identifier: note } : state.all(node);
   },
-  svg: (_state, node: Element) => { const words = line(has(node, 'ariaLabel')) || said(select('title', node)); return words ? text(words) : undefined; },
+  svg: (_state, node: Element) => { const words = line(has(node, 'ariaLabel')) || said(first(node, named('title'))); return words ? text(words) : undefined; },
   table(state, node: Element) {
-    const caption = select('caption', node);
+    const caption = first(node, named('caption'));
     return [...(caption ? [{ type: 'paragraph', children: state.all(caption) } as Paragraph] : []), defaultHandlers.table(state, node)] as RootContent[];
   },
   caption: () => undefined,

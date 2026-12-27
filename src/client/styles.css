@@ -495,6 +495,29 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-5); }
 .dialog-head h2 { flex: 1; font-weight: 600; }
 
+/* A widget changed by hand: all of the window is the ground it lies on, and what can be done floats over that. */
+.dialog-hand { width: 100vw; max-width: none; height: var(--tall, 100dvh); margin: 0; --round: 0; background: var(--ground); }
+.dialog-hand .dialog-in, .hand { --hand-side: 64px; position: relative; height: 100%; min-height: 0; overflow: hidden; }
+.hand-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.hand-stage:active { cursor: grabbing; }
+.hand-stage > .spinner { position: absolute; inset: 0; margin: auto; }
+.hand-stage > iframe { position: absolute; top: 0; left: 0; border: 0; background: var(--page); box-shadow: var(--shadow-lift); transform-origin: 0 0; opacity: 0; cursor: auto; }
+.hand-stage > iframe[data-ready] { opacity: 1; }
+.hand-bar { position: absolute; display: flex; align-items: center; gap: var(--space-half); padding: var(--space-1); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow); }
+.hand-bar .button { min-width: var(--h); padding-inline: var(--space-1); }
+.hand-close { top: var(--space-3); left: var(--space-3); }
+.hand-save { top: var(--space-3); right: var(--space-3); }
+.hand-add { top: 50%; left: var(--space-3); flex-direction: column; translate: 0 -50%; }
+/* Placed by what it is about (Pick.tsx). On a narrow screen it goes on to a second line. */
+.hand-pick { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2 * var(--space-2)); }
+.hand-pick .button[aria-pressed='true'] { background: var(--press); }
+/* Narrow, it keeps beside the bar at the side. */
+@media (max-width: 640px) { .hand-pick { max-width: calc(100% - var(--hand-side) - var(--space-2)); } }
+.hand-zoom { right: var(--space-3); bottom: var(--space-3); font-variant-numeric: tabular-nums; }
+.hand-lost { bottom: var(--space-3); left: 50%; padding-inline: var(--space-3); color: var(--ink-2); translate: -50% 0; }
+.hand-colours { flex-wrap: wrap; width: 200px; padding: var(--space-3); }
+.hand-pick .swatch { flex: none; }
+
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { --above: calc(var(--low) + max(20px, var(--foot))); bottom: calc(var(--above) + 72px); }
 /* However high that is, and over the middle of it. */

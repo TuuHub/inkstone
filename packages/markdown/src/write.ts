@@ -1,12 +1,11 @@
 // Markdown as everybody writes it out here: what GitHub reads, and formulas.
 
-import type { Nodes, PhrasingContent, Root } from 'mdast';
+import type { Delete, Nodes, PhrasingContent, Root } from 'mdast';
 import { gfmFootnoteToMarkdown } from 'mdast-util-gfm-footnote';
-import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
 import { gfmTaskListItemToMarkdown } from 'mdast-util-gfm-task-list-item';
 import { mathToMarkdown } from 'mdast-util-math';
-import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
+import { defaultHandlers, toMarkdown, type Handle, type Options } from 'mdast-util-to-markdown';
 import { cjkFriendlyToMarkdown } from 'mdast-util-to-markdown-cjk-friendly';
 
 const cjk = cjkFriendlyToMarkdown();
@@ -25,8 +24,28 @@ const ours: Options = {
     },
   },
 };
+declare module 'mdast-util-to-markdown' {
+  interface ConstructNameMap { strikethrough: 'strikethrough' }
+}
+
+/** What is struck out stands between two tildes, and between one where it is inside another. */
+const struck: Handle = (node, _, state, info) => {
+  const tracker = state.createTracker(info);
+  const sequence = state.stack.includes('strikethrough') ? '~' : '~~';
+  const exit = state.enter('strikethrough');
+  let value = tracker.move(sequence);
+  value += state.containerPhrasing(node as Delete, { ...tracker.current(), before: value, after: '~' });
+  value += tracker.move(sequence);
+  exit();
+  return value;
+};
+const strikethrough: Options = {
+  handlers: { delete: Object.assign(struck, { peek: () => '~', attention: () => ({ construct: 'strikethrough' as const, markers: ['~'], sizes: [2, 1] }) }) },
+  // A tilde in the words themselves is not taken for one.
+  unsafe: [{ character: '~', inConstruct: 'phrasing', notInConstruct: ['autolink', 'destinationLiteral', 'destinationRaw', 'reference', 'titleQuote', 'titleApostrophe'] }],
+};
 // Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
-const extensions = [cjk, maths, ours, gfmFootnoteToMarkdown(), gfmStrikethroughToMarkdown(), gfmTableToMarkdown({ tablePipeAlign: false }), gfmTaskListItemToMarkdown()];
+const extensions = [cjk, maths, ours, gfmFootnoteToMarkdown(), strikethrough, gfmTableToMarkdown({ tablePipeAlign: false }), gfmTaskListItemToMarkdown()];
 
 /** What would end an address, or begin something else in it, is written by its number. */
 function addressed(node: Nodes): void {

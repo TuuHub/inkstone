@@ -22,13 +22,15 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Too
     },
     {
       name: 'make_widget',
-      description: 'Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again and put the new address in its place.',
+      description: 'Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place.',
       needs: 'write',
-      properties: { code: string('All of the code.'), title: string('What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail.') },
+      properties: { code: string('All of the code.'), title: string('What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail.'), from: string('The address of the widget this one replaces. What a person changed on that one is carried over.') },
       required: ['code', 'title'],
-      run: async ({ code, title }) => {
+      run: async ({ code, title, from }) => {
+        const before = from ? await widgets.code(String(from)) : '';
+        if (before === null) throw missing('There is no widget at the address in from.');
         try {
-          const { src, notes } = await widgets.make(String(code), String(title).trim());
+          const { src, notes } = await widgets.make(String(code), String(title).trim(), before);
           return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...(notes.length ? { notes: notes.map(said) } : {}) };
         } catch (error) {
           if (error instanceof WidgetError) throw new Mistake(`${error.line ? `Line ${error.line}: ` : ''}${error.message}.`);
@@ -38,7 +40,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Too
     },
     {
       name: 'read_widget',
-      description: 'The code of a widget that stands in a text, by the address the text has for it.',
+      description: 'The code of a widget that stands in a text, by the address the text has for it. A comment at its end, inkstone:changes, is what a person moved, wrote or took away on the screen.',
       needs: 'read',
       properties: { address: string('Its src.') },
       required: ['address'],

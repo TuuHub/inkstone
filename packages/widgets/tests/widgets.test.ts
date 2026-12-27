@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { codeIn, kindOf, makeWidget, policyFor, renew, roomFor, runs, titleOf, WidgetError, widgetMaker, WIDTHS } from '../src/index.ts';
+import { changesIn, codeIn, kindOf, makeWidget, mergeChanges, withChanges, withoutChanges, type Change, type Changes, policyFor, renew, roomFor, runs, titleOf, WidgetError, widgetMaker, WIDTHS } from '../src/index.ts';
 
 const COUNTER = `import { useState } from 'react';
 import { Heart, Moon as Night } from 'lucide-react';
@@ -14,7 +14,7 @@ export default function Counter() {
 const FILES: Record<string, string> = {
   'index.json': JSON.stringify({ react: { gives: ['react', 'react/jsx-runtime', 'react-dom/client'], needs: [] }, ui: { gives: ['@/lib/utils', '@/components/ui'], needs: ['react'] }, recharts: { gives: ['recharts'], needs: ['react'] } }),
   'icons.json': JSON.stringify({ names: { Heart: 'heart', Moon: 'moon' }, nodes: { heart: [['path', { d: 'M1 1' }]], moon: [['path', { d: 'M2 2' }]] } }),
-  'react.js': '/* react */', 'ui.js': '/* ui */', 'recharts.js': '/* recharts */',
+  'react.js': '/* react */', 'ui.js': '/* ui */', 'recharts.js': '/* recharts */', 'lay.js': '/* lay */',
 };
 const wrong = (work: Promise<unknown>): Promise<WidgetError> => work.then(() => { throw new Error('It was made'); }, (error: unknown) => error as WidgetError);
 
@@ -39,6 +39,15 @@ test('what runs is told from what is read', () => {
   expect(codeIn(`Here it is.\n\n\`\`\`bash\nbun add x\n\`\`\`\n\n\`\`\`tsx\n${COUNTER}\n\`\`\`\n\nIt counts.`)).toBe(COUNTER);
   expect(titleOf('<title>A  <i>pond</i></title><h1>No</h1>')).toBe('A pond');
   expect(titleOf('<h1>{name}</h1><h2>Pond</h2>')).toBe('Pond');
+});
+
+test('nothing pasted keeps the reading of it busy', () => {
+  const long = 100_000;
+  for (const text of ['<!---->'.repeat(long / 7), `${' \n'.repeat(long)}x`, `let A=a${'0'.repeat(long)}`, `export default 1\nreturn${' '.repeat(long)}`]) expect(runs(text)).toBeNull();
+  expect(codeIn(`\`\`\`${'\t'.repeat(long)}`)).toStartWith('```');
+  // What stands before a page does not hide it, and a comment ends where a browser ends it.
+  expect(kindOf('<!-- one --> <!-- two -->\n<!doctype html><p>x</p>')).toBe('page');
+  expect(changesIn('<p>x</p>\n<!--inkstone:changes {"width":1,"list":[{"op":"add","key":"a","kind":"text","text":"t","x":0,"y":0,"w":1,"h":1}]}--!>')?.width).toBe(1);
 });
 
 test('a component becomes one page, with what it asks for and no more', async () => {
@@ -123,4 +132,56 @@ test('its room is known before it loads, at any width', () => {
   expect(roomFor(WIDTHS.map(() => 88))).toBe('height:88px');
   expect(roomFor([])).toContain('aspect-ratio:16/9');
   expect(roomFor(words, 420)).toBe('height:420px');
+});
+
+const AT = { tag: 'text', cls: '', geo: '80|55', text: 'Draft */ -->', data: '', path: 'svg:0/g:0/text:0' };
+const moved: Changes = { width: 640, list: [{ op: 'box', at: AT, dx: 12, dy: -3 }, { op: 'text', at: AT, index: 0, from: 'Draft */ -->', to: '</script><!-- done' }] };
+
+test('what a person changed stands at the end of the code, and ends no comment or script', async () => {
+  for (const [code, open, close] of [['<svg viewBox="0 0 1 1"></svg>', '<!--inkstone:changes ', '-->'], [COUNTER, '/*inkstone:changes ', '*/']] as const) {
+    const both = withChanges(code, moved);
+    expect(changesIn(both)).toEqual(moved);
+    expect(withoutChanges(both)).toBe(code);
+    expect(both.slice(code.length + 1, code.length + 1 + open.length)).toBe(open);
+    expect(both.slice(code.length + 1 + open.length, -close.length)).not.toMatch(/[<>/*]/u);
+    expect(kindOf(both)).toBe(kindOf(code));
+    // Changed again it stands there once, and with nothing changed not at all.
+    expect(withChanges(both, moved)).toBe(both);
+    expect(withChanges(both, { width: 640, list: [] })).toBe(code);
+  }
+});
+
+test('only what has the shape of a change is taken for one', () => {
+  const said = (list: unknown[], width: unknown = 640) => `<p></p>\n<!--inkstone:changes ${JSON.stringify({ width, list })}-->`;
+  const good: Change = { op: 'delete', at: AT };
+  expect(changesIn(said([good, { op: 'run' }, { op: 'box', at: AT, dx: '1', dy: 0 }, { op: 'delete', at: { ...AT, tag: 'a b' } }, { op: 'color', at: AT, prop: 'position', value: 'fixed' }, null]))?.list).toEqual([good]);
+  expect(changesIn(said([good], '640'))).toBeNull();
+  expect(changesIn('<p></p>\n<!--inkstone:changes {broken-->')).toBeNull();
+});
+
+test('where two changed the same thing, the person\'s own holds', () => {
+  const theirs: Changes = { width: 500, list: [{ op: 'box', at: AT, dx: 1, dy: 1 }, { op: 'delete', at: { ...AT, path: 'svg:0/g:1' } }] };
+  expect(mergeChanges(theirs, moved)).toEqual({ width: 640, list: [theirs.list[1]!, ...moved.list] });
+  expect(mergeChanges(null, moved)).toBe(moved);
+});
+
+test('a page with changes brings what lays them over it, and one without brings nothing', async () => {
+  const make = widgetMaker({ read: async (file) => new TextEncoder().encode(FILES[file]), keep: async () => '/widget/lay.js' });
+  const code = '<div><p>Draft</p></div>';
+  expect((await make(code)).page).not.toContain('__changes');
+  const made = await make(withChanges(code, moved));
+  expect(made.page).toContain('window.__changes=');
+  expect(made.page).toContain('<script src="/widget/lay.js"></script>');
+  // The code keeps them, and what is said in them ends no script.
+  expect(changesIn(made.code)).toEqual(moved);
+  expect(made.page.split('window.__changes=')[1]!.split('</script>')[0]).not.toContain('<');
+});
+
+test('a comment is only taken for changes where it is the last line by itself', () => {
+  expect(changesIn('<p></p><!--inkstone:changes {"width":1,"list":[]}-->')).toBeNull();
+  // A long line of its beginnings is read at once.
+  const long = '/*inkstone:changes {'.repeat(50_000);
+  const from = performance.now();
+  expect(withoutChanges(long)).toBe(long);
+  expect(performance.now() - from).toBeLessThan(200);
 });
