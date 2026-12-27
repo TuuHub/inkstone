@@ -57,6 +57,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('First-line indent'), 'indent paragraph suojin 段落'],
   ['write', t('Chinese–Latin spacing'), 'space pangu cjk latin jianju 盘古之白 空格'],
   ['write', t('Focus mode'), 'focus zhuanzhu sentence paragraph typewriter scroll center daziji gundong 句子 段落 打字机 居中'],
+  ['write', t('Smash mode'), 'smash power impact particles shake sound zhongji baoli lizi zhendong 重击 暴力 粒子 震动 特效 打字 音效'],
   ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
   ['write', t('Writing status'), 'status stage draft idea revising ready zhuangtai jindu 状态 进度 草稿'],

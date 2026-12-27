@@ -1,0 +1,81 @@
+// The mode in which every key lands like a blow. All it may do is be seen and heard.
+
+import { expect, test, textOf, type Page } from './page.ts';
+
+const turnOn = async (page: Page) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Smash mode"]').getByRole('button').click();
+  await page.getByRole('menuitemradio', { name: 'Silent' }).click();
+  await expect(page.locator('.smash')).toBeAttached();
+  await page.goto('/p/demo-start');
+};
+const begin = async (page: Page) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  await textOf(page).click();
+};
+/** What the page was moved by. */
+const moved = (page: Page) => page.locator('.app').evaluate(({ style }: HTMLElement) => style.translate + style.rotate + style.scale);
+
+test('nothing of it is there until somebody asks for it', async ({ inside: page }) => {
+  await begin(page);
+  await page.keyboard.type('Quiet');
+  await expect(textOf(page).locator('p').first()).toHaveText('Quiet');
+  await expect(page.locator('.smash')).toHaveCount(0);
+});
+
+test('every key is counted, and the text and the way back are what they are without it', async ({ inside: page, browserName }) => {
+  await turnOn(page);
+  await begin(page);
+  const lines = textOf(page).locator('p');
+  const count = page.locator('.smash b');
+  await page.keyboard.type('Read the rain');
+  await expect(lines).toHaveText(['Read the rain']);
+  await expect(count).toHaveText('×13');
+  // It lies over all of the page, and a press goes through it.
+  expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.smash') ?? null)).toBeNull();
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('And go!');
+  await page.keyboard.press('Backspace');
+  await expect(lines).toHaveText(['Read the rain', 'And go']);
+  if (browserName === 'chromium') {
+    // An input method: each key of it, and then what was chosen.
+    const keyboard = await page.context().newCDPSession(page);
+    for (const text of ['w', 'wo', 'woq', 'woqu']) await keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await keyboard.send('Input.insertText', { text: '我去' });
+    await expect(lines).toHaveText(['Read the rain', 'And go我去']);
+    await expect(count).toHaveText('×27');
+  }
+  for (let n = 0; n < 12 && (await lines.first().textContent()) !== ''; n++) await page.keyboard.press('ControlOrMeta+z');
+  await expect(lines).toHaveText(['']);
+  for (let n = 0; n < 12; n++) await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(lines).toHaveText(['Read the rain', browserName === 'chromium' ? 'And go我去' : 'And go']);
+  // Whoever stops begins from nothing.
+  await expect(count).not.toHaveAttribute('data-on');
+
+  // The title too.
+  const title = page.getByRole('textbox', { name: 'Title', exact: true });
+  await title.click();
+  await page.keyboard.type('Thunder');
+  await expect(title).toHaveValue('Thunder');
+  await expect(count).toHaveText('×7');
+  await expect(page.locator('.smash')).toHaveCSS('pointer-events', 'none');
+});
+
+test.describe('for whom things may move', () => {
+  test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: { width: 900, height: 560 } });
+  test('the page is shaken, stands as it did, and is left alone once it is off', async ({ inside: page }) => {
+    await turnOn(page);
+    await begin(page);
+    await page.keyboard.type('Boom');
+    await expect.poll(() => moved(page)).not.toBe('');
+    await expect.poll(() => moved(page)).toBe('');
+    await expect(textOf(page).locator('p')).toHaveText(['Boom']);
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('smash');
+    await page.getByRole('option', { name: 'Turn off smash mode' }).click();
+    await expect(page.locator('.smash')).toHaveCount(0);
+    expect(await moved(page)).toBe('');
+  });
+});

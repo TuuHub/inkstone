@@ -1036,6 +1036,8 @@ export interface Operations {
     space_between_scripts?: boolean;
     /** Keeps the line that is written at one height. With sentence or paragraph, all but that steps back. */
     focus?: 'off' | 'typewriter' | 'sentence' | 'paragraph';
+    /** Every key lands like a blow. */
+    smash?: 'off' | 'silent' | 'loud';
     /** How long the text is, over it. */
     length?: boolean;
     /** Marks words the browser does not know. */
@@ -1069,6 +1071,7 @@ export interface Operations {
     indent: boolean;
     space_between_scripts: boolean;
     focus: 'off' | 'paragraph' | 'sentence' | 'typewriter';
+    smash: 'loud' | 'off' | 'silent';
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;

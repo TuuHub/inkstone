@@ -12,6 +12,7 @@ import { allows, languageName, ownName, useSettings, useWorld } from '../library
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { showSmash } from '../smash.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
@@ -156,6 +157,7 @@ function OfflineMode() {
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
 const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
+const SMASH: [Prefs['smash'], string][] = [['off', t('Off')], ['silent', t('Silent')], ['loud', t('With sound')]];
 const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
 const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks'], ['wide', t('Full-width signs'), 'wide-signs']] as const;
 
@@ -184,6 +186,7 @@ export function Write() {
       </Group>
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
+        <Row name={t('Smash mode')} icon="bolt"><Choose label={t('Smash mode')} value={prefs.smash} options={SMASH} onChange={(smash) => { prefer({ smash }); showSmash(document.querySelector(`.sets [data-name="${CSS.escape(t('Smash mode'))}"] > span`), smash); }} /></Row>
         <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Status />

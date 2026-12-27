@@ -136,6 +136,7 @@ const LIKES = {
   indent: ['indent', flag('Paragraphs begin two characters in.')],
   space_between_scripts: ['spaced', flag('A little air between Han characters and Latin letters. Nothing is put into the text.')],
   focus: ['focus', string('Keeps the line that is written at one height. With sentence or paragraph, all but that steps back.', { enum: ['off', 'typewriter', 'sentence', 'paragraph'] })],
+  smash: ['smash', string('Every key lands like a blow.', { enum: ['off', 'silent', 'loud'] })],
   length: ['count', flag('How long the text is, over it.')],
   spelling: ['spell', flag('Marks words the browser does not know.')],
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],

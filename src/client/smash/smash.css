@@ -1,0 +1,10 @@
+/* Over the page and what is beside it, and under whatever opens. */
+.smash { position: fixed; z-index: var(--z-bar); inset: 0; overflow: clip; pointer-events: none; contain: strict; visibility: hidden; }
+.smash[data-on] { visibility: visible; }
+.smash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.smash span { position: absolute; color: var(--hot); text-align: center; text-shadow: 0 0 0.35em var(--glow), 0 0 1em var(--glow); white-space: pre; will-change: scale, opacity; }
+/* How many in a row, and how long there is to go on. */
+.smash b { position: absolute; top: 72px; color: var(--ink); font-family: var(--sans); font-style: italic; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.05em; text-shadow: 0.05em 0.05em 0 var(--glow); rotate: -4deg; transform-origin: 100% 0; opacity: 0; transition: opacity var(--slow); }
+.smash b[data-narrow] { top: calc(env(safe-area-inset-top) + 8px); right: 50%; translate: 50% 0; transform-origin: 50% 50%; }
+.smash b[data-on] { opacity: 1; }
+.smash b::after { content: ''; position: absolute; right: 0; bottom: -0.16em; left: 0.1em; height: 0.07em; background: var(--glow); scale: var(--left, 1) 1; transform-origin: 100% 0; }
