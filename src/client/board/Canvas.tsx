@@ -252,7 +252,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
       // Where this one is, for the others on the board.
       let pointer: [number, number] | undefined;
-      const tell = () => { if (body) others?.board(body, { id, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
+      let left = false;
+      const tell = () => { if (body && !left) others?.board(body, { id, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
       const point = (event: PointerEvent) => {
         const local = at.clientToLocal(event.clientX, event.clientY);
         pointer = [Math.round(local.x), Math.round(local.y)];
@@ -347,6 +348,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         stage.removeEventListener('mousedown', mouse, true);
         removeEventListener('keydown', key);
         removeEventListener('keyup', key);
+        // And nothing after: taking the graph down lets go of what was held, which would say it anew.
+        left = true;
         if (body) others?.board(body, null);
         unwatch();
         hand.stop();

@@ -240,6 +240,8 @@ test('two draw on one board at once: both changes stand, each takes back their o
   await lin.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(thing(page, 'From outside')).toHaveCount(1);
   await expect(thing(page, 'Draft')).toHaveCount(1);
+  // Still gone: nothing is said of a canvas that is closed.
+  await expect(seen).toHaveCount(0);
 
   // And what both did is what readers get.
   await close(page);
