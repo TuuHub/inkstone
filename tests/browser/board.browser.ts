@@ -557,3 +557,23 @@ test('a board in a text is set in the Chinese letters of the site, not in what t
   await expect(card.getByText('雨')).toBeVisible();
   await expect.poll(() => card.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
 });
+
+test('a board still being drawn offers no "Edit" that would open something else', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('Draft');
+  await page.keyboard.press('Escape');
+  await close(page);
+  await expect(page.getByRole('status', { name: 'Saved' }).or(cardOf(page))).toBeVisible();
+
+  // Its frame is slow to come, as on a slow line.
+  let arrive = () => {};
+  const held = new Promise<void>((done) => { arrive = done; });
+  await page.route('**/widget/**', async (route) => { await held; await route.continue(); });
+  await page.reload();
+  await cardOf(page).hover();
+  await expect(cardOf(page).getByRole('button', { name: 'Code', exact: true })).toBeVisible();
+  await expect(cardOf(page).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
+  arrive();
+  await open(page);
+});

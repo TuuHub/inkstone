@@ -217,6 +217,8 @@ function WidgetView(props: NodeViewProps) {
   const next = board && on && name && name !== on ? name : null;
   const before = useRoom(next ? `/media/${on}` : src, card.live);
   const [drawn, setDrawn] = React.useState<string | null>(null);
+  // Until its frame has said, it is not known whether this is a board, and what "Edit" does turns on that.
+  const known = board || drawn !== null || wrong !== null;
   React.useEffect(() => {
     if (!next) return undefined;
     if (drawn === next && (height || sizes)) { setOn(next); return undefined; }
@@ -308,9 +310,9 @@ function WidgetView(props: NodeViewProps) {
             {board && <Button icon="pencil" label={t('Edit@verb')} onClick={byHand} />}
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
-            {!board && <Button icon="brush" label={t('Change on screen')} onClick={byHand} />}
+            {known && !board && <Button icon="brush" label={t('Change on screen')} onClick={byHand} />}
             {/* Of a board, "Edit" is its canvas, and what is said to an agent has a sign of its own. */}
-            <Button icon={board ? 'bot' : 'pencil'} label={board ? t('Describe the change') : t('Edit@verb')} onClick={() => void change(false)} />
+            {known && <Button icon={board ? 'bot' : 'pencil'} label={board ? t('Describe the change') : t('Edit@verb')} onClick={() => void change(false)} />}
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />
             {(fills || height) && <Ask label={t('Height in pixels')} value={height ? String(height) : ''} onSave={(next) => updateAttributes({ height: Number.parseInt(next, 10) || null })} check={(next) => (/^\d{2,4}$/u.test(next) ? null : t('Not a number'))} button={(more) => <Button {...more} icon="tall" label={t('Height')} />} />}
