@@ -1474,6 +1474,8 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await heads.nth(1).click();
   await page.keyboard.type('Question 2 The second');
   expect(await heads.nth(1).evaluate((one) => one.textContent)).toBe('The second');
+  // The signs at the caret do not stand in the number's place.
+  expect(await heads.nth(1).evaluate((one) => [getComputedStyle(one, '::before').content.includes('Question 2.'), getComputedStyle(one, '::after').content])).toEqual([true, '"##"']);
   await textOf(page).locator('p').first().click();
   await page.keyboard.type('Before @Question 2');
   await page.keyboard.press('Enter');
@@ -3790,7 +3792,11 @@ test('the signs of Markdown come back where the caret is, and are letters again'
   await expect(text.locator('a')).toHaveText('这里');
 
   await page.keyboard.press('Enter');
-  await page.keyboard.type('## 标题');
+  await page.keyboard.type('## ');
+  // What an empty one says is still said, beside its sign.
+  const around = () => text.locator('[data-signs]').evaluate((one) => [getComputedStyle(one, '::before').content, getComputedStyle(one, '::after').content]);
+  await expect.poll(around).toEqual(['"Heading"', '"##"']);
+  await page.keyboard.type('标题');
   await expect.poll(seen).toBe('##标题');
   await page.keyboard.press('Home');
   await page.keyboard.type('#');

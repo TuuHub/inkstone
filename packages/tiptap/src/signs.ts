@@ -127,7 +127,10 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
       const caret = caretIn(state);
       const { $from } = state.selection;
       const all: Decoration[] = [];
-      if ($from.parent.type.name === 'heading') all.push(Decoration.node($from.before(), $from.after(), { 'data-signs': '#'.repeat(Number($from.parent.attrs.level)) }));
+      if ($from.parent.type.name === 'heading') {
+        const level = Number($from.parent.attrs.level);
+        all.push(Decoration.node($from.before(), $from.after(), { 'data-signs': '#'.repeat(level), style: `--signs: ${level}` }));
+      }
       if (caret) {
         const { $at: { pos }, signs, past, waiting } = caret;
         // Switched on, and nothing written yet: the caret is between the two.
