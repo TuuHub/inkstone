@@ -5,7 +5,7 @@ import { codeHtml } from '../../../core/src/shared/text/code.ts';
 import { MATHS } from '../../../text/src/maths-style.ts';
 import { byTemml } from '../../../text/src/temml.ts';
 import { MARKED, rowsOf } from '../board-rows.ts';
-import { SIZES, type Content } from '../board.ts';
+import type { Content } from '../board.ts';
 import { escaped, lined, tint, TONED, type Draw } from './kind.ts';
 
 /** A first line without a mark is the title; each other line that says something is a thing to do. */
@@ -18,12 +18,6 @@ export function checklistRead(text: string) {
   });
   return { title, items };
 }
-
-const checklist: Draw = (_first, _rest, text) => {
-  const { title, items: all } = checklistRead(text);
-  const items = all.map(({ done, said }) => `<li${done ? ' data-done' : ''}><i></i><span>${escaped(said)}</span></li>`);
-  return `<div class="ink-card ink-checklist">${title ? `<h3>${escaped(title)}</h3>` : ''}${items.length ? `<ul>${items.join('')}</ul>` : ''}</div>`;
-};
 
 /** The cells of a row, written with or without a `|` at its ends. `\|` is the sign itself. */
 const cells = (line: string) => line.trim().replace(/^\||(?<!\\)\|$/gu, '').split(/(?<!\\)\|/u).map((cell) => cell.trim().replaceAll('\\|', '|'));
@@ -48,15 +42,6 @@ const LETTER = 7;
 const PADDING = 25;
 export const tableRows = (text: string): string[][] => text.split('\n').filter((line) => line.trim()).map(cells)
   .filter((row) => !(row.every((cell) => /^:?-*:?$/u.test(cell)) && row.some((cell) => cell.includes('---'))));
-
-const table: Draw = (_first, _rest, text, width = SIZES.table[0]) => {
-  const rows = tableRows(text);
-  if (!rows.length) return '<div class="ink-table"></div>';
-  const [head, ...body] = rows as [string[], ...string[][]];
-  const wide = columns(rows, width);
-  const row = (said: string[], tag: string) => `<tr>${wide.map((_, at) => `<${tag}>${escaped(said[at] ?? '')}</${tag}>`).join('')}</tr>`;
-  return `<div class="ink-table"><table><colgroup>${wide.map((one) => `<col style="width:${one.toFixed(2)}%">`).join('')}</colgroup><thead>${row(head, 'th')}</thead><tbody>${body.map((one) => row(one, 'td')).join('')}</tbody></table></div>`;
-};
 
 /** What a class or an entity is made of: its name, and under it each part that a line of dashes sets apart. */
 export const partsOf = (text: string): string[][] => {
@@ -89,12 +74,13 @@ const formula: Draw = (_first, _rest, text) => {
   return `<div class="ink-formula">${drawn ? `<div style="font-size:clamp(10px,${(96 / wideness(drawn)).toFixed(2)}cqi,18px)">${drawn}</div>` : ''}</div>`;
 };
 
-const quote: Draw = (_first, _rest, text) => {
+/** What was said, and who said it where the last line begins with a dash. */
+export function quoteRead(text: string): { lines: string[]; who: string } {
   const lines = text.trim().split('\n');
   const who = lines.length > 1 ? /^\s*(?:—+|――|--)\s*(.*)$/u.exec(lines.at(-1)!)?.[1] : undefined;
   if (who !== undefined) lines.pop();
-  return `<figure class="ink-quote"><blockquote>${lined(lines)}</blockquote>${who ? `<figcaption>— ${escaped(who)}</figcaption>` : ''}</figure>`;
-};
+  return { lines, who: who ?? '' };
+}
 
 /** Where there is nothing to show yet: a quiet tile with a sign of what belongs there. */
 const empty = (sign: string) => `<div class="ink-empty"><svg viewBox="0 0 24 24" aria-hidden="true">${sign}</svg></div>`;
@@ -121,7 +107,7 @@ const image: Draw = (first, rest) => {
 };
 
 /** What a text holds, on a board. */
-export const CONTENT: Record<Content, Draw> = { checklist, table, class: entity, code, formula, quote, qr, image };
+export const CONTENT: Record<Exclude<Content, 'checklist' | 'table' | 'quote'>, Draw> = { class: entity, code, formula, qr, image };
 
 /** The colours of code, the same as in an article (core/src/server/reader.ts). */
 const COLOURS: Record<string, string> = {
@@ -131,26 +117,8 @@ const COLOURS: Record<string, string> = {
 
 export const CONTENT_CSS: string[] = [
   // Weaker than any of the rules below.
-  '.inkboard :where(ul,pre,figure,blockquote){margin:0;padding:0}',
-  '.inkboard .ink-part :is(.ink-checklist,.ink-table,.ink-code,.ink-formula,.ink-quote){min-width:0;overflow-wrap:anywhere}',
-  '.inkboard .ink-part .ink-checklist{justify-content:flex-start}',
-  '.inkboard .ink-checklist ul{display:flex;flex-direction:column;gap:var(--space-1);list-style:none}',
-  '.inkboard .ink-checklist li{display:flex;align-items:flex-start;gap:var(--space-2)}',
-  '.inkboard .ink-checklist li>span{flex:1;min-width:0;min-height:20px}',
-  '.inkboard .ink-checklist li>i{flex:none;width:16px;height:16px;margin-top:2px;border:1px solid var(--ink-3);border-radius:5px}',
-  '.inkboard .ink-checklist li[data-done]{color:var(--ink-3)}',
-  '.inkboard .ink-checklist li[data-done]>i{border-color:var(--accent);background:var(--accent)}',
-  // The tick of an article's task list.
-  '.inkboard .ink-checklist li[data-done]>i::after{content:"";display:block;width:100%;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'1.5 1.5 10 10\'%3E%3Cpath d=\'M3 6.8l2.4 2.4L10 4.2\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") center/100% no-repeat}',
-
-  // A grid, so that the table is as tall as its box and the rows share the room.
-  '.inkboard .ink-table{display:grid;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise);overflow:hidden}',
-  '.inkboard .ink-table table{width:100%;table-layout:fixed;border-collapse:collapse}',
-  '.inkboard .ink-table :is(th,td){padding:var(--space-1) var(--space-3);text-align:start;vertical-align:middle;overflow:hidden}',
-  '.inkboard .ink-table th{height:var(--size-l);background:var(--ground);color:var(--ink-2);font-weight:var(--weight-strong)}',
-  '.inkboard .ink-table tbody tr{border-top:var(--hair) solid var(--line-2)}',
-  `.inkboard ${TONED}>.ink-table{border-color:${tint(32)}}`,
-  `.inkboard ${TONED}>.ink-table th{background:${tint(8)}}`,
+  ':where(.inkboard) :where(ul,ol,pre,blockquote){margin:0;padding:0}',
+  '.inkboard .ink-part :is(.ink-code,.ink-formula){min-width:0;overflow-wrap:anywhere}',
 
   '.inkboard .ink-class{display:flex;flex-direction:column;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise);overflow:hidden}',
   '.inkboard .ink-class>div{min-height:var(--space-3);padding:var(--space-2) var(--space-4);overflow-wrap:anywhere}',
@@ -173,10 +141,6 @@ export const CONTENT_CSS: string[] = [
   '.inkboard .ink-formula>div{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:.2em 0}',
   '.inkboard .ink-formula>code{font:var(--font-code);color:var(--ink-2);white-space:pre-wrap}',
   `.inkboard .ink-formula{${MATHS}}`,
-
-  '.inkboard .ink-quote{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding-block:var(--space-2);padding-inline:var(--space-4);border-inline-start:2px solid var(--line-2);font:var(--font-lead)}',
-  '.inkboard .ink-quote figcaption{color:var(--ink-3);font:var(--font-note)}',
-  `.inkboard ${TONED}>.ink-quote{border-inline-start-color:var(--hue)}`,
 
   // Both fill the box and never make it larger, whatever their own shape.
   // Sized as though empty. Not by `position:absolute`, which Safari puts elsewhere inside a canvas.

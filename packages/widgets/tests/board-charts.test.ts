@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { partHtml } from '../src/board-parts.ts';
+import { partHtml } from './drawn.ts';
 import { CHARTS_ABOUT, CHARTS_CSS, PLOTS, unreadRows } from '../src/board-kinds/charts.ts';
 import { plotRead } from '../src/board-kinds/plot-read.ts';
 
@@ -8,7 +8,7 @@ const drawn = (kind: string, text = '') => partHtml({ kind, text });
 /** The values as they are said on the marks, and how far up each mark is and how tall. */
 const values = (html: string) => [...html.matchAll(/<b[^>]*>([^<]*)<\/b>/gu)].map(([, said]) => said);
 const bars = (html: string) => [...html.matchAll(/<i style="--at:([\d.]+);--size:([\d.]+)">/gu)].map(([, at, size]) => [Number(at), Number(size)]);
-const titled = (html: string) => html.match(/<h3>([^<]*)<\/h3>/u)?.[1];
+const titled = (html: string) => html.match(/<h3[^>]*>([^<]*)<\/h3>/u)?.[1];
 
 test('a line of data is a label and a number, however the colon and the thousands are written', () => {
   const html = drawn('bars', 'Sales\nA: 1,200\nB：600\nC: 50%\nD\nE:\n10:30: ¥300');
@@ -53,8 +53,8 @@ test('a donut says every label and value, and what is nothing or less takes no s
 test('progress is a share of 100, or so many of so many', () => {
   const html = drawn('progress', 'Launch\nDesign: 60\nBuild：3/5\nQA: 140%\nDocs\nOps: 1/0\nOld: -5');
   expect(titled(html)).toBe('Launch');
-  expect(values(html)).toEqual(['60%', '3/5', '140%', '—', '1/0', '-5%']);
-  expect([...html.matchAll(/width:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
+  expect([...html.matchAll(/aria-valuetext="([^"]*)"/gu)].map(([, said]) => said)).toEqual(['60%', '3/5', '140%', '—', '1/0', '-5%']);
+  expect([...html.matchAll(/bar-fill:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
   // One line is a bar, and a fraction on the first line is no title.
   expect(titled(drawn('progress', 'Tasks: 3/5'))).toBeUndefined();
 });
@@ -63,11 +63,11 @@ test('what is empty or no number draws something, and nothing of the words is ta
   for (const kind of ['bars', 'trend', 'pie', 'progress']) {
     for (const text of ['', '\n\n', 'Only a title', ':', ': 5', '-: -', `a: ${'9'.repeat(400)}`, '图表\n甲: 甲']) {
       const html = drawn(kind, text);
-      expect(html).toContain(`ink-chart ink-${kind}`);
+      expect(html).toContain(kind === 'progress' ? 'ink-card ink-progress' : `ink-chart ink-${kind}`);
       expect(html).not.toMatch(/NaN|Infinity|undefined/u);
     }
     const html = drawn(kind, '<img src=x onerror=a>\n"><script>: 3\n<b>: <i>');
-    expect(html).not.toMatch(/<img|<script|<b><|""/iu);
+    expect(html).not.toMatch(kind === 'progress' ? /<img|<script|<b>|<i>/iu : /<img|<script|<b><|""/iu);
   }
 });
 
@@ -93,7 +93,7 @@ test('many slices are told apart by colour, and long runs of labels by what diff
 
 test('every rule is the board\'s own, and agents are told of each kind', () => {
   for (const rule of CHARTS_CSS) expect(rule).toMatch(/^(?:\.inkboard |@container \(width < [\d.]+px\)\{\.inkboard )/u);
-  for (const kind of ['bars (320x200)', 'trend (320x200)', 'pie (320x200)', 'progress (280x64)']) expect(CHARTS_ABOUT).toContain(kind);
+  for (const kind of ['bars (320x200)', 'trend (320x200)', 'pie (320x200)', 'progress (280x72)']) expect(CHARTS_ABOUT).toContain(kind);
 });
 
 test('a title that holds a time or a colon is a title, and no point of the chart', () => {

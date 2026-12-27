@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { FLOWS, FLOWS_ABOUT, FLOWS_CSS } from '../src/board-kinds/flows.ts';
-import { partHtml } from '../src/board-parts.ts';
+import { partHtml } from './drawn.ts';
 import { GROUPS, SIZES } from '../src/board.ts';
 
 const drawn = (kind: string, text: string) => partHtml({ kind, text });
@@ -24,11 +24,15 @@ test('each draws nothing said, one and twelve, and what is said stays words', ()
 
 test('steps are numbered, and a mark before one says it is done', () => {
   const html = drawn('steps', '[x] Draft\n\n[ ] Review\n[X]Send\nShip');
-  expect(all(html, /<p>([^<]*)<\/p>/gu)).toEqual(['Draft', 'Review', 'Send', 'Ship']);
-  expect(all(html, /<li( class="ink-done")?>/gu).map(Boolean)).toEqual([true, false, true, false]);
-  expect(all(html, /<i>(\d+)<\/i>/gu)).toEqual(['2', '4']);
-  // Words in brackets are no mark.
-  expect(drawn('steps', '[1] a')).toContain('<p>[1] a</p>');
+  const names = (made: string) => all(made, /class="[^"]*astryx-step-label[^"]*"[^>]*>([^<]*)</gu);
+  expect(names(html)).toEqual(['Draft', 'Review', 'Send', 'Ship']);
+  // The second is what is done now, the third is done before its turn, and the last waits with its number.
+  expect(all(html, /<li [^>]*data-progress="([^"]*)"/gu)).toEqual(['completed', 'in-progress', 'not-started', 'not-started']);
+  expect(all(html, /<li [^>]*data-status="([^"]*)"/gu)).toEqual(['success']);
+  expect(all(html, /astryx-step-indicator[^>]*>(\d+)</gu)).toEqual(['4']);
+  // Words in brackets are no mark, and with nothing done none is under way.
+  expect(names(drawn('steps', '[1] a'))).toEqual(['[1] a']);
+  expect(drawn('steps', 'a\nb')).not.toContain('in-progress');
 });
 
 test('a timeline says when beside what, and keeps no room for dates there are none of', () => {
@@ -48,9 +52,10 @@ test('a timeline takes a title line, as a column and a chart do', () => {
 
 test('a column says its name and how many cards it has', () => {
   const html = drawn('kanban', 'To do\none\n\ntwo\n');
-  expect(html).toContain('<h3><span>To do</span><small>2</small></h3>');
-  expect(all(html, /<li>([^<]*)<\/li>/gu)).toEqual(['one', 'two']);
-  expect(drawn('kanban', 'Done')).toContain('<small>0</small></h3></div>');
+  expect(all(html, /<h3[^>]*>([^<]*)</gu)).toEqual(['To do']);
+  expect(all(html, /astryx-badge[^>]*><span[^>]*>(\d+)</gu)).toEqual(['2']);
+  expect(all(html, /<li><div[^>]*><span[^>]*>([^<]*)</gu)).toEqual(['one', 'two']);
+  expect(all(drawn('kanban', 'Done'), /astryx-badge[^>]*><span[^>]*>(\d+)</gu)).toEqual(['0']);
 });
 
 test('a thing is put in the quarter it says, and no words are lost', () => {

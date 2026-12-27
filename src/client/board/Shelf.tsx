@@ -17,7 +17,7 @@ const SLOP = 5;
 export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: Board['parts']; onPick: () => void; onDrag?: (event: PointerEvent) => void }) {
   const name = kind === 'html' ? 'HTML' : nameFor(kind);
   const [w, h] = sizeOf(kind, parts);
-  const [wide, high] = [Math.min(w, 200), Math.min(h, 136)];
+  const [wide, high] = [Math.min(w, 200), Math.min(h, 148)];
   const press = (event: React.PointerEvent) => {
     // A finger scrolls what these lie in.
     if (!onDrag || event.pointerType === 'touch' || event.button !== 0) return;

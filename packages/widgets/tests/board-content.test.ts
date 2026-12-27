@@ -4,23 +4,27 @@ import { join } from 'node:path';
 
 import { licencesOfParts } from '../parts/build.ts';
 import { columns, CONTENT, CONTENT_CSS } from '../src/board-kinds/content.ts';
-import { partHtml } from '../src/board-parts.ts';
+import { ASTRYX, partHtml } from './drawn.ts';
 
-const KINDS = Object.keys(CONTENT);
+const KINDS = [...Object.keys(CONTENT), ...Object.keys(ASTRYX)];
 const html = (kind: string, text: string) => partHtml({ kind, text });
+/** What stands in each of these tags, and the words alone of any of it. */
+const rows = (made: string, tag: string) => [...made.matchAll(new RegExp(`<${tag}(?=[\\s>])[\\s\\S]*?</${tag}>`, 'gu'))].map(([row]) => row);
+const words = (made: string) => made.replace(/<[^>]*>/gu, '');
+const titles = (made: string) => rows(made, 'h3').map(words);
 
 test('a checklist has a title where its first line is not marked, and ticks what is done', () => {
   const made = html('checklist', 'Launch\n[x] Write\n- [ ] Review\nPublish\n\n[X] Tell');
-  expect(made).toContain('<h3>Launch</h3>');
-  expect([...made.matchAll(/<li( data-done)?><i><\/i><span>([^<]*)<\/span>/gu)].map((one) => [one[2], Boolean(one[1])]))
+  expect(titles(made)).toEqual(['Launch']);
+  expect(rows(made, 'li').map((row) => [words(row), row.includes('data-checked="checked"')]))
     .toEqual([['Write', true], ['Review', false], ['Publish', false], ['Tell', true]]);
-  expect(html('checklist', '[x] a')).not.toContain('<h3>');
+  expect(titles(html('checklist', '[x] a'))).toEqual([]);
 });
 
 test('a table takes markdown, and every row has as many cells as the longest', () => {
   const made = html('table', '| Name | Price |\n|:---|---:|\n| a \\| b |\n\nc | 2 | more\n- | -');
-  expect([...made.matchAll(/<t[hd]>([^<]*)<\/t[hd]>/gu)].map((one) => one[1])).toEqual(['Name', 'Price', '', 'a | b', '', '', 'c', '2', 'more', '-', '-', '']);
-  expect(made).toContain('<thead><tr><th>Name</th>');
+  expect([...rows(made, 'th'), ...rows(made, 'td')].map(words)).toEqual(['Name', 'Price', '', 'a | b', '', '', 'c', '2', 'more', '-', '-', '']);
+  expect(words(rows(made, 'thead')[0]!)).toBe('NamePrice');
   // A short column beside a long one keeps room for its words.
   const [first] = [...html('table', `id|${'long '.repeat(200)}\n1|x`).matchAll(/width:([\d.]+)%/gu)].map((one) => Number(one[1]));
   expect(first).toBeGreaterThan(14);
@@ -58,9 +62,10 @@ test('a formula is drawn, and one that cannot be is shown as written', () => {
 });
 
 test('the last line of a quote says who said it, where it begins with a dash', () => {
-  expect(html('quote', 'One\nTwo\n— Ada')).toContain('<blockquote>One<br>Two</blockquote><figcaption>— Ada</figcaption>');
-  expect(html('quote', 'One\n-- Ada')).toContain('<figcaption>— Ada</figcaption>');
-  expect(html('quote', '-- only this')).toContain('<blockquote>-- only this</blockquote>');
+  const said = (text: string) => { const made = html('quote', text); return [words(made.replace(/<cite[\s\S]*/u, '').replaceAll('<br/>', '/')), ...rows(made, 'cite').map(words)]; };
+  expect(said('One\nTwo\n— Ada')).toEqual(['One/Two', 'Ada']);
+  expect(said('One\n-- Ada')).toEqual(['One', 'Ada']);
+  expect(said('-- only this')).toEqual(['-- only this']);
 });
 
 test('a QR code is dark on white, and words too long for one leave the tile empty', () => {
@@ -91,7 +96,7 @@ test('what draws code, formulas and QR codes is named with its licence', () => {
   const said = licencesOfParts();
   // With what it took from others, which lies in a folder.
   expect(said).toContain('Michael Bostock');
-  for (const name of ['highlight.js ', 'temml ', 'uqr ', 'echarts ', 'zrender ']) expect(said).toContain(name);
+  for (const name of ['highlight.js ', 'temml ', 'uqr ', 'echarts ', 'zrender ', '@astryxdesign/core ', 'styleq ']) expect(said).toContain(name);
 });
 
 test('a long cell leaves the columns beside it room for their words', () => {

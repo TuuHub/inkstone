@@ -46,17 +46,17 @@ test('a number that wraps, a list and a switch are as tall to the notes as they 
     { id: 'spent', kind: 'stat', x: 352, y: 124, w: 94, text: '3280 元\n本月支出' },
     { id: 'last', kind: 'list', x: 352, y: 224, w: 196, h: 128, text: '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元' },
   ]);
-  expect(stats).toEqual(['"spent" grows to about 130 high for its words and runs into "last": put "last" at y 278 or lower.']);
+  expect(stats).toEqual(['"spent" grows to about 126 high for its words and runs into "last": put "last" at y 274 or lower.']);
   const list = notes([
     { id: 'last', kind: 'list', x: 344, y: 292, w: 212, h: 132, text: '最近三笔\n午饭\u300032 元\n地铁\u30006 元\n超市\u3000158.5 元' },
     { id: 'add', kind: 'button', x: 344, y: 436, w: 212, h: 40, text: '＋ 记一笔' },
   ]);
-  expect(list).toEqual(['"last" grows to about 154 high for its words and runs into "add": put "add" at y 470 or lower.']);
+  expect(list).toEqual(['"last" grows to about 164 high for its words and runs into "add": put "add" at y 480 or lower.']);
   const switched = notes([
     { id: 'warn', kind: 'switch', x: 692, y: 256, w: 196, h: 32, text: '超支提醒' },
     { id: 'export', kind: 'button', x: 692, y: 296, w: 94, text: '导出账单' },
   ]);
-  expect(switched).toEqual(['"warn" grows to about 46 high for its words and runs into "export": put "export" at y 326 or lower.']);
+  expect(switched).toEqual(['"warn" grows to about 48 high for its words and runs into "export": put "export" at y 328 or lower.']);
 });
 
 // tests/browser/board-layout.browser.ts holds this to what is drawn.

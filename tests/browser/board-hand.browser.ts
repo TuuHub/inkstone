@@ -202,7 +202,7 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await nowhere(page);
   const list = thing(page, 'milk').locator('li');
   const tick = async (at: number) => {
-    const box = (await list.nth(at).locator('i').boundingBox())!;
+    const box = (await list.nth(at).locator('.astryx-checkbox-indicator').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   await tick(0);
@@ -333,7 +333,7 @@ test.describe('by touch', () => {
     await page.keyboard.press('Escape');
     await page.touchscreen.tap(200, 700);
     const list = thing(page, 'milk').locator('li');
-    const at = async (row: number, of = 'i'): Promise<[number, number]> => {
+    const at = async (row: number, of = '.astryx-checkbox-indicator'): Promise<[number, number]> => {
       const box = (await list.nth(row).locator(of).boundingBox())!;
       return [box.x + box.width / 2, box.y + box.height / 2];
     };
@@ -346,7 +346,7 @@ test.describe('by touch', () => {
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
     const stands = await things(page).first().getAttribute('transform');
-    const [[x, y], [tx, ty]] = [await at(1, 'span'), await at(0, 'span')];
+    const [[x, y], [tx, ty]] = [await at(1, '> span:last-child'), await at(0, '> span:last-child')];
     await touch('touchStart', [[x, y]]);
     for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[x + ((tx - x) * i) / 5, y + ((ty - 8 - y) * i) / 5]]);
     await touch('touchEnd', []);
@@ -370,6 +370,8 @@ test.describe('by touch', () => {
     for (const group of ['Content', 'Interface', 'Flows']) {
       await press(page, 'Add');
       await shelf(page).getByRole('button', { name: group, exact: true }).click();
+      // The names of the groups are all to be read.
+      expect(await shelf(page).locator('.segments button').evaluateAll((all) => all.filter((one) => [one, ...one.children].some((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX !== 'visible')).map((one) => one.textContent))).toEqual([]);
       const spilt = await shelf(page).locator('.ink-shelf-one').evaluateAll((all) => all.flatMap((one) => {
         const box = one.getBoundingClientRect();
         const drawn = one.firstElementChild!.getBoundingClientRect();

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { gradientOf, isColour } from '../src/board-looks.ts';
-import { partHtml } from '../src/board-parts.ts';
+import { partHtml } from './drawn.ts';
 import { boardFrom, type Node } from '../src/board.ts';
 
 const item = (more: object) => boardFrom(JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'box', x: 0, y: 0, ...more }] })).items[0] as Node;

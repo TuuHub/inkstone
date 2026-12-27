@@ -137,20 +137,11 @@ export function step(line: string): Datum | null {
   const one = datum(line);
   return one && { ...one, said: /[%％]$/u.test(one.said) ? one.said : `${one.said}%` };
 }
-const track = (value: number) => `<div class="ink-track"><i style="width:${share(Math.min(100, Math.max(0, value)))}%"></i></div>`;
-
-function progress(text: string): string {
-  const { title, data } = read(text, step);
-  const rows = data.map((one) => `<div class="ink-step"><p><span>${escaped(one.label)}</span><b>${escaped(one.said)}</b></p>${track(one.value ?? 0)}</div>`).join('');
-  return chart('progress', title, rows || track(0));
-}
-
 /** Numbers, drawn. */
-export const CHARTS: Record<Exclude<Chart, 'chart'>, Draw> = {
+export const CHARTS: Record<Exclude<Chart, 'chart' | 'progress'>, Draw> = {
   bars: (_first, _rest, text) => columns('bars', text),
   trend: (_first, _rest, text) => columns('trend', text),
   pie: (_first, _rest, text) => pie(text),
-  progress: (_first, _rest, text) => progress(text),
 };
 
 const at = (part: string) => `calc(var(--foot) + (100% - var(--head) - var(--foot)) * ${part})`;
@@ -201,12 +192,6 @@ export const CHARTS_CSS: string[] = [
   '.inkboard .ink-legend>span{color:var(--ink-2)}',
   '.inkboard .ink-legend>b{overflow:hidden;color:var(--ink);text-align:end;text-overflow:ellipsis;white-space:nowrap}',
 
-  '.inkboard .ink-step{display:flex;flex-direction:column;gap:var(--space-1)}',
-  '.inkboard .ink-step>p{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--space-3);color:var(--ink)}',
-  '.inkboard .ink-step>p>span{min-width:0}',
-  '.inkboard .ink-step b{flex:none;max-width:50%}',
-  '.inkboard .ink-track{flex:none;height:var(--space-2);overflow:hidden;border-radius:var(--radius-full);background:var(--press)}',
-  '.inkboard .ink-track>i{display:block;height:100%;border-radius:var(--radius-full);background:var(--data)}',
 ];
 
 /** What agents are told: how large each is and what it makes of its `text`. */
@@ -216,5 +201,5 @@ export const CHARTS_ABOUT = [
   'trend (320x200): a line chart, one point a line, left to right; the scale runs from the smallest to the largest value, not from zero.',
   'pie (320x200): a donut with every label and value listed beside it; negative values take no share. Grows taller for a long list.',
   `chart (440x300): several series side by side. The first line is "type: title", the type one of ${PLOTS.join(', ')}; then rows as in a table, "label | number | number", the first of them the names: "Subject | Ming | Hong". "rows" are bars that lie. A scatter has "label | x | y" a line.`,
-  'progress (280x64): one bar a line, "label: 60" (percent) or "label: 3/5". Grows taller for more lines.',
+  'progress (280x72): one bar a line, "label: 60" (percent) or "label: 3/5". Grows taller for more lines.',
 ].join('\n');

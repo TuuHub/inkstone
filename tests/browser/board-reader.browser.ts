@@ -44,7 +44,7 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
     return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
   })).toBe(true);
 
-  const fill = (words: string) => shown.getByText(words, { exact: true }).evaluate((part) => getComputedStyle(part).backgroundColor);
+  const fill = (words: string) => shown.getByText(words, { exact: true }).evaluate((part) => getComputedStyle(part.closest('.ink-part')!.firstElementChild!).backgroundColor);
   expect(await fill('Toned')).not.toBe(await fill('Plain'));
   const ink = (words: string) => shown.getByText(words, { exact: true }).evaluate((part) => [getComputedStyle(part).color, getComputedStyle(part.closest('.ink-part')!).color]);
   const [text, around] = await ink('Words');

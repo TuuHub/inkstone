@@ -117,7 +117,7 @@ function measure(): Drawn {
     const all = [...paint, ...words.map((word) => word.box)];
     const [left, top] = [Math.min(...all.map((at) => at.x)), Math.min(...all.map((at) => at.y))];
     const seen = all.length ? { x: left, y: top, w: Math.max(...all.map((at) => at.x + at.w)) - left, h: Math.max(...all.map((at) => at.y + at.h)) - top } : box;
-    const input = holder.querySelector('.ink-stack>.field');
+    const input = holder.querySelector('.astryx-text-input');
     const first = holder.querySelector('.ink-timeline.ink-dated>li:first-child');
     const undated = first && !first.querySelector('b')!.textContent!.trim() ? first.querySelector('p')!.textContent!.trim() : null;
     return { id: cell.getAttribute('data-cell-id')!, box, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };

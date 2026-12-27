@@ -64,7 +64,7 @@ export async function buildParts(out: string): Promise<void> {
   // Not libraries of a widget: what lays a person's changes over one, what they are made with, and what draws a board.
   await Promise.all(['lay', 'hand', 'board'].map(async (name) => {
     // A board's page takes its colours and its letters with it.
-    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' }, define: { __SAID__: SAID } });
+    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' }, define: { __SAID__: SAID, 'process.env.NODE_ENV': '"production"' } });
     if (!built.success) throw new AggregateError(built.logs, name);
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
@@ -94,8 +94,8 @@ export async function buildParts(out: string): Promise<void> {
 export const licencesOfParts = (): string => licenceTexts([
   ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
   'lucide-react', '@unocss/reset', '@antv/x6', 'libavoid-js', '@fontsource-variable/inter',
-  // What a board draws code, formulas and QR codes with.
-  'highlight.js', 'temml', 'uqr', 'echarts', 'zrender',
+  // What a board draws code, formulas, QR codes, charts and components with.
+  'highlight.js', 'temml', 'uqr', 'echarts', 'zrender', '@astryxdesign/core',
 ]);
 
 if (import.meta.main) {

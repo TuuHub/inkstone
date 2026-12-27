@@ -5,8 +5,9 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#widgets/board.ts';
-import { Button, Menu, Pop } from '../ui/ui.tsx';
+import { Menu, Pop } from '../ui/ui.tsx';
 import { SHAPES } from './kinds.ts';
+import { Tool } from './parts.tsx';
 import { Choice } from './Shelf.tsx';
 
 /** What is chosen. `left` to `bottom`: what on the stage the bar keeps off. */
@@ -70,24 +71,24 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
   return (
     <div ref={bar} className="hand-bar hand-pick" role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
       {!picked.items.every(isFree) && (['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => onTone(one)} />)}
-      {picked.html && <Button icon="code" label={t('Code')} onClick={onCode} />}
-      {picked.html && <Button icon="brush" label={t('Change on screen')} onClick={onInside} />}
+      {picked.html && <Tool icon="code" label={t('Code')} onClick={onCode} />}
+      {picked.html && <Tool icon="brush" label={t('Change on screen')} onClick={onInside} />}
       {picked.shapes && (
-        <Pop label={t('Shape@hand')} className="ink-shelf" button={(props) => <Button icon="diamond" label={t('Shape@hand')} {...props} />}>
+        <Pop label={t('Shape@hand')} className="ink-shelf" button={(props) => <Tool icon="diamond" label={t('Shape@hand')} {...props} />}>
           {(close) => <div className="inkboard">{SHAPES.map((kind) => <Choice key={kind} kind={kind} parts={parts} onPick={() => { close(); onShape(kind); }} />)}</div>}
         </Pop>
       )}
-      {picked.line && <Button icon="dashed" label={t('Dashed line')} aria-pressed={picked.line.dashed} onClick={() => onLine({ dashed: !picked.line!.dashed })} />}
-      {picked.line && <Button icon="arrow" label={t('Arrow')} aria-pressed={picked.line.head} onClick={() => onLine({ head: !picked.line!.head })} />}
+      {picked.line && <Tool icon="dashed" label={t('Dashed line')} pressed={picked.line.dashed} onClick={() => onLine({ dashed: !picked.line!.dashed })} />}
+      {picked.line && <Tool icon="arrow" label={t('Arrow')} pressed={picked.line.head} onClick={() => onLine({ head: !picked.line!.head })} />}
       {several && (
-        <Pop label={t('Align')} button={(props) => <Button icon="align" label={t('Align')} {...props} />}>
+        <Pop label={t('Align')} button={(props) => <Tool icon="align" label={t('Align')} {...props} />}>
           {(close) => <Menu items={aligns().filter(([how]) => picked.things > 2 || (how !== 'across' && how !== 'down')).map(([how, label]) => ({ id: how, label, run: () => onAlign(how) }))} onDone={close} />}
         </Pop>
       )}
-      {picked.ids.length > 1 && <Button icon="group" label={t('Group')} aria-pressed={picked.items.every((item) => item.group && item.group === picked.items[0]!.group)} onClick={onGroup} />}
-      {picked.copies && <Button icon="copy" label={t('Duplicate')} onClick={onAgain} />}
-      <Button icon="up" label={t('Bring to front')} onClick={onFront} />
-      <Button icon="trash" label={t('Delete')} onClick={onRemove} />
+      {picked.ids.length > 1 && <Tool icon="group" label={t('Group')} pressed={picked.items.every((item) => item.group !== undefined && item.group === picked.items[0]!.group)} onClick={onGroup} />}
+      {picked.copies && <Tool icon="copy" label={t('Duplicate')} onClick={onAgain} />}
+      <Tool icon="up" label={t('Bring to front')} onClick={onFront} />
+      <Tool icon="trash" label={t('Delete')} onClick={onRemove} />
     </div>
   );
 }

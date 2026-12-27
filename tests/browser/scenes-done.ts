@@ -82,7 +82,7 @@ function screens(): Said[] {
   return [
     phone('记一笔', left, 0), phone('首页', middle, 0), phone('我的', right, 0), phone('统计', middle, low),
     inside('spent', 'stat', middle, 56, '3280 元\n本月支出'), inside('left', 'stat', middle, 160, '1720 元\n预算还剩', { tone: 'green' }),
-    inside('recent', 'list', middle, 264, '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元', { h: 160 }),
+    inside('recent', 'list', middle, 264, '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元', { h: 168 }),
     inside('add', 'button', middle, 440, '记一笔', { h: 40 }), inside('tabs', 'segments', middle, 496, '首页\n统计\n我的'),
     inside('money', 'field', left, 56, '金额\n0.00'), inside('kind', 'segments', left, 136, '餐饮\n交通\n购物\n娱乐'),
     inside('remark', 'field', left, 208, '备注\n写点什么'), inside('save', 'button', left, 296, '保存', { h: 40 }),

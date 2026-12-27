@@ -508,7 +508,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand-close { top: var(--space-3); left: var(--space-3); }
 .hand-save { top: var(--space-3); right: var(--space-3); }
 .hand-add { top: 50%; left: var(--space-3); flex-direction: column; translate: 0 -50%; }
-.hand-add hr { width: 100%; border: 0; border-top: var(--hair) solid var(--line); }
 /* Placed by what it is about (Pick.tsx). On a narrow screen it goes on to a second line. */
 .hand-pick { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2 * var(--space-2)); }
 .hand-pick .button[aria-pressed='true'] { background: var(--press); }
@@ -526,11 +525,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* What a tool draws, until it is let go. */
 .ink-canvas > .ink-trace { position: absolute; z-index: 6; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ink-trace > path { fill: none; stroke: var(--blue); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.hand-add .button[aria-pressed='true'] { background: var(--press); }
 .ink-inspect { top: var(--space-3); right: var(--space-3); flex-direction: column; align-items: stretch; gap: var(--space-3); width: 212px; padding: var(--space-3); border-radius: var(--radius-m); }
 .ink-figures { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.ink-figure { display: flex; flex-direction: column; gap: var(--space-half); min-width: 0; font: var(--font-note); color: var(--ink-3); }
-.ink-figure > .field { --h: var(--size-m); width: 100%; min-width: 0; padding-inline: var(--space-2); font: var(--font-ui); font-variant-numeric: tabular-nums; appearance: textfield; }
+.ink-figure { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.ink-inspect :is(.astryx-field-label, .ink-figure > span) { font: var(--font-note); color: var(--ink-2); }
 .ink-dye { height: var(--size-m); border: var(--hair) solid var(--line-2); border-radius: var(--radius-s); }
 .ink-dye[data-none] { background: linear-gradient(to top right, transparent 48%, var(--red) 48% 52%, transparent 52%); }
 .ink-paint { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
@@ -588,9 +586,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-shelf-one > button { position: absolute; inset: 0; border-radius: inherit; }
 .ink-shelf-code { display: grid; place-items: center; min-height: var(--size-l); color: var(--ink-2); font: var(--font-row); }
 .ink-shelf-one > [inert] { max-width: 100%; }
-/* The rows of a list in one are a picture of rows, and not rows of a sheet to be pressed. */
-.ink-shelf .ink-shelf-one .ink-list .row { min-height: var(--size-s); padding-inline: var(--space-2); font: var(--font-row); }
-@media (max-width: 640px) { .ink-shelf > .inkboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .ink-shelf > .segments button { padding-inline: var(--space-half); font: var(--font-ui); } .ink-shelf > .inkboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Kept or taken back over the canvas, clear of the bar at its foot. */
 .dialog-hand .hand > .agent-bar { position: absolute; z-index: 7; bottom: calc(max(var(--space-3), var(--foot, 0px)) + var(--size-finger) + var(--space-5)); left: 50%; width: max-content; max-width: calc(100% - 2 * var(--space-3)); margin: 0; border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; }

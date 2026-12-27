@@ -4,6 +4,8 @@
 // at once: what the board is lies in the shared document of its text (live.ts),
 // and what readers get of it is taken as it goes (picture.ts).
 
+import { Button as AstryxButton } from '@astryxdesign/core/Button';
+import { Divider } from '@astryxdesign/core/Divider';
 import { Clipboard, Dnd, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
 import * as React from 'react';
 import * as Y from 'yjs';
@@ -11,7 +13,7 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
+import { astryxCss, BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
 import { tableFrom, ticked } from '#widgets/board-rows.ts';
 import { fromSvg, type Tag } from '#widgets/board-svg.ts';
 import { loadWays } from '#widgets/board-ways.ts';
@@ -25,12 +27,14 @@ import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } f
 import { isDark } from '../theme.ts';
 import { Button, Dialog, Notes, say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
+import ASTRYX from '@astryxdesign/core/astryx.css?inline';
 import { SHAPES, wordsFor } from './kinds.ts';
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
 import { keepLive, raise, type Live } from './live.ts';
 import { keepMarks, type Mark } from './marks.ts';
 import { Inspect, type Change } from './Inspect.tsx';
+import { Tool as BarTool } from './parts.tsx';
 import { Pick, stay, type Picked } from './Pick.tsx';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
 import { keepRows, type Rows } from './rows.ts';
@@ -39,6 +43,8 @@ import { Shelf } from './Shelf.tsx';
 import { keepFingers } from './touch.ts';
 import { keepTools, TOOL_KEYS, TOOLS, type Made, type Tool } from './tools.ts';
 import { WritingField, type Box, type Writing } from './Writing.tsx';
+
+const BOARD_STYLE = `${astryxCss(ASTRYX, '.inkboard,.hand')}\n${BOARD_CSS}`;
 
 /** How near and how far it can be looked at. */
 const [FARTHEST, CLOSEST] = [0.1, 4];
@@ -919,21 +925,21 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
         onDrop={onDrop}
       >
-        <style>{BOARD_CSS}</style>
+        <style>{BOARD_STYLE}</style>
         <div className="hand-stage inkboard ink-canvas" data-tool={tool === 'select' ? undefined : tool} ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
         {body && board && <Seen graph={graph} body={body} board={board} view={view} marks={marks} />}
 
         <input ref={chooser} type="file" accept={PICTURES} multiple hidden onChange={(event) => { const files = [...event.target.files ?? []].filter(isPicture); event.target.value = ''; stage!.focus({ preventScroll: true }); void addPictures(files); }} />
 
-        <div className="hand-bar hand-close"><Button icon="close" label={t('Close')} onClick={onClose} /></div>
+        <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
-          <Button icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
-          <hr />
-          {TOOLS.map((one) => <Button key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} aria-pressed={tool === one} onClick={() => setTool(one)} />)}
-          <hr />
-          <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
-          <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
+          <BarTool icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
+          <Divider />
+          {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} onClick={() => setTool(one)} />)}
+          <Divider />
+          <BarTool icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
+          <BarTool icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
         </div>
         {picked && stage && !writing && (
           <Pick
@@ -953,9 +959,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {/* Kept or taken back here too: the line at the foot of the page lies under the canvas. */}
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
-          <Button aria-label={t('Smaller')} onClick={() => near(0.8)}>−</Button>
-          <Button aria-label={t('Fit the window')} data-tip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</Button>
-          <Button aria-label={t('Larger')} onClick={() => near(1.25)}>+</Button>
+          <AstryxButton variant="ghost" size="sm" label={t('Smaller')} onClick={() => near(0.8)}>−</AstryxButton>
+          <AstryxButton variant="ghost" size="sm" label={t('Fit the window')} tooltip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</AstryxButton>
+          <AstryxButton variant="ghost" size="sm" label={t('Larger')} onClick={() => near(1.25)}>+</AstryxButton>
         </div>
       </div>
       {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} onDrag={carry} />}

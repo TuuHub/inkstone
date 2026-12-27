@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { SHAPES, SHAPES_ABOUT, SHAPES_CSS } from '../src/board-kinds/shapes.ts';
-import { partHtml } from '../src/board-parts.ts';
+import { partHtml } from './drawn.ts';
 import { GROUPS, INSET, SIZES } from '../src/board.ts';
 
 const KINDS = Object.keys(SHAPES) as (keyof typeof SHAPES)[];

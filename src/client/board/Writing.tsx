@@ -25,13 +25,16 @@ const LEAST = 16;
 /** How the words of a thing look, in the board's own points. `middle`: how far down their middle stays. */
 interface Looks { size: number; above: number; middle: number | null; over: boolean; style: React.CSSProperties }
 
+/** The first words of a thing, as they are drawn. */
+export const wordsIn = (part: Element) => part.querySelector('.astryx-banner-title, .astryx-badge > span, .astryx-button > span > span') ?? part.querySelector('p, h2, h3, span');
+
 /** Read from the thing as it is drawn. */
 function looksOf(drawn: Element | null, { item, s, w, h }: Writing): Looks {
   const part = drawn?.querySelector('.ink-part');
   const root = part?.firstElementChild;
   if (!part || !root) return { size: 12, above: 0, middle: h / s / 2, over: false, style: { fontFamily: 'var(--sans)', textAlign: 'center', background: 'var(--page)', paddingInline: 0, width: w / s } };
   const over = !IN_PLACE.has(item.kind);
-  const words = over ? part.querySelector('code') ?? part : part.querySelector('p, h2, h3, span') ?? root;
+  const words = over ? part.querySelector('code') ?? part : wordsIn(part) ?? root;
   const [said, box] = [getComputedStyle(words), getComputedStyle(root)];
   const size = parseFloat(said.fontSize) || 14;
   const style: React.CSSProperties = { fontFamily: said.fontFamily, fontWeight: said.fontWeight, fontStyle: said.fontStyle, lineHeight: parseFloat(said.lineHeight) / size || 1.5, width: w / s };

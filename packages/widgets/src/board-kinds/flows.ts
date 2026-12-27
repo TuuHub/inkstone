@@ -6,8 +6,6 @@ const said = (lines: string[]) => lines.map((line) => line.trim()).filter(Boolea
 /** At least one of them, so that a thing with no words yet still shows what it is. */
 const some = <T>(all: T[], none: T) => (all.length ? all : [none]);
 
-const CHECK = '<svg viewBox="0 0 16 16" role="img" aria-label="✓"><path d="m3.5 8.5 3 3 6-7"/></svg>';
-
 /** A number at the start of what follows a colon: `1,200`, `$3.5k`, `40%`, `2万`. */
 const COUNT = /^[^\d.+-]{0,3}(-?(?:\d[\d,]*(?:\.\d+)?|\.\d+))(?:([kmb])(?![\p{L}\p{N}])|\s*([万亿]))?/iu;
 const TIMES: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, 万: 1e4, 亿: 1e8 };
@@ -55,23 +53,16 @@ export function quadrantRead(text: string) {
 
 const titled = (title: string, inside: string) => (title ? `<div class="ink-titled"><h3>${escaped(title)}</h3>${inside}</div>` : inside);
 
-/** What has an order or a place of its own. */
-export const FLOWS: Record<Flow, Draw> = {
-  steps: (_first, _rest, text) => `<ol class="ink-steps">${some(said(text.split('\n')), '').map((line, at) => {
-    const done = /^\[[x✓]\]/iu.test(line);
-    return `<li${done ? ' class="ink-done"' : ''}><span><i>${done ? CHECK : at + 1}</i></span><p>${escaped(line.replace(/^\[[ x✓]?\]\s*/iu, ''))}</p></li>`;
-  }).join('')}</ol>`,
+/** Each stage, and whether it is done. */
+export const stepsRead = (text: string) => some(said(text.split('\n')), '').map((line) => ({ done: /^\[[x✓]\]/iu.test(line), said: line.replace(/^\[[ x✓]?\]\s*/iu, '') }));
 
+/** What has an order or a place of its own. */
+export const FLOWS: Record<Exclude<Flow, 'steps' | 'kanban'>, Draw> = {
   timeline: (_first, _rest, text) => {
     const { title, rows } = timelineRead(text);
     const dated = rows.some(([when]) => when);
     const list = `<ol class="ink-timeline${dated ? ' ink-dated' : ''}">${rows.map(([when, what]) => `<li>${dated ? `<b>${escaped(when)}</b>` : ''}<i><u></u></i><p>${escaped(what)}</p></li>`).join('')}</ol>`;
     return titled(title, list);
-  },
-
-  kanban: (first, rest) => {
-    const cards = said(rest);
-    return `<div class="ink-kanban"><h3><span>${escaped(first.trim())}</span><small>${cards.length}</small></h3>${cards.length ? `<ul>${cards.map((card) => `<li>${escaped(card)}</li>`).join('')}</ul>` : ''}</div>`;
   },
 
   quadrant: (_first, _rest, text) => {
@@ -94,23 +85,8 @@ export const FLOWS: Record<Flow, Draw> = {
 
 // No positions and no transforms: Safari draws those astray inside a canvas that is zoomed.
 export const FLOWS_CSS: string[] = [
-  '.inkboard :is(.ink-steps,.ink-timeline,.ink-funnel,.ink-kanban,.ink-quadrant),.inkboard :is(.ink-steps,.ink-timeline,.ink-funnel,.ink-kanban,.ink-quadrant) :is(ul,li){min-width:0;margin:0;padding:0;list-style:none;overflow-wrap:anywhere}',
-  '.inkboard :is(.ink-steps,.ink-timeline,.ink-funnel,.ink-kanban,.ink-quadrant) p{color:var(--ink)}',
-
-  // Twelve stand in one row at its own width; narrower than that, they go on in the next.
-  '.inkboard .ink-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));align-content:center;row-gap:var(--space-2)}',
-  '.inkboard .ink-steps li{display:flex;flex-direction:column;gap:var(--space-1)}',
-  '.inkboard .ink-steps li>span{display:flex;align-items:center}',
-  ".inkboard .ink-steps li>span::before,.inkboard .ink-steps li>span::after{content:'';flex:1;height:2px;background:var(--line-2)}",
-  '.inkboard .ink-steps li:first-child>span::before,.inkboard .ink-steps li:last-child>span::after{visibility:hidden}',
-  '.inkboard .ink-steps i{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 var(--space-half);border-radius:50%;background:color-mix(in oklab,var(--ink) 8%,var(--raise));font:var(--font-note);font-weight:650;font-style:normal;font-variant-numeric:tabular-nums}',
-  '.inkboard .ink-steps svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
-  '.inkboard .ink-steps p{padding:0 var(--space-half);font:var(--font-note);text-align:center}',
-  '.inkboard .ink-steps .ink-done i{background:var(--accent);color:var(--on-accent)}',
-  '.inkboard .ink-steps .ink-done>span::after,.inkboard .ink-steps .ink-done+li>span::before{background:var(--ink-3)}',
-  `.inkboard ${TONED} .ink-steps i{background:${tint(16)};color:var(--hue)}`,
-  `.inkboard ${TONED} .ink-steps .ink-done i{background:var(--hue);color:var(--raise)}`,
-  `.inkboard ${TONED} .ink-steps .ink-done>span::after,.inkboard ${TONED} .ink-steps .ink-done+li>span::before{background:var(--hue)}`,
+  '.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant),.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant) :is(ul,li){min-width:0;margin:0;padding:0;list-style:none;overflow-wrap:anywhere}',
+  '.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant) p{color:var(--ink)}',
 
   '.inkboard .ink-titled{display:flex;flex-direction:column;justify-content:center;gap:var(--space-2)}',
   '.inkboard .ink-timeline{display:grid;grid-template-columns:var(--space-3) minmax(0,1fr);align-content:center;column-gap:var(--space-2)}',
@@ -128,20 +104,11 @@ export const FLOWS_CSS: string[] = [
   '.inkboard .ink-timeline u{flex:none;width:10px;height:10px;border:2px solid var(--ink-3);border-radius:50%}',
   `.inkboard ${TONED} .ink-timeline u{border-color:var(--hue);background:var(--hue)}`,
 
-  '.inkboard .ink-kanban{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
-  `.inkboard ${TONED}>.ink-kanban{border-color:${tint(26)};background:${tint(8)}}`,
-  '.inkboard .ink-kanban h3{display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-1)}',
-  '.inkboard .ink-kanban h3>span{min-width:0}',
-  '.inkboard .ink-kanban h3>span:empty{display:none}',
-  '.inkboard .ink-kanban small{flex:none;color:var(--ink-2);font:var(--font-note);font-variant-numeric:tabular-nums}',
-  '.inkboard .ink-kanban ul{display:flex;flex-direction:column;gap:var(--space-1)}',
-  '.inkboard .ink-kanban li{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-s);background:var(--raise)}',
-
   // Both rows as tall as the fuller one needs, so that it stays a square cut in four.
   '.inkboard .ink-quadrant{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,1fr);gap:var(--space-1)}',
   '.inkboard .ink-quadrant section{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;padding:var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--ground)}',
   `.inkboard ${TONED} .ink-quadrant section{border-color:${tint(26)};background:${tint(8)}}`,
-  '.inkboard .ink-quadrant h3{padding:0 var(--space-1)}',
+  '.inkboard .ink-quadrant h3{padding:0 calc(var(--space-2) + var(--hair))}',
   '.inkboard .ink-quadrant ul{display:flex;flex-wrap:wrap;align-content:flex-start;gap:var(--space-1)}',
   '.inkboard .ink-quadrant li{padding:var(--space-half) var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-xs);background:var(--raise);font:var(--font-note)}',
 

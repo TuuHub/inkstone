@@ -3,7 +3,8 @@
 
 import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
 import { dressed } from './board-looks.ts';
-import { SIZES, TONES, type Board, type Drawn, type Node, type Part, type Tone } from './board.ts';
+import { SIZES, TONES, type Board, type Drawn, type Node, type Part } from './board.ts';
+import { ASTRYX } from './board-kinds/astryx.tsx';
 import { CHARTS } from './board-kinds/charts.ts';
 import { DRAWINGS } from './board-kinds/drawn.ts';
 import { CONTENT } from './board-kinds/content.ts';
@@ -12,24 +13,9 @@ import { FLOWS } from './board-kinds/flows.ts';
 import { escaped, lined, type Draw } from './board-kinds/kind.ts';
 import { SHAPES } from './board-kinds/shapes.ts';
 
-/** What a callout is, by its tone: something to know, that went well, to look out for, or that is wrong. */
-const CAREFUL = '<path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3ZM12 9v4M12 17h.01"/>';
-const KNOW = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>';
-const SIGNS: Record<Tone, string> = { gray: KNOW, blue: KNOW, green: '<circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.7 2.7L16 9.5"/>', yellow: CAREFUL, orange: CAREFUL, red: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>' };
-
-/** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
+/** Each of them: `first` is the first line of its words, `rest` the others. */
 const DRAWN: Record<Exclude<Part, Drawn>, Draw> = {
-  ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS, chart: PLOT,
-  card: (first, rest) => `<div class="ink-card ink-about"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
-  button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
-  tag: (first) => `<span class="chip ink-fill">${escaped(first)}</span>`,
-  list: (first, rest) => `<div class="ink-card ink-list"><h3>${escaped(first)}</h3>${rest.map((line) => `<div class="row"><span class="row-label">${escaped(line)}</span></div>`).join('')}</div>`,
-  segments: (first, rest) => `<div class="segments ink-fill" style="--of:${rest.length + 1};--at:0">${[first, ...rest].map((line, at) => `<button tabindex="-1"${at ? '' : ' aria-pressed="true"'}><span>${escaped(line)}</span></button>`).join('')}</div>`,
-  switch: (first) => `<div class="ink-card ink-across"><span>${escaped(first)}</span><span class="switch" role="switch" aria-checked="true"><span></span></span></div>`,
-  field: (first, rest) => `<div class="ink-stack"><label>${escaped(first)}</label><div class="field">${escaped(rest.join(' '))}</div></div>`,
-  callout: (first, rest, _text, _width, tone) => `<div class="ink-callout"><svg viewBox="0 0 24 24" aria-hidden="true">${SIGNS[tone ?? 'gray']}</svg><div>${lined([first, ...rest])}</div></div>`,
-  stat: (first, rest) => `<div class="ink-card ink-stat"><strong>${escaped(first)}</strong><p>${lined(rest)}</p></div>`,
-  person: (first, rest) => `<div class="ink-card ink-across ink-person"><i>${escaped([...first][0] ?? '')}</i><div><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div></div>`,
+  ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS, ...ASTRYX, chart: PLOT,
   text: (first, rest) => `<p class="ink-text">${lined([first, ...rest])}</p>`,
   heading: (first, rest) => `<h2 class="ink-heading">${lined([first, ...rest])}</h2>`,
   frame: (first) => `<div class="ink-section"><h3>${escaped(first)}</h3></div>`,

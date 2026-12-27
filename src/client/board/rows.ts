@@ -8,7 +8,7 @@ import { ROWED } from '#widgets/board-rows.ts';
 import type { Node } from '#widgets/board.ts';
 
 /** How each kind draws its rows (board-kinds), by kind. */
-const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list .row', checklist: '.ink-checklist li' };
+const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list li', checklist: '.ink-checklist li' };
 /** So far a pointer goes before what it holds is dragged. */
 const SLOP = 5;
 /** And so near a box counts as on it, for a finger as well. */
@@ -45,7 +45,7 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { tick: (cell:
     const rows = rowsIn(node, kind);
     const row = rows.findIndex((one) => inside(one.getBoundingClientRect(), x, y));
     if (row < 0) return;
-    const box = kind === 'checklist' && inside(rows[row]!.querySelector('i')!.getBoundingClientRect(), x, y, NEAR);
+    const box = kind === 'checklist' && inside(rows[row]!.querySelector('.astryx-checkbox-indicator')!.getBoundingClientRect(), x, y, NEAR);
     boxed = box;
     held = { id: node.id, row, pointer: -1, x, y, box, element: rows[row]!, kind, ghost: null, mark: null, to: null };
   });

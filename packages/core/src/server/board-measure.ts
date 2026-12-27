@@ -4,7 +4,7 @@
 // tests/browser/board-layout.browser.ts holds this to what is drawn.
 
 import { fit, LABELS, longest, read, step } from '../../../widgets/src/board-kinds/charts.ts';
-import { checklistRead, columns, partsOf, tableRows } from '../../../widgets/src/board-kinds/content.ts';
+import { checklistRead, columns, partsOf, quoteRead, tableRows } from '../../../widgets/src/board-kinds/content.ts';
 import { funnelRead, quadrantRead, timelineRead } from '../../../widgets/src/board-kinds/flows.ts';
 import { legendOf, plotRead } from '../../../widgets/src/board-kinds/plot-read.ts';
 import { isPicture, lengthOf, taking } from '../../../widgets/src/board-routes.ts';
@@ -113,17 +113,17 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
   actor: (all, w) => Math.max(112, 56 + 2 * lines(all, w, { anywhere: true }) * 20),
   text: (all, w) => lines(all, w) * 20,
   heading: (all, w) => lines(all, w, { size: 20 }) * 28,
-  callout: (all, w) => lines(all, w - 70) * 20 + 34,
-  card: ([first = '', ...rest], w) => 42 + lines([first], w - 50, { size: 16, bold: true }) * 24 + (rest.length ? 4 + lines(rest, w - 50) * 24 : 0),
+  callout: (all, w) => lines(all, w - 60) * 20 + 24,
+  card: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 16, bold: true, anywhere: true }) * 24 + (rest.length ? 4 + lines(rest, w - 34, { anywhere: true }) * 20 : 0),
   // The first line is the number, in large letters.
-  stat: ([first = '', ...rest], w) => 38 + lines([first], w - 34, { size: 28, bold: true }) * 36 + lines(rest, w - 34) * 20,
-  person: ([first = '', ...rest], w) => 18 + Math.max(32, (lines([first], w - 78, { bold: true }) + lines(rest, w - 78)) * 20),
-  // A title, then rows of one line each, which are cut short.
-  list: ([first = '', ...rest], w) => 26 + lines([first], w - 34, { bold: true }) * 20 + rest.length * 36,
+  stat: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 29, anywhere: true }) * 36 + lines(rest, w - 34, { anywhere: true }) * 20,
+  person: ([first = '', ...rest], w) => 18 + Math.max(36, (lines([first], w - 78, { anywhere: true }) + lines(rest, w - 78, { size: 12, anywhere: true })) * 20),
+  // A title, then rows with a line between them.
+  list: ([first = '', ...rest], w) => rest.reduce((sum, row) => sum + Math.max(1, lines([row], w - 34, { anywhere: true })) * 20 + 17, 17 + (first ? 16 + lines([first], w - 34, { bold: true, anywhere: true }) * 20 : 0)),
   checklist: (all, w) => {
     const { title, items } = checklistRead(all.join('\n'));
-    const heading = title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + (items.length ? 4 : 0) : 0;
-    return items.reduce((sum, { said }) => sum + Math.max(1, lines([said], w - 58, { anywhere: true })) * 20 + 4, 26 + heading - (items.length ? 4 : 0));
+    const heading = title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 16 : 0;
+    return items.reduce((sum, { said }) => sum + Math.max(1, lines([said], w - 62, { anywhere: true })) * 20 + 18, 18 + heading - (items.length ? 2 : 0));
   },
   class: (all, w) => partsOf(all.join('\n')).reduce((sum, part, at) => sum + 17 + lines(part, w - 34, { bold: !at, anywhere: true }) * 20, 1),
   code: (all, w) => {
@@ -131,15 +131,13 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
     return 26 + lines(said.join('\n').trimEnd().split('\n'), w - 34, { size: 13, mono: true, anywhere: true }) * 20;
   },
   quote: (all, w) => {
-    const said = all.join('\n').trim().split('\n');
-    const who = said.length > 1 ? /^\s*(?:—+|――|--)\s*(.*)$/u.exec(said.at(-1)!)?.[1] : undefined;
-    if (who !== undefined) said.pop();
-    return 16 + lines(said, w - 34, { size: 15, anywhere: true }) * 24 + (who ? 4 + lines([`— ${who}`], w - 34, { size: 12, anywhere: true }) * 20 : 0);
+    const { lines: said, who } = quoteRead(all.join('\n'));
+    return lines(said, w - 18, { anywhere: true }) * 20 + (who ? 8 + lines([who], w - 18, { size: 12, anywhere: true }) * 20 : 0);
   },
   kanban: ([first = '', ...rest], w) => {
     const cards = trimmed(rest);
-    const head = 18 + Math.max(1, lines([first.trim()], w - 44, { bold: true, anywhere: true })) * 20;
-    return cards.reduce((sum, card) => sum + lines([card], w - 44, { anywhere: true }) * 20 + 22, head + (cards.length ? 4 : 0));
+    const head = 22 + Math.max(1, lines([first.trim()], w - 76, { bold: true, anywhere: true })) * 20;
+    return cards.reduce((sum, card) => sum + lines([card], w - 42, { anywhere: true }) * 20 + 32, head);
   },
   timeline: (all, w) => {
     const { title, rows } = timelineRead(all.join('\n'));
@@ -159,8 +157,8 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
   },
   progress: (all, w) => {
     const { title, data } = read(all.join('\n'), step);
-    const rows = data.reduce((sum, one) => sum + lines([one.label], w - 46 - Math.min((w - 34) / 2, across(one.said, { size: 12, even: true })), { anywhere: true }) * 20 + 20, -8);
-    return 34 + chartTitle(title, w) + (data.length ? rows : 8);
+    const rows = data.reduce((sum, one) => sum + lines([one.label], w - 46 - Math.min((w - 34) / 2, across(one.said, { size: 12, even: true })), { anywhere: true }) * 20 + 24, -12);
+    return 34 + (title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 12 : 0) + (data.length ? rows : 8);
   },
   // A ring, with its names beside it.
   pie: (all, w) => {
@@ -183,19 +181,24 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
     if (!rows.length) return 0;
     const wide = columns(rows, w);
     const most = (row: string[], bold: boolean) => Math.max(1, ...wide.map((share, at) => lines([row[at] ?? ''], ((w - 2) * share) / 100 - 24, { bold, anywhere: true })));
-    return rows.reduce((sum, row, at) => sum + (at ? Math.max(29, most(row, false) * 20 + 9) : Math.max(32, most(row, true) * 20 + 8)), 2);
+    return rows.reduce((sum, row, at) => sum + most(row, !at) * 20 + 17, 1);
   },
   button: () => 28,
   segments: () => 32,
-  tag: (all, w) => Math.max(24, lines(all.slice(0, 1), w - 24, { size: 12 }) * 16),
-  switch: (all, w) => Math.max(18, lines(all.slice(0, 1), w - 76) * 20) + 26,
-  field: ([first = '', ...rest], w) => lines([first], w, { size: 12 }) * 20 + 4 + Math.max(32, lines([rest.join(' ')], w - 26) * 20 + 14),
-  // Stages in a row, at least 40 wide each, and more rows where they do not fit.
+  tag: (all, w) => lines(all.slice(0, 1), w - 16, { size: 12, bold: true, anywhere: true }) * 20,
+  switch: (all, w) => Math.max(24, lines(all.slice(0, 1), w - 76) * 20) + 24,
+  field: ([first = '', ...rest], w) => lines([first], w, { size: 12 }) * 20 + 4 + Math.max(32, lines([rest.join(' ')], w - 18, { anywhere: true }) * 20 + 12),
+  // Stages in a row, at least 40 wide each, and more rows where they do not fit. A narrow one has its number over its name.
   steps: (all, w) => {
     const said = trimmed(all).map((line) => line.replace(/^\[[ x✓]?\]\s*/iu, ''));
-    const each = Math.max(1, Math.min(said.length, Math.floor(w / 40)));
+    const most = Math.max(1, Math.min(said.length, Math.floor((w + 4) / 44)));
     let tall = 0;
-    for (let at = 0; at < said.length; at += each) tall += 28 + 20 * Math.max(...said.slice(at, at + each).map((one) => lines([one], w / each - 4, { size: 12, anywhere: true }))) + (at ? 8 : 0);
+    for (let at = 0; at < said.length; at += most) {
+      const row = said.slice(at, at + most);
+      const each = (w + 4) / row.length - 4;
+      const [beside, over] = each < 96 ? [4, 20] : [40, 0];
+      tall += 22 + over + 20 * Math.max(...row.map((one) => lines([one], each - beside, { bold: true, anywhere: true }))) + (at ? 4 : 0);
+    }
     return tall;
   },
   // Four quarters, all as tall as the fullest. What is in one stands side by side while it fits.

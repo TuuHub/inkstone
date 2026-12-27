@@ -3,6 +3,7 @@
 
 import { Graph, routerPresets, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
+import { ASTRYX_CSS } from './board-kinds/astryx.tsx';
 import { CHARTS_CSS } from './board-kinds/charts.ts';
 import { CONTENT_CSS } from './board-kinds/content.ts';
 import { FLOWS_CSS } from './board-kinds/flows.ts';
@@ -15,6 +16,7 @@ import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, t
 import { MOST_WAYS, ways, waysReady } from './board-ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
+export { astryxCss } from './board-kinds/astryx.tsx';
 export { partHtml };
 
 // --- Looks ----------------------------------------------------------------------------------------
@@ -43,37 +45,12 @@ export const BOARD_CSS = [
   '.inkboard .ink-part{display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;contain:layout paint;color:var(--ink);font:var(--font-row);text-align:start}',
   '.ink-measure{position:absolute;visibility:hidden;left:-9999px;top:0}.ink-measure .ink-part{height:auto}',
   '.inkboard .ink-part>*{flex:1 0 auto}',
-  '.inkboard .ink-part>.ink-fill{width:100%;height:auto;min-height:var(--h);justify-content:center}',
-  '.inkboard .ink-part>:is(.button,.chip){display:flex;align-items:center}',
   // A thing has the size it was given, whoever looks: what is in it is as large as on a desk, and not as large as a finger wants it.
-  '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}.inkboard .ink-part .chip{--h:var(--size-s)}.inkboard .ink-part .button{--h:var(--size-m)}.inkboard .ink-part :is(.segments,.field){--h:var(--size-l)}.inkboard .ink-part .switch{--thumb:14px}}',
-  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
+  '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}}',
+  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(32)};background:${tint(8)}}`,
   '.inkboard .ink-part h3{font-weight:650}',
-  // A card says what it is about in larger letters than what it says of it.
-  '.inkboard .ink-card.ink-about{padding:var(--space-5) var(--space-6)}',
-  '.inkboard .ink-about h3{font-size:calc(16px*var(--type));line-height:calc(24px*var(--type))}',
-  '.inkboard .ink-about p{line-height:calc(24px*var(--type))}',
   '.inkboard .ink-part p{color:var(--ink-2)}',
-  '.inkboard .ink-part .chip.ink-fill{background:var(--press);color:var(--ink)}',
-  `.inkboard .ink-part:is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>:is(.chip,.button-main).ink-fill{background:${tint(24)};color:var(--ink)}`,
-  '.inkboard .ink-list{justify-content:flex-start;padding:var(--space-3) var(--space-2)}',
-  '.inkboard .ink-list h3{padding:0 var(--space-2)}',
-  '.inkboard .ink-list .row{cursor:inherit}',
-  '.inkboard .segments>button[aria-pressed=true]{color:var(--ink)}',
-  '.inkboard .ink-across{flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-3)}',
-  '.inkboard .ink-across>.switch{flex:none}',
-  '.inkboard .ink-stack{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1)}',
-  '.inkboard .ink-stack label{color:var(--ink-2);font:var(--font-note)}',
-  '.inkboard .ink-stack .field{display:flex;align-items:center;min-height:var(--h);background:var(--raise);border:var(--hair) solid var(--line-2)}',
-  '.inkboard .ink-callout{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:var(--space-3);padding:var(--space-4) var(--space-5);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
-  '.inkboard .ink-callout>svg{width:16px;height:16px;margin-top:calc((1lh - 16px) / 2);fill:none;stroke:var(--hue,var(--ink-3));stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-callout{border-color:${tint(32)};background:${tint(9)}}`,
-  '.inkboard .ink-stat{align-items:flex-start;padding-block:var(--space-4)}',
-  '.inkboard .ink-stat strong{font:var(--font-title);font-size:28px;line-height:36px}',
-  '.inkboard .ink-person{justify-content:flex-start;padding-block:var(--space-2)}',
-  '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red) .ink-person>i{background:${tint(36)}}`,
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
   // Lines of like length, so that no one letter is left alone on the last.
   '.inkboard .ink-part .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head);text-wrap:balance}',
@@ -88,7 +65,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
-  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
+  ...ASTRYX_CSS, ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------
