@@ -156,6 +156,17 @@ A widget can also be changed by hand, without its code. Point at it and choose *
 
 A widget runs in a frame of its own: it can neither see nor change the page around it, and it cannot fetch data. Pictures from https addresses work.
 
+## A board
+
+A board is a drawing that people and agents work on at once. Press `/` and choose **Board**. To go back into one, point at it and choose **Change on screen**.
+
+- **Add** puts cards, lists, figures, people and more on it, in the look of the rest of Inkstone. A box of your own HTML holds anything else.
+- Drag to move, pull a corner to size, drag from a point at the edge of a box to another to join them, double-click to write.
+- What you change is kept as you go, and is seen at once by whoever else has the board open, with where they are. **Undo** takes back only what you did.
+- A connected agent can draw one and change single things on it while you work.
+
+Readers see it as it was last drawn.
+
 ## Another language
 
 Add languages to a post under `⋯`, **Add translation**, as many as you like, and write a translation beside its original. The ones you use often come first there, and any other is under **Other languages…**. In a translation that is still empty, press `/` to have it translated, or to begin with a copy of the original. Which ones you use often, and whether new posts start with them, is under **Settings, Writing**. The button with the language, over the text, leads from one to the other. It says how far each one is, and can have all of them translated or updated at once.
