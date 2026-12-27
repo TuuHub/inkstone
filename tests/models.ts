@@ -28,6 +28,13 @@ const LIMIT_MS = 5 * 60_000;
 /** These take longest, and wait for a real clock or a real disk: their journeys are made in several places at once. */
 const LONG = /^(?:sync|upload)\.tear\.ts/u;
 const SPLIT = 4;
+/** Tear always goes the same ways for the same number. The weekly run gives another one each time. */
+const SEED = Number(process.env.SEED ?? 1);
+/** How often a model is gone through, and from which number: each place goes ways of its own, or all would go the same. */
+export const waysOf = (model: string): { runs: number; seed: number }[] => {
+  const places = LONG.test(model) ? SPLIT : 1;
+  return Array.from({ length: places }, (_, at) => ({ runs: Math.ceil(RUNS / places), seed: SEED + at }));
+};
 
 /** What is there, once, and what is put in its place. */
 export interface Edit { right: string; wrong: string }
@@ -96,9 +103,9 @@ const SKIPPED = /^tla-ts calls no .*$/mu;
 /** Dafny says where and not what. The name of what fails is on a line near it. */
 const near = (said: string, finds: string) => FOUND.test(said) && said.includes(finds);
 
-/** What is wrong, or null. */
-async function check(model: string, known?: Known, runs = RUNS): Promise<string | null> {
-  const { code, said } = await run(model, ROOT, ['--runs', String(runs)]);
+/** What is wrong, or null. What is known has to turn up each time, so it goes the same ways always. */
+async function check(model: string, known?: Known, { runs, seed } = { runs: RUNS, seed: 1 }): Promise<string | null> {
+  const { code, said } = await run(model, ROOT, ['--runs', String(runs), '--seed', String(seed)]);
   const skipped = SKIPPED.exec(said)?.[0];
   if (skipped) return skipped;
   if (!known) return code === 0 ? null : said;
@@ -164,7 +171,7 @@ class Kept {
     return hash;
   }
   private at = ({ name, model, mistake }: Job) => join(this.folder, new Bun.CryptoHasher('sha256')
-    .update(JSON.stringify([name, RUNS, Bun.version, mistake, madeOf(model, mistake && [mistake.file]).map((path) => [path, this.hashOf(path)])])).digest('hex'));
+    .update(JSON.stringify([name, RUNS, SEED, Bun.version, mistake, madeOf(model, mistake && [mistake.file]).map((path) => [path, this.hashOf(path)])])).digest('hex'));
   has(job: Job): boolean {
     const at = this.at(job);
     if (!existsSync(at)) return false;
@@ -190,9 +197,9 @@ if (import.meta.main) {
   const all = models.flatMap((model): Job[] => {
     const mine = mistakes.filter((mistake) => mistake.model === model);
     const why = known.get(model);
-    const parts = LONG.test(model) && !why ? SPLIT : 1;
+    const ways = why ? [undefined] : waysOf(model);
     return [
-      ...Array.from({ length: parts }, (_, at) => ({ name: `${model}${why ? ` (known: ${why.why})` : ''}${parts > 1 ? ` ${at + 1}/${parts}` : ''}`, model, start: () => check(model, why, Math.ceil(RUNS / parts)) })),
+      ...ways.map((way, at) => ({ name: `${model}${why ? ` (known: ${why.why})` : ''}${ways.length > 1 ? ` ${at + 1}/${ways.length}` : ''}`, model, start: () => check(model, why, way) })),
       // One that fails already has shown that it can.
       ...(mine.length || why ? [] : [{ name: `${model} without a mistake`, model, start: () => Promise.resolve('Nothing shows that it can fail.') }]),
       ...mine.map((mistake) => ({ name: `${model} finds ${mistake.finds}`, model, mistake, start: () => plant(mistake) })),

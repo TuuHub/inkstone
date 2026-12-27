@@ -7,7 +7,7 @@ import { parse } from 'yaml';
 
 import { imports } from '../package.json';
 import type { Mistakes } from './models.ts';
-import { madeOf } from './models.ts';
+import { madeOf, waysOf } from './models.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
 const MODELS = readdirSync(join(ROOT, 'tests/model')).filter((file) => /\.(?:(?:tla|tear|proof|exhaust|fuzz)\.ts|fst)$/u.test(file));
@@ -38,6 +38,15 @@ test('and where a mistake is made in it', async () => {
     const { default: { mistakes } } = await import(join(ROOT, 'tests/model', file)) as { default: Mistakes };
     for (const { model, file: at } of mistakes) expect(madeOf(model, [at])).toContain(at);
   }
+});
+
+test('a model that is gone through in several places goes other ways in each', () => {
+  for (const model of ['sync.tear.ts', 'upload.tear.ts', 'alarm.tear.ts']) {
+    const ways = waysOf(model);
+    expect(new Set(ways.map(({ seed }) => seed)).size).toBe(ways.length);
+    expect(ways.reduce((sum, { runs }) => sum + runs, 0)).toBeGreaterThanOrEqual(100);
+  }
+  expect(waysOf('sync.tear.ts').length).toBeGreaterThan(1);
 });
 
 test('nothing passes before every job has', async () => {

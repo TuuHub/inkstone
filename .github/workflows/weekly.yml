@@ -90,4 +90,4 @@ jobs:
       - uses: ./.github/actions/ready
       - run: tests/model/tools.sh "$RUNNER_TEMP/provers"
       - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/2"
-        env: { PART: '${{ matrix.part }}' }
+        env: { PART: '${{ matrix.part }}', SEED: '${{ github.run_id }}' }
