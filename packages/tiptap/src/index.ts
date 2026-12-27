@@ -10,5 +10,6 @@ export { FocusMode, type FocusModeOptions } from './focus.ts';
 export { MarkdownHabits, type MarkdownHabitsOptions } from './habits.ts';
 export { LinkTyping, isAddress } from './links.ts';
 export { moveSentence, sentenceAround, Sentences } from './sentences.ts';
+export { MarkdownSigns, type MarkdownSignsOptions } from './signs.ts';
 export { SmartPunctuation, smarten, type SmartPunctuationOptions } from './punctuation.ts';
 export { Typewriter, type TypewriterOptions } from './typewriter.ts';

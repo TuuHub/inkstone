@@ -1321,6 +1321,15 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(page.getByText('The demo sends no reminders')).toBeVisible();
 });
 
+test('what is called so comes before the texts that only mention it', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Markdown mode');
+  const found = page.getByRole('option');
+  // The texts come in a moment later.
+  await expect(found.filter({ hasText: 'Markdown works too' })).toBeVisible();
+  await expect(found.first()).toHaveText('Turn on Markdown mode');
+});
+
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
   await page.goto('/');
   await page.getByRole('main').waitFor();
@@ -1340,6 +1349,11 @@ test('a post begins as a template, and a part of it is kept and put in again', a
   await heads.nth(1).click();
   await page.keyboard.type('Question 2 The second');
   expect(await heads.nth(1).evaluate((one) => one.textContent)).toBe('The second');
+  // The signs of Markdown mode do not stand in the number's place.
+  await turnMarkdown(page, 'on');
+  await page.keyboard.press('End');
+  await expect.poll(() => heads.nth(1).evaluate((one) => [getComputedStyle(one, '::before').content.includes('Question 2.'), getComputedStyle(one, '::after').content])).toEqual([true, '"##"']);
+  await turnMarkdown(page, 'off');
   await textOf(page).locator('p').first().click();
   await page.keyboard.type('Before @Question 2');
   await page.keyboard.press('Enter');
@@ -2839,7 +2853,9 @@ test('the cloud says how long ago the server got the text, and what is only here
   const told = page.getByRole('dialog', { name: 'Save status' });
   await expect(told).toContainText('Saved to the server');
   // It goes on counting while it is open.
-  await expect(told.locator('time')).toHaveText(/^[5-9] sec ago$/u);
+  const when = await told.locator('time').innerText();
+  await expect(told.locator('time')).not.toHaveText(when);
+  await expect(told.locator('time')).toHaveText(/^\d+ sec ago$/u);
   await page.keyboard.press('Escape');
   test.skip(browserName !== 'chromium', 'In the others Playwright does not cut a WebSocket that is open');
   await context.setOffline(true);
@@ -2972,7 +2988,8 @@ test('the menu of a column stays at the column until it is used', async ({ insid
   const middle = async () => { const at = (await handle.boundingBox())!; return at.y + at.height / 2; };
   await expect.poll(async () => Math.abs(await middle() - (await cells.first().boundingBox())!.y)).toBeLessThan(2);
 
-  await handle.click();
+  // Not with `click`: when the others write a line above it meanwhile, that tries again and scrolls the page to do so.
+  await handle.evaluate((button: HTMLElement) => button.click());
   const last = page.getByRole('menuitem', { name: 'Delete column' });
   await last.hover();
   const near = () => page.evaluate(() => { const [menu, on] = ['.hang', '.ed-table-col'].map((name) => document.querySelector(name)!.getBoundingClientRect()); return [Math.round(menu!.x - on!.x), Math.round(menu!.y - on!.bottom)].join(' '); });
@@ -3643,6 +3660,107 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });
 
+/** With the caret in a text, by the keys. */
+async function turnMarkdown(page: Page, how: 'on' | 'off'): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Markdown mode');
+  await expect(page.getByRole('option').first()).toHaveText(`Turn ${how} Markdown mode`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(textOf(page)).toBeFocused();
+}
+
+test('in Markdown mode the signs come back where the caret is, and are letters again', async ({ inside: page }) => {
+  const text = textOf(page);
+  const seen = () => text.evaluate((element) => { const { anchorNode } = getSelection()!; const block = (anchorNode instanceof Element ? anchorNode : anchorNode!.parentElement)!.closest('.prose > *') ?? element.lastElementChild!; return `${block.getAttribute('data-signs') ?? ''}${block.textContent}`; });
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('今天**很冷**');
+  // Without the mode it is as it always was.
+  await expect(text.locator('strong')).toHaveText('很冷');
+  await expect.poll(seen).toBe('今天很冷');
+  await page.keyboard.press('Shift+Home');
+  const bar = page.getByRole('toolbar', { name: 'Formatting' });
+  await expect(bar).toBeVisible();
+  await page.keyboard.press('End');
+  await turnMarkdown(page, 'on');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(seen).toBe('今天**很冷**');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+Home');
+  await expect(page.locator('.ed-insert')).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Backspace');
+  await expect(text.locator('strong')).toHaveCount(0);
+  await page.keyboard.type('*');
+  await expect(text.locator('strong')).toHaveText('很冷');
+  // Behind it the words are plain, and it goes when the caret does.
+  await page.keyboard.type('，明天');
+  await expect.poll(seen).toBe('今天很冷，明天');
+  // One press for each side of the sign.
+  for (let count = 0; count < 4; count += 1) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('啊');
+  await expect.poll(seen).toBe('今天**很冷啊**，明天');
+  await expect(text.locator('strong')).toHaveText('很冷啊');
+
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('见[这里](https://example.com)');
+  await text.locator('span.md-address').click();
+  await page.keyboard.type('example.org/a');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('。');
+  await expect(text.locator('a')).toHaveAttribute('href', 'https://example.org/a');
+  await expect(text.locator('a')).toHaveText('这里');
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('## ');
+  // What an empty one says is still said, beside its sign.
+  const around = () => text.locator('[data-signs]').evaluate((one) => [getComputedStyle(one, '::before').content, getComputedStyle(one, '::after').content]);
+  await expect.poll(around).toEqual(['"Title"', '"##"']);
+  await page.keyboard.type('标题');
+  await expect.poll(seen).toBe('##标题');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('#');
+  await expect(text.getByRole('heading', { level: 3 })).toHaveText('标题');
+  await expect.poll(seen).toBe('###标题');
+
+  // In passing a link only says that it leads somewhere, and what stands beside a sign glides.
+  await text.locator('p').nth(1).click();
+  await page.keyboard.press('End');
+  await expect.poll(seen).toBe('见这里。');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    const glides: string[] = [];
+    Object.assign(window, { glides });
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (this: Element, frames, how) { if (this.matches('.md-signs')) glides.push(`${this.textContent} ${(frames as Keyframe[]).at(-1)!.opacity === 1 ? 'in' : 'out'}`); return animate.call(this, frames, how); };
+  });
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(seen).toBe('见[这里](…)。');
+  await page.keyboard.press('End');
+  await expect.poll(seen).toBe('见这里。');
+  expect(await page.evaluate(() => (window as unknown as { glides: string[] }).glides.toSorted())).toEqual(['[ in', '[ out', '](…) in', '](…) out']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await text.getByRole('heading', { level: 3 }).click();
+
+  // Off again, and they are gone from under the caret.
+  await turnMarkdown(page, 'off');
+  await page.keyboard.press('End');
+  await expect(text.locator('[data-signs]')).toHaveCount(0);
+  await turnMarkdown(page, 'on');
+  await page.keyboard.press('End');
+  await expect(text.locator('[data-signs]')).toHaveCount(1);
+  // Nobody writes here any more.
+  await page.getByRole('textbox', { name: 'Title' }).first().click();
+  await expect(text.locator('.md-signs')).toHaveCount(0);
+  await expect(text.locator('[data-signs]')).toHaveCount(0);
+});
+
 test('a paywall is one line in the text, and on it is said who may read on', async ({ inside: page }) => {
   const text = textOf(page);
   await page.goto('/p/demo-trip');
@@ -3671,4 +3789,105 @@ test('a paywall is one line in the text, and on it is said who may read on', asy
   await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
   await page.reload();
   await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
+});
+
+/** The text as Markdown. */
+const sourceOf = (page: Page) => page.getByRole('textbox', { name: 'Markdown source' });
+const linesIn = (page: Page) => sourceOf(page).evaluate((text) => [...text.children].map((line) => line.textContent));
+
+test('one key shows the text as Markdown, and brings it back with what was done there', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['## Rain', 'It rained **all** day.', '- one', 'two']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await expect(text.locator('li')).toHaveCount(3);
+  await page.keyboard.press('Backspace');
+  await text.getByText('It rained').click({ position: { x: 4, y: 8 } });
+  await page.keyboard.press('Home');
+  for (let times = 0; times < 5; times += 1) await page.keyboard.press('ArrowRight');
+  // The caret stays at its letter, and nothing jumps.
+  const high = (of: import('@playwright/test').Locator) => of.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect().top);
+  await page.waitForTimeout(700);
+  await page.keyboard.press("ControlOrMeta+'");
+  const source = sourceOf(page);
+  await expect(source).toBeFocused();
+  await expect(text).toBeHidden();
+  expect(await linesIn(page)).toEqual(['## Rain', '', 'It rained **all** day.', '', '- one', '- two']);
+  await page.keyboard.type('has ');
+  await expect.poll(() => linesIn(page)).toContain('It rahas ined **all** day.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => linesIn(page)).toContain('It rained **all** day.');
+  // A list goes on by itself, and ends where nothing is said.
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('three');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('It stopped.');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('ControlOrMeta+b');
+  expect((await linesIn(page)).slice(-3)).toEqual(['- two', '- three', '**It stopped.**']);
+  const stood = await high(source);
+  await page.getByRole('button', { name: 'Back to writing' }).click();
+  await expect(source).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await expect(text.locator('li')).toHaveCount(3);
+  await expect(text.locator('strong').last()).toHaveText('It stopped.');
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('It stopped.');
+  expect(Math.abs(await high(text) - stood)).toBeLessThan(40);
+  // What was done there is taken back here.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.getByText('It stopped.')).toHaveCount(0);
+});
+
+test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).toHaveURL(/\/p\/(?!demo-start)/u);
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['First here.', 'Then there.', 'Last of all.']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(textOf(other)).toContainText('Last of all.');
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeFocused();
+  // Nothing changes for them because of that.
+  await textOf(other).getByText('First here.').click();
+  await other.keyboard.press('End');
+  await sourceOf(page).getByText('Last of all.').click();
+  await page.keyboard.press('End');
+  await Promise.all([other.keyboard.type(' And more of it.', { delay: 40 }), page.keyboard.type(' **Really.**', { delay: 50 })]);
+  await expect(sourceOf(page)).toContainText('First here. And more of it.');
+  await expect(sourceOf(page)).toContainText('Last of all. **Really.**');
+  await expect(textOf(other)).toContainText('First here. And more of it.');
+  await expect(textOf(other).locator('strong')).toHaveText('Really.');
+  // Code that somebody has only begun takes nothing away from the others.
+  await sourceOf(page).getByText('Then there.').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('```js\nlet rain = 1;\n\n');
+  await expect(textOf(other).locator('pre')).toContainText('let rain = 1;');
+  await expect(textOf(other).locator('p', { hasText: 'Then there.' })).toBeVisible();
+  await expect(textOf(other).locator('p', { hasText: 'Last of all.' })).toBeVisible();
+  // Gone from here as it is, all of it is kept.
+  await page.goto('/s/default');
+  await expect(textOf(other).locator('pre')).toHaveCount(1);
+  await expect(textOf(other)).toContainText('Then there.');
+  await other.close();
+});
+
+test('a word is composed in it too', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test compose');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('- a');
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeFocused();
+  const keyboard = await page.context().newCDPSession(page);
+  for (const word of ['y', 'yu', 'yu t', 'yu ti', 'yu tian']) await keyboard.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length });
+  // Longer than it takes for what is typed to go over.
+  await page.waitForTimeout(600);
+  await keyboard.send('Input.insertText', { text: '雨天' });
+  await expect.poll(() => linesIn(page)).toEqual(['- a雨天']);
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(textOf(page).locator('li')).toHaveText('a雨天');
 });

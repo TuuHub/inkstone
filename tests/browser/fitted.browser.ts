@@ -3,7 +3,7 @@
 
 import type { Browser } from '@playwright/test';
 
-import { expect, test } from './page.ts';
+import { expect, quiet, test, watchRequests } from './page.ts';
 
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const WINDOWS = LINUX.replace('X11; Linux x86_64', 'Windows NT 10.0; Win64; x64');
@@ -17,10 +17,11 @@ async function asked(browser: Browser, origin: string, path: string, userAgent: 
     CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text) { return text === 'mmmiiiWWW' ? { width: name && this.font.includes(name) ? 2 : 1 } as TextMetrics : measureText.call(this, text); };
   }, has);
   const page = await context.newPage();
+  watchRequests(page);
   const wants: string[] = [];
   page.on('request', (request) => wants.push(new URL(request.url()).pathname));
   await page.goto(path);
-  await page.waitForLoadState('networkidle');
+  await quiet(page);
   const sheet = wants.includes('/faces/face-han.css');
   const drawn = await page.evaluate(async () => (await document.fonts.load("420 16px 'Chinese Fitted'", '雨')).map(({ weight, status }) => `${weight} ${status}`).join());
   await context.close();
