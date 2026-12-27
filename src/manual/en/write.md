@@ -160,7 +160,7 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 
 Add languages to a post under `⋯`, **Add translation**, as many as you like, and write a translation beside its original. The ones you use often come first there, and any other is under **Other languages…**. In a translation that is still empty, press `/` to have it translated, or to begin with a copy of the original. Which ones you use often, and whether new posts start with them, is under **Settings, Writing**. The button with the language, over the text, leads from one to the other. It says how far each one is, and can have all of them translated or updated at once.
 
-Change the original later, and that button has a dot. The translation then says at its foot in how many places the original has changed, and **Show changes** shows which. Ask an agent to update it, which changes only what no longer matches, or press **Mark as up to date** once you have seen to it yourself. With no agent, the [model you connected](ai.md) does both: it writes an empty translation, and puts its changes to one that is there beside the text as suggestions. The post goes to that service then. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
+Change the original later, and that button has a dot. The translation then says at its foot in how many places the original has changed. Press that line to see which. Ask an agent to update it, which changes only what no longer matches, or press **Mark as up to date** once you have seen to it yourself. With no agent, the [model you connected](ai.md) does both: it writes an empty translation, and puts its changes to one that is there beside the text as suggestions. The post goes to that service then. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
 
 A translation that is not ready can stay in while the rest goes out: turn off **Publish … as well** where you publish. If readers have an older one, they keep it. To take a language away from them, take it off the post.
 
@@ -212,7 +212,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
+A post an agent has changed says so at its foot until you have looked. Press what it says, and the changes are marked in the text and listed by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 
