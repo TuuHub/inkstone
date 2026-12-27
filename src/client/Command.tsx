@@ -37,7 +37,7 @@ const MANNERS = [t('Publish to site'), t('Manual order'), t('Writing status'), t
 
 /** What the page of a post can do too. It has buttons for it, so it is only there for whoever asks by name. */
 const ON_POST: [id: string, icon: IconName, words: string][] = [
-  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
+  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['source', 'code', 'markdown source raw yuanma daima 源码'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
   ['history', 'clock', 'versions history banben lishi'], ['panel', 'panel', 'properties fields shuxing ziduan 字段'], ['speech', 'wave', 'speech listen langdu'],
 ];
 
@@ -102,7 +102,8 @@ export function Command({ onClose }: { onClose: () => void }) {
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
-    ...findSettings(world, query).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
+    // One that is turned on right here needs no way to where that could be done too.
+    ...findSettings(world, query).filter(({ name }) => name !== t('Markdown mode')).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     // What a space is like is on a panel of its own, which its menu opens.
     ...(words && allows(world, 'manage', 'all') ? spacesOf(world).filter(({ id }) => !isLent(id)).map((space): Act => ({
       id: `space:${space.id}`, name: 'gear', label: `${spaceName(space)} › ${MANNERS.slice(space.id === MAIN ? 1 : 0).find((name) => plain(name).includes(words)) ?? t('Settings')}`,
@@ -110,6 +111,7 @@ export function Command({ onClose }: { onClose: () => void }) {
       run: () => setSpace(space.id),
     })) : []),
     ...FONT_NAMES.filter(([font]) => font !== (prefs().font ?? settings.font)).map(([font, label]): Act => ({ id: `font:${font}`, name: 'text', label: t('Font: {name}', { name: label }), words: `font ${font} ziti`, run: () => prefer({ font }) })),
+    { id: 'markdown', name: 'code', label: prefs().markdown ? t('Turn off Markdown mode') : t('Turn on Markdown mode'), words: 'markdown mode typora signs syntax moshi yufa 模式 语法 符号', run: () => prefer({ markdown: !prefs().markdown }) },
     { id: 'light', name: 'sun', label: t('Light'), words: 'light theme qianse', run: () => setTheme('light') },
     { id: 'dark', name: 'moon', label: t('Dark'), words: 'dark theme shense', run: () => setTheme('dark') },
   ];
@@ -159,12 +161,15 @@ export function Command({ onClose }: { onClose: () => void }) {
   // Nothing is called that yet. Where all that is new begins as a template, the template gives the title.
   const make = room && !link && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
   const actions = acts.filter((act) => !words || plain(`${act.label} ${act.words}`).includes(words));
+  // What is called so, or nearly, comes before the texts that only mention it: they come in a moment later, and would slip under an Enter.
+  const isCalled = ({ label }: Act) => words !== '' && plain(label).includes(words) && words.length * 2 >= label.length;
   const choices: Choice[] = [
     ...(link ? [link] : []),
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, ...(here && { group: titleOf(here) }) }))),
     ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !plain(titleOf(post)).includes(words) ? post.slug : undefined, group: t('Posts') })),
+    ...actions.filter(isCalled).map((act) => ({ ...act, group: t('Actions') })),
     ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
-    ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
+    ...(words ? actions.filter((act) => !isCalled(act)) : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
     ...(make ? [make] : []),
   ].map((choice) => ('name' in choice ? { ...choice, icon: <Icon name={choice.name as IconName} /> } : choice));
 

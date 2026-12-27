@@ -57,6 +57,8 @@ Where a post begins with code, a table or a picture, Enter in the title makes a 
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
+`⌘'` shows the whole text as Markdown to write in, and once more brings it back. It is under `⋯` too, also on a phone.
+
 What you copy keeps its look where that is possible. A chat or a terminal takes words alone: there, lists come with `-` and `1.`, and tables with tabs between their cells.
 
 ## Lead to another post
@@ -176,6 +178,14 @@ Add languages to a post under `⋯`, **Add translation**, as many as you like, a
 Change the original later, and that button has a dot. The translation then says at its foot in how many places the original has changed, and **Show changes** shows which. Ask an agent to update it, which changes only what no longer matches, or press **Mark as up to date** once you have seen to it yourself. With no agent, the [model you connected](ai.md) does both: it writes an empty translation, and puts its changes to one that is there beside the text as suggestions. The post goes to that service then. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
 
 A translation that is not ready can stay in while the rest goes out: turn off **Publish … as well** where you publish. If readers have an older one, they keep it. To take a language away from them, take it off the post.
+
+## Write as in plain Markdown
+
+Turn on **Markdown mode** under **Settings, Writing**, or press `⌘K` and look for `Markdown`. It is off to begin with, and is for your own editor: the text stays the same.
+
+The signs then come back wherever the caret is: `**` on both sides of bold words, `(…)` for the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the `…` to see the address and change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
+
+On a computer the floating tools are away too, as the shortcuts and `/` do the same. To hide words from readers or keep a snippet you need the bar, so turn the mode off first. A phone has no shortcuts, and keeps the bar.
 
 ## The way you like it
 

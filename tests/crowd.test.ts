@@ -248,8 +248,8 @@ test('whoever has a post open hears at once what changes about it, the others a 
   // After a pause nobody waits.
   title('1');
   await until(() => near.all().includes('1') && far.all().includes('1'));
-  for (const words of ['2', '3', '4']) { title(words); await until(() => near.all().includes(words)); }
-  expect(far.heard).toEqual([['1']]);
+  // Each goes out before the next, and nobody waits for it to arrive: on a slow machine that takes longer than the others are left waiting.
+  for (const words of ['2', '3', '4']) { title(words); await new Promise((done) => { setImmediate(done); }); }
   await until(() => far.all().includes('4'));
   expect(far.heard).toEqual([['1'], ['2', '3', '4']]);
   expect(near.heard).toEqual([['1'], ['2'], ['3'], ['4']]);

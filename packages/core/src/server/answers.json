@@ -2925,6 +2925,9 @@
       "typewriter"
      ]
     },
+    "markdown_mode": {
+     "type": "boolean"
+    },
     "length": {
      "type": "boolean"
     },
@@ -3194,6 +3197,12 @@
         "null"
        ]
       },
+      "source": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
       "spaces": {
        "type": [
         "string",
@@ -3274,6 +3283,7 @@
     "indent",
     "space_between_scripts",
     "focus",
+    "markdown_mode",
     "length",
     "spelling",
     "smart_punctuation",

@@ -7,11 +7,11 @@ import type { JSONContent } from '@tiptap/core';
 import { align } from '../../../merge/src/index.ts';
 import { bodyId, inLang, langField, type ByLanguage, type Post, type PostFields } from '../shared/model.ts';
 import { linkTo } from '../shared/text/posts.ts';
+import { together } from '../shared/together.ts';
 import type { Published } from './release.ts';
 import type { Remarks } from './remarks.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { together } from './together.ts';
 import type { UnreadEdits } from './unread.ts';
 import { contentOf } from './out.ts';
 

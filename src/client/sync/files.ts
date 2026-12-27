@@ -85,7 +85,7 @@ export const plain = (file: Blob): Promise<Blob> => clean(file).catch(() => file
 const isHeic = ({ name, type }: Pick<File, 'name' | 'type'>): boolean => /^image\/hei[cf]/iu.test(type) || /\.(?:hei[cf]|hif)$/iu.test(name);
 export const isPicture = (file: Pick<File, 'name' | 'type'>): boolean => file.type.startsWith('image/') || isHeic(file);
 /** For a button that picks pictures. Chrome has to be asked for HEIC, and Safari would turn every other picture into it. */
-export const PICTURES = 'GestureEvent' in window ? 'image/*' : 'image/*,.heic,.heif,.hif';
+export const PICTURES = 'GestureEvent' in globalThis ? 'image/*' : 'image/*,.heic,.heif,.hif';
 /** Why it could not be taken in. */
 export const whyNot = ({ name, type }: File, called: string): string => (isHeic({ name, type })
   ? t('This browser cannot open HEIC. Use JPEG for {name}', { name: name || called }) : t('Cannot open {name}', { name: name || called }));

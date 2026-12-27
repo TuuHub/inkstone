@@ -1,6 +1,6 @@
 // A page that must not break: whatever goes wrong in it while a test runs fails that test.
 
-import { expect, test as base, type Page } from '@playwright/test';
+import { expect, test as base, type Page, type Request } from '@playwright/test';
 
 export { expect, type Page };
 
@@ -19,6 +19,7 @@ export const test = base.extend<{ inside: Page }>({
     if (browserName === 'firefox') await page.addInitScript(() => { const say = console.error; console.error = (...of: unknown[]) => { say(...of.map((one) => (one instanceof Error ? one.message : one))); }; });
     // Whether others answer today says nothing about this.
     await page.route((url) => url.origin !== baseURL, (route) => route.abort());
+    watchRequests(page);
     const wrong: string[] = [];
     const fine = (words: string) => /^Failed to load resource/u.test(words) || FINE[browserName]!.test(words);
     page.on('pageerror', ({ message }) => { if (!fine(message)) wrong.push(message); });
@@ -40,6 +41,28 @@ export const test = base.extend<{ inside: Page }>({
     await use(page);
   },
 });
+
+/** What `quiet` goes by. A page of a test has it; one that a test opens itself is given it before it goes anywhere. */
+const requests = new WeakMap<Page, { open: Set<Request>; changed: number }>();
+export function watchRequests(page: Page): void {
+  const now = { open: new Set<Request>(), changed: Date.now() };
+  requests.set(page, now);
+  let leaving = false;
+  page.on('request', (request) => { leaving ||= request.isNavigationRequest() && request.frame() === page.mainFrame(); now.open.add(request); now.changed = Date.now(); });
+  const over = (request: Request) => { if (now.open.delete(request)) now.changed = Date.now(); };
+  page.on('requestfinished', over);
+  page.on('requestfailed', over);
+  // Of what the page before was fetching Firefox does not always say that it ended.
+  page.on('framenavigated', (frame) => { if (leaving && frame === page.mainFrame()) { leaving = false; now.open.clear(); now.changed = Date.now(); } });
+}
+/** Nothing has been fetched for half a second. Playwright's own `networkidle` now and then never comes in Firefox and WebKit, in Firefox though every request had ended. */
+export async function quiet(page: Page): Promise<void> {
+  const now = requests.get(page)!;
+  await expect.poll(() => now.open.size === 0 && Date.now() - now.changed >= 500, { message: 'the page goes on fetching', timeout: 30_000, intervals: [100] }).toBe(true);
+}
+
+/** The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes. */
+export const FRONT = { timeout: 40_000 };
 
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });

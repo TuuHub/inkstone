@@ -10,10 +10,12 @@ import { parseArgs } from 'node:util';
 import * as Y from 'yjs';
 
 import { readPack } from '#core/shared/packs.ts';
-import { BLOCKS, BODY, readBody, writeBody } from '#core/shared/protocol.ts';
+import { BODY, readBody, writeBody } from '#core/shared/protocol.ts';
 
 const { values, positionals: [from] } = parseArgs({ allowPositionals: true, options: { of: { type: 'string', default: 'bun build/server/main.js' }, only: { type: 'string' }, json: { type: 'string' }, seconds: { type: 'string', default: '3' }, cwd: { type: 'string', default: '.' }, picture: { type: 'string', default: 'demo/media/cabin.jpg' } } });
 const { origin, cookies, key, posts } = JSON.parse(readFileSync(join(from!, 'load.json'), 'utf8')) as { origin: string; cookies: string[]; key: string; posts: number };
+/** Which kinds of block a page of the server that is asked knows. It turns every other page away. */
+const { BLOCKS } = await import(resolve(values.cwd, 'packages/core/src/shared/protocol.ts')) as typeof import('#core/shared/protocol.ts');
 const wanted = values.only?.split(',');
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-load-'));
 cpSync(from!, folder, { recursive: true });
@@ -106,6 +108,8 @@ function connect(cookie: string, hello: object = {}, lists = false): Promise<Lin
   const line: Line = { socket, bodies: {}, heard: 0, frames: 0, bytes: 0, acks: new Map(), pong: null, answers: new Map(), first: null };
   return new Promise((resolve, reject) => {
     socket.onerror = () => reject(new Error('no line'));
+    // Or whoever waits for its first words waits for ever.
+    socket.onclose = ({ code, reason }) => reject(new Error(`The line was closed: ${code} ${reason}`));
     socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, many: true, ...hello }));
     socket.onmessage = ({ data }: MessageEvent<string | ArrayBuffer>) => {
       if (typeof data !== 'string') {
