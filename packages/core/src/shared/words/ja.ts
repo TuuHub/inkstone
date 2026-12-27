@@ -1458,6 +1458,8 @@ export const ja = {
   'Files elsewhere': '別の場所にあるファイル',
   'First-line indent': '段落の字下げ',
   'Focus mode': '集中モード',
+  'Turn on smash mode': '重撃モードをオンにする',
+  'Turn off smash mode': '重撃モードをオフにする',
   'Markdown mode': 'Markdownモード',
   'Turn on Markdown mode': 'Markdownモードをオンにする',
   'Turn off Markdown mode': 'Markdownモードをオフにする',

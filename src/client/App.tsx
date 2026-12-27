@@ -30,6 +30,7 @@ import { Sidebar } from './Sidebar.tsx';
 import { TagPage, Tags } from './Tags.tsx';
 import { Templates } from './Templates.tsx';
 import { Trash } from './Trash.tsx';
+import { useSmash } from './smash.ts';
 import { openTo, useSpaces } from './spaces.tsx';
 import { Tab } from './Tab.tsx';
 import { Tabs, useTabs } from './Tabs.tsx';
@@ -57,6 +58,7 @@ export function App() {
   const { sync } = world;
   const settings = useSettings();
   useLook(settings, usePrefs());
+  useSmash();
   const route = useRoute();
   const narrow = useMedia(NARROW);
   const tabs = useTabs();
