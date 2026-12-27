@@ -33,6 +33,6 @@ test('an outline is drawn with its colours, stretched to its box, and one of nei
 
 test('nothing that is said of how a thing looks becomes a tag, also where it was never looked at', () => {
   const bad = '"><img src=x onerror=alert(1)>';
-  const said = { kind: 'path', d: bad, w: bad, h: bad, view: [bad, bad], fill: bad, stroke: bad, strokeWidth: bad, strokeDash: bad, shadow: `0 0 0 ${bad}`, color: bad, opacity: bad, radius: bad, rotate: bad } as unknown as Node;
-  for (const kind of ['path', 'box', 'oval', 'text', 'card']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
+  const said = { kind: 'path', d: bad, w: bad, h: bad, view: [bad, bad], fill: bad, stroke: bad, strokeWidth: bad, strokeDash: bad, shadow: `0 0 0 ${bad}`, color: bad, opacity: bad, tone: bad, radius: bad, rotate: bad } as unknown as Node;
+  for (const kind of ['path', 'box', 'oval', 'text', 'card', 'table', 'chart', 'steps', 'pie', 'callout', 'note', 'code', 'formula', 'class']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
 });
