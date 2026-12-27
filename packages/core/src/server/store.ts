@@ -5,7 +5,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import * as Y from 'yjs';
 
 import { contains } from '../../../merge/src/index.ts';
-import { lostIn, overruledBy, takesAway } from '../../../merge/src/yjs.ts';
+import { lostIn, overruledBy } from '../../../merge/src/yjs.ts';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
@@ -766,7 +766,7 @@ export class Store {
    * The text with a change in it, and whether that took away words its writer
    * cannot have known of, as when a paragraph is turned into a heading while
    * somebody else goes on in it. `lost`: how it stood with words in it whose
-   * place was gone before they came, if nobody else is going to notice.
+   * place was gone before they came. Their writer would notice, but may have closed the page and never come back.
    */
   private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
@@ -774,17 +774,10 @@ export class Store {
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
-    // Whoever writes in a text hears what others took out of it, and puts by what that cost them. Not so in the trash.
-    const takes = rev > 0 && (this.hush || takesAway(data));
-    const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
-    if (!doc) return { doc, unseen: false, lost: [] };
-    const work = () => Y.applyUpdate(doc, data);
-    if (takes) {
-      const { gone, unborn, late } = overruledBy(doc, [data], work);
-      return { doc, unseen: gone, lost: this.hush && (unborn || late.length) ? lostIn([this.body(body).state, data]) : [] };
-    }
-    work();
-    return { doc, unseen: false, lost: [] };
+    if (!rev) return { doc: null, unseen: false, lost: [] };
+    const doc = there?.rev === rev ? there.doc : this.doc(body);
+    const { gone, unborn, late } = overruledBy(doc, [data], () => Y.applyUpdate(doc, data));
+    return { doc, unseen: gone, lost: unborn || late.length ? lostIn([this.body(body).state, data]) : [] };
   }
 
   revOf(body: string): number { return this.heads.all.get(body) ?? 0; }

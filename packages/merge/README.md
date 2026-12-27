@@ -88,6 +88,10 @@ updates that are already stored, and gives back the text as it was before each.
 Where `overruledBy` says `unborn`, what came was written in something `doc` had thrown out
 already: `lostOnArrival(doc, [update], stored)` gives back the text with it.
 
+A change your own code makes should say no more than what it did, so take it from
+`changeIn(doc, work)`. `Y.encodeStateAsUpdate(doc, vector)` names all that is gone from the
+text, and what nobody has read yet then looks as if it had been taken out on purpose.
+
 **Two wrote apart.** When somebody comes back with changes of their own, `reconcile`
 makes whole sentences of it:
 

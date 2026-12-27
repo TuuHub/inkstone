@@ -3,8 +3,9 @@
 
 import type { Node as ProseMirrorNode, Schema } from '@tiptap/pm/model';
 import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from '@tiptap/y-tiptap';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
+import { changeIn } from '../../merge/src/yjs.ts';
 import { applyHunk, diff, splitHunk } from '../../tiptap/src/diff.ts';
 
 export { findPlace, findWords, letters, makePlace, type Place, type Quoted, type Range } from './places.ts';
@@ -34,12 +35,6 @@ function way(was: ProseMirrorNode, node: ProseMirrorNode): ProseMirrorNode[] {
 /** Makes the shared text say what `node` does. The change it took, or null when it already did. */
 export function writeShared(fragment: Y.XmlFragment, node: ProseMirrorNode): Uint8Array | null {
   const doc = fragment.doc!;
-  const before = Y.encodeStateVector(doc);
   const stops = way(readShared(fragment, node.type.schema), node);
-  let changed = false;
-  const mark = () => { changed = true; };
-  doc.on('update', mark);
-  doc.transact(() => { for (const stop of stops) updateYFragment(doc, fragment, stop, { mapping: new Map(), isOMark: new Map() } as never); });
-  doc.off('update', mark);
-  return changed ? Y.encodeStateAsUpdate(doc, before) : null;
+  return changeIn(doc, () => doc.transact(() => { for (const stop of stops) updateYFragment(doc, fragment, stop, { mapping: new Map(), isOMark: new Map() } as never); }));
 }

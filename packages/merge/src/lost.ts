@@ -102,6 +102,18 @@ export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
   return [...Y.decodeStateVector(Y.encodeStateVector(doc))].some(([client, clock]) => clock > (seen.get(client) ?? 0));
 }
 
+/**
+ * Does `work` in a document and gives the change it made, or null for none. Put together afterwards from the whole of
+ * it, a change says of everything that is gone there that it was taken out just now, by somebody who had read it.
+ */
+export function changeIn(doc: Y.Doc, work: () => void): Uint8Array | null {
+  const made: Uint8Array[] = [];
+  const hear = (update: Uint8Array) => { made.push(update); };
+  doc.on('update', hear);
+  try { work(); } finally { doc.off('update', hear); }
+  return made.length > 1 ? Y.mergeUpdates(made) : made[0] ?? null;
+}
+
 /** Many changes as one, without what was typed and deleted again. */
 export function compact(updates: Uint8Array[]): Uint8Array {
   const doc = new Y.Doc();

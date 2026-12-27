@@ -3,6 +3,7 @@ import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as Y from 'yjs';
 
+import { changeIn } from '#merge/yjs.ts';
 import { Browser, line, Place, settled, until, words, write, type Tab } from './fakes.ts';
 
 const places: Place[] = [];
@@ -574,6 +575,32 @@ test('words are kept that a tab without a line wrote where another device had ta
   const kept = () => at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
   await until(() => [at.text(id), ...kept()].some((all) => all.includes('and more')), 'the words to be among the versions');
 }, 10_000);
+
+test('the last words of a page that closed at once are kept where their paragraph had just been taken out, though an agent wrote before the page came back', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab, 'One', 'first');
+  const text = await tab.text(id);
+  write(text, 'second');
+  await settled(tab);
+  // Taken out elsewhere, and this page closes before it hears of that.
+  const doc: Y.Doc = at.store.doc(id);
+  at.store.write(id, changeIn(doc, () => doc.getXmlFragment('default').delete(0, 1)));
+  line(text, 0).insert(5, ' thoughts');
+  tab.leave();
+  await until(() => Buffer.from(at.store.body(id).state).includes('thoughts'), 'the last words at the server');
+  const { texts } = at.up!.app;
+  const now: Y.Doc = at.store.doc(id);
+  at.store.write(id, texts.difference(now, texts.fromMarkdown('second, and more')), 'agent');
+  const next = await mine.open();
+  await next.text(id);
+  await settled(next);
+  await quiet();
+  expect(at.text(id)).toBe('second, and more');
+  const kept = at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
+  expect(kept).toContain('first thoughts|second');
+});
 
 test('a page that is shown again after it was left leaves nothing behind', async () => {
   const at = await place();
