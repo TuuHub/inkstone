@@ -8,13 +8,20 @@ import { MARKED, rowsOf } from '../board-rows.ts';
 import { SIZES, type Content } from '../board.ts';
 import { escaped, lined, tint, TONED, type Draw } from './kind.ts';
 
-const checklist: Draw = (first, _rest, text) => {
-  const title = MARKED.test(first) ? '' : first.trim();
+/** A first line without a mark is the title; each other line that says something is a thing to do. */
+export function checklistRead(text: string) {
   const lines = text.split('\n');
+  const title = MARKED.test(lines[0]!) ? '' : lines[0]!.trim();
   const items = rowsOf('checklist', text).map((at) => lines[at]!).map((line) => {
     const [, mark = '', said = line] = MARKED.exec(line) ?? [];
-    return `<li${mark.trim() ? ' data-done' : ''}><i></i><span>${escaped(said.trim())}</span></li>`;
+    return { done: Boolean(mark.trim()), said: said.trim() };
   });
+  return { title, items };
+}
+
+const checklist: Draw = (_first, _rest, text) => {
+  const { title, items: all } = checklistRead(text);
+  const items = all.map(({ done, said }) => `<li${done ? ' data-done' : ''}><i></i><span>${escaped(said)}</span></li>`);
   return `<div class="ink-card ink-checklist">${title ? `<h3>${escaped(title)}</h3>` : ''}${items.length ? `<ul>${items.join('')}</ul>` : ''}</div>`;
 };
 

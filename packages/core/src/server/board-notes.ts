@@ -2,12 +2,12 @@
 // in words, with every board it puts together or changes, so that it can mend
 // it: and what it says of an item that no item has is refused by its name.
 
-import { columns, tableRows } from '../../../widgets/src/board-kinds/content.ts';
 import { unreadRows } from '../../../widgets/src/board-kinds/charts.ts';
-import { facing, gaps, labelSize, lengthOf, type Box } from '../../../widgets/src/board-routes.ts';
-import { boardFrom, isBoard, type Board, type Line, type Node } from '../../../widgets/src/board.ts';
+import { facing, gaps, holds, labelPlace, labelSize, lengthOf, type Box, type Hold, type Point } from '../../../widgets/src/board-routes.ts';
+import { boardFrom, isBoard, type Board, type Line, type Node, type Side } from '../../../widgets/src/board.ts';
 import { codeIn } from '../../../widgets/src/code.ts';
 import { byTemml } from '../../../text/src/temml.ts';
+import { tall } from './board-measure.ts';
 import { Mistake } from './mistake.ts';
 
 // --- What is not known of it ----------------------------------------------------------------------
@@ -84,56 +84,10 @@ export function checkChange(change: unknown, now: string): string[] {
 export const long = (text: string) => lengthOf(text, 14, 7.3, 4);
 /** How many lines it takes at this width, about. */
 export const lines = (said: string[], width: number, scale = 1) => said.reduce((sum, line) => sum + Math.max(1, Math.ceil((long(line) * scale) / Math.max(14, width))), 0);
-const said = (all: string[]) => all.map((line) => line.trim()).filter(Boolean);
-
-/** How high each has to be for its words, as board-draw.ts would find by looking. What is not here keeps the height it has. */
-const HIGH: Record<string, (item: Node, all: string[]) => number> = {
-  rect: ({ w }, all) => lines(all, w - 26) * 20 + 18,
-  rounded: ({ w }, all) => lines(all, w - 26) * 20 + 18,
-  terminal: ({ w }, all) => lines(all, w - 2 * Math.min(24, w / 5)) * 20 + 18,
-  parallelogram: ({ w }, all) => lines(all, w - 2 * Math.min(20, w / 5)) * 20 + 18,
-  hexagon: ({ w }, all) => lines(all, w - 2 * Math.min(24, w / 5)) * 20 + 18,
-  ellipse: ({ w }, all) => (lines(all, w * 0.72) * 20) / 0.66,
-  diamond: ({ w }, all) => (lines(all, w * 0.58) * 20) / 0.4,
-  cylinder: ({ w }, all) => lines(all, w - 24) * 20 + 44,
-  document: ({ w }, all) => lines(all, w - 24) * 20 + 28,
-  note: ({ w }, all) => lines(all, w - 32) * 20 + 32,
-  actor: ({ w }, all) => 56 + 2 * lines(all, w) * 20,
-  text: ({ w }, all) => lines(all, w) * 20,
-  heading: ({ w }, all) => lines(all, w, 1.43) * 28,
-  callout: ({ w }, all) => lines(all, w - 32) * 20 + 24,
-  card: ({ w }, all) => lines(all, w - 34) * 20 + (all.length > 1 ? 30 : 26),
-  stat: ({ w }, all) => 62 + lines(all.slice(1), w - 34) * 20,
-  person: ({ w }, all) => lines(all, w - 80) * 20 + 26,
-  list: (_item, all) => 44 + (all.length - 1) * 32,
-  checklist: ({ w }, all) => 22 + lines(all, w - 56) * 24,
-  code: ({ w }, all) => lines(all, w - 34, 1.07) * 20 + 26,
-  quote: ({ w }, all) => lines(all, w - 34, 1.07) * 24 + 16,
-  kanban: ({ w }, all) => {
-    const cards = said(all.slice(1));
-    return 38 + cards.reduce((sum, card) => sum + lines([card], w - 44) * 20 + 22, cards.length ? 4 : 0);
-  },
-  timeline: ({ w }, all) => said(all).reduce((sum, line) => {
-    const at = line.search(/[|｜]/u);
-    return sum + lines([line.slice(at + 1)], w - (at < 0 ? 20 : 28 + Math.min(long(line.slice(0, at)), w * 0.4))) * 20 + 12;
-  }, -12),
-  funnel: (_item, all) => said(all).length * 34 + 24,
-  progress: (_item, all) => said(all).length * 36 + 20,
-  pie: (_item, all) => said(all).length * 20 + 36,
-  table: ({ w }, all) => {
-    const rows = tableRows(all.join('\n'));
-    if (!rows.length) return 0;
-    const wide = columns(rows, w);
-    return rows.reduce((sum, row, at) => sum + Math.max(at ? 28 : 32, lines2(row, wide, w) * 20 + 8), 2);
-  },
-};
-/** Of a row, the lines of the cell that takes most. */
-const lines2 = (row: string[], wide: number[], w: number) => Math.max(1, ...row.map((cell, at) => lines([cell], (w * wide[at]!) / 100 - 24)));
 
 /** A thing as it will stand: no smaller than its words ask. */
 export function standing(item: Node): Box {
-  const need = item.text ? HIGH[item.kind]?.(item, item.text.split('\n')) ?? 0 : 0;
-  return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(need)), kind: item.kind };
+  return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(tall(item.kind, item.text ?? '', item.w))), kind: item.kind };
 }
 
 // --- What would look wrong -------------------------------------------------------------------------
@@ -142,6 +96,79 @@ export function standing(item: Node): Box {
 const TOUCH = 4;
 const on = (a: Box, b: Box) => gaps(a, b).every((room) => room < -TOUCH);
 const covers = (a: Box, b: Box) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
+
+// --- Where the words of lines stand -----------------------------------------------------------------
+
+/** Where a line takes hold of a side, and which way it leaves it. */
+function port({ x, y, w, h }: Box, { side, by }: Hold): { at: Point; out: Point } {
+  if (side === 'left' || side === 'right') return { at: { x: side === 'left' ? x : x + w, y: y + h / 2 + by }, out: { x: side === 'left' ? -1 : 1, y: 0 } };
+  return { at: { x: x + w / 2 + by, y: side === 'top' ? y : y + h }, out: { x: 0, y: side === 'top' ? -1 : 1 } };
+}
+/** How far before the side it is to reach a line of right angles turns, as it is drawn. */
+const TURN = 24;
+
+/**
+ * About the way a line goes between two things: straight, round one corner, or across and over with the turn near its
+ * end. Null where the sides it is held by ask for more than that, which only the drawing finds out.
+ */
+function way(from: { at: Point; out: Point }, to: { at: Point; out: Point }): Point[] | null {
+  const [a, b] = [from.at, to.at];
+  const ahead = (b.x - a.x) * from.out.x + (b.y - a.y) * from.out.y;
+  const entered = (a.x - b.x) * to.out.x + (a.y - b.y) * to.out.y;
+  if (ahead < 0 || entered < 0) return null;
+  const level = from.out.x !== 0;
+  // Into a side that is at right angles to the one it left.
+  if (level !== (to.out.x !== 0)) return [a, level ? { x: b.x, y: a.y } : { x: a.x, y: b.y }, b];
+  if (from.out.x === to.out.x && from.out.y === to.out.y) return null;
+  if (Math.abs(level ? b.y - a.y : b.x - a.x) < 1) return [a, b];
+  const turn = ahead - Math.min(TURN, ahead / 2);
+  const [first, second] = level ? [{ x: a.x + from.out.x * turn, y: a.y }, { x: a.x + from.out.x * turn, y: b.y }] : [{ x: a.x, y: a.y + from.out.y * turn }, { x: b.x, y: a.y + from.out.y * turn }];
+  return [a, first, second, b];
+}
+
+/** The place so far along a way. */
+function along(points: Point[], ratio: number): Point {
+  const pieces = points.slice(1).map((end, at) => Math.hypot(end.x - points[at]!.x, end.y - points[at]!.y));
+  let left = ratio * pieces.reduce((sum, piece) => sum + piece, 0);
+  const at = pieces.findIndex((piece) => (left <= piece ? true : (left -= piece, false)));
+  if (at < 0) return points.at(-1)!;
+  const [a, b] = [points[at]!, points[at + 1]!];
+  const part = pieces[at] ? left / pieces[at] : 0;
+  return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part };
+}
+
+/**
+ * Two lines whose words would be printed over each other. The drawing puts the words of each where no thing and no words
+ * before it lie, along the line or beside it (board-draw.ts), so this is what is left where there was no such place.
+ * Said of those that leave or reach one side together, or are both straight: there the way is known.
+ */
+function* overprinted(lines: readonly Line[], boxes: Map<string, Box>): Generator<[Line, Line]> {
+  const held = holds(lines, boxes);
+  const inTheWay = [...boxes.values()].filter((box) => box.kind !== 'frame');
+  const placed: { line: Line; words: Box; straight: boolean; ends: string[] }[] = [];
+  for (const line of lines) {
+    if (!line.text || typeof line.from !== 'string' || typeof line.to !== 'string') continue;
+    const [a, b] = [boxes.get(line.from), boxes.get(line.to)];
+    if (!a || !b) continue;
+    const side = (own: Box, other: Box, said: Side | undefined) => said ?? facing(own, other);
+    const [out, into] = [side(a, b, line.fromSide), side(b, a, line.toSide)];
+    if (!out || !into) continue;
+    const points = way(port(a, { side: out, by: held.get(line.id)?.from?.by ?? 0 }), port(b, { side: into, by: held.get(line.id)?.to?.by ?? 0 }));
+    if (!points) continue;
+    const size = labelSize(line.text);
+    const { distance, offset = { x: 0, y: 0 } } = labelPlace((ratio) => along(points, ratio), size, inTheWay);
+    const at = along(points, distance);
+    const words: Box = { x: at.x + offset.x - size[0] / 2, y: at.y + offset.y - size[1] / 2, w: size[0], h: size[1] };
+    const one = { line, words, straight: points.length === 2, ends: [`${line.from} ${out}`, `${line.to} ${into}`] };
+    for (const other of placed) {
+      const known = (other.straight && one.straight) || other.ends.some((end) => one.ends.includes(end));
+      if (known && on(other.words, one.words)) yield [other.line, one.line];
+    }
+    placed.push(one);
+    inTheWay.push(words);
+  }
+}
+
 /** As many as are of use at once. */
 const MOST = 10;
 /** Wider than this, a board in an article is shrunk until its words are hard to read. */
@@ -181,6 +208,10 @@ function* wrong(board: Board): Generator<string> {
     const room = gaps(a, b)[sideways ? 0 : 1];
     const need = labelSize(line.text)[sideways ? 0 : 1] + 8;
     if (room < need) yield `The words of line "${line.id}" need about ${need} between "${String(line.from)}" and "${String(line.to)}", which have ${Math.max(0, Math.round(room))}: move them apart or say it shorter.`;
+  }
+
+  for (const [one, other] of overprinted(lineList, boxes)) {
+    yield `The words of lines "${one.id}" and "${other.id}" are printed over each other: let them leave by sides of their own ("fromSide", "toSide"), move what they join further apart, or say one shorter.`;
   }
 
   for (const item of nodes) {

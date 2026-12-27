@@ -1,4 +1,4 @@
-import { escaped, tint, TONED, type Draw } from './kind.ts';
+import { escaped, split, tint, TONED, type Draw } from './kind.ts';
 import type { Flow } from '../board.ts';
 
 /** The lines that say something, without the room around them. */
@@ -14,12 +14,46 @@ const TIMES: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, 万: 1e4, 亿: 1
 
 /** `label: number`, by the last colon. Without a number all of it is the label. */
 function stage(line: string): { label: string; count: string; value: number | null } {
-  const at = Math.max(line.lastIndexOf(':'), line.lastIndexOf('：'));
-  const count = line.slice(at + 1).trim();
-  const found = at < 0 ? null : COUNT.exec(count);
+  const [label = '', count = ''] = split(line) ?? [];
+  const found = COUNT.exec(count);
   const value = found ? Number(found[1]!.replaceAll(',', '')) * (TIMES[(found[2] ?? found[3] ?? '').toLowerCase()] ?? 1) : NaN;
-  return Number.isFinite(value) ? { label: line.slice(0, at).trim(), count, value: Math.max(0, value) } : { label: line, count: '', value: null };
+  return Number.isFinite(value) ? { label, count, value: Math.max(0, value) } : { label: line, count: '', value: null };
 }
+
+/** A first line without a number is the title, where later ones have one. */
+export function funnelRead(text: string) {
+  const stages = said(text.split('\n')).map(stage);
+  const title = stages.length > 1 && stages[0]!.value === null && stages.some((one) => one.value !== null) ? stages.shift()!.label : '';
+  return { title, stages };
+}
+
+/** `when | what`, one event a line. As with a chart: a first line that is no event is the title, where the rest say when. */
+export function timelineRead(text: string) {
+  const lines = said(text.split('\n'));
+  const title = lines.length > 1 && !/[|｜]/u.test(lines[0]!) && lines.slice(1).some((line) => /[|｜]/u.test(line)) ? lines.shift()! : '';
+  const rows = some(lines, '').map((line) => {
+    const at = line.search(/[|｜]/u);
+    return at < 0 ? ['', line] as const : [line.slice(0, at).trim(), line.slice(at + 1).trim()] as const;
+  });
+  return { title, rows };
+}
+
+/** The names of the four quarters, and what was put in each. */
+export function quadrantRead(text: string) {
+  const names: string[] = [];
+  const quarters: string[][] = [[], [], [], []];
+  let last = 3;
+  for (const line of text.split('\n')) {
+    const put = /^\s*[@＠]([1-4])(?![\da-z])/iu.exec(line);
+    const words = line.slice(put?.[0].length ?? 0).trim();
+    if (put) last = Number(put[1]) - 1;
+    else if (names.length < 4) { names.push(words); continue; }
+    if (words) quarters[last]!.push(words);
+  }
+  return { names, quarters };
+}
+
+const titled = (title: string, inside: string) => (title ? `<div class="ink-titled"><h3>${escaped(title)}</h3>${inside}</div>` : inside);
 
 /** What has an order or a place of its own. */
 export const FLOWS: Record<Flow, Draw> = {
@@ -29,16 +63,10 @@ export const FLOWS: Record<Flow, Draw> = {
   }).join('')}</ol>`,
 
   timeline: (_first, _rest, text) => {
-    const lines = said(text.split('\n'));
-    // As with a chart: a first line that is no event is the title, where the rest say when.
-    const title = lines.length > 1 && !/[|｜]/u.test(lines[0]!) && lines.slice(1).some((line) => /[|｜]/u.test(line)) ? lines.shift()! : '';
-    const rows = some(lines, '').map((line) => {
-      const at = line.search(/[|｜]/u);
-      return at < 0 ? ['', line] as const : [line.slice(0, at).trim(), line.slice(at + 1).trim()] as const;
-    });
+    const { title, rows } = timelineRead(text);
     const dated = rows.some(([when]) => when);
     const list = `<ol class="ink-timeline${dated ? ' ink-dated' : ''}">${rows.map(([when, what]) => `<li>${dated ? `<b>${escaped(when)}</b>` : ''}<i><u></u></i><p>${escaped(what)}</p></li>`).join('')}</ol>`;
-    return title ? `<div class="ink-titled"><h3>${escaped(title)}</h3>${list}</div>` : list;
+    return titled(title, list);
   },
 
   kanban: (first, rest) => {
@@ -47,28 +75,20 @@ export const FLOWS: Record<Flow, Draw> = {
   },
 
   quadrant: (_first, _rest, text) => {
-    const names: string[] = [];
-    const quarters: string[][] = [[], [], [], []];
-    let last = 3;
-    for (const line of text.split('\n')) {
-      const put = /^\s*[@＠]([1-4])(?![\da-z])/iu.exec(line);
-      const words = line.slice(put?.[0].length ?? 0).trim();
-      if (put) last = Number(put[1]) - 1;
-      else if (names.length < 4) { names.push(words); continue; }
-      if (words) quarters[last]!.push(words);
-    }
+    const { names, quarters } = quadrantRead(text);
     return `<div class="ink-quadrant">${quarters.map((things, at) => `<section>${names[at] ? `<h3>${escaped(names[at])}</h3>` : ''}${things.length ? `<ul>${things.map((thing) => `<li>${escaped(thing)}</li>`).join('')}</ul>` : ''}</section>`).join('')}</div>`;
   },
 
   funnel: (_first, _rest, text) => {
-    const stages = some(said(text.split('\n')), '').map(stage);
+    const read = funnelRead(text);
+    const stages = some(read.stages, stage(''));
     const counted = stages.some((one) => one.value !== null);
     const most = stages.reduce((all, one) => Math.max(all, one.value ?? 0), 0);
-    return `<ol class="ink-funnel">${stages.map(({ label, count, value }, at) => {
+    return titled(read.title, `<ol class="ink-funnel">${stages.map(({ label, count, value }, at) => {
       // With no number anywhere it still narrows, evenly.
       const share = counted ? (value ?? 0) / (most || 1) : 1 - (at * 0.6) / Math.max(1, stages.length - 1);
       return `<li><p>${escaped(label)}</p><i style="width:${(share * 100).toFixed(1)}%"></i><b>${escaped(count)}</b></li>`;
-    }).join('')}</ol>`;
+    }).join('')}</ol>`);
   },
 };
 
@@ -140,5 +160,5 @@ export const FLOWS_ABOUT = [
   'timeline (280x208): one event per line, "when | what", down a vertical line; a line without "|" has no date, and a first one without it is the title where later ones have it.',
   'kanban (240x240): one column of a kanban board. The first line is its name, shown with the count; each other line is a card. Put several side by side for a board.',
   'quadrant (400x320): a 2x2 matrix. The first four lines name the quarters (top left, top right, bottom left, bottom right); then "@1 thing" puts a thing in quarter 1, up to "@4".',
-  'funnel (280x200): one stage per line, "label: number", largest first; each bar is as wide as its number, with the label on its left and the number on its right.',
+  'funnel (280x200): one stage per line, "label: number", largest first; each bar is as wide as its number, with the label on its left and the number on its right. A first line without a number is the title where later ones have one.',
 ].join('\n');

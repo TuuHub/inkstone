@@ -1,6 +1,8 @@
 // A board an agent drew without one number, as a reader sees it: every word in
 // its box, no box on another, and no line through a box it does not join.
 
+import { boardNotes, standing } from '../../packages/core/src/server/board-notes.ts';
+import { boardFrom } from '../../packages/widgets/src/board.ts';
 import { expect, test, textOf, type Page } from './page.ts';
 
 const MERMAID = `flowchart TD
@@ -156,3 +158,69 @@ test('a line finds its own way once a person moves a thing so that the sides it 
     return items.filter(({ kind }) => kind === 'line').map(({ id, fromSide, toSide }) => [id, fromSide ?? null, toSide ?? null]);
   }).toEqual([['a-b', 'bottom', 'top'], ['b-c', null, null]]);
 });
+
+/** One of each kind that grows with its words, in the widths agents give them. */
+const GROWING: [kind: string, w: number, text: string][] = [
+  ['stat', 94, '3280 元\n本月支出'], ['stat', 292, '约 41.7 万元\n少收金额'], ['list', 196, '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元'],
+  ['switch', 196, '超支提醒'], ['field', 196, '金额\n0.00'], ['segments', 196, '餐饮\n交通'], ['button', 60, '首页'], ['tag', 88, 'NEEDS A SECOND LOOK'],
+  ['card', 160, 'Internationalization\nWHAT EVERY READER SEES, IN CHINESE TOO: 每一种语言里读者看到的东西'], ['person', 196, '负责审核的值班编辑老师\nSenior editor of the whole magazine'], ['person', 196, '王芳'],
+  ['callout', 280, '故障点：支付服务 → MySQL，连接池耗尽，要让人一眼看出坏在哪里'], ['text', 160, '10 月 18 日 · 订单服务发版后支付失败，回滚后恢复'], ['heading', 240, '记账 App 的四个页面和跳转'],
+  ['rect', 120, '身体信息表有 14 项，看不出离家最近的店在哪'], ['terminal', 160, 'Publish to every subscriber now'], ['parallelogram', 176, '下载 App、用手机号注册'], ['hexagon', 176, '前台签到、跟教练练 60 分钟'],
+  ['ellipse', 196, '订单服务发版后支付失败回滚后恢复连接池耗尽要能看出先后'], ['diamond', 160, '风险分超过 80？'], ['cylinder', 132, '内容数据库'], ['document', 160, '收到训练小结、被推荐 30 节课包'], ['note', 176, '「哪个不会嫌我基础差」'], ['actor', 64, '值班的陈静'],
+  ['checklist', 240, '发版前\n[x] 补压测\n[ ] 给连接池使用率加告警，回滚做成一键，事务里不许调外部接口'], ['code', 240, 'ts\nconst paid = await gateway.charge(order, { amount: 58 });'],
+  ['quote', 240, '万一去不了钱退不退\n—— 一个健身新手'], ['kanban', 200, '待办\n给连接池使用率加告警\n发版前补压测'], ['table', 360, '要做的事|负责人|什么时候前\n给连接池使用率加告警|李文博|10 月 25 日\n事务里不许调外部接口，也不许在事务里等别人|陈静|10 月 30 日'],
+  ['timeline', 280, '14:02 | 订单服务发版 v3.8.1\n14:31 | 定位到支付服务的数据库连接池耗尽'], ['steps', 280, '听说\n注册\n挑教练\n约课付款\n到店上课\n课后'], ['funnel', 280, '本季每一步还剩多少\n线索（条）: 3200\n签约（家）: 96'],
+  ['quadrant', 440, '价值高投入小\n价值高投入大\n价值低投入小\n价值低投入大\n@1 发票自动开具\n@1 续费提醒\n@2 数据中台\n@3 帮助中心改版'],
+  ['progress', 280, '年度目标\n营收（万元）: 1860/2800\n新签客户（家）: 96/130'], ['pie', 296, '本月分类占比\n餐饮: 42%\n交通: 13%\n购物: 31%\n娱乐: 14%\n看不出是哪一类的那些零零碎碎的开销: 1%'],
+  ['bars', 296, '每周花费（元）\n第 1 周: 620\n第 2 周: 980'], ['trend', 432, '14:00 到 14:50 的支付错误率\n14:00: 0.3%\n14:10: 18%'],
+];
+
+test('what the server takes a thing to be tall is what it is drawn', async ({ inside: page }) => {
+  // Each as tall as its words alone make it, in rows with room between them.
+  const items = GROWING.map(([kind, w, text], at) => ({ id: `n${at}`, kind, x: (at % 4) * 480, y: Math.floor(at / 4) * 480, w, h: 1, text }));
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Tall' } });
+  expect(made.status(), await made.text()).toBe(201);
+  await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+  await expect(page.locator('.x6-node')).toHaveCount(items.length);
+  await expect.poll(async () => {
+    const drawn = await page.locator('.x6-node foreignObject').evaluateAll((all) => Object.fromEntries(all.map((one) => [one.closest('.x6-node')!.getAttribute('data-cell-id')!, Number(one.getAttribute('height'))])));
+    // Never less, or the notes miss what lies on what; and no more, or they tell of what is not there.
+    return items.flatMap((item) => {
+      const [taken, is] = [standing({ ...item, h: 0 }).h, drawn[item.id]!];
+      return Math.abs(is - taken) > 4 ? [`${item.kind} ${item.w}: drawn ${is}, taken for ${taken}`] : [];
+    });
+  }).toEqual([]);
+});
+
+/** Two things level with each other, `gap` apart, with a line each way, and a wall close above and below. */
+const walled = (gap: number) => [
+  { id: 'a', kind: 'rect', x: 0, y: 0, w: 100, h: 40, text: 'a' }, { id: 'b', kind: 'rect', x: 100 + gap, y: 0, w: 100, h: 40, text: 'b' },
+  { id: 'up', kind: 'rect', x: 40, y: -64, w: 120 + gap, h: 60, text: '' }, { id: 'down', kind: 'rect', x: 40, y: 44, w: 120 + gap, h: 60, text: '' },
+  { id: 'go', kind: 'line', from: 'a', to: 'b', text: '收到' }, { id: 'back', kind: 'line', from: 'b', to: 'a', text: '收到' },
+];
+/** Lines whose words the drawing has to move off one another, and lines whose words have nowhere to go. */
+const WORDS_OF_LINES: [name: string, items: object[]][] = [
+  ['two that leave one side', [
+    { id: 'pay', kind: 'rect', x: 404, y: 660, w: 132, h: 64, text: '支付服务' }, { id: 'db', kind: 'cylinder', x: 736, y: 608, w: 132, h: 92, text: 'MySQL' }, { id: 'wx', kind: 'rect', x: 736, y: 736, w: 132, h: 60, text: '微信支付' },
+    { id: 'c3', kind: 'line', from: 'pay', to: 'db', fromSide: 'right', toSide: 'left', text: '✕ 连接池耗尽' }, { id: 'c4', kind: 'line', from: 'pay', to: 'wx', fromSide: 'right', toSide: 'left', text: '调用' },
+  ]],
+  ['two straight ones on small things', [
+    { id: 'a', kind: 'tag', x: 0, y: 0, text: 'a' }, { id: 'b', kind: 'tag', x: 400, y: 0, text: 'b' },
+    { id: 'go', kind: 'line', from: 'a', to: 'b', text: '发出' }, { id: 'back', kind: 'line', from: 'b', to: 'a', text: '收到' },
+  ]],
+  ['two with no room but the way between', walled(80)],
+];
+
+for (const [name, items] of WORDS_OF_LINES) {
+  test(`the server says words of lines are printed over each other where they are drawn so: ${name}`, async ({ inside: page }) => {
+    const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Words' } });
+    expect(made.status(), await made.text()).toBe(201);
+    await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+    await expect(page.locator('.x6-edge-label')).toHaveCount(2);
+    const said = boardNotes(boardFrom(JSON.stringify({ board: 1, items }))).filter((note) => note.includes('printed over'));
+    await expect.poll(() => page.locator('.x6-edge-label').evaluateAll(([one, other]) => {
+      const [a, b] = [one!.getBoundingClientRect(), other!.getBoundingClientRect()];
+      return a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 1 && b.bottom > a.top + 1;
+    })).toBe(said.length > 0);
+  });
+}

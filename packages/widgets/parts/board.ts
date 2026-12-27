@@ -215,6 +215,8 @@ void (async () => {
     ? (room - size * view.s) / 2 - from * view.s
     : Math.min(MARGIN - from * view.s, Math.max(room - MARGIN - (from + size) * view.s, at)));
   let nearness: HTMLButtonElement | null = null;
+  /** The buttons at the foot of a window it has to itself. */
+  let zooms: HTMLDivElement | null = null;
   function place() {
     view.x = held(view.x, all.x, all.width, view.width);
     view.y = held(view.y, all.y, all.height, view.height);
@@ -233,10 +235,13 @@ void (async () => {
   function fit() {
     view.width = innerWidth;
     const across = (view.width - MARGIN * 2) / Math.max(1, all.width);
-    view.all = large ? Math.min(CLOSEST, across, (innerHeight - MARGIN * 2) / Math.max(1, all.height)) : Math.min(1, across);
-    view.height = large ? innerHeight : Math.ceil(all.height * view.all + MARGIN * 2);
+    // What lay under the buttons would not be seen, so the room ends above them.
+    const room = zooms?.getBoundingClientRect().top ?? innerHeight;
+    view.all = large ? Math.min(CLOSEST, across, (room - MARGIN * 2) / Math.max(1, all.height)) : Math.min(1, across);
+    view.height = large ? room : Math.ceil(all.height * view.all + MARGIN * 2);
     view.s = view.all;
-    graph.resize(view.width, view.height);
+    // Brought nearer, it goes on down behind them.
+    graph.resize(view.width, large ? innerHeight : view.height);
     place();
   }
   /** Nearer or further, with what is at this point staying there. */
@@ -277,7 +282,7 @@ void (async () => {
     return made;
   };
   if (!measuring && !still && large) {
-    const zooms = bar('ink-zoom');
+    zooms = bar('ink-zoom');
     button(zooms, 'Smaller', '−', () => zoom(0.8));
     nearness = button(zooms, 'Fit the window', '%', fit);
     button(zooms, 'Larger', '+', () => zoom(1.25));

@@ -108,15 +108,22 @@ const UNSEEN = /[\ufe0f\p{Emoji_Modifier}]/u;
 
 /** About how long a line of words is, by what a Han letter, a space and any other take of it. A picture is as wide as a Han letter and a little more, however many code points make it. */
 export function lengthOf(text: string, han: number, letter: number, space = letter): number {
-  let [sum, joined] = [0, false];
+  let sum = 0;
+  for (const one of taking(text)) sum += HAN.test(one) ? han : one === ' ' ? space : FLAG.test(one) ? han * 0.6 : isPicture(one) ? han * 1.2 : letter;
+  return sum;
+}
+
+export const isPicture = (one: string): boolean => PICTURE.test(one) && one > '\u2000';
+
+/** The code points that take room of their own: not what only says how the one before looks, nor what is joined into one picture with it. */
+export function* taking(text: string): Generator<string> {
+  let joined = false;
   for (const one of text) {
     if (one === '\u200d') { joined = true; continue; }
     if (joined && PICTURE.test(one)) { joined = false; continue; }
     joined = false;
-    if (UNSEEN.test(one)) continue;
-    sum += HAN.test(one) ? han : one === ' ' ? space : FLAG.test(one) ? han * 0.6 : PICTURE.test(one) && one > '\u2000' ? han * 1.2 : letter;
+    if (!UNSEEN.test(one)) yield one;
   }
-  return sum;
 }
 
 const said = (line: string) => lengthOf(line, 12, 6.5);

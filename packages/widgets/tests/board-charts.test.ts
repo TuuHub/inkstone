@@ -94,3 +94,14 @@ test('every rule is the board\'s own, and agents are told of each kind', () => {
   for (const rule of CHARTS_CSS) expect(rule).toMatch(/^(?:\.inkboard |@container \(width < [\d.]+px\)\{\.inkboard )/u);
   for (const kind of ['bars (320x200)', 'trend (320x200)', 'pie (320x200)', 'progress (280x64)']) expect(CHARTS_ABOUT).toContain(kind);
 });
+
+test('a title that holds a time or a colon is a title, and no point of the chart', () => {
+  for (const title of ['14:00 到 14:50 的支付错误率', '支付错误率（%），14:00–14:50', '支付错误率：14:00 到 14：50 的', '14:00:00 到 14:50:00 的错误率', '2024 年：3 个最大的问题', 'Errors between 9:00 and 10:00']) {
+    const html = drawn('trend', `${title}\n14:00: 0.3%\n14:10：18%\n14:20:42%`);
+    expect([title, titled(html), values(html)]).toEqual([title, title, ['0.3%', '18%', '42%']]);
+    expect(unreadRows('trend', `${title}\n14:00: 0.3%`)).toEqual([]);
+  }
+  // A time is a label like any other, and one with no number after it says so, not the minutes.
+  expect(values(drawn('bars', 'Seen\n14:00: 3\n14:10\n14:20：42\nQ1:30'))).toEqual(['3', '—', '42', '30']);
+  expect(titled(drawn('progress', '到 14:30 为止\nA: 3/5'))).toBe('到 14:30 为止');
+});

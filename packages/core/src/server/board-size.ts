@@ -4,8 +4,10 @@
 // grows onto what is below. board-place.ts puts them where they go.
 
 import { tableRows } from '../../../widgets/src/board-kinds/content.ts';
+import { funnelRead } from '../../../widgets/src/board-kinds/flows.ts';
 import { SIZES, sizeOf, type Board, type Part } from '../../../widgets/src/board.ts';
-import { lines, long, standing } from './board-notes.ts';
+import { tall } from './board-measure.ts';
+import { long } from './board-notes.ts';
 
 /** Added to what the estimate says, which knows nothing of the type it is set in. */
 const SLACK = 1.1;
@@ -64,7 +66,7 @@ function broad(kind: string, text: string, usual: number): number {
       return Math.max(usual, Math.min(WIDEST, each.reduce((sum, one) => sum + one, 0)));
     }
     case 'quadrant': return Math.max(usual, Math.min(640, 2 * Math.min(300, most + 40)));
-    case 'funnel': return Math.max(usual, Math.min(480, most * 2));
+    case 'funnel': return Math.max(usual, Math.min(480, Math.max(...funnelRead(text).stages.map(({ label, count }) => wide(`${label}${count}`))) * 2));
   }
   const around = AROUND[kind as Part];
   if (!around) return usual;
@@ -75,32 +77,6 @@ function broad(kind: string, text: string, usual: number): number {
   return Math.max(usual, Math.ceil(want / 8) * 8);
 }
 
-/** How tall the kinds grow at this width that board-notes.ts has no rule for, or too short a one for this. */
-const HIGH: Partial<Record<Part, (all: string[], width: number) => number>> = {
-  switch: (all, w) => lines(all.slice(0, 1), w - 92) * 20 + 28,
-  field: (all, w) => lines(all.slice(0, 1), w - 8) * 20 + lines(all.slice(1), w - 40) * 20 + 36,
-  list: (all) => 52 + (all.length - 1) * 35,
-  tag: (all, w) => lines(all, w - 20) * 16 + 8,
-  // The first line is the number, in large letters.
-  stat: (all, w) => lines(all.slice(0, 1), w - 34, 2.2) * 34 + lines(all.slice(1), w - 34) * 20 + 40,
-  progress: (all, w) => all.reduce((sum, row) => sum + lines([row], w - 72) * 20 + 22, 24),
-  funnel: (all, w) => all.reduce((sum, row) => sum + Math.max(40, lines([row], w * 0.4) * 20 + 24), 60),
-  steps: (all, w) => 44 + 18 * Math.max(...all.map((one) => lines([one], w / all.length - 10))),
-  quadrant: (all, w) => {
-    const names = all.filter((line) => !/^\s*[@＠][1-4]/u.test(line)).slice(0, 4);
-    const quarters = [0, 0, 0, 0];
-    let last = 3;
-    for (const line of all.slice(names.length)) {
-      const put = /^\s*[@＠]([1-4])/u.exec(line);
-      if (put) last = Number(put[1]) - 1;
-      // Each thing takes a chip of its own, at most one to a row here.
-      const words = line.slice(put?.[0].length ?? 0).trim();
-      if (words) quarters[last]! += lines([words], w / 2 - 44) * 20 + 8;
-    }
-    return 2 * (48 + Math.max(...quarters)) + 8;
-  },
-};
-
 /** The width and height of a thing: what was said of either is kept, and it is never smaller than its words. */
 export function sized(kind: string, text: string, parts: Board['parts'] = {}, given: { w?: number; h?: number } = {}): { w: number; h: number } {
   const [usualW, usualH] = sizeOf(kind, parts);
@@ -109,12 +85,8 @@ export function sized(kind: string, text: string, parts: Board['parts'] = {}, gi
   const all = said(text);
   let need = 0;
   if (all.length && kind !== 'html' && kind !== 'frame') {
-    if (own) need = lines(all, w - 40) * 20 + 32;
-    else {
-      // Narrower by as much as its letters are broader than the estimate knows.
-      const by = broadened(text);
-      need = HIGH[kind as Part]?.(all, w / by) ?? standing({ id: '', kind, x: 0, y: 0, w: w / by / SLACK, h: 0, text }).h;
-    }
+    // One a board brings is taken to be words in a card. The rest are measured a little narrower than they are.
+    need = own ? all.reduce((sum, line) => sum + Math.ceil((long(line) * SLACK) / Math.max(14, w - 40)), 0) * 20 + 32 : tall(kind, text, w / SLACK);
   }
   return { w: Math.ceil(w), h: Math.max(given.h ?? usualH, Math.ceil(need / 8) * 8) };
 }

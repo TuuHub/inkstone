@@ -1,4 +1,4 @@
-import { amount, escaped, type Draw } from './kind.ts';
+import { amount, escaped, split, type Draw } from './kind.ts';
 import type { Chart } from '../board.ts';
 
 // A drawing is told no width or height, so what is measured is left to CSS: the marks are placed in shares of
@@ -9,11 +9,6 @@ interface Datum { label: string; said: string; value: number | null }
 /** What stands for a number that could not be read: never 0, which would be taken for one. */
 const NONE = '—';
 
-/** `label: number`, by the last colon. */
-function split(line: string): [label: string, after: string] | null {
-  const at = Math.max(line.lastIndexOf(':'), line.lastIndexOf('：'));
-  return at < 0 ? null : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
-}
 function datum(line: string): Datum | null {
   const [label, after] = split(line) ?? [];
   const value = after === undefined ? null : amount(after);
@@ -22,7 +17,7 @@ function datum(line: string): Datum | null {
 const bare = (line: string): Datum => ({ label: line.replace(/[:：]$/u, ''), said: NONE, value: null });
 
 /** A first line that is no data is the title. */
-function read(text: string, one: (line: string) => Datum | null = datum): { title: string; data: Datum[] } {
+export function read(text: string, one: (line: string) => Datum | null = datum): { title: string; data: Datum[] } {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
   const title = lines.length && !one(lines[0]!) ? lines.shift()! : '';
   return { title, data: lines.map((line) => one(line) ?? bare(line)) };
@@ -45,12 +40,12 @@ const named = ({ label, said }: Datum) => escaped(label ? `${label}: ${said}` : 
 
 /** How wide a column has to be for a value of so many letters, and for a word of a label. */
 const VALUES = [24, 36, 52, 68, 96];
-const LABELS = [16, 24, 28, 32, 48, 64];
+export const LABELS = [16, 24, 28, 32, 48, 64];
 /** Of how many columns one label is left, as they get narrower. */
 const STRIDES = [2, 4, 8, 16];
 const HAN = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]/u;
 const wide = (text: string) => [...text].reduce((sum, letter) => sum + (HAN.test(letter) ? 13 : 7), 0);
-const fit = (steps: number[], need: number) => steps.find((step) => step >= need) ?? steps.at(-1)!;
+export const fit = (steps: number[], need: number) => steps.find((step) => step >= need) ?? steps.at(-1)!;
 /** What all the labels begin with up to a mark, such as a year: said once on the first, so that the rest can be told apart where they are cut short. */
 function begun(labels: string[]): number {
   if (labels.length < 2) return 0;
@@ -61,7 +56,7 @@ function begun(labels: string[]): number {
   return labels.every((label) => label.length > same) && same > 2 ? same : 0;
 }
 /** A label may go in two lines: its longest word has to fit, and two letters of what breaks anywhere. */
-const longest = (label: string) => Math.max(0, ...label.split(/\s+/u).map((word) => (HAN.test(word) ? Math.min(wide(word), 26) : wide(word))));
+export const longest = (label: string) => Math.max(0, ...label.split(/\s+/u).map((word) => (HAN.test(word) ? Math.min(wide(word), 26) : wide(word))));
 
 function columns(of: 'bars' | 'trend', text: string): string {
   const { title, data } = read(text);
@@ -129,7 +124,7 @@ function pie(text: string): string {
 
 const SHARE = /^(\d+(?:\.\d+)?) ?[/／] ?(\d+(?:\.\d+)?)$/u;
 /** `value`: how much of the bar is filled, of 100. */
-function step(line: string): Datum | null {
+export function step(line: string): Datum | null {
   const [label, after] = split(line) ?? [];
   const [, done, of] = (after === undefined ? null : SHARE.exec(after)) ?? [];
   if (done) return { label: label!, said: `${done}/${of}`, value: (Number(done) / Number(of)) * 100 || 0 };

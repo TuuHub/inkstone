@@ -168,3 +168,22 @@ test('on a phone a finger on a board goes down the page, two bring it nearer, an
   await expect(page.frameLocator('dialog iframe').getByText('and round')).toBeVisible();
   await context.close();
 });
+
+// The buttons that bring it nearer float over the foot of the window.
+test('a board that has the window to itself lies clear of the buttons on it', async ({ inside: page }) => {
+  // As wide for its height as the window, so that all of it reaches into the corners.
+  const corners = { board: 1, items: [{ id: 'a', kind: 'rect', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'rect', x: 608, y: 528, text: 'Last' }] };
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(corners), title: 'Corners' } });
+  expect(made.status(), await made.text()).toBe(201);
+  const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.goto(`${src}#large`);
+  await expect(page.locator('.x6-node')).toHaveCount(2);
+  const buttons = page.locator('.ink-zoom');
+  await expect(buttons).toBeVisible();
+  const last = page.locator('.x6-node[data-cell-id="z"]');
+  await expect.poll(async () => {
+    const [thing, over] = [(await last.boundingBox())!, (await buttons.boundingBox())!];
+    return thing.y + thing.height <= over.y || thing.x + thing.width <= over.x;
+  }).toBe(true);
+});

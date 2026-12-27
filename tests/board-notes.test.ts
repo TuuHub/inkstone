@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { boardNotes, checkChange, checkedCode } from '#core/server/board-notes.ts';
+import { boardNotes, checkChange, checkedCode, standing } from '#core/server/board-notes.ts';
 import { boardFrom } from '#widgets/board.ts';
 import { Place } from './fakes.ts';
 
@@ -38,6 +38,55 @@ test('lines that lie on each other, words with no room, rows with no number and 
   expect(notes([{ id: 'f', kind: 'formula', x: 0, y: 0, text: '\\frac{a}{b' }])[0]).toContain('does not parse');
   expect(notes([rect('a', 0, 0), rect('b', 1400, 0)])[0]).toContain('The board is 1560 wide');
   expect(notes(Array.from({ length: 30 }, (_, at) => rect(`n${at}`, 0, 0))).at(-1)).toMatch(/^And \d+ more like these\.$/u);
+});
+
+// What agents drew in the benchmark, which the server took without a word while the page showed one thing on another.
+test('a number that wraps, a list and a switch are as tall to the notes as they are drawn', () => {
+  const stats = notes([
+    { id: 'spent', kind: 'stat', x: 352, y: 124, w: 94, text: '3280 元\n本月支出' },
+    { id: 'last', kind: 'list', x: 352, y: 224, w: 196, h: 128, text: '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元' },
+  ]);
+  expect(stats).toEqual(['"spent" grows to about 122 high for its words and runs into "last": put "last" at y 270 or lower.']);
+  const list = notes([
+    { id: 'last', kind: 'list', x: 344, y: 292, w: 212, h: 132, text: '最近三笔\n午饭\u300032 元\n地铁\u30006 元\n超市\u3000158.5 元' },
+    { id: 'add', kind: 'button', x: 344, y: 436, w: 212, h: 40, text: '＋ 记一笔' },
+  ]);
+  expect(list).toEqual(['"last" grows to about 154 high for its words and runs into "add": put "add" at y 470 or lower.']);
+  const switched = notes([
+    { id: 'warn', kind: 'switch', x: 692, y: 256, w: 196, h: 32, text: '超支提醒' },
+    { id: 'export', kind: 'button', x: 692, y: 296, w: 94, text: '导出账单' },
+  ]);
+  expect(switched).toEqual(['"warn" grows to about 46 high for its words and runs into "export": put "export" at y 326 or lower.']);
+});
+
+// tests/browser/board-layout.browser.ts holds this to what is drawn.
+test('words of one line printed over those of another are said, where the drawing has no other place for them', () => {
+  const printed = expect.stringContaining('The words of lines "go" and "back" are printed over each other: let them leave by sides of their own ("fromSide", "toSide")');
+  // Level with each other, a line each way, and a wall close above and below.
+  const walled = (gap: number) => [
+    rect('a', 0, 0, { w: 100, h: 40 }), rect('b', 100 + gap, 0, { w: 100, h: 40 }),
+    rect('up', 40, -64, { w: 120 + gap, h: 60, text: '' }), rect('down', 40, 44, { w: 120 + gap, h: 60, text: '' }),
+    line('go', 'a', 'b', { text: '收到' }), line('back', 'b', 'a', { text: '收到' }),
+  ];
+  expect(notes(walled(80))).toEqual([printed]);
+  // With more of a way between, the words of one go along it, clear of the other's.
+  expect(notes(walled(200))).toEqual([]);
+  // Where there is room beside, the drawing moves them there, and there is nothing to say.
+  expect(notes([
+    rect('pay', 404, 660, { w: 132, h: 64, text: '支付服务' }),
+    { id: 'db', kind: 'cylinder', x: 736, y: 608, w: 132, h: 92, text: 'MySQL' },
+    rect('wx', 736, 736, { w: 132, h: 60, text: '微信支付' }),
+    line('c3', 'pay', 'db', { fromSide: 'right', toSide: 'left', text: '✕ 连接池耗尽' }),
+    line('c4', 'pay', 'wx', { fromSide: 'right', toSide: 'left', text: '调用' }),
+  ])).toEqual([]);
+  expect(notes([{ id: 'a', kind: 'tag', x: 0, y: 0, text: 'a' }, { id: 'b', kind: 'tag', x: 400, y: 0, text: 'b' }, line('go', 'a', 'b', { text: '发出' }), line('back', 'b', 'a', { text: '收到' })])).toEqual([]);
+});
+
+test('a picture of several code points is measured as one for its height too', () => {
+  const high = (text: string) => standing({ id: 'c', kind: 'rect', x: 0, y: 0, w: 160, h: 0, text }).h;
+  // A family of seven code points is one picture on the page, and so is one with a tone of skin.
+  expect(high('👨‍👩‍👧‍👦'.repeat(6))).toBe(high('😀'.repeat(6)));
+  expect(high('👍🏽❤️'.repeat(3))).toBe(high('😀'.repeat(6)));
 });
 
 test('a field that nothing is made of is refused by its name', () => {

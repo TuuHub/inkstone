@@ -73,3 +73,14 @@ test('a funnel is as wide at each stage as its number', () => {
   for (const text of [`a: ${'9'.repeat(400)}\nb: 1`, 'a: -5\nb: -1', 'a: 0', '']) for (const width of widths(text)) expect(width >= 0 && width <= 100).toBe(true);
   expect(FLOWS.funnel('', [], '')).toContain('<li>');
 });
+
+test('a funnel takes a first line without a number for its title, where later ones have one', () => {
+  const html = drawn('funnel', '本季每一步还剩多少\n线索: 3200 条\n签约: 96 家');
+  expect(html).toContain('<div class="ink-titled"><h3>本季每一步还剩多少</h3><ol class="ink-funnel">');
+  expect(all(html, /<p>([^<]*)<\/p>/gu)).toEqual(['线索', '签约']);
+  const timed = drawn('funnel', '14:00 到 14:50 的转化\nSeen: 90\nPaid: 9');
+  expect(timed).toContain('<h3>14:00 到 14:50 的转化</h3>');
+  expect(all(timed, /width:([\d.]+)%/gu)).toEqual(['100.0', '10.0']);
+  // With no number anywhere, every line is a stage, and a single one is too.
+  for (const text of ['A\nB', 'Only', 'A: 1\nB']) expect(drawn('funnel', text)).not.toContain('<h3>');
+});

@@ -1,0 +1,165 @@
+// The scorer of the drawing benchmark (bench/board): a board with nothing wrong,
+// boards broken in one way each, and it says exactly that. It needs no page of
+// the app: it draws in a Chromium of its own, which is why it is here.
+
+import { expect, test } from '@playwright/test';
+
+import { CHECKS, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
+import tasks from '../../bench/board/tasks.json' with { type: 'json' };
+import { DONE, line, node, type Said } from './boards-done.ts';
+import { SCENES } from './scenes-done.ts';
+
+const TASKS = tasks as unknown as Task[];
+const taskOf = (id: string) => TASKS.find((task) => task.id === id)!;
+
+const code = (items: Said[]) => JSON.stringify({ board: 1, items });
+
+/** A frame with two steps in it, a branch and a note of somebody's: nothing wrong with it. */
+const CLEAN: Said[] = [
+  { id: 'f', kind: 'frame', x: 0, y: 0, w: 480, h: 160, text: '接入层' },
+  node('a', 40, 56, '提交', { tone: 'red' }),
+  node('b', 280, 56, '审批'),
+  node('c', 280, 232, '打款 1,200 元'),
+  line('ab', 'a', 'b', { text: '好' }),
+  line('bc', 'b', 'c'),
+  { id: 'n', kind: 'note', x: 40, y: 237, text: '别忘了' },
+];
+const TASK: Task = {
+  id: 't', title: 't', ask: '',
+  seed: [{ id: 'a', kind: 'rect', x: 40, y: 56, w: 160, h: 72, text: '提交' }],
+  loose: ['n'],
+  may: { a: ['tone'] },
+  words: ['提交', '审批', '打款', '1200', '好'],
+  links: [['提交', '审批'], ['审批', '打款']],
+  unlinked: [['提交', '打款']],
+  tones: { a: 'red' },
+  inside: { 接入层: ['提交', '审批'] },
+  order: ['提交', '审批'],
+};
+const changed = (id: string, more: object) => CLEAN.map((item) => (item.id === id ? { ...item, ...more } : item));
+const without = (...ids: string[]) => CLEAN.filter((item) => !ids.includes(item.id));
+
+const FIELD: Said = { id: 'code', kind: 'field', x: 640, y: 400, w: 160, text: '验证码\n请输入' };
+
+const BROKEN: [string, Check[], Said[]][] = [
+  ['two things overlap', ['overlap'], [...CLEAN, node('d', 640, 0, ''), node('e', 720, 40, '')]],
+  ['a thing sticks out of its frame', ['overlap'], [...CLEAN, { id: 'g', kind: 'frame', x: 640, y: 0, w: 240, h: 160 }, node('d', 800, 56, '')]],
+  ['words outgrow their shape', ['clipped'], [...CLEAN, node('d', 640, 400, '一\n二\n三\n四\n五')]],
+  ['words are cut off', ['clipped'], [...CLEAN, { id: 'd', kind: 'bars', x: 640, y: 400, text: `${'很长的标签'.repeat(12)}: 3\n乙: 5` }]],
+  ['a line runs through a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 36], [840, 36])]],
+  ['a line runs along the edge of a thing', ['through'], [...CLEAN, node('d', 640, 0, ''), line('l', [600, 72], [840, 72])]],
+  // The way there is too long to be gone round, so the line goes straight through both, and its arrow is under the second.
+  ['a line runs under the things it joins', ['through'], [...CLEAN, node('d', 640, 400, ''), node('e', 2440, 752, ''), line('l', 'd', 'e', { fromSide: 'left', toSide: 'bottom' })]],
+  // Words are moved off things, and off other lines where there is room. Between two that run close by there is none.
+  ['a label is covered', ['label'], [...CLEAN, line('l', [640, 36], [840, 36], { text: '好' }), line('m', [640, 29], [840, 29]), line('o', [640, 43], [840, 43])]],
+  ['lines lie on each other', ['lines'], [...CLEAN, line('l', [640, 0], [840, 0]), line('m', [700, 0], [900, 0])]],
+  // The side it is to reach is only 20px on from where it leaves.
+  ['a line is curled up on itself', ['lines'], [...CLEAN, node('d', 640, 400, ''), node('e', 740, 528, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'left' })]],
+  ['edges miss by a little', ['align'], [...CLEAN, node('d', 640, 0, ''), node('e', 645, 136, '')]],
+  ['a word is missing', ['words'], changed('c', { text: '打款' })],
+  ['a connection is missing', ['links'], without('bc')],
+  ['what was to go is there', ['links'], [...CLEAN, line('ac', 'a', 'c', { fromSide: 'bottom', toSide: 'left' })]],
+  ['a thing in a frame touches its edge', ['overlap'], [...CLEAN, { id: 'g', kind: 'frame', x: 640, y: 0, w: 240, h: 160 }, node('d', 720, 56, '')]],
+  // Level with the middle of the field and its name together, and so not with what one types in.
+  ['a button beside a field is not level with its box', ['align'], [...CLEAN, FIELD, { id: 'get', kind: 'button', x: 820, y: 412, text: '获取' }]],
+  // The first line is taken for the title, and the next has no date.
+  ['a timeline begins with an event that has no date', ['asked'], [...CLEAN, { id: 'd', kind: 'timeline', x: 640, y: 400, text: '时间线\n筹备\n3 月 | 立项' }]],
+  ['something was moved that was not to be', ['kept'], changed('a', { w: 176, x: 32 })],
+  ['something was not done', ['asked'], changed('a', { tone: 'blue' })],
+  ['html cannot be measured', ['board'], [...CLEAN, { id: 'h', kind: 'html', x: 640, y: 400, code: '<p>x</p>' }]],
+];
+
+test.describe('the scorer of boards', () => {
+  // One scorer for all of them, one after another.
+  test.describe.configure({ mode: 'default' });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'the scorer draws in Chromium whatever BROWSER says, so the run in Chromium holds it');
+
+  let scorer: Scorer;
+  test.beforeAll(async () => { scorer = await openScorer(); });
+  test.afterAll(() => scorer?.close());
+
+  const wrong = async (task: Task, codes: string[]) => {
+    const { found } = await scorer.score(task, codes);
+    return Object.fromEntries(CHECKS.flatMap((check) => (found[check]?.length ? [[check, found[check]]] : [])));
+  };
+
+  test('nothing is wrong with a board that is right', async () => expect(await wrong(TASK, [code(CLEAN)])).toEqual({}));
+  for (const [name, checks, items] of BROKEN) {
+    test(name, async () => expect(Object.keys(await wrong(TASK, [code(items)]))).toEqual(checks));
+  }
+
+  test('a connection may go by way of a thing that no link names, such as a question', async () => {
+    const by = [...without('bc'), node('q', 560, 144, '多吗'), line('bq', 'b', 'q', { fromSide: 'right', toSide: 'top' }), line('qc', 'q', 'c', { fromSide: 'bottom', toSide: 'right' })];
+    expect(await wrong(TASK, [code(by)])).toEqual({});
+  });
+
+  test('a knot in a line under its own words is not seen', async () => {
+    const two = [node('d', 640, 124, '', { kind: 'diamond' }), node('e', 640, 284, '', { kind: 'diamond' })];
+    const joined = (more: object) => code([...CLEAN, ...two, line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top', ...more })]);
+    expect(Object.keys(await wrong(TASK, [joined({})]))).toEqual(['lines']);
+    expect(await wrong(TASK, [joined({ text: '正常' })])).toEqual({});
+  });
+
+  test('a button level with the box of the field it stands beside', async () => {
+    expect(await wrong(TASK, [code([...CLEAN, FIELD, { id: 'get', kind: 'button', x: 820, y: 424, text: '获取' }])])).toEqual({});
+  });
+
+  test('the middle of a frame is nothing that what stands beside it has to line up with', async () => {
+    const beside = [{ id: 'g', kind: 'frame', x: 640, y: 0, w: 240, h: 150 }, node('d', 920, 46, '')];
+    expect(await wrong(TASK, [code([...CLEAN, ...beside])])).toEqual({});
+  });
+
+  // A word that a line break parts is on the screen all the same.
+  test('words broken over two lines are seen, and not those of two things, nor two numbers as one', async () => {
+    const note = node('m', 720, 0, '「我也该\n动一动了」\n3\n280\nRelease\nplan', { kind: 'note', w: 200, h: 200 });
+    const items = [...CLEAN, note, node('d', 720, 224, '蓝牙芯片'), node('e', 720, 320, '晚到一周')];
+    const seen = (words: string[]) => wrong({ ...TASK, words }, [code(items)]);
+    expect(await seen(['我也该动一动了', 'release plan', '280'])).toEqual({});
+    expect(await seen(['3280', '蓝牙芯片晚到一周'])).toEqual({ words: ['"3280" is not to be seen', '"蓝牙芯片晚到一周" is not to be seen'] });
+    expect(await wrong({ ...TASK, order: ['提交', '我也该动一动了'] }, [code(items)])).toEqual({});
+  });
+
+  test('no board, one that cannot be read, an empty one', async () => {
+    for (const codes of [[], ['{"board":1,"items":[{"id":"a"}]}'], [code([])]]) {
+      const { found } = await scorer.score(TASK, codes);
+      expect(found.board).toHaveLength(1);
+      expect(CHECKS.filter((check) => found[check] !== null)).toEqual(['board']);
+    }
+  });
+
+  const all = { ...DONE, ...SCENES };
+  for (const [id, done] of Object.entries(all)) {
+    test(`${id}: done well, it passes`, async () => expect(await wrong(taskOf(id), [code(done(taskOf(id)))])).toEqual({}));
+  }
+
+  test('each edit, each hard task and each scene can be passed', () => {
+    expect(TASKS.filter((task) => task.seed || task.set).map((task) => task.id).filter((id) => !all[id])).toEqual([]);
+  });
+
+  // Or a run could fail for words that nobody asked it to write.
+  test('what a scene is to show, its asking says', () => {
+    const bare = (said: string) => said.replace(/\s/gu, '');
+    for (const task of TASKS.filter((one) => one.set === 'scenes')) {
+      expect([task.id, task.words.flat().filter((word) => !bare(task.ask).includes(bare(word)))]).toEqual([task.id, []]);
+    }
+  });
+
+  // Or the scorer could take one thing for another, and pass a line that was never drawn.
+  test('a name a connection goes by is said by one thing only', () => {
+    for (const task of TASKS.filter((one) => one.set === 'hard')) {
+      const things = DONE[task.id]!(task).filter((item) => item.kind !== 'line' && item.kind !== 'frame');
+      const names = [...new Set([...task.links ?? [], ...task.unlinked ?? []].flat())];
+      expect([task.id, names.filter((name) => things.filter((item) => String(item.text).includes(name)).length !== 1)]).toEqual([task.id, []]);
+    }
+  });
+
+  // Or a run could not pass without changing what it was not asked to.
+  test('before an edit nothing is wrong but what is to be done, and for tidying the mess', async () => {
+    for (const task of TASKS.filter((one) => one.seed)) {
+      const found = Object.keys(await wrong(task, [code(task.seed as unknown as Said[])]));
+      const mess = task.id === 'tidy' ? ['overlap', 'through', 'lines', 'align'] : ['words', 'links', 'asked'];
+      expect([task.id, found.filter((check) => !mess.includes(check))]).toEqual([task.id, []]);
+      expect([task.id, found.length > 0]).toEqual([task.id, true]);
+    }
+  });
+});
