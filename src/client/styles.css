@@ -529,6 +529,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-hold > i[data-turn] { top: calc(100% + 24px); left: 50%; border-radius: 50%; cursor: grab; }
 /* One frame around them is enough, and what is one group is one thing. */
 .hand:has(> div > .ink-hold) .x6-widget-selection-inner { border-color: transparent; }
+.hand:has(> div > .ink-hold) .x6-widget-selection-box { margin: -1px; padding: 0; border-radius: 0; }
 .hand:has(> div > .ink-hold[data-one], > div > .ink-anchors) .x6-widget-selection-box { border-color: transparent; }
 .ink-anchors { width: 100%; height: 100%; overflow: visible; }
 .ink-anchors > path { fill: none; stroke: var(--blue); stroke-width: 1.5; pointer-events: stroke; cursor: copy; }

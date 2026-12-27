@@ -92,6 +92,10 @@ test('what is one group is sized and turned as one, and is one step to take back
   await page.keyboard.press('ControlOrMeta+a');
   const hold = dialogOf(page).getByRole('group', { name: 'Selection' });
   const [frame, wall, word] = [(await hold.boundingBox())!, await boxOf(page, 0), await boxOf(page, 2)];
+  // What is around each lies on what is around all, and not beside it.
+  const each = await dialogOf(page).locator('.x6-widget-selection-box').evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).map(({ left, top, right, bottom }) => [left, top, right, bottom]));
+  const most = [Math.min(...each.map(([left]) => left!)), Math.min(...each.map(([, top]) => top!)), Math.max(...each.map(([, , right]) => right!)), Math.max(...each.map(([, , , bottom]) => bottom!))];
+  expect(most.map((value, at) => Math.abs(value - [frame.x - 1, frame.y - 1, frame.x + frame.width + 1, frame.y + frame.height + 1][at]!) < 0.6)).toEqual([true, true, true, true]);
   await drag(page, [frame.x + frame.width, frame.y + frame.height], [frame.x + frame.width * 1.5, frame.y + frame.height * 1.5]);
   const now = async (at: number) => { const { x, y, width, height } = await boxOf(page, at); return [x, y, width, height].map(Math.round); };
   // Each as much larger, and as much further from the corner that stays.
