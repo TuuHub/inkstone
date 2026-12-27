@@ -7,7 +7,7 @@
 // Bounds: 400 texts of up to four blocks each, from a list of what has broken such things before.
 //
 // Not here: what runs inside a frame, which the browser keeps apart, and how a browser that is
-// not jsdom reads the same markup (tests/browser). Styles are not looked at (tests/safe.test.ts).
+// not jsdom reads the same markup. Styles are not looked at (tests/safe.test.ts).
 import { JSDOM } from 'jsdom';
 
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
