@@ -153,13 +153,16 @@ test.describe('for whom things may move', () => {
     const shaken = await page.evaluateHandle(() => {
       const { style } = document.querySelector<HTMLElement>('.app')!;
       let moves = 0;
-      return { pictures: new Promise<number>((done) => {
+      const real = window.requestAnimationFrame.bind(window);
+      return { real, pictures: new Promise<number>((done) => {
         window.requestAnimationFrame = (draw) => window.setTimeout(() => {
           draw(performance.now());
           if (style.translate) moves += 1; else if (moves) done(moves);
         }, 200);
       }) };
     });
+    // One that was asked for before is not among them, and is let go by: the page could be shaken in it, and be still in the next.
+    await shaken.evaluate(({ real }) => new Promise<void>((done) => { real(() => real(() => done())); }));
     await page.keyboard.type('B');
     // Counted and not timed: how long each takes is up to the machine this runs on. At this pace it is a second and a half.
     expect(await shaken.evaluate(({ pictures }) => pictures)).toBeLessThan(8);
