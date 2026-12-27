@@ -142,7 +142,10 @@ export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'ma
 
 /** Draws again what is now said of it: its words, its place, its size, and a line's ends. */
 export function redraw(cell: Cell, item: Item): void {
-  cell.setData({ ...item }, { overwrite: true });
+  // The box of an html thing is made anew when told of a change, and what runs in it begins again. A move is no reason to.
+  const was = cell.getData<Node | undefined>();
+  const still = item.kind === 'html' && was?.code === (item as Node).code && was?.text === item.text && was?.tone === item.tone;
+  cell.setData({ ...item }, { overwrite: true, silent: still });
   if (item.kind === 'line') {
     const edge = cell as Edge;
     const { source, target, router, connector } = edgeOf(item as Line, 0);

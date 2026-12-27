@@ -11,12 +11,12 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, boardIds, PARTS, sizeOf, TONES, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, LONGEST, PARTS, sizeOf, TONES, WORDS, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { useWorld } from '../library.tsx';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Hang, say } from '../ui/ui.tsx';
+import { Button, composing, Dialog, Hang, say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 import { keepLive, raise, type Live } from './live.ts';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
@@ -86,7 +86,7 @@ interface Box { x: number; y: number; w: number; h: number; s: number }
 /** Words being written, over the thing they are written in. `item`: that thing as it was then. `fresh`: it was put down for these words. */
 interface Writing extends Box { id: string; item: Item; fresh: boolean }
 /** What is chosen, and where it is on the stage. */
-interface Picked { ids: string[]; x: number; top: number; bottom: number; html: Node | null }
+interface Picked { ids: string[]; x: number; top: number; bottom: number; html: Node | null; copies: boolean }
 
 /** Where words are written in a thing: over it, or for a line in the middle of it. */
 function boxOf(at: Graph, cell: Cell): Box {
@@ -95,6 +95,9 @@ function boxOf(at: Graph, cell: Cell): Box {
   const [w, h] = cell.isNode() ? [box.width, box.height] : [160 * s, 28 * s];
   return { x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, w, h, s };
 }
+
+/** What of the chosen can be copied: a line that is joined to what is not chosen would bring that with it. */
+const copyable = (chosen: Cell[]) => chosen.filter((cell) => !cell.isEdge() || [cell.getSourceCell(), cell.getTargetCell()].every((end) => !end || chosen.includes(end)));
 
 /** `onWrong`: it cannot be drawn. */
 export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; code: string; onClose: () => void; onWrong: (error: Error) => void }) {
@@ -142,7 +145,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const box = at.localToGraph(at.getCellsBBox(cells)!);
     const [first] = cells;
     const item = cells.length === 1 && first!.isNode() ? first!.getData<Node>() : null;
-    setPicked({ ids: cells.map((cell) => cell.id), x: box.x + box.width / 2, top: box.y, bottom: box.y + box.height, html: item?.kind === 'html' ? itemOf(first!) as Node : null });
+    setPicked({ ids: cells.map((cell) => cell.id), x: box.x + box.width / 2, top: box.y, bottom: box.y + box.height, html: item?.kind === 'html' ? itemOf(first!) as Node : null, copies: copyable(cells).length > 0 });
   }, []);
 
   const write = React.useCallback((cell: Cell, fresh = false) => {
@@ -210,6 +213,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         container: holder, async: false, autoResize: stage,
         grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
         scaling: { min: FARTHEST, max: CLOSEST },
+        // A press on the point of a box is no line yet: it is one once the pointer leaves the point.
+        magnetThreshold: 'onleave',
         connecting: {
           snap: { radius: 24 }, allowBlank: true, allowLoop: false, allowNode: true, allowPort: true, highlight: true,
           // Without ends of its own: given ones would win over the things it is pulled between.
@@ -227,6 +232,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
       const mine = keepPicture(map, id, place);
       picture.current = mine;
+      // Whoever drew here last may have left before the picture was taken.
+      if (place.now() === on.name) mine.check();
       /** The box that words are written in goes where its thing went. */
       const along = () => setWriting((now) => { const cell = now && at.getCellById(now.id); return cell ? { ...now, ...boxOf(at, cell) } : now; });
       const hand = keepLive(at, map, stage, {
@@ -372,7 +379,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     at.resetSelection(cells);
   };
   const again = () => step((at) => {
-    at.copy(chosen().toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true });
+    const cells = copyable(chosen());
+    if (!cells.length) return;
+    at.copy(cells.toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true });
     paste(at);
   });
   const tone = (next: Tone | 'none') => step(() => {
@@ -418,8 +427,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       name, width: item.w, height: item.h, fills: false, body: null,
       save: async (_base, change) => {
         const cell = graph.current?.getCellById(item.id);
+        if (!cell) return;
         // On what stands there now, which others may have changed.
-        if (cell) step(() => redraw(cell, { ...itemOf(cell), code: change((itemOf(cell) as Node).code!) } as Item));
+        const next = change((itemOf(cell) as Node).code!);
+        if (next.length > LONGEST) throw new Error(t('File too large'));
+        step(() => redraw(cell, { ...itemOf(cell), code: next } as Item));
       },
     },
   }), (error: Error) => say(error.message, { bad: true }));
@@ -437,7 +449,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     else if (command && key === 'z') { if (event.shiftKey) live.current?.redo(); else live.current?.undo(); }
     else if (command && key === 'y') live.current?.redo();
     else if (command && key === 'a') at.resetSelection(at.getCells());
-    else if (command && (key === 'c' || key === 'x')) { at.copy(chosen(), { deep: true }); if (key === 'x') remove(); }
+    else if (command && (key === 'c' || key === 'x')) { const cells = copyable(chosen()); if (cells.length) at.copy(cells, { deep: true }); if (key === 'x') remove(); }
     else if (command && key === 'v') step(() => { if (!at.isClipboardEmpty()) paste(at); });
     else if (command && key === 'd') again();
     else if (key === 'delete' || key === 'backspace') remove();
@@ -483,7 +495,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
             {(['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => tone(one)} />)}
             {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ id: picked!.html!.id, code: picked!.html!.code! })} />}
             {picked!.html && <Button icon="brush" label={t('Change on screen')} onClick={() => goInside(picked!.html!)} />}
-            <Button icon="copy" label={t('Duplicate')} onClick={again} />
+            {picked!.copies && <Button icon="copy" label={t('Duplicate')} onClick={again} />}
             <Button icon="up" label={t('Bring to front')} onClick={() => step(() => raise(chosen(), live.current!.top()))} />
             <Button icon="trash" label={t('Delete')} onClick={remove} />
           </div>
@@ -494,13 +506,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
             // The key: writing in another one starts over.
             key={writing.id}
             aria-label={t('Text@hand')}
+            maxLength={WORDS}
             defaultValue={writing.item.text ?? ''}
             ref={(field) => { if (field && !field.dataset.begun) { field.dataset.begun = 'true'; requestAnimationFrame(() => { field.focus(); field.select(); }); } }}
             style={{ left: writing.x, top: writing.y, width: writing.w, height: writing.h, fontSize: 14 * writing.s, lineHeight: `${20 * writing.s}px` }}
             onBlur={(event) => written(event.target.value)}
             onKeyDown={(event) => {
               event.stopPropagation();
-              if (event.nativeEvent.isComposing) return;
+              if (composing(event)) return;
               if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) { event.preventDefault(); stage!.focus({ preventScroll: true }); }
             }}
           />
@@ -532,7 +545,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       {coding && (
         <Dialog label={t('Code')} onClose={() => setCoding(null)}>
           <div className="wish">
-            <textarea className="area ed-make-code" rows={12} aria-label={t('Code')} spellCheck={false} autoCapitalize="off" value={coding.code} onChange={(event) => setCoding({ ...coding, code: event.target.value })} />
+            <textarea className="area ed-make-code" rows={12} aria-label={t('Code')} maxLength={LONGEST} spellCheck={false} autoCapitalize="off" value={coding.code} onChange={(event) => setCoding({ ...coding, code: event.target.value })} />
             <div>
               <Button onClick={() => setCoding(null)}>{t('Cancel')}</Button>
               <Button kind="main" disabled={!coding.code.trim()} onClick={coded}>{coding.id ? t('Update') : t('Insert')}</Button>

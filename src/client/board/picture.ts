@@ -143,6 +143,8 @@ export interface Picture {
   changed: () => void;
   /** The text holds this code from elsewhere, which may lack what was done here. */
   came: (code: string) => void;
+  /** The text may hold an older picture than the board: one is taken if so. */
+  check: () => void;
   /** Somebody else did something: theirs is the later change, and one picture is to hold both. */
   heard: () => void;
   /** Takes it now, if one is owed. */
@@ -194,6 +196,7 @@ export function keepPicture(map: Y.Map<unknown>, id: string, place: Place): Pict
   const changed = () => { owed = true; mine = true; later(AFTER_MS + Math.random() * SPREAD_MS); };
   return {
     changed,
+    check: () => { owed = true; later(AFTER_MS + Math.random() * SPREAD_MS); },
     // Behind the one who did it, so that two do not put a picture there at once.
     heard: () => { if (owed) later(AFTER_MS + SPREAD_MS * (1 + Math.random() * 2)); },
     came: (code) => { const board = now(); if (mine && board && !says(code, board)) changed(); },

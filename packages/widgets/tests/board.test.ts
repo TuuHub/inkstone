@@ -36,6 +36,13 @@ test('its code holds nothing a browser takes for a tag, and reads back the same'
   expect(boardFrom(made).items[0]).toMatchObject({ code: '<p></script></p>' });
 });
 
+test('a board has one code, in whatever order its own components were told', () => {
+  // Two who have one open learn of the parts in different orders, and each would take the other's picture for another board.
+  const [price, plan] = [{ html: '<b>{title}</b>' }, { html: '<i>{title}</i>' }];
+  const one: Board = { board: 1, parts: { price, plan }, items: [] };
+  expect(boardCode(one)).toBe(boardCode({ board: 1, parts: { plan, price }, items: [] }));
+});
+
 test('a board brings components of its own, and keeps them', () => {
   const with_ = JSON.stringify({ board: 1, parts: { price: { html: '<h3>{title}</h3>', w: 200 } }, items: [{ id: 'a', kind: 'price', x: 0, y: 0 }] });
   const board = boardFrom(with_);

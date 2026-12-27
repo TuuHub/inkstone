@@ -301,7 +301,7 @@ test('who has a post open is told to those who may see it, and to nobody else', 
   say(one, { body: 'post-shared', caret: ['b', 'c'] });
   expect(await until(() => here(two)[1]) as object).toEqual({ ...heard, caret: ['b', 'c'] });
   // On a board of it: the pointer and what is held, and no more of it than fits.
-  say(one, { body: 'post-shared', caret: ['b', 'c'], board: { id: 'plan', at: [40, -8], picked: ['a', 7, 'x'.repeat(100), 'b'], more: 'not this' } });
+  say(one, { body: 'post-shared', caret: ['b', 'c'], board: { id: 'plan', at: [40, -8], picked: ['a', 7, 'x'.repeat(100), 'constructor', '__proto__', 'b'], more: 'not this' } });
   const { caret: _, ...there } = heard as Extract<FromServer, { type: 'here' }> & { line: string };
   expect(await until(() => here(two)[2]) as object).toEqual({ ...there, board: { id: 'plan', at: [40, -8], picked: ['a', 'b'] } });
   say(one, { body: 'post-shared', board: { id: 'plan', at: [1e9, 0], picked: Array.from({ length: 500 }, (_one, at) => `thing-${at}`) } });

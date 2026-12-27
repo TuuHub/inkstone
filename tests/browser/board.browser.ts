@@ -309,3 +309,102 @@ test('a board brings components of its own, and nothing in them runs', async ({ 
   expect(await page.evaluate(() => (window as { ran?: number }).ran)).toBeUndefined();
   await expect(dialogOf(page).locator('script, [onerror]')).toHaveCount(0);
 });
+
+test('what a hand does by the way breaks nothing', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  // More words than a thing holds would take the thing away with them.
+  await writing(page).fill('Draft '.repeat(2000));
+  // The Enter that ends the writing of Chinese or Japanese is, in Safari, no longer said to compose.
+  await writing(page).evaluate((field) => field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, bubbles: true })));
+  await expect(writing(page)).toBeVisible();
+  expect((await writing(page).inputValue()).length).toBe(10_000);
+  await writing(page).fill('Draft');
+  await page.keyboard.press('Enter');
+  await expect(thing(page, 'Draft')).toHaveCount(1);
+
+  // A press on the point of a box, without leaving it, is no line.
+  await page.mouse.click(40, 700);
+  await thing(page, 'Draft').hover();
+  const point = (await thing(page, 'Draft').locator('[port="right"]').boundingBox())!;
+  await page.mouse.click(point.x + point.width / 2, point.y + point.height / 2);
+  await expect(lines(page)).toHaveCount(0);
+
+  // Escape in what is opened from the board puts that away, and not the board.
+  await add(page, 'HTML');
+  const code = page.getByRole('dialog', { name: 'Code' });
+  await code.getByRole('textbox', { name: 'Code' }).fill('<p>Kept</p>');
+  await page.keyboard.press('Escape');
+  await expect(code).toHaveCount(0);
+  await expect(dialogOf(page)).toBeVisible();
+
+  // A line alone is not copied with what it joins.
+  await add(page, 'Button');
+  await writing(page).fill('Ship it');
+  await page.keyboard.press('Enter');
+  const [x, y] = await middle(page, 'Ship it');
+  await drag(page, [x, y], [x + 320, y + 160]);
+  await thing(page, 'Draft').hover();
+  const from = (await thing(page, 'Draft').locator('[port="right"]').boundingBox())!;
+  const to = (await thing(page, 'Ship it').locator('.ink-body').boundingBox())!;
+  await drag(page, [from.x + from.width / 2, from.y + from.height / 2], [to.x + to.width / 2, to.y + to.height / 2]);
+  await expect(lines(page)).toHaveCount(1);
+  await page.mouse.click(40, 700);
+  // Half way along it, wherever its corners take it.
+  await page.mouse.click(...await lines(page).locator('path.ink-line').evaluate((path: SVGPathElement): [number, number] => {
+    const at = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+    return [at.x, at.y];
+  }));
+  await expect(dialogOf(page).getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+  await expect(dialogOf(page).getByRole('button', { name: 'Duplicate', exact: true })).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+d');
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(things(page)).toHaveCount(2);
+  await expect(lines(page)).toHaveCount(1);
+});
+
+test('what runs in an html thing goes on while it is moved', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'HTML');
+  const code = page.getByRole('dialog', { name: 'Code' });
+  await code.getByRole('textbox', { name: 'Code' }).fill('<p>Running</p>');
+  await code.getByRole('button', { name: 'Insert', exact: true }).click();
+  const frame = dialogOf(page).locator('.ink-html iframe');
+  await expect(dialogOf(page).frameLocator('.ink-html iframe').getByText('Running')).toBeVisible();
+  await frame.evaluate((element) => { element.dataset.same = 'yes'; });
+  await page.mouse.click(40, 700);
+  const box = (await things(page).boundingBox())!;
+  // All of them: inside the thing, its frame takes the pointer.
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect.poll(async () => (await things(page).boundingBox())!.x).toBeGreaterThan(box.x + 10);
+  // Past the picture that is taken of it, after which the board is read again.
+  await expect(cardOf(page).frameLocator('iframe').frameLocator('iframe').getByText('Running')).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(frame).toHaveAttribute('data-same', 'yes');
+});
+
+test('a board that was left before its picture was taken gets it when opened again', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('First');
+  await page.keyboard.press('Enter');
+  const shown = cardOf(page).frameLocator('iframe');
+  await expect(shown.getByText('First')).toBeVisible();
+
+  // Drawn, and gone at once: the picture is owed for two seconds yet.
+  await add(page, 'Card');
+  await writing(page).fill('Second');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(cardOf(page)).toBeVisible();
+  await expect(shown.getByText('First')).toBeVisible();
+  await expect(shown.getByText('Second')).toHaveCount(0);
+
+  await open(page);
+  await expect(thing(page, 'Second')).toHaveCount(1);
+  await expect(shown.getByText('Second')).toBeVisible();
+});

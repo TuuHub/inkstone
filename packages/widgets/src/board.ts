@@ -34,7 +34,9 @@ const MOST = 2000;
 /** Each of them is a page of its own inside the board's. */
 const MOST_HTML = 50;
 const FAR = 100_000;
-const LONGEST = 200_000;
+/** How long the code of an html thing, and the words of any, can be. What is longer is no item: who writes must stop there. */
+export const LONGEST = 200_000;
+export const WORDS = 10_000;
 
 export class BoardError extends Error {}
 
@@ -50,7 +52,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
   // What every object has of itself, such as `constructor`, would be taken for that where ids are looked up,
   // and what cannot be seen marks where one key of the shared map ends (board-live.ts).
   if (id in {} || [...id].some((letter) => letter < ' ')) not('that id cannot be, take another');
-  if (text !== undefined && (typeof text !== 'string' || text.length > 10_000)) not('"text" is a string');
+  if (text !== undefined && (typeof text !== 'string' || text.length > WORDS)) not('"text" is a string');
   if (tone !== undefined && !(TONES as readonly unknown[]).includes(tone)) not(`"tone" is one of ${TONES.join(', ')}`);
   const words = { ...(text ? { text: text as string } : {}), ...(tone ? { tone: tone as Tone } : {}) };
   if (kind === 'line') {
@@ -126,8 +128,15 @@ export function boardFrom(code: string): Board {
   const { id, items, parts } = parsed(code);
   return whole(items.map((item) => itemFrom(item, parts)), parts, id);
 }
-/** The code of a board. No `<` stands in it, so that no browser takes a part of it for a tag. */
-export const boardCode = ({ id, parts, items }: Board): string => JSON.stringify({ board: 1, ...(id ? { id } : {}), ...(parts && Object.keys(parts).length ? { parts } : {}), items }).replace(/</gu, '\\u003c');
+/**
+ * The code of a board. No `<` stands in it, so that no browser takes a part of
+ * it for a tag. The parts stand by name: two who were told of them in another
+ * order must say the same board with the same code.
+ */
+export const boardCode = ({ id, parts, items }: Board): string => {
+  const named = Object.entries(parts ?? {}).toSorted(([a], [b]) => (a < b ? -1 : 1));
+  return JSON.stringify({ board: 1, ...(id ? { id } : {}), ...(named.length ? { parts: Object.fromEntries(named) } : {}), items }).replace(/</gu, '\\u003c');
+};
 
 /**
  * What was said on top of a board that is there. An item with a known id is

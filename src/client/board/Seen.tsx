@@ -34,7 +34,8 @@ export function Seen({ graph, body, board, view }: { graph: React.RefObject<Grap
       {there.map((one) => {
         const name = nameOf(world, one.by);
         const boxes = (one.board!.picked ?? []).flatMap((id) => {
-          const cell = at.getCellById(id);
+          // What others say they hold is their word: a name that every object has would be taken for a cell.
+          const cell = id in {} ? null : at.getCellById(id);
           return cell ? [{ id, ...at.localToGraph(cell.isNode() ? cell.getBBox() : at.getCellsBBox([cell])!) }] : [];
         });
         const spot = one.board!.at && at.localToGraph({ x: one.board!.at[0], y: one.board!.at[1] });

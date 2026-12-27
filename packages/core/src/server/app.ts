@@ -253,7 +253,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     const spot = Array.isArray(at) && at.length === 2 && at.every((one) => typeof one === 'number' && Math.abs(one) <= BOARD_FAR);
     // As many of what they hold as fit beside the rest.
     let room = PICKED_BYTES;
-    const held = (Array.isArray(picked) ? picked : []).filter((one): one is string => typeof one === 'string' && one.length > 0 && one.length <= 80 && (room -= Buffer.byteLength(one) + 3) >= 0);
+    const held = (Array.isArray(picked) ? picked : []).filter((one): one is string => typeof one === 'string' && one.length > 0 && one.length <= 80 && !(one in {}) && (room -= Buffer.byteLength(one) + 3) >= 0);
     return { id, ...(spot ? { at: [at[0], at[1]] as [number, number] } : {}), ...(held.length ? { picked: held } : {}) };
   }
   /** Where another one is. */
