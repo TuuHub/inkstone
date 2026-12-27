@@ -546,7 +546,7 @@ export class Disk {
     await this.write([...STORES], (tx) => {
       const [meta, records, pending, updates] = (['meta', 'records', 'pending', 'updates'] as const).map((name) => tx.objectStore(name)) as [IDBObjectStore, IDBObjectStore, IDBObjectStore, IDBObjectStore];
       // The texts come last: by then all the others are there.
-      const [before, had, waits, now, known, texts] = [meta.get(ASIDE), records.getAll(), pending.getAll(), meta.get('db'), meta.get('blocks'), updates.getAll()];
+      const [before, had, waits, now, known, shut, texts] = [meta.get(ASIDE), records.getAll(), pending.getAll(), meta.get('db'), meta.get('blocks'), meta.get(SHUT), updates.getAll()];
       texts.onsuccess = () => {
         // Another tab was here first.
         if (now.result && now.result !== db) return;
@@ -564,6 +564,8 @@ export class Disk {
         if (put.texts.length || put.pending.length) all.push(put);
         if (all.length) meta.put(all, ASIDE);
         meta.put(blocks, 'blocks');
+        // Not of the library: its writer has yet to take it back.
+        if (shut.result) meta.put(shut.result, SHUT);
       };
     });
   }
