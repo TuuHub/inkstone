@@ -7,48 +7,58 @@ import type { Tongue } from '#core/shared/words.ts';
 
 export type { Tongue };
 export type Who = 'you' | 'mate' | 'guest';
-/** What is written in one go, and by whom. `wrong` is what the agent finds, and `right` what it puts there. */
-export type Part = [who: Who, words: string] | { wrong: string; right: string };
+/** What is written in one go, and by whom, and whether it leads to another page. `wrong` is what the agent finds, and `right` what it puts there. */
+export type Part = [who: Who, words: string, links?: 'links'] | { wrong: string; right: string };
+/** A page, or one with more of them inside. */
+export type Leaf = string | [name: string, inside: Leaf[]];
 
 export const WORDS = {
   zh: {
     /** Its first `stays` lines stay where they are when the writing begins. */
     title: ['随心记下', '随手发布'], stays: 1,
-    about: '笔记和博客，叫上朋友和 AI 一起写',
+    /** What follows changes all the time: one for each of the screens below. */
+    about: { stays: '写下的一切，', turns: ['归你所有。', '自成知识库。', '与好友共创。', '与 AI 共创。', '即刻发布。'] },
     /** The headline and the line under it can be written over. Then the way in goes on with that. */
-    empty: '写点什么', goOn: '接着写',
-    go: '开始体验', going: '正在打开', further: '继续下滑', full: '现在人太多了，请稍后再试', failed: '无法打开，请重试',
-    docs: '文档', host: '自己部署',
+    empty: '开始书写', goOn: '继续写作',
+    go: '开始体验', going: '正在打开', further: '继续下滑', full: '访问人数已满，请稍后再试', failed: '无法打开，请重试',
+    docs: '文档',
     acts: {
-      write: { title: ['随心记下'], facts: [['断网照样写', '字先存在本机，有网了自动同步'], ['换台设备接着写', '手机和电脑上是同一篇'], ['哪一版都找得回', '改过什么都留着，随时能恢复']] },
-      friends: { title: ['和喜欢的人写'], facts: [['一个链接就能进来', '不用注册，留个名字就行'], ['谁能做什么，你说了算', '可编辑、可批注，或者只读'], ['谁写的，一眼看清', '每个人都有自己的颜色']] },
-      agents: { title: ['和 AI Agent 写'], facts: [['用你自己的 AI', 'Claude、ChatGPT，支持 MCP 的都能接'], ['权限一个一个给', '只读、仅建议，或者直接改'], ['改不改，你点头', '每处改动都标出来，等你接受']] },
-      publish: { title: ['随手发布'], facts: [['用你自己的域名', '写完按一下，文章就在那里'], ['已有的网站也能接', 'Ghost、Hugo、Hexo、Astro、Next.js'], ['样子随你挑', '自带几套主题，也可以用自己的']] },
-      yours: { title: ['都是你的'], facts: [['代码公开', '全在 GitHub 上，谁都能看，也能改'], ['装在自己那里', 'Cloudflare 上点一下，服务器上一行命令'], ['随时能搬走', '导出成 Markdown、Word 或 PDF']] },
+      write: { title: ['随心记下'], facts: [['离线模式', '没有网络，写作从不中断'], ['实时同步', '所有设备，始终如一'], ['完整版本历史', '每一次改动，随时还原']] },
+      library: { title: ['自成知识库'], facts: [['无限层级', '从一个念头，到一座知识库'], ['双向链接', '让每一篇彼此相连'], ['全文搜索', '每一个字，瞬间直达']] },
+      friends: { title: ['与好友共创'], facts: [['链接即邀请', '无需注册，打开即可协作'], ['精细权限', '编辑、批注、只读，逐人设定'], ['实时协作', '每个光标，每处改动，同步呈现']] },
+      agents: { title: ['与 AI 共创'], facts: [['原生支持 MCP', '懂你的 AI 直连你的知识库'], ['独立权限', '只读、建议、编辑，逐个设定'], ['逐条审阅', '每一处改动，由你定夺']] },
+      publish: { title: ['随手发布'], facts: [['自有域名', '一键上线，即刻面世'], ['兼容现有网站', 'Ghost、Hugo、Hexo、Astro、Next.js'], ['精心设计的主题', '开箱即用，亦可完全自定义']] },
+      yours: { title: ['归你所有'], facts: [['开放源代码', '每一行，公开透明'], ['私有部署', 'Cloudflare 一键部署，服务器一行命令'], ['自由导出', 'Markdown、Word、PDF，随时带走']] },
     },
     /** From 張岱, 陶庵夢憶. He went alone, he says, and there are two or three in the boat. */
     text: {
       title: '湖心亭看雪',
       lines: [
-        [['you', '大雪三日，湖中人鸟声俱绝。余拏一小舟，'], { wrong: '独', right: '同' }, ['you', '往湖心亭看雪。']],
+        [['you', '大雪三日，湖中人鸟声俱绝。余拏一小舟，'], { wrong: '独', right: '同' }, ['you', '往'], ['you', '湖心亭', 'links'], ['you', '看雪。']],
         [['you', '湖上影子，惟长堤一痕、湖心亭一点，与余舟一芥、舟中人两三粒而已。']],
         [['you', '到亭上，有两人铺毡对坐，见余，大喜曰：'], ['guest', '「湖中焉得更有此人！」']],
         [['you', '及下船，舟子喃喃曰：'], ['mate', '「莫说相公痴，更有痴似相公者！」']],
       ] as Part[][],
     },
     /** What whoever reads this may put under it. */
-    yours: '你也写一句',
+    yours: '在此写下一行',
     names: { mate: '船夫', guest: '金陵人' },
-    advice: '舟中人有两三粒，不止他一个',
+    advice: '下文“舟中人两三粒”，并非独往',
     /** What they say beside their hands: when they come, and once it is settled. */
     says: {
-      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '「独往」好像不对', chatgpt: '船夫也算一个人', press: '快按！',
-      taken: { mate: '这还差不多', claude: '改好了', chatgpt: '严谨' },
-      left: { mate: '行，我不是人', claude: '听你的', chatgpt: '也对，他写的是心境' },
+      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '“独往”与下文矛盾', chatgpt: '同意，舟中另有船夫', press: '可以发布了',
+      taken: { mate: '这还差不多', claude: '已修改', chatgpt: '前后一致' },
+      left: { mate: '行，我不是人', claude: '保留原文', chatgpt: '“独”是心境，合理' },
       barred: { mate: '不让我写？', guest: '那我看看', friend: '那我看看' }, friend: '我来了',
     },
+    /** All that he wrote, as it could lie in Inkstone: his memories, his encyclopedia and his guide to the lake. `finds`: what is looked for, and what those pages say. */
+    library: {
+      tree: [['陶庵梦忆', ['湖心亭看雪', '龙山雪', '西湖七月半']], ['夜航船', [['天文', ['雪霜', '风云']], '地理']], ['西湖梦寻', ['湖心亭', '断桥']]] as Leaf[],
+      linked: '西湖七月半',
+      finds: '雪', pages: [['湖心亭看雪', '大雪三日，湖中人鸟声俱绝'], ['西湖七月半', '止可看看七月半之人'], ['龙山雪', '天启六年十二月，大雪深三尺许'], ['雪霜', '凡草木花多五出，雪花独六出']],
+    },
     /** What the app itself says in its window. `versions`: the newest first. */
-    net: { kept: '{n} 个字存在本机' },
+    net: { kept: '离线，{n} 字待同步' },
     versions: ['现在', '10 分钟前', '半小时前'],
     linked: 'MCP 已连接',
     me: '张岱',
@@ -61,37 +71,43 @@ export const WORDS = {
   },
   ja: {
     title: ['思うまま書く', 'そのまま届く'], stays: 1,
-    about: '仲間やAIと一緒に書く、ノートとブログ',
+    about: { stays: '書いたものすべてが、', turns: ['あなたのもの。', '知識になる。', '仲間と育つ。', 'AIと育つ。', '世界に届く。'] },
     empty: '何か書く', goOn: '続きを書く',
-    go: '試してみる', going: '開いています', further: 'さらにスクロール', full: 'ただいま混み合っています。しばらくしてからお試しください', failed: '開けませんでした。もう一度お試しください',
-    docs: '使い方', host: 'セルフホスト',
+    go: '試してみる', going: '開いています', further: 'さらにスクロール', full: '現在、定員に達しています。しばらくしてからお試しください', failed: '開けませんでした。もう一度お試しください',
+    docs: '使い方',
     acts: {
-      write: { title: ['思うまま書く'], facts: [['オフラインでも書ける', 'まず端末に保存、つながれば自動で同期'], ['別の端末で続きを', 'スマホでもパソコンでも、同じ原稿'], ['どの版にも戻せる', '変更はすべて履歴に残る']] },
-      friends: { title: ['仲間と書く'], facts: [['リンクひとつで参加', '登録は不要、名前を入れるだけ'], ['権限はあなたが決める', '編集、コメント、または閲覧のみ'], ['誰が書いたか、すぐわかる', '一人ひとりに色がつく']] },
-      agents: { title: ['AIと書く'], facts: [['使い慣れたAIで', 'Claude、ChatGPT、MCP対応ならどれでも'], ['権限はひとつずつ', '閲覧のみ、提案のみ、または直接編集'], ['決めるのはあなた', '変更箇所はすべて表示、承認を待つ']] },
-      publish: { title: ['そのまま届く'], facts: [['自分のドメインで', 'ひと押しで、記事はもうそこに'], ['今あるサイトにも', 'Ghost、Hugo、Hexo、Astro、Next.js'], ['見た目も選べる', '付属のテーマでも、自分のものでも']] },
-      yours: { title: ['ずっと手元に'], facts: [['コードは公開', 'GitHubで誰でも読めて、直せる'], ['自分の場所に置ける', 'Cloudflareはひと押し、サーバーは1行'], ['いつでも持ち出せる', 'Markdown、Word、PDFに書き出し']] },
+      write: { title: ['思うまま書く'], facts: [['オフラインモード', '接続がなくても、執筆は止まらない'], ['リアルタイム同期', 'すべてのデバイスに、常に最新を'], ['完全なバージョン履歴', 'あらゆる変更を、いつでも復元']] },
+      library: { title: ['知を、つなぐ'], facts: [['無制限の階層', 'ひとつの着想から、ひとつの知識体系へ'], ['双方向リンク', 'すべてのページが、互いにつながる'], ['全文検索', 'あらゆる言葉に、一瞬で到達']] },
+      friends: { title: ['共に、書く'], facts: [['リンクひとつで招待', 'アカウント登録は不要'], ['きめ細かな権限', '編集、コメント、閲覧を一人ずつ設定'], ['リアルタイム共同編集', 'すべてのカーソルと変更を、その場で共有']] },
+      agents: { title: ['AIと、書く'], facts: [['MCPにネイティブ対応', 'あなたを知るAIが、あなたの知識に直結'], ['独立した権限', '閲覧、提案、編集を個別に設定'], ['変更を一件ずつ承認', '決定権は、常にあなたに']] },
+      publish: { title: ['そのまま届く'], facts: [['独自ドメイン', 'ワンクリックで、世界に公開'], ['既存サイトに対応', 'Ghost、Hugo、Hexo、Astro、Next.js'], ['洗練されたテーマ', 'すぐに使えて、自由に作り込める']] },
+      yours: { title: ['ずっと手元に'], facts: [['オープンソース', 'すべてのコードを公開'], ['セルフホスト', 'Cloudflareはワンクリック、サーバーは1行'], ['自由なエクスポート', 'Markdown、Word、PDFに対応']] },
     },
     /** From 鴨長明, 方丈記. He plays and sings alone in his hut, he says, and the boy from the foot of the hill is his friend. */
     text: {
       title: '方丈記',
       lines: [
-        [['you', 'いま、'], { wrong: 'ひとり', right: 'ふたり' }, ['you', '日野山の奥に庵をむすぶ。']],
+        [['you', 'いま、'], { wrong: 'ひとり', right: 'ふたり' }, ['you', '日野山', 'links'], ['you', 'の奥に庵をむすぶ。']],
         [['you', '広さはわづかに方丈、高さは七尺がうちなり。']],
         [['you', '琵琶はつたなけれど、人に聞かせむとにはあらず。'], ['guest', '「ふもとまで聞こえておるぞ。」']],
         [['you', 'かしこに小童あり、ときどき来たりて友とす。'], ['mate', '「毎日なり。」']],
       ] as Part[][],
     },
-    yours: 'あなたも一言',
+    yours: 'ここに一行',
     names: { mate: '小童', guest: '山守' },
-    advice: '小童が毎日来ているので、ひとりではありません',
+    advice: '小童が毎日訪れており、「ひとり」と矛盾します',
     says: {
-      mate: 'ひとり？ぼくは？', guest: '差し入れ、持ってきた', claude: '「ひとり」は変かも', chatgpt: '小童も1人に数えます', press: '早く押して！',
-      taken: { mate: 'よろしい', claude: '直しました', chatgpt: '正確です' },
-      left: { mate: 'もう遊んであげない', claude: 'おまかせします', chatgpt: '心はひとり、ですね' },
+      mate: 'ひとり？ぼくは？', guest: '差し入れ、持ってきた', claude: '「ひとり」は後文と矛盾', chatgpt: '同意。小童がいます', press: '公開できます',
+      taken: { mate: 'よろしい', claude: '修正しました', chatgpt: '一貫しています' },
+      left: { mate: 'もう遊んであげない', claude: '原文を維持', chatgpt: '心境としては妥当です' },
       barred: { mate: '書けないの？', guest: 'では、拝見', friend: '見てるね' }, friend: '来たよ',
     },
-    net: { kept: '{n}文字を端末に保存' },
+    library: {
+      tree: [['山の暮らし', ['方丈記', '庵のまわり', '琵琶']], ['都の記録', [['災い', ['大火', '辻風']], '遷都']], ['場所', ['日野山', '賀茂川']]] as Leaf[],
+      linked: '庵のまわり',
+      finds: '水', pages: [['方丈記', 'しかももとの水にあらず'], ['大火', '火の光に映じて、あまねく紅なる中に'], ['庵のまわり', '岩をたたみて水をためたり'], ['琵琶', '水の音に流泉の曲をあやつる']],
+    },
+    net: { kept: 'オフライン、{n}文字が同期待ち' },
     versions: ['現在', '10分前', '30分前'],
     linked: 'MCP接続済み',
     me: '鴨長明',
@@ -103,22 +119,23 @@ export const WORDS = {
   },
   en: {
     title: ['Where writing', 'begins'], stays: 2,
-    about: 'Notes and a blog, written with friends and AI',
-    empty: 'Write something', goOn: 'Write on',
-    go: 'Try it', going: 'Opening', further: 'Keep scrolling', full: 'Too many visitors right now, try again later', failed: 'Did not open, try again',
-    docs: 'Docs', host: 'Host it yourself',
+    about: { stays: 'A writing workspace ', turns: ['of your own.', 'for what you know.', 'for collaboration.', 'with AI.', 'for publishing.'] },
+    empty: 'Write something', goOn: 'Keep writing',
+    go: 'Try it', going: 'Opening', further: 'Keep scrolling', full: 'At capacity. Please try again later', failed: 'Could not open. Please try again',
+    docs: 'Docs',
     acts: {
-      write: { title: ['Where writing', 'begins'], facts: [['Offline is fine', 'Words stay on your device and sync once you’re back'], ['Go on anywhere', 'The same page on your phone and your laptop'], ['Every version is kept', 'See what changed, and go back at any time']] },
-      friends: { title: ['With friends'], facts: [['A link is all it takes', 'No account, just a name'], ['Who may do what is up to you', 'Edit, comment or only read'], ['You see who wrote what', 'Everybody has a color of their own']] },
-      agents: { title: ['With AI agents'], facts: [['Bring your own AI', 'Claude, ChatGPT and whatever else speaks MCP'], ['Each has its own limits', 'Only read, only suggest, or edit'], ['Nothing changes without you', 'Every edit is marked and waits for your yes']] },
-      publish: { title: ['For the world'], facts: [['On your own domain', 'One press, and there it is'], ['Or on the site you have', 'Ghost, Hugo, Hexo, Astro, Next.js'], ['Looks the way you like', 'With one of its themes or your own']] },
-      yours: { title: ['Yours to keep'], facts: [['The code is open', 'All of it is on GitHub, to read and to change'], ['Run it where you like', 'One press on Cloudflare, one line on a server'], ['Leave whenever you want', 'Export to Markdown, Word or PDF']] },
+      write: { title: ['Where writing', 'begins'], facts: [['Offline mode', 'No connection, no interruption'], ['Real-time sync', 'Every device, always current'], ['Full version history', 'Every change, kept and reversible']] },
+      library: { title: ['Knowledge,', 'connected'], facts: [['Infinite nesting', 'From a single thought to an entire library'], ['Bidirectional links', 'Every page knows what leads to it'], ['Full-text search', 'Every word, in an instant']] },
+      friends: { title: ['Multiplayer', 'by design'], facts: [['One link invites anyone', 'No account required'], ['Granular permissions', 'Edit, comment or read, person by person'], ['Live collaboration', 'Every cursor and change, in real time']] },
+      agents: { title: ['Built for', 'AI agents'], facts: [['Native MCP', 'The AI that knows you, connected to all you know'], ['Scoped permissions', 'Read, suggest or edit, agent by agent'], ['You have the final say', 'Every change awaits your approval']] },
+      publish: { title: ['Live in', 'one click'], facts: [['Your own domain', 'From draft to the world, instantly'], ['Your existing site', 'Ghost, Hugo, Hexo, Astro, Next.js'], ['Crafted themes', 'Beautiful by default, yours to customize']] },
+      yours: { title: ['Entirely', 'yours'], facts: [['Open source', 'Every line, in public'], ['Self-hosted', 'One click on Cloudflare, one command on a server'], ['No lock-in', 'Export to Markdown, Word or PDF']] },
     },
     /** From Thoreau, Walden. He lived alone, he says, and his washing was done out of the house. */
     text: {
       title: 'Walden',
       lines: [
-        [['you', 'I lived '], { wrong: 'alone', right: 'near Mom' }, ['you', ', in the woods, a mile from any neighbor, on the shore of Walden\u00a0Pond.']],
+        [['you', 'I lived '], { wrong: 'alone', right: 'near Mom' }, ['you', ', in the woods, a mile from any neighbor, on the shore of '], ['you', 'Walden\u00a0Pond', 'links'], ['you', '.']],
         [['you', 'I had three chairs in my house; one for solitude, two for friendship, three for society.']],
         [['you', 'The timber, stones and sand I claimed by squatter’s right,'], ['guest', ' on my land.']],
         [['you', 'Washing and mending were done out of the house,'], ['mate', ' by me. You’re welcome.']],
@@ -126,14 +143,19 @@ export const WORDS = {
     },
     yours: 'Add a line of your own',
     names: { mate: 'Mom', guest: 'Emerson' },
-    advice: 'His washing was done out of the house, so somebody did it',
+    advice: 'The last line has somebody else doing his washing',
     says: {
-      mate: 'Alone? I did your laundry', guest: 'Nice cabin', claude: 'Alone doesn’t add up', chatgpt: 'Mom counts too', press: 'Press it!',
-      taken: { mate: 'Thank you', claude: 'Fixed', chatgpt: 'More accurate' },
-      left: { mate: 'Wash your own shirts', claude: 'Your call', chatgpt: 'He felt alone. Fair' },
+      mate: 'Alone? I did your laundry', guest: 'Nice cabin', claude: 'Contradicts the last line', chatgpt: 'Agreed. Mom was there', press: 'Ready to publish',
+      taken: { mate: 'Thank you', claude: 'Updated', chatgpt: 'Consistent now' },
+      left: { mate: 'Wash your own shirts', claude: 'Kept as written', chatgpt: 'Fair. A state of mind' },
       barred: { mate: 'I can’t write?', guest: 'Just looking, then', friend: 'Just looking, then' }, friend: 'I’m here',
     },
-    net: { kept: '{n} letters kept here' },
+    library: {
+      tree: [['The woods', ['Walden', 'The pond in winter', 'The bean-field']], ['Accounts', [['The house', ['Boards', 'Nails']], 'Beans']], ['Places', ['Walden Pond', 'Concord']]] as Leaf[],
+      linked: 'The pond in winter',
+      finds: 'pond', pages: [['Walden', 'On the shore of Walden Pond'], ['Boards', 'Mostly shanty boards'], ['The pond in winter', '…surface of the pond'], ['The bean-field', '…this field, to the pond']],
+    },
+    net: { kept: 'Offline, {n} letters to sync' },
     versions: ['Now', '10 minutes ago', 'Half an hour ago'],
     linked: 'Connected by MCP',
     me: 'Thoreau',

@@ -14,9 +14,8 @@ import { tellIn, TONGUES, type Words as Said } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { MakerSign } from '../../src/client/Maker.tsx';
 import { Ring } from '../../src/client/signs.tsx';
-import { TRY } from './hand.ts';
 import { CHATGPT, CLAUDE, GITHUB } from './marks.ts';
-import type { Part, Tongue, Words } from './words.ts';
+import type { Leaf, Part, Tongue, Words } from './words.ts';
 
 /** Whose face is whose: the two who come are drawn as in the demo (library.ts). */
 const FACES = { me: 5, guest: 44, mate: 31, 'friend-0': 128, 'friend-1': 77 };
@@ -29,11 +28,18 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
   /** As the app itself says it. */
   const app = (said: Said) => tellIn(tongue)(said);
   const Lines = ({ of, stay = 0 }: { of: string[]; stay?: number }) => of.map((line, at) => <span key={line} className="line" data-stays={at < stay ? '' : undefined}>{line}{at < of.length - 1 && ' '}</span>);
+  /** One line whose end is another one every few seconds. Whoever has it read to them hears all of them, once. */
+  const Turns = ({ of: { stays, turns } }: { of: Words['about'] }) => (
+    <>
+      <span className="unseen">{stays}{turns.join(' ')}</span>
+      <span className="turns" aria-hidden="true"><b>{stays}</b><span>{turns.map((turn, at) => <span key={turn} data-turn={at} data-now={at ? undefined : ''}>{(tongue === 'en' ? turn.split(/(?<= )/u) : [...turn]).map((letter, on) => <i key={on} style={{ '--i': on } as React.CSSProperties}>{letter}</i>)}</span>)}</span></span>
+    </>
+  );
   const Go = ({ small }: { small?: boolean }) => <button type="button" className={small ? 'go go-small' : 'go'} data-go=""><span data-says="ready" data-on={words.goOn}>{words.go}</span><span data-says="going">{words.going}</span></button>;
   const trouble = <p className="trouble" role="alert" data-trouble="" data-full={words.full} data-failed={words.failed} />;
   /** All of it is there from the start, so that nothing moves while it is written. */
   const Written = ({ part }: { part: Part }) => (Array.isArray(part)
-    ? <span className="types" data-who={part[0]}><span data-there="">{part[1]}</span>{part[0] === 'you' && <span data-kept="" />}<i className="caret" aria-hidden="true" /><span data-to-come="" /></span>
+    ? <span className="types" data-who={part[0]} data-links={part[2] && ''}><span data-there="">{part[1]}</span>{part[0] === 'you' && <span data-kept="" />}<i className="caret" aria-hidden="true" /><span data-to-come="" /></span>
     : <span className="mends"><del>{part.wrong}</del><ins>{part.right}</ins></span>);
   /** Another device of theirs with the same text: it has what has got through to it. */
   const Far = ({ part }: { part: Part }) => (Array.isArray(part) ? part[0] === 'you' && <span data-far=""><span>{part[1]}</span><span /></span> : <span data-far-mend="">{part.wrong}</span>);
@@ -83,6 +89,31 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
       <ul className="lend-versions">{words.versions.map((when, at) => <li key={when} data-version={at}><Face who="me" /><span>{when}</span></li>)}</ul>
     </div>
   );
+  /** All else that is there, beside the text, as in the app: one inside another, to be opened and shut. */
+  const Branch = ({ of }: { of: Leaf }) => (Array.isArray(of)
+    ? <details open><summary><Icon name="right" small />{of[0]}</summary>{of[1].map((leaf) => <Branch key={String(leaf)} of={leaf} />)}</details>
+    : <p data-leaf={of === text.title ? 'now' : of === linked ? 'linked' : ''}><Icon name="posts" small />{of}</p>);
+  const linked = text.lines.flat().map((part) => (Array.isArray(part) && part[2] ? part[1].replace('\u00a0', ' ') : '')).join('');
+  const side = (
+    <div className="side">
+      <button type="button" data-search=""><Icon name="search" />{app('Search')}<kbd>⌘K</kbd></button>
+      {words.library.tree.map((branch) => <Branch key={String(branch)} of={branch} />)}
+    </div>
+  );
+  /** The page that the link leads to: it knows where one can come from. */
+  const peek = (
+    <div className="peek" aria-hidden="true">
+      <b>{linked}</b><small>{app('Linked from')}</small>
+      {[words.library.linked, text.title].map((name) => <p key={name}><Icon name="posts" small />{name}</p>)}
+    </div>
+  );
+  const find = (
+    <div className="lend find" data-panel="library" role="group" aria-label={app('Search')}>
+      <input data-finds={words.library.finds} placeholder={app('Search')} aria-label={app('Search')} autoComplete="off" autoCapitalize="off" spellCheck={false} />
+      <p data-none="" hidden>{app('No results')}</p>
+      {words.library.pages.map(([name, said]) => <p key={name}><Icon name="posts" small /><b>{name}</b><span>{said}</span></p>)}
+    </div>
+  );
   /** Where it goes: the rows change while it is told what else they could say. */
   const out = (
     <div className="lend" data-panel="publish" role="group" aria-label={app('Publish')}>
@@ -118,7 +149,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
         {text.lines.map((line, at) => <p key={at} data-mends={line.some((part) => !Array.isArray(part)) ? '' : undefined}>{line.map((part, on) => <Written key={on} part={part} />)}</p>)}
         <p className="yours" data-yours="" data-empty={words.yours} role="textbox" aria-label={words.yours} />
       </article>
-      {advice}{versions}{lend}{agents}{out}{far}
+      {side}{peek}{advice}{versions}{find}{lend}{agents}{out}{far}
     </div>
   );
   /** Everybody who is on the page with them, each a pointer with a name on it. */
@@ -138,12 +169,6 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
       <Hand who="chatgpt" name="ChatGPT" mark={CHATGPT} says={{ checked: says.chatgpt, taken: says.taken.chatgpt, left: says.left.chatgpt }} />
       <div className="hand" data-hand="you"><div className="tag"><b>{words.you}</b></div></div>
     </div>
-  );
-  /** The way in at the end, written by all four of them. */
-  const byHand = (
-    <svg className="by-hand" viewBox="-44 -70 840 350" aria-hidden="true">
-      {TRY.map(({ shape, put, strokes }, at) => <g key={put} transform={put} data-letter={at}><mask id={`letter-${at}`} maskUnits="userSpaceOnUse" x="-80" y="-80" width="380" height="380">{strokes.map(({ line, long }) => <path key={line} d={line} data-stroke={long} strokeDasharray={`${long} ${long}`} />)}</mask><path d={shape} mask={`url(#letter-${at})`} /></g>)}
-    </svg>
   );
   const made = words.maker.split(/[{}]/u).map((said, at) => (at % 2 ? <a key={said} href={said === 'maker' ? 'https://tuuhub.com' : SOURCE}>{said === 'maker' ? 'TuuHub' : said}</a> : said));
   /** One claim, and three facts for it. A press on one shows it again, or leads to more. */
@@ -174,18 +199,18 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <a href="/" className="brand"><Ring size={20} /><span>Inkstone</span></a>
             <nav>
               <a href={docs('start')}>{words.docs}</a>
-              <a href={docs('install')} className="wide-only">{words.host}</a>
-              {TONGUES.filter(([id]) => id !== tongue).map(([id, name]) => <a key={id} href={`/${id}`} hrefLang={id} lang={id}>{name}</a>)}
+              <button type="button" popoverTarget="tongues" aria-label={app('Language')}>{TONGUES.find(([id]) => id === tongue)![1]}<Icon name="down" small /></button>
+              <div id="tongues" popover="auto">{TONGUES.map(([id, name]) => <a key={id} href={`/${id}`} hrefLang={id} lang={id} aria-current={id === tongue ? 'true' : undefined}>{name}<Icon name="check" small /></a>)}</div>
             </nav>
             <div className="top-go"><Go small /></div>
           </header>
 
           <section className="say hello">
             <h1 data-writes="title" data-empty={words.empty}><Lines of={words.title} stay={words.stays} /></h1>
-            <p data-writes="about" data-empty={words.empty}>{words.about}</p>
+            <p data-writes="about" data-empty={words.empty}><Turns of={words.about} /></p>
             <div className="ways"><Go /><a className="chip" href={SOURCE}><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d={GITHUB} /></svg>GitHub</span></a>{trouble}</div>
           </section>
-          {(['write', 'friends', 'agents'] as const).map((id) => <Act key={id} id={id} />)}
+          {(['write', 'library', 'friends', 'agents'] as const).map((id) => <Act key={id} id={id} />)}
           {desk}
           <Act id="publish" />
           <figure className="hill"><img src={asset('hill-2400.webp')} srcSet={`${asset('hill-1200.webp')} 1200w, ${asset('hill-2400.webp')} 2400w`} sizes="(max-width: 760px) 214vw, 100vw" alt={site.photo} width="2400" height="1590" loading="lazy" decoding="async" /></figure>
@@ -205,13 +230,13 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
           <Act id="yours" to={[SOURCE, docs('install'), docs('transfer')]} />
 
           <section className="last">
-            <button type="button" className="fill" data-go=""><span data-says="ready">{words.go}</span>{byHand}<span data-says="going">{words.going}</span><small>{words.further}</small></button>
+            <button type="button" className="fill" data-go=""><span data-says="ready">{words.go}</span><svg className="by-hand" viewBox="-44 -70 840 350" aria-hidden="true" /><span data-says="going">{words.going}</span><small>{words.further}</small></button>
             {trouble}
           </section>
           {hands}
           <footer className="foot">
             <p className="maker"><MakerSign /><span>{made}</span></p>
-            <nav><a href={docs('install')}>{words.host}</a><a href={SOURCE}>GitHub</a><a href={privacy}>{words.privacy}</a></nav>
+            <nav><a href={privacy}>{words.privacy}</a></nav>
           </footer>
         </div>
       </main>

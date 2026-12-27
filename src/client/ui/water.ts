@@ -9,6 +9,8 @@ precision highp float;
 uniform vec3 place;uniform float rain,time,drop,much,mark_,night,full,level;uniform vec3 ink,stir;
 uniform vec3 taps[8];uniform sampler2D stone;
 out vec4 o;
+// The slope is given: past a branch the card cannot work it out, and draws dots along it.
+vec4 seen(vec2 at,float px){return textureGrad(stone,at*.42+.5,vec2(.42*px,0.),vec2(0.,.42*px));}
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
 float cloud(vec2 p){float s=0.,m=.5;for(int i=0;i<5;i++){s+=m*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;m*=.5;}return s;}
@@ -29,10 +31,13 @@ vec2 wake(vec2 q,vec2 from,float t,float speed,float dies){
 void main(){
   vec2 p=(gl_FragCoord.xy-place.xy)/place.z;
   float px=1./place.z,d=length(p);
+  vec2 q=(p-c)/r;float e=length(q);
+  // How deep the water is. It was poured in where it is deepest.
+  float depth=ground(q)-mix(.155,.058,level);
+  vec2 leans=vec2(dFdx(depth),dFdy(depth));
   // Beyond its shadow there is nothing to work out.
   if(d>1.19){o=vec4(0.);return;}
-  vec2 q=(p-c)/r;float e=length(q);
-  vec4 all=texture(stone,p*.42+vec2(.5,.5));
+  vec4 all=seen(p,px);
   vec3 body=all.rgb;
   // Its grain is finer than any picture of it, and the gold in it plays with the light.
   float grain=clamp(.42/px,90.,420.),fine=noise(p*grain),finer=noise(p.yx*grain*1.9+7.);
@@ -40,9 +45,7 @@ void main(){
   body*=1.+((fine-.5)*.2+(finer-.5)*.16)*(1.-gold*.6);
   float sweep=dot(p,vec2(.62,-.78))-stir.x*.32+stir.y*.3-.12*sin(time*.23);
   body+=gold*body*exp(-sweep*sweep*26.)*.75;
-  // How deep the water is. It was poured in where it is deepest.
-  float depth=ground(q)-mix(.155,.058,level);
-  float edge_=max(fwidth(depth),1e-5);
+  float edge_=max(abs(leans.x)+abs(leans.y),1e-5);
   float pool=smoothstep(-edge_,edge_,depth)*step(e,1.);
   vec3 water=vec3(0.);
   if(pool>0.){
@@ -81,7 +84,7 @@ void main(){
   float bead=smoothstep(1.,.82,length(q)/mix(.17,.045,fall*fall))*smoothstep(0.,.25,age)*step(age,.5);
   thick=max(thick,bead);
   // The floor through it, wet and dark; and the deeper it gets, the more of what one sees is the light of the room.
-  vec3 wet=texture(stone,(p-lean*depth*.6)*.42+.5).rgb*vec3(.60,.61,.63);
+  vec3 wet=seen(p-lean*depth*.6,px).rgb*vec3(.60,.61,.63);
   float light=smoothstep(.0,.05,depth+(noise(q*2.3+4.)-.5)*.012+dot(lean,vec2(.3,.4))*.03);
   float sky=.93+.05*smoothstep(-.9,.9,q.y-q.x*.6);
   water=mix(wet,pale*sky,light*light*(3.-2.*light));
@@ -109,7 +112,7 @@ void main(){
   water-=clamp(-dot(lean,vec2(-.6,.8)),0.,1.)*.2*(1.-thick);
   // Where it ends it is drawn up a little: dark towards the light, bright away from it.
   float rims=depth/edge_*px;
-  float draws=smoothstep(.0075,.0,abs(rims-.0045)),turned=dot(normalize(vec2(dFdx(depth),dFdy(depth))+1e-7),normalize(vec2(-.6,.75)));
+  float draws=smoothstep(.0075,.0,abs(rims-.0045)),turned=dot(normalize(leans+1e-7),normalize(vec2(-.6,.75)));
   water+=draws*mix(-.05,.34,smoothstep(-.1,1.,turned))*mix(1.,.55,mirror);
   }
   vec3 col=mix(body,water*1.,pool);

@@ -11,9 +11,13 @@ import { join } from 'node:path';
 import writer from '@jsquash/avif/codec/enc/avif_enc.js';
 import { chromium } from '@playwright/test';
 
+import { FRAME, WAVE } from '../../Maker.tsx';
+
 const SIZES = [2048, 1280];
 /** Drawn so many times as large, and made smaller afterwards: no edge has steps then. */
 const FINER = 2;
+/** Cut into its edge behind the sign of who made it, as was always done with an inkstone: whose it is goes wherever the picture goes. Seen by whoever looks closely, and by nobody else. */
+const SAYS = 'inkstone by tuuhub';
 const LOOKS = { quality: 72, qualityAlpha: -1, speed: 2, subsample: 3, bitDepth: 8, denoiseLevel: 0, tileColsLog2: 0, tileRowsLog2: 0, chromaDeltaQ: false, sharpness: 0, tune: 0, enableSharpYUV: false, lossless: false };
 
 /** `p` is in radii of the stone, with y up. A height of 0 is its face, and up is towards whoever looks. */
@@ -38,7 +42,7 @@ float cutAt(vec2 p){
 `;
 /** How it is cut: the height of every point, where the gold is, where it is raw. */
 const HEIGHT = `${CUT}
-in vec2 uv;uniform float half_;layout(location=0)out vec4 o; // height, gold, bark, wear
+in vec2 uv;uniform float half_,long_;uniform sampler2D words;layout(location=0)out vec4 o; // height, gold, bark, what is written on it
 vec2 pit(vec2 p,float many){ // depth 0..1, and edge
   vec2 i=floor(p),to=fract(p)-.5-(vec2(hash(i+3.7),hash(i+19.3))-.5)*.5;
   float s=.24*smoothstep(1.-many,1.,hash(i+7.9));if(s<.02)return vec2(0.);
@@ -101,7 +105,11 @@ void main(){
   float gold=max(max(g1,g2),joint*1.2*step(-.02,off));gold=min(gold,1.);
   float on=step(0.,in_);
   h+=sqrt(gold)*.0058*on;
-  o=vec4(h,gold*on,b,lies);
+  // What is written on it goes along its edge.
+  vec2 on_=vec2((2.31-atan(p.y,p.x))*.95/long_,1.-(in_-.024)/.05);
+  float said=on_.x>0.&&on_.x<1.&&on_.y>0.&&on_.y<1.?texture(words,on_).r:0.;
+  h-=said*.0020;
+  o=vec4(h,gold*on,b,said);
 }`;
 /** How the light of a window falls on it. */
 const LIGHT = `${CUT}
@@ -174,6 +182,8 @@ void main(){
     slate=mix(slate,slate*vec3(.52,.53,.57),brow*.6);
     // Raw it is paler and rust has got into it.
     slate=mix(slate,vec3(.037,.034,.0305)*(1.+cloudy*1.4)*mix(1.,1.3,night),b*smoothstep(.36,.05,cut-d+fbm(p*5.,3)*.2)*.85);
+    // No hand has polished what is cut in: there it is darker.
+    slate*=1.-.45*m.w;
     // Stars of pyrite, in drifts.
     float star=0.;{vec2 s=p*64.,i=floor(s);vec2 to=fract(s)-.5-(vec2(hash(i+1.7),hash(i+9.3))-.5)*.7;float in_=smoothstep(.50,.80,noise(vec2(lies.x*1.6+9.,bent*4.4)));float sz=.17*pow(smoothstep(1.-.13*in_,1.,hash(i+4.4)),1.6);star=smoothstep(sz,sz*.45,length(to*vec2(1.,1.5)))*step(.03,sz);}
     star*=(1.-gold);
@@ -181,6 +191,7 @@ void main(){
     // The edge and the lip are polished by the hands that held it.
     float x=(cut-d);float e=length((p-C)/R);
     float held=max(smoothstep(.085,.02,x)*(1.-b),smoothstep(.05,.015,abs((e-1.)*R-.0135)));
+    held*=1.-m.w;
     rough=mix(rough,.24,held*.85);
     rough=mix(rough,.30,gold);rough=mix(rough,.34,star);
     vec3 r=vec3(2.*n.z*n.xy,2.*n.z*n.z-1.);
@@ -207,7 +218,7 @@ void main(){
 }`;
 
 /** In the browser. All sizes of one, as points. */
-function draw({ height, light, sizes, finer, night }: { height: string; light: string; sizes: number[]; finer: number; night: boolean }): string[] {
+async function draw({ height, light, says, letters, sign, sizes, finer, night }: { height: string; light: string; says: string; letters: string; sign: [frame: string, wave: string]; sizes: number[]; finer: number; night: boolean }): Promise<string[]> {
   const canvas = document.createElement('canvas');
   const wide = canvas.width = canvas.height = Math.max(...sizes) * finer;
   const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, preserveDrawingBuffer: true, antialias: false })!;
@@ -240,8 +251,34 @@ function draw({ height, light, sizes, finer, night }: { height: string; light: s
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   gl.viewport(0, 0, wide, wide);
-  program(height);
+  // The sign and the letters in one straight line, soft at their edges, as a chisel leaves them.
+  const line = document.createElement('canvas');
+  const high = 384;
+  const pen = line.getContext('2d')!;
+  document.fonts.add(await new FontFace('letters', `url(${letters})`, { weight: '100 900' }).load());
+  const [from, square] = [high * 1.3, high * 0.9 / 32];
+  const set = () => { pen.font = `340 ${high * 0.48}px letters`; pen.letterSpacing = `${high * 0.055}px`; };
+  set();
+  line.width = Math.ceil(from + pen.measureText(says).width + 20); line.height = high;
+  set();
+  pen.filter = 'blur(3px)'; pen.fillStyle = pen.strokeStyle = '#fff';
+  pen.fillText(says, from, high * 0.66);
+  pen.setTransform(square, 0, 0, square, high * 0.05, high * 0.05);
+  pen.lineWidth = 1.3;
+  pen.stroke(new Path2D(sign[0]));
+  pen.translate(4, 4);
+  pen.stroke(new Path2D(sign[1]));
+  const cut = program(height);
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, line);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  for (const name of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, name, gl.CLAMP_TO_EDGE);
+  gl.uniform1i(gl.getUniformLocation(cut, 'words'), 1);
+  gl.uniform1f(gl.getUniformLocation(cut, 'long_'), line.width / high * 0.05);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.activeTexture(gl.TEXTURE0);
   const lit = program(light);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.uniform1f(gl.getUniformLocation(lit, 'night'), night ? 1 : 0);
@@ -266,14 +303,23 @@ function draw({ height, light, sizes, finer, night }: { height: string; light: s
   });
 }
 
+/** Whose it is, for whoever looks into the file: a box of its own at the end, which every reader of pictures passes over. */
+function signed(picture: ArrayBuffer | Uint8Array): Uint8Array {
+  const said = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:creator><rdf:Seq><rdf:li>TuuHub</rdf:li></rdf:Seq></dc:creator><dc:rights><rdf:Alt><rdf:li xml:lang="x-default">© TuuHub. Part of Inkstone, https://github.com/TuuHub/inkstone</rdf:li></rdf:Alt></dc:rights></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="r"?>`;
+  const box = Buffer.concat([Buffer.alloc(4), Buffer.from('uuid'), Buffer.from('be7acfcb97a942e89c71999491e3afac', 'hex'), Buffer.from(said)]);
+  box.writeUInt32BE(box.length);
+  return Buffer.concat([new Uint8Array(picture), box]);
+}
+
 const folder = process.argv[2] ?? import.meta.dir;
+const letters = `data:font/woff2;base64,${Buffer.from(await Bun.file(Bun.resolveSync('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', import.meta.dir)).arrayBuffer()).toString('base64')}`;
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--enable-unsafe-swiftshader'] });
 const avif = await writer({ noInitialRun: true });
 for (const [name, night] of [['day', false], ['night', true]] as const) {
   const page = await browser.newPage();
-  const drawn = await page.evaluate(draw, { height: HEIGHT, light: LIGHT, sizes: SIZES, finer: FINER, night });
+  const drawn = await page.evaluate(draw, { height: HEIGHT, light: LIGHT, says: SAYS, letters, sign: [FRAME, WAVE] as [string, string], sizes: SIZES, finer: FINER, night });
   for (const [at, size] of SIZES.entries()) {
-    const made = avif.encode(Buffer.from(drawn[at]!, 'base64'), size, size, LOOKS)!;
+    const made = signed(avif.encode(Buffer.from(drawn[at]!, 'base64'), size, size, LOOKS)!);
     await Bun.write(join(folder, `${name}-${size}.avif`), made);
     process.stdout.write(`${name} ${size}: ${made.length} bytes\n`);
   }

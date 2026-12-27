@@ -46,7 +46,18 @@ test('every file it names is there', async () => {
   // And none lies there that is not named.
   for (const name of [...readdirSync(HERE), ...readdirSync(join(import.meta.dir, '../src/client/ui/stone'))].filter((one) => /\.(?:webp|avif)$/u.test(one))) expect(named.has(name), name).toBe(true);
   expect(front.file('/welcome/words.ts')).toBeNull();
+  // The stone says whose it is wherever its picture goes.
+  for (const name of named) if (name.endsWith('.avif')) expect(await front.file(`/welcome/${name}`)!.text(), name).toContain('© TuuHub');
   for (const name of named) expect((await front.file(`/welcome/${name}`)!.bytes()).byteLength, name).toBeLessThan(120_000);
+});
+
+test('no graphics card draws dots where the shadow of the stone ends', async () => {
+  // Past a branch it is not said how fast anything changes from one point to the next, and some cards then take the picture at its smallest.
+  const drawn = (await Bun.file(join(import.meta.dir, '../src/client/ui/water.ts')).text()).match(/void main\(\)\{\n[^`]+/u)![0];
+  const [before, ...after] = drawn.split(/^ *if\(/mu);
+  expect(before).toContain('dFdx(');
+  expect(after.length).toBeGreaterThan(1);
+  for (const part of after) expect(part).not.toMatch(/\b(?:texture|dFdx|dFdy|fwidth)\(/u);
 });
 
 test('nobody who runs Inkstone for themselves gets it', async () => {

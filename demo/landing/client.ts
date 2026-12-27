@@ -8,6 +8,7 @@
 import { fitted } from '#core/shared/fitted.ts';
 import { FILLS, pour, wants, WELL } from '../../src/client/ui/water.ts';
 import { drawCaret } from './caret.ts';
+import { TRY } from './hand.ts';
 import { type Aim, fly, gather, type Hand } from './hands.ts';
 import { fill as pondOf, type Ground, type Ink, inkOf, type Pool, type Spot, type View } from './pool.ts';
 
@@ -35,17 +36,17 @@ const later = (does: () => void) => { if ('requestIdleCallback' in window) reque
 // --- The scenes ------------------------------------------------------------------------------
 
 /** Where each begins, in heights of the window, and how many seconds it plays. As high as all of it is, landing.css says. */
-const SCENES = [['write', 0.8, 7.2], ['friends', 1.7, 6.6], ['agents', 2.6, 7], ['publish', 3.5, 4.6], ['site', 4.2, 1.5], ['yours', 4.85, 1], ['last', 5.55, 2.6]] as const;
+const SCENES = [['write', 0.8, 7.2], ['library', 1.65, 7], ['friends', 2.5, 6.6], ['agents', 3.35, 7], ['publish', 4.2, 4.6], ['site', 4.9, 1.5], ['yours', 5.55, 1], ['last', 6.25, 2.6]] as const;
 type Name = typeof SCENES[number][0];
 const BEGINS = Object.fromEntries(SCENES.map(([name], at) => [name, SCENES.slice(0, at).reduce((sum, [, , plays]) => sum + plays, 0)])) as Record<Name, number>;
 /** When each of the three facts is shown, in seconds from where its scene begins. Whoever goes on is shown the next one at these parts of the way. */
-const FACTS: Partial<Record<Name, readonly [number, number, number]>> = { write: [0, 2.6, 4.7], friends: [0, 1.9, 3.5], agents: [0, 1.5, 3.2], publish: [0, 1.3, 2.9] };
+const FACTS: Partial<Record<Name, readonly [number, number, number]>> = { write: [0, 2.6, 4.7], library: [0, 2.3, 4.6], friends: [0, 1.9, 3.5], agents: [0, 1.5, 3.2], publish: [0, 1.3, 2.9] };
 const NEXT = [0, 0.45, 0.75] as const;
 /** Down to the water, and into it. */
 const DIVE = [0, 0.8] as const;
 const IN = [0.6, 0.94] as const;
 /** Ink rises between the two. At the second the page ends. */
-const FILL = [5.95, 6.67] as const;
+const FILL = [6.65, 7.37] as const;
 /** In seconds from where the scene begins. */
 const WRITES = { you: ['write', 0.1, 4.2], guest: ['friends', 3.7, 4.4], mate: ['friends', 4.4, 5.8] } as const;
 /** At first the net is gone for a while. */
@@ -53,9 +54,13 @@ const [CUT, JOINS] = [0.7, 2.7] as const;
 /** What has been written gets through this quickly, in letters a second. */
 const [SENDS, SENDS_ALL_IN] = [70, 0.3] as const;
 /** When what stands over the text opens and closes in each. */
-const PANELS: Partial<Record<Name, readonly [number, number]>> = { write: [4.8, Infinity], friends: [0.35, 3.5], agents: [0.35, 3.1], publish: [0.35, Infinity] };
+const PANELS: Partial<Record<Name, readonly [number, number]>> = { write: [4.8, Infinity], library: [4.7, Infinity], friends: [0.35, 3.5], agents: [0.35, 3.1], publish: [0.35, Infinity] };
 /** An older version is looked at between the two, and so much of the text was there then. */
 const [LOOKS_BACK, WAS] = [[5.4, 6.4], 0.44] as const;
+/** In the library a word begins to lead to another page, which then knows of it, and at last something is looked for, so many seconds a letter. */
+const [LINKS, KNOWN, LOOKS_FOR, A_LETTER] = [2.7, 3.2, 5.4, 0.16] as const;
+/** Here the pages lie beside the text all the time, and on a smaller screen only while it is about them. */
+const BESIDE = 1100;
 /** The link is copied, and with it they come. Then one of them may write: the list is opened, and it is chosen. */
 const COPIED = [0.9, 1.8] as const;
 const JOIN = { guest: 1.1, mate: 1.45 } as const;
@@ -84,8 +89,12 @@ const FOLLOWS = 0.07;
 const FINEST = matchMedia('(pointer: coarse)').matches ? 1_600_000 : 2_600_000;
 /** In seconds a frame. */
 const GIVES_UP = 0.14;
+/** In thousandths of a second: so long a text takes to go before it is there in another look. */
+const TURNS = 190;
 /** With nobody there for so long, all of it comes to rest. */
 const RESTS_AFTER = 40;
+/** How long each end of the line under the headline is there, in thousandths of a second, and after how many it stays as it is. */
+const [TURNS_EVERY, MOST_TURNS] = [2800, 20] as const;
 
 const coloursOf = (dark: boolean): Record<string, Ink> => Object.fromEntries(Object.entries({ you: ['#262523', '#e8e6e2'], mate: ['#3f6b55', '#86bfa1'], guest: ['#6b4c77', '#b795c6'], claude: ['#c96a48', '#e58c69'], chatgpt: ['#1d1d1c', '#d5d3cf'] }).map(([who, [day, dark_]]) => [who, inkOf((dark ? dark_ : day)!, dark)]));
 let COLOURS = coloursOf(night.matches);
@@ -153,6 +162,8 @@ function tell(story: HTMLElement): void {
   const farMend = one('[data-far-mend]', stage);
   /** What stands right after the mistake: once it is begun, so is that. */
   const afterwards = pieces.find(({ element }) => element.previousElementSibling === mends)!;
+  // Written by all four of them, so it comes with what moves, and not in the page.
+  one('.by-hand', stage).innerHTML = TRY.map(({ shape, put, strokes }, at) => `<g transform="${put}" data-letter="${at}"><mask id="letter-${at}" maskUnits="userSpaceOnUse" x="-80" y="-80" width="380" height="380">${strokes.map(({ line, long }) => `<path d="${line}" data-stroke="${long}" stroke-dasharray="${long} ${long}"/>`).join('')}</mask><path d="${shape}" mask="url(#letter-${at})"/></g>`).join('');
   const letters = new Map(LETTERS.map(([who, which, until]) => [who as string, plan(which.map((at) => one(`[data-letter="${at}"]`, stage) as unknown as SVGGElement), BEGINS.last + LETTERS_FROM, BEGINS.last + LETTERS_FROM + until)]));
 
   let [wide, high] = [0, 0];
@@ -250,6 +261,22 @@ function tell(story: HTMLElement): void {
     }
     if (given !== gives) { given = gives; menu(gives ? levels.get(gives)! : null); }
   };
+  /** What they look for in the library themselves, once they have written there. */
+  const seeks = one<HTMLInputElement>('.find input', stage);
+  const [none, ...pages] = all('.find p', stage) as [HTMLElement, ...HTMLElement[]];
+  let sought: string | null = null;
+  const seek = (name?: Name) => {
+    const t = is.told - BEGINS.library;
+    if (name !== 'library') sought = null;
+    const what = sought ?? seeks.dataset.finds!.slice(0, Math.max(0, Math.floor((t - LOOKS_FOR) / A_LETTER)));
+    if (seeks.value !== what) seeks.value = what;
+    for (const each of pages) each.hidden = !each.textContent!.toLowerCase().includes(what.trim().toLowerCase());
+    none.hidden = pages.some(({ hidden }) => !hidden);
+    mark(desk, 'lists', name === 'library' && (wide > BESIDE || t < FACTS.library![1]));
+    mark(desk, 'links', t >= LINKS);
+    mark(desk, 'peeks', name === 'library' && t >= LINKS && t < PANELS.library![0]);
+    mark(desk, 'known', t >= KNOWN);
+  };
   const listOf = (who: string) => one(`[data-menu="${who === 'link' ? 'link' : who in JOIN || who.startsWith('friend') ? 'who' : 'agent'}"]`, stage);
   /** What stands beside somebody in the list. */
   const says = (who: string, what: string) => { const [place, now] = [one('span', levels.get(who)!), one(`[data-set="${what}"] span`, listOf(who)).textContent]; if (place.textContent !== now) place.textContent = now; };
@@ -314,6 +341,7 @@ function tell(story: HTMLElement): void {
     mark(stage, 'taken', mended);
     mark(stage, 'left', settled && !mended);
     for (const letter of letters.values()) letter.draw(is.told);
+    seek(now?.[0]);
     mark(stage, 'asks', is.told >= BEGINS.agents + ASKS && !settled);
     opens();
     for (const [row, [from, each]] of Object.entries(OTHERS)) {
@@ -323,15 +351,13 @@ function tell(story: HTMLElement): void {
       const now = others[at] ?? own;
       if (place.textContent !== now) place.textContent = now;
     }
-    // The fact that is told now, and how far that is.
+    // The fact that is told now.
     const facts = now && FACTS[now[0]];
     if (now && facts) {
       const t = is.told - BEGINS[now[0]];
       const at = facts.findLastIndex((from) => t >= from);
       for (const fact of all(`[data-act="${now[0]}"] [data-fact]`, stage)) {
-        const its = Number(fact.dataset.fact);
-        mark(fact, 'now', its === at);
-        fact.style.setProperty('--told', String(within(t, facts[its as 0], facts[its + 1 as 1] ?? now[2])));
+        mark(fact, 'now', Number(fact.dataset.fact) === at);
       }
     }
     mark(yours, 'on', is.told >= BEGINS.friends + YOURS);
@@ -341,7 +367,7 @@ function tell(story: HTMLElement): void {
       stage.dataset.net = on ? 'on' : 'off';
       cloud.setAttribute('aria-pressed', String(!on));
     }
-    state.textContent = kept > 2 ? state.dataset.keptAs!.replace('{n}', String(kept)) : on && sent && is.told < BEGINS.friends ? state.dataset.saved! : '';
+    state.textContent = kept > 2 ? state.dataset.keptAs!.replace('{n}', String(kept)) : on && sent && (now?.[0] === 'write' || now?.[0] === 'library') ? state.dataset.saved! : '';
     mark(device, 'gets', on && kept > 0);
     // The button that sends it out becomes the address where it is.
     if (now?.[0] === 'publish') {
@@ -519,7 +545,7 @@ function tell(story: HTMLElement): void {
     // Nothing is changed without a yes. Whoever goes back is asked again.
     if (is.told >= BEGINS.publish) choice ??= 'left';
     if (is.told < BEGINS.agents + ASKS) choice = null;
-    if (is.told > BEGINS.friends + 0.1) net = null;
+    if (is.told > BEGINS.library + 0.1) net = null;
     // Whoever goes back to before they came finds nobody there yet.
     if (is.told < BEGINS.friends) { for (const who of ['guest', 'mate']) { may.set(who, 'write'); chosen.delete(who); } again.clear(); asked.clear(); }
     const all_ = written();
@@ -591,6 +617,10 @@ function tell(story: HTMLElement): void {
   });
   const opensHere = (open: boolean) => { opened = { in: scene()?.[0] ?? 'write', open }; };
   for (const panel of panels) panel.addEventListener('pointerdown', () => { opensHere(true); });
+  one('[data-search]', stage).addEventListener('click', () => { opensHere(true); opens(); seeks.focus({ preventScroll: true }); });
+  // Whoever wants to look for something begins with nothing in it.
+  seeks.addEventListener('focus', () => { opensHere(true); sought ??= seeks.value = ''; go(); });
+  seeks.addEventListener('input', () => { opensHere(true); sought = seeks.value; go(); });
   share.addEventListener('click', () => { opensHere(!('open' in lend.dataset)); go(); });
   one<HTMLFormElement>('.lend-ask', lend).addEventListener('submit', (event) => {
     event.preventDefault();
@@ -622,11 +652,18 @@ function tell(story: HTMLElement): void {
     menu(button === asks ? null : button);
     go();
   });
-  for (const panel of panels) panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { asks?.focus({ preventScroll: true }); menu(null); } });
+  for (const panel of panels) panel.addEventListener('keydown', (event) => { if (event.key === 'Escape') { if (event.target === seeks) { seeks.blur(); opensHere(false); go(); } asks?.focus({ preventScroll: true }); menu(null); } });
   addEventListener('pointerdown', ({ target }) => { if (asks && !panels.some((panel) => panel.contains(target as Node))) menu(null); });
   copy.addEventListener('click', () => { void navigator.clipboard?.writeText(location.origin).then(() => { copied = clock + 1.8; go(); }, () => undefined); });
-  const among = (name: string, does: (value: string) => void) => { const buttons = all(`[data-${name}]`, stage).filter(({ tagName }) => tagName === 'BUTTON'); for (const button of buttons) button.addEventListener('click', () => { for (const each of buttons) each.setAttribute('aria-pressed', String(each === button)); does(button.dataset[name]!); go(); }); };
-  among('look', (value) => { stage.dataset.look = value; });
+  // The text goes, and comes back in the look that was chosen last.
+  const looks = one('.looks', stage);
+  const themes = all('button', looks);
+  for (const [at, button] of themes.entries()) button.addEventListener('click', () => {
+    for (const each of themes) each.setAttribute('aria-pressed', String(each === button));
+    looks.style.setProperty('--at', String(at));
+    mark(stage, 'turns', true);
+    void rest(TURNS).then(() => { if (button.ariaPressed !== 'true') return; stage.dataset.look = button.dataset.look; mark(stage, 'turns', false); go(); });
+  });
   for (const button of all('[data-publish]', stage)) button.addEventListener('click', () => { seed = middle(button.getBoundingClientRect()); const [, from] = SCENES.find(([name]) => name === 'site')!; scrollTo({ top: story.offsetTop + (from + 0.12) * high, behavior: 'instant' }); });
 
   // Whoever moves or presses anywhere moves the water there.
@@ -675,10 +712,11 @@ function write(): void {
   const places = all('[data-writes]');
   const [title, about] = places as [HTMLElement, HTMLElement];
   const first = new Map(places.map((place) => [place, [...place.childNodes]]));
-  const printed = (place: HTMLElement) => all('.line', place).map(({ textContent }) => textContent!.trim()).join('\n') || place.textContent!;
+  const printed = (place: HTMLElement) => all('.line, .turns b, [data-turn][data-now]', place).map(({ className, textContent }) => (className === 'line' ? textContent!.trim() : textContent!)).join(place === title ? '\n' : '') || place.textContent!;
   const as = new Map(places.map((place) => [place, printed(place)]));
-  const said = (place: HTMLElement) => place.innerText.replaceAll('\u00a0', ' ').replace(/\n+$/u, '').trim();
-  const free = (place: HTMLElement) => { if (!('free' in place.dataset)) { place.textContent = as.get(place)!; place.dataset.free = ''; } };
+  /** What somebody wrote there, and nothing where nobody did. */
+  const said = (place: HTMLElement) => ('writes' in place.dataset && !('free' in place.dataset) ? '' : place.innerText).replaceAll('\u00a0', ' ').replace(/\n+$/u, '').trim();
+  const free = (place: HTMLElement) => { if (!('free' in place.dataset)) { as.set(place, printed(place)); place.textContent = as.get(place)!; place.dataset.free = ''; } };
   /** As large as it can be in the room that it has: a few words on two lines, more on three. */
   const fit = () => {
     if (!('free' in title.dataset)) { title.style.removeProperty('--fit'); return; }
@@ -763,6 +801,14 @@ function write(): void {
   if (!still) addEventListener('scroll', () => { if (scrollY > innerHeight * 0.3) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-writes]')?.blur(); }, { passive: true });
   addEventListener('resize', fit);
   drawCaret(places);
+  // Under the headline the end of the line changes, for as long as somebody is there to read it and does not write there.
+  const turns = all('[data-turn]', about);
+  let turned = 0;
+  if (!still) setInterval(() => {
+    if (one('.stage').dataset.step !== 'hello' || document.hidden || 'free' in about.dataset || about.matches(':hover') || turned > MOST_TURNS) return;
+    const [now, next] = [turns[turned % turns.length]!, turns[++turned % turns.length]!];
+    for (const turn of turns) { mark(turn, 'was', turn === now); mark(turn, 'now', turn === next); }
+  }, TURNS_EVERY);
   // Letters that came later are not as wide as those that stood in for them.
   document.fonts.addEventListener('loadingdone', fit);
 }

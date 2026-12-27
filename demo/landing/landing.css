@@ -64,7 +64,16 @@ button:focus-visible { border-radius: var(--radius-full); }
 /* Both can be written over: the caret says so before anybody has tried. */
 [data-writes] { width: fit-content; min-width: 2em; max-width: var(--most); outline: none; cursor: text; caret-color: var(--ink); }
 h1[data-writes] { min-height: 1.02em; }
-.hello > p { max-width: max(var(--most), 24em); text-wrap: balance; }
+.hello > p { max-width: max(var(--most), 24em); font-size: clamp(17px, 1.46vw, 24px); }
+/* The end of the line goes, a letter after the other, and the next one comes in its place. */
+.turns { display: flex; white-space: pre; }
+.turns b { font-weight: inherit; }
+.turns > span { display: grid; color: var(--ink); }
+.turns span span { grid-area: 1 / 1; }
+.turns i { display: inline-block; font-style: normal; opacity: 0; translate: 0 0.42em; filter: blur(5px); transition: opacity 340ms, translate 520ms var(--ease), filter 340ms; transition-delay: calc(26ms * var(--i)); }
+.turns [data-now] i { opacity: 1; translate: none; filter: none; transition-duration: 560ms, 820ms, 560ms; transition-delay: calc(240ms + 46ms * var(--i)); }
+.turns [data-was] i { translate: 0 -0.42em; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-writes][data-free] { white-space: pre-wrap; overflow-wrap: anywhere; }
 h1[data-free] { width: var(--most); text-wrap: balance; }
 [data-writes]:empty::before { content: attr(data-empty); opacity: 0.28; }
@@ -79,7 +88,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 @keyframes blinks { 50% { opacity: 0; } }
 
 .ways { position: relative; display: flex; align-items: center; gap: 12px; margin-top: calc(var(--size) * 0.5); }
-@media (hover: hover) { .landing nav a:hover { color: var(--ink); } .maker a:hover { text-decoration-color: currentColor; } }
+@media (hover: hover) { .landing nav :is(a, button):hover { color: var(--ink); } #tongues a:hover { background: var(--hover); } .maker a:hover { text-decoration-color: currentColor; } }
 /* A button says how high it is, and all else follows (packages/ui): a quarter of that and 6 for its letters, half of it at its sides. */
 .go, .press, .chip, .one-of button { --h: 40px; display: flex; align-items: center; justify-content: center; width: fit-content; height: var(--h); padding: 0 calc(var(--h) / 2); border: 0; border-radius: calc(var(--h) / 2); font: 510 calc(var(--h) / 4 + 6px)/calc(var(--h) / 2) var(--sans); white-space: nowrap; cursor: pointer; }
 .go, .press { background: var(--ink); color: var(--page); box-shadow: 0 1px 2px var(--falls), inset 0 1px light-dark(rgb(255 255 255 / 0.14), #fff); }
@@ -100,7 +109,15 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .top { position: absolute; z-index: 6; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 44px; margin: calc(20px + env(safe-area-inset-top)) var(--edge) 0; font-size: 15px; }
 .brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 16px; font-weight: 550; letter-spacing: -0.006em; }
 .landing nav { display: flex; gap: 32px; }
-.landing nav a { display: flex; align-items: center; min-height: 44px; color: var(--ink-2); transition: color var(--base); }
+.landing nav :is(a, button) { display: flex; align-items: center; gap: 5px; min-height: 44px; color: var(--ink-2); transition: color var(--base); }
+.landing nav button { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
+.landing nav svg { width: 14px; height: 14px; }
+#tongues { position: fixed; inset: calc(64px + env(safe-area-inset-top)) var(--edge) auto auto; min-width: 156px; margin: 0; padding: 6px; border: 0; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; opacity: 0; translate: 0 -6px; transition: opacity 160ms, translate 260ms var(--ease), display 160ms allow-discrete, overlay 160ms allow-discrete; }
+#tongues:popover-open { opacity: 1; translate: none; }
+@starting-style { #tongues:popover-open { opacity: 0; translate: 0 -6px; } }
+#tongues a { justify-content: space-between; min-height: 36px; padding: 0 10px; border-radius: 8px; }
+#tongues a:not([aria-current]) svg { visibility: hidden; }
+#tongues [aria-current] { color: var(--ink); }
 
 /* --- One screen: the stone, the paper, and what is written on it --- */
 .stage { position: relative; min-height: 100vh; background: var(--ground); overflow: clip; }
@@ -111,14 +128,12 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .water { display: none; }
 .hello { padding-top: var(--from); min-height: 100vh; min-height: 100svh; }
 
-/* Three facts for each claim: what it is, and a line on it. */
-.facts { display: grid; margin: calc(var(--size) * 0.52) 0 0; padding: 0; width: min(calc(var(--desk-x) - var(--left) - 56px), 27em); list-style: none; }
-.facts li { position: relative; border-top: 1px solid var(--edge-line); }
-.facts li:last-child { border-bottom: 1px solid var(--edge-line); }
-.facts :is(a, button) { display: grid; gap: 3px; width: 100%; padding: clamp(13px, 1.9vh, 19px) 0 clamp(14px, 2vh, 20px); border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-.facts b { display: flex; align-items: center; gap: 6px; font: 550 17px/24px var(--sans); }
-.facts span { color: var(--ink-2); font: 400 15px/22px var(--sans); }
-.facts svg { width: 14px; height: 14px; color: var(--ink-3); transition: translate var(--base); }
+/* Three facts for each claim: what it is, and a line on it. Nothing but room stands between them. */
+.facts { display: grid; margin: calc(var(--size) * 0.44) 0 0; padding: 0; width: min(calc(var(--desk-x) - var(--left) - 56px), 27em); list-style: none; }
+.facts :is(a, button) { display: grid; width: 100%; padding: clamp(8px, 1.15vh, 12px) 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.facts b { display: flex; align-items: center; gap: 6px; font: 550 20px/30px var(--sans); }
+.facts span { color: var(--ink-2); font: 400 16px/26px var(--sans); }
+.facts svg { width: 15px; height: 15px; color: var(--ink-3); transition: translate var(--base); }
 @media (hover: hover) { .facts a:hover svg { translate: 2px -2px; } }
 
 /* --- The app, with one text open in it: the bar, the text, and what stands over it --- */
@@ -134,7 +149,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .faces > span { width: 0; opacity: 0; scale: 0.4; transition: width 500ms var(--ease), opacity 300ms, scale 500ms var(--ease); }
 .faces > [data-in] { width: 30px; opacity: 1; scale: none; }
 .faces .lend-face { width: 26px; height: 26px; }
-.logo { display: grid; place-items: center; background: var(--chatgpt); color: var(--page); }
+.lend-face.logo { display: grid; place-items: center; background: var(--chatgpt); color: var(--page); }
 .logo[data-logo='claude'] { background: #d97757; color: #fff; }
 .logo svg { width: 15px !important; height: 15px !important; fill: currentColor; }
 .desk-does { height: 32px; padding: 0 12px; border-radius: 8px; font-weight: 550 !important; }
@@ -156,7 +171,7 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 /* What an agent would change is marked as in the app. */
 .mends del { display: none; }
 .mends ins { text-decoration: none; }
-.press, .hands, .by-hand, .advice, .lend, .desk .yours { display: none; }
+.press, .hands, .by-hand, .advice, .lend, .side, .peek, .desk .yours { display: none; }
 .lend-face { display: block; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
 .lend-face:not(.logo) svg { display: block; width: 100%; height: 100%; }
 .lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
@@ -187,7 +202,7 @@ html:not(.pinned) .last .trouble { left: var(--left); }
 html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 
 /* As high as all the scenes are, in client.ts, and the screen itself. */
-.pinned .story { height: 767vh; height: 767lvh; }
+.pinned .story { height: 837vh; height: 837lvh; }
 .pinned .stage { position: sticky; top: 0; height: 100vh; height: 100lvh; min-height: 0; }
 .pinned .stage > * { position: absolute; }
 .pinned .water { display: block; inset: 0; width: 100%; height: 100%; opacity: 0; color: var(--ink); }
@@ -210,12 +225,14 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage[data-step='dive'] .hello h1 { opacity: 1; translate: none; }
 .pinned .stage:not([data-step='hello']) .hello .ways, .pinned .stage:not([data-step='hello']) h1::after, .pinned .stage:not([data-step='hello']) h1 .line::after { visibility: hidden; transition: opacity 500ms, translate 700ms var(--ease), visibility 0s 500ms; }
 .pinned .stage[data-step='write'] .say[data-act='write'] > *,
+.pinned .stage[data-step='library'] .say[data-act='library'] > *,
 .pinned .stage[data-step='friends'] .say[data-act='friends'] > *,
 .pinned .stage[data-step='agents'] .say[data-act='agents'] > *,
 .pinned .stage[data-step='publish'] .say[data-act='publish'] > *,
 .pinned .stage[data-step='yours'] .say[data-act='yours'] > * { opacity: 1; translate: none; transition-delay: 160ms; }
 /* All of them lie in one place: only what is seen can be pressed. */
 .pinned .stage:not([data-step='write']) .say[data-act='write'] .facts,
+.pinned .stage:not([data-step='library']) .say[data-act='library'] .facts,
 .pinned .stage:not([data-step='friends']) .say[data-act='friends'] .facts,
 .pinned .stage:not([data-step='agents']) .say[data-act='agents'] .facts,
 .pinned .stage:not([data-step='publish']) .say[data-act='publish'] .facts,
@@ -227,13 +244,14 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .stage:not([data-theirs], [data-step='hello'], [data-step='dive']) .hello h1 { opacity: 0; translate: 0 calc(var(--says) - var(--from)); scale: var(--act); transition: translate 700ms var(--ease), scale 700ms var(--ease), opacity 200ms 500ms; }
 .pinned .stage:not([data-theirs]) .say[data-act='write'] h2 { translate: 0 calc(var(--from) - var(--says)); scale: calc(1 / var(--act)); transition: opacity 160ms, translate 0s 160ms, scale 0s 160ms; }
 .pinned .stage[data-step='write']:not([data-theirs]) .say[data-act='write'] h2 { translate: none; scale: none; transition: opacity 0s, translate 700ms var(--ease), scale 700ms var(--ease); }
-/* Of the three, the one that is shown now. How far that is runs along the line over it. */
-.pinned .facts li:not([data-now]) :is(b, span) { opacity: 0.42; }
-.pinned .facts :is(b, span) { transition: opacity 400ms; }
-.pinned [data-act='yours'] .facts :is(b, span) { opacity: 1 !important; }
-.pinned .facts li::before { content: ''; position: absolute; top: -1px; left: 0; width: 100%; height: 1px; background: var(--ink); transform-origin: 0 0; scale: var(--told, 0) 1; opacity: 0; transition: opacity 400ms; }
-.pinned .facts li[data-now]::before { opacity: 1; }
-@media (hover: hover) { .pinned .facts li:hover :is(b, span) { opacity: 1; } }
+/* Of the three, the one that is shown now is black, and says more. One closes as the next one opens, so nothing under them moves. */
+.pinned .facts button { grid-template-rows: auto 0fr; transition: grid-template-rows 520ms var(--ease); }
+.pinned .facts [data-now] button { grid-template-rows: auto 1fr; }
+.pinned .facts b { transition: opacity 420ms; }
+.pinned .facts button span { min-height: 0; overflow: hidden; opacity: 0; transition: opacity 200ms; }
+.pinned .facts [data-now] span { opacity: 1; transition: opacity 420ms 120ms; }
+.pinned .facts li:not([data-now]) button b { opacity: 0.34; }
+@media (hover: hover) { .pinned .facts li:not([data-now]) button:hover b { opacity: 0.7; } }
 /* While the rim of the stone goes by under them, they are light on dark. By night they are that anyway. */
 @media not (prefers-color-scheme: dark) {
   .pinned .stage[data-step='dive'] .hello { mix-blend-mode: difference; }
@@ -243,9 +261,9 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 /* The bar: ways out at first and at last, the way in between. */
 .pinned .top-go { display: block; position: absolute; right: 0; }
 .pinned .top :is(.brand, nav, .top-go) { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
-.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='yours']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
+.pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='yours']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
 .pinned .desk { left: var(--desk-x); right: var(--edge); top: var(--desk-y); bottom: 13vh; max-height: max(560px, 66vw); opacity: 0; visibility: hidden; translate: 0 26px; transition: opacity 500ms, translate 900ms var(--ease), visibility 0s 500ms; }
-.pinned .stage:is([data-step='write'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .desk { opacity: 1; visibility: visible; translate: none; transition: opacity 600ms 100ms, translate 900ms var(--ease) 100ms, visibility 0s; }
+.pinned .stage:is([data-step='write'], [data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .desk { opacity: 1; visibility: visible; translate: none; transition: opacity 600ms 100ms, translate 900ms var(--ease) 100ms, visibility 0s; }
 /* It goes up as it goes out. */
 .pinned .stage:is([data-step='site'], [data-step='yours'], [data-step='last']) .desk { translate: 0 -26px; }
 .pinned [data-to-come] { opacity: 0; }
@@ -306,10 +324,11 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .address svg { width: 1.05em; height: 1.05em; }
 .chip:active { scale: 0.96; }
 @media (hover: hover) { .chip:hover, .chip[aria-expanded='true'] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 40%, transparent); } }
-.one-of { display: flex; padding: 3px; border-radius: 20px; background: var(--under); }
-.one-of button { --h: 34px; gap: 0.45em; font-size: 15px; background: none; color: var(--ink-2); transition: background-color var(--base), color var(--base); }
-.one-of svg { width: 1.1em; height: 1.1em; margin-left: -0.15em; }
-.one-of [aria-pressed='true'] { background: light-dark(#fff, #3a3937); color: var(--ink); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); }
+/* As in the app (packages/ui): what is chosen has a shape under it, which goes to where that is. */
+.one-of { display: grid; grid: auto / auto-flow 1fr; padding: 3px; border-radius: 20px; background: var(--under); }
+.one-of::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 17px; background: light-dark(#fff, #3a3937); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); translate: calc(100% * var(--at, 0)); transition: translate 420ms var(--ease); }
+.one-of button { --h: 34px; position: relative; width: auto; font-size: 15px; background: none; color: var(--ink-2); transition: color var(--base); }
+.one-of :is([aria-pressed='true'], :hover) { color: var(--ink); }
 /* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
 [data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
 [data-kept], .pinned .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
@@ -342,6 +361,44 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 [data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
 [data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
 
+/* The library: the pages come in from the left, and the text makes room for them. Nothing of either is seen beside the window. */
+.pinned .desk { --side: clamp(188px, 17vw, 264px); }
+.pinned .side { display: block; position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--side); padding: 10px; overflow: hidden; border-radius: 14px 0 0 14px; background: var(--ground); font-size: 15px; line-height: 20px; visibility: hidden; translate: -100%; clip-path: inset(0 0 0 100%); transition: translate 700ms var(--ease), clip-path 700ms var(--ease), visibility 0s 700ms; }
+.pinned .desk[data-lists] .side { visibility: visible; translate: none; clip-path: inset(0); transition: translate 900ms var(--ease) 150ms, clip-path 900ms var(--ease) 150ms, visibility 0s; }
+.sheet, .desk-top > :is(i, .cloud, .state, [data-share]) { transition: translate 700ms var(--ease), opacity 260ms; }
+[data-lists] :is(.sheet, .desk-top > :is(i, .cloud, .state)) { translate: calc(var(--side) - 8px); transition: translate 900ms var(--ease) 150ms, opacity 260ms; }
+.side svg, .peek svg, .find svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.side :is(button, summary, p), .peek p { display: flex; align-items: center; gap: 9px; height: 32px; border-radius: 8px; white-space: nowrap; }
+.side button { width: 100%; margin-bottom: 10px; padding: 0 10px; background: var(--under); color: var(--ink-3); }
+.side kbd { margin-left: auto; font: inherit; font-size: 13px; }
+.side :is(summary, p) { padding: 0 10px; color: var(--ink-2); transition: background-color 500ms, color 500ms; }
+.side summary { list-style: none; cursor: pointer; }
+.side summary::-webkit-details-marker { display: none; }
+.side details details, .side details > p { margin-left: 16px; }
+.side summary svg { transition: rotate 200ms var(--ease); }
+.side [open] > summary svg { rotate: 90deg; }
+.side [data-leaf='now'] { background: var(--under); color: var(--ink); }
+[data-peeks] .side [data-leaf='linked'] { color: var(--ink); background: var(--added-soft); }
+@media (hover: hover) { .side :is(button, summary):hover { background: var(--hover); } }
+/* A word leads on once a line has been drawn under it. */
+[data-links='']:is(span) { background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.12em) / 0 1px no-repeat; transition: background-size 700ms var(--ease), color 600ms; }
+.desk[data-links] span[data-links] { background-size: 100% 1px; }
+.pinned .peek { display: block; position: absolute; z-index: 2; right: 16px; bottom: 16px; width: 236px; padding: 14px 16px 10px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; opacity: 0; visibility: hidden; translate: 0 12px; transition: opacity 260ms, translate 400ms var(--ease), visibility 0s 400ms; }
+.pinned [data-peeks] .peek { opacity: 1; visibility: visible; translate: none; transition: opacity 400ms, translate 700ms var(--ease), visibility 0s; }
+.peek b { display: block; font: 650 18px/26px var(--sans); }
+.peek small { display: block; margin-top: 8px; color: var(--ink-3); font-size: 13px; }
+.peek p:last-child { opacity: 0; translate: 0 8px; transition: opacity 400ms, translate 600ms var(--ease); }
+[data-known] .peek p:last-child { opacity: 1; translate: none; }
+.pinned .lend.find { top: 72px; left: 0; right: 0; width: min(500px, 100% - 40px); margin: auto; padding: 0 8px 8px; transform-origin: 50% 0; }
+.find input { width: 100%; height: 52px; padding: 0 10px; border: 0; outline: 0; background: none; color: var(--ink); font: 400 17px/24px var(--sans); }
+.find p { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 9px; }
+.find p:not([hidden], [data-none], p:not([hidden]) ~ p) { background: var(--under); }
+.find [data-none] { color: var(--ink-3); }
+.find b { flex: none; font-weight: 400; }
+.find span { flex: 1; min-width: 0; margin-left: 12px; overflow: hidden; color: var(--ink-3); font-size: 14px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.desk::after { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: inherit; background: rgb(0 0 0 / 0.14); opacity: 0; pointer-events: none; transition: opacity 260ms; }
+.desk:has(.find[data-open])::after { opacity: 1; }
+
 /* What shares it, as it is in the app. */
 .pinned .lend { display: block; position: absolute; z-index: 3; top: 48px; right: 12px; width: 356px; max-width: calc(100% - 24px); padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; transform-origin: calc(100% - 40px) 0; }
 .lend button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
@@ -354,7 +411,7 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .lend-versions [data-on] { background: var(--under); color: var(--ink); }
 .lend-versions .lend-face { width: 20px; height: 20px; }
 .lend dl { margin: 0; }
-.lend dl div { display: flex; justify-content: space-between; height: 40px; padding: 10px 4px; border-top: 1px solid var(--line); }
+.lend dl div { display: flex; justify-content: space-between; height: 38px; padding: 9px 4px; }
 .lend dt { color: var(--ink-2); }
 .lend dd { margin: 0; font-weight: 500; text-autospace: no-autospace; }
 .lend .publish { --h: 40px; width: 100%; margin-top: 10px; background: var(--ink); color: var(--page); font: 550 16px/20px var(--sans); }
@@ -432,7 +489,8 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 [data-taken] .post .is { display: inline; }
 .looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); backdrop-filter: blur(12px); }
 /* Three of the themes that come with it, on the same text. */
-.post, .post * { transition: opacity 300ms; }
+.post { transition: opacity 480ms, translate 700ms var(--ease), filter 480ms; }
+[data-turns] .post { opacity: 0; translate: 0 8px; filter: blur(3px); transition: opacity 180ms, translate 0s 190ms, filter 180ms; }
 [data-look='blog'] .post { font: 400 16px/1.85 var(--sans); width: min(34vw, 560px); }
 [data-look='blog'] .post strong { margin: 0; font: 600 34px/1.35 var(--sans); letter-spacing: -0.012em; }
 [data-look='blog'] .post .by { margin-block: 8px 26px; font-size: 14px; }
@@ -492,10 +550,9 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 
 /* --- On a phone: the same line down the left, and the app below what is said --- */
 @media (max-width: 760px) {
-  .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(46px, 14.4vw, 68px); --act: 0.8; --from: calc(104px + env(safe-area-inset-top)); --says: calc(84px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); --desk-y: calc(var(--says) + var(--size) * var(--act) * 1.22 + 104px); }
-  .landing:lang(en) { --desk-y: calc(var(--says) + var(--size) * var(--act) * 2.04 + 104px); }
+  .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(46px, 14.4vw, 68px); --act: 0.8; --from: calc(104px + env(safe-area-inset-top)); --says: calc(84px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); --desk-y: calc(var(--says) + var(--size) * var(--act) * 1.22 + 86px); }
+  .landing:lang(en) { --desk-y: calc(var(--says) + var(--size) * var(--act) * 2.04 + 86px); }
   @supports (height: 1svh) { .landing { --mid-y: max(100svh, 396px + 91vw); } }
-  .wide-only { display: none !important; }
   .arrow { width: 22px; height: 24px; }
   .tag { left: 15px; top: 18px; font-size: 13px; line-height: 18px; }
   .tag > * { padding: 4px 10px; }
@@ -509,15 +566,13 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .ways { margin-top: 28px; }
   .pinned .say[data-act] { width: 100%; }
   .facts { width: 100%; }
-  /* One fact at a time, and three lines that say which. */
-  .pinned .say:not([data-act='yours']) .facts { grid-template: 2px auto / repeat(3, 1fr); gap: 0 6px; margin-top: 16px; }
-  .pinned .say:not([data-act='yours']) .facts li { display: contents; }
-  .pinned .say:not([data-act='yours']) .facts li::before { position: relative; top: 0; grid-row: 1; height: 2px; border-radius: 1px; background: linear-gradient(90deg, var(--ink) calc(var(--told, 0) * 100%), var(--edge-line) 0); scale: none; opacity: 1; }
-  .pinned .say:not([data-act='yours']) .facts button { grid-area: 2 / 1 / 3 / 4; gap: 1px; padding: 12px 0; visibility: hidden; }
-  .pinned .say:not([data-act='yours']) .facts [data-now] button { visibility: inherit; }
-  .pinned .say:not([data-act='yours']) .facts li:not([data-now]) :is(b, span) { opacity: 0; transition: none; }
-  .facts b { font-size: 16px; }
-  .facts span { font-size: 14.5px; }
+  /* One fact at a time, each in the place of the one before. */
+  .pinned .facts { margin-top: 14px; }
+  .pinned .say:not([data-act='yours']) .facts li { grid-area: 1 / 1; translate: 0 8px; visibility: hidden; opacity: 0; transition: opacity 180ms, translate 0s 180ms, visibility 0s 180ms; }
+  .pinned .say:not([data-act='yours']) .facts [data-now] { translate: none; visibility: inherit; opacity: 1; transition: opacity 360ms 120ms, translate 620ms var(--ease) 120ms, visibility 0s; }
+  .pinned .facts button { grid-template-rows: none; padding: 0; }
+  .facts b { font-size: 17px; line-height: 26px; }
+  .facts span { font-size: 15px; line-height: 23px; }
   .desk { --pad: 20px; border-radius: 16px; }
   .pinned .desk { left: 12px; right: 12px; bottom: -20px; max-height: none; }
   .desk-top { height: 48px; padding: 0 8px; }
@@ -532,6 +587,12 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .pinned .far-screen { --phone: min(33vw, 17vh); right: 14px; bottom: calc(100lvh - 100svh + 8px); }
   .pinned .lend { top: 44px; right: 8px; width: calc(100% - 16px); max-width: 356px; }
   .lend-ask input { font-size: 16px; }
+  .pinned .desk { --side: min(264px, 72%); }
+  .pinned .sheet { clip-path: inset(-40px); transition: translate 700ms var(--ease), clip-path 700ms var(--ease); }
+  .pinned [data-lists] .sheet { clip-path: inset(-40px calc(var(--side) - 28px) -40px -40px); transition: translate 900ms var(--ease) 150ms, clip-path 900ms var(--ease) 150ms; }
+  [data-lists] .desk-top > :is(i, .cloud, .state, [data-share]) { opacity: 0; }
+  .pinned .peek { right: var(--pad); bottom: calc(100lvh - 100svh + 44px); }
+  .pinned .lend.find { top: 56px; width: calc(100% - 16px); }
   .pinned .advice { top: calc(48px + 10px + 7.4em); right: var(--pad); left: var(--pad); width: auto; }
   .stage[data-step='agents'][data-asks] .sheet > [data-mends] ~ p { opacity: 0; }
   .yours { min-height: 0; font-size: max(16px, 1em); }
