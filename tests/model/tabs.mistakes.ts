@@ -6,6 +6,7 @@ const TEXT = 'src/client/outside/text.ts';
 const LIBRARY = 'src/client/library.tsx';
 const TURN = 'src/client/outside/turn.ts';
 const SOURCE = 'src/client/editor/source-shared.ts';
+const DESK = 'src/client/desk-kept.ts';
 
 export default {
   mistakes: [
@@ -51,5 +52,11 @@ export default {
     { model: 'source.tear.ts', file: SOURCE, right: 'hear(view);\n    const mine', wrong: 'const mine', finds: 'all-of-it-gets-there' },
     // What was heard is heard again, and put in once more.
     { model: 'source.tear.ts', file: SOURCE, right: '    base = theirs;\n', wrong: '', finds: 'no-word-stands-twice' },
+    // An editor that is still open on what was there before writes it over what was put in its place.
+    { model: 'desk.tear.ts', file: DESK, right: 'if (turnOf(id) !== turn) return;', wrong: 'void turn;', finds: 'what-was-put-in-its-place-stays' },
+    // Closed just after the last letter, which is then never kept.
+    { model: 'desk.tear.ts', file: DESK, right: 'return { last: () => { if (timer) run(); } };', wrong: 'return { last: () => undefined };', finds: 'what-was-written-is-there-again' },
+    // One from an earlier version of the app stops the page from opening.
+    { model: 'desk.tear.ts', file: DESK, right: 'try { fill((kept ?? plain).text); } catch { fill(plain.text); }', wrong: 'fill((kept ?? plain).text);', finds: 'it-opens' },
   ],
 } satisfies Mistakes;
