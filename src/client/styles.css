@@ -2060,9 +2060,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* --- Publishing ---------------------------------------------------------------------------------------------------- */
 
 /* In the line above a text it is a word among signs, and only what it opens has the strong button. */
+/* Always at hand, so it is never the main thing on the page: that is what waits for an answer, or its own panel. */
 .head .publish-button { margin: 0 var(--space-1); }
-.head .publish-button.button-main, .head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); color: var(--accent); }
-.head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
+.head .publish-button.button-plain, .head .publish-button.button-plain:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); font-weight: 550; color: var(--accent); }
+.head .publish-button.button-plain:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
 .publish-button[data-standing='trouble'] { color: var(--danger); }
 .publish-button[data-asked]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border: 2px solid var(--page); border-radius: 50%; background: var(--accent); box-sizing: content-box; }
 .publish { width: min(320px, calc(100vw - 16px)); max-height: var(--room, 80vh); padding: var(--space-4) var(--space-4) var(--space-3); overflow-y: auto; overscroll-behavior: none; }
