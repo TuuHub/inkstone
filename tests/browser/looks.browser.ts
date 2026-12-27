@@ -8,10 +8,6 @@ import { expect, test } from './page.ts';
 
 const SCREENS = ['/', '/waiting', '/drafts', '/deferred', '/published', '/pages', '/archived', '/s/demo-notes', '/spaces', '/tags', '/templates', '/trash', '/p/demo-start', '/p/demo-case', '/p/demo-build', '/p/demo-letter', '/docs/start', '/docs/write', '/settings', ...SECTIONS.map((section) => `/settings/${section}`)];
 
-/** Most of it is waiting until a screen has come to rest, so a few at a time are looked at beside each other. Everybody comes in by the first. */
-const [DOOR, ...BEHIND] = SCREENS;
-const FEW = 6;
-
 /** From the first picture on: how far things were pushed about, and what said there was nothing. */
 function watch(): void {
   const seen = { moved: [] as string[], blank: [] as string[] };
@@ -113,14 +109,15 @@ const settled = async (page: Page) => { await page.waitForLoadState('networkidle
 for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']] as const) for (const [on, width, height] of [['a computer', 1280, 800], ['a phone', 375, 700]] as const) {
   test.describe(`${lang}, on ${on}`, () => {
     test.use({ locale, viewport: { width, height } });
-    for (let first = 0; first < BEHIND.length; first += FEW) test(`every screen is whole, from ${BEHIND[first]} on`, async ({ page, baseURL }) => {
+    test('every screen is whole', async ({ page, baseURL }) => {
+      test.setTimeout(240_000);
       const made = await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin, 'x-test-from': `test-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang } });
       expect(made.status()).toBe(200);
       await page.addInitScript(watch);
       // As from far away: what comes late is seen to come.
       await page.route(/\/api\/|\?room$|\/temml/u, async (route) => { await new Promise((done) => { setTimeout(done, 400); }); await route.continue().catch(() => undefined); });
       const wrong: string[] = [];
-      for (const at of [DOOR!, ...BEHIND.slice(first, first + FEW)]) {
+      for (const at of SCREENS) {
         await page.goto(at);
         await settled(page);
         const { moved, blank } = await page.evaluate(() => (window as unknown as { seen: { moved: string[]; blank: string[] } }).seen);

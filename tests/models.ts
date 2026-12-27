@@ -25,8 +25,8 @@ const ROOT = resolve(import.meta.dirname, '..');
 const HERE = 'tests/model';
 const RUNS = Number(process.env.RUNS ?? 100);
 const LIMIT_MS = 5 * 60_000;
-/** Its clock and its network are real, so that it waits more than it works: its journeys are made in several places at once. */
-const LONG = /^sync\.tear\.ts/u;
+/** These take longest, and wait for a real clock or a real disk: their journeys are made in several places at once. */
+const LONG = /^(?:sync|upload)\.tear\.ts/u;
 const SPLIT = 4;
 
 /** What is there, once, and what is put in its place. */

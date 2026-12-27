@@ -41,6 +41,9 @@ export const test = base.extend<{ inside: Page }>({
   },
 });
 
+/** The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes. */
+export const FRONT = { timeout: 40_000 };
+
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 
