@@ -133,10 +133,13 @@ test('under the headline the end of the line changes, and stays as it is for who
   // What stands there is what they go on with, and nothing of what stood there before.
   const about = page.locator('[data-writes="about"]');
   await about.click();
-  await expect(about).toHaveText('A writing workspace for collaboration.');
+  await expect(about).toHaveText(/^A writing workspace (?:of your own|for what you know|for collaboration|with AI|for publishing)\.$/u);
+  const stands = await about.innerText();
   await page.keyboard.press('End');
   await page.keyboard.type(' And tea.');
-  await expect(about).toHaveText('A writing workspace for collaboration. And tea.');
+  await expect(about).toHaveText(`${stands} And tea.`);
+  await page.waitForTimeout(3500);
+  await expect(about).toHaveText(`${stands} And tea.`);
 });
 
 test('the library of the first page has pages inside pages, a link that both ends know of, and a search', async ({ page }) => {
@@ -170,7 +173,14 @@ test('without a net the text on the first page goes on being written, and the ot
   await to(1);
   // At first the net goes away by itself. Whoever presses the sign has it back, or takes it away for longer.
   await expect(stage).toHaveAttribute('data-net', 'off', FRONT);
-  for (const net of ['on', 'off']) { await press(button('Offline mode')); await expect(stage).toHaveAttribute('data-net', net); }
+  await press(button('Offline mode'));
+  // It could have come back in the very moment of the press. From now on it stays as they say, and is so at once.
+  const net = async () => await stage.getAttribute('data-net');
+  const said = await net();
+  await button('Offline mode').click({ force: true });
+  expect(await net()).not.toBe(said);
+  if (await net() === 'on') await button('Offline mode').click({ force: true });
+  expect(await net()).toBe('off');
   await expect(kept).toHaveText(last, FRONT);
   await expect(far).toBeEmpty();
   await press(button('Offline mode'));

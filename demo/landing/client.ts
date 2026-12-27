@@ -604,8 +604,10 @@ function tell(story: HTMLElement): void {
   one('[data-leave]', stage).addEventListener('click', () => { choice = 'left'; go(); });
   // Without a net they go on writing, and once it is there again all of it goes out at once.
   cloud.addEventListener('click', () => {
-    net = joined() ? 'off' : 'on';
+    // It can have come back by itself since it was last drawn: what counts is what the sign shows to whoever presses it.
+    net = stage.dataset.net === 'on' ? 'off' : 'on';
     if (net === 'off') is.told = Math.min(is.told, BEGINS.write + CUT); else pool?.tap(middle(cloud.getBoundingClientRect()), 0.6);
+    draw();
     go();
   });
   for (const act of all('[data-act]', stage)) for (const fact of all('[data-fact] button', act)) fact.addEventListener('click', () => {
