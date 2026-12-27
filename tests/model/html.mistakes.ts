@@ -16,7 +16,7 @@ export default {
     // The frame for a site's markup may run scripts, and it is let in from here.
     { model: MODEL, file: `${EDITOR}/piece.ts`, right: "frame.setAttribute('sandbox', 'allow-same-origin');", wrong: "frame.setAttribute('sandbox', 'allow-same-origin allow-scripts');", finds: 'a-frame-is-shut-in' },
     // A site answers with an address of the app's own, and its page shares the writer's session.
-    { model: MODEL, file: `${EDITOR}/piece.ts`, right: 'if (!address || address.origin === location.origin) return;', wrong: 'if (!address) return;', finds: 'a-frame-is-shut-in' },
+    { model: MODEL, file: `${EDITOR}/piece.ts`, right: ' || address.origin === location.origin) return;', wrong: ') return;', finds: 'a-frame-is-shut-in' },
     // A block a stranger defined frames a page of the app's own.
     { model: MODEL, file: `${EDITOR}/stage.ts`, right: "if (!isElsewhere(frame.getAttribute('src'))) frame.remove();", wrong: "if (!frame.getAttribute('src')) frame.remove();", finds: 'a-frame-is-shut-in' },
   ],
