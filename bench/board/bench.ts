@@ -29,9 +29,10 @@ import { batch, inSet, SETS, TASKS } from './sets.ts';
 const ROOT = join(import.meta.dir, '../..');
 /**
  * What `serve` leaves for the others. `server`: the demo itself, behind what writes the calls down.
+ * `own`: the key of the bench itself. What it reads is not read by the agent, who has to before it writes over a text.
  * `followed`: the follow-ups were given, after the call of this number.
  */
-interface Run { origin: string; server?: string; key: string; posts: Record<string, string>; asked?: Record<string, string>; followed?: number }
+interface Run { origin: string; server?: string; key: string; own?: string; posts: Record<string, string>; asked?: Record<string, string>; followed?: number }
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 const runOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')) as Run;
@@ -109,7 +110,7 @@ async function demo(out: string, served: Task[], port: number, origin = `http://
     posts[task.id] = id;
   }
 
-  const run: Run = { origin, server: at, key: await keyFor('Claude'), posts, asked: Object.fromEntries(served.map((task) => [task.id, asked(task)])) };
+  const run: Run = { origin, server: at, key: await keyFor('Claude'), own: setup.key, posts, asked: Object.fromEntries(served.map((task) => [task.id, asked(task)])) };
   writeFileSync(join(out, 'run.json'), json(run));
   return { run, server };
 }
@@ -195,9 +196,9 @@ const refused = (differed: Differed[]) => {
 
 /** Keeps the boards of these tasks as they are now: `boards` at the end, `first` before the follow-ups. */
 async function collect(out: string, into: 'boards' | 'first' = 'boards', tasks = tasksOf(out)): Promise<void> {
-  const { server, origin, key, posts } = runOf(out);
+  const { server, origin, key, own, posts } = runOf(out);
   // Past what writes the calls down: these are not the agent's.
-  const at = { origin: server ?? origin, key };
+  const at = { origin: server ?? origin, key: own ?? key };
   mkdirSync(join(out, into), { recursive: true });
   for (const task of tasks) {
     const post = posts[task.id]!;

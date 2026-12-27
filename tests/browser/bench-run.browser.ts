@@ -75,6 +75,9 @@ test.describe('a run of the drawing benchmark', () => {
       const post = posts[0]!;
       const words = [...TASK.words, ...TASK.then!.words].map((word) => [word].flat()[0]!);
       const first = items(TASK.words, TASK.links!, words, 0);
+      // What the bench read itself does not count as read by the agent.
+      await expect(tool(brief, 'write', { post, markdown: '图', why: '画图' })).rejects.toThrow('You have not read this text yet');
+      await tool(brief, 'read', { post });
       const { markdown } = JSON.parse(await tool(brief, 'attach', { code: JSON.stringify({ board: 1, items: first }), title: TASK.title })) as { markdown: string };
       await tool(brief, 'write', { post, markdown: `图\n\n${markdown}\n`, why: '画图' });
 
