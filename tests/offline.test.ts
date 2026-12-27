@@ -294,6 +294,28 @@ test('nor does it stand twice in a page that is opened once the one that went on
   expect(at.store.get('post', id).title).toBe('Soft Rain and all day fog in the hills again');
 });
 
+test('what was written in a new post is not taken for deleted by a tab that sends it before the post', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [first, other] = [await mine.open(), await mine.open()];
+  // Its line is down while that of the other is up, and it is closed before it comes back.
+  const inside = first.sync as unknown as { connect(): void };
+  inside.connect = () => undefined;
+  first.cut();
+  await until(() => first.sync.status === 'offline');
+  const id = first.sync.createPost({ title: 'One' });
+  write(await first.text(id), 'only here');
+  await quiet();
+  first.kill();
+  expect(other.sync.posts).toHaveLength(0);
+  await other.text(id, false);
+  await quiet();
+  await settled(other);
+  expect(other.sync.posts.map((post) => post.id)).toEqual([id]);
+  expect(at.text(id)).toBe('only here');
+  expect(words(await other.text(id))).toBe('only here');
+});
+
 test('writing offline in a post that was deleted elsewhere brings it back', async () => {
   const at = await place();
   const [mine, other] = [browser(at), browser(at)];

@@ -1000,7 +1000,7 @@ export class Sync {
         if (frame.rev || Object.keys(open).length) {
           this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
           void this.save(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
-        } else this.dropText(body, sent);
+        } else void this.letGoOfUnknown(body, sent);
         if (frame.rev) this.took.set(postOfBody(body), new Date().toISOString());
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
@@ -1059,6 +1059,32 @@ export class Sync {
       this.changed();
       this.turned(body);
     }
+  }
+
+  /**
+   * The server has no post for this one, and neither has this page. A tab that is no more may have made it and not sent
+   * it: what was written in it was only ahead of its post. Otherwise that is deleted, and nobody wants it any more.
+   */
+  private async letGoOfUnknown(body: string, sent: Record<string, number>): Promise<void> {
+    await this.disk.takeLate().catch(() => undefined);
+    const pending = await this.disk.pending().catch(() => null);
+    // It stays as something the server has yet to take.
+    if (!pending) return;
+    if (pending.some(({ tx }) => tx.op === 'create' && tx.record === postOfBody(body))) {
+      await this.recall(true);
+      if (!this.greeted) return;
+      this.sendPending();
+      this.want(body);
+      return;
+    }
+    const meta = this.meta.get(body);
+    const open = strike(meta?.open ?? {}, sent);
+    if (meta && Object.keys(open).length) {
+      this.meta.set(body, { ...meta, open });
+      void this.save(body, { sent });
+    } else this.dropText(body, sent);
+    this.changed();
+    this.letGo(body);
   }
 
   /** Brings the texts nobody has open up to date, a few at a time, so that what is written meanwhile does not wait behind them all. */
