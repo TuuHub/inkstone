@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
-import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, PAYWALLS, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -141,7 +141,7 @@ const SHOWN: Partial<Record<ModelName, string[]>> = {
 };
 const SHEET = `sheet takes numbering, how headings count, also for readers: sections (1, 1.1), questions (Question 1), words of your own with {n} in them, or "". Leave those numbers out of the text, and refer to a heading named {#sec:x} by [@sec:x]. facts, what stands under the title on paper alone, such as {"Course": "Physics"}. look: ${LOOKS.join(', ')}. paper: ${Object.keys(PAPERS).join(', ')}. margins: ${Object.keys(MARGINS).join(', ')}. font: sans, serif, kai, mono. size, in points: ${SIZES.join(', ')}. spacing: ${SPACINGS.join(', ')}. columns: 1, 2. indent (first lines), cover (a title page), contents: true, false. header, footer: words with ${BLANKS.map((blank) => `{${blank}}`).join(', ')} in them and | between left, middle and right. What is left out stays, null is as usual.`;
 /** What of a post nothing shows but reading it. */
-const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['card_over', 'cardOver'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['comments', 'comments']] as const;
+const MORE = [['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['card_over', 'cardOver'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['paywall', 'paywall'], ['comments', 'comments']] as const;
 /** What `sheet` takes and gives. */
 const onPaper = ({ sheet, numbering, facts }: Partial<Rules>): { sheet?: Record<string, unknown> } => (sheet || numbering || facts?.length
   ? { sheet: { ...sheet, ...(numbering ? { numbering } : {}), ...(facts?.length ? { facts: Object.fromEntries(facts.map(({ name, value }) => [name, value])) } : {}) } } : {});
@@ -490,7 +490,7 @@ export class Agents {
     for (const [from, to] of [['title', 'title'], ['excerpt', 'excerpt'], ['seo_title', 'seoTitle'], ['seo_description', 'seoDescription']] as const) {
       if (input[from] !== undefined) set[langField(at, to, lang)] = String(input[from]);
     }
-    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
+    for (const [from, to] of [['slug', 'slug'], ['visibility', 'visibility'], ['featured', 'featured'], ['share_image', 'shareImage'], ['share_image_alt', 'shareImageAlt'], ['share_image_caption', 'shareImageCaption'], ['canonical', 'canonical'], ['noindex', 'noindex'], ['paywall', 'paywall'], ['credits', 'credits'], ['comments', 'comments'], ['translations', 'langs'], ['published_at', 'publishedAt'], ['order', 'order']] as const) {
       if (input[from] !== undefined) set[to] = input[from];
     }
     // The same as its site is no choice of its own, and changes with that.
@@ -680,24 +680,25 @@ export class Agents {
       excerpt: string('One or two sentences for lists and search results.'),
       seo_title: string('Only when search results should not say the title.'),
       seo_description: string('Only when search results should not say the excerpt.'),
-      slug: string('The last part of the address, one for all languages. Words joined by hyphens.'),
+      slug: string('Last part of the address, for all languages. Words joined by hyphens.'),
       tags: { type: 'array', items: { type: 'string' }, description: 'Tag names, the main one first. New names become new tags; look at list_tags first.' },
       featured: flag('At the top of lists.'),
-      visibility: string('page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it.', { enum: [...VISIBILITIES] }),
-      stage: string('How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does.', { enum: [...STAGES] }),
-      deferred: string('Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now.'),
+      visibility: string('page: such as an About, in no list. unlisted: anyone with the address can read it, in no list or search.', { enum: [...VISIBILITIES] }),
+      stage: string('How far along a draft is, in a space that says so. ready: only publishing is left, or nothing in a space for notes. It asks nobody; publish_post does.', { enum: [...STAGES] }),
+      deferred: string('Puts a draft away until a day such as 2026-05-01, or "someday". Empty brings it back now.'),
       share_image: string('The cover, by its address.'),
       share_image_alt: string('What it shows.'),
       share_image_caption: string('The line under it. May hold [links](https://…).'),
       share_image_by: BY,
       authors: list('Names from get_settings, in their order.'),
-      published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone.'),
-      space: string('Where it is kept: id or name. Moved into a site\'s space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date.'),
+      published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out.'),
+      space: string('Id or name. A note in a site\'s space becomes a draft. What lies under it comes along only to a space sorted by hand.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
-      order: { type: 'number', description: 'In a space sorted by hand: the lowest first.' },
+      order: { type: 'number', description: 'Where sorted by hand: the lowest first.' },
       card_over: flag('Title over the cover on shared links.'),
       canonical: string('Where it first appeared, if elsewhere.'),
-      noindex: flag('Ask search engines to leave it out.'),
+      noindex: flag('Keeps it out of search engines.'),
+      paywall: string('Who reads on below a line <!--members-only-->.', { enum: [...PAYWALLS] }),
       translations: { type: 'array', items: { type: 'string', enum: languages }, description: 'The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished.' },
       sheet: { type: ['object', 'null'], description: 'Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes.' },
       from: string('The template a draft follows: its id, or homework, report, meeting. Empty for none.'),

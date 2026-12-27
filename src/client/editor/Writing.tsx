@@ -40,6 +40,7 @@ import { Gallery, type GalleryOptions } from './cards/Gallery.tsx';
 import { CardKeys } from './cards/keys.ts';
 import { Audio, Paper, Video } from './cards/Media.tsx';
 import { Bookmark, Embed } from './cards/Pages.tsx';
+import { Paywall } from './cards/Paywall.tsx';
 import { Tables } from './cards/Tables.tsx';
 import { hand, Widget } from './cards/Widget.tsx';
 import { Carets, type CaretHost } from './carets.ts';
@@ -125,12 +126,12 @@ export interface WritingProps {
 }
 
 /** What a file becomes, and everything else with a view of its own. */
-const cards = (files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, 'keep'>) => {
+const cards = (post: string, files: Parameters<typeof insertFiles>[2] & Pick<GalleryOptions, 'keep'>) => {
   const { picture: take, keep: put, onTrouble } = files;
   return [
     Figure.configure({ take, keep: put, onTrouble }), Gallery.configure({ take, keep: put, onTrouble }),
     Video.configure({ take, onTrouble, takeOwn: files.film }), Audio.configure({ take, onTrouble, takeOwn: files.sound }), Paper.configure({ takePaper: files.paper, onTrouble }),
-    Bookmark, Embed, Widget, Callout, Toggle, Press, Files.configure(files), CardKeys,
+    Bookmark, Embed, Widget, Callout, Toggle, Press, Paywall.configure({ post }), Files.configure(files), CardKeys,
   ];
 };
 
@@ -197,7 +198,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
         showOnlyCurrent: true,
       }),
       Music.configure({ sources: songSources }),
-      ...cards(files),
+      ...cards(body.split(':')[0]!, files),
       CjkTyping.configure({ wide: isWide }), MarkdownHabits.configure({ wide: isWide }), LinkTyping,
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
@@ -328,9 +329,10 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   } : undefined), [keepsHere, editor, world, sync, own]);
   const askName = React.useCallback(() => toolbar.current?.keepSnippet(), []);
 
+  const goesOut = sync.spaces.find(({ id }) => id === (space ?? MAIN))?.kind !== 'notes';
   const every = React.useMemo(
-    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits))).toSpliced(-1, 0, ...mine.map((item) => ({ ...item, far: true }))),
-    [credit, openHelp, blocks, music, credits, bare, mine],
+    () => slashItems({ pickImage: () => setPicking('image'), pickGallery: () => setPicking('gallery'), credit, help: openHelp }, blocks).filter(({ id }) => (bare ? BARE.has(id) : (id !== 'music' || music) && (id !== 'credit' || credits) && (id !== 'paywall' || goesOut))).toSpliced(-1, 0, ...mine.map((item) => ({ ...item, far: true }))),
+    [credit, openHelp, blocks, music, credits, bare, mine, goesOut],
   );
   // The manual is written in by whoever reads it, and nothing of theirs is kept.
   const items = React.useMemo(

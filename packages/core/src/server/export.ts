@@ -6,6 +6,7 @@ import { crc32 } from 'node:zlib';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { forReaders } from '../../../text/src/aside.ts';
+import { paywallIn } from '../../../text/src/paywall.ts';
 import { writeBlock } from '../shared/blocks/file.ts';
 import { fieldsFor, fieldsOf } from '../shared/fields.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, langsOf, MAIN, NEW_POST, NEW_SPACE, type Post } from '../shared/model.ts';
@@ -48,6 +49,8 @@ export class Exports {
     const { settings } = this.store;
     const tags = this.store.list('tag');
     const main = lang === post.lang;
+    const text = this.text(post, lang, whole);
+    const isGated = paywallIn(text) >= 0;
     const front = [
       ...line('title', inLang(post, 'title', lang) || post.title),
       ...line('slug', post.slug),
@@ -62,6 +65,7 @@ export class Exports {
       ...line('kept_as', post.keptAs ?? ''),
       ...line('page', post.visibility === 'page'),
       ...line('unlisted', post.visibility === 'unlisted'),
+      ...line('access', main && isGated ? post.paywall : ''),
       ...line('featured', post.featured),
       ...line('authors', authorsOf(post, settings).map(({ name }) => name).filter(Boolean)),
       ...line('tags', post.tags.flatMap((id) => tags.filter((tag) => tag.id === id)).map((tag) => tag.name)),
@@ -81,7 +85,7 @@ export class Exports {
       ...line('template', main ? post.follows : ''),
       ...line('credits', post.credits.map(({ ai, note }) => (note ? `${ai}: ${note}` : ai))),
     ];
-    return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(this.text(post, lang, whole))}\n`;
+    return `---\n${front.join('\n')}\n---\n\n${this.texts.toMarkdown(text)}\n`;
   }
 
   private text(post: Post, lang: string, whole: boolean): ProseMirrorNode {

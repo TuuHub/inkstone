@@ -45,7 +45,7 @@ const host: Bun.Server<undefined> = Bun.serve({ port: 0, async fetch(request): P
   const [, kind, ...path] = pathname.match(/^\/ghost\/api\/admin\/(posts|pages|images)\/(?:(slug|upload|[0-9a-f]{24})\/)?(?:([\w-]+)\/)?$/u) ?? [];
   if (!kind) {
     const post = [...there.posts.values(), ...there.pages.values()].find(({ slug, status }) => status === 'published' && pathname === `/${slug}/`);
-    return post ? new Response(String(post.html)) : new Response('', { status: 404 });
+    return post ? new Response(post.visibility === 'public' ? String(post.html) : String(post.html).split('<!--members-only-->')[0]) : new Response('', { status: 404 });
   }
   if (!signed(request.headers.get('authorization'))) return refused(401, 'Invalid token');
   if (kind === 'images') {
@@ -317,6 +317,30 @@ test('one that was deleted there comes back only when it is asked for', async ()
   const { id: snow } = app.store.list('post').find(({ slug }) => slug === 'snow')!;
   expect(await publish(snow)).toMatchObject({ state: 'live' });
   expect(bySlug('snow')!.title).toBe('Snow');
+});
+
+test('a paywall goes over whole with who may read on, and a tier chosen there stays', async () => {
+  const { id: walled } = await tool('create_post', { title: 'Walled', slug: 'walled', markdown: 'Free.\n\n<!--members-only-->\n\nPaid.' });
+  expect(await publish(walled)).toMatchObject({ state: 'live' });
+  expect(bySlug('walled')).toMatchObject({ visibility: 'paid' });
+  expect(bySlug('walled')!.html).toMatch(/<!--members-only-->\s*<p>Paid\.<\/p>$/u);
+  // Inkstone sees the page as somebody who has not paid, and has to find its mark there.
+  expect(String(bySlug('walled')!.html).split('<!--members-only-->')[0]).toMatch(/^<p>Free\.<\/p>[\s\S]*data-inkstone-release/u);
+  change(bySlug('walled')!, { visibility: 'tiers' });
+  await tool('edit_post', { post: walled, edits: [{ find: 'Paid.', replace: 'All paid.' }] });
+  expect(await publish(walled)).toMatchObject({ state: 'live' });
+  expect(bySlug('walled')).toMatchObject({ visibility: 'tiers' });
+  await tool('set_post', { post: walled, paywall: 'members' });
+  expect(await publish(walled)).toMatchObject({ state: 'live' });
+  expect(bySlug('walled')).toMatchObject({ visibility: 'members' });
+  await tool('edit_post', { post: walled, markdown: 'Free.' });
+  expect(await publish(walled)).toMatchObject({ state: 'live' });
+  expect(bySlug('walled')).toMatchObject({ visibility: 'public' });
+  // One that was never gated from here is left as somebody set it there.
+  change(bySlug('walled')!, { visibility: 'members' });
+  await tool('edit_post', { post: walled, markdown: 'Free again.' });
+  expect(await publish(walled)).toMatchObject({ state: 'live' });
+  expect(bySlug('walled')).toMatchObject({ visibility: 'members' });
 });
 
 test('pictures go along, and one that Ghost does not take is read from here', async () => {

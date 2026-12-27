@@ -13,7 +13,7 @@ import { KEYS } from '../shortcuts.ts';
 import { matchItems } from './matches.ts';
 import { setAlign, SIDES } from './align.ts';
 import { newBoard } from '../Hand.tsx';
-import { insertBlock } from './blocks.ts';
+import { insertBlock, insertPaywall } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
 import { useMore } from '../ui/ui.tsx';
@@ -156,6 +156,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     }) },
     { id: 'references', far: true, label: t('References@works'), hint: 'BibTeX', words: ['references', 'bibliography', 'bibtex', 'citation', 'cite', 'cankaowenxian', 'ckwx', 'wenxian', 'wx', 'yinyong', '文献', '引用'], icon: icon('works'), run: addReferences },
     { id: 'rule', turns: true, label: t('Divider'), hint: '---', words: ['rule', 'divider', 'hr', 'line', 'fengexian', 'fgx'], icon: icon('rule'), run: (editor) => editor.commands.setHorizontalRule() },
+    { id: 'paywall', far: true, label: t('Paywall'), words: ['paywall', 'paid', 'premium', 'members', 'subscribe', 'divider', 'fufei', 'ff', 'fengexian', 'huiyuan', 'hy', 'zhuce', '付费', '收费', '会员', '注册'], icon: icon('lock'), run: (editor) => { editor.commands.command(insertPaywall); } },
     { id: 'credit', far: true, label: t('AI credits'), words: ['ai', 'credit', 'authors', 'model', 'shengming', 'sm', 'moxing', '模型', '声明'], icon: glyph('AI'), run: () => actions.credit() },
     { id: 'html', far: true, label: 'HTML', words: ['html', 'code', 'script', 'svg', 'daima'], icon: icon('code'), run: block('htmlBlock') },
     ...ownItems(blocks),

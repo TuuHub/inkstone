@@ -62,7 +62,7 @@ export type Generator = (typeof GENERATORS)[number];
 
 // --- The lines on top ---------------------------------------------------------------
 
-export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'list', 'comments', 'words', 'former'] as const;
+export const BLANKS = ['title', 'slug', 'lang', 'date', 'updated', 'description', 'excerpt', 'tags', 'authors', 'cover', 'cover_alt', 'cover_caption', 'share_image', 'canonical', 'featured', 'noindex', 'unlisted', 'access', 'list', 'comments', 'words', 'former'] as const;
 export type Blank = (typeof BLANKS)[number];
 type Said = string | number | boolean | Date | string[];
 /** `fields.rating` is the site's own field of that name. */
@@ -200,7 +200,7 @@ export function pagesOf(post: Published, { generator, place, front }: Form, usua
       cover: post.shareImage, cover_alt: post.shareImage && post.shareImageAlt, cover_caption: post.shareImage && plainOf(lineOf({ caption: captionOf([{ text: post.shareImageCaption }]), by: post.shareImageBy }, lang)),
       share_image: text.seo.image ?? '',
       // Said only when it is so: a line left out is what most themes take for no.
-      canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: hidden || '', list: hidden ? 'never' : '',
+      canonical: post.canonical, featured: post.featured || '', noindex: post.noindex || post.visibility === 'unlisted' || '', unlisted: hidden || '', access: post.access === 'public' ? '' : post.access ?? '', list: hidden ? 'never' : '',
       comments: post.comments !== 'closed', words: text.words, former: post.former ?? [],
       ...Object.fromEntries(Object.entries(post.fields ?? {}).map(([key, value]) => [`fields.${key}`, value])),
     };

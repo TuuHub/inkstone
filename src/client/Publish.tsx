@@ -148,9 +148,10 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   const label = canSend ? (post.live ? t('Update') : t('Publish')) : STATE_NAMES[standing];
   // Broken after a slash rather than in a word, where it has to be.
   const shown = decodeURIComponent(address).replace(/^https?:\/\//u, '').split(/(?<=\/)/u).map((part, at) => <React.Fragment key={at}>{at > 0 && <wbr />}{part}</React.Fragment>);
+  const who = post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it');
   const what = (
     <p className="publish-what">
-      {going.length > 1 && `${listed(going.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
+      {going.length > 1 && `${listed(going.map(languageName))} · `}{post.live ? t('Replaces what is live now') : reading.texts[post.lang]?.gated ? t('{who}, up to the paywall', { who }) : who}
     </p>
   );
   return (

@@ -10,6 +10,7 @@ import { answerTo, ownKey, whyNotAnswer } from './fields.ts';
 import { inLang, isKeptBack, said, type Post } from './model.ts';
 import { forReaders } from '../../../text/src/aside.ts';
 import type { Picture } from '../../../text/src/cards.ts';
+import { paywallIn } from '../../../text/src/paywall.ts';
 import type { DirectiveGrammar } from './text/grammar.ts';
 import { owedIn, owesWords } from './text/owed.ts';
 import { linkedIn } from './text/posts.ts';
@@ -62,6 +63,8 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
 
   // A translation leads to the same posts, and what is said of them once is enough.
   const told = new Set<string>();
+  // Whoever may not read on in one language could in another.
+  const walled = texts.find(({ lang, node }) => !(lang !== post.lang && isKeptBack(post, lang)) && paywallIn(node) >= 0)?.lang;
   for (const { lang, node: written, opening } of texts) {
     const main = lang === post.lang;
     // What readers do not get cannot be wrong for them.
@@ -72,6 +75,7 @@ export function checkPost(post: Post, texts: CheckedText[], grammar: DirectiveGr
     const name = (message: string) => (main ? message : t('{language}: {message}', { language: languageName(lang), message }));
     if (!inLang(post, 'title', lang).trim()) add('stop', lang, name(t('No title')), { field: 'title' });
     if (empty) add('stop', lang, name(t('No text')));
+    else if (walled !== undefined && paywallIn(node) < 0) add('stop', lang, name(t('No paywall, but there is one in {language}', { language: languageName(walled) })), { at: { from: 0, to: 0 } });
     const original = main ? undefined : texts.find((other) => other.lang === post.lang)?.node;
     if (original && behindOf(madeFrom(post, lang), post.title, original)) add('warn', lang, name(t('The original has changed')));
     const like = library ? readsLike([...library.languages, lang], `${inLang(post, 'title', lang)}\n${wordsOf(node)}`) : null;

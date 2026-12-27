@@ -2118,6 +2118,13 @@
       "noindex": {
        "type": "boolean"
       },
+      "paywall": {
+       "type": "string",
+       "enum": [
+        "members",
+        "paid"
+       ]
+      },
       "share_image": {
        "type": "string"
       },

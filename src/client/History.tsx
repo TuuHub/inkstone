@@ -20,6 +20,7 @@ import { Writing } from './editor/Writing.tsx';
 import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
+import { LEVEL_NAMES } from './names.ts';
 import { Img } from './ui/Img.tsx';
 import { ago, Button, day, Dialog, moment, say, Switch } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
@@ -282,6 +283,7 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     if (typeof value === 'boolean') return t(value === (field !== 'noindex') ? 'On' : 'Off');
     if (field === 'visibility') return value === 'unlisted' ? t('Unlisted') : value === 'page' ? t('Page') : t('Everyone');
     if (field === 'comments') return value === 'closed' ? t('Close') : value === 'verified' ? t('Verified people') : t('Everyone');
+    if (field === 'paywall') return LEVEL_NAMES[value as keyof typeof LEVEL_NAMES] ?? '';
     if (field === 'publishedAt' && value) return moment(String(value));
     if (!Array.isArray(value)) return String(value ?? '');
     if (field === 'langs' || field === 'keptBack') return listed((value as string[]).map(languageName));

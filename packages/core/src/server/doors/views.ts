@@ -10,6 +10,7 @@ import type { House } from '../app.ts';
 import { WEAR } from '../borrow.ts';
 import { feedOf, latest, listFor, mapOf } from '../feed.ts';
 import { allowed, scriptsFor, FITTED, FOLLOW, renderList, renderNothing, renderPost } from '../reader.ts';
+import { opened } from '../paid.ts';
 import type { Published } from '../release.ts';
 import { isKind } from '../sheets/index.ts';
 import { asSheet } from './posts.ts';
@@ -38,7 +39,7 @@ export const views = ({ config, store, sites, releases, ready, given, drafts, sh
   /** `led`: takes the ids of the posts it leads to. */
   const whole = (published: Published, led?: Set<string>) => outside(cards.give(shelf.give(published, { draws: new Set() })), undefined, led);
   async function show(published: Published, lang: string): Promise<Response> {
-    const [post, shape] = [whole(published), await shapes.of(published.shareImage)];
+    const [post, shape] = [whole(opened(published)), await shapes.of(published.shareImage)];
     const text = post.texts[lang];
     return text ? html(renderPost(post, lang, text, config, store.settings, { draft: true, sizes, shape, zone: sites.zone(store.get('post', published.id)?.space ?? MAIN) }), 200, { 'Cache-Control': 'no-store', 'Content-Security-Policy': DRAFT_POLICY(config.origin), 'X-Robots-Tag': 'noindex' }) : nothing();
   }

@@ -1,6 +1,8 @@
 // A WordPress export (Tools → Export), and the texts in it: made of blocks, or
 // older ones with bare lines and [shortcodes].
 
+import { PAYWALL_MARK } from '../../text/src/paywall-sign.ts';
+import { withPaywall } from './paywall.ts';
 import { BLANK, dateOf, type Incoming, type Shelf } from './shelf.ts';
 
 const SPACES = { wp: 'http://wordpress.org/export/', content: 'http://purl.org/rss/1.0/modules/content/', excerpt: 'http://wordpress.org/export/' };
@@ -175,6 +177,9 @@ export function readWordPress(text: string): Shelf {
     const terms = [...item.children].filter((child) => child.nodeName === 'category' && child.textContent.trim() && child.getAttribute('nicename') !== 'uncategorized');
     const cover = attached.get(meta.get('_thumbnail_id') ?? '');
     const status = wp(item, 'status');
+    // Jetpack's: a post for everybody with its block in it is for subscribers from there on.
+    const level = meta.get('_jetpack_newsletter_access') ?? '';
+    const paywall = level.startsWith('paid_') ? 'paid' : level === 'subscribers' || PAYWALL_MARK.test(encoded(item, 'content')) ? 'members' : undefined;
     const closed = status === 'private' || Boolean(wp(item, 'post_password'));
     const by = [...item.children].find((child) => child.nodeName === 'dc:creator')?.textContent ?? '';
     let slug = wp(item, 'post_name');
@@ -186,7 +191,8 @@ export function readWordPress(text: string): Shelf {
       authors: people.get(by) ? [people.get(by)!] : [],
       closed,
       slug,
-      html: readWordPressText(encoded(item, 'content'), { attached, notes: meta.get('footnotes'), id: wp(item, 'post_id') }),
+      html: readWordPressText(withPaywall(encoded(item, 'content'), Boolean(paywall)), { attached, notes: meta.get('footnotes'), id: wp(item, 'post_id') }),
+      ...(paywall ? { paywall } : {}),
       excerpt: plain(encoded(item, 'excerpt').replace(/<[^>]+>/gu, '')),
       seoTitle: (meta.get('_yoast_wpseo_title') ?? meta.get('rank_math_title') ?? '').replace(/%%?\w+%%?/gu, '').trim(),
       seoDescription: meta.get('_yoast_wpseo_metadesc') ?? meta.get('rank_math_description') ?? '',

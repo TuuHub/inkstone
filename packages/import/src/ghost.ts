@@ -1,6 +1,7 @@
 // A Ghost export (Settings → Export). Ids and addresses stay, so comments and
 // links that point at a post can go on pointing at it.
 
+import { withPaywall } from './paywall.ts';
 import type { Incoming, PictureBy, Shelf } from './shelf.ts';
 
 interface GhostPost {
@@ -60,7 +61,9 @@ export function readGhost(text: string): Shelf {
   const posts = data.posts.filter(({ type = 'post', html }) => type === 'post' || (type === 'page' && html)).map((post): Incoming => {
     const meta = metas.get(post.id);
     const mine = tagsOf.get(post.id) ?? [];
-    const closed = (post.visibility ?? 'public') !== 'public' || /<!--\s*kg-gated-block:begin[^>]*nonMember:false/u.test(post.html ?? '');
+    const { visibility = 'public' } = post;
+    const paywall = visibility === 'public' ? undefined : visibility === 'members' ? 'members' : 'paid';
+    const closed = /<!--\s*kg-gated-block:begin[^<>]*nonMember:false/u.test(post.html ?? '');
     const translation = mine.map((tag) => tag.name.match(/^#([a-z]{2,3}(?:-[a-z0-9]+)?):(\S+)$/iu)).find(Boolean);
     // What Ghost knows of a picture, it knows of the one on top of the page.
     const known = meta?.og_image && meta.og_image !== post.feature_image ? undefined : meta;
@@ -73,7 +76,8 @@ export function readGhost(text: string): Shelf {
       address: `${HOME}/${post.slug}/`,
       authors: byPost.get(post.id) ?? [],
       closed,
-      html: post.html ?? '',
+      ...(paywall ? { paywall } : {}),
+      html: withPaywall(post.html ?? '', Boolean(paywall)),
       excerpt: post.custom_excerpt ?? '',
       seoTitle: meta?.meta_title ?? '',
       seoDescription: meta?.meta_description ?? '',

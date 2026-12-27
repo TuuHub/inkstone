@@ -38,13 +38,14 @@ function jsonIn(said: unknown): object | null {
   } catch { return null; }
 }
 /** What it has from a template, or could have. */
-function rulesIn(more: Record<string, unknown>): Pick<Incoming, 'sheet' | 'numbering' | 'facts' | 'template'> {
-  const { numbering, template } = more;
+function rulesIn(more: Record<string, unknown>): Pick<Incoming, 'sheet' | 'numbering' | 'facts' | 'template' | 'paywall'> {
+  const { numbering, template, access } = more;
   const sheet = jsonIn(more.sheet);
   const facts = Object.entries(jsonIn(more.facts) ?? {}).filter((fact): fact is [string, string] => typeof fact[1] === 'string').slice(0, 20).map(([name, value]) => ({ name: name.slice(0, 80), value: value.slice(0, 500) }));
   return {
     ...(sheet && isSetup(sheet) ? { sheet } : {}), ...(typeof numbering === 'string' && numbering && isNumbering(numbering) ? { numbering } : {}),
     ...(facts.length ? { facts } : {}), ...(typeof template === 'string' && ID.test(template) ? { template } : {}),
+    ...(access === 'members' ? { paywall: access } : {}),
   };
 }
 

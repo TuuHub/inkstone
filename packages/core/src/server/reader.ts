@@ -9,9 +9,11 @@ import { dayIn } from '../shared/card.ts';
 import { fitted } from '../shared/fitted.ts';
 import { dirOf, isLatin, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
+import { PAYWALL_SIGN } from '../../../text/src/paywall-sign.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
 import { WIDTHS } from './files.ts';
+import type { Access } from './paid.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
@@ -121,6 +123,7 @@ table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:
 .kg-toggle-content>p{margin:0 0 .7em}
 .prose .kg-btn{min-width:88px;padding:7px 18px;border-radius:9px;background:var(--ink);color:var(--page);font:550 15px/22px var(--sans);text-align:center}
 audio::-webkit-media-controls-enclosure{background:none}.kg-audio-card{font-family:var(--sans)}
+.paywall{margin:2.4em 0;padding-top:1.4em;border-top:var(--hair) solid var(--line);font:450 14px/22px var(--sans);color:var(--ink-3);text-align:center}
 .notes{margin:3em 0 0;padding-top:1.5em;border-top:var(--hair) solid var(--line);font-size:14px;line-height:1.7;color:var(--ink-2)}sup{line-height:0;font-size:.72em;vertical-align:.42em}sup a{padding:0 .15em;color:var(--accent);text-decoration:none}
 caption{display:block;margin-bottom:6px;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center}:is(caption,figcaption) strong{color:var(--ink-2);font-weight:600}.cite a{color:var(--accent);text-decoration:none}.prose .references{font-size:.9em}:target{scroll-margin-top:24px}
 nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -155,8 +158,21 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
+/** What stands where the text ends for whoever may not read on. A site of one's own has something to press there. */
+function restOf(access: Exclude<Access, 'public'>, lang: string): string {
+  const paid = access === 'paid';
+  if (/^zh-(?:hant|tw|hk|mo)/iu.test(lang)) return `以下內容僅${paid ? '付費' : '註冊'}讀者可讀`;
+  if (/^zh/iu.test(lang)) return `以下内容仅${paid ? '付费' : '注册'}读者可读`;
+  if (/^ja/iu.test(lang)) return `この先は${paid ? '有料会員' : '登録した方'}のみ読めます`;
+  return `The rest is for ${paid ? 'paying readers' : 'readers who sign up'}`;
+}
+/** For search engines, which take a page that holds something back for a trick if it does not say so. */
+const gated = (title: string) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, isAccessibleForFree: false, hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywall' } }).replace(/</gu, '\\u003c')}</script>`;
+
 export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, shape = null, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; shape?: number | null; zone?: string; markdown?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
+  const { access = 'public' } = post;
+  const rest = access === 'public' ? '' : `<p class="paywall">${restOf(access, lang)}</p>`;
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
     `<meta name="description" content="${escape(text.seo.description)}">`,
@@ -171,16 +187,18 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
     draft ? `<script ${AS_IT_IS}>${FOLLOW}</script>` : '',
     text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
+    rest && !draft ? gated(text.seo.title) : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
-  const html = heldEnds(coloured(withFootnotes(text.html)));
+  // Whoever writes it sees where it stops, and what comes after.
+  const html = heldEnds(coloured(withFootnotes(text.html))).replace(PAYWALL_SIGN, () => rest);
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
   const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''}${shape ? ` style="--shape:${Number(shape.toFixed(4))}"` : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${dayIn(post.publishedAt, lang, zone)}</time>`}${others}`;
-  return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
+  return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}${draft ? '' : rest}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
 /** Said in figures, for a reader of any language, with the way back. */
