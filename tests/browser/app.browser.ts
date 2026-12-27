@@ -2927,6 +2927,25 @@ test('a change made in the moment of leaving is kept, on a slow machine and with
   await expect(posts).toHaveAttribute('aria-checked', 'false');
 });
 
+test('a change made in the moment of leaving is kept while the page is still putting by what it got', async ({ inside: page }) => {
+  await page.routeWebSocket(/sync/u, () => undefined);
+  await page.goto('/settings/write');
+  const kinds = page.locator('[data-name="Writing status"]').getByRole('button');
+  await kinds.click();
+  const posts = page.getByRole('menuitemcheckbox', { name: 'Posts' });
+  await expect(posts).toHaveAttribute('aria-checked', 'true');
+  // As with much to put by on a slow disk: what comes next has to wait until all of that is done.
+  await page.evaluate(async () => {
+    const [{ name }] = (await indexedDB.databases()).filter((one) => !one.name!.endsWith('-late')) as [{ name: string }];
+    const db = await new Promise<IDBDatabase>((resolve) => { const asked = indexedDB.open(name); asked.onsuccess = () => resolve(asked.result); });
+    const store = db.transaction('pending', 'readwrite').objectStore('pending');
+    await new Promise<void>((resolve) => { const on = () => { store.count().onsuccess = on; resolve(); }; on(); });
+  });
+  await Promise.all([page.waitForEvent('load'), posts.evaluate((row: HTMLElement) => { row.click(); location.reload(); })]);
+  await kinds.click();
+  await expect(posts).toHaveAttribute('aria-checked', 'false');
+});
+
 test('the last letters typed before leaving are kept, on a slow machine and with no line', async ({ inside: page, browserName }) => {
   await page.routeWebSocket(/sync/u, () => undefined);
   await page.goto('/p/demo-start');

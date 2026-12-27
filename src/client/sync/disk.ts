@@ -2,7 +2,7 @@
 // and writing never waits for a network.
 
 import type { Packed } from '#core/shared/packs.ts';
-import type { Snapshot, SyncAction, Tx } from '#core/shared/protocol.ts';
+import { changeOf, partOf, type Snapshot, type SyncAction, type Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
 export interface PendingTx { order: number; begun?: string; tx: Tx }
@@ -46,8 +46,11 @@ const ASIDE = 'aside';
 const SHUT = 'shut';
 /** Writing in a text that was closed to its writer before it was sent. */
 export interface Shut { body: string; title: string; at: string; data: Uint8Array }
-/** A change that was still on its way to the disk when its page was left. */
-interface Late { body: string; open: Record<string, number>; at?: string; data: Uint8Array; /** Which life of the text it was made in, and all of it, for where the disk has another by then. */ born?: string; whole?: Uint8Array }
+/** A change to a text that was still on its way to the disk when its page was left. */
+interface LateText { body: string; open: Record<string, number>; at?: string; data: Uint8Array; /** Which life of the text it was made in, and all of it, for where the disk has another by then. */ born?: string; whole?: Uint8Array }
+/** The same of a change to anything else. */
+interface LateChange { entry: PendingTx }
+type Late = LateText | LateChange;
 const AGAIN_MS = 2000;
 /** The writing is on its way to the disk at once, and sure to be on it this much later. */
 const SURE_MS = 1000;
@@ -195,14 +198,22 @@ export class Disk {
    * one has to wait for that, and a page that goes takes all that waits along.
    */
   private door: IDBDatabase | null = null;
-  /** Typed, and not on the disk yet. */
-  private late = new Map<string, Late & { all?: () => Uint8Array }>();
+  /** Typed or chosen, and not on the disk yet. */
+  private late = new Map<string, (LateText & { all?: () => Uint8Array }) | LateChange>();
   private putLate = new Set<string>();
   private lateCount = 0;
   private readonly page = crypto.randomUUID();
+  /** They come back in the order of these. */
+  private lateKey = (): string => `${Date.now()} ${String(this.lateCount += 1).padStart(9, '0')} ${this.page}`;
+  /** Shown again, as a page can be after it was left, it has got through itself. */
+  private gotThrough(key: string): void {
+    this.late.delete(key);
+    if (this.putLate.delete(key)) void this.dropLate([key]).catch(() => undefined);
+  }
   /**
-   * The page is about to go. A change to a text reads before it writes, and whoever is gone hears no answer, so what has
-   * not got through is put by in one stroke that waits for none.
+   * The page is about to go. A change to a text reads before it writes, any other waits for what is being written down
+   * of the library, and whoever is gone hears no answer. So what has not got through is put by in one stroke that waits
+   * for none.
    */
   leave(): void {
     const late = [...this.late].filter(([key]) => !this.putLate.has(key));
@@ -210,11 +221,17 @@ export class Disk {
     try {
       const tx = this.door.transaction(LATE, 'readwrite');
       const said = new Set<string>();
-      for (const [key, { all, ...change }] of late) {
-        // All of it once, with the first change to it.
-        const whole = said.has(change.body) ? undefined : all?.();
-        said.add(change.body);
-        tx.objectStore(LATE).put({ ...change, born: this.born.get(change.body), ...(whole ? { whole } : {}) }, key);
+      for (const [key, one] of late) {
+        let row: Late;
+        if ('entry' in one) row = one;
+        else {
+          const { all, ...change } = one;
+          // All of it once, with the first change to it.
+          const whole = said.has(change.body) ? undefined : all?.();
+          said.add(change.body);
+          row = { ...change, born: this.born.get(change.body), ...(whole ? { whole } : {}) };
+        }
+        tx.objectStore(LATE).put(row, key);
         this.putLate.add(key);
       }
       tx.commit();
@@ -234,9 +251,22 @@ export class Disk {
     const store = this.door.transaction(LATE).objectStore(LATE);
     const [keys, rows] = await Promise.all([done(store.getAllKeys()), done(store.getAll()) as Promise<Late[]>]);
     if (!keys.length) return;
-    const tx = this.db.transaction(['bodies', 'updates'], 'readwrite');
-    const [bodies, updates] = [tx.objectStore('bodies'), tx.objectStore('updates')];
-    for (const { body, open, at, data, born, whole } of rows) {
+    const tx = this.db.transaction(['bodies', 'updates', 'pending'], 'readwrite');
+    const [bodies, updates, pending] = [tx.objectStore('bodies'), tx.objectStore('updates'), tx.objectStore('pending')];
+    const waits = pending.getAll();
+    waits.onsuccess = () => {
+      const last = new Map((waits.result as PendingTx[]).map((entry) => [changeOf(entry.tx.id), entry.tx.id]));
+      for (const { entry } of rows.filter((row) => 'entry' in row)) {
+        const change = changeOf(entry.tx.id);
+        const known = last.get(change);
+        // Its writer may have gone on with it since.
+        if (known !== undefined && partOf(known) >= partOf(entry.tx.id)) continue;
+        if (known !== undefined) pending.delete(known);
+        pending.put(entry);
+        last.set(change, entry.tx.id);
+      }
+    };
+    for (const { body, open, at, data, born, whole } of rows.filter((row) => 'body' in row)) {
       const there = bodies.get(body);
       there.onsuccess = () => {
         const has: BodyMeta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, born: crypto.randomUUID() };
@@ -315,13 +345,17 @@ export class Disk {
 
   savePending(entry: PendingTx, inPlaceOf?: string): Promise<void> {
     this.makeSure();
-    return this.counted(this.write(['pending'], (tx) => {
+    const late = this.lateKey();
+    this.late.set(late, { entry });
+    const written = this.write(['pending'], (tx) => {
       const pending = tx.objectStore('pending');
       if (inPlaceOf) pending.delete(inPlaceOf);
       pending.put(entry);
       // Not left to the browser, which waits for a word from this page first: a page that is left has none to say.
       tx.commit();
-    }));
+    });
+    void written.then(() => this.gotThrough(late));
+    return this.counted(written);
   }
 
   dropPending(id: string): Promise<void> {
@@ -347,8 +381,7 @@ export class Disk {
   saveBody(body: string, { rev = 0, open, at, before, sent, update, whole, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; whole?: () => Uint8Array; keep?: Keep }): Promise<boolean> {
     if (update) this.makeSure();
     let has = true;
-    // They come back in the order of these.
-    const late = open && update ? `${Date.now()} ${String(this.lateCount += 1).padStart(9, '0')} ${this.page}` : null;
+    const late = open && update ? this.lateKey() : null;
     if (late) this.late.set(late, { body, open: open!, at, data: update!, ...(whole ? { all: whole } : {}) });
     const written = this.write(keep ? ['bodies', 'updates', 'meta'] : ['bodies', 'updates'], (tx) => {
       const bodies = tx.objectStore('bodies');
@@ -366,8 +399,7 @@ export class Disk {
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
       tx.addEventListener('abort', () => this.born.delete(body));
     });
-    // Shown again, as a page can be after it was left, it has got through itself.
-    if (late) void written.then(() => { this.late.delete(late); if (this.putLate.delete(late)) void this.dropLate([late]).catch(() => undefined); });
+    if (late) void written.then(() => this.gotThrough(late));
     return (open ? this.counted(written) : written).then(() => has);
   }
 
