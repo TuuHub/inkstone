@@ -98,6 +98,16 @@ function create(): Laid {
   };
   const off = () => { for (const undo of back.splice(0).reverse()) undo(); };
 
+  function arrow(element: HTMLElement, { x, y, w, h, ink }: Extract<Change, { op: 'add' }>) {
+    element.style.cssText = `position:absolute;z-index:5;left:${Math.min(x, x + w)}px;top:${Math.min(y, y + h)}px;width:${Math.abs(w)}px;height:${Math.abs(h)}px;pointer-events:none;color:var(--color-text-primary,#1f1e1d)`;
+    if (ink) element.style.color = ink;
+    const [fromX, fromY] = [w < 0 ? -w : 0, h < 0 ? -h : 0];
+    const [toX, toY, turn] = [fromX + w, fromY + h, Math.atan2(h, w)];
+    const wing = (by: number) => `${toX - 11 * Math.cos(turn + by)},${toY - 11 * Math.sin(turn + by)}`;
+    const drawn = `<svg style="display:block;overflow:visible" width="1" height="1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M${fromX} ${fromY}L${toX} ${toY}M${wing(0.45)}L${toX},${toY}L${wing(-0.45)}"/></svg>`;
+    if (element.innerHTML !== drawn) element.innerHTML = drawn;
+  }
+
   function added(change: Extract<Change, { op: 'add' }>): HTMLElement {
     let element = made.get(change.key);
     if (!element) {
@@ -106,6 +116,7 @@ function create(): Laid {
       made.set(change.key, element);
     }
     if (element.parentElement !== over) over.append(element);
+    if (change.kind === 'arrow') { arrow(element, change); return element; }
     if (element.textContent !== change.text) element.textContent = change.text;
     const box = change.kind === 'box';
     element.style.cssText = `position:absolute;z-index:5;box-sizing:border-box;left:${change.x}px;top:${change.y}px;width:${change.w}px;height:${change.h}px;display:flex;align-items:center;justify-content:center;font:600 14px/1.4 var(--font-sans,system-ui,sans-serif);white-space:${box ? 'normal' : 'nowrap'};text-align:center;`

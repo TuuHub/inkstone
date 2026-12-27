@@ -3,12 +3,15 @@
 // somebody changes it. The page around has the buttons, and they speak like this:
 //
 //   frame   { type, is: 'ready', width }      drawn and held still, and how wide it is
-//           { type, is: 'state', changes, lost, picked, undo }
+//           { type, is: 'state', changes, lost, picked, undo, redo }
+//           { type, is: 'held', on }          something is being moved, or let go
+//           { type, is: 'pan', dx, dy }       the ground was dragged
+//           { type, is: 'wheel', dx, dy, zoom, x, y }
 //           { type, is: 'save' }              the keys for saving were pressed in here
-//   page    { type, do: 'undo' | 'delete' | 'out' | 'reset' }
+//   page    { type, do: 'undo' | 'redo' | 'delete' | 'out' | 'reset' }
+//           { type, do: 'zoom', value }       how large the frame is shown
 //           { type, do: 'color', what: 'fill' | 'ink', value }
-//           { type, do: 'add', kind: 'text' | 'box', text }
-//           { type, do: 'mode', value: 'edit' | 'play' }
+//           { type, do: 'add', kind: 'text' | 'box' | 'arrow', text }
 
 import type { Change } from '../src/changes.ts';
 import { lay } from './lay.ts';
@@ -30,20 +33,14 @@ laid.hold();
 const real = window.requestAnimationFrame.bind(window);
 let frozen = false;
 const held: FrameRequestCallback[] = [];
-let stopped: Animation[] = [];
 window.requestAnimationFrame = (callback) => (frozen ? (held.push(callback), 0) : real((time) => { if (frozen) held.push(callback); else callback(time); }));
-function freeze(on: boolean) {
-  frozen = on;
-  if (on) {
-    for (const animation of document.getAnimations()) {
-      // What ends is shown at its end; what goes round stands still.
-      if (animation.effect?.getComputedTiming().iterations === Infinity) { animation.pause(); stopped.push(animation); }
-      else try { animation.finish(); } catch { /* has no end to go to */ }
-    }
-  } else {
-    for (const animation of stopped) animation.play();
-    stopped = [];
-    for (const callback of held.splice(0)) window.requestAnimationFrame(callback);
+/** Held still for as long as it is changed. */
+function freeze() {
+  frozen = true;
+  for (const animation of document.getAnimations()) {
+    // What ends is shown at its end; what goes round stands still.
+    if (animation.effect?.getComputedTiming().iterations === Infinity) animation.pause();
+    else try { animation.finish(); } catch { /* has no end to go to */ }
   }
 }
 
@@ -51,32 +48,43 @@ function freeze(on: boolean) {
 
 const layer = document.createElement('div');
 layer.style.cssText = 'position:fixed;inset:0;z-index:2147483000;touch-action:none;user-select:none;-webkit-user-select:none';
-const SNAP = 5;
+/** How many of its pixels are one on the screen. What is held by is as large there at any zoom. */
+let fine = 1;
+const px = (n: number) => `calc(${n}px * var(--z, 1))`;
 const BLUE = '#2f80ed';
 const lain = (css: string) => Object.assign(document.createElement('div'), { style: `position:absolute;display:none;${css}` });
 /** Around what is held, with a handle at each corner and side. */
-const proxy = lain(`cursor:move;outline:1.5px solid ${BLUE}`);
+const proxy = lain(`cursor:move;outline:${px(1.5)} solid ${BLUE}`);
+const knob = `position:absolute;width:${px(9)};height:${px(9)};margin:${px(-5.5)};box-sizing:content-box;border:${px(1)} solid ${BLUE};background:#fff;`;
 for (const edge of ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se']) {
   const handle = document.createElement('div');
   handle.dataset.edge = edge;
-  handle.style.cssText = `position:absolute;width:9px;height:9px;margin:-5.5px;box-sizing:content-box;border:1px solid ${BLUE};border-radius:2px;background:#fff;cursor:${edge}-resize;`
+  handle.style.cssText = `${knob}border-radius:${px(2)};cursor:${edge}-resize;`
     + `left:${edge.includes('w') ? 0 : edge.includes('e') ? 100 : 50}%;top:${edge.includes('n') ? 0 : edge.includes('s') ? 100 : 50}%`;
   proxy.append(handle);
 }
 /** Where what is held lines up with something. */
-const guides = [lain('top:0;bottom:0;width:0;border-left:1px dashed #e0457b'), lain('left:0;right:0;height:0;border-top:1px dashed #e0457b')] as const;
-layer.append(proxy, ...guides);
+const guides = [lain(`top:0;bottom:0;width:0;border-left:${px(1)} dashed #e0457b`), lain(`left:0;right:0;height:0;border-top:${px(1)} dashed #e0457b`)] as const;
+/** The two ends of an arrow that is held. */
+const ends = [0, 1].map((end) => {
+  const dot = lain(`${knob}border-radius:50%;cursor:crosshair`);
+  dot.dataset.end = String(end);
+  return dot;
+});
+layer.append(proxy, ...guides, ...ends);
 document.documentElement.append(layer);
 
 let selected: Drawn | null = null;
 let history: string[] = [];
-let mode: 'edit' | 'play' = 'edit';
+let ahead: string[] = [];
 let serial = 0;
 
 const root = () => document.body.querySelector<HTMLElement>(':scope > *:not(script):not(style)') ?? document.body;
 const addedKey = (element: Element | null) => (element as HTMLElement | null)?.dataset?.inkstoneAdd;
 const addedOf = (element: Element) => laid.list.find((one): one is Added => one.op === 'add' && one.key === addedKey(element));
-const remember = () => history.push(JSON.stringify(laid.list));
+const remember = () => { history.push(JSON.stringify(laid.list)); ahead = []; };
+const say = (what: Record<string, unknown>) => parent.postMessage({ type: TALK, ...what }, '*');
+const isArrow = (element: Element) => addedOf(element)?.kind === 'arrow';
 const round = (value: number) => Math.round(value * 10) / 10;
 
 // --- Choosing -----------------------------------------------------------------------------------------
@@ -86,6 +94,9 @@ opened.textContent = '*{pointer-events:auto!important}';
 const clear = (color: string) => !color || color === 'none' || color === 'transparent' || /rgba\([^)]*,\s*0\)$/u.test(color);
 function seen(element: Element): element is Drawn {
   if (element === document.body || element === document.documentElement || element === root() || layer.contains(element) || element.localName === 'svg') return false;
+  // What lies under nearly all of it is the ground it is drawn on.
+  const size = element.getBoundingClientRect();
+  if (size.width * size.height > innerWidth * innerHeight * 0.75) return false;
   for (let at: Element | null = element; at && at !== document.body; at = at.parentElement) {
     const look = getComputedStyle(at);
     if (look.visibility === 'hidden' || Number(look.opacity) === 0) return false;
@@ -101,6 +112,13 @@ const wordsAt = (element: Element, x: number, y: number) => [...element.childNod
 });
 /** Words under the pointer first, then what the page itself would answer to, then anything. */
 function pick(x: number, y: number): Drawn | null {
+  // An arrow is its line, not the room around it.
+  for (const change of laid.list) {
+    if (change.op !== 'add' || change.kind !== 'arrow') continue;
+    const length = change.w * change.w + change.h * change.h || 1;
+    const along = Math.min(1, Math.max(0, ((x - change.x) * change.w + (y - change.y) * change.h) / length));
+    if (Math.hypot(x - change.x - along * change.w, y - change.y - along * change.h) <= 8 * fine) return laid.find(change);
+  }
   layer.style.display = 'none';
   const natural = document.elementsFromPoint(x, y);
   document.head.append(opened);
@@ -140,7 +158,12 @@ function card(element: Drawn | null): Drawn | null {
 /** What the held thing can line up with: edges and middles of what stands beside it. */
 let lines: [number[], number[]] = [[], []];
 function frame() {
-  if (!selected?.isConnected) return void (proxy.style.display = 'none');
+  const arrow = selected?.isConnected ? addedOf(selected) : undefined;
+  for (const [index, dot] of ends.entries()) {
+    dot.style.display = arrow?.kind === 'arrow' ? 'block' : 'none';
+    if (arrow) Object.assign(dot.style, { left: `${arrow.x + index * arrow.w}px`, top: `${arrow.y + index * arrow.h}px` });
+  }
+  if (!selected?.isConnected || arrow?.kind === 'arrow') return void (proxy.style.display = 'none');
   const box = selected.getBoundingClientRect();
   Object.assign(proxy.style, { display: 'block', left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
 }
@@ -163,9 +186,10 @@ function select(element: Drawn | null) {
 }
 /** How far to the nearest line from the nearest of these, and shows that line. */
 function snap(axis: 0 | 1, at: number[]): number {
-  let [by, to] = [SNAP + 1, 0];
+  const near = 5 * fine;
+  let [by, to] = [near + 1, 0];
   for (const line of lines[axis]) for (const one of at) if (Math.abs(line - one) < Math.abs(by)) [by, to] = [line - one, line];
-  const found = Math.abs(by) <= SNAP;
+  const found = Math.abs(by) <= near;
   guides[axis].style.display = found ? 'block' : 'none';
   if (found) guides[axis].style[axis ? 'top' : 'left'] = `${to}px`;
   return found ? by : 0;
@@ -197,7 +221,9 @@ function inParent(element: Drawn, dx: number, dy: number): [number, number] {
 interface Going { rect: { left: number; top: number; width: number; height: number }; box?: Box; added?: Added; was?: string }
 let going: Going | null = null;
 function begin() {
-  if (selected) going = { rect: selected.getBoundingClientRect() };
+  if (!selected) return;
+  going = { rect: selected.getBoundingClientRect() };
+  say({ is: 'held', on: true });
 }
 /** The change is made by the first movement, so that a click alone leaves none. */
 function take() {
@@ -225,6 +251,7 @@ function end() {
   laid.apply();
   frame();
   tell();
+  say({ is: 'held', on: false });
 }
 /** The thing follows the handles: by its whole, or by the sides that `edge` names. */
 function resize(left: number, top: number, width: number, height: number) {
@@ -272,39 +299,88 @@ function follow(edge: string, across: number, down: number) {
   else move(left, top);
 }
 
+/** Follows the pointer until it lets go. */
+function follows(move: (event: PointerEvent) => void, drop: (event: PointerEvent) => void) {
+  const stop = (event: PointerEvent) => {
+    removeEventListener('pointermove', move, true);
+    removeEventListener('pointerup', stop, true);
+    removeEventListener('pointercancel', stop, true);
+    drop(event);
+  };
+  addEventListener('pointermove', move, true);
+  addEventListener('pointerup', stop, true);
+  addEventListener('pointercancel', stop, true);
+}
+
+/** The ground is dragged: the page around moves the whole. Told by the screen, as this frame moves under the pointer. */
+function pan(from: PointerEvent) {
+  let [x, y] = [from.screenX, from.screenY];
+  follows((event) => { say({ is: 'pan', dx: event.screenX - x, dy: event.screenY - y }); [x, y] = [event.screenX, event.screenY]; }, () => undefined);
+}
+
+/** Where an end of an arrow comes to rest: at the middle of a side of what it is near. */
+function rest(x: number, y: number): [number, number] {
+  const near = 14 * fine;
+  for (const [dx, dy] of [[0, 0], [near, 0], [-near, 0], [0, near], [0, -near]] as const) {
+    const found = card(pick(x + dx, y + dy));
+    if (!found || isArrow(found)) continue;
+    const box = found.getBoundingClientRect();
+    const sides: [number, number][] = [[box.left, box.top + box.height / 2], [box.right, box.top + box.height / 2], [box.left + box.width / 2, box.top], [box.left + box.width / 2, box.bottom]];
+    const side = sides.find(([across, down]) => Math.hypot(across - x, down - y) <= near);
+    if (side) return side;
+  }
+  return [x, y];
+}
+
+/** One end of the held arrow goes with the pointer, the other stays. */
+function pull(end: number) {
+  const arrow = addedOf(selected!)!;
+  const was = { ...arrow };
+  let moved = false;
+  say({ is: 'held', on: true });
+  follows((event) => {
+    if (!moved) { remember(); moved = true; }
+    const [x, y] = rest(event.clientX, event.clientY);
+    if (end) Object.assign(arrow, { w: round(x - was.x), h: round(y - was.y) });
+    else Object.assign(arrow, { x: round(x), y: round(y), w: round(was.x + was.w - x), h: round(was.y + was.h - y) });
+    laid.apply();
+    frame();
+  }, () => { tell(); say({ is: 'held', on: false }); });
+}
+
 // A press chooses, and what is pressed can be dragged at once.
 layer.addEventListener('pointerdown', (event: PointerEvent) => {
-  if (!event.isPrimary || event.button !== 0 || event.target === typing) return;
+  if (!event.isPrimary || event.target === typing) return;
+  if (event.button === 1) { event.preventDefault(); return pan(event); }
+  if (event.button !== 0) return;
   event.preventDefault();
   typing?.blur();
   window.focus();
-  const edge = (event.target as HTMLElement).dataset.edge ?? '';
+  const { edge = '', end: dot } = (event.target as HTMLElement).dataset;
+  if (dot !== undefined) return pull(Number(dot));
   const inside = event.target === proxy;
   if (!inside && !edge) select(card(pick(event.clientX, event.clientY)));
-  if (!selected) return;
+  if (!selected) return pan(event);
   const from = [event.clientX, event.clientY] as const;
   let moved = false;
   begin();
-  const drag = (next: PointerEvent) => {
+  follows((next) => {
     const [across, down] = [next.clientX - from[0], next.clientY - from[1]];
-    moved ||= Math.hypot(across, down) >= 3;
-    if (moved) follow(edge, across, down);
-  };
-  const drop = (last: PointerEvent) => {
-    removeEventListener('pointermove', drag, true);
-    removeEventListener('pointerup', drop, true);
-    removeEventListener('pointercancel', drop, true);
+    moved ||= Math.hypot(across, down) >= 3 * fine;
+    if (moved) { follow(edge, across, down); if (isArrow(selected!)) frame(); }
+  }, (last) => {
     for (const guide of guides) guide.style.display = 'none';
     end();
     // A click that does not move, inside what is held, takes what is under the pointer instead.
     if (moved || !inside || last.type === 'pointercancel') return;
     const hit = pick(last.clientX, last.clientY);
     if (hit && hit !== selected) select(hit);
-  };
-  addEventListener('pointermove', drag, true);
-  addEventListener('pointerup', drop, true);
-  addEventListener('pointercancel', drop, true);
+  });
 });
+addEventListener('wheel', (event: WheelEvent) => {
+  event.preventDefault();
+  say({ is: 'wheel', dx: event.deltaX, dy: event.deltaY, zoom: event.ctrlKey || event.metaKey, x: event.clientX, y: event.clientY });
+}, { passive: false });
 
 // --- Words -----------------------------------------------------------------------------------------------
 
@@ -391,14 +467,15 @@ function painted(element: Drawn, what: 'fill' | 'ink'): Drawn[] {
   const shapes = ['rect,circle,ellipse,polygon', 'path'].map((kinds) => [...element.querySelectorAll<SVGElement>(kinds)]).find((found) => found.length);
   return shapes ? [shapes.reduce((most, one) => (area(one) > area(most) ? one : most))] : [element];
 }
-interface Asked { do: string; what?: 'fill' | 'ink'; value?: string; kind?: 'text' | 'box'; text?: string }
+interface Asked { do: string; what?: 'fill' | 'ink'; value?: string | number; kind?: Added['kind']; text?: string }
 const commands: Record<string, (asked: Asked) => void> = {
-  color({ what = 'fill', value = '' }) {
+  color({ what = 'fill', value: said = '' }) {
+    const value = String(said);
     if (!selected) return;
     // A colour that is being looked for is one step back, however many it goes through.
     if (colouring?.of !== selected || colouring.what !== what) { remember(); colouring = { of: selected, what }; }
     const added = addedOf(selected);
-    if (added) { added[what] = value; return laid.apply(); }
+    if (added) { added[added.kind === 'arrow' ? 'ink' : what] = value; return laid.apply(); }
     for (const element of painted(selected, what)) {
       const prop = colorOf(element, what);
       changeFor(element, (one): one is Color => one.op === 'color' && one.prop === prop, () => ({ op: 'color', at: signOf(element), prop, value })).value = value;
@@ -426,8 +503,21 @@ const commands: Record<string, (asked: Asked) => void> = {
   undo() {
     const last = history.pop();
     if (!last) return;
+    ahead.push(JSON.stringify(laid.list));
     laid.set(JSON.parse(last) as Change[]);
     select(null);
+  },
+  redo() {
+    const next = ahead.pop();
+    if (!next) return;
+    history.push(JSON.stringify(laid.list));
+    laid.set(JSON.parse(next) as Change[]);
+    select(null);
+  },
+  zoom({ value }) {
+    fine = 1 / Number(value) || 1;
+    layer.style.setProperty('--z', String(fine));
+    frame();
   },
   reset() {
     if (!laid.list.length) return;
@@ -438,23 +528,18 @@ const commands: Record<string, (asked: Asked) => void> = {
   add({ kind = 'box', text = '' }) {
     remember();
     const n = laid.list.filter((one) => one.op === 'add').length % 6;
-    const [w, h] = [Math.min(150, innerWidth - 24), kind === 'box' ? 56 : 28];
-    const change: Added = { op: 'add', key: `${Date.now().toString(36)}-${serial += 1}`, kind, text, x: Math.round((innerWidth - w) / 2) + n * 20, y: Math.round(Math.min(innerHeight, 480) / 2 - h / 2) + n * 20, w, h };
+    const [w, h] = [Math.min(150, innerWidth - 24), kind === 'box' ? 56 : kind === 'arrow' ? 0 : 28];
+    const change: Added = { op: 'add', key: `${Date.now().toString(36)}-${serial += 1}`, kind, text: kind === 'arrow' ? '' : text, x: Math.round((innerWidth - w) / 2) + n * 20, y: Math.round(Math.min(innerHeight, 480) / 2 - h / 2) + n * 20, w, h };
     laid.list.push(change);
     laid.apply();
     select(laid.find(change));
-  },
-  mode({ value }) {
-    mode = value === 'play' ? 'play' : 'edit';
-    layer.style.display = mode === 'edit' ? '' : 'none';
-    freeze(mode === 'edit');
-    if (mode !== 'edit') select(null);
   },
 };
 
 let last = '';
 function tell() {
-  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: selected !== null, undo: history.length };
+  const at = selected?.getBoundingClientRect();
+  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
   const said = JSON.stringify(state);
   if (said !== last) { last = said; parent.postMessage(JSON.parse(said), '*'); }
 }
@@ -465,9 +550,9 @@ addEventListener('message', (event: MessageEvent<(Asked & { type?: string }) | n
 });
 addEventListener('keydown', (event: KeyboardEvent) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); parent.postMessage({ type: TALK, is: 'save' }, '*'); return; }
-  if (typing || mode !== 'edit') return;
+  if (typing) return;
   if ((event.key === 'Delete' || event.key === 'Backspace') && selected) commands.delete!({ do: 'delete' });
-  else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') commands.undo!({ do: 'undo' });
+  else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') commands[event.shiftKey ? 'redo' : 'undo']!({ do: '' });
   else if (event.key === 'Escape') select(null);
   else return;
   event.preventDefault();
@@ -478,7 +563,7 @@ const begun = () => setTimeout(() => {
   // What is wider than the frame is changed as wide as it is, and shown to scale afterwards.
   const width = Math.max(innerWidth, document.documentElement.scrollWidth);
   if (!laid.list.length) laid.width = width;
-  freeze(true);
+  freeze();
   laid.apply();
   parent.postMessage({ type: TALK, is: 'ready', width: laid.list.length ? laid.width : width }, '*');
   tell();

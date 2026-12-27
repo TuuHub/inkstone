@@ -11,7 +11,8 @@ export type Change =
   | { op: 'box'; at: Sign; dx: number; dy: number; w?: number; h?: number; sx?: number; sy?: number }
   | { op: 'color'; at: Sign; prop: 'fill' | 'stroke' | 'color' | 'background'; value: string }
   | { op: 'delete'; at: Sign }
-  | { op: 'add'; key: string; kind: 'text' | 'box'; text: string; x: number; y: number; w: number; h: number; fill?: string; ink?: string };
+  /** An arrow goes from `x`, `y` by `w`, `h`, which may be less than nothing. */
+  | { op: 'add'; key: string; kind: 'text' | 'box' | 'arrow'; text: string; x: number; y: number; w: number; h: number; fill?: string; ink?: string };
 
 export interface Changes {
   /** How wide the widget was when they were made. What was moved is laid out as wide as this, and shown to scale. */
@@ -34,7 +35,7 @@ const sizes = (one: Record<string, unknown>, keys: string[]) => keys.every((key)
 function whole(value: unknown): value is Change {
   const one = value as Record<string, unknown> | null;
   if (!one || typeof one !== 'object') return false;
-  if (one.op === 'add') return word(one.key) && word(one.text) && (one.kind === 'text' || one.kind === 'box') && ['x', 'y', 'w', 'h'].every((key) => number(one[key])) && [one.fill, one.ink].every((color) => color === undefined || word(color));
+  if (one.op === 'add') return word(one.key) && word(one.text) && ['text', 'box', 'arrow'].includes(one.kind as string) && ['x', 'y', 'w', 'h'].every((key) => number(one[key])) && [one.fill, one.ink].every((color) => color === undefined || word(color));
   if (!sign(one.at)) return false;
   if (one.op === 'delete') return true;
   if (one.op === 'text') return number(one.index) && word(one.from) && word(one.to);

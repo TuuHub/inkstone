@@ -152,7 +152,7 @@ A chart to hover over or a small simulation, made by Claude or another assistant
 - Paste its code, or drop the `.jsx` or `.html` file into the text.
 - Or press `/`, choose **Widget** and say what you want. Give that to an agent and paste its answer in the same place.
 
-A widget can also be changed by hand, without its code. Point at it and choose **Change on screen**: drag a thing to move it, pull a corner to size it, double-click words to rewrite them, colour it, delete it, or add text and boxes. **Try it** lets you use the widget as readers do, to reach what only shows after a click. **Save** puts your changes into the text and on to what you publish. They stand in a comment at the end of the code, so an agent that changes the widget later keeps them. What is painted on a canvas cannot be taken hold of, and lines do not follow the boxes they join.
+A widget can also be changed by hand, without its code. Point at it and choose **Change on screen**: drag a thing to move it, pull a corner to size it, double-click words to rewrite them, colour it, delete it, or add text and boxes. **Save** puts your changes into the text and on to what you publish. They stand in a comment at the end of the code, so an agent that changes the widget later keeps them. What is painted on a canvas cannot be taken hold of, and lines do not follow the boxes they join.
 
 A widget runs in a frame of its own: it can neither see nor change the page around it, and it cannot fetch data. Pictures from https addresses work.
 

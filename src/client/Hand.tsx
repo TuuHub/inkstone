@@ -8,11 +8,11 @@ import * as React from 'react';
 
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
-import { asChanges, changesIn, hold, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
+import { asChanges, changesIn, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
 import { openText } from './editor/here.ts';
-import { isDark, onDark } from './theme.ts';
-import { Button, Colour, Dialog, Hang, say, Segments, sure } from './ui/ui.tsx';
+import { isDark } from './theme.ts';
+import { Button, Colour, Dialog, Pop, say, sure } from './ui/ui.tsx';
 import { makeWidget } from './widgets.ts';
 
 interface OnHand {
@@ -92,71 +92,101 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
 // --- The screen it is changed on -------------------------------------------------------------
 
 const TALK = 'inkstone-hand';
-interface State { changes: Changes; lost: number; picked: boolean; undo: number }
-type Said = { type?: string; is?: 'ready' | 'state' | 'save'; width?: number } & Partial<State>;
+/** Room that the bars over the drawing keep free of it. */
+const EDGE = { left: 72, right: 24, top: 68, bottom: 24 };
+const CLOSEST = 4;
+/** Soft ones to fill with, strong ones to write in. */
+const FILLS = ['#ffffff', '#f1efe8', '#e6f1fb', '#eaf3de', '#faeeda', '#fcebeb', '#eeedfe', '#2c2c2a'];
+const INKS = ['#1f1e1d', '#888780', '#ffffff', '#185fa5', '#3b6d11', '#ba7517', '#a32d2d', '#534ab7'];
 
-/** A button that opens a field for any colour. */
-function Paint({ icon, label, onPick }: { icon: 'brush' | 'highlighter'; label: string; onPick: (hex: string) => void }) {
-  const [anchor, setAnchor] = React.useState<HTMLButtonElement | null>(null);
-  const [open, setOpen] = React.useState(false);
-  const [value, setValue] = React.useState('#3b82f6');
+interface Box { x: number; y: number; w: number; h: number }
+interface State { changes: Changes; lost: number; picked: Box | null; undo: number; redo: number }
+type Said = { type?: string; is?: 'ready' | 'state' | 'save' | 'held' | 'pan' | 'wheel' | 'size'; width?: number; height?: number; on?: boolean; dx?: number; dy?: number; zoom?: boolean; x?: number; y?: number } & Partial<Omit<State, 'picked'>> & { picked?: Box | null };
+/** How large the drawing is shown, and where its corner is. */
+interface View { s: number; x: number; y: number }
+
+/** A button and the colours it gives: a few at hand, and any other. */
+function Paint({ icon, label, colours, onPick }: { icon: 'brush' | 'highlighter'; label: string; colours: string[]; onPick: (hex: string) => void }) {
+  const [own, setOwn] = React.useState('#3b82f6');
   return (
-    <>
-      <Button ref={setAnchor} icon={icon} label={label} aria-expanded={open} onClick={() => setOpen(!open)} />
-      {open && anchor && (
-        <Hang anchor={anchor} label={label} placement="bottom-start" onClose={() => setOpen(false)}>
-          <Colour value={value} onChange={(next) => { setValue(next); onPick(next); }} />
-        </Hang>
+    <Pop label={label} placement="bottom" button={(props) => <Button {...props} icon={icon} label={label} />}>
+      {(close) => (
+        <div className="swatches hand-colours">
+          {colours.map((colour) => <button key={colour} type="button" className="swatch" aria-label={colour} style={{ background: colour }} onClick={() => { onPick(colour); close(); }} />)}
+          <Pop label={t('Custom')} placement="bottom-end" button={(props) => <button type="button" className="swatch swatch-own" data-tip={t('Custom')} aria-label={t('Custom')} {...props} />}>
+            {() => <Colour value={own} onChange={(next) => { setOwn(next); onPick(next); }} />}
+          </Pop>
+        </div>
       )}
-    </>
+    </Pop>
   );
 }
 
+const fitted = (room: { w: number; h: number }, width: number, height: number): View => {
+  const [wide, high] = [room.w - EDGE.left - EDGE.right, room.h - EDGE.top - EDGE.bottom];
+  const s = Math.max(0.05, Math.min(2, wide / width, high / height));
+  return { s, x: EDGE.left + (wide - width * s) / 2, y: EDGE.top + (high - height * s) / 2 };
+};
+const zoomed = (view: View, by: number, x: number, y: number): View => {
+  const s = Math.min(CLOSEST, Math.max(0.05, view.s * by));
+  return { s, x: x - ((x - view.x) * s) / view.s, y: y - ((y - view.y) * s) / view.s };
+};
+
 function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
   const frame = React.useRef<HTMLIFrameElement>(null);
-  const stage = React.useRef<HTMLDivElement>(null);
-  const [source, setSource] = React.useState<{ code: string; width: number; before: string } | null>(null);
+  const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
+  const [source, setSource] = React.useState<{ code: string; before: string } | null>(null);
   const [width, setWidth] = React.useState(on.width);
   const [tall, setTall] = React.useState(on.height);
-  const [room, setRoom] = React.useState(on.width);
+  const [room, setRoom] = React.useState<{ w: number; h: number } | null>(null);
+  /** Nothing until somebody moves it: then it is as large as fits. */
+  const [moved, setMoved] = React.useState<View | null>(null);
   const [state, setState] = React.useState<State | null>(null);
-  const [mode, setMode] = React.useState<'edit' | 'play'>('edit');
+  const [holding, setHolding] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  const view = moved ?? (room ? fitted(room, width, tall) : { s: 1, x: 0, y: 0 });
+  const now = React.useRef(view);
+  now.current = view;
 
   React.useEffect(() => {
     void api.widgetCode(on.name).then((code) => {
       const changes = changesIn(code);
       // As wide as it was when it was last changed, where it was.
-      setWidth(changes?.width ?? on.width);
-      setSource({ code, width: changes?.width ?? on.width, before: JSON.stringify(changes?.list ?? []) });
+      const wide = changes?.width ?? on.width;
+      setWidth(wide);
+      setTall(Math.round(on.fills ? wide * 9 / 16 : on.height * (wide / on.width)));
+      setSource({ code, before: JSON.stringify(changes?.list ?? []) });
     }, () => { say(t('Cannot open the widget'), { bad: true }); onClose(); });
   }, [on, onClose]);
 
+  const send = React.useCallback((what: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ type: TALK, ...what }, '*'), []);
+  const ready = state !== null;
+  React.useEffect(() => { if (ready) send({ do: 'zoom', value: view.s }); }, [ready, view.s, send]);
+
+  const by = React.useCallback((factor: number, x?: number, y?: number) => {
+    const middle = stage ? [stage.clientWidth / 2, stage.clientHeight / 2] : [0, 0];
+    setMoved(zoomed(now.current, factor, x ?? middle[0]!, y ?? middle[1]!));
+  }, [stage]);
+  const shift = React.useCallback((dx: number, dy: number) => setMoved({ ...now.current, x: now.current.x + dx, y: now.current.y + dy }), []);
+  const wheel = React.useCallback((dx: number, dy: number, zoom: boolean, x: number, y: number) => {
+    if (zoom) by(Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.004), x, y);
+    else shift(-dx, -dy);
+  }, [by, shift]);
+
   React.useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const watch = new ResizeObserver(() => setRoom(element.clientWidth));
-    watch.observe(element);
-    return () => watch.disconnect();
-  }, []);
+    if (!stage) return;
+    const watch = new ResizeObserver(() => setRoom({ w: stage.clientWidth, h: stage.clientHeight }));
+    watch.observe(stage);
+    // By hand, as React's own cannot keep the page from scrolling or zooming.
+    const turn = (event: WheelEvent) => {
+      event.preventDefault();
+      const at = stage.getBoundingClientRect();
+      wheel(event.deltaX, event.deltaY, event.ctrlKey || event.metaKey, event.clientX - at.left, event.clientY - at.top);
+    };
+    stage.addEventListener('wheel', turn, { passive: false });
+    return () => { watch.disconnect(); stage.removeEventListener('wheel', turn); };
+  }, [stage, wheel]);
 
-  const ready = Boolean(source);
-  React.useLayoutEffect(() => {
-    const element = frame.current;
-    if (!element || !source) return;
-    element.style.height = `${Math.round(on.fills ? source.width * 9 / 16 : on.height * (source.width / on.width))}px`;
-    if (on.fills) element.dataset.fills = '';
-    const light = () => (isDark() ? 'dark' as const : 'light' as const);
-    const held = hold(element, { light: light() });
-    const quiet = onDark(() => held.light(light()));
-    const sizes = new ResizeObserver(() => setTall(element.offsetHeight));
-    sizes.observe(element);
-    return () => { quiet(); held.stop(); sizes.disconnect(); };
-    // Once, when there is something to load.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready]);
-
-  const send = (what: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ type: TALK, ...what }, '*');
   const dirty = Boolean(source && state && JSON.stringify(state.changes.list) !== source.before);
   const leave = async () => {
     if (!dirty || await sure(t('Leave without saving?'), t('Leave'))) onClose();
@@ -178,49 +208,94 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
 
   React.useEffect(() => {
     const hear = ({ source: from, data }: MessageEvent<Said | null>) => {
-      if (from !== frame.current?.contentWindow || data?.type !== TALK) return;
+      if (from !== frame.current?.contentWindow || !data) return;
+      // How tall it is, which the page says of itself.
+      if (data.type === 'inkstone-widget') { if (data.is === 'size' && !on.fills && data.height! >= 8) setTall(Math.min(20_000, Math.ceil(data.height!))); return; }
+      if (data.type !== TALK) return;
       if (data.is === 'ready' && data.width) setWidth(data.width);
       // What runs in there is the widget's too: only what has the shape of changes is taken from it.
       else if (data.is === 'state') { const changes = asChanges(data.changes); if (changes) setState({ ...data as State, changes }); }
+      else if (data.is === 'held') setHolding(Boolean(data.on));
+      else if (data.is === 'pan') shift(Number(data.dx) || 0, Number(data.dy) || 0);
+      else if (data.is === 'wheel') wheel(Number(data.dx) || 0, Number(data.dy) || 0, Boolean(data.zoom), now.current.x + Number(data.x) * now.current.s, now.current.y + Number(data.y) * now.current.s);
       else if (data.is === 'save') void latest.current();
     };
     addEventListener('message', hear);
     return () => removeEventListener('message', hear);
-  }, []);
+  }, [on.fills, shift, wheel]);
 
-  const scale = Math.min(1, room / width);
-  const still = mode === 'edit';
-  const picked = still && Boolean(state?.picked);
+  /** The ground around the drawing is dragged. */
+  const drag = (event: React.PointerEvent) => {
+    if (event.target !== stage || event.button > 1) return;
+    event.preventDefault();
+    stage.setPointerCapture(event.pointerId);
+  };
+  const picked = !holding ? state?.picked ?? null : null;
+  // Over what is held, and under it where there is no room above.
+  const bar = picked && room ? {
+    left: Math.min(room.w - 100, Math.max(100, view.x + (picked.x + picked.w / 2) * view.s)),
+    top: view.y + picked.y * view.s > EDGE.top + 52 ? view.y + picked.y * view.s - 52 : Math.min(room.h - 52, view.y + (picked.y + picked.h) * view.s + 14),
+  } : null;
+  const tool = (icon: React.ComponentProps<typeof Button>['icon'], label: string, what: Record<string, unknown>, can = true) => <Button icon={icon} label={label} disabled={!state || !can} onClick={() => send(what)} />;
   return (
     <Dialog label={t('Change on screen')} className="dialog-hand" onClose={() => void leave()}>
       <div
         className="hand"
-        onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); void save(); } }}
+        onKeyDown={(event) => {
+          if (!(event.metaKey || event.ctrlKey)) return;
+          const key = event.key.toLowerCase();
+          if (key === 's') void save();
+          else if (key === 'z') send({ do: event.shiftKey ? 'redo' : 'undo' });
+          else return;
+          event.preventDefault();
+        }}
       >
-        <div className="hand-bar">
-          <Segments label={t('Mode')} value={mode} options={[['edit', t('Change@hand')], ['play', t('Try it')]]} onChange={(next) => { setMode(next); send({ do: 'mode', value: next }); }} />
-          <span className="hand-tools">
-            <Button icon="text" label={t('Add text')} disabled={!state || !still} onClick={() => send({ do: 'add', kind: 'text', text: t('Text@hand') })} />
-            <Button icon="frame" label={t('Add box')} disabled={!state || !still} onClick={() => send({ do: 'add', kind: 'box', text: t('Text@hand') })} />
-            <Paint icon="brush" label={t('Fill colour')} onPick={(value) => send({ do: 'color', what: 'fill', value })} />
-            <Paint icon="highlighter" label={t('Text colour')} onPick={(value) => send({ do: 'color', what: 'ink', value })} />
-            <Button icon="up" label={t('Choose what is around it')} disabled={!picked} onClick={() => send({ do: 'out' })} />
-            <Button icon="trash" label={t('Delete')} disabled={!picked} onClick={() => send({ do: 'delete' })} />
-            <Button icon="undo" label={t('Undo')} disabled={!state?.undo || !still} onClick={() => send({ do: 'undo' })} />
-            <Button kind="plain" disabled={!state?.changes.list.length || !still} onClick={() => send({ do: 'reset' })}>{t('Remove all changes')}</Button>
-          </span>
-        </div>
-        <div className="hand-stage" ref={stage}>
-          <div className="hand-room" style={{ width: width * scale, height: tall * scale }}>
-            {source && <iframe ref={frame} src={`/widget/${on.name}?hand#theme=${isDark() ? 'dark' : 'light'}`} title={t('Widget')} sandbox={SANDBOX} style={{ width, transform: `scale(${scale})` }} />}
-          </div>
+        <div
+          className="hand-stage"
+          ref={setStage}
+          onPointerDown={drag}
+          onPointerMove={(event) => { if (stage?.hasPointerCapture(event.pointerId)) shift(event.movementX, event.movementY); }}
+        >
+          {source && (
+            <iframe
+              ref={frame}
+              src={`/widget/${on.name}?hand#theme=${isDark() ? 'dark' : 'light'}`}
+              title={t('Widget')}
+              sandbox={SANDBOX}
+              data-ready={state && room ? '' : undefined}
+              style={{ width, height: tall, colorScheme: isDark() ? 'dark' : 'light', transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
+            />
+          )}
           {!state && <span className="spinner" role="status" aria-label={t('Reading')} />}
         </div>
-        <div className="hand-foot">
-          <span role="status">{state?.lost ? t('{count} changes no longer have anything to apply to', { count: state.lost }) : ''}</span>
-          <Button kind="plain" onClick={() => void leave()}>{t('Cancel')}</Button>
+
+        <div className="hand-bar hand-close"><Button icon="close" label={t('Cancel')} onClick={() => void leave()} /></div>
+        <div className="hand-bar hand-save">
           <Button kind="main" disabled={!state || busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button>
         </div>
+        <div className="hand-bar hand-add">
+          {tool('text', t('Add text'), { do: 'add', kind: 'text', text: t('Text@hand') })}
+          {tool('frame', t('Add box'), { do: 'add', kind: 'box', text: t('Text@hand') })}
+          {tool('to', t('Add arrow'), { do: 'add', kind: 'arrow' })}
+          <hr />
+          {tool('undo', t('Undo'), { do: 'undo' }, Boolean(state?.undo))}
+          {tool('redo', t('Redo'), { do: 'redo' }, Boolean(state?.redo))}
+          {tool('again', t('Remove all changes'), { do: 'reset' }, Boolean(state?.changes.list.length))}
+        </div>
+        {bar && (
+          <div className="hand-bar hand-pick" style={bar}>
+            <Paint icon="brush" label={t('Fill colour')} colours={FILLS} onPick={(value) => send({ do: 'color', what: 'fill', value })} />
+            <Paint icon="highlighter" label={t('Text colour')} colours={INKS} onPick={(value) => send({ do: 'color', what: 'ink', value })} />
+            {tool('up', t('Choose what is around it'), { do: 'out' })}
+            {tool('trash', t('Delete'), { do: 'delete' })}
+          </div>
+        )}
+        <div className="hand-bar hand-zoom">
+          <Button aria-label={t('Smaller')} onClick={() => by(0.8)}>−</Button>
+          <Button aria-label={t('Fit the window')} data-tip={t('Fit the window')} onClick={() => setMoved(null)}>{Math.round(view.s * 100)}%</Button>
+          <Button aria-label={t('Larger')} onClick={() => by(1.25)}>+</Button>
+        </div>
+        {Boolean(state?.lost) && <p className="hand-bar hand-lost" role="status">{t('{count} changes no longer have anything to apply to', { count: state!.lost })}</p>}
       </div>
     </Dialog>
   );

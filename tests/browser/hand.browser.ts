@@ -1,6 +1,8 @@
 // A drawing in a text, changed by hand: moved, written in, taken away, and still
 // the same code underneath.
 
+import type { Locator } from '@playwright/test';
+
 import { expect, test, textOf, type Page } from './page.ts';
 
 const DRAWING = `<svg viewBox="0 0 400 200" width="100%" font-size="16">
@@ -11,9 +13,17 @@ const DRAWING = `<svg viewBox="0 0 400 200" width="100%" font-size="16">
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Change on screen' });
 const saveOf = (page: Page) => dialogOf(page).getByRole('button', { name: 'Save', exact: true });
 
-/** Where the middle of these words is, in the frame that is on the screen. */
-async function middle(page: Page, frame: string, words: string): Promise<[number, number]> {
-  const box = (await page.frameLocator(frame).getByText(words, { exact: true }).boundingBox())!;
+/** Where something in the frame is on the screen. The frame is shown to scale, which Playwright leaves out of what it says of the things inside. */
+async function onScreen(page: Page, inside: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const frame = page.locator('.dialog-hand iframe');
+  const [around, wide] = [(await frame.boundingBox())!, await frame.evaluate((element: HTMLIFrameElement) => element.offsetWidth)];
+  const box = await inside.evaluate((element) => { const { x, y, width, height } = element.getBoundingClientRect(); return { x, y, width, height }; });
+  const scale = around.width / wide;
+  return { x: around.x + box.x * scale, y: around.y + box.y * scale, width: box.width * scale, height: box.height * scale };
+}
+/** The middle of these words, there. */
+async function middle(page: Page, words: string): Promise<[number, number]> {
+  const box = await onScreen(page, page.frameLocator('.dialog-hand iframe').getByText(words, { exact: true }));
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
 
@@ -38,28 +48,51 @@ test('a drawing is moved and written in by hand, and stays so', async ({ inside:
   const first = (await card.getAttribute('src'))!;
 
   await open(page);
-  // Nothing is explained where nothing is wrong.
-  await expect(dialogOf(page).getByRole('status')).toBeEmpty();
-  const inside = '.dialog-hand iframe';
-  const there = page.frameLocator(inside);
-  const [x, y] = await middle(page, inside, 'Draft');
-  const [sx, sy] = await middle(page, inside, 'Ship');
+  // Nothing is explained where nothing is wrong, and all of the drawing is in sight.
+  await expect(dialogOf(page).getByRole('status')).toHaveCount(0);
+  const drawing = (await page.locator('.dialog-hand iframe').boundingBox())!;
+  expect(drawing.x).toBeGreaterThanOrEqual(0);
+  expect(drawing.y + drawing.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  const there = page.frameLocator('.dialog-hand iframe');
+  const [x, y] = await middle(page, 'Draft');
+  const [sx, sy] = await middle(page, 'Ship');
   // The box goes with its words.
   await page.mouse.move(x, y);
   await page.mouse.down();
   await page.mouse.move(x + 60, y + 40, { steps: 8 });
   await page.mouse.up();
-  const [mx, my] = await middle(page, inside, 'Draft');
+  const [mx, my] = await middle(page, 'Draft');
   expect(Math.abs(mx - x - 60)).toBeLessThan(8);
   expect(Math.abs(my - y - 40)).toBeLessThan(8);
-  const rect = (await there.locator('rect').first().boundingBox())!;
+  const rect = await onScreen(page, there.locator('rect').first());
   expect(Math.abs(rect.x + rect.width / 2 - mx)).toBeLessThan(6);
 
   // Its colour goes on the box, which had one of its own.
   await dialogOf(page).getByRole('button', { name: 'Fill colour' }).click();
-  await page.getByRole('dialog', { name: 'Fill colour' }).getByRole('textbox').fill('#c2410c');
-  await expect(there.locator('rect').first()).toHaveCSS('fill', 'rgb(194, 65, 12)');
-  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Fill colour' }).getByRole('button', { name: '#fcebeb' }).click();
+  await expect(there.locator('rect').first()).toHaveCSS('fill', 'rgb(252, 235, 235)');
+
+  // An arrow is put in, taken back and put in again.
+  const arrow = there.locator('[data-inkstone-add] path');
+  await dialogOf(page).getByRole('button', { name: 'Add arrow' }).click();
+  await expect(arrow).toHaveCount(1);
+  await dialogOf(page).getByRole('button', { name: 'Undo' }).click();
+  await expect(arrow).toHaveCount(0);
+  await dialogOf(page).getByRole('button', { name: 'Redo' }).click();
+  await expect(arrow).toHaveCount(1);
+
+  // The wheel moves the drawing about, and with Control it comes nearer.
+  const at = async () => (await page.locator('.dialog-hand iframe').boundingBox())!;
+  const before = await at();
+  await page.mouse.move(200, 700);
+  await page.mouse.wheel(0, 40);
+  await expect.poll(async () => (await at()).y).toBeLessThan(before.y - 20);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -40);
+  await page.keyboard.up('Control');
+  await expect.poll(async () => (await at()).width).toBeGreaterThan(before.width * 1.1);
+  await dialogOf(page).getByRole('button', { name: 'Fit the window' }).click();
+  await expect.poll(async () => Math.round((await at()).width)).toBe(Math.round(before.width));
 
   await page.mouse.dblclick(sx, sy);
   await there.locator('input').fill('Publish');
@@ -78,7 +111,7 @@ test('a drawing is moved and written in by hand, and stays so', async ({ inside:
   // Opened again it is as it was left, and one change back is one step.
   await open(page);
   await expect(there.getByText('Publish')).toBeVisible();
-  const [dx, dy] = await middle(page, inside, 'Draft');
+  const [dx, dy] = await middle(page, 'Draft');
   await page.mouse.click(dx, dy);
   await page.keyboard.press('Delete');
   await expect(there.getByText('Draft')).toBeHidden();
