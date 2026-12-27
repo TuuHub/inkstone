@@ -48,7 +48,7 @@ export interface Prefs {
   quotes: boolean;
   /** Full-width signs count as the ones Markdown and formulas have: ～～ as ~~, ￥ as $. */
   wide: boolean;
-  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. */
+  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. On a phone they are there until they are taken away: `floats`. */
   tools: boolean;
   /** The question marks that open the manual. */
   asks: boolean;
@@ -79,8 +79,8 @@ export interface Prefs {
   touch: Screen;
 }
 
-/** By the names a browser keeps them under, but for `text`, which `textSize` reads from here. */
-export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'] as const;
+/** By the names a browser keeps them under, but for `text` and `tools`, which `textSize` and `floats` read from here. */
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text', 'tools'] as const;
 export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
@@ -89,7 +89,7 @@ export const NEW_PREFS: Prefs = {
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', count: true, spell: true, quotes: true, wide: true,
-  tools: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
+  tools: false, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -131,6 +131,9 @@ export function textSize({ size, touch }: Prefs, kind: 'touch' | 'desk'): number
   const own = Number(kind === 'touch' ? touch.text : undefined);
   return PREFS.size.good(own) ? own : size;
 }
+
+/** Whether tools come up by themselves. Where there are no keys for a comment or a link, they do until somebody says otherwise there. */
+export const floats = ({ tools, touch }: Prefs, kind: 'touch' | 'desk'): boolean => (kind === 'touch' ? touch.tools !== 'off' : tools);
 
 /** What is wrong with a change to them, or nothing. */
 export function prefsTrouble(set: Record<string, unknown>): string | null {

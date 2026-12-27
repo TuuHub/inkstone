@@ -1048,7 +1048,7 @@ export interface Operations {
     floating_tools?: boolean;
     /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
     reminders?: ('due' | 'comments' | 'agents')[];
-    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘', source ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
@@ -1116,6 +1116,7 @@ export interface Operations {
       search?: string | null;
       settings?: string | null;
       side?: string | null;
+      source?: string | null;
       spaces?: string | null;
       status?: string | null;
       strike?: string | null;

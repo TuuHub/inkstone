@@ -788,6 +788,7 @@ export const ja = {
   '{count} changes': '{count}か所',
   'Rename': '名前を変更',
   'Back to writing': '編集に戻る',
+  'Markdown source': 'Markdownソース',
   'Title in {language}': '{language}のタイトル',
   'Drafted by {name}': '{name}が起草',
   'Saved as you type': '自動保存済み',

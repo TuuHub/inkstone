@@ -4,14 +4,14 @@
 import * as React from 'react';
 
 import { hasSteps, isLent, type Font } from '#core/shared/model.ts';
-import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { floats, LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { PickLanguage } from '../Languages.tsx';
 import { allows, languageName, ownName, useSettings, useWorld } from '../library.tsx';
 import { FONT_NAMES, loadFace } from '../look.ts';
 import { Choose, ChooseAny, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { prefer, setTextSize, usePrefs } from '../prefs.ts';
+import { prefer, setTextSize, setTools, usePrefs } from '../prefs.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
@@ -184,7 +184,7 @@ export function Write() {
       </Group>
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
-        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={{ ...prefs, tools: floats(prefs, KIND) }} options={SHOWN} onChange={(id, on) => { if (id === 'tools') setTools(on); else prefer({ [id]: on }); }} /></Row>
         <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Status />
       </Group>

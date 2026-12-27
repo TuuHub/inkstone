@@ -12,7 +12,7 @@ copyFileSync(join(import.meta.dir, '../index.html'), join(dist, 'index.html'));
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
-const { together } = await import('#core/server/together.ts');
+const { together } = await import('#core/shared/together.ts');
 
 const port = 4794;
 const { app, server } = start(configFrom({}, { PORT: String(port), ORIGIN: `http://localhost:${port}` }), { db: openDatabase(':memory:'), dist, ground: new Folder(join(folder, 'media')) });
@@ -71,7 +71,8 @@ test('two hands in one text: block by block, both stay', () => {
     const was = 'abcdef'.slice(0, roll(7));
     const change = (mark: string) => [...was].flatMap((letter) => [[letter], [letter], [letter], [], [`${letter}${mark}`], [`${mark}${roll(1e9)}`, letter], [`${mark}${roll(1e9)}`, `${letter}${mark}`]][roll(7)]!);
     const [mine, theirs] = [change('+'), change('-')];
-    const { text, wish } = together([...was], mine, theirs);
+    const { text, wish, all } = together([...was], mine, theirs);
+    for (const block of [...mine, ...theirs]) if (!was.includes(block)) expect(all).toContain(block);
     for (const block of theirs) if (!was.includes(block) || mine.includes(block)) expect(text).toContain(block);
     for (const block of mine) if (!was.includes(block) || theirs.includes(block)) expect(wish).toContain(block);
     for (const all of [text, wish]) expect(new Set(all).size).toBe(all.length);

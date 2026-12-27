@@ -33,6 +33,7 @@ const TYPED: Entry[] = [
   typed('cite', 'Refer to a work, figure or formula', '@', 'cite reference figure equation yinyong wenxian 引用 文献 参考', 'works'),
   typed('comment', 'Comment@margin', () => KEYS.comment, 'comment note pizhu', 'comment'),
   typed('move', 'Move block', () => `${KEYS.raise} ${KEYS.lower}`, 'move block yidong 上移 下移', 'grip'),
+  typed('source', 'Markdown source', () => KEYS.source, 'markdown source raw yuanma 源码', 'code'),
   typed('preview', 'Preview', () => KEYS.preview, 'preview yulan', 'eye'),
   typed('publish', 'Publish', () => KEYS.publish, 'publish fabu', 'upload'),
 ];

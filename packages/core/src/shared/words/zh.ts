@@ -784,6 +784,7 @@ export const zh = {
   '{count} changes': '{count} 处',
   'Rename': '重命名',
   'Back to writing': '回到编辑',
+  'Markdown source': 'Markdown 源码',
   'Title in {language}': '{language}标题',
   'Drafted by {name}': '{name} 起草',
   'Saved as you type': '已自动保存',

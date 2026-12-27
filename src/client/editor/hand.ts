@@ -8,10 +8,11 @@ import { Around, FocusMode, Sentences, SmartPunctuation, Typewriter } from '#tip
 import { prefs } from '../prefs.ts';
 import { frameOf, scrollerOf } from '../scroll.ts';
 
-export const inHand = (lang: string) => [
+/** `isCode`: what else is not to be made nicer, by what stands before it on its line, or wherever the caret is. */
+export const inHand = (lang: string, isCode: (before?: string) => boolean = () => false) => [
   FocusMode.configure({ lang, mode: () => { const { focus } = prefs(); return focus === 'sentence' || focus === 'paragraph' ? focus : null; } }),
   Typewriter.configure({ enabled: () => prefs().focus !== 'off', scrollerOf, frameOf }),
   Sentences.configure({ lang }),
-  Around.configure({ curly: (before) => prefs().quotes && !inMark(before) }),
-  SmartPunctuation.configure({ enabled: () => prefs().quotes, skip: inMark }),
+  Around.configure({ curly: (before) => prefs().quotes && !inMark(before) && !isCode(before) }),
+  SmartPunctuation.configure({ enabled: () => prefs().quotes && !isCode(), skip: (before) => inMark(before) || isCode(before) }),
 ];

@@ -3,7 +3,7 @@
 // then the other.
 
 export const USUAL = {
-  commands: '⌘K', search: '/', guide: '?', help: '⌘/', create: 'C', side: '⌘\\',
+  commands: '⌘K', search: '/', guide: '?', help: "⌘'", source: '⌘/', create: 'C', side: '⌘\\',
   all: 'G A', spaces: 'G H', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
   name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
   status: 'S', defer: 'D', pin: 'P', unlisted: 'U', move: 'M', export: '⇧E', archive: 'A', remove: '⌘⌫', find: '⌘F',

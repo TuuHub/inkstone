@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/core';
 
 import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
-import { copied, expect, letCopy, test, textOf } from './page.ts';
+import { copied, expect, letCopy, test, textOf, wantTools } from './page.ts';
 
 // The water on the first page is drawn with WebGL. Without a graphics card, and with others beside it, that holds up the page for longer than anything else takes.
 const FRONT = { timeout: 40_000 };
@@ -229,6 +229,7 @@ test('a new post goes out though the page has yet to hear from the server', asyn
 });
 
 test('lines stand in the middle, and words are found and replaced', async ({ inside: page }) => {
+  await wantTools(page);
   await page.goto('/drafts');
   await page.getByRole('main').waitFor();
   await page.keyboard.press('c');
@@ -298,7 +299,7 @@ test('a dialog that closes gives back the caret, and what was chosen', async ({ 
   const text = textOf(page);
   await text.click();
   await page.keyboard.type('We walked');
-  for (const [keys, more] of [['ControlOrMeta+k', ' along'], ['ControlOrMeta+/', ' the river.']] as const) {
+  for (const [keys, more] of [['ControlOrMeta+k', ' along'], ["ControlOrMeta+'", ' the river.']] as const) {
     await page.keyboard.press(keys);
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('Escape');
@@ -307,7 +308,7 @@ test('a dialog that closes gives back the caret, and what was chosen', async ({ 
   }
   await expect(text).toHaveText('We walked along the river.');
   await page.keyboard.press('Shift+Home');
-  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.press("ControlOrMeta+'");
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => page.evaluate(() => getSelection()?.toString())).toBe('We walked along the river.');
@@ -333,6 +334,7 @@ test('what is typed right after a dialog closes is all there, however busy the b
 });
 
 test('the same keys make a link of chosen words, and once more lead to everything else', async ({ inside: page }) => {
+  await wantTools(page);
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
   const text = textOf(page);
@@ -487,6 +489,7 @@ test('a quote or a bracket goes around what is chosen', async ({ inside: page, b
 });
 
 test('a sign that is composed goes around what is chosen too', async ({ inside: page, browserName }) => {
+  await wantTools(page);
   test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -919,6 +922,7 @@ test('the number of a footnote says all of its note, also while the caret is bes
 });
 
 test('a block that is dragged lands on the half it is let go over, also from the margin', async ({ inside: page }) => {
+  await wantTools(page);
   await page.getByRole('button', { name: 'New post' }).first().click();
   const text = textOf(page);
   await text.click();
@@ -1396,6 +1400,7 @@ test('what is said about a text stands beside it, and under its words where ther
 });
 
 test('nothing of the text shows through what opens over it', async ({ inside: page }) => {
+  await wantTools(page);
   /** What lies over an open part, when a sign as high as any may be stands on the whole text. */
   const through = (name: string) => page.locator(name).evaluate((part) => {
     const sign = document.querySelector('.ed')!.appendChild(Object.assign(document.createElement('i'), { className: 'high' }));
@@ -1456,6 +1461,7 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
 });
 
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
+  await wantTools(page);
   await page.goto('/');
   await page.getByRole('main').waitFor();
   await page.keyboard.press('c');
@@ -2336,11 +2342,8 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   const asks = page.locator('.sets .ask');
   await expect(asks).toHaveCount(1);
   const shown = page.locator('[data-name="Show"]').getByRole('button');
-  await expect(shown).toHaveText('All');
-  await shown.click();
-  await page.getByRole('menuitemcheckbox', { name: 'Floating tools' }).click();
+  // What comes up over the text by itself is away to begin with.
   await expect(shown).toHaveText('Word count');
-  await page.keyboard.press('Escape');
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
   await page.getByRole('button', { name: 'Titles only' }).click();
@@ -3727,6 +3730,7 @@ test('a sentence that is written over by an input method keeps its others', asyn
 });
 
 test('words that are hidden stay in the text, and nobody else gets them', async ({ inside: page }) => {
+  await wantTools(page);
   await letCopy(page);
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -3838,4 +3842,105 @@ test('a paywall is one line in the text, and on it is said who may read on', asy
   await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
   await page.reload();
   await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
+});
+
+/** The text as Markdown. */
+const sourceOf = (page: Page) => page.getByRole('textbox', { name: 'Markdown source' });
+const linesIn = (page: Page) => sourceOf(page).evaluate((text) => [...text.children].map((line) => line.textContent));
+
+test('one key shows the text as Markdown, and brings it back with what was done there', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['## Rain', 'It rained **all** day.', '- one', 'two']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await expect(text.locator('li')).toHaveCount(3);
+  await page.keyboard.press('Backspace');
+  await text.getByText('It rained').click({ position: { x: 4, y: 8 } });
+  await page.keyboard.press('Home');
+  for (let times = 0; times < 5; times += 1) await page.keyboard.press('ArrowRight');
+  // The caret stays at its letter, and nothing jumps.
+  const high = (of: import('@playwright/test').Locator) => of.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect().top);
+  await page.waitForTimeout(700);
+  await page.keyboard.press('ControlOrMeta+/');
+  const source = sourceOf(page);
+  await expect(source).toBeFocused();
+  await expect(text).toBeHidden();
+  expect(await linesIn(page)).toEqual(['## Rain', '', 'It rained **all** day.', '', '- one', '- two']);
+  await page.keyboard.type('has ');
+  await expect.poll(() => linesIn(page)).toContain('It rahas ined **all** day.');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => linesIn(page)).toContain('It rained **all** day.');
+  // A list goes on by itself, and ends where nothing is said.
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('three');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('It stopped.');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('ControlOrMeta+b');
+  expect((await linesIn(page)).slice(-3)).toEqual(['- two', '- three', '**It stopped.**']);
+  const stood = await high(source);
+  await page.getByRole('button', { name: 'Back to writing' }).click();
+  await expect(source).toHaveCount(0);
+  await expect(text).toBeFocused();
+  await expect(text.locator('li')).toHaveCount(3);
+  await expect(text.locator('strong').last()).toHaveText('It stopped.');
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('It stopped.');
+  expect(Math.abs(await high(text) - stood)).toBeLessThan(40);
+  // What was done there is taken back here.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.getByText('It stopped.')).toHaveCount(0);
+});
+
+test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).toHaveURL(/\/p\/(?!demo-start)/u);
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['First here.', 'Then there.', 'Last of all.']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(textOf(other)).toContainText('Last of all.');
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(sourceOf(page)).toBeFocused();
+  // Nothing changes for them because of that.
+  await textOf(other).getByText('First here.').click();
+  await other.keyboard.press('End');
+  await sourceOf(page).getByText('Last of all.').click();
+  await page.keyboard.press('End');
+  await Promise.all([other.keyboard.type(' And more of it.', { delay: 40 }), page.keyboard.type(' **Really.**', { delay: 50 })]);
+  await expect(sourceOf(page)).toContainText('First here. And more of it.');
+  await expect(sourceOf(page)).toContainText('Last of all. **Really.**');
+  await expect(textOf(other)).toContainText('First here. And more of it.');
+  await expect(textOf(other).locator('strong')).toHaveText('Really.');
+  // Code that somebody has only begun takes nothing away from the others.
+  await sourceOf(page).getByText('Then there.').click();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('```js\nlet rain = 1;\n\n');
+  await expect(textOf(other).locator('pre')).toContainText('let rain = 1;');
+  await expect(textOf(other).locator('p', { hasText: 'Then there.' })).toBeVisible();
+  await expect(textOf(other).locator('p', { hasText: 'Last of all.' })).toBeVisible();
+  // Gone from here as it is, all of it is kept.
+  await page.goto('/s/default');
+  await expect(textOf(other).locator('pre')).toHaveCount(1);
+  await expect(textOf(other)).toContainText('Then there.');
+  await other.close();
+});
+
+test('a word is composed in it too', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'only Chromium lets a test compose');
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('- a');
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(sourceOf(page)).toBeFocused();
+  const keyboard = await page.context().newCDPSession(page);
+  for (const word of ['y', 'yu', 'yu t', 'yu ti', 'yu tian']) await keyboard.send('Input.imeSetComposition', { text: word, selectionStart: word.length, selectionEnd: word.length });
+  // Longer than it takes for what is typed to go over.
+  await page.waitForTimeout(600);
+  await keyboard.send('Input.insertText', { text: '雨天' });
+  await expect.poll(() => linesIn(page)).toEqual(['- a雨天']);
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(textOf(page).locator('li')).toHaveText('a雨天');
 });

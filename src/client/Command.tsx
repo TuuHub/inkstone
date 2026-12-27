@@ -37,7 +37,7 @@ const MANNERS = [t('Publish to site'), t('Manual order'), t('Writing status'), t
 
 /** What the page of a post can do too. It has buttons for it, so it is only there for whoever asks by name. */
 const ON_POST: [id: string, icon: IconName, words: string][] = [
-  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
+  ['publish', 'upload', 'publish fabu'], ['preview', 'eye', 'preview yulan'], ['source', 'code', 'markdown source raw yuanma daima 源码'], ['export', 'down-tray', 'export download daochu xiazai 下载'],
   ['history', 'clock', 'versions history banben lishi'], ['panel', 'panel', 'properties fields shuxing ziduan 字段'], ['speech', 'wave', 'speech listen langdu'],
 ];
 

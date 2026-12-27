@@ -1385,6 +1385,13 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ink-added { color: var(--added); background: var(--added-soft); }
 .ink-removed { color: var(--danger); background: var(--danger-soft); }
 .prose pre code { padding: 0; background: none; font: inherit; }
+/* All of it as Markdown: every line as it is written, in the same letters, with the signs stepped back. */
+.ed[data-source] > :not(.ed-source) { display: none; }
+.ed-source > .prose { padding-bottom: max(160px, 30vh); }
+.ed-source > .prose > div { margin: 0; }
+.src-heading, .src-strong { font-weight: 600; }
+.src-sign, .prose .src-heading > .src-sign { color: var(--ink-3); font-weight: 420; }
+.src-code, .src-fenced { font-family: var(--code); font-size: 0.875em; font-variant-ligatures: none; }
 /* The signs of Markdown, where the caret is: letters of the line, only fainter. */
 .prose .md-signs { color: var(--ink-3); font-weight: 420; font-style: normal; letter-spacing: inherit; white-space: normal; cursor: text; }
 .prose .md-address { color: var(--ink-3); }

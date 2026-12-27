@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 import { page as published, renderList } from '../../packages/core/src/server/reader.ts';
 import type { Published } from '../../packages/core/src/server/release.ts';
 import { dirOf, NEW_SETTINGS } from '../../packages/core/src/shared/model.ts';
-import { expect, test, textOf } from './page.ts';
+import { expect, test, textOf, wantTools } from './page.ts';
 
 const JOINED = { ar: 'Noto Sans Arabic', fa: 'Noto Sans Arabic', he: 'Noto Sans Hebrew', hi: 'Noto Sans Devanagari', bn: 'Noto Sans Bengali', ta: 'Noto Sans Tamil', th: 'Noto Sans Thai' };
 const LANGS = ['en', 'zh', 'zh-Hant', 'ja', 'ko', ...Object.keys(JOINED)];
@@ -142,6 +142,7 @@ for (const [where, open] of [
 }
 
 test('a word in a Chinese text slants when Italic is pressed, also where the app is in Japanese', async ({ inside: page }) => {
+  await wantTools(page);
   await page.evaluate(() => { document.documentElement.lang = 'ja'; });
   await page.locator('.prose[lang]').first().evaluate((element) => element.setAttribute('lang', 'zh'));
   await textOf(page).locator('p').first().click();

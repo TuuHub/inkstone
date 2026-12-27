@@ -140,7 +140,7 @@ const TAKES: Record<string, Permission | Ability> = {
 };
 /** What has to do with where it is, which somebody it was shared with alone is not told of. */
 const PLACED = new Set(['under', 'move', 'back', 'defer', 'archive', 'pin', 'hide', 'show', 'copy']);
-type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void };
+type Here = { lang: string; onPublish: () => void; onHistory: () => void; onName: () => void; /** Left out where the text is not in sight. */ onFind?: () => void; /** The same, and where it cannot be written in. */ onSource?: () => void; /** It stands there as Markdown. */ inSource?: boolean };
 
 /** Laid out here. Where that cannot be done, or a letter would be missing, the browser prints it. */
 export async function takePdf(post: Post, lang: string): Promise<void> {
@@ -195,6 +195,10 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
   const goes = [...order, ...elsewhere];
   const move: MenuItem[] = !goes.length ? [] : [{ id: 'move', label: order.length ? t('Move') : t('Move to'), icon: 'folder', keys: KEYS.move, apart: true, more: goes }];
   const name: MenuItem = { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: here?.onName ?? (() => { naming = post.id; go(place); }) };
+  const inText = (tile: boolean): MenuItem[] => [
+    ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, tile, run: here.onFind }] satisfies MenuItem[] : []),
+    ...(here?.onSource ? [{ id: 'source', label: here.inSource ? t('Back to writing') : t('Markdown source'), icon: 'code', keys: KEYS.source, run: here.onSource }] satisfies MenuItem[] : []),
+  ];
   if (post.keptAs) {
     return [
       ...(here ? [] : [
@@ -203,7 +207,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       ...(post.keptAs === 'template' && openTo(world).length ? [{ id: 'begin', label: t('New from this'), icon: 'compose', run: () => newAs(world, post) }] satisfies MenuItem[] : []),
-      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, run: here.onFind }] satisfies MenuItem[] : []),
+      ...inText(false),
       ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removePost(world, post) },
     ];
@@ -219,7 +223,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
       ] satisfies MenuItem[]),
       { ...name, apart: !here },
       ...under,
-      ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
+      ...inText(true),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
       { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
       again,
@@ -240,7 +244,7 @@ function itemsFor(world: World, post: Post, here?: Here): MenuItem[] {
     ...under,
     { id: 'copy', label: t('Copy link'), icon: 'link', keys: KEYS.copy, disabled: !post.slug, run: () => void copyUrl(world, post, here?.lang) },
     ...(post.live ? [{ id: 'page', label: t('Open page'), icon: 'out', keys: KEYS.page, run: () => void window.open(publicUrl(world, post, here?.lang), '_blank', 'noopener') }] satisfies MenuItem[] : []),
-    ...(here?.onFind ? [{ id: 'find', label: t('Find'), icon: 'search', keys: KEYS.find, tile: true, run: here.onFind }] satisfies MenuItem[] : []),
+    ...inText(true),
     ...(here ? [...stepsBack(world), { id: 'history', label: t('Version history'), icon: 'clock', keys: KEYS.history, run: here.onHistory }] satisfies MenuItem[] : []),
     { id: 'export', label: t('Export'), icon: 'down-tray', keys: KEYS.export, disabled: offline, more: exportItems(post, here?.lang) },
     again,

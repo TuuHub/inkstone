@@ -3149,6 +3149,12 @@
         "null"
        ]
       },
+      "source": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
       "spaces": {
        "type": [
         "string",

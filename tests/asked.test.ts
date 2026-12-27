@@ -30,7 +30,7 @@ describe('settings', () => {
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
-  test('of one screen', () => same(ON_SCREEN, ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'], WHY));
+  test('of one screen', () => same(ON_SCREEN, ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text', 'tools'], WHY));
 });
 
 describe('what the privacy policy has to say', () => {

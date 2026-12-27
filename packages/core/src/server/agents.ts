@@ -48,11 +48,12 @@ import { BLANKS, isSetup, LOOKS, MARGINS, PAPERS, setUp, SIZES, SPACINGS, type P
 import { isNumbering } from '../../../text/src/numbering.ts';
 import { uncounted } from '../../../text/src/paper.ts';
 import { linkTo as linkToPost } from '../shared/text/posts.ts';
+import { together } from '../shared/together.ts';
 import { readsLike } from '../shared/text/reads.ts';
 import type { Speech } from './speech/index.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { Seen, together } from './together.ts';
+import { Seen } from './seen.ts';
 import { BY, flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
