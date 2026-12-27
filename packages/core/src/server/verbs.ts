@@ -83,12 +83,12 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenc
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
+const CONVENTIONS = string('You read its space\'s conventions: the one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
   const of = (operation: string, property: string): object => offers.get(operation)?.schema.properties[property] ?? {};
-  const POST = string('The post or note: title, slug or id.');
+  const POST = string('Post or note: title, slug or id.');
   const LANG = [of('read_post', 'lang'), 'read_post', 'write'] as const;
   const places = Object.keys(PLACES).filter((place) => has(PLACES[place]!.name));
   const setups = Object.keys(SETUP).filter((what) => has(SETUP[what]!.set));
@@ -130,14 +130,14 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers see it, good for 12 h. file: Markdown with the fields on top, or without a post everything as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        as: [string('preview: an address showing the post as readers see it, good for 12 h. file: Markdown with the fields on top, or without a post everything as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
-        widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
+        widget: [string('A widget\'s code, by address. With post: a board as it is now.'), 'read_widget'],
         guide: [string('Instead: how to write a block, for set_up, or a widget, for attach. Read before the first.', { enum: ['block', 'widget'] }), 'how_to_make_a_block', 'how_to_make_a_widget'],
       },
       steps: (input) => {
-        const about = ['post', 'version', 'setup', 'widget', 'guide'].filter((name) => input[name] !== undefined && !(name === 'post' && input.version !== undefined));
+        const about = ['post', 'version', 'setup', 'widget', 'guide'].filter((name) => input[name] !== undefined && !(name === 'post' && (input.version ?? input.widget) !== undefined));
         if (about.length > 1) throw new Mistake(`One thing at a time: ${about.join(' or ')}.`);
         if (input.setup !== undefined) {
           const what = SETUP[String(input.setup)];
@@ -145,7 +145,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
           return [{ name: what.look, input: what.one && input.name !== undefined && ['connect_site', 'list_blocks'].includes(what.look) ? { [what.one]: input.name } : {} }];
         }
         if (input.version !== undefined) return [{ name: 'read_version', input: only(input, 'version', 'post') }];
-        if (input.widget !== undefined) return [{ name: 'read_widget', input: { address: input.widget } }];
+        if (input.widget !== undefined) return [{ name: 'read_widget', input: { address: input.widget, ...only(input, 'post', 'lang') } }];
         if (input.guide !== undefined) return [{ name: `how_to_make_a_${String(input.guide)}`, input: {} }];
         const post = only(input, 'post', 'lang');
         switch (input.as ?? 'text') {
@@ -160,22 +160,23 @@ function plans(offers: Map<string, Offer>): Plan[] {
     },
     {
       name: 'write',
-      leads: ['create_post', 'edit_post', 'set_post'],
+      leads: ['create_post', 'edit_post', 'edit_board', 'set_post'],
       description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur once in the Markdown from read. Readers see nothing of it. To translate, give lang with title and markdown.',
       properties: {
         post: [string('The one to change: title, slug or id. Left out: a new one, with a title.'), 'edit_post', 'set_post'],
         lang: [...LANG],
         markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
-        version: [string('With markdown for a text that is there: the version from read or your last write. What others wrote stays.'), 'edit_post'],
+        board: [{ type: 'object', description: 'Changes its board: see guide of read.' }, 'edit_board'],
+        version: [string('With markdown: the version read or your last write gave. What others wrote stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
         ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown', 'why'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
       },
-      steps: ({ conventions_version: _, why, ...input }) => {
+      steps: ({ conventions_version: _, why, board, ...input }) => {
         const matter = why === undefined ? {} : { why };
         if (input.post === undefined) {
-          if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
+          if (input.edits !== undefined || input.version !== undefined || board !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
           if (input.title === undefined && !input.from) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
           return [{ name: 'create_post', input }];
         }
@@ -183,9 +184,11 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const fields = without(input, 'post', 'lang', 'version', ...TEXT);
         const steps = [
           ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text, ...matter }, missing: NEW }] : []),
+          // After the text, which may have been sent with the board's old address in it.
+          ...(board === undefined ? [] : [{ name: 'edit_board', input: { ...only(input, 'post', 'lang'), board, ...matter }, after: given(text) ? 'The text was changed, but not the board' : undefined, missing: NEW }]),
           ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields, ...matter }, after: 'The text was changed, but not the fields', missing: NEW }] : []),
         ];
-        if (!steps.length) throw new Mistake('Say what to change: edits, markdown, or a field such as title or tags.');
+        if (!steps.length) throw new Mistake('Say what to change: edits, markdown, board, or a field such as title or tags.');
         return steps;
       },
     },
@@ -413,7 +416,7 @@ const CALLED: Record<string, string> = {
   ...Object.fromEntries(Object.entries(SETUP).flatMap(([what, { look, set }]) => [...(look === set || look.startsWith('list_') ? [] : [[look, `read with setup: ${what}`]]), [set, `set_up for ${what}`]])),
   read_post: 'read', check_post: 'read', release_status: 'read', read_version: 'read', read_widget: 'read', preview_post: 'read with as: preview', export_post: 'read with as: file', export_all: 'read with as: file', read_speech: 'read with as: speech',
   how_to_make_a_block: 'read with guide: block', how_to_make_a_widget: 'read with guide: widget',
-  create_post: 'write', edit_post: 'write', set_post: 'write',
+  create_post: 'write', edit_post: 'write', edit_board: 'write', set_post: 'write',
   suggest_edits: 'comment', add_comment: 'comment', resolve_comment: 'comment with done', answer_suggestion: 'comment with take', wait_for_comments: 'wait',
   publish_post: 'publish', unpublish_post: 'publish with off', retry_release: 'publish with again', share_note: 'publish with link',
   undo_changes: 'undo', restore_version: 'undo', name_version: 'undo with name', restore_post: 'undo with deleted',

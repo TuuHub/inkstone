@@ -1302,6 +1302,25 @@
     "deleted"
    ]
   },
+  "edit_board": {
+   "type": "object",
+   "properties": {
+    "changed": {
+     "type": "boolean"
+    },
+    "board": {
+     "type": "string"
+    },
+    "address": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "changed",
+    "board",
+    "address"
+   ]
+  },
   "edit_post": {
    "type": "object",
    "properties": {

@@ -6,6 +6,7 @@
 
 import * as Y from 'yjs';
 
+import { liveName } from '../../../widgets/src/board-live.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
@@ -81,7 +82,9 @@ export class UnreadEdits {
     const doc = new Y.Doc();
     // The same steps in the same order, so that Yjs can tell whose is whose.
     Y.applyUpdate(doc, rows[0]!.before!);
-    const undo = new Y.UndoManager(doc.getXmlFragment('default'), { trackedOrigins: new Set([AGENT]), captureTimeout: Infinity });
+    // Boards too, field by field: the picture of one goes back, and what people did on it stays.
+    const boards = [...this.store.doc(body).share.keys()].filter((name) => name.startsWith(liveName('')));
+    const undo = new Y.UndoManager([doc.getXmlFragment('default'), ...boards.map((name) => doc.getMap(name))], { trackedOrigins: new Set([AGENT]), captureTimeout: Infinity });
     for (const row of rows) {
       Y.applyUpdate(doc, row.before!);
       Y.applyUpdate(doc, row.data!, AGENT);

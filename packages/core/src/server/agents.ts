@@ -179,7 +179,7 @@ const inFields = (post: Post): string => {
 const FRESH_MS = 10 * 60_000;
 
 /** Those that say something in the owner's place, so it is to sound like them. */
-const WORDS = new Set(['create_post', 'edit_post', 'set_post', 'suggest_edits']);
+const WORDS = new Set(['create_post', 'edit_post', 'edit_board', 'set_post', 'suggest_edits']);
 
 const DUE_TROUBLE = {
   changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
@@ -1244,7 +1244,11 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), rekey: (model, id, by) => void this.guests.keyTo(model, id, true, by), own: this.own, change: this.change }, agent),
-      ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config) : []),
+      ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config, agent.name, {
+        store: this.store, unread: this.unread, why: matterOf,
+        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
+        writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
+      }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];

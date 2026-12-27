@@ -2,6 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import * as Y from 'yjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'inkstone-widgets-'));
 process.env.DATA_DIR ??= folder;
@@ -26,6 +27,8 @@ const { designWidget } = await import('#core/server/ask.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
+const { boardFrom, boardCode } = await import('#widgets/board.ts');
+const { joinLive, liveName, readLive, writeLive } = await import('#widgets/board-live.ts');
 type Asks = import('#core/server/ask.ts').Asks;
 
 const port = 4793;
@@ -144,6 +147,142 @@ test('an agent draws a board, and changes on it only what it names', async () =>
   const kept = await tool('read_widget', { address: String(next.markdown).match(/src="([^"]+)"/u)![1] }) as unknown as { items: { id: string }[] };
   expect(kept.items.map((item) => item.id)).toEqual(['a', 'b', 'ab']);
   expect((await tool('attach', { code: '{"board":1,"items":[{"id":"x","kind":"star"}]}', title: 'x' })).error).toContain('"kind" is one of');
+});
+
+/** A post with a board in it, and a browser that has its text open. */
+async function boardPost(title: string, items: object[]) {
+  const made = await tool('attach', { code: JSON.stringify({ board: 1, items }), title: 'Plan' });
+  const { id } = await tool('write', { title, markdown: `Before.\n\n${made.markdown}\n\nAfter.` });
+  const post = String(id);
+  const doc = app.store.doc(post);
+  const arrived: Uint8Array[] = [];
+  app.store.onBody((change) => { if (change.body === post) { arrived.push(change.data); Y.applyUpdate(doc, change.data, 'server'); } });
+  const node = () => doc.getXmlFragment('default').toArray().find((one): one is Y.XmlElement => one instanceof Y.XmlElement && one.nodeName === 'widget')!;
+  const src = () => String(node().getAttribute('src'));
+  const name = boardFrom((await app.widgets.code(src()))!).id ?? src().split('/').at(-1)!.split('.')[0]!;
+  const map = doc.getMap(liveName(name));
+  /** As the canvas does: in the map, and from there to the server. */
+  const canvas = async (change: (items: any[]) => any[]) => {
+    const code = (await app.widgets.code(src()))!;
+    const since = Y.encodeStateVector(doc);
+    doc.transact(() => {
+      const board = joinLive(map, readLive(map) ? code : boardCode({ ...boardFrom(code), id: name }));
+      writeLive(map, { ...board, items: change(board.items) });
+    });
+    app.store.write(post, Y.encodeStateAsUpdate(doc, since), 'owner');
+    arrived.length = 0;
+  };
+  const now = () => Object.fromEntries(readLive(map)!.items.map((item) => [item.id, item as any]));
+  return { post, doc, map, name, src, canvas, now, arrived, address: made.markdown.match(/src="([^"]+)"/u)![1]! as string };
+}
+const card = (id: string, x: number, more: object = {}) => ({ id, kind: 'card', x, y: 0, text: id.toUpperCase(), ...more });
+const change = (post: string, board: object) => tool('write', { post, why: 'Plan it', board });
+
+test('an agent changes a board that stands in a post, and it arrives on the open canvas as one update', async () => {
+  const { post, map, name, src, now, arrived, address, doc } = await boardPost('Live', [card('a', 0, { tone: 'blue' }), card('b', 300), { id: 'ab', kind: 'line', from: 'a', to: 'b' }]);
+  expect(readLive(map)).toBeNull();
+  const said = await change(post, { items: [{ id: 'a', text: 'Draft', tone: null }, { id: 'b', gone: true }, card('c', 600)] });
+  expect(said).toMatchObject({ changed: true, board: name });
+  expect(arrived).toHaveLength(1);
+  // The map, the picture in the text and what the two were brought together with, all in that one.
+  expect(src()).toBe(said.address);
+  expect(src()).not.toBe(address);
+  expect(Object.keys(now())).toEqual(['a', 'c']);
+  expect(now().a).toMatchObject({ text: 'Draft', x: 0 });
+  expect(now().a.tone).toBeUndefined();
+  const code = (await app.widgets.code(src()))!;
+  expect(boardCode(readLive(map)!)).toBe(code);
+  const before = Y.encodeStateVector(doc);
+  doc.transact(() => joinLive(map, code));
+  expect(Y.encodeStateVector(doc)).toEqual(before);
+  // The rest of the text is as it was.
+  expect((await tool('read', { post })).markdown).toBe(`Before.\n\n:::widget {src="${src()}" title="Plan"}\n:::\n\nAfter.`);
+  // The same again changes nothing.
+  arrived.length = 0;
+  expect(await change(post, { items: [{ id: 'a', text: 'Draft' }] })).toMatchObject({ changed: false });
+  expect(arrived).toHaveLength(0);
+});
+
+test('what people do on the board meanwhile stays, and reading it shows that', async () => {
+  const { post, map, src, canvas, now, name, address } = await boardPost('Busy', [card('a', 0), card('b', 300)]);
+  // Not in any picture yet.
+  await canvas((items) => [...items.map((item) => (item.id === 'a' ? { ...item, x: 40 } : item)), card('mine', 900)]);
+  for (const widget of [address, name]) expect(boardFrom(JSON.stringify(await tool('read', { post, widget }))).items.map((item) => [item.id, (item as { x: number }).x])).toEqual([['a', 40], ['b', 300], ['mine', 900]]);
+  // Sizes that every card has are not said.
+  expect(JSON.stringify(await tool('read', { post, widget: name }))).not.toContain('"w"');
+  expect((await app.widgets.code(src()))!).not.toContain('mine');
+
+  // And while the new picture is being taken.
+  const make = app.widgets.make;
+  let came = false;
+  app.widgets.make = async (...said) => {
+    const made = await make.apply(app.widgets, said);
+    if (!came) { came = true; await canvas((items) => items.map((item) => (item.id === 'b' ? { ...item, y: 70 } : item))); }
+    return made;
+  };
+  try {
+    await change(post, { items: [{ id: 'a', text: 'Draft' }] });
+  } finally { app.widgets.make = make; }
+  expect(now().a).toMatchObject({ x: 40, text: 'Draft' });
+  expect(now().b).toMatchObject({ x: 300, y: 70 });
+  expect(now().mine).toBeDefined();
+  expect(boardFrom((await app.widgets.code(src()))!).items.find((item) => item.id === 'b')).toMatchObject({ y: 70 });
+  // By the address it had before, and by the one it has now.
+  await change(post, { id: address, items: [{ id: 'b', text: 'Ship' }] });
+  await change(post, { id: src(), items: [{ id: 'b', tone: 'green' }] });
+  expect(now().b).toMatchObject({ text: 'Ship', tone: 'green', y: 70 });
+
+  // Many agents at once: none takes another's away, and the last picture has them all.
+  const many = Array.from({ length: 8 }, (_, index) => `n${index}`);
+  await Promise.all(many.map((id, index) => change(post, { items: [card(id, index * 300, { y: 300 })] })));
+  expect(Object.keys(now())).toEqual(expect.arrayContaining([...many, 'mine']));
+  const code = boardFrom((await app.widgets.code(src()))!);
+  expect(code.items.map((item) => item.id)).toEqual(expect.arrayContaining(many));
+
+  // What agents did can be taken back, on the board too, and what people did there stays.
+  await canvas((items) => items.map((item) => (item.id === 'a' ? { ...item, tone: 'red' } : item)));
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(src()).toBe(address);
+  expect(Object.keys(now())).toEqual(['a', 'b', 'mine']);
+  expect(now().a).toMatchObject({ x: 40, text: 'A', tone: 'red' });
+  expect(now().b).toMatchObject({ y: 70, text: 'B' });
+  const read = boardFrom(JSON.stringify(await tool('read', { post, widget: name })));
+  expect(read.items).toEqual(readLive(map)!.items);
+});
+
+test('a board is changed only where the post may be written in, and what is wrong is said plainly', async () => {
+  const { post, src, arrived } = await boardPost('Guarded', [card('a', 0)]);
+  const as = (name: string, may: 'write' | 'suggest' | 'read', spaces: string[] | null = null) => {
+    const other = app.auth.addAgent(name, may, spaces)!.key;
+    return async (verb: string, args: object) => {
+      const answer = await (await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${other}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) })).json() as { result?: { content: { text: string }[]; isError?: boolean }; error?: { message: string } };
+      return { refused: Boolean(answer.error ?? answer.result?.isError), said: answer.error?.message ?? answer.result!.content[0]!.text };
+    };
+  };
+  const board = { items: [{ id: 'a', x: 5 }] };
+  const elsewhere = as('Elsewhere', 'write', ['another']);
+  for (const [verb, args] of [['write', { post, board }], ['edit_board', { post, board }]] as const) {
+    expect(await elsewhere(verb, args)).toMatchObject({ refused: true, said: expect.stringContaining('There is no post') });
+  }
+  expect((await elsewhere('read', { post, widget: src() })).refused).toBe(true);
+  for (const may of ['suggest', 'read'] as const) {
+    const one = as(may, may);
+    for (const verb of ['write', 'edit_board']) expect((await one(verb, { post, board })).refused).toBe(true);
+    expect(await one('read', { post, widget: src() })).toMatchObject({ refused: false, said: expect.stringContaining('"id":"a"') });
+  }
+
+  const wrong = async (said: object) => (await change(post, said)).error as string;
+  expect(await wrong({ items: [{ id: 'ghost', x: 1 }] })).toContain('There is no item "ghost"');
+  expect(await wrong({ items: [{ id: 'a', tone: 'pink' }] })).toContain('"tone" is one of');
+  expect(await wrong({ items: [{ id: 'l', kind: 'line', from: 'a', to: 'nowhere' }] })).toContain('Line "l"');
+  expect(await wrong({ items: [{ id: 'h', kind: 'html', x: 0, y: 0, code: 'export default () => <p>{</p>' }] })).toStartWith('Line 1: ');
+  expect(await wrong({ items: [{ text: 'no id' }] })).toContain('needs an "id"');
+  expect(await wrong({ things: [] })).toContain('board is {"items":[…]}');
+  expect(await wrong({ id: 'other', items: board.items })).toContain('There is no board "other" here. The boards here: ');
+  expect((await change((await tool('write', { title: 'Bare', markdown: 'No board.' })).id, board)).error).toContain('There is no board in this text');
+  expect((await tool('write', { title: 'New', board })).error).toContain('Say which post');
+  // None of that wrote anything.
+  expect(arrived).toHaveLength(0);
 });
 
 test('an agent makes one, puts it in a text, and readers get it at its height', async () => {

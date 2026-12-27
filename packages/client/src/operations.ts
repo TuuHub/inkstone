@@ -406,6 +406,18 @@ export interface Operations {
     block?: string;
   }, how?: How): Promise<{ deleted: boolean; can_be_restored_for_days?: number }>;
 
+  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post. */
+  edit_board(input: {
+    /** The post it stands in: its id, its slug, or its title. */
+    post: string;
+    /** Which language of it. The post's own when left out. */
+    lang?: string;
+    /** What changes on it. */
+    board: Record<string, unknown>;
+    /** What for, in a few words of the owner's language. */
+    why?: string;
+  }, how?: How): Promise<{ changed: boolean; board: string; address: string }>;
+
   /** Changes the text. Give edits (each find must occur exactly once in the Markdown read_post returned) or the whole markdown, with the version you made it from. To translate a post, write its other language with lang and markdown. */
   edit_post(input: {
     /** The post or note: its id, its slug, or its title. */
@@ -601,7 +613,7 @@ export interface Operations {
     out?: boolean;
   }, how?: How): Promise<Speech & { given_to_readers?: boolean }>;
 
-  /** Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place. */
+  /** Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place; a board that is already in a post, change with edit_board. */
   make_widget(input: {
     /** All of the code. */
     code: string;
@@ -732,10 +744,14 @@ export interface Operations {
     post?: string;
   }, how?: How): Promise<{ markdown: string }>;
 
-  /** The code of a widget that stands in a text, by the address the text has for it. A comment at its end, inkstone:changes, is what a person moved, wrote or took away on the screen. */
-  read_widget(input: {
-    /** Its src. */
-    address: string;
+  /** The code of a widget that stands in a text, by the address the text has for it. A comment at its end, inkstone:changes, is what a person moved, wrote or took away on the screen. With post, a board as it is this moment, people's changes and all. */
+  read_widget(input?: {
+    /** Its src, or with post a board's id. */
+    address?: string;
+    /** The post it stands in: its id, its slug, or its title. */
+    post?: string;
+    /** With post: which language of it. */
+    lang?: string;
   }, how?: How): Promise<string>;
 
   /** Gives the posts that are out the blocks as they are defined now, or only one of them, and tells their sites. The words stay as they went out. */

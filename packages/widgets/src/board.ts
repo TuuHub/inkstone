@@ -113,7 +113,8 @@ export const boardCode = ({ id, parts, items }: Board): string => JSON.stringify
 /**
  * What was said on top of a board that is there. An item with a known id is
  * changed in what is said of it and keeps the rest, a new one is added, and
- * `"gone": true` takes one away. What is not named stays as it was.
+ * `"gone": true` takes one away. What is not named stays as it was. `null`
+ * takes back what was said of a field before.
  */
 export function patchBoard(before: Board, code: string): Board {
   const said = parsed(code);
@@ -122,7 +123,7 @@ export function patchBoard(before: Board, code: string): Board {
   for (const item of said.items) {
     if (!plain(item) || typeof item.id !== 'string') throw new BoardError('Every item needs an "id", a short string');
     if (item.gone === true) items.delete(item.id);
-    else items.set(item.id, itemFrom({ ...items.get(item.id), ...item }, parts));
+    else items.set(item.id, itemFrom(Object.fromEntries(Object.entries({ ...items.get(item.id), ...item }).filter(([, value]) => value !== null)), parts));
   }
   return whole([...items.values()], parts, before.id ?? said.id);
 }
