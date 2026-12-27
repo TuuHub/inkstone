@@ -42,8 +42,9 @@ export const test = base.extend<{ inside: Page }>({
   },
 });
 
+/** What `quiet` goes by. A page of a test has it; one that a test opens itself is given it before it goes anywhere. */
 const requests = new WeakMap<Page, { open: Set<Request>; changed: number }>();
-function watchRequests(page: Page): void {
+export function watchRequests(page: Page): void {
   const now = { open: new Set<Request>(), changed: Date.now() };
   requests.set(page, now);
   let leaving = false;
@@ -54,7 +55,7 @@ function watchRequests(page: Page): void {
   // Of what the page before was fetching Firefox does not always say that it ended.
   page.on('framenavigated', (frame) => { if (leaving && frame === page.mainFrame()) { leaving = false; now.open.clear(); now.changed = Date.now(); } });
 }
-/** Nothing has been fetched for half a second. Playwright's own `networkidle` now and then never comes in Firefox after a page was left, with every request ended. */
+/** Nothing has been fetched for half a second. Playwright's own `networkidle` now and then never comes in Firefox and WebKit, in Firefox though every request had ended. */
 export async function quiet(page: Page): Promise<void> {
   const now = requests.get(page)!;
   await expect.poll(() => now.open.size === 0 && Date.now() - now.changed >= 500, { message: 'the page goes on fetching', timeout: 30_000, intervals: [100] }).toBe(true);
