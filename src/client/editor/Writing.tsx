@@ -17,7 +17,7 @@ import { CODE, textNodes } from '#text/nodes.ts';
 import type { Numbering } from '#text/numbering.ts';
 import { CiteNode } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
-import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
+import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, MarkdownSigns, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
@@ -71,7 +71,7 @@ import { Slash, SlashMenu, slashItems, usedFirst, without, type SlashItem, type 
 import { followTaps } from './tap.ts';
 import { nameFor, picked, snippetItems } from './snippets.ts';
 import { Align } from './align.ts';
-import { Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
+import { readAddress, Toolbar, type Keep, type ToolbarHandle } from './Toolbar.tsx';
 
 /** What a text can hold by itself. */
 const BARE = new Set(['h2', 'h3', 'h4', 'quote', 'bullet', 'ordered', 'task', 'left', 'center', 'right', 'callout', 'toggle', 'table', 'button', 'code', 'note', 'rule', 'math', 'inline-math', 'references']);
@@ -198,6 +198,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Music.configure({ sources: songSources }),
       ...cards(files),
       CjkTyping.configure({ wide: isWide }), MarkdownHabits.configure({ wide: isWide }), LinkTyping,
+      MarkdownSigns.configure({ address: (written) => { const read = readAddress(written); return 'href' in read ? read.href : null; }, addressLabel: () => t('Link address') }),
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),

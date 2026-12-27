@@ -20,6 +20,7 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | --- | --- |
 | [`CjkTyping`](#cjktyping) | Markdown, typed in Chinese or Japanese |
 | [`MarkdownHabits`](#markdownhabits) | What hands do that know Markdown from plain files |
+| [`MarkdownSigns`](#markdownsigns) | The stars of **bold** words come back where the caret is |
 | [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
 | [`Around`](#around) | Quotes and brackets go around chosen words |
@@ -62,6 +63,20 @@ what your editor has.
 | three backticks on the last line of code, and Enter | The end of the code |
 | a backtick, `*` or `_` with words chosen | Code, italic or bold, where the words would have been replaced |
 | `Mod-a` in code | The code, and at the second time everything |
+
+## MarkdownSigns
+
+Once `**bold**` is bold, its stars are gone, and so is Markdown's way of taking it back. With
+this they are there again while the caret is in or beside the words, and they are letters:
+
+- Backspace behind `**bold**` leaves `**bold*`, which is not bold. A star more, and it is again.
+- `*so*` becomes `**so**` with one star more on each side, and the first of two signs may be written last.
+- An arrow stops on both sides of a sign, so it is plain whether the next letter is bold.
+- A link shows its address, which is a field at a click. `address` reads what is written there.
+- A heading has its `##` in the attribute `data-signs`; one more or fewer at its beginning is a level more or fewer.
+
+They are drawn, and never in the document: a caret that passes by changes nothing for others.
+How they look is up to you: `.md-signs`, `.md-address`, `[data-signs]::before`.
 
 ## LinkTyping
 

@@ -3757,3 +3757,48 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await page.keyboard.press('ControlOrMeta+Backspace');
   await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });
+
+test('the signs of Markdown come back where the caret is, and are letters again', async ({ inside }) => {
+  const page = inside;
+  const text = textOf(page);
+  const seen = () => text.evaluate((element) => { const { anchorNode } = getSelection()!; const block = (anchorNode instanceof Element ? anchorNode : anchorNode!.parentElement)!.closest('.prose > *') ?? element.lastElementChild!; return `${block.getAttribute('data-signs') ?? ''}${block.textContent}`; });
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('今天**很冷**');
+  await expect.poll(seen).toBe('今天**很冷**');
+  await page.keyboard.press('Backspace');
+  await expect(text.locator('strong')).toHaveCount(0);
+  await page.keyboard.type('*');
+  await expect(text.locator('strong')).toHaveText('很冷');
+  // Behind it the words are plain, and it goes when the caret does.
+  await page.keyboard.type('，明天');
+  await expect.poll(seen).toBe('今天很冷，明天');
+  // One press for each side of the sign.
+  for (let count = 0; count < 4; count += 1) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.type('啊');
+  await expect(text.locator('strong')).toHaveText('很冷啊');
+
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('见[这里](https://example.com)');
+  await text.locator('span.md-address').click();
+  await page.keyboard.type('example.org/a');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('。');
+  await expect(text.locator('a')).toHaveAttribute('href', 'https://example.org/a');
+  await expect(text.locator('a')).toHaveText('这里');
+
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('## 标题');
+  await expect.poll(seen).toBe('##标题');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('#');
+  await expect(text.getByRole('heading', { level: 3 })).toHaveText('标题');
+  await expect.poll(seen).toBe('###标题');
+
+  // Nobody writes here any more.
+  await page.getByRole('textbox', { name: 'Title' }).first().click();
+  await expect(text.locator('.md-signs')).toHaveCount(0);
+  await expect(text.locator('[data-signs]')).toHaveCount(0);
+});

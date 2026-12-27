@@ -43,6 +43,8 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$x^2$` | A formula |
 | `$$` and a space or Enter | A formula on its own line |
 
+Afterwards the signs come back wherever the caret is: `**` on both sides of bold words, the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the address to change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
+
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
 `| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text.
