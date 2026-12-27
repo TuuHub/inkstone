@@ -7,7 +7,7 @@
 import type { Ask } from '../../../widgets/src/bring.ts';
 import type { Kind } from '../../../widgets/src/code.ts';
 import { renew } from '../../../widgets/src/frame.ts';
-import { policyFor, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
+import { policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
 import type { Note } from '../../../widgets/src/notes.ts';
 import { NO_PAGES, type Pages } from './app.ts';
 import type { Database } from './db.ts';
@@ -29,7 +29,7 @@ const SCRIPT = /^[a-f0-9]{32}\.js$/u;
 const text = async (stream: ReadableStream<Uint8Array>) => new Response(stream).text();
 
 /** What it is kept as. */
-const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html' };
+const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html', board: 'text/html' };
 /** Never for anything in here, wherever it is sent on to. */
 const ask: Ask = async (address, { headers, signal }) => {
   const found = await fetchOut(address, signal, headers).catch((error: unknown) => { console.error('widget', address, error instanceof Error ? error.message : error); return null; });
@@ -129,7 +129,10 @@ export class Widgets {
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     // Somebody is about to change it on the screen: with what takes hold of things in it.
     const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
-    return new Response(renew(row.page) + hand, {
+    // A board is set in the letters of the site (tokens.css), which a page of its own has to ask for before anything on it is measured.
+    const board = row.page.includes('<div class="inkboard"></div>');
+    const shown = board ? renew(row.page).replace('<head>', `<head><link rel="stylesheet" href="${this.origin}/faces/face-han.css">`) : renew(row.page);
+    return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         // What it is in is looked after here, and may be mended.
@@ -138,7 +141,8 @@ export class Widgets {
         'X-Robots-Tag': 'noindex',
         'Referrer-Policy': 'no-referrer',
         // Opened by itself it is as shut in as in a frame.
-        'Content-Security-Policy': policyFor("'self'", `${this.origin}/widget/`),
+        // The pictures on a board are files of this site, which may be one at `http:`.
+        'Content-Security-Policy': policyShowing({ pictures: [`${this.origin}/media/`], site: this.origin }, "'self'", `${this.origin}/widget/`),
       },
     });
   }

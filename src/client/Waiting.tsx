@@ -27,8 +27,8 @@ export function useNeeds(): ReadonlyMap<string, Need[]> {
 }
 
 /** What an agent touched, by name: the text, then the fields. */
-export function touched({ bodies, fields }: Unread): string {
-  const parts = [...(bodies.length ? [t('Text')] : []), ...new Set(fields.map((field) => FIELD_NAMES[field.split(':')[0]!] ?? field))];
+export function touched({ bodies, boards = [], fields }: Unread): string {
+  const parts = [...(bodies.length > boards.length ? [t('Text')] : []), ...(boards.length ? [t('Board')] : []), ...new Set(fields.map((field) => FIELD_NAMES[field.split(':')[0]!] ?? field))];
   return `${listed(parts.slice(0, 3))}${parts.length > 3 ? '…' : ''}`;
 }
 /** Names, as far as they are any use. */

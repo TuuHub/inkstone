@@ -1,0 +1,62 @@
+// A picture in SVG that an agent gives a board becomes things of the board,
+// where they stood, in the colours they had.
+
+import { expect, test } from 'bun:test';
+
+import { checkedCode } from '#core/server/board-notes.ts';
+import { placedCode } from '#core/server/board-place.ts';
+import { boardFrom, type Node } from '../packages/widgets/src/board.ts';
+
+function made(inside: string, more: object = {}, head = 'viewBox="0 0 400 300"') {
+  const { code, notes } = placedCode(JSON.stringify({ board: 1, svg: `<svg xmlns="http://www.w3.org/2000/svg" ${head}>${inside}</svg>`, ...more }), null);
+  return { items: boardFrom(checkedCode(code)).items as Node[], notes };
+}
+const box = ({ x, y, w, h }: Node) => [x, y, w, h];
+
+test('shapes keep their place, their size and their colours, however they were moved there', () => {
+  const { items, notes } = made(`<style>.a{fill:#0f0} #b{stroke:#00f;stroke-width:4}</style>
+    <rect id="a" class="a" x="10" y="20" width="100" height="50" rx="8"/>
+    <g transform="translate(100 100) scale(2)" fill="red" opacity=".5"><circle id="b" r="20"/></g>
+    <rect id="turned" transform="rotate(90 50 50)" x="40" y="20" width="20" height="60"/>
+    <polygon id="roof" points="0,0 40,0 20,-30" transform="translate(200 200)" fill="none" stroke="#111"/>`);
+  const of = (id: string) => items.find((one) => one.id === id)!;
+  expect([of('a').kind, ...box(of('a')), of('a').fill, of('a').radius]).toEqual(['box', 10, 20, 100, 50, '#0f0', 8]);
+  // The edge lies on the outline in a picture, and within a box: it is as much larger.
+  expect([of('b').kind, ...box(of('b')), of('b').fill, of('b').stroke, of('b').strokeWidth, of('b').opacity]).toEqual(['oval', 56, 56, 88, 88, 'red', '#00f', 8, 0.5]);
+  expect([...box(of('turned')), of('turned').rotate]).toEqual([40, 20, 20, 60, 90]);
+  expect([of('roof').kind, ...box(of('roof')), of('roof').fill]).toEqual(['path', 200, 170, 40, 30, 'none']);
+  expect(notes).toEqual([]);
+});
+
+test('words are words, each line by itself, from the side they were written from', () => {
+  const { items } = made('<text id="t" x="200" y="50" text-anchor="middle" font-size="20" font-weight="bold">Hello</text><text x="10" y="80">one<tspan x="10" dy="20" fill="#777">two</tspan></text>');
+  const [hello, one, two] = items as [Node, Node, Node];
+  expect(hello).toMatchObject({ kind: 'text', text: 'Hello', fontSize: 20, fontWeight: 700, align: 'center', wrap: false });
+  expect(hello.x + hello.w / 2).toBeCloseTo(200, 0);
+  expect([one.text, two.text, two.color, Math.round(two.y - one.y)]).toEqual(['one', 'two', '#777', 20]);
+});
+
+test('gradients, copies and arrowheads come along, groups are named, and what is left out is said', () => {
+  const { items, notes } = made(`<defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="#f00"/><stop offset="100%" stop-color="#00f" stop-opacity=".5"/></linearGradient><g id="tree"><path d="M0 0L10 20H-10Z"/><rect y="20" width="2" height="5"/></g><marker id="m"><path d="M0 0L9 5L0 9"/></marker></defs>
+    <rect width="400" height="300" fill="url(#g)" clip-path="url(#c)"/><g id="wood"><use href="#tree" x="50" y="50"/><use href="#tree" x="90" y="50"/></g><line x1="0" y1="10" x2="100" y2="10" stroke="#111" marker-end="url(#m)"/>`);
+  expect(items[0]!.fill).toBe('linear-gradient(180deg, #f00 0%, color-mix(in srgb, #00f 50%, transparent) 100%)');
+  expect(items.filter((one) => one.group === 'wood')).toHaveLength(4);
+  expect(items.filter((one) => one.kind === 'path')).toHaveLength(4);
+  expect(notes.join()).toContain('clip-path');
+});
+
+test('it goes under what is on the board, takes no name that is there, and nothing in it runs', () => {
+  const was = JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, w: 240, h: 94, text: 'A' }] });
+  const { code } = placedCode(JSON.stringify({ board: 1, svg: '<svg viewBox="0 0 10 10"><script>alert(1)</script><rect id="a" width="10" height="10" fill="url(javascript:x)" onclick="x()"/></svg>' }), was);
+  const [item] = (JSON.parse(code) as { items: Node[] }).items;
+  expect(item!.id).not.toBe('a');
+  expect(item!.y).toBeGreaterThan(94);
+  expect(code).not.toMatch(/script|onclick|url\(/u);
+  expect(() => made('')).toThrow('Nothing in this SVG');
+  expect(() => placedCode(JSON.stringify({ board: 1, svg: 'a house' }), null)).toThrow('one <svg>');
+});
+
+test('a size that no browser takes is passed over, and the rest of the picture is taken', () => {
+  const { items } = made('<text x="5" y="20" font-size="-1">one</text><rect width="10" height="10" fill="red"/>');
+  expect(items.map(({ kind }) => kind)).toEqual(['text', 'box']);
+});

@@ -6,17 +6,57 @@
 
 import * as Y from 'yjs';
 
+import { mergeKept } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
+import { liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
+import type { Item } from '../../../widgets/src/board.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
 const isTold = (field: string) => !field.startsWith('madeFrom:');
-interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string }
+interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string; board: number }
 type FieldChange = Record<string, { from: unknown; to: unknown }>;
 
 const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+const docOf = (...updates: Uint8Array[]): Y.Doc => {
+  const doc = new Y.Doc();
+  for (const update of updates) Y.applyUpdate(doc, update);
+  return doc;
+};
+/** The things of a board by their id, as a state of the document has them. */
+const thingsOf = (doc: Y.Doc, name: string): Map<string, Item> => new Map(readLive(doc.getMap(name))?.items.map((item) => [item.id, item]));
+
+/**
+ * What people wrote on a board stays when what agents did around it is taken
+ * back. Yjs takes back letter by letter, which would leave a line that somebody
+ * wrote on stuck to the one before it, and drop a thing that somebody wrote in
+ * because an agent put it there. So the words are taken back line by line, one
+ * change after the other, out of what stands there.
+ */
+function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
+  const current = thingsOf(now, name);
+  const words = new Map([...current].map(([id, item]) => [id, item.text ?? '']));
+  const written = new Set<string>();
+  for (const { before, data } of rows.toReversed()) {
+    const [was, did] = [thingsOf(docOf(before!), name), thingsOf(docOf(before!, data!), name)];
+    for (const [id, item] of did) {
+      const [then, made, stands] = [was.get(id), item.text ?? '', words.get(id)];
+      if (stands === undefined) continue;
+      if (!then) { if (stands !== made) written.add(id); }
+      else if ((then.text ?? '') !== made) words.set(id, mergeKept(made, then.text ?? '', stands).text);
+    }
+  }
+  const map = doc.getMap(name);
+  const board = readLive(map);
+  if (!board) return;
+  const there = new Set(board.items.map((item) => item.id));
+  const items = [...board.items, ...[...written].filter((id) => !there.has(id)).map((id) => current.get(id)!)]
+    .map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
+  doc.transact(() => writeLive(map, { ...board, items }));
+}
 
 /** What a field is without this one change to it. A tag or a word that came since stays. */
 const less = (key: string, value: unknown, { from, to }: { from: unknown; to: unknown }): unknown => mergeRecord({ [key]: to }, { [key]: from }, { [key]: value }, () => true).set[key];
@@ -33,18 +73,22 @@ export class UnreadEdits {
   private tell(post: string): void {
     const rows = this.rows(post);
     const all = <T>(values: T[]) => [...new Set(values)];
+    const bodies = all(rows.flatMap((row) => row.body ?? []));
+    const boards = bodies.filter((body) => rows.every((row) => row.body !== body || row.board));
     const unread: Unread | null = rows.length === 0 ? null : {
       by: all(rows.map((row) => row.by)),
       at: rows.at(-1)!.at,
-      bodies: all(rows.flatMap((row) => row.body ?? [])),
+      bodies,
+      ...(boards.length ? { boards } : {}),
       fields: all(rows.flatMap((row) => (row.fields ? Object.keys(JSON.parse(row.fields) as FieldChange).filter(isTold) : []))),
       jobs: [...new Map(rows.map(({ by, why, at }): [string, Job] => [`${by}\n${why}`, { by, why, at }])).values()],
     };
     this.store.set('post', post, { unread });
   }
 
-  noteBody(post: string, body: string, before: Uint8Array, data: Uint8Array, by: string, why = ''): void {
-    this.store.db.query('INSERT INTO agent_edits (post, body, before, data, by, at, why) VALUES (?, ?, ?, ?, ?, ?, ?)').run(post, body, before, data, by, new Date().toISOString(), why);
+  /** `board`: the change was to a board in it and to nothing else. */
+  noteBody(post: string, body: string, before: Uint8Array, data: Uint8Array, by: string, why = '', board = false): void {
+    this.store.db.query('INSERT INTO agent_edits (post, body, before, data, by, at, why, board) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(post, body, before, data, by, new Date().toISOString(), why, Number(board));
     this.tell(post);
   }
 
@@ -85,14 +129,22 @@ export class UnreadEdits {
     const doc = new Y.Doc();
     // The same steps in the same order, so that Yjs can tell whose is whose.
     Y.applyUpdate(doc, rows[0]!.before!);
-    const undo = new Y.UndoManager(doc.getXmlFragment('default'), { trackedOrigins: new Set([AGENT]), captureTimeout: Infinity });
+    // Boards too, field by field: the picture of one goes back, and what people did on it stays.
+    const boards = [...this.store.doc(body).share.keys()].filter((name) => name.startsWith(liveName('')));
+    const undo = new Y.UndoManager([doc.getXmlFragment('default'), ...boards.map((name) => doc.getMap(name))], { trackedOrigins: new Set([AGENT]), captureTimeout: Infinity });
     for (const row of rows) {
       Y.applyUpdate(doc, row.before!);
       Y.applyUpdate(doc, row.data!, AGENT);
     }
-    Y.applyUpdate(doc, this.store.body(body).state);
-    const change = changeIn(doc, () => { while (undo.undo()) { /* until there is nothing of theirs left */ } });
-    undo.destroy();
+    const { state } = this.store.body(body);
+    Y.applyUpdate(doc, state);
+    const change = changeIn(doc, () => {
+      while (undo.undo()) { /* until there is nothing of theirs left */ }
+      undo.destroy();
+      if (!boards.length) return;
+      const now = docOf(state);
+      for (const name of boards) keepWords(doc, name, rows, now);
+    });
     return { doc, change };
   }
 
@@ -103,10 +155,12 @@ export class UnreadEdits {
     this.tell(post);
   }
 
-  takeBack(post: string, by = 'owner', whose?: string, why?: string): void {
+  /** Gives the texts it wrote in, whose boards' pictures may now be behind them (`refreshBoards`). */
+  takeBack(post: string, by = 'owner', whose?: string, why?: string): string[] {
     const rows = this.rows(post, whose, why);
-    if (!rows.length) return;
-    for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
+    if (!rows.length) return [];
+    const bodies = [...new Set(rows.flatMap((row) => row.body ?? []))];
+    for (const body of bodies) {
       const { change } = this.undoing(post, body, whose, why)!;
       if (change) this.store.write(body, change, by);
     }
@@ -129,6 +183,7 @@ export class UnreadEdits {
       for (const key of stays) delete back[key];
     }
     this.keep(post, whose, why);
+    return bodies;
   }
 
   /** Whoever came after them went on from what is taken back now. Their part is told, and later taken back, as if it had not been there. */

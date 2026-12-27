@@ -6,6 +6,8 @@ import { encodeStateAsUpdate } from 'yjs';
 import { mayAt, mayIn, type Permission } from '../../shared/may.ts';
 import { ID, isBody, isLang, langsOf, MOST_LANGS, OWNER, postOfBody, type Post } from '../../shared/model.ts';
 import type { House } from '../app.ts';
+import { pictureBoards } from '../board-before.ts';
+import { refreshBoards } from '../boards.ts';
 import { zip } from '../export.ts';
 import { DOCX, isKind, type Kind } from '../sheets/index.ts';
 import { PRINT_POLICY } from '../sheets/print.ts';
@@ -19,7 +21,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator } = house;
+  const { config, store, texts, widgets, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -108,13 +110,14 @@ export const posts = (house: House) => {
     })
     .post('/posts/:id/take-back', writes, written, inside, async (c) => {
       const { by, why } = await sent<{ by: string; why: string }>(c);
-      unread.takeBack(c.req.param('id'), c.get('me').id, one(by), one(why));
+      for (const body of unread.takeBack(c.req.param('id'), c.get('me').id, one(by), one(why))) await refreshBoards({ store, texts, widgets }, body, c.get('me').id);
       agreed(c, one(by));
       return done();
     })
     .post('/posts/:id/without', reads, seen, inside, async (c) => {
       const { body, by } = await sent<{ body: string; by: string }>(c);
       const doc = unread.without(c.req.param('id'), String(body ?? ''), one(by));
+      if (doc) await pictureBoards(widgets, doc, texts.fragment(doc));
       return json({ doc: doc && texts.read(doc).toJSON() });
     })
     .get('/posts/:id/parts', reads, seen, inside, ({ req }) => json({ parts: unread.parts(req.param('id')) }))

@@ -315,7 +315,7 @@ export function pagesFrom(dist: string): Pages {
       const isFile = wanted.startsWith(`${dist}/`) && existsSync(wanted) && !path.endsWith('/');
       if (!isFile && /\.\w+$/u.test(path)) return new Response(null, { status: 404 });
       const file = Bun.file(isFile ? wanted : index);
-      const zips = /\.(?:js|json|css|html|svg|webmanifest)$/u.test(file.name ?? '') && request.headers.get('accept-encoding')?.includes('gzip');
+      const zips = /\.(?:js|json|css|html|svg|webmanifest|wasm)$/u.test(file.name ?? '') && request.headers.get('accept-encoding')?.includes('gzip');
       const key = `${file.name}:${file.lastModified}`;
       if (zips && !zipped.has(key)) zipped.set(key, Bun.gzipSync(await file.arrayBuffer()));
       return new Response(zips ? zipped.get(key) : file, {
@@ -323,6 +323,8 @@ export function pagesFrom(dist: string): Pages {
           ...(zips ? { 'Content-Encoding': 'gzip', 'Content-Type': file.type } : {}),
           Vary: 'Accept-Encoding',
           'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+          // The page of a board has no origin, and asks for its letters as a stranger would.
+          ...(path.startsWith('/assets/') ? { 'Access-Control-Allow-Origin': '*' } : {}),
           ...headers,
         },
       });

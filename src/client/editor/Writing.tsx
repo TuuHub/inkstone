@@ -18,6 +18,7 @@ import { CODE, textNodes } from '#text/nodes.ts';
 import type { Numbering } from '#text/numbering.ts';
 import { CiteNode } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
+import { changedWidget } from '../board/changed.ts';
 import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, MarkdownSigns, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
@@ -201,7 +202,8 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
         includeChildren: false,
         placeholder: ({ editor: ed, node }) => {
           if (node.type.name === 'heading') return t('Title');
-          return ed.state.doc.childCount === 1 ? blank() : '';
+          // A card's line under it is a textblock too: only a paragraph is a line to write and press / in.
+          return node.type.name === 'paragraph' && ed.state.doc.childCount === 1 ? blank() : '';
         },
         showOnlyCurrent: true,
       }),
@@ -213,7 +215,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
-      Changes.configure({ deletedBlock: () => t('Deleted block') }),
+      Changes.configure({ deletedBlock: () => t('Deleted block'), redrawn: ['widget'], instead: (was, now) => changedWidget(was, now, () => t('Deleted block')) }),
       PlainCopy.configure({ about: saidBeside }),
       Asides,
       Find,

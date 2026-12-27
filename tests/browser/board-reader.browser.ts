@@ -1,0 +1,201 @@
+// A board as a reader is shown it: all of it, in the colours it was given, and
+// no hindrance to the finger that goes down the page.
+
+import type { FrameLocator } from '@playwright/test';
+
+import { expect, test, textOf, type Page } from './page.ts';
+
+const BOARD = {
+  board: 1,
+  items: [
+    { id: 'a', kind: 'button', x: 0, y: 0, text: 'Write' },
+    { id: 'b', kind: 'button', x: 400, y: 0, text: 'Send' },
+    // It goes over the top of both, and what it says is higher still.
+    { id: 'l', kind: 'line', from: 'a', to: 'b', fromSide: 'top', toSide: 'top', text: 'and round' },
+    { id: 't', kind: 'tag', x: 0, y: 80, text: 'Plain' },
+    { id: 'u', kind: 'tag', x: 120, y: 80, text: 'Toned', tone: 'blue' },
+    { id: 'w', kind: 'text', x: 240, y: 80, text: 'Words' },
+  ],
+};
+
+test('a reader is shown all of a board, in its colours, and can scroll past it', async ({ inside: page }) => {
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/widget');
+  await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify(BOARD));
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  const shown = textOf(page).locator('.ed-widget').last().frameLocator('iframe');
+  await expect(shown.getByText('and round')).toBeVisible();
+
+  // It is made smaller on a narrower page and is less high there, and its frame is as high as it is.
+  const frame = textOf(page).locator('.ed-widget').last().locator('iframe');
+  const address = (await frame.getAttribute('src'))!.split('#')[0]!;
+  await expect.poll(async () => ((await (await page.request.get(`${address}?room`)).json()) as { sizes: number[] | null }).sizes?.length ?? 0).toBeGreaterThan(0);
+  const { sizes } = await (await page.request.get(`${address}?room`)).json() as { sizes: number[] };
+  expect(sizes[0]).toBeLessThan(sizes.at(-1)!);
+  await expect.poll(async () => (await frame.boundingBox())!.height - await shown.locator(':root').evaluate((root) => root.scrollHeight)).toBeGreaterThanOrEqual(-1);
+
+  // The line and its words are in the page, not above its edge.
+  await expect.poll(() => shown.locator('.x6-edge').evaluate((edge) => {
+    const box = edge.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth;
+  })).toBe(true);
+
+  const fill = (words: string) => shown.getByText(words, { exact: true }).evaluate((part) => getComputedStyle(part.closest('.ink-part')!.firstElementChild!).backgroundColor);
+  expect(await fill('Toned')).not.toBe(await fill('Plain'));
+  const ink = (words: string) => shown.getByText(words, { exact: true }).evaluate((part) => [getComputedStyle(part).color, getComputedStyle(part.closest('.ink-part')!).color]);
+  const [text, around] = await ink('Words');
+  expect(text).toBe(around);
+
+  expect(await shown.locator('.x6-graph').evaluate((graph) => getComputedStyle(graph).touchAction)).toBe('auto');
+});
+
+const LONG = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:20px"><p>Above</p>SHOWN<div style="height:2000px">Below</div><script src="/widgets.js"></script>`;
+
+/** A page that is not the app, with the board in it as a published post has it. */
+async function published(inside: Page, page: Page, board: object = BOARD): Promise<void> {
+  const made = await inside.request.post('/api/widgets', { headers: { origin: new URL(inside.url()).origin }, data: { code: JSON.stringify(board), title: 'Plan' } });
+  expect(made.status(), await made.text()).toBe(201);
+  const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
+  await page.route('/elsewhere', (route) => route.fulfill({ contentType: 'text/html', body: LONG.replace('SHOWN', `<iframe data-widget src="${src}" title="Plan" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="display:block;width:100%;height:200px;border:0"></iframe>`) }));
+  await page.goto('/elsewhere');
+}
+const wideOf = async (frame: FrameLocator) => (await frame.locator('.x6-node').first().boundingBox())!.width;
+
+test('a board whose letters are slow to come still opens over the window', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // The page around says what it can do as soon as the frame is there, which is long before these have come.
+  await context.route('**/assets/*.woff2', async (route) => { await new Promise((done) => setTimeout(done, 2000)); await route.continue(); });
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'button', x: 0, y: 0, text: '雨' }] });
+  await page.frameLocator('iframe[data-widget]').getByText('雨').click();
+  await expect(page.frameLocator('dialog iframe').getByText('雨')).toBeVisible();
+  await context.close();
+});
+
+test('a reader brings a board nearer and opens it over the window, and the wheel alone goes on down the page', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 500, height: 600 } });
+  const page = await context.newPage();
+  await published(inside, page);
+  const shown = page.frameLocator('iframe[data-widget]');
+  await expect(shown.getByText('and round')).toBeVisible();
+  const small = await wideOf(shown);
+  const over = async () => { const box = (await page.locator('iframe[data-widget]').boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); };
+
+  // Nearer with Control, and not the page.
+  await over();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect.poll(() => wideOf(shown)).toBeGreaterThan(small * 1.3);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  // Dragged, it goes with the mouse, and nothing is opened by it.
+  const before = (await shown.locator('.x6-node').first().boundingBox())!.x;
+  await page.mouse.down();
+  await page.mouse.move((await page.viewportSize())!.width / 2 + 60, 80, { steps: 5 });
+  await page.mouse.up();
+  expect((await shown.locator('.x6-node').first().boundingBox())!.x).not.toBe(before);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await shown.getByRole('button', { name: 'Fit the window' }).click();
+  await expect.poll(() => wideOf(shown)).toBeCloseTo(small, 0);
+  await over();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await page.evaluate(() => scrollTo(0, 0));
+
+  // A press on it opens it, larger than in the text.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(shown.getByText('and round')).toBeVisible();
+  const inText = await wideOf(shown);
+  await page.setViewportSize({ width: 500, height: 600 });
+  await shown.getByText('Plain').click();
+  const large = page.frameLocator('dialog iframe');
+  await expect(large.getByText('and round')).toBeVisible();
+  await large.getByRole('button', { name: 'Larger' }).click();
+  await large.getByRole('button', { name: 'Larger' }).click();
+  await expect.poll(() => wideOf(large)).toBeGreaterThan(inText);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await large.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('dialog')).toHaveCount(0);
+
+  // The button does the same, and Escape puts it away.
+  await over();
+  await shown.getByRole('button', { name: 'Open large' }).click();
+  await expect(large.getByText('and round')).toBeVisible();
+  await large.getByText('Plain').click();
+  // The frame is gone before the key is up again, so that only its going down can be told.
+  await page.keyboard.down('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await context.close();
+});
+
+test('on a phone a finger on a board goes down the page, two bring it nearer, and a tap opens it', async ({ inside, browser, baseURL, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be given fingers');
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await published(inside, page);
+  const shown = page.frameLocator('iframe[data-widget]');
+  await expect(shown.getByText('and round')).toBeVisible();
+  const small = await wideOf(shown);
+  const box = (await page.locator('iframe[data-widget]').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const hand = await context.newCDPSession(page);
+  const fingers = async (...steps: [number, number][][]) => {
+    for (const [index, touchPoints] of steps.entries()) await hand.send('Input.dispatchTouchEvent', { type: index ? 'touchMove' : 'touchStart', touchPoints: touchPoints.map(([x, y], id) => ({ x, y, id })) });
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+
+  await fingers(...[0, 1, 2, 3, 4, 5].map((step): [number, number][] => [[x - 30 - step * 15, y], [x + 30 + step * 15, y]]));
+  await expect.poll(() => wideOf(shown)).toBeGreaterThan(small * 1.5);
+  expect(await page.evaluate(() => [scrollY, visualViewport!.scale])).toEqual([0, 1]);
+  // Brought near, it holds the finger that goes down the page no more than before.
+  await fingers(...[0, 1, 2, 3, 4, 5, 6].map((step): [number, number][] => [[x, y - step * 20]]));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  // Until the page has come to rest, a finger on it only stops it.
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => scrollTo(0, 0));
+  const whole = shown.getByRole('button', { name: 'Fit the window' });
+  await expect(async () => {
+    if (await whole.isVisible()) await whole.tap();
+    expect(await wideOf(shown)).toBeCloseTo(small, 0);
+  }).toPass();
+  await shown.getByText('Plain').tap();
+  await expect(page.frameLocator('dialog iframe').getByText('and round')).toBeVisible();
+  await context.close();
+});
+
+// The buttons that bring it nearer float over the foot of the window.
+test('a board that has the window to itself lies clear of the buttons on it', async ({ inside: page }) => {
+  // As wide for its height as the window, so that all of it reaches into the corners.
+  const corners = { board: 1, items: [{ id: 'a', kind: 'rect', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'rect', x: 608, y: 528, text: 'Last' }] };
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(corners), title: 'Corners' } });
+  expect(made.status(), await made.text()).toBe(201);
+  const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
+  await page.setViewportSize({ width: 800, height: 600 });
+  await page.goto(`${src}#large`);
+  await expect(page.locator('.x6-node')).toHaveCount(2);
+  const buttons = page.locator('.ink-zoom');
+  await expect(buttons).toBeVisible();
+  const last = page.locator('.x6-node[data-cell-id="z"]');
+  await expect.poll(async () => {
+    const [thing, over] = [(await last.boundingBox())!, (await buttons.boundingBox())!];
+    return thing.y + thing.height <= over.y || thing.x + thing.width <= over.x;
+  }).toBe(true);
+});
+
+test('a board is measured with the letters it is written in, also the heavier ones of titles and names', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // The files for headings and names come later than the one for plain words.
+  await context.route(/\/assets\/font-fitted-(?!380)\d+-.*\.woff2$/u, async (route) => { await new Promise((done) => setTimeout(done, 2000)); await route.continue(); });
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'heading', x: 0, y: 0, w: 240, text: '四个页面' }, { id: 'b', kind: 'person', x: 0, y: 100, w: 196, text: '王芳' }] });
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(2);
+  expect(await frame.locator(':root').evaluate(() => [document.fonts.check("550 14px 'Chinese Fitted'", '王芳'), document.fonts.check("650 14px 'Chinese Fitted'", '四个页面')])).toEqual([true, true]);
+  await context.close();
+});

@@ -49,7 +49,7 @@ export class Remarks {
     node.forEach((block, from) => { if (this.texts.blockMarkdown(block.toJSON() as object) === words.trim()) same.push({ from, to: from + block.nodeSize }); });
     if (same.length === 1) return same[0]!;
     const times = Math.max(same.length, once(letters(node).text, said[1]!));
-    throw new Mistake(times ? `Those words occur ${times} times. Add some from around them.` : 'Those words are not in the text. Read the post again; it may have changed.');
+    throw new Mistake(times ? `Those words occur ${times} times. Add some from around them.` : 'Those words are not in the text. Read the post again; it may have changed. Words on a board or in a widget cannot be pointed at: leave on out.');
   }
 
   private make(set: Partial<RemarkFields>, by: string): string {

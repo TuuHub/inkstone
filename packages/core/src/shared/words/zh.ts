@@ -1693,4 +1693,6 @@ export const zh = {
   'Smaller': '缩小',
   'Larger': '放大',
   'Fit the window': '适应窗口',
+  'Open large': '放大查看',
+  'Board': '画板',
 };

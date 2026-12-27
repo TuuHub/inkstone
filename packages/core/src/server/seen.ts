@@ -3,7 +3,8 @@
 
 import { createHash } from 'node:crypto';
 
-import type { Database } from './db.ts';
+import type { Words } from './boards.ts';
+import { BESIDE, type Database } from './db.ts';
 
 const KEPT = 20;
 const DAYS = 14;
@@ -18,11 +19,20 @@ const of = (fields: string[], sync: number) => Object.fromEntries(fields.map((fi
 export class Seen {
   constructor(private db: Database) {}
 
+  /** What it last had of a text says `to` where it said one of `from`: it made that change itself. */
+  rename(agent: string, body: string, from: string[], to: string): void {
+    const last = this.last(agent, body);
+    if (!last) return;
+    const blocks = last.blocks.map((block) => from.reduce((text, one) => text.replaceAll(one, to), block));
+    // Read when it was read: this makes nothing of it newer.
+    if (blocks.some((block, index) => block !== last.blocks[index])) this.note(agent, body, blocks, last.at);
+  }
+
   /** Gives the name it goes by, for the agent to come back with. */
-  note(agent: string, body: string, blocks: string[]): string {
+  note(agent: string, body: string, blocks: string[], at = new Date().toISOString()): string {
     const text = JSON.stringify(blocks);
     const version = createHash('sha256').update(text).digest('hex').slice(0, 10);
-    this.db.query('INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at').run(agent, body, version, text, new Date().toISOString());
+    this.db.query('INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at').run(agent, body, version, text, at);
     this.db.query('DELETE FROM seen WHERE at < ? OR (agent = ? AND body = ? AND version NOT IN (SELECT version FROM seen WHERE agent = ? AND body = ? ORDER BY at DESC, rowid DESC LIMIT ?))')
       .run(new Date(Date.now() - DAYS * 86_400_000).toISOString(), agent, body, agent, body, KEPT);
     return version;
@@ -58,6 +68,14 @@ export class Seen {
     this.put(agent, `${id}:fields`, last ? { ...last, since: { ...last.since, ...of(fields, sync) } } : { at: '', sync, since: {} } satisfies Look);
   }
   looked = (agent: string, id: string): Look | null => this.kept(agent, `${id}:fields`);
+
+  /** The words it last had before it on a board of a text. */
+  board = (agent: string, body: string, board: string): Words | null => this.kept(agent, `${body}:board:${board}`);
+  sawBoard(agent: string, body: string, board: string, words: Words): void {
+    // Where a row holds no more, the board is taken as never read.
+    const most = (this.db.most ?? Infinity) - BESIDE;
+    this.put(agent, `${body}:board:${board}`, new TextEncoder().encode(JSON.stringify(words)).length > most ? null as never : words);
+  }
 
   /** These were in a list it was shown. */
   list(agent: string, model: string, ids: string[], sync: number): void {
