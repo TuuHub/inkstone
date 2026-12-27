@@ -13,13 +13,47 @@ import { boardCode, boardFrom, itemFrom, mergeBoards, type Board, type Custom, t
 /** The name of the map in the post's document: `doc.getMap(liveName(id))`. */
 export const liveName = (id: string): string => `board:${id}`;
 
-/** The code of the picture the map was last brought together with. What differs from it in the text came from elsewhere. */
+/**
+ * The code of the picture the map was last brought together with. What differs
+ * from it in the text came from elsewhere. It is held as bytes: nobody wrote
+ * it, so two who set it at once have lost each other no words.
+ */
 const BASE = 'base';
+const baseOf = (map: Y.Map<unknown>): string | null => { const held = map.get(BASE); return held instanceof Uint8Array ? new TextDecoder().decode(held) : null; };
+const setBase = (map: Y.Map<unknown>, code: string) => { map.set(BASE, new TextEncoder().encode(code)); };
 /** Between an item's id and what is said of it, and before the name of a part. Neither can be in an id. */
 const OF = '\u001f';
 const PART = '\u001e';
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+// Where a thing is and how large it is are one key each. A place is one thing,
+// not two numbers that two people could each decide half of; and what a key held
+// before is cleared away best where one writer set it many times running.
+const PAIRS = [['at', 'x', 'y'], ['size', 'w', 'h']] as const;
+
+/** An item as its keys say it. */
+function told(said: Record<string, unknown>): Record<string, unknown> {
+  const out = { ...said };
+  for (const [key, one, other] of PAIRS) {
+    const pair = out[key];
+    if (!Array.isArray(pair)) continue;
+    [out[one], out[other]] = pair as unknown[];
+    delete out[key];
+  }
+  return out;
+}
+/** The keys that say an item. */
+function stored(item: Item): Record<string, unknown> {
+  const out = { ...item } as unknown as Record<string, unknown>;
+  for (const [key, one, other] of PAIRS) {
+    if (out[one] === undefined) continue;
+    out[key] = [out[one], out[other]];
+    delete out[one];
+    delete out[other];
+  }
+  return out;
+}
 
 /** Each item's keys, as they are in the map. */
 function keysOf(map: Y.Map<unknown>): Map<string, Record<string, unknown>> {
@@ -37,14 +71,14 @@ function keysOf(map: Y.Map<unknown>): Map<string, Record<string, unknown>> {
 
 /** The board as it is now, the lowest item first; null where nobody has begun on it here. */
 export function readLive(map: Y.Map<unknown>): Board | null {
-  const base = map.get(BASE);
-  if (typeof base !== 'string') return null;
+  const base = baseOf(map);
+  if (base === null) return null;
   const parts: NonNullable<Board['parts']> = {};
   for (const [key, value] of map.entries()) if (key.startsWith(PART)) parts[key.slice(1)] = value as Custom;
   const items: { z: number; item: Item }[] = [];
   for (const said of keysOf(map).values()) {
     // What is left of an item that one took away while another changed it is no item.
-    try { items.push({ z: typeof said.z === 'number' ? said.z : 0, item: itemFrom(said, parts) }); } catch { continue; }
+    try { items.push({ z: typeof said.z === 'number' ? said.z : 0, item: itemFrom(told(said), parts) }); } catch { continue; }
   }
   items.sort((a, b) => a.z - b.z || (a.item.id < b.item.id ? -1 : 1));
   const there = new Set(items.filter(({ item }) => item.kind !== 'line').map(({ item }) => item.id));
@@ -68,8 +102,9 @@ export function writeLive(map: Y.Map<unknown>, next: Board): void {
     const holds = typeof was?.z === 'number' && (was.z > top || (was.z === top && item.id > under));
     const z = holds ? was.z as number : Number.isFinite(top) ? Math.floor(top) + 1 : 0;
     [top, under] = [z, item.id];
-    for (const field of new Set([...Object.keys(was ?? {}), ...Object.keys(item), 'z'])) {
-      if (field !== 'id') set(`${item.id}${OF}${field}`, field === 'z' ? z : (item as unknown as Record<string, unknown>)[field]);
+    const says = stored(item);
+    for (const field of new Set([...Object.keys(was ?? {}), ...Object.keys(says), 'z'])) {
+      if (field !== 'id') set(`${item.id}${OF}${field}`, field === 'z' ? z : says[field]);
     }
   }
   for (const [name, part] of Object.entries(next.parts ?? {})) set(`${PART}${name}`, part);
@@ -93,7 +128,7 @@ function seed(map: Y.Map<unknown>, board: Board, code: string): void {
   const name = [...doc.share].find(([, type]) => (type as unknown) === map)![0];
   const made = new Y.Doc();
   made.clientID = numberOf(code);
-  made.transact(() => { const to = made.getMap(name); to.set(BASE, code); writeLive(to, board); });
+  made.transact(() => { const to = made.getMap(name); setBase(to, code); writeLive(to, board); });
   Y.applyUpdate(doc, Y.encodeStateAsUpdate(made));
   made.destroy();
 }
@@ -106,17 +141,17 @@ function seed(map: Y.Map<unknown>, board: Board, code: string): void {
  * Call it inside a transaction of the document.
  */
 export function joinLive(map: Y.Map<unknown>, code: string): Board {
-  const base = map.get(BASE);
+  const base = baseOf(map);
   const given = boardFrom(code);
   const said = boardCode(given);
-  if (typeof base !== 'string') seed(map, given, said);
+  if (base === null) seed(map, given, said);
   else if (base !== said) {
     const next = mergeBoards(boardFrom(base), readLive(map)!, given);
-    map.set(BASE, said);
+    setBase(map, said);
     writeLive(map, next);
   }
   return readLive(map)!;
 }
 
 /** That `code` is now what the text holds: the picture that was just taken of the map. Call it inside a transaction. */
-export function tookLive(map: Y.Map<unknown>, code: string): void { if (map.get(BASE) !== code) map.set(BASE, code); }
+export function tookLive(map: Y.Map<unknown>, code: string): void { if (baseOf(map) !== code) setBase(map, code); }

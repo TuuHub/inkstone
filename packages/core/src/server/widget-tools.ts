@@ -27,10 +27,12 @@ interface InPosts {
   /** The same for one whose text it may change. */
   owned: (input: Input) => Post;
   writing: (post: string) => void;
+  /** What it last read of a text now says `to` where it said one of `from`, by its own doing. */
+  renamed: (body: string, from: string[], to: string) => void;
   why: (input: Input) => string;
 }
 
-export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, writing, why }: InPosts): Tool[] {
+export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, writing, renamed, why }: InPosts): Tool[] {
   const boards = { store, texts, widgets };
   return [
     {
@@ -89,8 +91,11 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const body = bodyId(post, langOf(input, post));
         writing(post.id);
         const which = (input.board as { id?: unknown } | null)?.id;
-        const { id, src, own } = await changeBoard(boards, body, typeof which === 'string' ? which : '', input.board, by);
-        if (own) unread.noteBody(post.id, body, own.before, own.update, by, why(input));
+        const { id, src, own } = await changeBoard(boards, body, typeof which === 'string' ? which : '', input.board, by, () => void owned(input));
+        if (own) {
+          unread.noteBody(post.id, body, own.before, own.update, by, why(input));
+          renamed(body, own.was, src);
+        }
         return { changed: own !== undefined, board: id, address: src };
       },
     },

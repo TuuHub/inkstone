@@ -43,7 +43,7 @@ async function join(at: Place) {
   socket.onopen = () => socket.send(JSON.stringify({ type: 'hello', sync: 0, db: '', blocks: BLOCKS, many: true }));
   await until(() => state.answered, 'the post');
   doc.on('update', (data: Uint8Array, origin: unknown) => { if (origin !== 'theirs') socket.send(writeBody({ kind: BODY.update, body: POST, number: state.sent += 1, data })); });
-  return { doc, state, move: (id: string, x: number, y: number) => doc.transact(() => { doc.getMap(NAME).set(`${id}\u001fx`, x); doc.getMap(NAME).set(`${id}\u001fy`, y); }) };
+  return { doc, state, move: (id: string, x: number, y: number) => doc.transact(() => { doc.getMap(NAME).set(`${id}\u001fat`, [x, y]); }) };
 }
 
 test('many who change one board at once all end with the same, and nothing is lost', async () => {

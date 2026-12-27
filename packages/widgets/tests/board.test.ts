@@ -56,7 +56,7 @@ test('what a board brings of its own cannot run, lead away or cover what is arou
 });
 
 test('ids and names that every object has are refused, and there are not too many pages inside', () => {
-  for (const id of ['constructor', 'toString', '__proto__']) expect(() => boardFrom(code({ id, kind: 'card', x: 0, y: 0 }))).toThrow('cannot be');
+  for (const id of ['constructor', 'toString', '__proto__', '\u001eevil', 'a\u001fx']) expect(() => boardFrom(code({ id, kind: 'card', x: 0, y: 0 }))).toThrow('cannot be');
   expect(() => boardFrom(JSON.stringify({ board: 1, parts: { constructor: { html: 'x' } }, items: [] }))).toThrow('new name');
   expect(() => boardFrom(code(...Array.from({ length: 51 }, (_, at) => ({ id: `h${at}`, kind: 'html', x: 0, y: 0, code: '<p>x</p>' }))))).toThrow('50 html');
 });

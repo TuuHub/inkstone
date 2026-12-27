@@ -242,7 +242,8 @@ test('what people do on the board meanwhile stays, and reading it shows that', a
   // What agents did can be taken back, on the board too, and what people did there stays.
   await canvas((items) => items.map((item) => (item.id === 'a' ? { ...item, tone: 'red' } : item)));
   expect((await tool('undo', { post })).error).toBeUndefined();
-  expect(src()).toBe(address);
+  // A picture anew, of what is left: what people did, and nothing of the agents'.
+  expect((await boardAt(src())).items.map((item) => [item.id, item.text, item.tone])).toEqual([['a', 'A', 'red'], ['b', 'B', undefined], ['mine', 'MINE', undefined]]);
   expect(Object.keys(now())).toEqual(['a', 'b', 'mine']);
   expect(now().a).toMatchObject({ x: 40, text: 'A', tone: 'red' });
   expect(now().b).toMatchObject({ y: 70, text: 'B' });
@@ -332,4 +333,62 @@ test('a model behind it writes one, and gets to mend what is wrong once', async 
   expect(heard[0]![0]!.content).toContain('> Hearts.');
   expect(heard[1]!.at(-1)!.content).toStartWith('Line 1: Unexpected token');
   void model.stop(true);
+});
+
+const boardAt = async (src: string) => boardFrom((await app.widgets.code(src))!);
+/** The addresses of the widgets of a post, in their order. */
+const srcs = async (post: string) => [...(await tool('read', { post })).markdown.matchAll(/src="([^"]+)"/gu)].map((match) => match[1] as string);
+
+test('taking back one agent\'s change takes it out of the picture too, whatever came after', async () => {
+  const { post, src, name } = await boardPost('Taken back', [card('a', 0), card('b', 300)]);
+  await change(post, { items: [{ id: 'a', text: 'Mine' }] });
+  const bo = app.auth.addAgent('Bo', 'write')!.key;
+  const said = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: { post, why: 'Also', board: { items: [{ id: 'b', text: 'Theirs' }] } } } };
+  await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify(said) });
+  expect((await tool('undo', { post, by: 'Ada' })).error).toBeUndefined();
+  const kept = (await boardAt(src())).items.map((item) => item.text);
+  expect(kept).toEqual(['A', 'Theirs']);
+  expect(boardFrom(JSON.stringify(await tool('read', { post, widget: name }))).items.map((item) => item.text)).toEqual(['A', 'Theirs']);
+});
+
+test('two boards of one text that say one id stay two', async () => {
+  const one = (text: string) => tool('attach', { code: JSON.stringify({ board: 1, id: 'plan', items: [card('a', 0, { text })] }), title: text });
+  const [before, after] = [await one('Before'), await one('After')];
+  const post = String((await tool('write', { title: 'Twins', markdown: `${before.markdown}\n\n${after.markdown}` })).id);
+  const [first, second] = await srcs(post);
+  const said = await change(post, { id: second, items: [card('n', 300)] });
+  expect(said.board).not.toBe('plan');
+  expect((await srcs(post))[0]).toBe(first!);
+  expect((await boardAt((await srcs(post))[1]!)).items.map((item) => item.text)).toEqual(['After', 'N']);
+  await change(post, { id: 'plan', items: [{ id: 'a', text: 'Then' }] });
+  expect((await Promise.all((await srcs(post)).map(boardAt))).map((board) => board.items.map((item) => item.text))).toEqual([['Then'], ['After', 'N']]);
+});
+
+test('a board whose post goes while its picture is taken is said to be gone, and nothing is left behind', async () => {
+  const { post } = await boardPost('Going', [card('a', 0)]);
+  const make = app.widgets.make;
+  app.widgets.make = async (...said) => {
+    const made = await make.apply(app.widgets, said);
+    app.store.apply({ id: crypto.randomUUID(), model: 'post', record: post, op: 'delete', set: {}, at: new Date().toISOString() }, 'owner');
+    return made;
+  };
+  try {
+    expect((await change(post, { items: [{ id: 'a', text: 'Late' }] })).error).toMatch(/No post|gone|deleted/u);
+  } finally { app.widgets.make = make; }
+  expect(app.store.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM agent_edits WHERE post = ? AND body IS NOT NULL').get(post)!.n).toBe(0);
+});
+
+test('an agent who publishes sends out its own change to a board, also while somebody writes', async () => {
+  const { post, src } = await boardPost('Out', [card('a', 0)]);
+  app.store.set('post', post, { slug: 'board-out' }, 'owner');
+  await tool('read', { post });
+  await change(post, { items: [{ id: 'a', text: 'Out' }] });
+  // Somebody is at work in it just now.
+  const busy = app.store.busy;
+  app.store.busy = () => true;
+  try { expect(await tool('publish', { post })).toMatchObject({ published: true }); } finally { app.store.busy = busy; }
+  const page = async () => (await fetch(`${origin}/read/${app.store.get('post', post)!.slug}`)).text();
+  const name = src().split('/').at(-1)!;
+  for (let tries = 0; tries < 100 && !(await page()).includes(name); tries += 1) await Bun.sleep(30);
+  expect(await page()).toContain(name);
 });

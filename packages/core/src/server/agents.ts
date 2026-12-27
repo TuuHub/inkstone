@@ -22,6 +22,7 @@ import { way, withLeave, type Way } from '../shared/may.ts';
 import { hash, may, type Ability, type Agent, type Permission } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
+import { refreshBoards } from './boards.ts';
 import { widgetTools } from './widget-tools.ts';
 import type { Widgets } from './widgets.ts';
 import type { Words } from './words.ts';
@@ -1196,7 +1197,7 @@ export class Agents {
         description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did. With why, only what was done for that. Without post, it goes through every post, and needs by or why.',
         needs: 'write',
         properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' }, why: string('Only what was changed for this, in the words of agents_changed.') },
-        run: (input) => {
+        run: async (input) => {
           const [whose, why] = [input.by, input.why].map((one) => (one === undefined || one === null ? undefined : String(one)));
           if (input.post === undefined && whose === undefined && why === undefined) throw new Mistake('Say which post. For every post at once, say whose changes with by, or what they were for with why.');
           const one = input.post === undefined ? null : this.owns(this.post(input, agent));
@@ -1207,7 +1208,9 @@ export class Agents {
             const there = [...new Set((one ? [one] : this.posts(agent)).flatMap(({ unread }) => unread?.jobs ?? []).sort((a, b) => b.at.localeCompare(a.at)).map((job) => `${job.by}${job.why ? ` (${job.why})` : ''}`))];
             throw new Mistake(there.length ? `There is nothing of that to take back, only of ${there.slice(0, 12).join(', ')}.${there.length > 1 ? ' Name one of them in by to leave the others alone.' : ''}` : 'There is nothing to take back.');
           }
-          for (const { post } of parts) this.unread.takeBack(post.id, agent.name, whose, why);
+          for (const { post } of parts) {
+            for (const body of this.unread.takeBack(post.id, agent.name, whose, why)) await refreshBoards({ store: this.store, texts: this.texts, widgets: this.widgets }, body, agent.name);
+          }
           const all = parts.flatMap(({ parts: some }) => some);
           // Of one matter, whoever goes from post to post is told what is left.
           const rest = one && why ? into(everywhere).map(({ post: { id, title } }) => ({ id, title })) : [];
@@ -1248,6 +1251,7 @@ export class Agents {
         store: this.store, unread: this.unread, why: matterOf,
         post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
+        renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
       }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),

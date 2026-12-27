@@ -47,8 +47,9 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
   if (!plain(said) || typeof said.id !== 'string' || !said.id || said.id.length > 80) throw new BoardError('Every item needs an "id", a short string');
   const { id, kind, text, tone, code } = said;
   const not = (what: string): never => { throw new BoardError(`Item "${id}": ${what}`); };
-  // What every object has of itself, such as `constructor`, would be taken for that where ids are looked up.
-  if (id in {}) not('that id cannot be, take another');
+  // What every object has of itself, such as `constructor`, would be taken for that where ids are looked up,
+  // and what cannot be seen marks where one key of the shared map ends (board-live.ts).
+  if (id in {} || [...id].some((letter) => letter < ' ')) not('that id cannot be, take another');
   if (text !== undefined && (typeof text !== 'string' || text.length > 10_000)) not('"text" is a string');
   if (tone !== undefined && !(TONES as readonly unknown[]).includes(tone)) not(`"tone" is one of ${TONES.join(', ')}`);
   const words = { ...(text ? { text: text as string } : {}), ...(tone ? { tone: tone as Tone } : {}) };
@@ -68,6 +69,24 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
   if (!near(w) || !near(h) || w < 1 || h < 1) not('"w" and "h" are numbers above 0');
   if (kind === 'html' && (typeof code !== 'string' || !code.trim() || code.length > LONGEST)) not('an html item needs "code"');
   return { id, kind: kind as string, x: x as number, y: y as number, w: w as number, h: h as number, ...words, ...(kind === 'html' ? { code: code as string } : {}) };
+}
+
+/**
+ * Which board each of a text's is, in the order they stand: what its code says,
+ * and otherwise the name of its file, without the ending. Where a later one says
+ * the id of another but is not the same, as a copy that was then changed, it is
+ * a board of its own and goes by its file. Each id holds one shared map, so two
+ * boards never stand for one.
+ */
+export function boardIds(boards: readonly { code: string; name: string }[]): string[] {
+  const held = new Map<string, string>();
+  return boards.map(({ code, name }) => {
+    const file = name.replace(/\.\w+$/u, '');
+    let id = boardFrom(code).id ?? file;
+    if (held.has(id) && held.get(id) !== code) id = file;
+    held.set(id, code);
+    return id;
+  });
 }
 
 /** Whether a text is meant to be a board. */

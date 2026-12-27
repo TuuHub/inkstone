@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
+import { overruledBy } from '../../merge/src/yjs.ts';
 import { boardCode, boardFrom, patchBoard, type Board } from '../src/board.ts';
-import { joinLive, liveName, readLive, writeLive } from '../src/board-live.ts';
+import { joinLive, liveName, readLive, tookLive, writeLive } from '../src/board-live.ts';
 
 const code = boardCode(boardFrom(JSON.stringify({ board: 1, id: 'plan', items: [
   { id: 'a', kind: 'card', x: 0, y: 0, text: 'Draft' },
@@ -110,4 +111,28 @@ test('two put in at once lie by their ids, and writing the board again moves nei
   const before = Y.encodeStateVector(mine);
   mine.transact(() => writeLive(map(mine), readLive(map(mine))!));
   expect(Y.encodeStateVector(mine)).toEqual(before);
+});
+
+test('two who move one thing, or take its picture, at once have lost each other no words', () => {
+  const { mine, theirs, map, pass, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  pass();
+  say(mine, { id: 'a', x: 40, y: 1 });
+  say(theirs, { id: 'a', x: 2, y: 80 });
+  mine.transact(() => tookLive(map(mine), `${code} `));
+  theirs.transact(() => tookLive(map(theirs), `${code}  `));
+  const update = Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(mine));
+  expect(overruledBy(mine, [update], () => Y.applyUpdate(mine, update)).gone).toBe(false);
+  // Where it lies is where one of them put it, not half of each.
+  expect([[40, 1], [2, 80]]).toContainEqual([(by(readLive(map(mine))!).a as { x: number }).x, (by(readLive(map(mine))!).a as { y: number }).y]);
+});
+
+test('a thing moved again and again takes no more room for it', () => {
+  const { mine, map, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  say(mine, { id: 'a', x: 1, y: 1 });
+  const size = () => Y.encodeStateAsUpdate(mine).length;
+  const before = size();
+  for (let step = 2; step < 500; step += 1) say(mine, { id: 'a', x: step % 90, y: step % 70 });
+  expect(size() - before).toBeLessThan(100);
 });

@@ -102,10 +102,12 @@ export class UnreadEdits {
     this.tell(post);
   }
 
-  takeBack(post: string, by = 'owner', whose?: string, why?: string): void {
+  /** Gives the texts it wrote in, whose boards' pictures may now be behind them (`refreshBoards`). */
+  takeBack(post: string, by = 'owner', whose?: string, why?: string): string[] {
     const rows = this.rows(post, whose, why);
-    if (!rows.length) return;
-    for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
+    if (!rows.length) return [];
+    const bodies = [...new Set(rows.flatMap((row) => row.body ?? []))];
+    for (const body of bodies) {
       const now = Y.encodeStateVectorFromUpdate(this.store.body(body).state);
       this.store.write(body, Y.encodeStateAsUpdate(this.without(post, body, whose, why)!, now), by);
     }
@@ -128,6 +130,7 @@ export class UnreadEdits {
       for (const key of stays) delete back[key];
     }
     this.keep(post, whose, why);
+    return bodies;
   }
 
   /** Whoever came after them went on from what is taken back now. Their part is told, and later taken back, as if it had not been there. */

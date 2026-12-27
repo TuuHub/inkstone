@@ -6,7 +6,7 @@
 
 import * as Y from 'yjs';
 
-import { boardCode, BoardError, boardFrom, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
+import { boardCode, BoardError, boardFrom, boardIds, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
 import { joinLive, liveName, readLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
@@ -20,9 +20,6 @@ export interface Boards { store: Store; texts: Texts; widgets: Widgets }
 /** One board of a text, and each place it stands in. */
 interface Standing { id: string; code: string; title: string; places: Y.XmlElement[] }
 
-/** Which board it is: what its code says, and otherwise the name of its file, without the ending. */
-export const boardId = (code: string, name: string): string => boardFrom(code).id ?? name.replace(/\.\w+$/u, '');
-
 const widgetsIn = (of: Y.XmlFragment): Y.XmlElement[] => of.toArray().flatMap((child) => (child instanceof Y.XmlElement ? (child.nodeName === 'widget' ? [child] : widgetsIn(child)) : []));
 const nameOf = (node: Y.XmlElement): string => widgetName(String(node.getAttribute('src'))) ?? '';
 
@@ -35,13 +32,16 @@ async function fetched(widgets: Widgets, codes: Codes, names: string[]): Promise
 }
 
 function standing(fragment: Y.XmlFragment, codes: Codes): Standing[] {
-  const found = new Map<string, Standing>();
-  for (const node of widgetsIn(fragment)) {
+  const boards = widgetsIn(fragment).flatMap((node) => {
     const name = nameOf(node);
     const code = codes.get(name) ?? '';
-    if (!isBoard(code)) continue;
-    let id: string;
-    try { id = boardId(code, name); } catch { continue; }
+    if (!isBoard(code)) return [];
+    try { boardFrom(code); } catch { return []; }
+    return [{ node, name, code }];
+  });
+  const found = new Map<string, Standing>();
+  for (const [index, id] of boardIds(boards).entries()) {
+    const { node, code } = boards[index]!;
     const one = found.get(id) ?? { id, code, title: String(node.getAttribute('title') ?? ''), places: [] };
     one.places.push(node);
     found.set(id, one);
@@ -58,16 +58,16 @@ function pick(all: Standing[], which: string, codes: Codes): Standing {
     throw new Mistake(`Say which board by its id. ${some()}`);
   }
   const name = widgetName(which);
-  const was = name && isBoard(codes.get(name) ?? '') ? boardId(codes.get(name)!, name) : null;
-  const one = all.find(({ id, places }) => id === which || id === was || places.some((node) => nameOf(node) === name));
+  const was = name && isBoard(codes.get(name) ?? '') ? boardIds([{ code: codes.get(name)!, name }])[0] : null;
+  // The one at that address first: another may say the same id.
+  const one = all.find(({ places }) => places.some((node) => nameOf(node) === name)) ?? all.find(({ id }) => id === which) ?? all.find(({ id }) => id === was);
   if (!one) throw missing(`There is no board "${which}" here. ${some()}`);
   return one;
 }
 
 /** The map of a board, brought together with the code in the text. A map nobody began on is told which board it is of. */
 function joined(map: Y.Map<unknown>, { code, id }: Standing): Board {
-  const given = boardFrom(code);
-  return { ...joinLive(map, boardCode(readLive(map) ? given : { ...given, id })), id };
+  return { ...joinLive(map, boardCode({ ...boardFrom(code), id })), id };
 }
 
 /** What a change says, as `patchBoard` takes it, or what is wrong with it. */
@@ -136,12 +136,34 @@ async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<
 }
 
 /** What came of a change. `own`: the change itself and the text just before it, for whoever may take it back. */
-export interface Changed { id: string; src: string; own?: { before: Uint8Array; update: Uint8Array } }
+export interface Changed { id: string; src: string; own?: { before: Uint8Array; update: Uint8Array; was: string[] } }
 
-/** Changes a board in a text, naming only what changes, and writes nothing where that is how it already is. */
-export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by));
+/**
+ * Changes a board in a text, naming only what changes, and writes nothing where
+ * that is how it already is. `still`: asked once more after the last wait, and
+ * throws where the change may no longer be made.
+ */
+export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string, still?: () => void): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by, still));
 
-async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string): Promise<Changed> {
+/**
+ * Takes the pictures anew of the boards of a text whose picture does not say
+ * what their maps do, as after something was taken back.
+ */
+export async function refreshBoards(boards: Boards, body: string, by: string): Promise<void> {
+  if (!boards.widgets.able) return;
+  for (const name of [...boards.store.doc(body).share.keys()]) {
+    if (!name.startsWith(liveName(''))) continue;
+    try {
+      await inTurn(body, () => change(boards, body, name.slice(liveName('').length), null, by));
+    } catch (error) {
+      // Taken out of the text, or no picture can be made of it now: the next change to it takes one.
+      if (!(error instanceof Mistake)) throw error;
+    }
+  }
+}
+
+/** `said` null: nothing is changed, only the picture brought up to the map. */
+async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void): Promise<Changed> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   let picture = { code: '', src: '' };
@@ -155,9 +177,9 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const since = Y.encodeStateVector(doc);
       const [was, next] = doc.transact(() => {
         const live = joined(map, board);
-        return [live, { ...patched(live, said), id: board.id }] as const;
+        return [live, said === null ? live : { ...patched(live, said), id: board.id }] as const;
       });
-      if (boardCode(next) === boardCode(was)) return { id: board.id, src: String(board.places[0]!.getAttribute('src')) };
+      if (boardCode(next) === (said === null ? boardCode({ ...boardFrom(board.code), id: board.id }) : boardCode(was))) return { id: board.id, src: String(board.places[0]!.getAttribute('src')) };
       const code = boardCode(next);
       if (picture.code !== code && taken < AGAIN) {
         picture = { code, src: (await widgets.make(code, board.title)).src };
@@ -165,6 +187,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         // What others did while it was made is in the text by now: look again.
         continue;
       }
+      still?.();
+      const old = board.places.map((node) => String(node.getAttribute('src')));
       // From here on nothing waits, so nobody comes between. Beginning the map is apart from
       // the change itself: taking that back leaves the board begun, with all that people did.
       const [before, begun] = [Y.encodeStateAsUpdate(doc), Y.encodeStateVector(doc)];
@@ -176,8 +200,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       });
       const update = Y.encodeStateAsUpdate(doc, since);
       store.room(state.length + update.length);
-      store.write(body, update, by);
-      return { id: board.id, src: picture.src, own: { before, update: Y.encodeStateAsUpdate(doc, begun) } };
+      if (store.write(body, update, by) === null) throw missing('That post is gone.');
+      return { id: board.id, src: picture.src, own: { before, update: Y.encodeStateAsUpdate(doc, begun), was: old } };
     }
   } catch (error) {
     return plainly(error);
