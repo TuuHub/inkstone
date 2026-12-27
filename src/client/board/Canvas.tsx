@@ -79,6 +79,7 @@ function byHand(on: OnHand, code: string, map: Y.Map<unknown>): Place {
   return {
     now: () => on.name,
     holds: () => Promise.resolve(last),
+    heard: () => Promise.resolve(),
     put: async (next) => { await on.save(last, () => next); last = next; map.doc!.transact(() => tookLive(map, next)); return true; },
     watch: () => () => undefined,
   };

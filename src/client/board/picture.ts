@@ -26,8 +26,10 @@ export interface Place {
   now: () => string | null;
   /** The code of that picture. */
   holds: () => Promise<string | null>;
-  /** Makes the picture of this code and puts it there. False when another got one there meanwhile, so that it has to be looked at again. */
-  put: (code: string) => Promise<boolean>;
+  /** Once all that came to stand there from elsewhere was told of (`watch`). Fails where it cannot be read. */
+  heard: () => Promise<void>;
+  /** Makes the picture of this code and puts it there in place of `over`. False when another stands there by then, so that it has to be looked at again. */
+  put: (code: string, over: string | null) => Promise<boolean>;
   /** Tells of every picture that comes to stand there from elsewhere, by its code. */
   watch: (came: (code: string) => void) => () => void;
 }
@@ -81,16 +83,36 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
   /** Also when it was both moved and pictured anew. */
   const find = async () => (there().length ? elements : (elements = (await boards()).filter((board) => board.id === id).map((board) => board.element)));
   const now = () => { const [first] = there(); return first ? nameIn(first) : null; };
+  let tell: ((code: string) => void) | null = null;
+  let looking: Promise<void> | null = null;
+  /** Tells of what stands there now, if that is not known yet. */
+  const look = (): Promise<void> => (looking ??= (async () => {
+    let name = now();
+    if (name === null && (await find()).length) name = now();
+    while (name !== null && name !== known) {
+      const code = await codeOf(name);
+      const still = now();
+      if (still === name) { known = name; if (isBoard(code)) tell?.(code); }
+      name = still;
+    }
+  })().finally(() => { looking = null; }));
   const place: Place = {
     now,
     holds: async () => { const name = now(); return name === null ? null : codeOf(name); },
-    put: async (code) => {
+    heard: async () => {
+      while (tell) {
+        const name = now();
+        if (name === null ? !(await find()).length : name === known) return;
+        await look();
+      }
+    },
+    put: async (code, over) => {
       await find();
-      const before = now();
+      if (now() !== over) return false;
       const outcome = await makeWidget(code, String(elements[0]?.getAttribute('title') ?? t('Board')));
       if ('wrong' in outcome) throw told(outcome.wrong.message);
       const all = await find();
-      if (now() !== before) return false;
+      if (now() !== over) return false;
       const { src, title } = outcome.made;
       known = widgetName(src)!;
       codes.set(known, code);
@@ -110,26 +132,10 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       return true;
     },
     watch: (came) => {
-      let going = false;
-      const look = async () => {
-        if (going) return;
-        going = true;
-        try {
-          let name = now();
-          if (name === null && (await find()).length) name = now();
-          while (name !== null && name !== known) {
-            const code = await codeOf(name);
-            const still = now();
-            if (still === name) { known = name; if (isBoard(code)) came(code); }
-            name = still;
-          }
-        } catch {
-          // Without a line it cannot be read. The next change to the text asks again.
-        } finally {
-          going = false;
-        }
-      };
-      const heard = () => void look();
+      // Also once nobody listens any more: a picture that is still owed is to hold it too.
+      tell = came;
+      // Without a line it cannot be read. The next change to the text asks again, and so does the next picture.
+      const heard = () => void look().catch(() => undefined);
       text.observeDeep(heard);
       heard();
       return () => text.unobserveDeep(heard);
@@ -166,12 +172,14 @@ export function keepPicture(map: Y.Map<unknown>, id: string, place: Place): Pict
   const later = (ms: number) => { window.clearTimeout(timer); timer = window.setTimeout(() => void take(), ms); };
 
   async function once(): Promise<void> {
-    const code = now();
-    if (!code) return;
     try {
+      await place.heard();
+      // Both in one stroke: what the board says holds what stands there, and nothing that comes to stand there later.
+      const [code, over] = [now(), place.now()];
+      if (!code) return;
       const held = await place.holds();
       if (held !== null && says(held, code)) return;
-      if (!await place.put(code)) { owed = true; later(Math.random() * SPREAD_MS); }
+      if (!await place.put(code, over)) { owed = true; later(Math.random() * SPREAD_MS); }
       failed = false;
     } catch (error) {
       // The same code would be refused again.

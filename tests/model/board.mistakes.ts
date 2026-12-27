@@ -35,6 +35,10 @@ export default {
     // It could not be made, and nobody tries again.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },
+    // What came to stand there while the picture was made is gone.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'const all = await find();\n      if (now() !== over) return false;', wrong: 'const all = await find();', finds: 'nothing-put-there-is-lost' },
+    // It is put over something that was not read yet.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: '      await place.heard();\n', wrong: '', finds: 'the-text-holds-the-board' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: "if (key === 'text') out[key] =", wrong: "if (key === 'words') out[key] =", finds: 'no-words-are-dropped' },
     { model: 'board-merge.exhaust.ts', file: ROWS, right: 'const row = same && to.row > from.row ? to.row - 1 : to.row;', wrong: 'const { row } = to;', finds: 'a-row-goes-where-it-is-put' },
