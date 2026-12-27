@@ -7,7 +7,7 @@
 import type { Ask } from '../../../widgets/src/bring.ts';
 import type { Kind } from '../../../widgets/src/code.ts';
 import { renew } from '../../../widgets/src/frame.ts';
-import { policyFor, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
+import { policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
 import type { Note } from '../../../widgets/src/notes.ts';
 import { NO_PAGES, type Pages } from './app.ts';
 import type { Database } from './db.ts';
@@ -138,7 +138,8 @@ export class Widgets {
         'X-Robots-Tag': 'noindex',
         'Referrer-Policy': 'no-referrer',
         // Opened by itself it is as shut in as in a frame.
-        'Content-Security-Policy': policyFor("'self'", `${this.origin}/widget/`),
+        // The pictures on a board are files of this site, which may be one at `http:`.
+        'Content-Security-Policy': policyShowing([`${this.origin}/media/`], "'self'", `${this.origin}/widget/`),
       },
     });
   }

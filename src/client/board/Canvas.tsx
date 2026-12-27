@@ -11,10 +11,11 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, sizeOf, TONES, WORDS, type Group, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, SIZES, sizeOf, TONES, WORDS, type Group, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { useWorld } from '../library.tsx';
+import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
 import { Button, composing, Dialog, Hang, say, Segments } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
@@ -31,6 +32,20 @@ const EDGE = { left: 72, right: 32, top: 68, bottom: 60 };
 const HELD = 40;
 /** No two on one board get the same, whoever puts it there. */
 const newId = () => crypto.randomUUID();
+/** Beside the words of what was copied here, on the browser's clipboard: that this is still the latest of what was copied. */
+const COPIED = 'application/x-inkstone-board';
+
+/** A picture is put down in its own proportions, its longer side no longer than the component is wide. */
+const sized = (src: string) => new Promise<{ w: number; h: number } | undefined>((done) => {
+  const image = new Image();
+  image.addEventListener('load', () => {
+    const { naturalWidth: w, naturalHeight: h } = image;
+    const by = Math.min(1, SIZES.image[0] / Math.max(w, h));
+    done(w && h ? { w: Math.max(24, Math.round(w * by)), h: Math.max(24, Math.round(h * by)) } : undefined);
+  });
+  image.addEventListener('error', () => done(undefined));
+  image.src = src;
+});
 
 /** Where nothing is shared, the board is this browser's alone, and its picture goes into the text the way any change by hand does. */
 function byHand(on: OnHand, code: string, map: Y.Map<unknown>): Place {
@@ -139,6 +154,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const [parts, setParts] = React.useState(() => boardFrom(code).parts);
   const brought = React.useRef(parts);
   brought.current = parts;
+  const chooser = React.useRef<HTMLInputElement>(null);
+  /** What was last copied here. `mark`: what the browser's clipboard was told beside it, '' while it was told nothing. */
+  const copied = React.useRef<{ mark: string; words: string } | null>(null);
 
   const fit = React.useCallback(() => {
     const at = graph.current;
@@ -182,24 +200,60 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
   /** A new thing with its middle at this point of the board. */
   const put = React.useCallback((kind: string, x: number, y: number, rest: Partial<Node> = {}) => {
-    const [w, h] = sizeOf(kind, brought.current);
-    const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, w, h, ...rest };
+    const [wide, high] = sizeOf(kind, brought.current);
+    const { w = wide, h = high } = rest;
+    const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, ...rest, w, h };
     let cell: CellNode;
     step((at) => { cell = at.addNode(nodeOf(item, live.current!.top())); });
     graph.current!.resetSelection(cell!);
     return cell!;
   }, [step]);
 
+  /** This point of the board, or the middle of what is seen: a little off it where something was put there a moment ago. */
+  const room = (at: Graph, point?: { x: number; y: number }) => {
+    const { x, y } = point ?? at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
+    const spot = { x, y };
+    const taken = () => at.getNodes().some((node) => Math.abs(node.getPosition().x + node.getSize().width / 2 - spot.x) < 12 && Math.abs(node.getPosition().y + node.getSize().height / 2 - spot.y) < 12);
+    while (taken()) { spot.x += 24; spot.y += 24; }
+    return spot;
+  };
+
   const add = (kind: string, rest: Partial<Node> = {}) => {
     const at = graph.current;
     if (!at) return;
-    const middle = at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
-    // Not on top of what was put there a moment ago.
-    const taken = () => at.getNodes().some((node) => Math.abs(node.getPosition().x + node.getSize().width / 2 - middle.x) < 12 && Math.abs(node.getPosition().y + node.getSize().height / 2 - middle.y) < 12);
-    while (taken()) { middle.x += 24; middle.y += 24; }
+    const { x, y } = room(at);
     const words = kind === 'html' ? undefined : wordsFor(kind);
-    const cell = put(kind, middle.x, middle.y, { ...(words ? { text: words } : {}), ...rest });
+    const cell = put(kind, x, y, { ...(words ? { text: words } : {}), ...rest });
     if (kind !== 'html') write(cell, !words);
+  };
+
+  /** Pictures from this device: sent as a text's are, then put down side by side, at `point` or in the middle. */
+  const addPictures = async (files: File[], point?: { x: number; y: number }) => {
+    const at = graph.current;
+    if (!at || !files.length) return;
+    say(t('Uploading'));
+    const sent: { text: string; w: number; h: number }[] = [];
+    for (const file of files) {
+      try {
+        // By its place on this site, which holds wherever the site is reached, with `https:` or without.
+        const text = new URL(await sendPicture(file), location.href).pathname;
+        const [w, h] = SIZES.image;
+        sent.push({ text, ...await sized(text) ?? { w, h } });
+      } catch (error) {
+        say(whyNotSent(error), { bad: true });
+      }
+    }
+    // Closed meanwhile.
+    if (graph.current !== at || !sent.length) return;
+    const middle = point ?? at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
+    const wide = sent.reduce((all, { w }) => all + w + 20, -20);
+    let { x, y } = room(at, { x: middle.x - (wide - sent[0]!.w) / 2, y: middle.y });
+    x -= sent[0]!.w / 2;
+    at.resetSelection(sent.map((picture) => {
+      const cell = put('image', x + picture.w / 2, y, picture);
+      x += picture.w + 20;
+      return cell;
+    }));
   };
 
   React.useEffect(() => {
@@ -263,6 +317,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       });
       fit();
       setZoom(at.zoom());
+      // Keys, and what is pasted, go to the canvas from the start and not only once it was pressed.
+      if (document.activeElement === stage.closest('dialog')) stage.focus({ preventScroll: true });
 
       // Where this one is, for the others on the board.
       let pointer: [number, number] | undefined;
@@ -453,6 +509,50 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     },
   }), (error: Error) => say(error.message, { bad: true }));
 
+  /** Takes what is chosen, to be put down again. */
+  const copy = () => {
+    const cells = copyable(chosen());
+    if (!cells.length) return;
+    graph.current!.copy(cells, { deep: true });
+    copied.current = { mark: '', words: cells.map((cell) => itemOf(cell).text).filter(Boolean).join('\n') };
+  };
+  /** The browser's own copy and cut, by key or from its menu. By key it is taken already (onKey), and what was cut is gone. */
+  const onCopy = (event: React.ClipboardEvent) => {
+    if (!graph.current || (event.target as Element).closest('textarea, input')) return;
+    if (chosen().length) { copy(); if (event.type === 'cut') remove(); } else if (copied.current?.mark !== '') return;
+    if (!copied.current) return;
+    event.preventDefault();
+    copied.current.mark = newId();
+    event.clipboardData.setData('text/plain', copied.current.words);
+    event.clipboardData.setData(COPIED, copied.current.mark);
+  };
+  /** A picture, words from elsewhere, or what was copied here. */
+  const onPaste = (event: React.ClipboardEvent) => {
+    const at = graph.current;
+    if (!at || (event.target as Element).closest('textarea, input')) return;
+    event.preventDefault();
+    const data = event.clipboardData;
+    // Word and Pages also put a picture of the text on the clipboard.
+    const written = data.getData('text/html').replace(/<img\b[^>]*>|<meta\b[^>]*>/giu, '').replace(/<[^>]+>/gu, '').trim();
+    const pictures = [...data.files].filter(isPicture);
+    if (pictures.length && !written) return void addPictures(pictures);
+    const words = data.getData('text/plain').replace(/\r\n?/gu, '\n').trim().slice(0, WORDS).toWellFormed();
+    // The mark is the same too where the browser was told of neither, as one that says nothing of a copy outside a field.
+    if (!words || data.getData(COPIED) === copied.current?.mark) return step(() => { if (!at.isClipboardEmpty()) paste(at); });
+    const { x, y } = room(at);
+    put('text', x, y, { text: words, ...(words.length > 40 ? { w: 360 } : {}) });
+  };
+  const onDrop = (event: React.DragEvent) => {
+    const at = graph.current;
+    const files = [...event.dataTransfer.files];
+    if (!at || !files.length) return;
+    // Else the browser opens the file in place of the app.
+    event.preventDefault();
+    void addPictures(files.filter(isPicture), at.clientToLocal(event.clientX, event.clientY));
+    const other = files.find((file) => !isPicture(file));
+    if (other) say(whyNot(other, t('This file')), { bad: true });
+  };
+
   // A bar over the canvas does not take the keys from it: its buttons come and go, and the keys would go with them.
   const stay = (event: React.MouseEvent) => event.preventDefault();
 
@@ -466,8 +566,12 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     else if (command && key === 'z') { if (event.shiftKey) live.current?.redo(); else live.current?.undo(); }
     else if (command && key === 'y') live.current?.redo();
     else if (command && key === 'a') at.resetSelection(at.getCells());
-    else if (command && (key === 'c' || key === 'x')) { const cells = copyable(chosen()); if (cells.length) at.copy(cells, { deep: true }); if (key === 'x') remove(); }
-    else if (command && key === 'v') step(() => { if (!at.isClipboardEmpty()) paste(at); });
+    // The browser goes on with these three, and says so: onCopy, onPaste.
+    else if (command && (key === 'c' || key === 'x' || key === 'v')) {
+      if (key !== 'v') copy();
+      if (key === 'x') remove();
+      return event.stopPropagation();
+    }
     else if (command && key === 'd') again();
     else if (key === 'delete' || key === 'backspace') remove();
     else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); });
@@ -494,11 +598,21 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   } : null;
   return (
     <Dialog label={t('Board')} className="dialog-hand" onClose={onClose}>
-      <div className="hand" onKeyDown={onKey}>
+      <div
+        className="hand"
+        onKeyDown={onKey}
+        onCopy={onCopy}
+        onCut={onCopy}
+        onPaste={onPaste}
+        onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
+        onDrop={onDrop}
+      >
         <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
         {body && board && <Seen graph={graph} body={body} board={board} view={view} />}
+
+        <input ref={chooser} type="file" accept={PICTURES} multiple hidden onChange={(event) => { const files = [...event.target.files ?? []].filter(isPicture); event.target.value = ''; stage!.focus({ preventScroll: true }); void addPictures(files); }} />
 
         <div className="hand-bar hand-close"><Button icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
@@ -553,9 +667,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
                 <div key={kind} className="ink-shelf-one">
                   {kind === 'html'
                     ? <span className="ink-shelf-code">{'</>'} HTML</span>
-                    // Drawn at its own size, and made small enough to be seen whole.
-                    : <div inert style={{ width: w, height: h, zoom: Math.min(1, 150 / w, 104 / h) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
-                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ id: null, code: '' }); else add(kind); }} />
+                    // A large one is drawn smaller to begin with, so that its words can still be read.
+                    : <div inert style={{ width: Math.min(w, 200), height: Math.min(h, 136), zoom: Math.min(1, 150 / Math.min(w, 200), 104 / Math.min(h, 136)) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
+                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ id: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} />
                 </div>
               );
             })}

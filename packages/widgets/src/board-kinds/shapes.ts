@@ -1,20 +1,91 @@
-import { escaped, type Draw } from './kind.ts';
+import { lined, tint, TONED, type Draw } from './kind.ts';
 import type { Shape } from '../board.ts';
+
+/** A piece of an outline, stretched to whatever place it is given. What is filled closes itself; only what is said is drawn. */
+const piece = (box: string, path: string) => `<svg viewBox="${box}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`;
+/** One shape: what draws it, and the words on top. */
+const shape = (name: string, drawn = ''): Draw => (_first, _rest, text) => `<div class="ink-shape ink-${name}">${drawn}<p>${lined(text.split('\n'))}</p></div>`;
+// Where the slanted ends keep their size at any width, `i` is the paper with the lines along its top and foot, and each end is a piece of its own.
+const slanted = (name: string, left: string, right: string) => shape(`slanted ink-${name}`, `<i></i>${piece('0 0 1 2', left)}${piece('0 0 1 2', right)}`);
 
 /** What flows and diagrams are made of. */
 export const SHAPES: Record<Shape, Draw> = {
-  rect: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  rounded: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  terminal: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  ellipse: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  diamond: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  parallelogram: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  hexagon: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  cylinder: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  document: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  actor: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
-  note: (_first, _rest, text) => `<p>${escaped(text)}</p>`,
+  rect: shape('rect'),
+  rounded: shape('rounded'),
+  terminal: shape('terminal'),
+  ellipse: shape('ellipse'),
+  diamond: shape('diamond', piece('0 0 2 2', 'M1 0L2 1L1 2L0 1Z')),
+  parallelogram: slanted('parallelogram', 'M1 0L0 2', 'M1 0L0 2'),
+  hexagon: slanted('hexagon', 'M1 0L0 1L1 2', 'M0 0L1 1L0 2'),
+  cylinder: shape('cylinder', `<i></i>${piece('0 0 2 2', 'M0 1A1 1 0 0 1 2 1A1 1 0 0 1 0 1Z')}${piece('0 0 2 1', 'M0 0A1 1 0 0 0 2 0')}`),
+  // A wave and a half, so that it is lowest in the middle, where a line takes hold.
+  document: shape('document', `<i></i>${piece('0 0 6 2', 'M0 0V1C.35.45.65 0 1 0C1.73 0 2.27 2 3 2S4.27 0 5 0C5.35 0 5.65.45 6 1V0')}`),
+  // The arms are a rule of their own, at half the height and as wide as the box: that is where lines take hold at either side.
+  actor: shape('actor', '<i></i><svg viewBox="0 0 40 56" aria-hidden="true"><circle cx="20" cy="10" r="9"/><path d="M20 19V38M8 56L20 38L32 56"/></svg>'),
+  note: shape('note'),
 };
-export const SHAPES_CSS: string[] = [];
+
+export const SHAPES_CSS: string[] = [
+  '.inkboard .ink-shape{--fill:var(--raise);--edge:var(--line-2);--half:calc(var(--hair) / 2);position:relative;display:flex;flex-direction:column;justify-content:center;padding:var(--space-2) var(--space-3);text-align:center}',
+  `.inkboard ${TONED}>.ink-shape{--fill:${tint(12)};--edge:${tint(45)}}`,
+  '.inkboard .ink-part .ink-shape>p{position:relative;min-width:0;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}',
+  '.inkboard :is(.ink-rect,.ink-rounded,.ink-terminal,.ink-ellipse){border:var(--hair) solid var(--edge);background:var(--fill)}',
+  '.inkboard .ink-rect{border-radius:var(--radius-xs)}',
+  '.inkboard .ink-rounded{border-radius:var(--radius-l)}',
+  // No rounder than this, however tall its words make it: they would stand outside its ends.
+  '.inkboard .ink-terminal{padding-inline:min(var(--space-6),20%);border-radius:var(--space-12)}',
+  '.inkboard .ink-ellipse{border-radius:50%}',
+  // The words get a share of the width and of the height that lies inside the outline, and the shape is as tall as that takes.
+  '.inkboard :is(.ink-ellipse,.ink-diamond){display:grid;grid-template-columns:minmax(0,1fr);padding:0}',
+  '.inkboard :is(.ink-ellipse,.ink-diamond)>p{grid-row:2;align-self:center;justify-self:center}',
+  '.inkboard .ink-ellipse{grid-template-rows:17fr 66fr 17fr}.inkboard .ink-ellipse>p{width:72%}',
+  '.inkboard .ink-diamond{grid-template-rows:30fr 40fr 30fr}.inkboard .ink-diamond>p{width:58%}',
+  '.inkboard .ink-shape>svg{position:absolute;overflow:visible;fill:var(--fill);stroke:var(--edge);stroke-width:var(--hair)}',
+  '.inkboard .ink-shape>svg>*{vector-effect:non-scaling-stroke}',
+  '.inkboard .ink-shape>i{position:absolute;inset:0;border:0 solid var(--edge);background:var(--fill)}',
+  // Half a line inside the box, so that all of the line is in it.
+  '.inkboard :is(.ink-diamond,.ink-cylinder,.ink-document)>svg{left:var(--half);width:calc(100% - var(--hair))}',
+  '.inkboard .ink-diamond>svg{top:var(--half);height:calc(100% - var(--hair))}',
+  // The first leans by as much as a line is told to come in (INSET in board.ts): twice that.
+  '.inkboard .ink-parallelogram{--end:16px;padding-inline:min(var(--space-5),20%)}',
+  '.inkboard .ink-hexagon{--end:20px;padding-inline:min(var(--space-6),20%)}',
+  // The paper is cut to the outline, and the straight lines are borders, which fall on whole pixels as every other line does.
+  '.inkboard .ink-slanted>i{clip-path:polygon(var(--cut))}',
+  '.inkboard .ink-parallelogram>i{--cut:var(--end) 0,100% 0,calc(100% - var(--end)) 100%,0 100%}',
+  '.inkboard .ink-hexagon>i{--cut:var(--end) 0,calc(100% - var(--end)) 0,100% 50%,calc(100% - var(--end)) 100%,var(--end) 100%,0 50%}',
+  ".inkboard .ink-slanted>i::before,.inkboard .ink-slanted>i::after{content:'';position:absolute;right:var(--end);left:var(--end);border-top:var(--hair) solid var(--edge)}",
+  '.inkboard .ink-slanted>i::before{top:0}.inkboard .ink-slanted>i::after{bottom:0}',
+  '.inkboard .ink-parallelogram>i::before{right:0}.inkboard .ink-parallelogram>i::after{left:0}',
+  '.inkboard .ink-slanted>svg{top:var(--half);width:calc(var(--end) - var(--hair));height:calc(100% - var(--hair));fill:none}',
+  '.inkboard .ink-slanted>svg:first-of-type{left:var(--half)}.inkboard .ink-slanted>svg:last-of-type{right:var(--half)}',
+  '.inkboard .ink-cylinder{padding:calc(var(--space-6) + var(--space-1)) var(--space-3) var(--space-4)}',
+  '.inkboard .ink-cylinder>i{top:calc(var(--space-3) + var(--half));bottom:calc(var(--space-3) + var(--half));border-inline-width:var(--hair)}',
+  '.inkboard .ink-cylinder>svg:first-of-type{top:var(--half);height:var(--space-6)}',
+  '.inkboard .ink-cylinder>svg:last-of-type{bottom:var(--half);height:var(--space-3)}',
+  '.inkboard .ink-document{padding-bottom:var(--space-5)}',
+  '.inkboard .ink-document>i{bottom:calc(var(--space-3) + var(--half));border-width:var(--hair) var(--hair) 0}',
+  '.inkboard .ink-document>svg{bottom:var(--half);height:var(--space-3)}',
+  // The name stays under the feet: the figure grows no taller than the width lets it.
+  '.inkboard .ink-actor{justify-content:flex-end;min-height:var(--h);padding:0;--h:112px}',
+  '.inkboard .ink-actor>i{position:absolute;inset:50% 0 auto;height:0;border:0;border-top:var(--hair) solid var(--ink-2);background:none}',
+  '.inkboard .ink-actor>svg{position:absolute;left:50%;top:calc(50% - 28px);width:40px;height:56px;translate:-50%;overflow:visible;stroke:var(--ink-2)}',
+  `.inkboard ${TONED}>.ink-actor>i{border-color:var(--hue)}`,
+  `.inkboard ${TONED}>.ink-actor>svg{stroke:var(--hue)}`,
+  '.inkboard .ink-actor>svg>path{fill:none}',
+  // Paper of its own colour, yellow where none is said.
+  '.inkboard .tone-none>.ink-note{--hue:var(--yellow)}',
+  `.inkboard .ink-shape.ink-note{--fill:${tint(24)};padding:var(--space-4);border-radius:var(--radius-xs);background:var(--fill)}`,
+  // On the part, which would cut off a shadow of what is in it.
+  '.inkboard .ink-part:has(>.ink-note){border-radius:var(--radius-xs);box-shadow:var(--shadow-lift)}',
+];
+
 /** What agents are told: how large each is and what it makes of its `text`. */
-export const SHAPES_ABOUT = '';
+export const SHAPES_ABOUT = [
+  'Shapes. Each shows all of `text`, centred, every line break kept; a long one makes the shape taller. No `text`: the bare shape.',
+  'rect 160x72: a box. rounded 160x72: a box with round corners. terminal 160x56: a pill, where a flow starts or ends.',
+  'ellipse 160x96. diamond 160x112: a decision; only the middle holds words, keep them short.',
+  'parallelogram 176x72: input or output. hexagon 176x80: preparation.',
+  'cylinder 144x104: a database. document 160x96: a box with a wavy bottom.',
+  'actor 64x112: a stick figure, `text` is the name under it.',
+  'note 176x176: a sticky note; yellow without a tone.',
+].join('\n');

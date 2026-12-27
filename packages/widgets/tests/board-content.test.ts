@@ -1,0 +1,86 @@
+import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { licencesOfParts } from '../parts/build.ts';
+import { CONTENT, CONTENT_CSS } from '../src/board-kinds/content.ts';
+import { partHtml } from '../src/board-parts.ts';
+
+const KINDS = Object.keys(CONTENT);
+const html = (kind: string, text: string) => partHtml({ kind, text });
+
+test('a checklist has a title where its first line is not marked, and ticks what is done', () => {
+  const made = html('checklist', 'Launch\n[x] Write\n- [ ] Review\nPublish\n\n[X] Tell');
+  expect(made).toContain('<h3>Launch</h3>');
+  expect([...made.matchAll(/<li( data-done)?><i><\/i><span>([^<]*)<\/span>/gu)].map((one) => [one[2], Boolean(one[1])]))
+    .toEqual([['Write', true], ['Review', false], ['Publish', false], ['Tell', true]]);
+  expect(html('checklist', '[x] a')).not.toContain('<h3>');
+});
+
+test('a table takes markdown, and every row has as many cells as the longest', () => {
+  const made = html('table', '| Name | Price |\n|:---|---:|\n| a \\| b |\n\nc | 2 | more\n- | -');
+  expect([...made.matchAll(/<t[hd]>([^<]*)<\/t[hd]>/gu)].map((one) => one[1])).toEqual(['Name', 'Price', '', 'a | b', '', '', 'c', '2', 'more', '-', '-', '']);
+  expect(made).toContain('<thead><tr><th>Name</th>');
+  // A short column beside a long one keeps room for its words.
+  const [first] = [...html('table', `id|${'long '.repeat(200)}\n1|x`).matchAll(/width:([\d.]+)%/gu)].map((one) => Number(one[1]));
+  expect(first).toBeGreaterThan(14);
+});
+
+test('code is coloured as in an article, and its first line names the language', () => {
+  const made = html('code', 'js\nconst a = "<b>";');
+  expect(made).toContain('<span class="ink-key">const</span>');
+  expect(made).toContain('&lt;b&gt;');
+  expect(made).not.toContain('>js');
+  // A first line of several words is no name: nothing of the code is lost.
+  expect(html('code', 'let x = 1\nlet y = 2')).toContain('let x = 1\nlet y = 2');
+  const article = readFileSync(join(import.meta.dir, '../../core/src/server/reader.ts'), 'utf8');
+  const styles = CONTENT_CSS.join('\n');
+  for (const name of ['key', 'text', 'value', 'name', 'type', 'mark']) {
+    const colour = new RegExp(`\\.ink-${name}\\{color:(light-dark\\([^)]*\\))`, 'u').exec(article)![1]!;
+    expect(styles).toContain(`span.ink-${name}{display:inline;color:${colour}}`);
+  }
+});
+
+test('a formula is drawn, and one that cannot be is shown as written', () => {
+  expect(html('formula', '\\frac{a}{b}')).toContain('<mfrac>');
+  expect(html('formula', '\\frac{1}{ <b>x')).toContain('<code>\\frac{1}{ &lt;b&gt;x</code>');
+  // Not trusted: nothing in it leads anywhere or fetches anything.
+  for (const tex of ['\\href{javascript:alert(1)}{x}', '\\includegraphics{https://e.test/a.png}', '\\text{<img src=x onerror=alert(1)>}', '\\url{https://e.test}']) {
+    expect(html('formula', tex)).not.toMatch(/<a[\s>]|<img|<[^<>]*\s(?:href|src)=/u);
+  }
+});
+
+test('the last line of a quote says who said it, where it begins with a dash', () => {
+  expect(html('quote', 'One\nTwo\n— Ada')).toContain('<blockquote>One<br>Two</blockquote><figcaption>— Ada</figcaption>');
+  expect(html('quote', 'One\n-- Ada')).toContain('<figcaption>— Ada</figcaption>');
+  expect(html('quote', '-- only this')).toContain('<blockquote>-- only this</blockquote>');
+});
+
+test('a QR code is dark on white, and words too long for one leave the tile empty', () => {
+  for (const text of ['https://example.com/a', '中文']) expect(html('qr', text)).toMatch(/fill="#fff"\/><path d="M[^"]+" fill="#000"/u);
+  for (const text of ['', 'x'.repeat(5000), '\ud800']) expect(html('qr', text)).toContain('ink-empty');
+});
+
+test('a picture comes over https or from this site, and from nowhere else', () => {
+  for (const address of ['https://e.test/a.png', '/files/a.png']) expect(html('image', `${address}\nA "cat"`)).toContain(`<img src="${address}" alt="A &quot;cat&quot;"`);
+  expect(html('image', '/files/a.png?w=2')).toContain('alt="a.png"');
+  for (const address of ['', 'http://e.test/a.png', '//e.test/a.png', '/\\e.test/a.png', '/\t/e.test/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'a.png']) {
+    expect(html('image', address)).not.toContain('<img');
+  }
+});
+
+test('no words make one of them throw, or become a tag', () => {
+  const bad = '<img src=x onerror=alert(1)><script>';
+  for (const kind of KINDS) {
+    for (const text of ['', '\n\n', '|', '---|---', '[x]', '—', '\\', bad, `${bad}\n${bad}\n— ${bad}`, `[x] ${bad}|${bad}`, `js\n${bad}`, `/a"onerror="x\n"${bad}`]) {
+      const made = html(kind, text);
+      expect(made.startsWith('<div class="ink-part')).toBe(true);
+      expect(made).not.toMatch(/<script|<img src=x|"onerror=/u);
+    }
+  }
+});
+
+test('what draws code, formulas and QR codes is named with its licence', () => {
+  const said = licencesOfParts();
+  for (const name of ['highlight.js ', 'temml ', 'uqr ']) expect(said).toContain(name);
+});

@@ -238,11 +238,13 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
  * The Content-Security-Policy to give the page out with, so that it is as shut
  * in when somebody opens it by itself. `scripts`: where `keep` puts libraries.
  */
-export function policyFor(...scripts: string[]): string {
+export const policyFor = (...scripts: string[]): string => policyShowing([], ...scripts);
+/** The same, and pictures from `pictures` too: those of a site without https, which `https:` does not let in. */
+export function policyShowing(pictures: string[], ...scripts: string[]): string {
   const hosts = HOSTS.map((host) => `https://${host}`).join(' ');
   return [
     `sandbox ${SANDBOX}`, "default-src 'none'",
     `script-src 'unsafe-inline' 'unsafe-eval' ${(scripts.length ? scripts : ['data:']).join(' ')} ${hosts}`, `style-src 'unsafe-inline' ${hosts}`,
-    `font-src data: ${hosts}`, 'img-src data: blob: https:', 'media-src data: blob: https:', 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
+    `font-src data: ${hosts}`, ['img-src data: blob: https:', ...pictures].join(' '), 'media-src data: blob: https:', 'worker-src blob:', "base-uri 'none'", "form-action 'none'",
   ].join('; ');
 }

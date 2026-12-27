@@ -2,7 +2,7 @@
 // make.ts makes of it, no more and no less.
 
 import { CHARTS_ABOUT } from './board-kinds/charts.ts';
-import { CONTENT_ABOUT } from './board-kinds/content.ts';
+import { CONTENT_ABOUT } from './board-kinds/content-about.ts';
 import { FLOWS_ABOUT } from './board-kinds/flows.ts';
 import { SHAPES_ABOUT } from './board-kinds/shapes.ts';
 

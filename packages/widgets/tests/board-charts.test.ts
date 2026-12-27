@@ -1,0 +1,75 @@
+import { expect, test } from 'bun:test';
+
+import { partHtml } from '../src/board-parts.ts';
+import { CHARTS_ABOUT, CHARTS_CSS } from '../src/board-kinds/charts.ts';
+
+const drawn = (kind: string, text = '') => partHtml({ kind, text });
+/** The values as they are said on the marks, and how far up each mark is and how tall. */
+const values = (html: string) => [...html.matchAll(/<b[^>]*>([^<]*)<\/b>/gu)].map(([, said]) => said);
+const bars = (html: string) => [...html.matchAll(/<i style="--at:([\d.]+);--size:([\d.]+)">/gu)].map(([, at, size]) => [Number(at), Number(size)]);
+const titled = (html: string) => html.match(/<h3>([^<]*)<\/h3>/u)?.[1];
+
+test('a line of data is a label and a number, however the colon and the thousands are written', () => {
+  const html = drawn('bars', 'Sales\nA: 1,200\nB：600\nC: 50%\nD\nE:\n10:30: ¥300');
+  expect(titled(html)).toBe('Sales');
+  expect(values(html)).toEqual(['1,200', '600', '50%', '0', '0', '¥300']);
+  expect(bars(html).map(([, size]) => size)).toEqual([1, 0.5, 0.0417, 0, 0, 0.25]);
+  expect(html).toContain('>10:30</span>');
+  // A first line that is data is no title.
+  expect(titled(drawn('bars', 'A: 1\nB: 2'))).toBeUndefined();
+});
+
+test('bars stand on zero, and what is below nothing hangs from it', () => {
+  expect(bars(drawn('bars', 'a: -10\nb: 30'))).toEqual([[0, 0.25], [0.25, 0.75]]);
+  expect(bars(drawn('bars', 'a: −10\nb: -30'))).toEqual([[0.6667, 0.3333], [0, 1]]);
+  expect(bars(drawn('bars', 'a: 0\nb: 0'))).toEqual([[0, 0], [0, 0]]);
+});
+
+test('a line goes from the smallest to the largest, and needs two to be one', () => {
+  expect(drawn('trend', 'a: 100\nb: 110\nc: 105')).toContain('points="16.6667,100 50,0 83.3333,50"');
+  expect(drawn('trend', 'a: 7\nb: 7')).toContain('points="25,50 75,50"');
+  expect(drawn('trend', 'a: 7')).not.toContain('<polyline');
+});
+
+test('of many values the largest is kept where there is no room, and labels are thinned over the columns left', () => {
+  const html = drawn('bars', Array.from({ length: 24 }, (_, at) => `m${at}: ${at === 5 ? 90 : at}`).join('\n'));
+  expect(html.match(/ink-col[^"]* ink-key/gu)).toHaveLength(1);
+  expect(html).toContain('--of:24');
+  expect(html.match(/class="ink-tick[^"]*ink-x2/gu)).toHaveLength(12);
+  // The last has no second column to lie over.
+  expect(html).toContain('class="ink-tick ink-x2 ink-x4 ink-x8 ink-x16" style="grid-column:24;--left:1"');
+});
+
+test('a donut says every label and value, and what is nothing or less takes no share of it', () => {
+  const html = drawn('pie', 'Spend\nA: 3\nB: 1\nC: -2\nD: 0');
+  expect([...html.matchAll(/stroke-dasharray="([\d.]+) /gu)].map(([, size]) => Number(size))).toEqual([74.2, 24.2]);
+  expect(values(html)).toEqual(['3', '1', '-2', '0']);
+  expect(drawn('pie', 'A: 0\nB: 0')).toContain('class="ink-none"');
+  expect(drawn('pie', 'A: 5')).toContain('stroke-dasharray="100 0"');
+});
+
+test('progress is a share of 100, or so many of so many', () => {
+  const html = drawn('progress', 'Launch\nDesign: 60\nBuild：3/5\nQA: 140%\nDocs\nOps: 1/0\nOld: -5');
+  expect(titled(html)).toBe('Launch');
+  expect(values(html)).toEqual(['60%', '3/5', '140%', '0%', '1/0', '-5%']);
+  expect([...html.matchAll(/width:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
+  // One line is a bar, and a fraction on the first line is no title.
+  expect(titled(drawn('progress', 'Tasks: 3/5'))).toBeUndefined();
+});
+
+test('what is empty or no number draws something, and nothing of the words is taken for a tag', () => {
+  for (const kind of ['bars', 'trend', 'pie', 'progress']) {
+    for (const text of ['', '\n\n', 'Only a title', ':', ': 5', '-: -', `a: ${'9'.repeat(400)}`, '图表\n甲: 甲']) {
+      const html = drawn(kind, text);
+      expect(html).toContain(`ink-chart ink-${kind}`);
+      expect(html).not.toMatch(/NaN|Infinity|undefined/u);
+    }
+    const html = drawn(kind, '<img src=x onerror=a>\n"><script>: 3\n<b>: <i>');
+    expect(html).not.toMatch(/<img|<script|<b><|""/u);
+  }
+});
+
+test('every rule is the board\'s own, and agents are told of each kind', () => {
+  for (const rule of CHARTS_CSS) expect(rule).toMatch(/^(?:\.inkboard |@container \(width < [\d.]+px\)\{\.inkboard )/u);
+  for (const kind of ['bars (320x200)', 'trend (320x200)', 'pie (320x200)', 'progress (280x64)']) expect(CHARTS_ABOUT).toContain(kind);
+});
