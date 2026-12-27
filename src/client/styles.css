@@ -525,7 +525,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* What a tool draws, until it is let go. */
 .ink-hold, .ink-anchors { position: absolute; z-index: 5; top: 0; left: 0; pointer-events: none; }
 .ink-hold { outline: var(--hair) solid var(--blue); }
-.ink-hold > i { position: absolute; width: 10px; height: 10px; margin: -5px; border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); background: var(--raise); pointer-events: auto; touch-action: none; }
+.ink-hold > i { position: absolute; width: 10px; height: 10px; translate: -50% -50%; border: var(--hair) solid var(--blue); border-radius: var(--radius-xs); background: var(--raise); pointer-events: auto; touch-action: none; }
 .ink-hold > i[data-turn] { top: calc(100% + 24px); left: 50%; border-radius: 50%; cursor: grab; }
 /* One frame around them is enough, and what is one group is one thing. */
 .hand:has(> div > .ink-hold) .x6-widget-selection-inner { border-color: transparent; }

@@ -46,7 +46,7 @@ test('what an agent changed on a board is marked on it, with the words that went
 
   const bar = page.getByRole('region', { name: 'Agent changes' });
   await expect(bar).toContainText('AI changed Board');
-  await expect(bar.locator('.agent-said')).toHaveAttribute('data-tip', /^as we agreed/u);
+  await expect(bar.locator('.agent-made')).toHaveText('as we agreed');
   await bar.getByRole('button', { name: 'Show changes' }).click();
 
   const marked = (change: string, id: string) => shown.locator(`.ink-differs:not(.ink-before)[data-change=${change}][data-id=${id}]`);
