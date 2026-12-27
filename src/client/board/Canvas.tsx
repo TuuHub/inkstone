@@ -866,9 +866,13 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const onKey = (event: React.KeyboardEvent) => {
     const at = graph.current;
     // What hangs on a button of the bar has keys of its own.
-    if (!at || (event.target as Element).closest('textarea, input, .hang')) return;
+    if ((event.target as Element).closest('textarea, input, .hang')) return;
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
+    // A tool can be taken up before the board has come.
+    const taken = !command && !event.altKey ? TOOL_KEYS[key] : undefined;
+    if (taken) { setTool(taken); event.preventDefault(); event.stopPropagation(); return; }
+    if (!at) return;
     const nudge: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
     if (command && key === 's') void picture.current?.take();
     else if (command && key === 'z') travel(event.shiftKey);
@@ -882,7 +886,6 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }
     else if (command && key === 'd') again();
     else if (command && key === 'g') { if (chosen().length > 1) grouped(); }
-    else if (!command && !event.altKey && TOOL_KEYS[key]) setTool(TOOL_KEYS[key]);
     else if (key === 'delete' || key === 'backspace') remove();
     // One press of an arrow after another is one step.
     else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); }, `nudge ${chosen().map((cell) => cell.id).join(' ')}`);

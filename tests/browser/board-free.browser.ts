@@ -12,8 +12,8 @@ const paste = (page: Page, words: string) => dialogOf(page).locator('.hand').eva
   hand.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }, words);
 
-/** A new board, once it takes the keys. */
-const ready = async (page: Page) => { await begin(page); await expect(dialogOf(page).locator('.hand-stage')).toBeFocused(); };
+/** A new board, once it has come. */
+const ready = async (page: Page) => { await begin(page); await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(1); };
 
 test('boxes, ovals, lines, words and lines of the hand are drawn where the pointer goes, one tool after another', async ({ inside: page }) => {
   await ready(page);
