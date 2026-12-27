@@ -72,7 +72,8 @@ this they are there again while the caret is in or beside the words, and they ar
 - Backspace behind `**bold**` leaves `**bold*`, which is not bold. A star more, and it is again.
 - `*so*` becomes `**so**` with one star more on each side, and the first of two signs may be written last.
 - An arrow stops on both sides of a sign, so it is plain whether the next letter is bold.
-- A link shows its address, which is a field at a click. `address` reads what is written there.
+- A link shows `(…)`, which is its address and a field at a click. `address` reads what is written there. One that has just been written stands there in full until the caret leaves it.
+- They glide in and out (`glideMs`, 130 to begin with), so the words beside them do not jump.
 - A heading has its `##` in the attribute `data-signs`; one more or fewer at its beginning is a level more or fewer.
 
 They are drawn, and never in the document: a caret that passes by changes nothing for others.

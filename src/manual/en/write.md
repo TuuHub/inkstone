@@ -168,7 +168,7 @@ A translation that is not ready can stay in while the rest goes out: turn off **
 
 Turn on **Markdown mode** under **Settings, Writing**, or press `⌘K` and look for `Markdown`. It is off to begin with, and is for your own editor: the text stays the same.
 
-The signs then come back wherever the caret is: `**` on both sides of bold words, the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the address to change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
+The signs then come back wherever the caret is: `**` on both sides of bold words, `(…)` for the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the `…` to see the address and change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
 
 On a computer the floating tools are away too, as the shortcuts and `/` do the same. To hide words from readers or keep a snippet you need the bar, so turn the mode off first. A phone has no shortcuts, and keeps the bar.
 

@@ -6,6 +6,7 @@
 // changes nothing for others who write in the same text.
 
 import { Extension } from '@tiptap/core';
+import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 
@@ -18,10 +19,30 @@ export interface MarkdownSignsOptions {
   address: (written: string) => string | null;
   /** What a screen reader calls the field for it. */
   addressLabel: () => string;
+  /** How long the signs take to make room for themselves, and to give it back. The words beside them glide instead of jumping. Nothing moves for who asked for less motion. */
+  glideMs: number;
 }
 
 /** `awake`: somebody has moved the caret here or written, since it is not enough that the text has the focus. */
-interface State { awake: boolean; held: boolean; drawn: DecorationSet }
+interface State {
+  awake: boolean; held: boolean; drawn: DecorationSet;
+  /** Signs the caret has left, as long as they take to go. */
+  going: DecorationSet;
+  /** Both of them. */
+  shown: DecorationSet;
+  /** The link the caret is in was written just now: what somebody types does not shrink under their hands. */
+  fresh: boolean;
+}
+type Drawn = { key?: string; signs?: Sign[] };
+const EASE = 'cubic-bezier(0.25, 0.8, 0.35, 1)';
+const isSame = (one: Sign, other: Sign) => one.opens === other.opens && one.text === other.text;
+/** Whether these signs could stand there. */
+const fit = (doc: Node, at: number, signs: Sign[]) => {
+  if (at > doc.content.size) return false;
+  const there = signsAt(doc.resolve(at));
+  return signs.every((sign) => there.some((one) => isSame(one, sign)));
+};
+const inLink = (state: EditorState) => { const caret = caretIn(state); return caret !== null && spansAt(caret.$at).some(({ mark }) => mark.type.name === 'link'); };
 const key = new PluginKey<State>('markdownSigns');
 /** An address longer than that is cut in its middle, or the line around it would jump. */
 const LONGEST = 24;
@@ -36,16 +57,43 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
   // Before a rule or a key of anybody else.
   priority: 950,
 
-  addOptions: () => ({ enabled: () => true, address: (written) => written.trim() || null, addressLabel: () => 'Link address' }),
+  addOptions: () => ({ enabled: () => true, address: (written) => written.trim() || null, addressLabel: () => 'Link address', glideMs: 130 }),
 
   addProseMirrorPlugins() {
-    const { editor, options: { enabled, address: read, addressLabel } } = this;
+    const { editor, options: { enabled, address: read, addressLabel, glideMs } } = this;
     if (!hasSigns(editor.schema)) return [];
     const levels = (editor.extensionManager.extensions.find(({ name }) => name === 'heading')?.options as { levels?: number[] } | undefined)?.levels ?? [];
     let isComposing = false;
     /** Which end of a line a key has just led to. */
     let edge: 'start' | 'end' | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let sweep: ReturnType<typeof setTimeout> | undefined;
+    const glides = () => glideMs > 0 && typeof Element === 'function' && typeof Element.prototype.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const running = new WeakMap<Element, { way: 'in' | 'out'; run: Animation }>();
+    /** Just drawn, and not on the page yet. */
+    const coming: HTMLElement[] = [];
+    const named = new WeakMap<Element, string>();
+    /** From no width to its own, or back. A margin does that and leaves the line the height it has. */
+    const glide = (box: HTMLElement, way: 'in' | 'out') => {
+      const was = running.get(box);
+      if (was?.way === way) return;
+      const width = [...box.getClientRects()].reduce((all, rect) => all + rect.width, 0);
+      const { marginInlineEnd, opacity } = getComputedStyle(box);
+      const [none, whole] = [{ marginInlineEnd: `${-width}px`, opacity: 0 }, { marginInlineEnd: '0px', opacity: 1 }];
+      was?.run.cancel();
+      const run = box.animate([was ? { marginInlineEnd, opacity } : way === 'in' ? none : whole, way === 'in' ? whole : none], { duration: glideMs, easing: EASE, fill: way === 'out' ? 'forwards' : 'none' });
+      running.set(box, { way, run });
+    };
+
+    /** Takes away what has gone. Not in the middle of a word that is composed: it takes no room any more, and can wait. */
+    const clear = (view: EditorView) => {
+      sweep = undefined;
+      if (view.isDestroyed) return;
+      const { going } = key.getState(view.state)!;
+      const late = [...view.dom.querySelectorAll('.md-signs')].filter((box) => { const one = running.get(box); return one?.way === 'out' && one.run.playState !== 'finished'; });
+      if (view.composing || late.length) sweep = setTimeout(clear, READ_MS, view);
+      else if (going.find().length) tell(view, { going: DecorationSet.empty });
+    };
 
     /** The address of a link, which is a field once somebody goes there. */
     const field = (view: EditorView, box: HTMLElement, span: Span) => {
@@ -64,7 +112,7 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
         const now = signsAt(tr.doc.resolve(Math.min(view.posAtDOM(box, 0), tr.doc.content.size))).find(({ opens, span: { mark } }) => !opens && mark.eq(span.mark));
         if (now && href !== null) leadTo(tr, now.span, href || null);
         if (now && past) goTo(tr, now.span.to, past === 'after' ? signsAt(tr.doc.resolve(now.span.to)).findIndex(({ span: { mark } }) => mark.type === span.mark.type) + 1 : 0);
-        input.replaceWith(face(view, box, span));
+        input.replaceWith(face(view, box, span, false));
         view.dispatch(tr);
         if (past) view.focus();
       };
@@ -82,8 +130,9 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
       fit();
       return input;
     };
-    const face = (view: EditorView, box: HTMLElement, span: Span) => {
-      const words = make('span', 'md-address', short(String(span.mark.attrs.href ?? '')));
+    /** In passing it is only told that there is one: with all of it the rest of the line would be pushed away, and the lines below with it. */
+    const face = (view: EditorView, box: HTMLElement, span: Span, whole: boolean) => {
+      const words = make('span', 'md-address', whole ? short(String(span.mark.attrs.href ?? '')) : '…');
       words.addEventListener('mousedown', (event) => {
         if (event.button !== 0 || !view.editable) return;
         event.preventDefault();
@@ -96,14 +145,16 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
       return words;
     };
 
-    const draw = (signs: Sign[], left: boolean) => (view: EditorView) => {
+    const draw = (signs: Sign[], left: boolean, how: { key: string; whole: boolean; comes: boolean }) => (view: EditorView) => {
       const box = make('span', 'md-signs');
+      named.set(box, how.key);
+      if (how.comes) { how.comes = false; coming.push(box); }
       box.contentEditable = 'false';
       box.translate = false;
       for (const { span, opens, text } of signs) {
         const sign = make('span', 'md-sign', span.mark.type.name === 'link' && !opens ? '' : text);
         sign.dataset.sign = span.mark.type.name;
-        if (span.mark.type.name === 'link' && !opens) sign.append('](', face(view, sign, span), ')');
+        if (span.mark.type.name === 'link' && !opens) sign.append('](', face(view, sign, span, how.whole), ')');
         else sign.setAttribute('aria-hidden', 'true');
         box.append(sign);
       }
@@ -121,11 +172,12 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
       });
       return box;
     };
-    const widget = (at: number, signs: Sign[], left: boolean) => (signs.length ? [Decoration.widget(at, draw(signs, left), {
-      side: left ? -1 : 1, marks: [], ignoreSelection: true, stopEvent: () => true, key: `md ${left} ${signs.map(({ text, opens }) => `${opens} ${text}`).join(' ')}`,
-    })] : []);
-
-    const drawnIn = (state: EditorState): DecorationSet => {
+    /** `comes`: whether these were not there a moment ago. */
+    const drawnIn = (state: EditorState, whole: boolean, comes: (at: number, signs: Sign[]) => boolean): DecorationSet => {
+      const widget = (at: number, signs: Sign[], left: boolean) => {
+        const name = `md ${left} ${whole} ${signs.map(({ text, opens }) => `${opens} ${text}`).join(' ')}`;
+        return signs.length ? [Decoration.widget(at, draw(signs, left, { key: name, whole, comes: comes(at, signs) }), { side: left ? -1 : 1, marks: [], ignoreSelection: true, stopEvent: () => true, signs, key: name })] : [];
+      };
       const caret = caretIn(state);
       const { $from } = state.selection;
       const all: Decoration[] = [];
@@ -182,20 +234,38 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
       return true;
     };
 
+    const drawn = (tr: Transaction, now: State, kept: DecorationSet, old: EditorState, state: EditorState): State => {
+      if (!now.awake || !editor.isEditable || !enabled()) return { ...now, fresh: false, drawn: DecorationSet.empty };
+      // A line that changes while a word is composed drops the word, and one that moves under a pointer chooses others.
+      if (isComposing || now.held) return { ...now, drawn: kept };
+      const { selection } = state;
+      if (!(selection instanceof TextSelection)) return { ...now, fresh: false, drawn: DecorationSet.empty };
+      if (!selection.empty) return { ...now, fresh: false, drawn: kept.find(selection.from, selection.to).length || selection.$from.sameParent(selection.$to) ? kept : DecorationSet.empty };
+      const fresh = inLink(state) && (now.fresh || (tr.docChanged && !inLink(old)));
+      const there = kept.find();
+      const back = tr.docChanged ? tr.mapping.invert() : null;
+      // Letters that have just become signs stand where they stood.
+      const comes = (at: number, signs: Sign[]) => glides() && !there.some(({ from, spec }) => from === at && (spec as Drawn).signs?.some((one) => signs.some((sign) => isSame(one, sign)))) && (!back || fit(old.doc, back.map(at), signs));
+      return { ...now, fresh, drawn: drawnIn(state, fresh, comes) };
+    };
+
     return [new Plugin<State>({
       key,
       state: {
-        init: () => ({ awake: false, held: false, drawn: DecorationSet.empty }),
-        apply(tr, prev, _old, state) {
-          const now = { ...prev, ...tr.getMeta(key) as Partial<State> | undefined };
+        init: () => ({ awake: false, held: false, drawn: DecorationSet.empty, going: DecorationSet.empty, shown: DecorationSet.empty, fresh: false }),
+        apply(tr, prev, old, state) {
           const kept = prev.drawn.map(tr.mapping, tr.doc);
-          if (!now.awake || !editor.isEditable || !enabled()) return { ...now, drawn: DecorationSet.empty };
-          // A line that changes while a word is composed drops the word, and one that moves under a pointer chooses others.
-          if (isComposing || now.held) return { ...now, drawn: kept };
-          const { selection } = state;
-          if (!(selection instanceof TextSelection)) return { ...now, drawn: DecorationSet.empty };
-          if (!selection.empty) return { ...now, drawn: kept.find(selection.from, selection.to).length || selection.$from.sameParent(selection.$to) ? kept : DecorationSet.empty };
-          return { ...now, drawn: drawnIn(state) };
+          const now = { ...prev, going: prev.going.map(tr.mapping, tr.doc), ...tr.getMeta(key) as Partial<State> | undefined };
+          const next = drawn(tr, now, kept, old, state);
+          if (!glides() || !editor.isEditable || !enabled()) return { ...next, going: DecorationSet.empty, shown: next.drawn };
+          // What is still a sign of the text and only no longer shown goes slowly. What has become letters, or was taken away, is simply not one any more.
+          const shown = next.drawn.find();
+          const goes = [...now.going.find(), ...next.drawn === kept ? [] : kept.find()].filter(({ from, spec }) => {
+            const { signs } = spec as Drawn;
+            return signs && fit(tr.doc, from, signs) && !shown.some((one) => one.from === from && (one.spec as Drawn).signs?.some((sign) => signs.some((own) => isSame(own, sign))));
+          });
+          // Both take what they are given apart.
+          return { ...next, going: DecorationSet.create(tr.doc, [...goes]), shown: goes.length ? next.drawn.add(tr.doc, [...goes]) : next.drawn };
         },
       },
       // At the edge of a line one is outside of all signs, by the key as by a click.
@@ -208,7 +278,7 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
         return goTo(state.tr, caret.$at.pos, was === 'end' ? caret.signs.length : 0);
       },
       props: {
-        decorations: (state) => key.getState(state)?.drawn,
+        decorations: (state) => key.getState(state)?.shown,
         handleTextInput(view, from, to, text) {
           if (from !== to || view.composing) return false;
           if (text === '#' && enabled() && deepen(view, 1)) return true;
@@ -257,7 +327,20 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
           },
         },
       },
-      view: () => ({ destroy: () => clearTimeout(timer) }),
+      view: () => ({
+        update(view, was) {
+          for (const box of coming.splice(0)) if (box.isConnected) glide(box, 'in');
+          const going = key.getState(view.state)!.going.find();
+          if (!going.length && !key.getState(was)!.going.find().length) return;
+          for (const box of view.dom.querySelectorAll<HTMLElement>('.md-signs')) {
+            const goes = going.some(({ from, spec }) => (spec as Drawn).key === named.get(box) && view.posAtDOM(box, 0) === from);
+            // Come back to before they were gone, they are the same ones.
+            if (goes || running.get(box)?.way === 'out') glide(box, goes ? 'out' : 'in');
+          }
+          if (going.length) sweep ??= setTimeout(clear, glideMs + 20, view);
+        },
+        destroy: () => { clearTimeout(timer); clearTimeout(sweep); },
+      }),
     })];
   },
 });

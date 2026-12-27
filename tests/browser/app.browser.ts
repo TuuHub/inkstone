@@ -2834,7 +2834,9 @@ test('the cloud says how long ago the server got the text, and what is only here
   const told = page.getByRole('dialog', { name: 'Save status' });
   await expect(told).toContainText('Saved to the server');
   // It goes on counting while it is open.
-  await expect(told.locator('time')).toHaveText(/^[5-9] sec ago$/u);
+  const when = await told.locator('time').innerText();
+  await expect(told.locator('time')).not.toHaveText(when);
+  await expect(told.locator('time')).toHaveText(/^\d+ sec ago$/u);
   await page.keyboard.press('Escape');
   test.skip(browserName !== 'chromium', 'In the others Playwright does not cut a WebSocket that is open');
   await context.setOffline(true);
@@ -3707,6 +3709,25 @@ test('in Markdown mode the signs come back where the caret is, and are letters a
   await page.keyboard.type('#');
   await expect(text.getByRole('heading', { level: 3 })).toHaveText('标题');
   await expect.poll(seen).toBe('###标题');
+
+  // In passing a link only says that it leads somewhere, and what stands beside a sign glides.
+  await text.locator('p').nth(1).click();
+  await page.keyboard.press('End');
+  await expect.poll(seen).toBe('见这里。');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.evaluate(() => {
+    const glides: string[] = [];
+    Object.assign(window, { glides });
+    const { animate } = Element.prototype;
+    Element.prototype.animate = function (this: Element, frames, how) { if (this.matches('.md-signs')) glides.push(`${this.textContent} ${(frames as Keyframe[]).at(-1)!.opacity === 1 ? 'in' : 'out'}`); return animate.call(this, frames, how); };
+  });
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(seen).toBe('见[这里](…)。');
+  await page.keyboard.press('End');
+  await expect.poll(seen).toBe('见这里。');
+  expect(await page.evaluate(() => (window as unknown as { glides: string[] }).glides.toSorted())).toEqual(['[ in', '[ out', '](…) in', '](…) out']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await text.getByRole('heading', { level: 3 }).click();
 
   // Off again, and they are gone from under the caret.
   await turnMarkdown(page, 'off');

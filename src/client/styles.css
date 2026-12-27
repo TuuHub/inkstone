@@ -1404,7 +1404,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prose input.md-address { min-width: 4ch; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; outline: 0; color: var(--ink-2); font: inherit; field-sizing: content; }
 /* In the margin, so that the words of the heading stay where they are. Its number, or what an empty one says, stands before it. */
 .prose [data-signs] { position: relative; }
-.prose [data-signs]::after { content: attr(data-signs); position: absolute; top: 0; inset-inline-end: 100%; margin-inline-end: 0.4em; color: var(--ink-3); font-weight: 420; text-indent: 0; }
+.prose [data-signs]::after { content: attr(data-signs); position: absolute; top: 0; inset-inline-end: 100%; margin-inline-end: 0.4em; color: var(--ink-3); font-weight: 420; text-indent: 0; animation: appear var(--quick) var(--ease); }
 /* The buttons stand there too, for who points at it. */
 .ed:has(> .ed-insert[data-heading]) [data-signs]::after { visibility: hidden; }
 .prose hr { margin: 2em 0; border: 0; border-top: var(--hair) solid var(--line-2); cursor: pointer; }
@@ -2731,6 +2731,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* No gutter to stand in, and nothing to hover with: at the end of the empty line. */
   .ed-insert, .ed-insert[data-fold] { right: -8px; left: auto; margin: 0; padding: 0; }
   .ed-grip { display: none; }
+  .prose :is(h2, h3, h4) { transition: text-indent var(--quick) var(--ease); }
   .prose [data-signs] { text-indent: calc(var(--signs) * 0.65em + 0.3em); }
   .prose [data-signs]::after { inset-inline: 0 auto; margin: 0; }
   .ed:has(> .ed-insert[data-heading]) [data-signs]::after { visibility: visible; }
