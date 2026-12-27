@@ -103,7 +103,8 @@ const graph = new Graph({ container: canvas, async: false, interacting: false, p
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
   const written = board.items.map((item) => item.text ?? '').join('');
-  await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), document.fonts.load("450 14px 'Chinese Fitted'", written)]).catch(() => undefined);
+  // The Chinese ones have a file of their own for each of three weights: of words, of strong ones and of a heading.
+  await Promise.all([document.fonts.load("450 14px 'Inter Variable'"), ...[450, 550, 650].map((weight) => document.fonts.load(`${weight} 14px 'Chinese Fitted'`, written))]).catch(() => undefined);
   /** What is drawn: what is on the board, and under it what is not any more. */
   let { items, parts } = board;
   /** The board as it was, while what was changed since is looked at. */
