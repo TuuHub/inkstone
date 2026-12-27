@@ -272,7 +272,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Head of a page ------------------------------------------------------------------ */
 
 .head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); }
-.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font: var(--font-row); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .head-up { color: var(--ink-3); }
 .head-up:hover { color: var(--ink); }
 .head > .icon { flex: none; color: var(--ink-3); }
@@ -283,6 +283,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
   min-width: 0;
   padding: 0 8px;
   overflow: hidden;
+  font: var(--font-row);
   font-weight: 550;
   text-align: center;
   white-space: nowrap;
@@ -817,7 +818,7 @@ form.set-row { scroll-margin: 24px; }
 .want-mark .mark { background: none; font-size: 15px; }
 .want-mark .mark i { width: 20px; height: 20px; }
 .want-text { display: grid; flex: 1; min-width: 0; gap: 1px; padding-right: var(--space-3); }
-.want-text b { font-weight: 550; overflow-wrap: anywhere; }
+.want-text b { font: var(--font-row); font-weight: 550; overflow-wrap: anywhere; }
 .want-text a:hover { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .want-text small { font: var(--font-ui); color: var(--ink-3); }
 .want-text dl { display: grid; gap: 1px; font: var(--font-ui); }
@@ -2823,7 +2824,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .lend-found button:is(:hover, :focus-visible) { background: var(--hover); }
 .lend-people { max-height: min(320px, 45vh); margin-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
-.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; }
+.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; font: var(--font-row); }
 .lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lend-name > span:not(.ask) { margin-left: var(--space-2); color: var(--ink-3); }
 .lend-what { display: flex; align-items: center; gap: var(--space-half); }
