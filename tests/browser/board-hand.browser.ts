@@ -277,6 +277,11 @@ test('what an agent changes while the board is open is marked, and kept or taken
   await expect(decide).toHaveCount(0);
   await expect(mark).toHaveCount(0);
   await close(page);
+  // The text has the picture of what was reverted to, which is lower: the card shrinks when it is drawn, and is pointed at after that.
+  const shown = cardOf(page).frameLocator('iframe:not([data-next])');
+  await expect(shown.getByText('New')).toHaveCount(0);
+  await expect(shown.getByText('Draft')).toBeVisible();
+  await expect(cardOf(page).locator('iframe')).toHaveCount(1);
   await open(page);
   await expect(thing(page, 'Draft')).toHaveCount(1);
 });
