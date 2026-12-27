@@ -1,6 +1,7 @@
 import type { Mistakes } from '../models.ts';
 
 const DISK = 'src/client/sync/disk.ts';
+const FILES = 'src/client/sync/files.ts';
 
 export default {
   mistakes: [
@@ -16,5 +17,13 @@ export default {
     { model: 'disk.tear.ts', file: DISK, right: 'meta.put([...(before.result as Shut[] | undefined ?? []), ...shut], SHUT); };', wrong: 'meta.put(shut, SHUT); };', finds: 'no-word-is-lost' },
     // Another library takes this one's place, and what was put by for its writer goes with the old one.
     { model: 'disk.tear.ts', file: DISK, right: 'if (shut.result) meta.put(shut.result, SHUT);', wrong: '', finds: 'no-word-is-lost' },
+    // Two go to read what waits, and each sends it.
+    { model: 'pictures.tear.ts', file: FILES, right: 'if (sending) { asked = true; return; }', wrong: 'if (sending) asked = true;', finds: 'not-sent-again' },
+    // One kept while another was on its way waits until something else happens.
+    { model: 'pictures.tear.ts', file: FILES, right: 'if (asked) { asked = false; void sendWaiting(); }', wrong: 'asked = false;', finds: 'every-picture-is-sent' },
+    // It is forgotten as soon as it has arrived, and its name comes back.
+    { model: 'pictures.tear.ts', file: FILES, right: "await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));", wrong: "await store('readwrite', (files) => files.delete(id));", finds: 'its-address-takes-its-place' },
+    // Only what stands by itself gets its address, not what is inside another block.
+    { model: 'pictures.tear.ts', file: FILES, right: '      visit(child);\n    }', wrong: '    }', finds: 'its-address-takes-its-place' },
   ],
 } satisfies Mistakes;

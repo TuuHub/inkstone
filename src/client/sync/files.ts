@@ -216,6 +216,8 @@ export const whyNotSent = (error: unknown): string => (error instanceof Refused 
 
 let sync: Sync | null = null;
 let sending = false;
+/** Asked while that was so: what was kept meanwhile is not among what it went to read. */
+let asked = false;
 
 export function startFiles(with_: Sync): void {
   sync = with_;
@@ -235,7 +237,8 @@ export function startFiles(with_: Sync): void {
 export const filesWaiting = async (): Promise<boolean> => (await store<Waiting[]>('readonly', (files) => files.getAll())).some(({ blob }) => blob);
 
 export async function sendWaiting(): Promise<void> {
-  if (sending || !sync) return;
+  if (!sync) return;
+  if (sending) { asked = true; return; }
   sending = true;
   let again = false;
   try {
@@ -257,6 +260,7 @@ export async function sendWaiting(): Promise<void> {
   } finally {
     sending = false;
   }
+  if (asked) { asked = false; void sendWaiting(); }
   if (again) window.setTimeout(() => void sendWaiting(), 15_000);
 }
 
