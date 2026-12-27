@@ -20,13 +20,16 @@ export { partHtml };
 /** Which of the interface's own colours each tone is. */
 const HUES: Record<Tone, string> = { gray: 'var(--ink-3)', blue: 'var(--blue)', green: 'var(--green)', yellow: 'var(--yellow)', orange: 'var(--orange)', red: 'var(--red)' };
 
+const YELLOW = 'light-dark(#f5b800,var(--yellow))';
+
 /**
  * Every colour, corner and letter is one of the interface's (packages/ui/src/tokens.css),
  * and its buttons, chips, fields, rows and switches are the interface's own (parts.css):
  * a board looks like what it stands in, on light paper and on dark.
  */
 export const BOARD_CSS = [
-  ...Object.entries(HUES).map(([tone, hue]) => `.tone-${tone}{--hue:${hue}}`),
+  // `--wash`: the same where it is mixed into paper. Light paper makes the yellow of the interface brown.
+  ...Object.entries(HUES).map(([tone, hue]) => `.tone-${tone}{--hue:${hue};--wash:${tone === 'yellow' ? YELLOW : 'var(--hue)'}}`),
   '.inkboard{font-family:var(--sans)}',
   // For a page of its own, which has no base of the interface under it. Weaker than any part.
   ':where(.inkboard) *{box-sizing:border-box}',
@@ -42,9 +45,13 @@ export const BOARD_CSS = [
   '.inkboard .ink-part>:is(.button,.chip){display:flex;align-items:center}',
   // A thing has the size it was given, whoever looks: what is in it is as large as on a desk, and not as large as a finger wants it.
   '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}.inkboard .ink-part .chip{--h:var(--size-s)}.inkboard .ink-part .button{--h:var(--size-m)}.inkboard .ink-part :is(.segments,.field){--h:var(--size-l)}.inkboard .ink-part .switch{--thumb:14px}}',
-  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(45)};background:${tint(12)}}`,
-  '.inkboard .ink-part h3{font-weight:var(--weight-strong)}',
+  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(32)};background:${tint(8)}}`,
+  '.inkboard .ink-part h3{font-weight:650}',
+  // A card says what it is about in larger letters than what it says of it.
+  '.inkboard .ink-card.ink-about{padding:var(--space-5) var(--space-6)}',
+  '.inkboard .ink-about h3{font-size:calc(16px*var(--type));line-height:calc(24px*var(--type))}',
+  '.inkboard .ink-about p{line-height:calc(24px*var(--type))}',
   '.inkboard .ink-part p{color:var(--ink-2)}',
   '.inkboard .ink-part .chip.ink-fill{background:var(--press);color:var(--ink)}',
   `.inkboard .ink-part:is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>:is(.chip,.button-main).ink-fill{background:${tint(24)};color:var(--ink)}`,
@@ -57,9 +64,10 @@ export const BOARD_CSS = [
   '.inkboard .ink-stack{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1)}',
   '.inkboard .ink-stack label{color:var(--ink-2);font:var(--font-note)}',
   '.inkboard .ink-stack .field{display:flex;align-items:center;min-height:var(--h);background:var(--raise);border:var(--hair) solid var(--line-2)}',
-  '.inkboard .ink-callout{display:flex;flex-direction:column;justify-content:center;padding:var(--space-3) var(--space-4);border-radius:var(--radius-s);background:var(--hover)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-callout{background:${tint(16)}}`,
-  '.inkboard .ink-stat{align-items:flex-start}',
+  '.inkboard .ink-callout{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:center;column-gap:var(--space-3);padding:var(--space-4) var(--space-5);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
+  '.inkboard .ink-callout>svg{width:16px;height:16px;margin-top:calc((1lh - 16px) / 2);fill:none;stroke:var(--hue,var(--ink-3));stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-callout{border-color:${tint(32)};background:${tint(9)}}`,
+  '.inkboard .ink-stat{align-items:flex-start;padding-block:var(--space-4)}',
   '.inkboard .ink-stat strong{font:var(--font-title);font-size:28px;line-height:36px}',
   '.inkboard .ink-person{justify-content:flex-start;padding-block:var(--space-2)}',
   '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
@@ -67,16 +75,16 @@ export const BOARD_CSS = [
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
   // Lines of like length, so that no one letter is left alone on the last.
   '.inkboard .ink-part .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head);text-wrap:balance}',
-  '.inkboard .ink-section{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--hover);color:var(--ink-2)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-section{border-color:${tint(45)};background:${tint(8)}}`,
+  '.inkboard .ink-section{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-xl);background:var(--ground);color:var(--ink-2)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-section{border-color:${tint(26)};background:${tint(4)}}`,
   '.inkboard .ink-words{fill:var(--ink-2);font-family:var(--sans)}',
-  '.inkboard .ink-line{fill:none;stroke:var(--ink-3);stroke-width:1.25}',
+  '.inkboard .ink-line{fill:none;stroke:var(--ink-3);stroke-width:1.5;stroke-linecap:round}',
   '.inkboard .ink-line:not(.tone-none){stroke:var(--hue)}',
   '.inkboard marker path{fill:context-stroke;stroke:context-stroke}',
   '.inkboard .ink-label-ground{fill:var(--page)}',
   // Where a line is drawn from. Only the canvas shows them.
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
-  '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
+  '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
   ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...FLOWS_CSS,
 ].join('\n');

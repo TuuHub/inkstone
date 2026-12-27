@@ -28,10 +28,10 @@ export const SHAPES: Record<Shape, Draw> = {
 
 export const SHAPES_CSS: string[] = [
   '.inkboard .ink-shape{--fill:var(--raise);--edge:var(--line-2);--half:calc(var(--hair) / 2);position:relative;display:flex;flex-direction:column;justify-content:center;padding:var(--space-2) var(--space-3);text-align:center}',
-  `.inkboard ${TONED}>.ink-shape{--fill:${tint(12)};--edge:${tint(45)}}`,
+  `.inkboard ${TONED}>.ink-shape{--fill:${tint(8)};--edge:${tint(36)}}`,
   '.inkboard .ink-part .ink-shape>p{position:relative;min-width:0;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}',
   '.inkboard :is(.ink-rect,.ink-rounded,.ink-terminal,.ink-ellipse){border:var(--hair) solid var(--edge);background:var(--fill)}',
-  '.inkboard .ink-rect{border-radius:var(--radius-xs)}',
+  '.inkboard .ink-rect{border-radius:var(--radius-s)}',
   '.inkboard .ink-rounded{border-radius:var(--radius-l)}',
   // No rounder than this, however tall its words make it: they would stand outside its ends.
   '.inkboard .ink-terminal{padding-inline:min(var(--space-6),20%);border-radius:var(--space-12)}',
@@ -73,10 +73,10 @@ export const SHAPES_CSS: string[] = [
   `.inkboard ${TONED}>.ink-actor>svg{stroke:var(--hue)}`,
   '.inkboard .ink-actor>svg>path{fill:none}',
   // Paper of its own colour, yellow where none is said.
-  '.inkboard .tone-none>.ink-note{--hue:var(--yellow)}',
-  `.inkboard .ink-shape.ink-note{--fill:${tint(24)};padding:var(--space-4);border-radius:var(--radius-xs);background:var(--fill)}`,
+  '.inkboard .tone-none>.ink-note{--wash:light-dark(#f5b800,var(--yellow))}',
+  `.inkboard .ink-shape.ink-note{--fill:${tint(20)};padding:var(--space-4);border-radius:var(--radius-m);background:var(--fill)}`,
   // On the part, which would cut off a shadow of what is in it.
-  '.inkboard .ink-part:has(>.ink-note){border-radius:var(--radius-xs);box-shadow:var(--shadow-lift)}',
+  '.inkboard .ink-part:has(>.ink-note){border-radius:var(--radius-m);box-shadow:var(--shadow-lift)}',
 ];
 
 /** What agents are told: how large each is and what it makes of its `text`. */

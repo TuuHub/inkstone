@@ -29,7 +29,7 @@ const AROUND: Partial<Record<Part, (inside: number) => number>> = {
   parallelogram: (inside) => Math.min(inside + 40, inside / 0.6),
   ellipse: (inside) => inside / 0.72, diamond: (inside) => inside / 0.58,
   cylinder: (inside) => inside + 24, document: (inside) => inside + 24, note: (inside) => inside + 32, actor: (inside) => inside,
-  card: (inside) => inside + 34, stat: (inside) => inside + 34, person: (inside) => inside + 80, callout: (inside) => inside + 32,
+  card: (inside) => inside * 1.2 + 50, stat: (inside) => inside + 34, person: (inside) => inside + 80, callout: (inside) => inside + 70,
   text: (inside) => inside, heading: (inside) => inside * 1.43, checklist: (inside) => inside + 56,
   quote: (inside) => inside * 1.07 + 34, code: (inside) => inside * 1.07 + 34, kanban: (inside) => inside + 44,
 };

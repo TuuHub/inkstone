@@ -26,6 +26,13 @@ test('a table takes markdown, and every row has as many cells as the longest', (
   expect(first).toBeGreaterThan(14);
 });
 
+test('what lies over a board has no name that code is coloured by: it would lie over the words beside it', () => {
+  const page = readFileSync(join(import.meta.dir, '../parts/board.ts'), 'utf8');
+  const colours = [...CONTENT_CSS.join('\n').matchAll(/span\.ink-([a-z]+)/gu)].map(([, name]) => name);
+  expect(colours).toContain('mark');
+  expect(colours.filter((name) => new RegExp(`\\.ink-${name}(?![\\w-])`, 'u').test(page))).toEqual([]);
+});
+
 test('code is coloured as in an article, and its first line names the language', () => {
   const made = html('code', 'js\nconst a = "<b>";');
   expect(made).toContain('<span class="ink-key">const</span>');

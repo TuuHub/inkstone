@@ -69,14 +69,14 @@ test('a funnel is as wide at each stage as its number', () => {
   // Without numbers it still narrows, and a colon that no number follows is part of the name.
   expect(widths('A\nB\nC')).toEqual([100, 70, 40]);
   expect(drawn('funnel', 'Note: soon')).toContain('<p>Note: soon</p>');
-  expect(drawn('funnel', 'Step 2: sign up: 40%')).toContain('<p>Step 2: sign up</p><i style="width:100.0%"></i><b>40%</b>');
+  expect(drawn('funnel', 'Step 2: sign up: 40%')).toContain('<p>Step 2: sign up</p><i style="width:100.0%;opacity:1.00"></i><b>40%</b>');
   for (const text of [`a: ${'9'.repeat(400)}\nb: 1`, 'a: -5\nb: -1', 'a: 0', '']) for (const width of widths(text)) expect(width >= 0 && width <= 100).toBe(true);
   expect(FLOWS.funnel('', [], '')).toContain('<li>');
 });
 
 test('a funnel takes a first line without a number for its title, where later ones have one', () => {
   const html = drawn('funnel', '本季每一步还剩多少\n线索: 3200 条\n签约: 96 家');
-  expect(html).toContain('<div class="ink-titled"><h3>本季每一步还剩多少</h3><ol class="ink-funnel">');
+  expect(html).toContain('<div class="ink-chart"><h3>本季每一步还剩多少</h3><ol class="ink-funnel">');
   expect(all(html, /<p>([^<]*)<\/p>/gu)).toEqual(['线索', '签约']);
   const timed = drawn('funnel', '14:00 到 14:50 的转化\nSeen: 90\nPaid: 9');
   expect(timed).toContain('<h3>14:00 到 14:50 的转化</h3>');

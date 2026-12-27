@@ -131,18 +131,18 @@ export const CONTENT_CSS: string[] = [
   '.inkboard .ink-checklist li[data-done]>i::after{content:"";display:block;width:100%;height:100%;background:var(--on-accent);mask:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'1.5 1.5 10 10\'%3E%3Cpath d=\'M3 6.8l2.4 2.4L10 4.2\' fill=\'none\' stroke=\'%23000\' stroke-width=\'1.5\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E") center/100% no-repeat}',
 
   // A grid, so that the table is as tall as its box and the rows share the room.
-  '.inkboard .ink-table{display:grid;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise);overflow:hidden}',
+  '.inkboard .ink-table{display:grid;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise);overflow:hidden}',
   '.inkboard .ink-table table{width:100%;table-layout:fixed;border-collapse:collapse}',
   '.inkboard .ink-table :is(th,td){padding:var(--space-1) var(--space-3);text-align:start;vertical-align:middle;overflow:hidden}',
-  '.inkboard .ink-table th{height:var(--size-l);background:var(--hover);font-weight:var(--weight-strong)}',
+  '.inkboard .ink-table th{height:var(--size-l);background:var(--ground);color:var(--ink-2);font-weight:var(--weight-strong)}',
   '.inkboard .ink-table tbody tr{border-top:var(--hair) solid var(--line-2)}',
-  `.inkboard ${TONED}>.ink-table{border-color:${tint(45)}}`,
-  `.inkboard ${TONED}>.ink-table th{background:${tint(20)}}`,
+  `.inkboard ${TONED}>.ink-table{border-color:${tint(32)}}`,
+  `.inkboard ${TONED}>.ink-table th{background:${tint(8)}}`,
 
-  '.inkboard .ink-code{padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:color-mix(in oklab,var(--page),var(--ink) 4%)}',
-  '.inkboard .ink-code pre{font:var(--font-code);white-space:pre-wrap;tab-size:2;font-variant-ligatures:none;direction:ltr;text-align:left}',
+  '.inkboard .ink-code{display:grid;padding:var(--space-1);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
+  '.inkboard .ink-code pre{padding:var(--space-2) var(--space-3);border-radius:var(--radius-m);background:var(--raise);box-shadow:var(--shadow-edge);font:var(--font-code);white-space:pre-wrap;tab-size:2;font-variant-ligatures:none;direction:ltr;text-align:left}',
   '.inkboard .ink-code code{font:inherit}',
-  `.inkboard ${TONED}>.ink-code{border-color:${tint(45)};background:${tint(10)}}`,
+  `.inkboard ${TONED}>.ink-code{border-color:${tint(32)};background:${tint(8)}}`,
   // As strong as the rule of the `text` component, whose class one of these shares.
   ...Object.entries(COLOURS).map(([name, colour]) => `.inkboard .ink-part .ink-code span.ink-${name}{display:inline;color:${colour}}`),
   '.inkboard .ink-code span.ink-added{background:var(--added-soft)}',

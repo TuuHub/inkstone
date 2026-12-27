@@ -32,7 +32,7 @@ function launch(): Said[] {
   /** By the week, from 1, and how many it takes. */
   const x = (week: number) => 112 + (week - 1) * 232;
   const task = (name: string, week: number, y: number, weeks = 1, more: object = {}) => say('rounded', x(week), y, name, { w: weeks * 232 - 56, h: 56, ...more });
-  const risk = (name: string, week: number, y: number) => say('callout', x(week), y, name, { w: 176, tone: 'red' });
+  const risk = (name: string, week: number, y: number) => say('callout', x(week), y, name, { w: 216, tone: 'red' });
   const team = (name: string, y: number, h: number) => frame(name, 0, y, 1512, h);
   return [
     head('随行杯 Pro 发布计划', 480),
@@ -62,13 +62,13 @@ function journey(): Said[] {
   const row = (name: string, y: number) => at(`row-${name}`, 'text', 0, y, name, { w: 80 });
   return [
     head('第一次约私教课', 400),
-    row('阶段', 72), row('在做什么', 168), row('心里想', 276), row('心情', 368), row('卡在哪', 464),
+    row('阶段', 72), row('在做什么', 168), row('心里想', 276), row('心情', 368), row('卡在哪', 471),
     ...STAGES.flatMap(([stage, does, thinks, feels, stuck], n) => [
       at(`s${n}`, 'terminal', x(n), 56, stage, { w: 176, h: 56, tone: 'blue' }),
       at(`d${n}`, 'rect', x(n), 144, does, { w: 176 }),
       at(`t${n}`, 'quote', x(n), 248, thinks, { w: 176, h: 80 }),
       at(`e${n}`, 'tag', x(n), 368, feels, { w: 176, tone: n === 0 ? 'green' : 'orange' }),
-      at(`p${n}`, 'card', x(n), 424, `卡在\n${stuck}`, { w: 176, h: 104, tone: 'red' }),
+      at(`p${n}`, 'card', x(n), 424, `卡在\n${stuck}`, { w: 176, h: 118, tone: 'red' }),
     ]),
     ...STAGES.slice(1).map((_, n) => to(`s${n}`, `s${n + 1}`)),
     at('mood', 'trend', 112, 560, '心情起伏（满分 5 分）\n听说: 4\n注册: 2\n挑教练: 3\n约课付款: 2\n到店上课: 3\n课后: 4', { w: 1296, h: 200 }),

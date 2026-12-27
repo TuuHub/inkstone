@@ -49,12 +49,12 @@ test('what an agent changed on a board is marked on it, with the words that went
   await expect(bar.locator('.agent-said')).toHaveAttribute('data-tip', /^as we agreed/u);
   await bar.getByRole('button', { name: 'Show changes' }).click();
 
-  const marked = (change: string, id: string) => shown.locator(`.ink-mark:not(.ink-before)[data-change=${change}][data-id=${id}]`);
+  const marked = (change: string, id: string) => shown.locator(`.ink-differs:not(.ink-before)[data-change=${change}][data-id=${id}]`);
   await expect(marked('added', 'n')).toBeVisible();
   await expect(marked('changed', 'a')).toBeVisible();
   await expect(marked('changed', 'k')).toBeVisible();
   await expect(marked('removed', 'c')).toBeVisible();
-  await expect(shown.locator('.ink-mark')).toHaveCount(4);
+  await expect(shown.locator('.ink-differs')).toHaveCount(4);
   // What is gone is there as it was, and faint.
   await expect(shown.locator('.x6-node[data-gone]')).toContainText('Old step');
   // The words that went stand by the new, and of a list also those that came.
@@ -70,7 +70,7 @@ test('what an agent changed on a board is marked on it, with the words that went
   await expect(textOf(page).locator('.board-changes li')).toHaveText(named);
   // All that is said is in sight.
   await expect.poll(() => shown.locator(':root').evaluate(() => {
-    const low = Math.max(...[...document.querySelectorAll('.ink-mark, .ink-words-was')].map((one) => one.getBoundingClientRect().bottom));
+    const low = Math.max(...[...document.querySelectorAll('.ink-differs, .ink-words-was')].map((one) => one.getBoundingClientRect().bottom));
     return low - innerHeight;
   })).toBeLessThanOrEqual(1);
   await page.screenshot({ path: process.env.SHOT ?? 'test-results/board-changes.png' });
@@ -80,7 +80,7 @@ test('what an agent changed on a board is marked on it, with the words that went
   await expect(marked('removed', 'c')).toBeVisible();
 
   await bar.getByRole('button', { name: 'Collapse' }).click();
-  await expect(shown.locator('.ink-mark, .ink-words-was, [data-gone]')).toHaveCount(0);
+  await expect(shown.locator('.ink-differs, .ink-words-was, [data-gone]')).toHaveCount(0);
   await expect(shown.getByText('Old step')).toHaveCount(0);
   await expect(textOf(page).locator('.board-changes')).toHaveCount(0);
 
@@ -90,7 +90,7 @@ test('what an agent changed on a board is marked on it, with the words that went
   const history = page.getByRole('dialog', { name: 'Version history' });
   await expect(history.locator('.board-changes li')).toHaveText(named);
   const old = history.locator('.ed-widget').last().frameLocator('iframe:not([data-next])');
-  const mark = old.locator('.ink-mark[data-id=n]');
+  const mark = old.locator('.ink-differs[data-id=n]');
   await expect(mark).toBeVisible();
   const apart = async () => {
     const [outline, thing] = [(await mark.boundingBox())!, (await old.locator('.x6-node[data-cell-id=n] .ink-body').boundingBox())!];
@@ -106,6 +106,6 @@ test('what an agent changed on a board is marked on it, with the words that went
   expect(await apart()).toMatchObject({ wide: before.wide, from: before.from });
   await old.getByRole('button', { name: 'Open large' }).click();
   const large = page.frameLocator('dialog:not(.dialog-history) > iframe');
-  await expect(large.locator('.ink-mark[data-id=n]')).toBeVisible();
+  await expect(large.locator('.ink-differs[data-id=n]')).toBeVisible();
   await expect(large.locator('.ink-words-was[data-id=a] del')).toHaveText(['Draft it']);
 });

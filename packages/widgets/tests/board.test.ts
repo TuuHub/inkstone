@@ -15,9 +15,9 @@ const by = (board: Board) => Object.fromEntries(board.items.map((item) => [item.
 test('a board is its list, and says what is wrong with one that is not', () => {
   expect(kindOf(code())).toBe('board');
   expect(codeIn(`Here:\n\n\`\`\`json\n${code()}\n\`\`\``)).toBe(code());
-  expect(by(BOARD).a).toMatchObject({ w: 240, h: 80 });
+  expect(by(BOARD).a).toMatchObject({ w: 240, h: 94 });
   // What is not known of a thing is left out, and a line goes with what it joined.
-  expect(boardFrom(code({ id: 'a', kind: 'card', x: 0, y: 0, color: 'red' }, { id: 'l', kind: 'line', from: 'a', to: 'gone' })).items).toEqual([{ id: 'a', kind: 'card', x: 0, y: 0, w: 240, h: 80 }]);
+  expect(boardFrom(code({ id: 'a', kind: 'card', x: 0, y: 0, color: 'red' }, { id: 'l', kind: 'line', from: 'a', to: 'gone' })).items).toEqual([{ id: 'a', kind: 'card', x: 0, y: 0, w: 240, h: 94 }]);
   for (const [bad, why] of [
     [{ id: 'a', kind: 'star', x: 0, y: 0 }, '"kind" is one of'],
     [{ id: 'a', kind: 'card' }, 'needs "x" and "y"'],

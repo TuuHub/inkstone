@@ -20,6 +20,8 @@ const BESIDE = 48;
 export const PAD = 24;
 /** As wide as rows of a grid get, so that an article does not have to shrink the board (board-notes.ts). */
 const ROW = 900;
+/** As wide as things that nothing joins get in one row of a frame. */
+const LAYER = 1240;
 
 /** How far down in a frame of this width what it holds begins: under its title. */
 export const head = (text: string | undefined, width: number): number => (text?.trim() ? 24 + 20 * lines(text.trim().split('\n').slice(0, 1), width - 32) : PAD);
@@ -77,7 +79,7 @@ function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map
   for (const { from, to } of downwards) {
     const [a, b] = [out.get(from)!, out.get(to)!];
     const off = a[across] + a[size] / 2 - (b[across] + b[size] / 2);
-    if (off && Math.abs(off) <= 12) b[across] += off;
+    if (off && Math.abs(off) <= BESIDE / 2) b[across] += off;
   }
   return out;
 }
@@ -87,7 +89,7 @@ function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map
  * joined follows in the direction of the whole; chains of their own, where that
  * is to the right, stand one below another.
  */
-function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map<string, Box> {
+function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>, pitch = 0): Map<string, Box> {
   const byId = new Map(things.map((one) => [one.id, one]));
   const own = links.filter(({ from, to }) => from !== to);
   const parts = joinedBy(things.map((one) => one.id), own).map((ids) => {
@@ -106,11 +108,31 @@ function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map<st
   const out = new Map<string, Box>();
   let at = 0;
   for (const { boxes, around } of parts) {
-    const [left, top] = across ? [at, framed ? 0 : (tallest - around.h) / 2] : [down ? (widest - around.w) / 2 : 0, at];
+    // Each in a stretch of its own, all as long as they are in the layers it belongs to.
+    const [long, gap] = pitch ? [pitch, 0] : [across ? around.w : around.h, GAP];
+    const start = at + (pitch ? (pitch - (across ? around.w : around.h)) / 2 : 0);
+    // A heading begins where what it is over begins.
+    const over = parts.length > 1 && boxes.size === 1 && byId.get([...boxes.keys()][0]!)!.kind === 'heading';
+    const [left, top] = across ? [start, framed ? 0 : (tallest - around.h) / 2] : [down && !over ? (widest - around.w) / 2 : 0, start];
     for (const [id, box] of boxes) out.set(id, { ...box, x: box.x - around.x + left, y: box.y - around.y + top });
-    at += (across ? around.w : around.h) + GAP;
+    at += long + gap;
   }
   return out;
+}
+
+/** Frames that follow one another, none beside another, are as broad as each other and in line. */
+function evened(boxes: Map<string, Box>, members: Thing[], dir: Exclude<Dir, 'grid'>): void {
+  const frames = members.filter((one) => one.kind === 'frame').map((one) => ({ id: one.id, box: boxes.get(one.id)! }));
+  const [across, broad, along, long] = dir === 'TB' || dir === 'BT' ? ['x', 'w', 'y', 'h'] as const : ['y', 'h', 'x', 'w'] as const;
+  const parted = (a: Box, b: Box) => a[along] + a[long] <= b[along] || b[along] + b[long] <= a[along];
+  if (frames.length < 2 || frames.some(({ box }, at) => frames.slice(at + 1).some((other) => !parted(box, other.box)))) return;
+  const most = Math.max(...frames.map(({ box }) => box[broad]));
+  const middle = frames.reduce((sum, { box }) => sum + box[across] + box[broad] / 2, 0) / frames.length;
+  const next = frames.map(({ id, box }) => ({ id, box: { ...box, [across]: middle - most / 2, [broad]: most } }));
+  const framed = new Set(frames.map(({ id }) => id));
+  const others = [...boxes].filter(([id]) => !framed.has(id)).map(([, box]) => box);
+  if (next.some(({ box }) => others.some((other) => near(box, other, 0)))) return;
+  for (const { id, box } of next) boxes.set(id, box);
 }
 
 /**
@@ -133,22 +155,31 @@ export function layOut(things: readonly Thing[], links: readonly Link[], root?: 
   });
 
   const places = new Map<string | undefined, Map<string, Box>>();
+  /** The layers: frames whose things stand in one row, or one column, across the way the frames follow. */
+  const layers = new Map<string, 'x' | 'y'>();
+  const pitches = new Map<string, number>();
   function level(of: string | undefined, dir: Dir): { w: number; h: number } {
     const members = inside.get(of) ?? [];
     for (const member of members) {
       if (!inside.has(member.id)) continue;
       const joined = between(member.id).length > 0;
-      const next: Dir = member.dir ?? (dir === 'grid' && joined ? 'TB' : dir);
+      // What nothing in a frame joins stands beside each other, across the way the frames follow: a layer of a drawing in layers.
+      const own = inside.get(member.id)!;
+      const beside: Dir = dir === 'LR' || dir === 'RL' ? 'TB' : dir === 'grid' ? 'grid' : own.reduce((sum, one) => sum + one.w + BESIDE, -BESIDE) <= LAYER ? 'LR' : 'grid';
+      const next: Dir = member.dir ?? (joined ? (dir === 'grid' ? 'TB' : dir) : beside);
+      if (!member.dir && !joined && next !== 'grid' && own.length > 1 && own.every((one) => one.kind !== 'frame')) layers.set(member.id, next === 'LR' ? 'x' : 'y');
       const held = level(member.id, next);
       const wide = Math.max(member.w, held.w + 2 * PAD, Math.min(360, member.text ? 32 + 8 * member.text.split('\n')[0]!.length : 0));
       Object.assign(member, { w: wide, h: Math.max(member.h, head(member.text, wide) + held.h + PAD) });
     }
-    const boxes = !members.length ? new Map<string, Box>() : dir === 'grid' ? grid(members, of === undefined ? ROW : ROW - 2 * PAD) : flow(members, between(of), dir);
+    const boxes = !members.length ? new Map<string, Box>() : dir === 'grid' ? grid(members, of === undefined ? ROW : ROW - 2 * PAD) : flow(members, between(of), dir, of === undefined ? 0 : pitches.get(of));
+    if (dir !== 'grid') evened(boxes, members, dir);
     places.set(of, boxes);
     const around = bounds(boxes.values());
     return { w: around.w, h: around.h };
   }
-  level(undefined, root ?? (links.some(({ from, to }) => from !== to) ? 'TB' : 'grid'));
+  const whole = root ?? (links.some(({ from, to }) => from !== to) ? 'TB' : 'grid');
+  level(undefined, whole);
 
   const out = new Map<string, Box>();
   /** What each frame holds is set out from its corner, in the middle of its width. */
@@ -158,11 +189,52 @@ export function layOut(things: readonly Thing[], links: readonly Link[], root?: 
       out.set(id, whole);
       if (!inside.has(id)) continue;
       const held = bounds(places.get(id)!.values());
-      settle(id, whole.x + (whole.w - held.w) / 2, whole.y + head(byId.get(id)!.text, whole.w));
+      settle(id, whole.x + (whole.w - held.w) / 2 - held.x, whole.y + head(byId.get(id)!.text, whole.w) - held.y);
     }
   }
-  settle(undefined, 0, 0);
+  const begin = () => { const { x, y } = bounds(places.get(undefined)!.values()); settle(undefined, -x, -y); };
+  begin();
+  if (layers.size && inLayers(byId, links, inside, layers, pitches, out)) {
+    level(undefined, whole);
+    begin();
+  }
   return out;
+}
+
+/**
+ * Puts what stands in each layer in the order of what it is joined to in the
+ * layers before it, where fewer lines cross then, and has layers of as many
+ * things stand in the same columns. Whether anything is to be laid out again.
+ */
+function inLayers(byId: ReadonlyMap<string, Thing>, links: readonly Link[], inside: Map<string | undefined, Thing[]>, layers: ReadonlyMap<string, 'x' | 'y'>, pitches: Map<string, number>, out: ReadonlyMap<string, Box>): boolean {
+  let again = false;
+  const place = new Map([...out].map(([id, box]) => [id, { x: box.x + box.w / 2, y: box.y + box.h / 2 }]));
+  const joins = new Map<string, string[]>();
+  for (const { from, to } of links) for (const [a, b] of [[from, to], [to, from]] as const) joins.set(a, [...joins.get(a) ?? [], b]);
+  const order = [...layers].map(([id, axis]) => ({ id, axis, on: axis === 'x' ? out.get(id)!.y : out.get(id)!.x })).sort((a, b) => a.on - b.on);
+  for (const { id, axis, on } of order) {
+    const members = inside.get(id)!;
+    const before = new Map(members.map((one) => [one.id, (joins.get(one.id) ?? [])
+      .filter((other) => byId.get(other)?.parent !== id && place.has(other) && place.get(other)![axis === 'x' ? 'y' : 'x'] < on).map((other) => place.get(other)![axis])]));
+    const mean = (one: Thing) => { const all = before.get(one.id)!; return all.reduce((sum, at) => sum + at, 0) / all.length; };
+    const crossings = (list: Thing[]) => list.reduce((sum, a, i) => sum + list.slice(i + 1).reduce((so, b) => so + before.get(a.id)!.reduce((n, at) => n + before.get(b.id)!.filter((to) => to < at).length, 0), 0), 0);
+    // What is joined to nothing before it keeps its place.
+    const joined = members.filter((one) => before.get(one.id)!.length).toSorted((a, b) => mean(a) - mean(b));
+    const next = members.map((one) => (before.get(one.id)!.length ? joined.shift()! : one));
+    if (crossings(next) >= crossings(members)) continue;
+    const stands = members.map((one) => place.get(one.id)![axis]);
+    next.forEach((one, at) => { place.get(one.id)![axis] = stands[at]!; });
+    inside.set(id, next);
+    again = true;
+  }
+  const alike = Map.groupBy(layers, ([id, axis]) => JSON.stringify([byId.get(id)!.parent, axis, inside.get(id)!.length]));
+  for (const group of alike.values()) {
+    const sizes = group.flatMap(([id, axis]) => inside.get(id)!.map((one) => (axis === 'x' ? one.w : one.h)));
+    if (group.length < 2 || sizes.every((size) => size === sizes[0])) continue;
+    for (const [id] of group) pitches.set(id, Math.max(...sizes) + GAP);
+    again = true;
+  }
+  return again;
 }
 
 // --- Lines ----------------------------------------------------------------------------------------

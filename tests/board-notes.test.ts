@@ -46,7 +46,7 @@ test('a number that wraps, a list and a switch are as tall to the notes as they 
     { id: 'spent', kind: 'stat', x: 352, y: 124, w: 94, text: '3280 元\n本月支出' },
     { id: 'last', kind: 'list', x: 352, y: 224, w: 196, h: 128, text: '最近三笔\n午饭 32 元\n地铁 6 元\n超市 158.5 元' },
   ]);
-  expect(stats).toEqual(['"spent" grows to about 122 high for its words and runs into "last": put "last" at y 270 or lower.']);
+  expect(stats).toEqual(['"spent" grows to about 130 high for its words and runs into "last": put "last" at y 278 or lower.']);
   const list = notes([
     { id: 'last', kind: 'list', x: 344, y: 292, w: 212, h: 132, text: '最近三笔\n午饭\u300032 元\n地铁\u30006 元\n超市\u3000158.5 元' },
     { id: 'add', kind: 'button', x: 344, y: 436, w: 212, h: 40, text: '＋ 记一笔' },

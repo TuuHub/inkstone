@@ -44,8 +44,8 @@ export interface Board { board: 1; id?: string; parts?: Record<string, Custom>; 
 
 /** How large one is that does not say: as large as it is in the interface. */
 export const SIZES: Record<Part | 'html', [number, number]> = {
-  card: [240, 80], button: [120, 32], tag: [88, 24], list: [240, 120], segments: [240, 32], switch: [220, 48], field: [240, 56],
-  callout: [280, 48], stat: [160, 88], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
+  card: [240, 94], button: [120, 32], tag: [88, 24], list: [240, 120], segments: [240, 32], switch: [220, 48], field: [240, 56],
+  callout: [280, 54], stat: [160, 94], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
   rect: [160, 72], rounded: [160, 72], terminal: [160, 56], ellipse: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
   hexagon: [176, 80], cylinder: [144, 104], document: [160, 96], actor: [64, 112], note: [176, 176],
   checklist: [240, 128], table: [360, 160], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],

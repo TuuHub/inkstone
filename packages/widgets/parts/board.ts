@@ -57,9 +57,9 @@ const MARK_CSS = [
   // What is not as it was, while somebody looks at what was changed: outlines and words over the board, as large however small it is shown.
   // Over the board and no larger than it: brought nearer, what is said goes with it.
   '.ink-over{position:absolute;inset:0;overflow:hidden;pointer-events:none}',
-  '.ink-mark{position:absolute;pointer-events:none;border:2px solid var(--mark);border-radius:var(--radius-s)}',
+  '.ink-differs{position:absolute;pointer-events:none;border:2px solid var(--mark);border-radius:var(--radius-s)}',
   '[data-change=added]{--mark:var(--added)}[data-change=changed]{--mark:var(--yellow)}[data-change=removed]{--mark:var(--danger)}',
-  '.ink-mark:is([data-change=removed],.ink-before){border-style:dashed}.ink-before{border-width:1px}',
+  '.ink-differs:is([data-change=removed],.ink-before){border-style:dashed}.ink-before{border-width:1px}',
   '.ink-words-was{position:absolute;display:flex;flex-direction:column;align-items:flex-start;padding:0 var(--space-1);border:var(--hair) solid var(--mark);border-radius:var(--radius-xs);background:var(--raise);font:var(--font-note);line-height:16px}',
   '.ink-words-was>*{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
   '.ink-words-was del{color:var(--ink-3);text-decoration:line-through}',
@@ -133,7 +133,7 @@ void (async () => {
     const said: DOMRect[] = [];
     const outline = (change: string, at: { x: number; y: number; width: number; height: number }, id: string, before = false) => {
       const one = document.createElement('div');
-      one.className = before ? 'ink-mark ink-before' : 'ink-mark';
+      one.className = before ? 'ink-differs ink-before' : 'ink-differs';
       Object.assign(one.dataset, { change, id });
       Object.assign(one.style, { left: `${at.x - 2}px`, top: `${at.y - 2}px`, width: `${at.width}px`, height: `${at.height}px` });
       over.append(one);

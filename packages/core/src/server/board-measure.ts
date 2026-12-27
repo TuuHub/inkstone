@@ -34,7 +34,7 @@ function letter(one: string, { size = 14, bold, even, mono }: Type): number {
   if (FULL.test(one)) return size;
   if (mono) return size * 0.6;
   const own = even && /\d/u.test(one) ? 9 : ASCII[one.codePointAt(0)! - 32] ?? (one === '·' ? 4.1 : 8.4);
-  return own * (size / 14) * (bold ? 1.03 : 1);
+  return own * (size / 14) * (bold ? 1.05 : 1);
 }
 /** How wide words are in one line. */
 export const across = (words: string, type: Type = {}) => [...taking(words)].reduce((sum, one) => sum + letter(one, type), 0);
@@ -85,14 +85,14 @@ const shape = (less: (w: number) => number, more: number) => (all: string[], w: 
 const slope = (most: number) => (w: number) => 2 * Math.min(most, w / 5);
 
 /** The title of a chart, and the gap under it. */
-const chartTitle = (title: string, w: number) => (title ? lines([title], w - 26, { anywhere: true }) * 20 + 8 : 0);
+const chartTitle = (title: string, w: number) => (title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 8 : 0);
 /** Columns, and their labels below in one line, or in two where one does not fit and the columns are not too narrow for that. */
 function plot(all: string[], w: number): number {
   const { title, data } = read(all.join('\n'));
-  const each = (w - 26) / Math.max(1, data.length);
+  const each = (w - 34) / Math.max(1, data.length);
   const labels = data.map((one) => one.label).filter(Boolean);
   const ticks = !labels.length ? 0 : each < fit(LABELS, Math.max(...labels.map((label) => longest(label) + 4))) || labels.every((label) => across(label, { size: 12 }) <= each) ? 24 : 44;
-  return 26 + chartTitle(title, w) + 64 + ticks;
+  return 34 + chartTitle(title, w) + 64 + ticks;
 }
 
 /** By kind, how tall it has to be for these lines of words at this width. A kind that is not here keeps the height it has. */
@@ -112,10 +112,10 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
   actor: (all, w) => Math.max(112, 56 + 2 * lines(all, w, { anywhere: true }) * 20),
   text: (all, w) => lines(all, w) * 20,
   heading: (all, w) => lines(all, w, { size: 20 }) * 28,
-  callout: (all, w) => lines(all, w - 32) * 20 + 24,
-  card: ([first = '', ...rest], w) => 26 + lines([first], w - 34, { bold: true }) * 20 + (rest.length ? 4 + lines(rest, w - 34) * 20 : 0),
+  callout: (all, w) => lines(all, w - 70) * 20 + 34,
+  card: ([first = '', ...rest], w) => 42 + lines([first], w - 50, { size: 16, bold: true }) * 24 + (rest.length ? 4 + lines(rest, w - 50) * 24 : 0),
   // The first line is the number, in large letters.
-  stat: ([first = '', ...rest], w) => 30 + lines([first], w - 34, { size: 28, bold: true }) * 36 + lines(rest, w - 34) * 20,
+  stat: ([first = '', ...rest], w) => 38 + lines([first], w - 34, { size: 28, bold: true }) * 36 + lines(rest, w - 34) * 20,
   person: ([first = '', ...rest], w) => 18 + Math.max(32, (lines([first], w - 78, { bold: true }) + lines(rest, w - 78)) * 20),
   // A title, then rows of one line each, which are cut short.
   list: ([first = '', ...rest], w) => 26 + lines([first], w - 34, { bold: true }) * 20 + rest.length * 36,
@@ -149,25 +149,25 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
   // Rows of one height, the tallest.
   funnel: (all, w) => {
     const { title, stages } = funnelRead(all.join('\n'));
-    const column = (said: string[], share: number, bold: boolean) => Math.min((w - 26) * share, Math.max(14, ...said.map((one) => across(one, { bold }))));
+    const column = (said: string[], share: number, bold: boolean) => Math.min((w - 34) * share, Math.max(14, ...said.map((one) => across(one, { bold }))));
     const names = column(stages.map(({ label }) => label), 0.4, false);
     const counts = column(stages.map(({ count }) => count), 0.45, true);
     const row = Math.max(32, ...stages.map(({ label, count }) => 20 * Math.max(lines([label], names, { anywhere: true }), lines([count], counts, { anywhere: true }))));
-    return 26 + Math.max(1, stages.length) * (row + 2) - 2 + (title ? lines([title], w, { bold: true }) * 20 + 8 : 0);
+    return 34 + Math.max(1, stages.length) * (row + 2) - 2 + chartTitle(title, w);
   },
   progress: (all, w) => {
     const { title, data } = read(all.join('\n'), step);
-    const rows = data.reduce((sum, one) => sum + lines([one.label], w - 38 - Math.min((w - 26) / 2, across(one.said, { size: 12, even: true })), { anywhere: true }) * 20 + 20, -8);
-    return 26 + chartTitle(title, w) + (data.length ? rows : 8);
+    const rows = data.reduce((sum, one) => sum + lines([one.label], w - 46 - Math.min((w - 34) / 2, across(one.said, { size: 12, even: true })), { anywhere: true }) * 20 + 20, -8);
+    return 34 + chartTitle(title, w) + (data.length ? rows : 8);
   },
   // A ring, with its names beside it.
   pie: (all, w) => {
     const { title, data } = read(all.join('\n'));
-    const inside = w - 26;
+    const inside = w - 34;
     // In a narrow one the ring is small, and the names get the room.
     const list = inside < 240 ? inside - 56 : inside - Math.min(192, inside * 0.4) - 16;
     const names = data.reduce((sum, one) => sum + Math.max(1, lines([one.label], list - 24 - Math.min(list * 0.6, across(one.said, { size: 12, even: true })), { size: 12, anywhere: true })) * 20, 0);
-    return 26 + chartTitle(title, w) + Math.max(64, names);
+    return 34 + chartTitle(title, w) + Math.max(64, names);
   },
   bars: plot,
   trend: plot,

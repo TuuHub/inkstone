@@ -277,6 +277,26 @@ test('two a few points out of line are put in line, so that the line between the
   expect(q.x + q.w / 2).toBe(b.x + b.w / 2);
 });
 
+test('frames that follow one another are layers: as broad as each other, what is in them in the same columns, and the lines straight', () => {
+  const things = { gate: ['front', 'card'], order: ['middle', 'card'], pay: ['middle', 'card'], stock: ['middle', 'card'], pg: ['back', 'cylinder'], redis: ['back', 'cylinder'], kafka: ['back', 'cylinder'] };
+  const joins = [['gate', 'order'], ['gate', 'pay'], ['gate', 'stock'], ['order', 'pg'], ['pay', 'kafka'], ['stock', 'redis']];
+  const { board } = made({ items: [
+    { id: 'title', kind: 'heading', text: 'Orders' },
+    ...['front', 'middle', 'back'].map((id) => ({ id, kind: 'frame', text: id })),
+    ...Object.entries(things).map(([id, [frame, kind]]) => ({ id, kind, in: frame, text: id })),
+    ...joins.map(([from, to]) => ({ id: `${from}>${to}`, kind: 'line', from, to })),
+  ] });
+  tidy(board);
+  const [front, middle, back] = ['front', 'middle', 'back'].map((id) => of(board, id));
+  for (const one of [middle!, back!]) expect([one.x, one.w]).toEqual([front!.x, front!.w]);
+  expect(of(board, 'title').x).toBe(front!.x);
+  expect(new Set(['order', 'pay', 'stock'].map((id) => of(board, id).y)).size).toBe(1);
+  const centre = (id: string) => of(board, id).x + of(board, id).w / 2;
+  // The last two of the back were said the other way about, and would have crossed.
+  for (const [from, to] of joins.slice(3)) expect(centre(to!)).toBe(centre(from!));
+  for (const line of lines(board)) expect([line.fromSide, line.toSide]).toEqual(['bottom', 'top']);
+});
+
 test('a line whose ends the agent moves so that its sides no longer fit is given others', () => {
   const { board } = made({ items: [card('a'), card('b'), line('a', 'b')] });
   const moved = changed(board, { items: [{ id: 'b', x: 400, y: 10 }] }).board;

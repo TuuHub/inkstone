@@ -86,7 +86,9 @@ function columns(of: 'bars' | 'trend', text: string): string {
     const off = STRIDES.filter((stride) => i % stride || (i && i + stride > n)).map((stride) => ` ink-x${stride}`).join('');
     return `<div class="ink-tick${i ? '' : ' ink-first'}${off}" style="grid-column:${i + 1};--left:${n - i}"><span data-whole>${escaped(ticked[i]!)}</span></div>`;
   }).join('') : '';
-  const line = of === 'trend' && known.length > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${data.flatMap((one, i) => (one.value === null ? [] : [`${share((i + 0.5) / n * 100)},${share((1 - at(one.value)) * 100)}`])).join(' ')}"/></svg>` : '';
+  const points = data.flatMap((one, i) => (one.value === null ? [] : [[(i + 0.5) / n, 1 - at(one.value)] as const]));
+  const path = points.map(([x, y]) => `${share(x * 100)},${share(y * 100)}`).join(' ');
+  const line = of === 'trend' && known.length > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polygon points="${share(points[0]![0] * 100)},100 ${path} ${share(points.at(-1)![0] * 100)},100"/><polyline points="${path}"/></svg>` : '';
   const zero = of === 'bars' || (low < 0 && high > 0) ? at(0) : 0;
   const foot = of === 'trend' || low < 0 ? ' ink-foot' : '';
   return chart(of, title, `<div class="ink-plot ink-v${value} ink-n${label}${foot}" style="--of:${Math.max(1, n)}"><s style="--at:${zero}"></s>${line}${cells}${ticks}</div>`);
@@ -152,8 +154,8 @@ const at = (part: string) => `calc(var(--foot) + (100% - var(--head) - var(--foo
 const narrow = (width: number, css: string) => `@container (width < ${width}px){${css}}`;
 
 export const CHARTS_CSS: string[] = [
-  '.inkboard .ink-chart{--data:var(--hue,var(--accent));display:flex;flex-direction:column;justify-content:center;gap:var(--space-2);min-width:0;padding:var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
-  '.inkboard .tone-none>.ink-chart{--data:var(--accent)}',
+  '.inkboard .ink-chart{--data:var(--hue,var(--blue));display:flex;flex-direction:column;justify-content:center;gap:var(--space-2);min-width:0;padding:var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
+  '.inkboard .tone-none>.ink-chart{--data:var(--blue)}',
   '.inkboard .ink-chart b{font:var(--font-note);color:var(--ink-2)}',
   '.inkboard .ink-chart i{font-style:normal}',
 
@@ -161,6 +163,7 @@ export const CHARTS_CSS: string[] = [
   '.inkboard .ink-plot.ink-foot{--foot:var(--space-5)}',
   `.inkboard .ink-plot>s{position:absolute;grid-area:1/1/2/-1;left:0;right:0;bottom:${at('var(--at)')};height:var(--hair);background:var(--line-2)}`,
   '.inkboard .ink-plot>svg{position:absolute;grid-area:1/1/2/-1;left:0;top:var(--head);width:100%;height:calc(100% - var(--head) - var(--foot));overflow:visible}',
+  '.inkboard .ink-plot polygon{fill:var(--data);opacity:.1}',
   '.inkboard .ink-plot polyline{fill:none;stroke:var(--data);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}',
   '.inkboard .ink-col{position:relative;grid-row:1;container-type:inline-size}',
   '.inkboard .ink-col>i{position:absolute;left:50%;translate:-50% 0;background:var(--data)}',

@@ -84,11 +84,11 @@ export const FLOWS: Record<Flow, Draw> = {
     const stages = some(read.stages, stage(''));
     const counted = stages.some((one) => one.value !== null);
     const most = stages.reduce((all, one) => Math.max(all, one.value ?? 0), 0);
-    return titled(read.title, `<ol class="ink-funnel">${stages.map(({ label, count, value }, at) => {
+    return `<div class="ink-chart">${read.title ? `<h3>${escaped(read.title)}</h3>` : ''}<ol class="ink-funnel">${stages.map(({ label, count, value }, at) => {
       // With no number anywhere it still narrows, evenly.
       const share = counted ? (value ?? 0) / (most || 1) : 1 - (at * 0.6) / Math.max(1, stages.length - 1);
-      return `<li><p>${escaped(label)}</p><i style="width:${(share * 100).toFixed(1)}%"></i><b>${escaped(count)}</b></li>`;
-    }).join('')}</ol>`);
+      return `<li><p>${escaped(label)}</p><i style="width:${(share * 100).toFixed(1)}%;opacity:${(1 - (at * 0.5) / Math.max(1, stages.length - 1)).toFixed(2)}"></i><b>${escaped(count)}</b></li>`;
+    }).join('')}</ol></div>`;
   },
 };
 
@@ -103,13 +103,13 @@ export const FLOWS_CSS: string[] = [
   '.inkboard .ink-steps li>span{display:flex;align-items:center}',
   ".inkboard .ink-steps li>span::before,.inkboard .ink-steps li>span::after{content:'';flex:1;height:2px;background:var(--line-2)}",
   '.inkboard .ink-steps li:first-child>span::before,.inkboard .ink-steps li:last-child>span::after{visibility:hidden}',
-  '.inkboard .ink-steps i{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 var(--space-half);border:1px solid var(--line-2);border-radius:50%;background:var(--raise);font:var(--font-note);font-style:normal;font-variant-numeric:tabular-nums}',
+  '.inkboard .ink-steps i{flex:none;display:grid;place-items:center;width:24px;height:24px;margin:0 var(--space-half);border-radius:50%;background:color-mix(in oklab,var(--ink) 8%,var(--raise));font:var(--font-note);font-weight:650;font-style:normal;font-variant-numeric:tabular-nums}',
   '.inkboard .ink-steps svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}',
   '.inkboard .ink-steps p{padding:0 var(--space-half);font:var(--font-note);text-align:center}',
-  '.inkboard .ink-steps .ink-done i{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}',
+  '.inkboard .ink-steps .ink-done i{background:var(--accent);color:var(--on-accent)}',
   '.inkboard .ink-steps .ink-done>span::after,.inkboard .ink-steps .ink-done+li>span::before{background:var(--ink-3)}',
-  `.inkboard ${TONED} .ink-steps i{border-color:var(--hue);background:${tint(12)}}`,
-  `.inkboard ${TONED} .ink-steps .ink-done i{background:var(--hue);color:var(--page)}`,
+  `.inkboard ${TONED} .ink-steps i{background:${tint(16)};color:var(--hue)}`,
+  `.inkboard ${TONED} .ink-steps .ink-done i{background:var(--hue);color:var(--raise)}`,
   `.inkboard ${TONED} .ink-steps .ink-done>span::after,.inkboard ${TONED} .ink-steps .ink-done+li>span::before{background:var(--hue)}`,
 
   '.inkboard .ink-titled{display:flex;flex-direction:column;justify-content:center;gap:var(--space-2)}',
@@ -128,8 +128,8 @@ export const FLOWS_CSS: string[] = [
   '.inkboard .ink-timeline u{flex:none;width:10px;height:10px;border:2px solid var(--ink-3);border-radius:50%}',
   `.inkboard ${TONED} .ink-timeline u{border-color:var(--hue);background:var(--hue)}`,
 
-  '.inkboard .ink-kanban{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--ground)}',
-  `.inkboard ${TONED}>.ink-kanban{border-color:${tint(45)};background:color-mix(in oklab,var(--hue) 12%,var(--ground))}`,
+  '.inkboard .ink-kanban{display:flex;flex-direction:column;gap:var(--space-2);padding:var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
+  `.inkboard ${TONED}>.ink-kanban{border-color:${tint(26)};background:${tint(8)}}`,
   '.inkboard .ink-kanban h3{display:flex;align-items:baseline;gap:var(--space-2);padding:0 var(--space-1)}',
   '.inkboard .ink-kanban h3>span{min-width:0}',
   '.inkboard .ink-kanban h3>span:empty{display:none}',
@@ -140,18 +140,17 @@ export const FLOWS_CSS: string[] = [
   // Both rows as tall as the fuller one needs, so that it stays a square cut in four.
   '.inkboard .ink-quadrant{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,1fr);gap:var(--space-1)}',
   '.inkboard .ink-quadrant section{display:flex;flex-direction:column;gap:var(--space-2);min-width:0;padding:var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--ground)}',
-  `.inkboard ${TONED} .ink-quadrant section{border-color:${tint(45)};background:color-mix(in oklab,var(--hue) 12%,var(--ground))}`,
+  `.inkboard ${TONED} .ink-quadrant section{border-color:${tint(26)};background:${tint(8)}}`,
   '.inkboard .ink-quadrant h3{padding:0 var(--space-1)}',
   '.inkboard .ink-quadrant ul{display:flex;flex-wrap:wrap;align-content:flex-start;gap:var(--space-1)}',
   '.inkboard .ink-quadrant li{padding:var(--space-half) var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-xs);background:var(--raise);font:var(--font-note)}',
 
   // Names, bars and numbers each have a column: nothing is written across a bar, however narrow it is.
-  '.inkboard .ink-funnel{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr) fit-content(45%);grid-auto-rows:1fr;column-gap:var(--space-2);row-gap:var(--space-half);padding:var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
+  '.inkboard .ink-funnel{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr) fit-content(45%);grid-auto-rows:1fr;column-gap:var(--space-2);row-gap:var(--space-half);flex:1 0 auto}',
   '.inkboard .ink-funnel li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;min-height:var(--size-l)}',
   '.inkboard .ink-funnel li>:is(p,b){align-self:center;min-width:0}',
   '.inkboard .ink-funnel p{text-align:end}',
-  '.inkboard .ink-funnel i{justify-self:center;min-width:var(--space-half);border-radius:var(--radius-xs);background:var(--accent)}',
-  `.inkboard ${TONED} .ink-funnel i{background:var(--hue)}`,
+  '.inkboard .ink-funnel i{justify-self:center;min-width:var(--space-half);border-radius:var(--radius-s);background:var(--data)}',
   '.inkboard .ink-funnel b{font-weight:var(--weight-strong);font-variant-numeric:tabular-nums}',
 ];
 /** What agents are told: how large each is and what it makes of its `text`. */

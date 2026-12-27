@@ -172,6 +172,8 @@ function whole(plan: Plan, nodes: One[], arrange: boolean): void {
     // A frame that is there is made as large as it now needs to be, smaller too.
     return arrange && one.now.kind === 'frame' && held.has(one.id) ? { ...own, w: 0, h: 0 } : own;
   });
+  // As it is laid out, so do its lines go on.
+  plan.dir ??= plan.links.some(({ from, to }) => from !== to) ? 'TB' : 'grid';
   const boxes = layOut(things, plan.links, plan.dir);
   for (const one of laid) {
     const box = boxes.get(one.id)!;
