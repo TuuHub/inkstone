@@ -48,6 +48,13 @@ const isMeasure = (value: unknown): boolean => typeof value === 'number' || type
 const isPlace = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean =>
   parentSub !== null && !(parent instanceof Y.XmlElement || parent instanceof Y.XmlText) && content instanceof Y.ContentAny && content.arr.every(isMeasure);
 
+/** Whether what now stands under its name says the same as it did: one that gave way to its like took nothing with it. */
+const stands = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean => {
+  if (parentSub === null || !(content instanceof Y.ContentAny)) return false;
+  const now = (parent as Y.AbstractType<unknown>)._map.get(parentSub);
+  return Boolean(now && !now.deleted && now.content instanceof Y.ContentAny && JSON.stringify(now.content.arr) === JSON.stringify(content.arr));
+};
+
 /** Whether one of a writer's structs that lie in these spans is so. They are in order, and there can be very many. */
 function among(structs: (Y.Item | Y.GC)[] | undefined, spans: Span[], is: (struct: Y.Item | Y.GC) => boolean): boolean {
   const last = structs?.at(-1);
@@ -99,7 +106,7 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
     for (const [client, spans] of transaction.deleteSet.clients as Spans) {
       const before = transaction.beforeState.get(client) ?? 0;
       const unseen = without(spans, [...(named.get(client) ?? []), { clock: before, len: Infinity }]);
-      if (!among(structsOf(doc).get(client), unseen, (struct) => struct instanceof Y.Item && matters(struct) && !isPlace(struct.content, struct))) continue;
+      if (!among(structsOf(doc).get(client), unseen, (struct) => struct instanceof Y.Item && matters(struct) && !isPlace(struct.content, struct) && !stands(struct.content, struct))) continue;
       found.gone = true;
       if (client === doc.clientID) found.own = true;
     }
@@ -113,7 +120,7 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
   if (late.some(dead)) found.late = waited;
   return found;
 }
-const deadIn = (doc: Y.Doc, client: number, spans: Span[], content: Y.Item['content']) => among(structsOf(doc).get(client), spans, (there) => there.deleted && !(there instanceof Y.Item && isPlace(content, there)));
+const deadIn = (doc: Y.Doc, client: number, spans: Span[], content: Y.Item['content']) => among(structsOf(doc).get(client), spans, (there) => there.deleted && !(there instanceof Y.Item && (isPlace(content, there) || stands(content, there))));
 
 /** Whether `doc` has anything a side with this state vector lacks. */
 export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {

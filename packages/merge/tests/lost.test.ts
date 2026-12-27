@@ -119,6 +119,15 @@ test('words that two put under one name at once are a loss, and so are two level
   expect(lost([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)])).toBe(true);
 });
 
+test('two who say the same under one name at once lose nothing', () => {
+  // As where two who have one board open put the same picture of it into the text at once.
+  const none = { gone: false, own: false, unborn: false, late: [] };
+  expect(twice('a', 'same', 'same')).toEqual([none, none]);
+  const src = (to: string) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('src', to);
+  const [mine, theirs] = apart(src('/media/a.html'), src('/media/a.html'));
+  expect([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)]).toEqual([none, none]);
+});
+
 test('of a writer who has written very much, only what a change can have to do with is looked at', () => {
   const doc = new Y.Doc();
   const map = doc.getMap('things');
