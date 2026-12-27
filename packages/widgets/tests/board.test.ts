@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { partHtml } from '../src/board-parts.ts';
-import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item } from '../src/board.ts';
+import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item, aligned, freeSpot } from '../src/board.ts';
 import { codeIn, kindOf, widgetMaker } from '../src/index.ts';
 
 const code = (...items: object[]) => JSON.stringify({ board: 1, items });
@@ -123,4 +123,33 @@ test('a board is made into a page that draws it, with what runs on it', async ()
   // On top of the one before, only what changes need be said.
   const next = await make(code({ id: 'b', text: 'Publish' }), '', boardCode(BOARD));
   expect(by(boardFrom(next.code)).a).toMatchObject({ text: 'Draft' });
+});
+
+test('a dashed line says so, and keeps it', () => {
+  const line = { id: 'l', kind: 'line', from: [0, 0], to: [10, 10], dashed: true };
+  const board = boardFrom(JSON.stringify({ board: 1, items: [line] }));
+  expect(boardFrom(boardCode(board)).items[0]).toMatchObject({ dashed: true });
+});
+
+test('a new thing goes where nothing is, as near the middle as that allows, and in sight', () => {
+  const middle = { x: 500, y: 300 };
+  const seen = { x: 0, y: 0, w: 1000, h: 600 };
+  expect(freeSpot([], 200, 100, middle, seen)).toEqual({ x: 400, y: 250 });
+  const taken = [{ x: 400, y: 250, w: 200, h: 100 }];
+  for (let i = 0; i < 12; i += 1) {
+    const { x, y } = freeSpot(taken, 200, 100, middle, seen);
+    for (const one of taken) expect(x + 200 <= one.x || one.x + one.w <= x || y + 100 <= one.y || one.y + one.h <= y).toBe(true);
+    if (i < 6) expect(x >= 0 && y >= 0 && x + 200 <= 1000 && y + 100 <= 600).toBe(true);
+    taken.push({ x, y, w: 200, h: 100 });
+  }
+});
+
+test('things are lined up by a side or a middle, and spaced evenly', () => {
+  const boxes = [{ x: 0, y: 0, w: 100, h: 40 }, { x: 130, y: 90, w: 60, h: 40 }, { x: 400, y: 200, w: 100, h: 40 }];
+  expect(aligned(boxes, 'left').map(({ x }) => x)).toEqual([0, 0, 0]);
+  expect(aligned(boxes, 'right').map(({ x }) => x)).toEqual([400, 440, 400]);
+  expect(aligned(boxes, 'centre').map(({ x }) => x)).toEqual([200, 220, 200]);
+  expect(aligned(boxes, 'bottom').map(({ y }) => y)).toEqual([200, 200, 200]);
+  expect(aligned(boxes, 'across').map(({ x, y }) => [x, y])).toEqual([[0, 0], [220, 90], [400, 200]]);
+  expect(aligned(boxes, 'down').map(({ y }) => y)).toEqual([0, 100, 200]);
 });

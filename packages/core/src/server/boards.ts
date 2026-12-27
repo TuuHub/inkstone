@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 
 import { mergeText } from '../../../merge/src/words.ts';
 import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
-import { joinLive, liveName, readLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
+import { joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -229,6 +229,13 @@ export async function refreshBoards(boards: Boards, body: string, by: string): P
   }
 }
 
+/** Which things are other than they were, or are there or gone now. */
+function changedOf(was: Board, now: Board): string[] {
+  const said = (board: Board) => new Map(board.items.map((item) => [item.id, JSON.stringify(item)]));
+  const [before, after] = [said(was), said(now)];
+  return [...new Set([...before.keys(), ...after.keys()])].filter((id) => before.get(id) !== after.get(id));
+}
+
 /** `said` null: nothing is changed, only the picture brought up to the map. */
 async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader): Promise<Changed> {
   const codes: Codes = new Map();
@@ -277,6 +284,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const [before, begun] = [Y.encodeStateAsUpdate(doc), Y.encodeStateVector(doc)];
       doc.transact(() => {
         writeLive(map, next);
+        // Whoever has it open sees who changed what.
+        if (said !== null) signLive(map, by, changedOf(was, next));
         // Where people go on faster than a picture is taken, it is a little behind the map, which the next one mends.
         tookLive(map, picture.code);
         for (const node of board.places) node.setAttribute('src', picture.src);

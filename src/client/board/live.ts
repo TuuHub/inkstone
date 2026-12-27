@@ -6,8 +6,8 @@
 import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
-import { readLive, writeLive } from '#widgets/board-live.ts';
-import { draw, edgeOf, itemOf, nodeOf, redraw, tidy } from '#widgets/board-draw.ts';
+import { moveRow, readLive, writeLive } from '#widgets/board-live.ts';
+import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#widgets/board-draw.ts';
 import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
 
 /** Where what is done here comes from. */
@@ -26,8 +26,10 @@ export interface Live {
   flush: () => void;
   /** And puts on the graph, now, what others did and is not on it yet. */
   catchUp: () => void;
-  /** What comes now is taken back apart from what came before. */
-  step: () => void;
+  /** What comes now is taken back apart from what came before. Not where it goes on with `run`, as one press of an arrow does with the last. */
+  step: (run?: string) => void;
+  /** A row of one thing put elsewhere (`moveRow`, board-live.ts). */
+  move: (from: { id: string; row: number }, to: { id: string; row: number }) => void;
   undo: () => void;
   redo: () => void;
   /** The number above those of all the things. */
@@ -149,7 +151,8 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       const said = JSON.stringify(item);
       const at = z.get(item.id)!;
       let cell = graph.getCellById(item.id);
-      if (cell && itemOf(cell).kind !== item.kind) { graph.removeCell(cell); cell = null as never; }
+      // Of another kind it is drawn anew where that takes another shape, and else stays what is held.
+      if (cell && !sameShape(cell, item)) { graph.removeCell(cell); cell = null as never; }
       // Also a line that left the graph with a thing that it was joined to.
       if (!cell) cell = graph.addCell(item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, at)) : graph.createNode(nodeOf(item as Node, at))) as never;
       else {
@@ -216,7 +219,12 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   // Deep: the words of each item are a text of their own in there.
   map.observeDeep(heard);
 
-  const step = () => { flush(); undo.stopCapturing(); };
+  let running = '';
+  const step = (run = '') => {
+    flush();
+    if (!run || run !== running) undo.stopCapturing();
+    running = run;
+  };
   const take = (back: () => void) => {
     step();
     back();
@@ -230,6 +238,13 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     flush,
     catchUp: follows,
     step,
+    move: (from, to) => {
+      step();
+      if (!map.doc!.transact(() => moveRow(map, from, to), HAND)) return;
+      follows();
+      undo.stopCapturing();
+      asked.done();
+    },
     undo: () => take(() => undo.undo()),
     redo: () => take(() => undo.redo()),
     top: () => Math.max(-1, ...graph.getCells().map(zOf)) + 1,

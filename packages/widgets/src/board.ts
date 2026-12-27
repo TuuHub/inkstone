@@ -32,7 +32,7 @@ export type Side = (typeof SIDES)[number];
 
 /** `kind`: one of `PARTS`, `html`, or one the board brings. */
 export interface Node { id: string; kind: string; x: number; y: number; w: number; h: number; text?: string; tone?: Tone; code?: string }
-export interface Line { id: string; kind: 'line'; from: End; to: End; fromSide?: Side; toSide?: Side; text?: string; tone?: Tone; head?: boolean }
+export interface Line { id: string; kind: 'line'; from: End; to: End; fromSide?: Side; toSide?: Side; text?: string; tone?: Tone; head?: boolean; dashed?: boolean }
 export type Item = Node | Line;
 /** A component a board brings: HTML that says `{title}` for the first line of the words and `{body}` for the rest. */
 export interface Custom { html: string; w?: number; h?: number }
@@ -83,7 +83,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
       if (said[key] !== undefined && !(SIDES as readonly unknown[]).includes(said[key])) not(`"${key}" is one of ${SIDES.join(', ')}`);
       return said[key] ? { [key]: said[key] as Side } : {};
     };
-    return { id, kind, from: said.from as End, to: said.to as End, ...side('fromSide'), ...side('toSide'), ...words, ...(said.head === false ? { head: false } : {}) };
+    return { id, kind, from: said.from as End, to: said.to as End, ...side('fromSide'), ...side('toSide'), ...words, ...(said.head === false ? { head: false } : {}), ...(said.dashed === true ? { dashed: true } : {}) };
   }
   const known = [...PARTS, 'html', ...Object.keys(parts)];
   if (!known.includes(kind as string)) not(`"kind" is one of ${known.join(', ')}, line`);
@@ -279,4 +279,53 @@ export function covered(was: Board, now: Board): string[] {
     }
   }
   return found;
+}
+
+// --- Where things go ------------------------------------------------------------------------------
+
+export interface Area { x: number; y: number; w: number; h: number }
+/** Left free between what is put down and what is there, and how near it may come once it is snapped to the grid. */
+const [APART, CLEAR] = [24, 12];
+
+/**
+ * Where a thing of this size finds room, as near to `middle` as there is any:
+ * its upper left corner. `taken`: what is there. `seen`: what can be seen, where
+ * it goes if it fits anywhere there.
+ */
+export function freeSpot(taken: Area[], w: number, h: number, middle: { x: number; y: number }, seen?: Area): { x: number; y: number } {
+  const snap = (value: number) => Math.round(value / 10) * 10;
+  const want = { x: middle.x - w / 2, y: middle.y - h / 2 };
+  const free = (x: number, y: number) => taken.every((one) => x >= one.x + one.w + CLEAR || one.x >= x + w + CLEAR || y >= one.y + one.h + CLEAR || one.y >= y + h + CLEAR);
+  if (free(snap(want.x), snap(want.y))) return { x: snap(want.x), y: snap(want.y) };
+  // Beside the things that are nearest, or in line with them.
+  const away = (one: Area) => Math.hypot(one.x + one.w / 2 - middle.x, one.y + one.h / 2 - middle.y);
+  const near = taken.toSorted((a, b) => away(a) - away(b)).slice(0, 40);
+  const xs = new Set([want.x, ...near.flatMap((one) => [one.x + one.w + APART, one.x - APART - w, one.x + (one.w - w) / 2])].map(snap));
+  const ys = new Set([want.y, ...near.flatMap((one) => [one.y + one.h + APART, one.y - APART - h, one.y + (one.h - h) / 2])].map(snap));
+  // Past all of them there is always room.
+  xs.add(snap(Math.max(...taken.map((one) => one.x + one.w)) + APART));
+  const inSight = (x: number, y: number) => !seen || (x >= seen.x && y >= seen.y && x + w <= seen.x + seen.w && y + h <= seen.y + seen.h);
+  const spots = [...xs].flatMap((x) => [...ys].map((y) => ({ x, y, far: (x - want.x) ** 2 + (y - want.y) ** 2, out: inSight(x, y) ? 0 : 1 })));
+  const found = spots.toSorted((a, b) => a.out - b.out || a.far - b.far).find(({ x, y }) => free(x, y))!;
+  return { x: found.x, y: found.y };
+}
+
+export type Align = 'left' | 'centre' | 'right' | 'top' | 'middle' | 'bottom' | 'across' | 'down';
+
+/** Where each of these comes to stand, lined up or with as much room between one and the next. */
+export function aligned(boxes: Area[], how: Align): { x: number; y: number }[] {
+  const at = boxes.map(({ x, y }) => ({ x, y }));
+  const [axis, size] = ['left', 'centre', 'right', 'across'].includes(how) ? ['x', 'w'] as const : ['y', 'h'] as const;
+  const low = Math.min(...boxes.map((box) => box[axis]));
+  const high = Math.max(...boxes.map((box) => box[axis] + box[size]));
+  if (how === 'across' || how === 'down') {
+    const order = boxes.map((_, index) => index).toSorted((a, b) => boxes[a]![axis] + boxes[a]![size] / 2 - boxes[b]![axis] - boxes[b]![size] / 2);
+    const room = (high - low - boxes.reduce((sum, box) => sum + box[size], 0)) / Math.max(1, boxes.length - 1);
+    let next = low;
+    for (const index of order) { at[index]![axis] = Math.round(next); next += boxes[index]![size] + room; }
+    return at;
+  }
+  const share = how === 'left' || how === 'top' ? 0 : how === 'right' || how === 'bottom' ? 1 : 0.5;
+  for (const [index, box] of boxes.entries()) at[index]![axis] = Math.round(low + (high - low - box[size]) * share);
+  return at;
 }

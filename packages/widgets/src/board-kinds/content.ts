@@ -4,13 +4,14 @@ import { isSource } from '../../../core/src/shared/blocks/safe.ts';
 import { codeHtml } from '../../../core/src/shared/text/code.ts';
 import { MATHS } from '../../../text/src/maths-style.ts';
 import { byTemml } from '../../../text/src/temml.ts';
+import { MARKED, rowsOf } from '../board-rows.ts';
 import { SIZES, type Content } from '../board.ts';
 import { escaped, lined, tint, TONED, type Draw } from './kind.ts';
 
-const MARKED = /^\s*(?:[-*+]\s+)?\[([ xX]?)\]\s*(.*)$/u;
-const checklist: Draw = (first, rest, text) => {
+const checklist: Draw = (first, _rest, text) => {
   const title = MARKED.test(first) ? '' : first.trim();
-  const items = (title ? rest : text.split('\n')).filter((line) => line.trim()).map((line) => {
+  const lines = text.split('\n');
+  const items = rowsOf('checklist', text).map((at) => lines[at]!).map((line) => {
     const [, mark = '', said = line] = MARKED.exec(line) ?? [];
     return `<li${mark.trim() ? ' data-done' : ''}><i></i><span>${escaped(said.trim())}</span></li>`;
   });

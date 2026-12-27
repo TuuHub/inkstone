@@ -85,12 +85,21 @@ test('a picture is chosen or dropped, put down in its proportions, and readers s
   const box = (await things(page).last().locator('.ink-body').boundingBox())!;
   expect(Math.abs(box.x + box.width / 2 - at.clientX)).toBeLessThan(8);
   expect(Math.abs(box.y + box.height / 2 - at.clientY)).toBeLessThan(8);
-  expect(sent()).toBe(5);
+
+  // Pasted, it lies where the pointer is.
+  const pointer = [from.x + from.width - 260, from.y + from.height - 180] as const;
+  await page.mouse.move(...pointer);
+  await dialogOf(page).locator('.hand').evaluate((hand, clipboardData) => { hand.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true })); }, data);
+  await expect(things(page)).toHaveCount(3);
+  const pasted = (await things(page).last().locator('.ink-body').boundingBox())!;
+  expect(Math.abs(pasted.x + pasted.width / 2 - pointer[0])).toBeLessThan(8);
+  expect(Math.abs(pasted.y + pasted.height / 2 - pointer[1])).toBeLessThan(8);
+  expect(sent()).toBe(6);
 
   // A reader's page is shut in on its own, and lets in the pictures of its site.
   const shown = textOf(page).locator('.ed-widget').last().frameLocator('iframe:not([data-next])');
-  await expect(shown.locator('.ink-image img')).toHaveCount(2);
-  await expect.poll(() => shown.locator('.ink-image img').evaluateAll((all) => all.map((one) => (one as HTMLImageElement).naturalWidth))).toEqual([640, 640]);
+  await expect(shown.locator('.ink-image img')).toHaveCount(3);
+  await expect.poll(() => shown.locator('.ink-image img').evaluateAll((all) => all.map((one) => (one as HTMLImageElement).naturalWidth))).toEqual([640, 640, 640]);
 });
 
 test('what is pasted is a picture, words, or what was copied on the board', async ({ inside: page, browserName }) => {

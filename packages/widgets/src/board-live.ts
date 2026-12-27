@@ -11,6 +11,7 @@
 import * as Y from 'yjs';
 
 import { edits } from '../../merge/src/words.ts';
+import { moved, ROWED, type Splice } from './board-rows.ts';
 import { boardCode, boardFrom, itemFrom, mergeBoards, WORDS, type Board, type Custom, type Item } from './board.ts';
 
 /** The name of the map in the post's document: `doc.getMap(liveName(id))`. */
@@ -198,3 +199,31 @@ export function joinLive(map: Y.Map<unknown>, code: string): Board {
 
 /** That `code` is now what the text holds: the picture that was just taken of the map. Call it inside a transaction. */
 export function tookLive(map: Y.Map<unknown>, code: string): void { if (baseOf(map) !== code) setBase(map, code); }
+
+/**
+ * A row of one thing moved to stand in another place, in it or in another of its
+ * kind: a card to another column. Only that line is taken and put, so that what
+ * others write on the other lines at the same time stays. False where nothing
+ * moved. Call it inside a transaction of the document.
+ */
+export function moveRow(map: Y.Map<unknown>, from: { id: string; row: number }, to: { id: string; row: number }): boolean {
+  const kind = map.get(`${from.id}${OF}kind`);
+  const [source, target] = [map.get(`${from.id}${OF}text`), map.get(`${to.id}${OF}text`)];
+  if (typeof kind !== 'string' || !ROWED.has(kind) || map.get(`${to.id}${OF}kind`) !== kind || !(source instanceof Y.Text) || !(target instanceof Y.Text)) return false;
+  const done = moved(kind, { text: source.toString(), row: from.row }, { text: target.toString(), row: to.row }, from.id === to.id);
+  if (!done) return false;
+  const splice = (words: Y.Text, all: Splice[]) => { for (const { at, gone, put } of all) { words.delete(at, gone); words.insert(at, put); } };
+  splice(source, done.from);
+  splice(target, done.to);
+  return true;
+}
+
+/** Who last changed the board from outside the canvas, which things, and when. */
+export interface Signed { by: string; ids: string[]; at: number }
+const BY = 'by';
+/** Call it inside a transaction, with the change itself. */
+export const signLive = (map: Y.Map<unknown>, by: string, ids: string[]): void => { map.set(BY, { by, ids, at: Date.now() } satisfies Signed); };
+export function signedBy(map: Y.Map<unknown>): Signed | null {
+  const said = map.get(BY) as Partial<Signed> | undefined;
+  return said && typeof said.by === 'string' && typeof said.at === 'number' && Array.isArray(said.ids) ? { by: said.by, at: said.at, ids: said.ids.filter((id) => typeof id === 'string') } : null;
+}

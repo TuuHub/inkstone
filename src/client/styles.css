@@ -497,7 +497,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 /* A widget changed by hand: all of the window is the ground it lies on, and what can be done floats over that. */
 .dialog-hand { width: 100vw; max-width: none; height: var(--tall, 100dvh); margin: 0; --round: 0; background: var(--ground); }
-.dialog-hand .dialog-in, .hand { position: relative; height: 100%; min-height: 0; overflow: hidden; }
+.dialog-hand .dialog-in, .hand { --hand-side: 64px; position: relative; height: 100%; min-height: 0; overflow: hidden; }
 .hand-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
 .hand-stage:active { cursor: grabbing; }
 .hand-stage > .spinner { position: absolute; inset: 0; margin: auto; }
@@ -509,7 +509,11 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand-save { top: var(--space-3); right: var(--space-3); }
 .hand-add { top: 50%; left: var(--space-3); flex-direction: column; translate: 0 -50%; }
 .hand-add hr { width: 100%; border: 0; border-top: var(--hair) solid var(--line); }
-.hand-pick { translate: -50% 0; }
+/* Placed by what it is about (Pick.tsx). On a narrow screen it goes on to a second line. */
+.hand-pick { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 2 * var(--space-2)); }
+.hand-pick .button[aria-pressed='true'] { background: var(--press); }
+/* Narrow, it keeps beside the bar at the side. */
+@media (max-width: 640px) { .hand-pick { max-width: calc(100% - var(--hand-side) - var(--space-2)); } }
 .hand-zoom { right: var(--space-3); bottom: var(--space-3); font-variant-numeric: tabular-nums; }
 .hand-lost { bottom: var(--space-3); left: 50%; padding-inline: var(--space-3); color: var(--ink-2); translate: -50% 0; }
 .hand-colours { flex-wrap: wrap; width: 200px; padding: var(--space-3); }
@@ -535,7 +539,16 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-canvas .x6-widget-transform > div:is([data-position='top'], [data-position='right'], [data-position='bottom'], [data-position='left']) { display: none; }
 .ink-canvas .x6-widget-snapline-vertical, .ink-canvas .x6-widget-snapline-horizontal { stroke: var(--blue); }
 .ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
-.ink-canvas .x6-edge-tool path { fill: var(--raise); stroke: var(--accent); }
+/* A line that is held: its ends are dots to take it by (Canvas.tsx). */
+.ink-canvas .x6-edge.ink-picked .ink-line { stroke: var(--accent); }
+/* Under the fingers it is, and not the page (touch.ts). */
+.ink-canvas { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* A component on its way from the shelf. */
+.hand-drag { position: absolute; z-index: 6; inset: 0; pointer-events: none; }
+/* A row that is dragged, and the place it would go to (rows.ts). */
+.inkboard [data-taken] { opacity: 0.35; }
+.ink-taken { position: absolute; z-index: 6; overflow: hidden; padding: var(--space-half) var(--space-2); border-radius: var(--radius-xs); background: var(--raise); box-shadow: var(--shadow-lift); font-family: var(--sans); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; translate: -24px -50%; }
+.ink-goes { position: absolute; z-index: 6; height: 2px; border-radius: var(--radius-full); background: var(--accent); pointer-events: none; }
 .ink-canvas .ink-holder { pointer-events: none; }
 /* In the letters and the place of its thing (Writing.tsx), whose own words are not seen meanwhile. */
 .hand > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; box-shadow: var(--shadow-focus); transform-origin: 0 0; }
@@ -557,6 +570,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-shelf-one:hover { background: var(--hover); }
 .ink-shelf-one > button { position: absolute; inset: 0; border-radius: inherit; }
 .ink-shelf-code { display: grid; place-items: center; min-height: var(--size-l); color: var(--ink-2); font: var(--font-row); }
+.ink-shelf-one > [inert] { max-width: 100%; }
+/* The rows of a list in one are a picture of rows, and not rows of a sheet to be pressed. */
+.ink-shelf .ink-shelf-one .ink-list .row { min-height: var(--size-s); padding-inline: var(--space-2); font: var(--font-row); }
+@media (max-width: 640px) { .ink-shelf > .inkboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Kept or taken back over the canvas, clear of the bar at its foot. */
+.dialog-hand .hand > .agent-bar { position: absolute; z-index: 7; bottom: calc(max(var(--space-3), var(--foot, 0px)) + var(--size-finger) + var(--space-5)); left: 50%; width: max-content; max-width: calc(100% - 2 * var(--space-3)); margin: 0; border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; }
+/* What an agent has just changed (marks.ts). */
+.ink-changed .ink-seen-box { animation: appear var(--base) var(--ease); background: color-mix(in oklab, var(--one) 12%, transparent); }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }

@@ -4,25 +4,34 @@
 // at once: what the board is lies in the shared document of its text (live.ts),
 // and what readers get of it is taken as it goes (picture.ts).
 
-import { Clipboard, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
+import { Clipboard, Dnd, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
 import * as React from 'react';
 import * as Y from 'yjs';
 
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, SIZES, sizeOf, TONES, WORDS, type Group, type Item, type Line, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { BOARD_CSS, edgeOf, itemOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
+import { tableFrom, ticked } from '#widgets/board-rows.ts';
+import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
+import { postOfBody } from '#core/shared/model.ts';
+import { DecideHere } from '../Changes.tsx';
 import { Screen, type OnHand } from '../Hand.tsx';
-import { useWorld } from '../library.tsx';
+import { useAllPosts, useWorld } from '../library.tsx';
 import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Hang, Notes, say, Segments } from '../ui/ui.tsx';
+import { Button, Dialog, Notes, say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
+import { SHAPES, wordsFor } from './kinds.ts';
 import { keepLive, raise, type Live } from './live.ts';
+import { keepMarks, type Mark } from './marks.ts';
+import { Pick, stay, type Picked } from './Pick.tsx';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
+import { keepRows, type Rows } from './rows.ts';
 import { Seen, signal } from './Seen.tsx';
+import { Shelf } from './Shelf.tsx';
+import { keepFingers } from './touch.ts';
 import { WritingField, type Box, type Writing } from './Writing.tsx';
 
 /** How near and how far it can be looked at. */
@@ -82,40 +91,14 @@ function fill(box: HTMLElement, item: Node): void {
   void pageOf(item.code!).then((name) => { frame.src = `/widget/${name}#theme=${isDark() ? 'dark' : 'light'}`; }, (error: Error) => say(error.message, { bad: true }));
 }
 
-const names = (): Record<Part, string> => ({
-  card: t('Card'), button: t('Button'), tag: t('Tag'), list: t('List'), segments: t('Segments'), switch: t('Switch'), field: t('Field'),
-  callout: t('Callout'), stat: t('Stat'), person: t('Person'), text: t('Text'), heading: t('Heading'), frame: t('Frame'),
-  rect: t('Rectangle'), rounded: t('Rounded rectangle'), terminal: t('Start or end'), ellipse: t('Ellipse'), diamond: t('Diamond'),
-  parallelogram: t('Parallelogram'), hexagon: t('Hexagon'), cylinder: t('Database'), document: t('Document'), actor: t('Actor'), note: t('Sticky note'),
-  checklist: t('Checklist'), table: t('Table'), code: t('Code'), formula: t('Formula'), quote: t('Quote'), qr: t('QR code'), image: t('Picture'),
-  bars: t('Bar chart'), trend: t('Line chart'), pie: t('Pie chart'), progress: t('Progress'),
-  steps: t('Steps'), timeline: t('Timeline'), kanban: t('Column'), quadrant: t('Quadrant'), funnel: t('Funnel'),
-});
-const groupNames = (): [Group, string][] => [['shapes', t('Shapes')], ['content', t('Content')], ['charts', t('Charts')], ['flows', t('Flows')], ['interface', t('Interface')]];
-/** What one of these is put down with: the shape of what it reads, to be written over. */
-const SAMPLES: Partial<Record<Part, string>> = {
-  list: '\n1\n2', segments: 'A\nB\nC', checklist: '[x] 1\n[ ] 2\n[ ] 3', table: 'A | B\n1 | 2\n3 | 4', code: 'js\nconst a = 1;', formula: 'E = mc^2',
-  qr: 'https://example.com', bars: 'A: 3\nB: 5\nC: 4', trend: 'A: 2\nB: 5\nC: 4\nD: 7', pie: 'A: 5\nB: 3\nC: 2', steps: '1\n2\n3',
-  timeline: '1 | A\n2 | B\n3 | C', quadrant: 'A\nB\nC\nD', funnel: 'A: 100\nB: 60\nC: 30',
-};
-/** What one is called. One that the board brings goes by its own name, which may be any word. */
-const nameFor = (kind: string): string => (Object.hasOwn(names(), kind) ? names()[kind as Part] : kind);
-/** The words one is put down with, to be written over. Lines of text stand empty until written. */
-function wordsFor(kind: string): string | undefined {
-  const name = nameFor(kind);
-  if (kind === 'text' || kind === 'heading' || kind === 'image') return undefined;
-  if (kind === 'list') return `${name}${SAMPLES.list}`;
-  if (kind === 'kanban') return `${name}\n1\n2`;
-  if (kind === 'stat') return `0\n${name}`;
-  if (kind === 'progress') return `${name}: 60`;
-  return Object.hasOwn(SAMPLES, kind) ? SAMPLES[kind as Part] : name;
-}
-const tones = (): Record<Tone | 'none', string> => ({ none: t('White'), gray: t('Gray'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), orange: t('Orange'), red: t('Red') });
-
 /** The code of an html thing as it is typed: of a new one, or of one that is there, as it was then. */
 interface Coding { item: Node | null; code: string }
-/** What is chosen, and where it is on the stage. */
-interface Picked { ids: string[]; x: number; top: number; bottom: number; html: Node | null; copies: boolean }
+/** So long after the middle button, what is pasted is what that button brought, where a system pastes with it. */
+const MIDDLE_MS = 300;
+/** Under this many points on the screen from where it began, a line that was let go on the ground was a slip. */
+const SLIP = 24;
+/** The ends a held line is taken elsewhere by: dots, as an arrowhead would say which way it points. */
+const END = { attrs: { d: 'M -5 0 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0 Z', fill: 'var(--raise)', stroke: 'var(--accent)', 'stroke-width': 1.5 } };
 
 /** Where words are written in a thing: over it, or for a line in the middle of it. */
 function boxOf(at: Graph, cell: Cell): Box {
@@ -147,14 +130,26 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const [zoom, setZoom] = React.useState(1);
   const [coding, setCoding] = React.useState<Coding | null>(null);
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
+  /** What an agent has just changed. */
+  const [marks, setMarks] = React.useState<Mark[]>([]);
+  const posts = useAllPosts();
+  const post = body ? posts.find((one) => one.id === postOfBody(body)) : undefined;
   /** The button the components hang on, while they are shown. */
   const [adding, setAdding] = React.useState<HTMLElement | null>(null);
+  /** Which components were looked at, which is where one looks again. */
   const [group, setGroup] = React.useState<Group>('shapes');
   /** The components this board brings of its own. */
   const [parts, setParts] = React.useState(() => boardFrom(code).parts);
   const brought = React.useRef(parts);
   brought.current = parts;
   const chooser = React.useRef<HTMLInputElement>(null);
+  /** Where the pointer is on the board, while it is over it. */
+  const pointer = React.useRef<{ x: number; y: number } | null>(null);
+  /** When the middle button was last pressed or let go. */
+  const middle = React.useRef(-MIDDLE_MS);
+  /** What a component dragged from the shelf is carried by, and what is called when it is let go. */
+  const carrier = React.useRef<Dnd | null>(null);
+  const drop = React.useRef<(kind: string, x: number, y: number) => void>(() => undefined);
   /** The words that are being written, until they are put on their thing, and what stands in the field. */
   const open = React.useRef<Writing | null>(null);
   open.current = writing;
@@ -179,10 +174,20 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (!at) return;
     const cells = at.getSelectedCells();
     if (!cells.length) return setPicked(null);
-    const box = at.localToGraph(at.getCellsBBox(cells)!);
-    const [first] = cells;
-    const item = cells.length === 1 && first!.isNode() ? first!.getData<Node>() : null;
-    setPicked({ ids: cells.map((cell) => cell.id), x: box.x + box.width / 2, top: box.y, bottom: box.y + box.height, html: item?.kind === 'html' ? itemOf(first!) as Node : null, copies: copyable(cells).length > 0 });
+    // A line's bar keeps off what it joins as well, whose words are beside it.
+    const about = cells.flatMap((cell) => (cell.isEdge() ? [cell, ...[cell.getSourceCell(), cell.getTargetCell()].filter((end) => end !== null)] : [cell]));
+    const box = at.localToGraph(at.getCellsBBox(about)!);
+    const items = cells.map(itemOf);
+    const lines = items.filter((item) => item.kind === 'line') as Line[];
+    setPicked({
+      ids: cells.map((cell) => cell.id),
+      left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height,
+      html: items.length === 1 && items[0]!.kind === 'html' ? items[0]!.id : null,
+      copies: copyable(cells).length > 0,
+      things: items.length - lines.length,
+      shapes: items.every((item) => SHAPES.includes(item.kind)),
+      line: lines.length === items.length ? { dashed: Boolean(lines[0]!.dashed), head: lines[0]!.head !== false } : null,
+    });
   }, []);
 
   const write = React.useCallback((cell: Cell, fresh = false) => {
@@ -192,11 +197,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     setWriting({ id: cell.id, item, fresh, ...boxOf(graph.current!, cell) });
   }, []);
 
-  /** One step, to be taken back at once. */
-  const step = React.useCallback((work: (at: Graph) => void) => {
+  /** One step, to be taken back at once. `run`: it goes on with the step before of the same name. */
+  const step = React.useCallback((work: (at: Graph) => void, run?: string) => {
     const at = graph.current;
     if (!at) return;
-    live.current!.step();
+    live.current!.step(run);
     at.startBatch('hand');
     work(at);
     at.stopBatch('hand');
@@ -215,25 +220,62 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     return cell!;
   }, [step]);
 
-  /** This point of the board, or the middle of what is seen: a little off it where something was put there a moment ago. */
-  const room = (at: Graph, point?: { x: number; y: number }) => {
-    const { x, y } = point ?? at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
+  /** What of the board is seen, clear of the bars. */
+  const seen = (at: Graph): Area => {
+    const from = at.graphToLocal(EDGE.left, EDGE.top);
+    const to = at.graphToLocal(stage!.clientWidth - EDGE.right, stage!.clientHeight - EDGE.bottom);
+    return { x: from.x, y: from.y, w: to.x - from.x, h: to.y - from.y };
+  };
+  const centre = (at: Graph) => at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
+  /** Free room for something this large, near the middle of what is seen. */
+  const room = (at: Graph, kind: string, w: number, h: number) => {
+    // What frames other things is no obstacle to them.
+    const taken = at.getNodes().filter((node) => kind === 'frame' || node.getData<Node>().kind !== 'frame').map((node) => { const { x, y, width, height } = node.getBBox(); return { x, y, w: width, h: height }; });
+    return freeSpot(taken, w, h, centre(at), seen(at));
+  };
+  /** At this point of the board: a little off it where something was put there a moment ago. */
+  const beside = (at: Graph, { x, y }: { x: number; y: number }) => {
     const spot = { x, y };
     const taken = () => at.getNodes().some((node) => Math.abs(node.getPosition().x + node.getSize().width / 2 - spot.x) < 12 && Math.abs(node.getPosition().y + node.getSize().height / 2 - spot.y) < 12);
     while (taken()) { spot.x += 24; spot.y += 24; }
     return spot;
   };
-
-  const add = (kind: string, rest: Partial<Node> = {}) => {
-    const at = graph.current;
-    if (!at) return;
-    const { x, y } = room(at);
-    const words = kind === 'html' ? undefined : wordsFor(kind);
-    const cell = put(kind, x, y, { ...(words ? { text: words } : {}), ...rest });
-    if (kind !== 'html') write(cell, !words);
+  /** Where there was no room in sight, the board goes to where there was. */
+  const reveal = (at: Graph, cells: Cell[]) => {
+    const [box, view] = [at.getCellsBBox(cells)!, seen(at)];
+    if (box.x < view.x - 1 || box.y < view.y - 1 || box.x + box.width > view.x + view.w + 1 || box.y + box.height > view.y + view.h + 1) at.centerPoint(box.x + box.width / 2, box.y + box.height / 2);
   };
 
-  /** Pictures from this device: sent as a text's are, then put down side by side, at `point` or in the middle. */
+  /** A component put down at `point`, or where there is room. */
+  const add = (kind: string, rest: Partial<Node> = {}, point?: { x: number; y: number }) => {
+    const at = graph.current;
+    if (!at) return;
+    const words = kind === 'html' ? undefined : wordsFor(kind);
+    const said = { ...(words ? { text: words } : {}), ...rest };
+    let { x, y } = point ?? { x: 0, y: 0 };
+    if (!point) {
+      const [wide, high] = sizeOf(kind, brought.current);
+      const { w = wide, h = high } = said;
+      // As large as it will be drawn, which its words may make taller.
+      const drawn = nodeOf({ id: '', kind, x: 0, y: 0, ...said, w, h }, 0);
+      const spot = room(at, kind, drawn.width!, drawn.height!);
+      [x, y] = [spot.x + w / 2, spot.y + h / 2];
+    }
+    const cell = put(kind, x, y, said);
+    if (!point) reveal(at, [cell]);
+    if (kind !== 'html') write(cell, !words);
+  };
+  drop.current = (kind, x, y) => add(kind, {}, { x, y });
+  const carry = (kind: string, event: PointerEvent) => {
+    const at = graph.current;
+    if (!at || !carrier.current) return;
+    setAdding(null);
+    const words = wordsFor(kind);
+    const [w, h] = sizeOf(kind, brought.current);
+    carrier.current.start(at.createNode(nodeOf({ id: newId(), kind, x: 0, y: 0, w, h, ...(words ? { text: words } : {}) }, 0)), event);
+  };
+
+  /** Pictures from this device: sent as a text's are, then put down side by side, at `point` or where there is room. */
   const addPictures = async (files: File[], point?: { x: number; y: number }) => {
     const at = graph.current;
     if (!at || !files.length) return;
@@ -251,15 +293,22 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }
     // Closed meanwhile.
     if (graph.current !== at || !sent.length) return;
-    const middle = point ?? at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
     const wide = sent.reduce((all, { w }) => all + w + 20, -20);
-    let { x, y } = room(at, { x: middle.x - (wide - sent[0]!.w) / 2, y: middle.y });
+    let { x, y } = { x: 0, y: 0 };
+    if (point) ({ x, y } = beside(at, { x: point.x - (wide - sent[0]!.w) / 2, y: point.y }));
+    else {
+      const high = Math.max(...sent.map(({ h }) => h));
+      const spot = room(at, 'image', wide, high);
+      [x, y] = [spot.x + sent[0]!.w / 2, spot.y + high / 2];
+    }
     x -= sent[0]!.w / 2;
-    at.resetSelection(sent.map((picture) => {
+    const cells = sent.map((picture) => {
       const cell = put('image', x + picture.w / 2, y, picture);
       x += picture.w + 20;
       return cell;
-    }));
+    });
+    at.resetSelection(cells);
+    if (!point) reveal(at, cells);
   };
 
   // Closed while words were being written, they go on their thing all the same. Before the effect below, which takes the graph down.
@@ -287,10 +336,19 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
       const holder = document.createElement('div');
       stage.append(holder);
+      /** What carries a component in from the shelf, over everything on the canvas. */
+      const ghost = document.createElement('div');
+      ghost.className = 'hand-drag inkboard';
+      stage.parentElement!.append(ghost);
+      let rows: Rows | null = null;
+      /** The line that is being pulled out of a thing. */
+      let pulled: string | null = null;
       const at: Graph = new Graph({
         container: holder, async: false, autoResize: stage,
         grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
         scaling: { min: FARTHEST, max: CLOSEST },
+        // A row that is held goes by itself, and not the thing it is on.
+        interacting: (view) => ({ edgeLabelMovable: false, nodeMovable: !rows?.holds(view.cell.id) }),
         // A press on the point of a box is no line yet: it is one once the pointer leaves the point.
         magnetThreshold: 'onleave',
         connecting: {
@@ -298,15 +356,24 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
           // Without ends of its own: given ones would win over the things it is pulled between.
           createEdge() {
             const { source: _from, target: _to, ...edge } = edgeOf({ id: newId(), kind: 'line', from: [0, 0], to: [0, 0] }, live.current!.top());
+            pulled = edge.id!;
             return at.createEdge(edge);
           },
         },
       });
       graph.current = at;
       at.use(new Snapline({ enabled: true }));
-      at.use(new Selection({ enabled: true, multiple: true, rubberband: true, movable: true, showNodeSelectionBox: true, showEdgeSelectionBox: false, pointerEvents: 'none' }));
+      // The middle button moves the board, and chooses nothing on the way.
+      at.use(new Selection({ enabled: true, multiple: true, rubberband: true, movable: true, showNodeSelectionBox: true, showEdgeSelectionBox: false, pointerEvents: 'none', multipleSelectionModifiers: ['ctrl', 'meta', 'shift'], eventTypes: ['leftMouseDown'] }));
       at.use(new Transform({ resizing: { enabled: true, minWidth: 24, minHeight: 24, orthogonal: true }, rotating: false }));
       at.use(new Clipboard({ enabled: true }));
+      const carried = new Dnd({
+        target: at, scaled: true, draggingContainer: ghost,
+        getDragNode: (node) => node.clone(), getDropNode: (node) => node.clone(),
+        // It is put down as one that was pressed for is, and not as the graph would.
+        validateNode: (node) => { const { x, y } = node.getBBox(); const { kind, w, h } = node.getData<Node>(); drop.current(kind, x + w / 2, y + h / 2); return false; },
+      });
+      carrier.current = carried;
 
       const mine = keepPicture(map, id, place);
       picture.current = mine;
@@ -314,14 +381,21 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       if (place.now() === on.name) mine.check();
       /** The box that words are written in goes where its thing went. */
       const along = () => setWriting((now) => { const cell = now && at.getCellById(now.id); return cell ? { ...now, ...boxOf(at, cell) } : now; });
+      let changed: ReturnType<typeof keepMarks> | null = null;
       const hand = keepLive(at, map, stage, {
         done: mine.changed,
-        followed: () => { mine.heard(); look(); along(); view.tick(); },
+        followed: () => { mine.heard(); look(); along(); changed?.followed(); view.tick(); },
         parted: (next) => { shapes({ parts: next, fill }); setParts(next); },
         can: (undo, redo) => setCan({ undo, redo }),
         failed: onWrong,
       });
       live.current = hand;
+      changed = keepMarks(map, at, setMarks);
+      rows = keepRows(stage, at, {
+        tick: (cell, row) => step(() => { const item = itemOf(cell); redraw(cell, { ...item, text: ticked(item.text ?? '', row) }); }),
+        move: (from, to) => { hand.move(from, to); look(); },
+      });
+      const fingers = keepFingers(stage, at, [FARTHEST, CLOSEST]);
       const unwatch = place.watch((said) => {
         try { join(said); mine.came(said); } catch (error) { onWrong(error as Error); }
       });
@@ -331,15 +405,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       if (document.activeElement === stage.closest('dialog')) stage.focus({ preventScroll: true });
 
       // Where this one is, for the others on the board.
-      let pointer: [number, number] | undefined;
       let left = false;
-      const tell = () => { if (body && !left) others?.board(body, { id, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
+      const tell = () => { const spot = pointer.current; if (body && !left) others?.board(body, { id, ...(spot ? { at: [Math.round(spot.x), Math.round(spot.y)] as [number, number] } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
       const point = (event: PointerEvent) => {
-        const local = at.clientToLocal(event.clientX, event.clientY);
-        pointer = [Math.round(local.x), Math.round(local.y)];
+        const { x, y } = at.clientToLocal(event.clientX, event.clientY);
+        pointer.current = { x, y };
         tell();
       };
-      const away = () => { pointer = undefined; tell(); };
+      const away = () => { pointer.current = null; tell(); };
       stage.addEventListener('pointermove', point);
       stage.addEventListener('pointerleave', away);
       tell();
@@ -348,31 +421,76 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       at.on('scale', moved);
       at.on('translate', moved);
       at.on('cell:changed', view.tick);
-      at.on('selection:changed', ({ added, removed }) => {
-        // The ends of a line that is held can be taken elsewhere.
-        for (const cell of removed) if (cell.isEdge() && at.getCellById(cell.id)) cell.removeTools();
-        for (const cell of added) if (cell.isEdge()) cell.addTools([{ name: 'source-arrowhead' }, { name: 'target-arrowhead' }]);
+      // The dots it is sized by are on the one thing that is chosen, and on nothing else.
+      const handles = () => {
+        const [one, another] = at.getSelectedCells();
+        if (one?.isNode() && !another) at.createTransformWidget(one); else at.clearTransformWidgets();
+      };
+      at.on('selection:changed', ({ removed }) => {
+        for (const cell of removed) if (cell.isEdge() && at.getCellById(cell.id)) { cell.removeTools(); at.findViewByCell(cell)?.removeClass('ink-picked'); }
+        const cells = at.getSelectedCells();
+        for (const cell of cells) {
+          if (!cell.isEdge()) continue;
+          at.findViewByCell(cell)?.addClass('ink-picked');
+          cell.removeTools();
+          // The ends of the one line that is held can be taken elsewhere.
+          if (cells.length === 1) cell.addTools([{ name: 'source-arrowhead', args: END }, { name: 'target-arrowhead', args: END }]);
+        }
+        handles();
         look();
         tell();
       });
+      at.on('node:click', handles);
       at.on('node:change:position', look);
+      at.on('node:change:size', look);
       at.on('node:resized', ({ node }) => redraw(node, itemOf(node)));
+      /** A line that was pulled out of a thing and let go on the ground gets a thing there to go to, in one step with it. */
+      const grow = (edge: Edge) => {
+        const source = edge.getSourceCell();
+        if (!source?.isNode()) return;
+        const [from, to] = [source.getBBox(), edge.getTargetPoint()];
+        const [dx, dy] = [to.x - from.x - from.width / 2, to.y - from.y - from.height / 2];
+        const [out, down] = [Math.abs(dx) - from.width / 2, Math.abs(dy) - from.height / 2];
+        if (Math.max(out, down) * at.zoom() < SLIP) return void edge.remove();
+        const was = source.getData<Node>().kind;
+        // What a flow goes on with is another of the same, but after its start and after a question a step.
+        const kind = SHAPES.includes(was) && was !== 'diamond' && was !== 'terminal' ? was : 'rounded';
+        const [w, h] = sizeOf(kind);
+        const across = out > down;
+        const side: Side = across ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
+        // Where it is nearly in line with where the line comes from, it is in line.
+        const snap = (value: number, size: number, level: number) => (Math.abs(value - level) < 40 ? level - size / 2 : Math.round((value - size / 2) / 10) * 10);
+        const x = across ? Math.round((dx > 0 ? to.x : to.x - w) / 10) * 10 : snap(to.x, w, from.x + from.width / 2);
+        const y = across ? snap(to.y, h, from.y + from.height / 2) : Math.round((dy > 0 ? to.y : to.y - h) / 10) * 10;
+        const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h }, hand.top()));
+        edge.setTarget({ cell: node.id, port: side });
+        redraw(edge, itemOf(edge));
+        // Once the graph is done with the press, which chooses what it began on.
+        window.setTimeout(() => { if (!left) { at.resetSelection(node); write(node, true); } });
+      };
       // A line goes by right angles only while both of its ends are at things.
       at.on('edge:connected', ({ edge }: { edge: Edge }) => redraw(edge, itemOf(edge)));
+      // Let go on the ground, the graph says of a line that was pulled out only that the press on it is over.
+      at.on('edge:mouseup', ({ edge }) => {
+        const was = pulled;
+        pulled = null;
+        if (edge.id === was && !edge.getTargetCellId() && at.getCellById(edge.id)) grow(edge);
+      });
       // What lies in a frame goes along with it.
-      let carried: CellNode[] = [];
+      let within: CellNode[] = [];
       at.on('node:mousedown', ({ node }) => {
-        const room = node.getBBox();
-        carried = node.getData<Node>().kind === 'frame' ? at.getNodes().filter((other) => other !== node && room.containsRect(other.getBBox()) && !at.isSelected(other)) : [];
+        const frame = node.getBBox();
+        within = node.getData<Node>().kind === 'frame' ? at.getNodes().filter((other) => other !== node && frame.containsRect(other.getBBox()) && !at.isSelected(other)) : [];
       });
       let was: { x: number; y: number } | null = null;
       at.on('node:move', ({ node }) => { was = node.getPosition(); });
       at.on('node:moving', ({ node }) => {
         const now = node.getPosition();
-        if (was) for (const other of carried) other.translate(now.x - was.x, now.y - was.y);
+        if (was) for (const other of within) other.translate(now.x - was.x, now.y - was.y);
         was = now;
       });
-      at.on('cell:dblclick', ({ cell }) => write(cell));
+      // Pressed twice, a box is ticked and ticked no more, and nothing is written.
+      at.on('cell:dblclick', ({ cell }) => { if (!rows!.boxed()) write(cell); });
       at.on('blank:dblclick', ({ x, y }) => write(put('text', x, y), true));
 
       // Each time the pointer goes down, what follows is a step of its own.
@@ -419,7 +537,23 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       stage.addEventListener('pointerdown', drag, true);
       const mouse = (event: MouseEvent) => { if (event.button === 1 || space) event.stopPropagation(); };
       stage.addEventListener('mousedown', mouse, true);
+      // Where a system pastes with the middle button, moving the board with it pastes nothing.
+      const third = (event: MouseEvent) => {
+        if (event.button !== 1) return;
+        event.preventDefault();
+        middle.current = event.type === 'pointerdown' ? Infinity : performance.now();
+      };
+      // Let go anywhere.
+      const thirds = [[stage, 'pointerdown'], [window, 'pointerup'], [stage, 'mouseup'], [stage, 'auxclick']] as const;
+      for (const [on, name] of thirds) on.addEventListener(name, third as EventListener, true);
       return () => {
+        for (const [on, name] of thirds) on.removeEventListener(name, third as EventListener, true);
+        fingers();
+        rows!.stop();
+        changed!.stop();
+        carrier.current = null;
+        carried.dispose();
+        ghost.remove();
         stage.removeEventListener('pointermove', point);
         stage.removeEventListener('pointerleave', away);
         stage.removeEventListener('pointerdown', taken, true);
@@ -451,7 +585,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       gone = true;
       if (end) end(); else held.release();
     };
-  }, [stage, body, epoch, code, on, sync, others, view, fit, look, put, write, onWrong]);
+  }, [stage, body, epoch, code, on, sync, others, view, fit, look, put, write, step, onWrong]);
 
   const chosen = () => graph.current!.getSelectedCells();
   const remove = () => step((at) => at.removeCells(chosen()));
@@ -542,6 +676,24 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     },
   }), (error: Error) => say(error.message, { bad: true }));
 
+  const reshape = (kind: string) => step(() => { for (const cell of chosen()) redraw(cell, { ...itemOf(cell), kind } as Item); });
+  const restyle = (change: { dashed?: boolean; head?: boolean }) => step(() => {
+    for (const cell of chosen()) {
+      const { dashed, head, ...item } = itemOf(cell) as Line;
+      redraw(cell, { ...item, ...(change.dashed ?? dashed ? { dashed: true } : {}), ...(change.head ?? head !== false ? {} : { head: false }) });
+    }
+  });
+  const align = (how: Align) => step(() => {
+    const nodes = chosen().filter((cell): cell is CellNode => cell.isNode());
+    const to = aligned(nodes.map((node) => { const { x, y, width, height } = node.getBBox(); return { x, y, w: width, h: height }; }), how);
+    for (const [index, node] of nodes.entries()) node.setPosition(to[index]!.x, to[index]!.y);
+  });
+  /** Back, or forward again. Words that are being written are put on their thing first, and are the first to go back. */
+  const travel = (forward: boolean) => {
+    if (open.current) written(typed.current);
+    if (forward) live.current?.redo(); else live.current?.undo();
+  };
+
   /** Takes what is chosen, to be put down again. */
   const copy = () => {
     const cells = copyable(chosen());
@@ -564,17 +716,32 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const at = graph.current;
     if (!at || (event.target as Element).closest('textarea, input')) return;
     event.preventDefault();
+    if (performance.now() - middle.current < MIDDLE_MS) return;
     const data = event.clipboardData;
     // Word and Pages also put a picture of the text on the clipboard.
     // Read by the browser's own parser, which runs and fetches nothing of it.
     const written = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').body.textContent.trim();
     const pictures = [...data.files].filter(isPicture);
-    if (pictures.length && !written) return void addPictures(pictures);
-    const words = data.getData('text/plain').replace(/\r\n?/gu, '\n').trim().slice(0, WORDS).toWellFormed();
+    // What comes from elsewhere lies where the pointer is, or where there is room.
+    if (pictures.length && !written) return void addPictures(pictures, pointer.current ?? undefined);
+    const whole = data.getData('text/plain').replace(/\r\n?/gu, '\n').slice(0, WORDS).toWellFormed();
+    const words = whole.trim();
     // The mark is the same too where the browser was told of neither, as one that says nothing of a copy outside a field.
     if (!words || data.getData(COPIED) === copied.current?.mark) return step(() => { if (!at.isClipboardEmpty()) paste(at); });
-    const { x, y } = room(at);
-    put('text', x, y, { text: words, ...(words.length > 40 ? { w: 360 } : {}) });
+    const table = tableFrom(whole);
+    const [kind, rest]: [string, Partial<Node>] = table
+      ? ['table', { text: table.text, w: Math.min(960, Math.max(SIZES.table[0], table.columns * 120)), h: table.rows * 32 + 16 }]
+      : ['text', { text: words, ...(words.length > 40 ? { w: 360 } : {}) }];
+    let spot = pointer.current;
+    if (!spot) {
+      const [wide, high] = sizeOf(kind);
+      const { w = wide, h = high } = rest;
+      const drawn = nodeOf({ id: '', kind, x: 0, y: 0, ...rest, w, h }, 0);
+      const free = room(at, kind, drawn.width!, drawn.height!);
+      spot = { x: free.x + w / 2, y: free.y + h / 2 };
+    } else spot = beside(at, spot);
+    const cell = put(kind, spot.x, spot.y, rest);
+    if (!pointer.current) reveal(at, [cell]);
   };
   const onDrop = (event: React.DragEvent) => {
     const at = graph.current;
@@ -587,18 +754,16 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (other) say(whyNot(other, t('This file')), { bad: true });
   };
 
-  // A bar over the canvas does not take the keys from it: its buttons come and go, and the keys would go with them.
-  const stay = (event: React.MouseEvent) => event.preventDefault();
-
   const onKey = (event: React.KeyboardEvent) => {
     const at = graph.current;
-    if (!at || (event.target as Element).closest('textarea, input')) return;
+    // What hangs on a button of the bar has keys of its own.
+    if (!at || (event.target as Element).closest('textarea, input, .hang')) return;
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
     const nudge: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
     if (command && key === 's') void picture.current?.take();
-    else if (command && key === 'z') { if (event.shiftKey) live.current?.redo(); else live.current?.undo(); }
-    else if (command && key === 'y') live.current?.redo();
+    else if (command && key === 'z') travel(event.shiftKey);
+    else if (command && key === 'y') travel(true);
     else if (command && key === 'a') at.resetSelection(at.getCells());
     // The browser goes on with these three, and says so: onCopy, onPaste.
     else if (command && (key === 'c' || key === 'x' || key === 'v')) {
@@ -608,7 +773,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }
     else if (command && key === 'd') again();
     else if (key === 'delete' || key === 'backspace') remove();
-    else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); });
+    // One press of an arrow after another is one step.
+    else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); }, `nudge ${chosen().map((cell) => cell.id).join(' ')}`);
     else if (key === 'escape' && adding) setAdding(null);
     else if (key === 'escape' && chosen().length) at.cleanSelection();
     else if (key === 'enter' && chosen().length === 1) write(chosen()[0]!);
@@ -625,11 +791,6 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     at.zoomTo(s);
     at.translate(px - local.x * s, py - local.y * s);
   };
-  // Over what is chosen, and under it where there is no room above.
-  const bar = picked && stage && !writing ? {
-    left: Math.min(stage.clientWidth - 180, Math.max(180, picked.x)),
-    top: picked.top > EDGE.top + 56 ? picked.top - 56 : Math.min(stage.clientHeight - 112, picked.bottom + 16),
-  } : null;
   return (
     <Dialog label={t('Board')} className="dialog-hand" onClose={onClose}>
       <div
@@ -644,7 +805,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
-        {body && board && <Seen graph={graph} body={body} board={board} view={view} />}
+        {body && board && <Seen graph={graph} body={body} board={board} view={view} marks={marks} />}
 
         <input ref={chooser} type="file" accept={PICTURES} multiple hidden onChange={(event) => { const files = [...event.target.files ?? []].filter(isPicture); event.target.value = ''; stage!.focus({ preventScroll: true }); void addPictures(files); }} />
 
@@ -652,50 +813,31 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         <div className="hand-bar hand-add" onMouseDown={stay}>
           <Button icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
           <hr />
-          <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => live.current?.undo()} />
-          <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => live.current?.redo()} />
+          <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
+          <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
         </div>
-        {bar && (
-          <div className="hand-bar hand-pick" style={bar} role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
-            {(['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => tone(one)} />)}
-            {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ item: picked!.html!, code: picked!.html!.code! })} />}
-            {picked!.html && <Button icon="brush" label={t('Change on screen')} onClick={() => goInside(picked!.html!)} />}
-            {picked!.copies && <Button icon="copy" label={t('Duplicate')} onClick={again} />}
-            <Button icon="up" label={t('Bring to front')} onClick={() => step(() => raise(chosen(), live.current!.top()))} />
-            <Button icon="trash" label={t('Delete')} onClick={remove} />
-          </div>
+        {picked && stage && !writing && (
+          <Pick
+            picked={picked} stage={stage} parts={parts}
+            onTone={tone} onShape={reshape} onLine={restyle} onAlign={align}
+            onCode={() => { const item = itemOf(graph.current!.getCellById(picked.html!)) as Node; setCoding({ item, code: item.code! }); }}
+            onInside={() => goInside(itemOf(graph.current!.getCellById(picked.html!)) as Node)}
+            onAgain={again} onFront={() => step(() => raise(chosen(), live.current!.top()))} onRemove={remove}
+          />
         )}
         {writing && (
           // The key: writing in another one starts over.
           <WritingField key={writing.id} writing={writing} drawn={graph.current?.findViewByCell(writing.id)?.container ?? null} onWords={(words) => { typed.current = words; }} onDone={written} onEnd={() => stage!.focus({ preventScroll: true })} />
         )}
+        {/* Kept or taken back here too: the line at the foot of the page lies under the canvas. */}
+        {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
           <Button aria-label={t('Smaller')} onClick={() => near(0.8)}>−</Button>
           <Button aria-label={t('Fit the window')} data-tip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</Button>
           <Button aria-label={t('Larger')} onClick={() => near(1.25)}>+</Button>
         </div>
       </div>
-      {adding && (
-        // Each as it will be, which says what it is better than a name would.
-        <Hang anchor={adding} placement="right-start" label={t('Add')} className="ink-shelf" onClose={() => setAdding(null)}>
-          <Segments label={t('Add')} value={group} options={groupNames()} onChange={setGroup} />
-          <div className="inkboard">
-            {[...GROUPS[group], ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => {
-              const name = kind === 'html' ? 'HTML' : nameFor(kind);
-              const [w, h] = sizeOf(kind, parts);
-              return (
-                <div key={kind} className="ink-shelf-one">
-                  {kind === 'html'
-                    ? <span className="ink-shelf-code">{'</>'} HTML</span>
-                    // A large one is drawn smaller to begin with, so that its words can still be read.
-                    : <div inert style={{ width: Math.min(w, 200), height: Math.min(h, 136), zoom: Math.min(1, 150 / Math.min(w, 200), 104 / Math.min(h, 136)) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
-                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} />
-                </div>
-              );
-            })}
-          </div>
-        </Hang>
-      )}
+      {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} onDrag={carry} />}
       {coding && (
         <Dialog label={t('Code')} onClose={() => setCoding(null)}>
           <div className="wish">

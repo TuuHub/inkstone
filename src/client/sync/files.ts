@@ -56,7 +56,8 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
     // An SVG has no pixels until it is drawn.
     const image = new Image();
     image.src = URL.createObjectURL(file);
-    await image.decode();
+    // What no picture can be made of is not one that failed to be sent.
+    await image.decode().catch(() => { throw said(whyNot(file, t('This picture'))); });
     return image;
   });
   const [width, height] = bitmap instanceof HTMLImageElement ? [bitmap.naturalWidth, bitmap.naturalHeight] : [bitmap.width, bitmap.height];

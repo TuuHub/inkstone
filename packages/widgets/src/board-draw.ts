@@ -39,6 +39,8 @@ export const BOARD_CSS = [
   '.inkboard .ink-part>*{flex:1 0 auto}',
   '.inkboard .ink-part>.ink-fill{width:100%;height:auto;min-height:var(--h);justify-content:center}',
   '.inkboard .ink-part>:is(.button,.chip){display:flex;align-items:center}',
+  // A thing has the size it was given, whoever looks: what is in it is as large as on a desk, and not as large as a finger wants it.
+  '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}.inkboard .ink-part .chip{--h:var(--size-s)}.inkboard .ink-part .button{--h:var(--size-m)}.inkboard .ink-part :is(.segments,.field){--h:var(--size-l)}.inkboard .ink-part .switch{--thumb:14px}}',
   '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(45)};background:${tint(12)}}`,
   '.inkboard .ink-part h3{font-weight:var(--weight-strong)}',
@@ -58,7 +60,7 @@ export const BOARD_CSS = [
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-callout{background:${tint(16)}}`,
   '.inkboard .ink-stat{align-items:flex-start}',
   '.inkboard .ink-stat strong{font:var(--font-title);font-size:28px;line-height:36px}',
-  '.inkboard .ink-person{justify-content:flex-start}',
+  '.inkboard .ink-person{justify-content:flex-start;padding-block:var(--space-2)}',
   '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red) .ink-person>i{background:${tint(36)}}`,
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
@@ -118,14 +120,18 @@ export function nodeOf(item: Node, z: number): NodeMetadata {
     attrs: { body: { class: 'ink-body' } },
     ports: {
       groups: Object.fromEntries(SIDES.map((side) => [side, { position: side, attrs: { circle: { r: 4, magnet: true, class: 'ink-port' } } }])),
-      // On the middle of the side as it is drawn.
-      items: SIDES.map((side) => {
-        const inset = (side === 'left' || side === 'right') && Object.hasOwn(INSET, item.kind) ? INSET[item.kind as Part]! : 0;
-        return { id: side, group: side, ...(inset ? { args: { dx: side === 'left' ? inset : -inset } } : {}) };
-      }),
+      items: portsOf(item.kind),
     },
   };
 }
+/** On the middle of each side as it is drawn. */
+const portsOf = (kind: string) => SIDES.map((side) => {
+  const inset = (side === 'left' || side === 'right') && Object.hasOwn(INSET, kind) ? INSET[kind as Part]! : 0;
+  return { id: side, group: side, ...(inset ? { args: { dx: side === 'left' ? inset : -inset } } : {}) };
+});
+
+/** Whether a cell can be made into this by drawing it again, or has to be made anew. */
+export const sameShape = (cell: Cell, item: Item): boolean => cell.isEdge() === (item.kind === 'line') && (cell.isEdge() || shapeOf(cell.getData<Item>().kind) === shapeOf(item.kind));
 
 // Up to the very point: a circle that marks one would else stand between the line and the box.
 const terminal = (end: End, side?: Side, hold?: Hold) => {
@@ -137,7 +143,7 @@ const terminal = (end: End, side?: Side, hold?: Hold) => {
 function lineLooks(item: Line) {
   const tone = `tone-${item.tone ?? 'none'}`;
   return {
-    attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: null } },
+    attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: item.dashed ? '6 5' : null } },
     labels: item.text ? [{ attrs: { label: { text: item.text, class: 'ink-words', fontSize: 12 }, body: { class: 'ink-label-ground' } } }] : [],
   };
 }
@@ -173,10 +179,12 @@ export function redraw(cell: Cell, item: Item): void {
     const { attrs, labels } = lineLooks(item as Line);
     edge.setAttrs(attrs);
     if ((item as Line).head === false) edge.removeAttrByPath('line/targetMarker');
+    if (!(item as Line).dashed) edge.removeAttrByPath('line/strokeDasharray');
     edge.setLabels(labels);
     return;
   }
   const node = cell as CellNode;
+  if (was && was.kind !== item.kind) node.setPropByPath('ports/items', portsOf(item.kind));
   const { x, y, w } = item as Node;
   const at = node.getPosition();
   if (Math.abs(at.x - x) >= 0.5 || Math.abs(at.y - y) >= 0.5) node.setPosition(x, y);

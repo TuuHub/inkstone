@@ -1,11 +1,13 @@
 // The others on the same board: where their pointers are, and what they hold,
-// each with their name. Drawn over the graph, which holds nothing of it.
+// each with their name, and what an agent has just changed, with its own. Drawn
+// over the graph, which holds nothing of it.
 
 import type { Graph } from '@antv/x6';
 import * as React from 'react';
 
 import { nameOf, useWorld } from '../library.tsx';
 import { hueOf, type Other } from '../others.ts';
+import type { Mark } from './marks.ts';
 
 /** Says that the graph is not as it was, once a frame at most. */
 export function signal() {
@@ -22,15 +24,23 @@ export type Signal = ReturnType<typeof signal>;
 const NOBODY: Other[] = [];
 const nothing = () => () => undefined;
 
-export function Seen({ graph, body, board, view }: { graph: React.RefObject<Graph | null>; body: string; board: string; view: Signal }) {
+export function Seen({ graph, body, board, view, marks }: { graph: React.RefObject<Graph | null>; body: string; board: string; view: Signal; marks: Mark[] }) {
   const world = useWorld();
   const { others, library } = world;
   const there = React.useSyncExternalStore(others?.subscribeBoards ?? nothing, () => others?.on(body, board) ?? NOBODY);
   React.useSyncExternalStore(view.subscribe, view.version);
   const at = graph.current;
-  if (!at || !there.length) return null;
+  if (!at || (!there.length && !marks.length)) return null;
   return (
     <div className="ink-seen-all">
+      {marks.map((mark) => (
+        <div key={mark.at} className="ink-seen ink-changed" style={{ '--hue': hueOf(mark.by, library.people) } as React.CSSProperties}>
+          {mark.spots.map(({ id, x, y, width, height }, index) => {
+            const box = at.localToGraph({ x, y, width, height });
+            return <div key={id} className="ink-seen-box" style={{ translate: `${box.x}px ${box.y}px`, width: box.width, height: box.height }}>{index === 0 && <span className="ink-seen-name">{mark.by}</span>}</div>;
+          })}
+        </div>
+      ))}
       {there.map((one) => {
         const name = nameOf(world, one.by);
         const boxes = (one.board!.picked ?? []).flatMap((id) => {

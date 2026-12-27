@@ -48,6 +48,15 @@ test('a field that nothing is made of is refused by its name', () => {
   expect(checkChange({ items: [{ id: 'nope', gone: true }] }, JSON.stringify({ board: 1, items: [] }))).toEqual(['There was no item "nope" to take away.']);
 });
 
+test('every field that is kept of a line is one an agent may give', () => {
+  const ends = [rect('a', 0, 0), rect('b', 400, 0)];
+  const all = line('l', 'a', 'b', { fromSide: 'right', toSide: 'left', text: 'back', tone: 'red', head: false, dashed: true });
+  const kept = board([...ends, all]).items.at(-1)!;
+  expect(Object.keys(kept).toSorted()).toEqual(Object.keys(all).toSorted());
+  expect(checkChange({ items: [kept] }, JSON.stringify({ board: 1, items: ends }))).toEqual([]);
+  expect(() => checkedCode(JSON.stringify({ board: 1, items: [...ends, all] }))).not.toThrow();
+});
+
 test('a board that does not say it is one is told so, and one that says it late is taken', () => {
   expect(() => checkedCode('{"items":[]}')).toThrow('"board":1 is missing');
   expect(checkedCode('```json\n{"items":[],"board":1}\n```')).toBe('{"board":1,"items":[]}');

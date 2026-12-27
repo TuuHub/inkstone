@@ -13,7 +13,7 @@ import { Mistake } from './mistake.ts';
 // --- What is not known of it ----------------------------------------------------------------------
 
 const NODE = ['id', 'kind', 'x', 'y', 'w', 'h', 'text', 'tone'];
-const LINE = ['id', 'kind', 'from', 'to', 'fromSide', 'toSide', 'text', 'tone', 'head'];
+const LINE = ['id', 'kind', 'from', 'to', 'fromSide', 'toSide', 'text', 'tone', 'head', 'dashed'];
 const BOARD = ['board', 'id', 'items', 'parts'];
 const PART = ['html', 'w', 'h'];
 

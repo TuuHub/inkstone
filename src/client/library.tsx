@@ -100,7 +100,7 @@ export function makeWorld(library: Library, sync: Sync, reader = makeReader(libr
   return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read), others: new Others(sync) };
 }
 
-const useAllPosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
+export const useAllPosts = (): Post[] => { const { sync } = useWorld(); return React.useSyncExternalStore(sync.subscribe, () => sync.posts); };
 /** Each list by itself, gathered once for all who ask. */
 const sorted = new WeakMap<Post[], Record<KeptAs | 'posts', Post[]>>();
 export function postsOf(all: Post[], as: KeptAs | 'posts' = 'posts'): Post[] {
