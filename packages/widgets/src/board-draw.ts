@@ -3,8 +3,10 @@
 
 import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
-import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
-import { SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
+import { partHtml } from './board-parts.ts';
+import { SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Side, type Tone } from './board.ts';
+
+export { partHtml };
 
 // --- Looks ----------------------------------------------------------------------------------------
 
@@ -69,38 +71,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
 ].join('\n');
 
-// --- Components -----------------------------------------------------------------------------------
-
-const escaped = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
-const lined = (lines: string[]) => lines.map(escaped).join('<br>');
-
-/** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
-const DRAWN: Record<Part, (first: string, rest: string[]) => string> = {
-  card: (first, rest) => `<div class="ink-card"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
-  button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
-  tag: (first) => `<span class="chip ink-fill">${escaped(first)}</span>`,
-  list: (first, rest) => `<div class="ink-card ink-list"><h3>${escaped(first)}</h3>${rest.map((line) => `<div class="row"><span class="row-label">${escaped(line)}</span></div>`).join('')}</div>`,
-  segments: (first, rest) => `<div class="segments ink-fill" style="--of:${rest.length + 1};--at:0">${[first, ...rest].map((line, at) => `<button tabindex="-1"${at ? '' : ' aria-pressed="true"'}><span>${escaped(line)}</span></button>`).join('')}</div>`,
-  switch: (first) => `<div class="ink-card ink-across"><span>${escaped(first)}</span><span class="switch" role="switch" aria-checked="true"><span></span></span></div>`,
-  field: (first, rest) => `<div class="ink-stack"><label>${escaped(first)}</label><div class="field">${escaped(rest.join(' '))}</div></div>`,
-  callout: (first, rest) => `<div class="ink-callout">${lined([first, ...rest])}</div>`,
-  stat: (first, rest) => `<div class="ink-card ink-stat"><strong>${escaped(first)}</strong><p>${lined(rest)}</p></div>`,
-  person: (first, rest) => `<div class="ink-card ink-across ink-person"><i>${escaped([...first][0] ?? '')}</i><div><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div></div>`,
-  text: (first, rest) => `<p class="ink-text">${lined([first, ...rest])}</p>`,
-  heading: (first, rest) => `<h2 class="ink-heading">${lined([first, ...rest])}</h2>`,
-  frame: (first) => `<div class="ink-section"><h3>${escaped(first)}</h3></div>`,
-};
-
-/** What a component shows: its HTML with these words in it. */
-export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'>, parts: Board['parts'] = {}): string {
-  const [first = '', ...rest] = (item.text ?? '').split('\n');
-  const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Part] : null;
-  const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
-  // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
-  // its links lead nowhere: this is drawn in the app itself.
-  const inside = known ? known(first, rest) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
-  return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
-}
+// --- How tall -------------------------------------------------------------------------------------
 
 /** What was measured, as long as the same parts are drawn. */
 const heights = new Map<string, number>();

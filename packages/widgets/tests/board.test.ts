@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { partHtml } from '../src/board-draw.ts';
+import { partHtml } from '../src/board-parts.ts';
 import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item } from '../src/board.ts';
 import { codeIn, kindOf, widgetMaker } from '../src/index.ts';
 
