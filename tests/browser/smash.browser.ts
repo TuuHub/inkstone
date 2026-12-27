@@ -31,6 +31,20 @@ test('nothing of it is there until somebody finds it, and it leaves nothing behi
   await expect(page.locator('.smash')).toHaveCount(0);
   await expect(textOf(page).locator('p').first()).toHaveText('Quiet duang duang, so');
   for (let n = 0; n < 4; n++) await page.keyboard.press('Backspace');
+  // Whoever goes on before the next picture is drawn is left with nothing of it either.
+  await page.keyboard.type(' duang');
+  await expect(page.locator('.smash')).toBeAttached();
+  await page.waitForTimeout(400);
+  await textOf(page).evaluate(async (text) => {
+    const press = (key: string) => text.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    for (const letter of ' duang') press(letter);
+    for (let n = 0; n < 20; n++) await Promise.resolve();
+    press('s');
+  });
+  await page.waitForTimeout(600);
+  await expect(page.locator('.smash')).toHaveCount(0);
+  expect(await hot(page) || 0).toBe(0);
+  for (let n = 0; n < 6; n++) await page.keyboard.press('Backspace');
   await page.keyboard.type(' duang duang duang');
   await expect(page.locator('.smash[data-on]')).toBeAttached();
   await page.keyboard.press('Escape');

@@ -725,6 +725,8 @@ export function build(): Stage {
       goesUp(letter ? middle(letter) : { x: width / 2, y: height * 0.42 });
     }),
     end: () => {
+      // What was still to come does not.
+      later.length = 0;
       glow.end();
       sound.end();
       // What still flies goes out of sight, and does not vanish.

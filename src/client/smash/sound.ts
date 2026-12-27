@@ -107,13 +107,14 @@ export class Sound {
   #out: AudioNode | null = null;
   readonly #made = new Map<SoundName, AudioBuffer>();
   #playing = 0;
+  #ended = false;
   /** The one before, unless it is to ring on. */
   #before: GainNode | null = null;
   #note = 2;
 
   /** `heat`: the hotter, the higher. `side`: from -1 on the left to 1 on the right. `over`: goes with another, and neither hushes it nor is hushed. */
   play(name: SoundName, heat = 0, loud = 1, side = 0, over = false): void {
-    if (this.#playing >= MOST) return;
+    if (this.#ended || this.#playing >= MOST) return;
     const context = this.#context ??= new AudioContext({ latencyHint: 'interactive' });
     const out = this.#out ??= wire(context);
     // A browser holds it back until a key was pressed, and a phone after it was away.
@@ -128,5 +129,6 @@ export class Sound {
     source.onended = () => { this.#playing--; };
   }
 
-  end(): void { void this.#context?.close().catch(() => undefined); this.#context = null; }
+  /** For good: what still falls while the rest fades out makes no sound. */
+  end(): void { this.#ended = true; void this.#context?.close().catch(() => undefined); }
 }

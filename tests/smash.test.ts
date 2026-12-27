@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { Flight, SPARK } from '../src/client/smash/flight.ts';
 import { Pile } from '../src/client/smash/pile.ts';
 import { calledUp, programme, SHOWS } from '../src/client/smash/shows.ts';
-import { WAVES } from '../src/client/smash/sound.ts';
+import { Sound, WAVES } from '../src/client/smash/sound.ts';
 import { composed, duangs, landed } from '../src/client/smash/typed.ts';
 
 /** What is struck while an input method holds one thing after the other. */
@@ -132,4 +132,17 @@ describe('what is shown', () => {
     expect(calledUp('HaHa')).toContain('😂');
     expect(calledUp('')).toBeNull();
   });
+});
+
+test('once it has ended nothing is heard of it, however late it comes', () => {
+  let opened = 0;
+  const before = globalThis.AudioContext;
+  globalThis.AudioContext = class { constructor() { opened++; throw new Error('heard'); } } as unknown as typeof AudioContext;
+  try {
+    const sound = new Sound();
+    expect(() => sound.play('omen')).toThrow('heard');
+    sound.end();
+    sound.play('quack', 0, 1, 0, true);
+    expect(opened).toBe(1);
+  } finally { globalThis.AudioContext = before; }
 });
