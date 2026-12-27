@@ -103,9 +103,10 @@ export class Speech {
     if (typeof input.address === 'string') input = { ...input, address: input.address.trim().replace(/\/+$/u, '') };
     const read = readChoice(input);
     if ('bad' in read) return read.bad;
-    const { choice } = this;
     const { address } = read.set;
     if (address && !this.config.ready && !await this.config.speech.mayAsk(address)) return 'inside';
+    // Read after the address was looked up: something else may have been chosen meanwhile.
+    const { choice } = this;
     const next = withChoice(choice, read.set);
     this.db.transaction(() => {
       this.db.query('DELETE FROM speech').run();
