@@ -14,6 +14,19 @@
 
 需要构建的网站，构建失败时可以告诉 Inkstone：`POST /api/site/releases/{release}`，内容是 `{ "state": "failed", "error": "…" }`。
 
+## 付费内容
+
+文章的 `access` 说明谁能读全文：`public` 是所有人，`members` 是注册过的读者，`paid` 是付费的读者。不是 `public` 时，正文的 `html`、`markdown`、`headings`、`parts` 和 `clean` 都只到[付费分隔线](publish.md#付费内容)为止，也没有 `audio`。网站不认得这些，显示的也只是免费部分。
+
+加上 `?paid`，取一篇或者取列表时，这样的正文会多出 `paid`，里面是全文的 `html`、`markdown`、`headings` 等等。只在服务器上这样请求，而且先确认读者有权限；结果不要放进别人也会读到的缓存。
+
+搜索引擎看到的比全文少，要按 [Google 的要求](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content)告诉它原因，用 `access` 就能判断：
+
+```json
+{ "@type": "BlogPosting", "isAccessibleForFree": false,
+  "hasPart": { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".paywall" } }
+```
+
 ## 放行 Inkstone
 
 Inkstone 也会打开你公开的网页：看文章有没有上线，把草稿放进去预览，还有做链接卡片。如果你的网站不让程序访问，可以靠三个请求头认出它：
@@ -218,7 +231,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
+可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{access}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
 
 不公开的文章，以及没有填**页面地址**时的页面，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
 

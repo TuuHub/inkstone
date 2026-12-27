@@ -22,6 +22,8 @@ export interface Said {
   /** The same in other languages. */
   others?: { lang: string; url: string }[];
   tags?: string[];
+  /** Whom the rest of it is for, where this is only the beginning. */
+  access?: 'public' | 'members' | 'paid';
   cover?: { src: string; alt?: string; caption?: string } | null;
 }
 
@@ -33,7 +35,7 @@ const listOf = (items: PhrasingContent[][]): RootContent => ({ type: 'list', spr
 const between = (all: PhrasingContent[]) => all.flatMap((one, index) => (index ? [text(', '), one] : [one]));
 const writeAll = (...children: RootContent[]) => write({ type: 'root', children });
 
-export function documentOf({ title, description, authors = [], published, updated, url, lang, others = [], tags = [], cover }: Said, markdown: string): string {
+export function documentOf({ title, description, authors = [], published, updated, url, lang, others = [], tags = [], access = 'public', cover }: Said, markdown: string): string {
   const by = between(authors.filter(({ name }) => name).map((author) => (/^https?:/u.test(author.url ?? '') ? link(author.name, author.url!) : line(author.name))));
   const facts = ([
     ['Author', by],
@@ -43,6 +45,7 @@ export function documentOf({ title, description, authors = [], published, update
     ['Language', lang ? [text(lang)] : []],
     ['Also in', between(others.map((other) => link(other.lang, other.url)))],
     ['Tags', between(tags.map(line))],
+    ['Access', access === 'public' ? [] : [text(`This is the beginning. The rest is for ${access === 'paid' ? 'paying readers' : 'readers who signed up'}.`)]],
   ] satisfies [string, PhrasingContent[]][]).flatMap(([name, value]) => (value.length ? [[text(`${name}: `), ...value]] : []));
   const top = writeAll(
     ...(title ? [{ type: 'heading', depth: 1, children: [line(title)] } as RootContent] : []),

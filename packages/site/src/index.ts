@@ -30,6 +30,8 @@ export interface Entry {
   /** For `og:image`: the cover, or a picture that was drawn for it. */
   shareImage: string;
   featured: boolean;
+  /** Who may read all of it: everybody, whoever signed up, or whoever pays. */
+  access: 'public' | 'members' | 'paid';
   /** Open to whoever has the address, and in no list. */
   unlisted: boolean;
   /** No post but a page, such as an About. */
@@ -38,14 +40,14 @@ export interface Entry {
   noindex: boolean;
   canonical: string;
   words: number;
-  /** The text read out by a machine, which readers have to be told. Null when there is no reading. */
+  /** The text read out by a machine, which readers have to be told. Null when there is no reading, or when it is only for those with access. */
   audio: { url: string; seconds: number; parts: { from: number; to: number; begins: string }[] } | null;
   /** Where readers find it, as set in Inkstone. */
   url: string | null;
   /** What your site asks of its posts: the fields set in Inkstone, by their names. */
   fields: Fields;
 }
-/** With its text, finished. Which version it is stands in it too, for Inkstone to see when it is live. */
+/** With its text, finished: up to the paywall, if it has one. Which version it is stands in it too, for Inkstone to see when it is live. */
 export interface Whole extends Entry {
   html: string;
   /** Those in the text, in order, for its contents: `#id` leads to one. */
@@ -69,7 +71,7 @@ function entryOf(post: Post, lang: string): Entry {
     date: post.publishedAt, updated: post.updatedAt,
     tags: post.tags.map(({ slug, name, names, image = '', imageBy = null }) => ({ slug, name: names[lang] || name, image, imageBy })), authors: post.authors,
     cover: post.shareImage, coverAlt: post.shareImageAlt, shareImage: text.seo.image ?? '',
-    featured: post.featured, unlisted: post.visibility === 'unlisted', page: post.visibility === 'page', noindex: post.noindex || post.visibility === 'unlisted',
+    featured: post.featured, access: post.access ?? 'public', unlisted: post.visibility === 'unlisted', page: post.visibility === 'page', noindex: post.noindex || post.visibility === 'unlisted',
     canonical: post.canonical, words: text.words, audio: text.audio ?? null, url: text.url, fields: post.fields ?? {},
   };
 }
@@ -95,14 +97,16 @@ export function inkstone({ url, key }: Options) {
     /**
      * One by its slug, in the language it was written in unless another is named. Null when there is none.
      * Asked for by a slug it had before, it comes with the one it has now: send the reader there.
+     * `paid`: all of it, also what is behind a paywall. Only for a reader you know to have access.
      */
-    async post(slug: string, lang?: string): Promise<Whole | null> {
-      const response = await ask(`posts/${encodeURIComponent(slug)}`);
+    async post(slug: string, lang?: string, { paid = false }: { paid?: boolean } = {}): Promise<Whole | null> {
+      const response = await ask(`posts/${encodeURIComponent(slug)}${paid ? '?paid' : ''}`);
       if (!response.ok) return null;
       const { post } = await response.json() as { post: Post };
       // The API also knows a post by its id: not an address for readers.
       const text = post.slug === slug || post.former?.includes(slug) ? post.texts[lang ?? post.lang] : undefined;
-      return text ? { ...entryOf(post, lang ?? post.lang), headings: text.headings ?? [], html: `${withFootnotes(text.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
+      const words = text?.paid ?? text;
+      return words ? { ...entryOf(post, lang ?? post.lang), audio: words.audio ?? null, headings: words.headings ?? [], html: `${withFootnotes(words.html)}<div hidden data-inkstone-release="${post.release}"></div>` } : null;
     },
 
     /**
@@ -118,11 +122,12 @@ export function inkstone({ url, key }: Options) {
 
     /** For the page set as Draft page in Inkstone: the post as it stands. Null when it is no longer open. */
     async draft(name: string, lang?: string): Promise<Whole | null> {
-      const response = await ask(`drafts/${encodeURIComponent(name)}`, { cache: 'no-store' });
+      const response = await ask(`drafts/${encodeURIComponent(name)}?paid`, { cache: 'no-store' });
       if (!response.ok) return null;
       const { post } = await response.json() as { post: Post };
       const chosen = lang && post.texts[lang] ? lang : post.lang;
-      return { ...entryOf(post, chosen), noindex: true, headings: post.texts[chosen]!.headings ?? [], html: `${withFootnotes(post.texts[chosen]!.html)}${following(origin)}` };
+      const words = post.texts[chosen]!.paid ?? post.texts[chosen]!;
+      return { ...entryOf(post, chosen), noindex: true, headings: words.headings ?? [], html: `${withFootnotes(words.html)}${following(origin)}` };
     },
 
     /** Answers the deploy hook: does something when Inkstone says that posts changed, and nothing for anybody else. */

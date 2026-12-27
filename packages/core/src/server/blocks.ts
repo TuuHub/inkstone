@@ -22,7 +22,7 @@ import type { Config } from './config.ts';
 import type { Films } from './films.ts';
 import { Headings } from './headings.ts';
 import { saysTheSame } from './pages.ts';
-import type { Published, PublishedText } from './release.ts';
+import type { Published, PublishedText, Words } from './release.ts';
 import type { Songs } from './songs.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -59,7 +59,7 @@ const isStyles = (piece: Piece): boolean => typeof piece !== 'string' && !piece.
 /** All that no definition drew. */
 const besides = (pieces: Piece[]) => pieces.map((piece) => (typeof piece === 'string' ? piece : isStyles(piece) || piece.data ? '' : piece.html)).join('');
 
-function apart({ html, blocks = [] }: PublishedText): Piece[] {
+function apart({ html, blocks = [] }: Words): Piece[] {
   let last = 0;
   return [...blocks.flatMap(({ at: [from, to], ...rest }): Piece[] => {
     const before = html.slice(last, from);
@@ -90,13 +90,15 @@ export class Shelf {
     await Promise.all([...[...wanted.values()].map(([id, source]) => this.songs.find(id, source)), ...[...films].map((src) => this.films.find(src))]);
   }
 
-  /** A text as readers get it. */
-  finish(node: ProseMirrorNode, lang = '', numbering = ''): { html: string; blocks: Placed[] } {
+  /** A text as readers get it. `whole`: what it is only the beginning of, so that its figures and headings count as they do there. */
+  finish(node: ProseMirrorNode, lang = '', numbering = '', whole?: ProseMirrorNode): { html: string; blocks: Placed[] } {
     const css = new Map<string, string>();
     const found: Piece[] = [];
     // The letters that mark a place below are nobody else's.
     const { content = [] } = JSON.parse(JSON.stringify(node.toJSON()).replace(/[\uE000-\uE01F]/gu, '')) as JSONContent;
-    const paper = readPaper(untrailed(content), lang, numbering);
+    const own = readPaper(untrailed(content), lang, numbering);
+    const paper = whole ? readPaper(untrailed((whole.toJSON() as JSONContent).content ?? []), lang, numbering) : own;
+    paper.cited = own.cited;
     const markup = (nodes: JSONContent[]) => this.texts.markup(nodes, paper);
     const body = this.texts.markup(untrailed(content).flatMap((node) => {
       const before = found.length;
@@ -122,13 +124,14 @@ export class Shelf {
     ]);
   }
 
-  /** With each text also as Markdown for whoever reads it and knows none of the blocks. The same post where its site wants none. */
-  clean(post: Published): Published {
+  /** With each text also as Markdown for whoever reads it and knows none of the blocks. The same post where its site wants none. `paid`: also of all of it. */
+  clean(post: Published, paid = false): Published {
     const { space = MAIN } = this.store.get('post', post.id) ?? {};
     if (this.store.get('space', space)?.markdown === false) return post;
     // The words and pictures that feeds get. What only the site can draw stays as it was written, for the site to say it.
-    const { texts } = this.give(post, { draws: this.now.theirs, plain: true });
-    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, { ...text, clean: markdownOf(withFootnotes(texts[lang]!.html)) }])) };
+    const { texts } = this.give(post, { draws: this.now.theirs, plain: true, paid });
+    const cleaned = <One extends Words>(words: One, { html }: Words): One => ({ ...words, clean: markdownOf(withFootnotes(html)) });
+    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => [lang, cleaned({ ...text, ...(paid && text.paid ? { paid: cleaned(text.paid, texts[lang]!.paid!) } : {}) }, texts[lang]!)])) };
   }
 
   /** A part of a text as Markdown that any site reads the same way. */
@@ -140,7 +143,7 @@ export class Shelf {
   }
 
   /** A text part by part. What went out before there were parts is one. */
-  whole(text: PublishedText): Whole {
+  whole(text: Words): Whole {
     const styles: Record<string, string> = {};
     const parts: Part[] = [];
     const headings = new Headings(text.html);
@@ -190,7 +193,8 @@ export class Shelf {
   }
 
   /** The same text with its blocks, or those of one name, as they are defined now. One that is gone stays as it was. */
-  redone(text: PublishedText, only?: string): PublishedText {
+  redone = (text: PublishedText, only?: string): PublishedText => ({ ...this.redrawn(text, only), ...(text.paid ? { paid: this.redrawn(text.paid, only) } : {}) });
+  private redrawn<One extends Words>(text: One, only?: string): One {
     // Out since before there were blocks, and written on: finished when it goes out next.
     if (!text.blocks) return text;
     const css = new Map<string, string>();
@@ -217,13 +221,14 @@ export class Shelf {
   }
 
   /** `draws`: names of what whoever asked will draw, or `*` for all of it. */
-  give(post: Published, { draws, plain = false, parts = false }: { draws: ReadonlySet<string>; plain?: boolean; /** Also in its order, piece by piece. */ parts?: boolean }): Published {
+  give(post: Published, { draws, plain = false, parts = false, paid = false }: { draws: ReadonlySet<string>; plain?: boolean; /** Also in its order, piece by piece. */ parts?: boolean; /** Also what is not for everybody. */ paid?: boolean }): Published {
     const as = (piece: Piece) => (typeof piece === 'string' ? piece : draws.has('*') || draws.has(piece.name) ? piece.source : plain ? piece.plain : piece.html);
-    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, text]) => {
+    const dressed = <One extends Words>(text: One): Omit<One, 'blocks'> => {
       const { blocks: _, ...rest } = text;
       const headings = new Headings(text.html);
       const html = apart(text).map((piece) => (typeof piece === 'string' && !plain ? headings.name(piece) : as(piece))).join('');
-      return [lang, { ...rest, html: withRoom(html, this.heights), ...(plain ? {} : { headings: headings.found }), ...(parts ? this.whole(text) : {}) }];
-    })) };
+      return { ...rest, html: withRoom(html, this.heights), ...(plain ? {} : { headings: headings.found }), ...(parts ? this.whole(text) : {}) };
+    };
+    return { ...post, texts: Object.fromEntries(Object.entries(post.texts).map(([lang, { paid: all, ...text }]) => [lang, { ...dressed(text), ...(paid && all ? { paid: dressed(all) } : {}) }])) };
   }
 }

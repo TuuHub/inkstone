@@ -13,7 +13,7 @@ export function dataOf(post: Post, text: Text, lang: string): Record<string, unk
     date, pubDate: date, updatedDate: updated,
     tags: post.tags.map(({ name, names }) => names[lang] || name), authors: post.authors.map(({ name }) => name), author: post.authors[0]?.name,
     cover, coverAlt: cover && post.shareImageAlt, heroImage: cover, shareImage: text.seo.image || undefined,
-    featured: post.featured, unlisted: post.visibility === 'unlisted', noindex: post.noindex, canonical: post.canonical || undefined,
+    featured: post.featured, access: post.access === 'public' ? undefined : post.access, unlisted: post.visibility === 'unlisted', noindex: post.noindex, canonical: post.canonical || undefined,
   };
   return Object.fromEntries(Object.entries(all).filter(([, value]) => value !== undefined));
 }

@@ -14,6 +14,8 @@ I bought hardly any books this year and went back to the shelf. In the order I f
 
 [!book title="Middlemarch" by="George Eliot" year=1871 score=4 status="Reading" note="A chapter a night. I am in no hurry."]
 
+<!--members-only-->
+
 ## One passage
 
 > It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.

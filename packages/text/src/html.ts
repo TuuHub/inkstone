@@ -15,6 +15,7 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
 import { isAlign } from './align.ts';
 import { drawMaths } from './maths.ts';
 import { citeHtml, countHtml, listHtml, numbered, numberHtml, readPaper, type Paper } from './paper.ts';
+import { PAYWALL_SIGN } from './paywall-sign.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 
@@ -39,7 +40,7 @@ const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper
   return numbered(renderToHTMLString({
     extensions,
     content,
-    options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), tableCell: cell('td'), tableHeader: cell('th'),
+    options: { nodeMapping: { htmlBlock: ({ node: block }) => String(block.attrs.html), paywall: () => PAYWALL_SIGN, tableCell: cell('td'), tableHeader: cell('th'),
       table: ({ node: table, children }) => {
         const { caption, label } = table.attrs as { caption: string; label: string };
         const number = paper.numberOf(label);

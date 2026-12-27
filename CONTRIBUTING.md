@@ -21,7 +21,7 @@ bun run build
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
 ```
 
-`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
+`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. How many write, how slow their lines are and what goes wrong most often is another for each. Run it after a change to sync. `bun tests/storms.ts 600` takes that many nobody has seen yet, and says how to see one again that fails.
 
 `bun run build:edge && bun tests/edge-walk.ts` starts what goes to Cloudflare in its own runtime and walks through it. Run it after a change to what only the edge has.
 
@@ -29,7 +29,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/api.ts main` says what would break for scripts and agents that others wrote. What is broken on purpose is told in `tests/api.broken.txt`, and in the release.
 
-Once a week CI also runs the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), goes through all the models again, of which it otherwise leaves out those that passed and are still made of the same, and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
+Once a week CI also runs 600 new storms and the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), goes through all the models again, of which it otherwise leaves out those that passed and are still made of the same, and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
 
 `bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
 

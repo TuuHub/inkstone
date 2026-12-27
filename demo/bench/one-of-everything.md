@@ -470,6 +470,12 @@ $$ {#eq:fall}
 <svg viewBox="0 0 320 80" width="320" height="80" role="img" aria-label="Five drops"><g fill="#378add"><circle cx="30" cy="40" r="4"/><circle cx="90" cy="40" r="8"/><circle cx="150" cy="40" r="12"/><circle cx="210" cy="40" r="16"/><circle cx="280" cy="40" r="22"/></g></svg>
 ```
 
+## Paywall
+
+<!--members-only-->
+
+This is for paying readers.
+
 [^one]: Short.
 
 [^two]: Longer, with *a slant*, [a link](https://example.com/) and enough words that it goes on over the end of the line on most screens, as notes like to do.

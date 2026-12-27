@@ -8,6 +8,7 @@ import { hash, secret } from './auth.ts';
 import { borrow, type Said } from './borrow.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db.ts';
+import { opened } from './paid.ts';
 import type { Published, Releases } from './release.ts';
 import type { Sites } from './sites.ts';
 import type { Kind } from './sheets/index.ts';
@@ -99,7 +100,8 @@ export class Drafts {
   async onSite(draft: Published, lang: string, here: string, end: (html: string) => string): Promise<Sheet | null> {
     const space = this.store.get('post', draft.id)?.space;
     if (space === undefined) return null;
-    const now = this.said(draft, lang);
+    // Whoever writes it sees all of it.
+    const now = this.said(opened(draft), lang);
     for await (const { page, url, post, lang: code } of this.lent(space, lang, draft.id)) {
       const body = borrow(page, url, here, this.said(post, code), now, end(now.html));
       if (body) return { page: body, url };

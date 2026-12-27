@@ -496,7 +496,12 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-head h2 { flex: 1; font-weight: 600; }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
-:root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }
+:root:has(.agent-bar) .said { --above: calc(var(--low) + max(20px, var(--foot))); bottom: calc(var(--above) + 72px); }
+/* However high that is, and over the middle of it. */
+.agent-bar { anchor-name: --waits; }
+@supports (top: anchor(top)) {
+  :root:has(.agent-bar) .said { position-anchor: --waits; bottom: max(var(--above), anchor(--waits top, 0px) + var(--space-2)); justify-self: anchor-center; }
+}
 
 /* --- Pictures: from here, from an address, from Unsplash ------------------------------------ */
 
@@ -1396,7 +1401,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block[data-selected]:is(.ed-toggle, .ed-callout, :is(.ed-audio, .ed-paper):not(:has(.song-field))),
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)),
 .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card, .ed-press-text),
-.ed-html[data-selected] { outline: var(--hair) solid var(--focus); }
+.ed-html[data-selected],
+.ed-paywall[data-selected] > :is(button, span) { outline: var(--hair) solid var(--focus); }
 .prose hr.ProseMirror-selectednode { border-radius: var(--radius-xs); outline-offset: 5px; }
 :is(.ed-toggle, .ed-html)[data-selected] { border-radius: var(--radius-s); outline-offset: 6px; }
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: var(--radius-s); outline-offset: 2px; }
@@ -1722,6 +1728,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-toggle-in > * > :first-child { margin-top: 0; }
 .ed-toggle-in p { margin: 0 0 0.7em; }
 
+.ed-paywall { display: flex; align-items: center; gap: var(--space-2); margin-block: 1.6em; font: var(--font-ui); color: var(--ink-3); cursor: default; }
+.ed-paywall::before, .ed-paywall::after { content: ''; flex: 1; border-top: var(--hair) solid var(--line-2); }
+.ed-paywall > :is(button, span) { display: flex; align-items: center; gap: var(--space-1); height: var(--size-s); padding: 0 var(--space-2); border-radius: calc(var(--size-s) / 4); }
+.ed-paywall > button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-press { display: flex; font-family: var(--sans); }
 .ed-press[data-align='center'] { justify-content: center; }
 .ed-press-text { min-width: 88px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--ink); font-size: 15px; font-weight: 550; line-height: 22px; color: var(--page); text-align: center; caret-color: var(--page); }
@@ -2080,7 +2090,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
   transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease);
 }
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: var(--mid); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
+/* In the middle by its margins: what is moved there by `translate` is for an anchor in Firefox where it was before. */
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); right: calc(100% - 2 * var(--mid)); left: 0; display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); margin-inline: auto; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); transition: right var(--slow) var(--ease), max-width var(--slow) var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
@@ -2590,9 +2601,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-fold > .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row:not(:lang(zh)) .segments { width: 100%; }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
-  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
+  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
-  :root:has(.agent-bar:not(.agent-open)) .said { bottom: calc(var(--low) + max(20px, var(--foot))); }
+  :root:has(.agent-bar:not(.agent-open)) .said { bottom: var(--above); justify-self: auto; }
   .dock { position: fixed; bottom: var(--low); }
   /* Under it, for as long as it is on its way with the keyboard. */
   .dock::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 100vh; background: inherit; }
