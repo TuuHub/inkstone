@@ -11,7 +11,7 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, PARTS, sizeOf, TONES, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, PARTS, sizeOf, TONES, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { useWorld } from '../library.tsx';
@@ -100,8 +100,8 @@ function boxOf(at: Graph, cell: Cell): Box {
 export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; code: string; onClose: () => void; onWrong: (error: Error) => void }) {
   const { sync, others } = useWorld();
   const { body } = on;
-  /** Which board: all who open it go by the same. */
-  const board = React.useMemo(() => boardFrom(code).id ?? on.name.replace(/\.\w+$/u, ''), [code, on]);
+  /** Which board, once that is known: all who open it go by the same. */
+  const [board, setBoard] = React.useState<string | null>(null);
   /** Put back to an older copy, a text is another document. */
   const epoch = React.useSyncExternalStore(sync.subscribe, () => (body ? sync.epoch(body) : 0));
   const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
@@ -192,10 +192,12 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     let end: (() => void) | null = null;
 
     /** The graph, on the board of this document. Gives what takes it all down again. */
-    const begin = (doc: Y.Doc) => {
-      const map = doc.getMap(liveName(board));
-      const place = body ? inText(doc, on.name, board) : byHand(on, code, map);
-      const join = (said: string) => doc.transact(() => joinLive(map, boardCode({ ...boardFrom(said), id: board })));
+    const begin = (doc: Y.Doc, standing: Awaited<ReturnType<typeof inText>> | null) => {
+      const id = standing?.id ?? boardIds([{ code, name: on.name }])[0]!;
+      setBoard(id);
+      const map = doc.getMap(liveName(id));
+      const place = standing?.place ?? byHand(on, code, map);
+      const join = (said: string) => doc.transact(() => joinLive(map, boardCode({ ...boardFrom(said), id })));
       // What it was opened with may be older than what stands there by now, and would take back what came since.
       if (!readLive(map) || place.now() === on.name) join(code);
       const first = readLive(map)!.parts;
@@ -223,7 +225,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       at.use(new Transform({ resizing: { enabled: true, minWidth: 24, minHeight: 24, orthogonal: true }, rotating: false }));
       at.use(new Clipboard({ enabled: true }));
 
-      const mine = keepPicture(map, board, place);
+      const mine = keepPicture(map, id, place);
       picture.current = mine;
       /** The box that words are written in goes where its thing went. */
       const along = () => setWriting((now) => { const cell = now && at.getCellById(now.id); return cell ? { ...now, ...boxOf(at, cell) } : now; });
@@ -243,7 +245,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
       // Where this one is, for the others on the board.
       let pointer: [number, number] | undefined;
-      const tell = () => { if (body) others?.board(body, { id: board, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
+      const tell = () => { if (body) others?.board(body, { id, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
       const point = (event: PointerEvent) => {
         const local = at.clientToLocal(event.clientX, event.clientY);
         pointer = [Math.round(local.x), Math.round(local.y)];
@@ -351,12 +353,15 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       };
     };
     // What goes wrong here is not caught by what catches it while the app is drawn.
-    void held.ready.then(() => { if (!gone) end = begin(held.doc); }).catch(onWrong);
+    void held.ready.then(async () => {
+      const standing = body && !gone ? await inText(held.doc, on.name, code) : null;
+      if (!gone) end = begin(held.doc, standing);
+    }).catch(onWrong);
     return () => {
       gone = true;
       if (end) end(); else held.release();
     };
-  }, [stage, body, epoch, board, code, on, sync, others, view, fit, look, put, write, onWrong]);
+  }, [stage, body, epoch, code, on, sync, others, view, fit, look, put, write, onWrong]);
 
   const chosen = () => graph.current!.getSelectedCells();
   const remove = () => step((at) => at.removeCells(chosen()));
@@ -464,7 +469,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
-        {body && <Seen graph={graph} body={body} board={board} view={view} />}
+        {body && board && <Seen graph={graph} body={body} board={board} view={view} />}
 
         <div className="hand-bar hand-close"><Button icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>

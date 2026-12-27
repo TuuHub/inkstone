@@ -1,6 +1,8 @@
 // A board in a text: begun empty, drawn on by hand, and kept as the list of
 // what is on it. Several can draw on it at once.
 
+import type { Browser } from '@playwright/test';
+
 import { expect, test, textOf, type Page } from './page.ts';
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Board' });
@@ -135,15 +137,9 @@ test('a board is drawn by hand: things, words, a line between them, and it stays
   await expect(shown.getByText('Write')).toBeVisible();
 });
 
-test('two draw on one board at once: both changes stand, each takes back their own, and each sees the other', async ({ inside: page, browser, baseURL }) => {
-  await begin(page);
-  await add(page, 'Card');
-  await writing(page).fill('Draft');
-  await page.keyboard.press('Enter');
-  await expect(cardOf(page).frameLocator('iframe').getByText('Draft')).toBeVisible();
-
-  // Somebody else is asked in, and opens the same board.
-  const { origin } = new URL(baseURL!);
+/** Somebody else, asked into the text, in a browser of their own. `wrong`: what broke there. */
+async function another(page: Page, browser: Browser, baseURL: string) {
+  const { origin } = new URL(baseURL);
   const made = await page.request.post('/api/places/demo-start/people', { headers: { origin }, data: { who: 'Lin', may: 'write' } });
   expect(made.status(), await made.text()).toBe(201);
   const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 } });
@@ -162,6 +158,18 @@ test('two draw on one board at once: both changes stand, each takes back their o
   lin.on('pageerror', ({ message }) => wrong.push(message));
   await lin.goto('/p/demo-start');
   await expect(textOf(lin)).toContainText('Inkstone is where you write');
+  return { lin, context, wrong };
+}
+
+test('two draw on one board at once: both changes stand, each takes back their own, and each sees the other', async ({ inside: page, browser, baseURL }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('Draft');
+  await page.keyboard.press('Enter');
+  await expect(cardOf(page).frameLocator('iframe').getByText('Draft')).toBeVisible();
+
+  // Somebody else is asked in, and opens the same board.
+  const { lin, context, wrong } = await another(page, browser, baseURL!);
   await open(lin);
   await expect(thing(lin, 'Draft')).toHaveCount(1);
 
@@ -236,6 +244,44 @@ test('two draw on one board at once: both changes stand, each takes back their o
   // And what both did is what readers get.
   await close(page);
   for (const words of ['Draft', 'Ship it', 'Later', 'From outside']) await expect(cardOf(page).frameLocator('iframe').getByText(words, { exact: true })).toBeVisible();
+  expect(wrong).toEqual([]);
+  await context.close();
+});
+
+test('two boards of one text that say they are one, and are not, stay two', async ({ inside: page, browser, baseURL }) => {
+  const cards = textOf(page).locator('.ed-widget');
+  const before = await cards.count();
+  for (const words of ['One', 'Two']) {
+    await textOf(page).getByRole('paragraph').last().click();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('/widget');
+    await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+    await page.keyboard.press('Enter');
+    await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify({ board: 1, id: 'same', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: words }] }));
+    await page.getByRole('button', { name: 'Insert', exact: true }).click();
+    await expect(cards.last().frameLocator('iframe').getByText(words)).toBeVisible();
+  }
+  const change = async (who: Page, card: number) => {
+    const one = textOf(who).locator('.ed-widget').nth(before + card);
+    await one.hover();
+    await one.getByRole('button', { name: 'Change on screen' }).click();
+  };
+  await change(page, 1);
+  await expect(thing(page, 'Two')).toHaveCount(1);
+
+  // Somebody else draws on the first meanwhile: none of it comes to the second.
+  const { lin, context, wrong } = await another(page, browser, baseURL!);
+  await change(lin, 0);
+  await expect(thing(lin, 'One')).toHaveCount(1);
+  await add(lin, 'Tag');
+  await writing(lin).fill('More');
+  await lin.keyboard.press('Enter');
+  await expect(textOf(lin).locator('.ed-widget').nth(before).frameLocator('iframe').getByText('More')).toBeAttached();
+  await expect(cards.nth(before).frameLocator('iframe').getByText('More')).toBeAttached();
+  await expect(thing(page, 'Two')).toHaveCount(1);
+  for (const words of ['One', 'More']) await expect(thing(page, words)).toHaveCount(0);
+  await expect(cards.nth(before + 1).frameLocator('iframe').getByText('Two')).toBeAttached();
   expect(wrong).toEqual([]);
   await context.close();
 });

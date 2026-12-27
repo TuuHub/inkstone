@@ -9,7 +9,7 @@ import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
 import { textIn } from '#text/yjs.ts';
 import { liveName, readLive, tookLive } from '#widgets/board-live.ts';
-import { boardCode, boardFrom, isBoard } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, isBoard } from '#widgets/board.ts';
 import { api } from '../api.ts';
 import { say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
@@ -43,18 +43,20 @@ function widgetsIn(within: Y.XmlFragment, found: Y.XmlElement[] = []): Y.XmlElem
   return found;
 }
 const nameIn = (element: Y.XmlElement) => widgetName(String(element.getAttribute('src') ?? ''));
+const reads = (code: string): boolean => { try { return isBoard(code) && Boolean(boardFrom(code)); } catch { return false; } };
 
 /**
  * In the shared document of a text, which is written to directly, whether or not
- * an editor shows it. `name`: the picture it was opened by. `id`: which board.
+ * an editor shows it. `name`, `opened`: the picture it was opened by, and its
+ * code. Says also which board that is, counted as the server counts them.
  */
-export function inText(doc: Y.Doc, name: string, id: string): Place {
+export async function inText(doc: Y.Doc, name: string, opened: string): Promise<{ id: string; place: Place }> {
   const text = textIn(doc);
   /** The picture that was last heard of here. */
   let known = name;
   let elements = widgetsIn(text).filter((element) => nameIn(element) === name);
   /** By name, which a code never changes under. */
-  const codes = new Map<string, string>();
+  const codes = new Map([[name, opened]]);
   const codeOf = async (of: string) => {
     const code = codes.get(of) ?? await api.widgetCode(of);
     codes.set(of, code);
@@ -65,17 +67,21 @@ export function inText(doc: Y.Doc, name: string, id: string): Place {
     // Moved, a block is taken out and put in anew.
     return (elements = still.length ? still : widgetsIn(text).filter((element) => nameIn(element) === known));
   };
-  /** Also when it was both moved and pictured anew. */
-  const find = async () => {
-    if (there().length) return elements;
-    for (const element of widgetsIn(text)) {
-      const code = await codeOf(nameIn(element) ?? '').catch(() => '');
-      if (isBoard(code) && boardFrom(code).id === id) return (elements = [element]);
-    }
-    return [];
+  /** The boards of the text, each with which it is (`boardIds`, board.ts). */
+  const boards = async () => {
+    const all = await Promise.all(widgetsIn(text).map(async (element) => {
+      const of = nameIn(element) ?? '';
+      return { element, name: of, code: of ? await codeOf(of).catch(() => '') : '' };
+    }));
+    const some = all.filter(({ code }) => reads(code));
+    const ids = boardIds(some);
+    return some.map((board, index) => ({ ...board, id: ids[index]! }));
   };
+  const id = (await boards()).find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
+  /** Also when it was both moved and pictured anew. */
+  const find = async () => (there().length ? elements : (elements = (await boards()).filter((board) => board.id === id).map((board) => board.element)));
   const now = () => { const [first] = there(); return first ? nameIn(first) : null; };
-  return {
+  const place: Place = {
     now,
     holds: async () => { const name = now(); return name === null ? null : codeOf(name); },
     put: async (code) => {
@@ -129,6 +135,7 @@ export function inText(doc: Y.Doc, name: string, id: string): Place {
       return () => text.unobserveDeep(heard);
     },
   };
+  return { id, place };
 }
 
 export interface Picture {
