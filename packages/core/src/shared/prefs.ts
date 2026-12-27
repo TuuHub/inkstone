@@ -41,6 +41,8 @@ export interface Prefs {
   spaced: boolean;
   /** The line that is written stays at one height. By a sentence or a paragraph, the rest of the text steps back too. */
   focus: 'off' | 'typewriter' | 'sentence' | 'paragraph';
+  /** The signs of Markdown come back at the caret, and on a computer nothing comes up over the text by itself: `floats`. */
+  markdown: boolean;
   /** How long the text is, over it. */
   count: boolean;
   spell: boolean;
@@ -48,7 +50,7 @@ export interface Prefs {
   quotes: boolean;
   /** Full-width signs count as the ones Markdown and formulas have: ～～ as ~~, ￥ as $. */
   wide: boolean;
-  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. On a phone they are there until they are taken away: `floats`. */
+  /** What comes up by itself: the bar over selected words, the + and the handle beside a line. */
   tools: boolean;
   /** The question marks that open the manual. */
   asks: boolean;
@@ -79,8 +81,8 @@ export interface Prefs {
   touch: Screen;
 }
 
-/** By the names a browser keeps them under, but for `text` and `tools`, which `textSize` and `floats` read from here. */
-export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text', 'tools'] as const;
+/** By the names a browser keeps them under, but for `text`, which `textSize` reads from here. */
+export const ON_SCREEN = ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'] as const;
 export type OnScreen = (typeof ON_SCREEN)[number];
 export type Screen = Partial<Record<OnScreen, string>>;
 
@@ -88,8 +90,8 @@ export const NEW_PREFS: Prefs = {
   accent: null, badge: true, opens: 'last', dates: 'words', hidden: [], out: [], more: ['find', 'share'],
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
-  focus: 'off', count: true, spell: true, quotes: true, wide: true,
-  tools: false, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
+  focus: 'off', markdown: false, count: true, spell: true, quotes: true, wide: true,
+  tools: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -121,7 +123,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   list: one('full', 'compact', 'titles'),
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
-  focus: one('off', 'typewriter', 'sentence', 'paragraph'), count: yes, spell: yes, quotes: yes, wide: yes,
+  focus: one('off', 'typewriter', 'sentence', 'paragraph'), markdown: yes, count: yes, spell: yes, quotes: yes, wide: yes,
   tools: yes, asks: yes, remind: { is: `any of ${REMINDS.join(', ')}`, good: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every((each) => REMINDS.includes(each as Remind)) }, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, maths: one('tex', 'typst'), stacked: yes, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
@@ -132,8 +134,8 @@ export function textSize({ size, touch }: Prefs, kind: 'touch' | 'desk'): number
   return PREFS.size.good(own) ? own : size;
 }
 
-/** Whether tools come up by themselves. Where there are no keys for a comment or a link, they do until somebody says otherwise there. */
-export const floats = ({ tools, touch }: Prefs, kind: 'touch' | 'desk'): boolean => (kind === 'touch' ? touch.tools !== 'off' : tools);
+/** Whether tools come up by themselves. A phone has no keys to do without them. */
+export const floats = ({ tools, markdown }: Prefs, kind: 'touch' | 'desk'): boolean => tools && !(markdown && kind === 'desk');
 
 /** What is wrong with a change to them, or nothing. */
 export function prefsTrouble(set: Record<string, unknown>): string | null {

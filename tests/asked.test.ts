@@ -26,11 +26,11 @@ describe('settings', () => {
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
   test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'cardOver', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'markdown', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
-  test('of one screen', () => same(ON_SCREEN, ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text', 'tools'], WHY));
+  test('of one screen', () => same(ON_SCREEN, ['theme', 'scale', 'tongue', 'side', 'width:side', 'width:aside', 'properties', 'beside', 'preview', 'block-code', 'text'], WHY));
 });
 
 describe('what the privacy policy has to say', () => {

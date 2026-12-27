@@ -12,6 +12,8 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { caretIn, eraseSign, goTo, hasSigns, leadTo, signOf, signsAt, spansAt, writeSign, type Sign, type Span } from './spans.ts';
 
 export interface MarkdownSignsOptions {
+  /** Whether they do, which can change while somebody writes. Without them the first sign of a pair may still be written last. */
+  enabled: () => boolean;
   /** What somebody wrote as an address, as one. Null where it is none. */
   address: (written: string) => string | null;
   /** What a screen reader calls the field for it. */
@@ -34,10 +36,10 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
   // Before a rule or a key of anybody else.
   priority: 950,
 
-  addOptions: () => ({ address: (written) => written.trim() || null, addressLabel: () => 'Link address' }),
+  addOptions: () => ({ enabled: () => true, address: (written) => written.trim() || null, addressLabel: () => 'Link address' }),
 
   addProseMirrorPlugins() {
-    const { editor, options: { address: read, addressLabel } } = this;
+    const { editor, options: { enabled, address: read, addressLabel } } = this;
     if (!hasSigns(editor.schema)) return [];
     const levels = (editor.extensionManager.extensions.find(({ name }) => name === 'heading')?.options as { levels?: number[] } | undefined)?.levels ?? [];
     let isComposing = false;
@@ -151,7 +153,7 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
     };
 
     const tell = (view: EditorView, meta: Partial<State>) => { if (!view.isDestroyed) view.dispatch(view.state.tr.setMeta(key, meta).setMeta('addToHistory', false)); };
-    const wake = (view: EditorView) => { if (!view.isDestroyed && view.hasFocus() && !key.getState(view.state)?.awake) tell(view, { awake: true }); };
+    const wake = (view: EditorView) => { if (enabled() && !view.isDestroyed && view.hasFocus() && !key.getState(view.state)?.awake) tell(view, { awake: true }); };
     /** An arrow stops at each side of a sign. */
     const step = (view: EditorView, by: -1 | 1): boolean => {
       const caret = caretIn(view.state);
@@ -187,7 +189,7 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
         apply(tr, prev, _old, state) {
           const now = { ...prev, ...tr.getMeta(key) as Partial<State> | undefined };
           const kept = prev.drawn.map(tr.mapping, tr.doc);
-          if (!now.awake || !editor.isEditable) return { ...now, drawn: DecorationSet.empty };
+          if (!now.awake || !editor.isEditable || !enabled()) return { ...now, drawn: DecorationSet.empty };
           // A line that changes while a word is composed drops the word, and one that moves under a pointer chooses others.
           if (isComposing || now.held) return { ...now, drawn: kept };
           const { selection } = state;
@@ -209,13 +211,13 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
         decorations: (state) => key.getState(state)?.drawn,
         handleTextInput(view, from, to, text) {
           if (from !== to || view.composing) return false;
-          if (text === '#' && deepen(view, 1)) return true;
-          const tr = writeSign(view.state, text);
+          if (text === '#' && enabled() && deepen(view, 1)) return true;
+          const tr = writeSign(view.state, text, enabled());
           if (tr) view.dispatch(tr.scrollIntoView());
           return tr !== null;
         },
         handleKeyDown(view, event) {
-          if (view.composing || event.isComposing || event.shiftKey) return false;
+          if (!enabled() || view.composing || event.isComposing || event.shiftKey) return false;
           edge = event.key === 'End' || (event.key === 'ArrowRight' && event.metaKey) ? 'end' : event.key === 'Home' || (event.key === 'ArrowLeft' && event.metaKey) ? 'start' : null;
           if (event.altKey || event.ctrlKey || event.metaKey) return false;
           if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') return step(view, event.key === 'ArrowLeft' ? -1 : 1);
@@ -230,7 +232,7 @@ export const MarkdownSigns = Extension.create<MarkdownSignsOptions>({
           beforeinput: (view) => { if (!view.composing) wake(view); return false; },
           touchend: (view) => { setTimeout(() => wake(view)); return false; },
           mousedown(view, event) {
-            if (event.button !== 0) return false;
+            if (!enabled() || event.button !== 0) return false;
             tell(view, { held: true });
             const up = ({ clientX, clientY }: MouseEvent) => {
               window.removeEventListener('mouseup', up, true);

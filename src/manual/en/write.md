@@ -43,8 +43,6 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 | `$x^2$` | A formula |
 | `$$` and a space or Enter | A formula on its own line |
 
-Afterwards the signs come back wherever the caret is: `**` on both sides of bold words, the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the address to change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
-
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
 `| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text.
@@ -57,9 +55,9 @@ A web address you type becomes a link, also before a full stop. The name of a fi
 
 Where a post begins with code, a table or a picture, Enter in the title makes a line above it.
 
-Markdown you paste turns into the real thing.
+Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
 
-`⌘/` shows the whole text as Markdown to write in, and once more brings it back. On a phone it is under `⋯`. `⌘'` lists everything the editor understands.
+`⌘'` shows the whole text as Markdown to write in, and once more brings it back. It is under `⋯` too, also on a phone.
 
 What you copy keeps its look where that is possible. A chat or a terminal takes words alone: there, lists come with `-` and `1.`, and tables with tabs between their cells.
 
@@ -111,7 +109,7 @@ When you change a template, the drafts that began with it go along, but for what
 
 ## Snippets
 
-Something you put in again and again, such as a sign-off or a notice, can be kept as a snippet. Select it, press the bookmark at the end of the toolbar and give it a name. For a whole block, click its handle. If a computer shows neither, turn on **Floating tools** at **Show** under **Settings, Writing**.
+Something you put in again and again, such as a sign-off or a notice, can be kept as a snippet. Select it, press the bookmark at the end of the toolbar and give it a name. For a whole block, click its handle.
 
 To put it in, press `/` and type its name. What was put in is a copy: changing it changes nothing else, and changing the snippet leaves the posts as they are. Saved under a name that is taken, it replaces the one that was there.
 
@@ -123,7 +121,7 @@ Write `TK` where a number or a name is still missing, and write on. It is marked
 
 ## Move things around
 
-Use `⌥↑` and `⌥↓`, or turn on the floating tools and drag a block by the handle at its left. A click on the handle turns it into something else, copies it or deletes it.
+Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
 
 Hold `⌘` and click to select a whole sentence. `⌥↑` and `⌥↓` then move that sentence within its paragraph. A second click selects the paragraph.
 
@@ -135,13 +133,13 @@ The number after it, such as `2/3`, says which one you are looking at. A click g
 
 ## Hide words from readers
 
-To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa** in the [floating tools](#the-way-you-like-it). They fade and stay where they are. **Show to readers**, in the same place, brings them back.
+To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa**. They fade and stay where they are. **Show to readers**, in the same place, brings them back.
 
 Hidden words are not counted, and are not on the page, behind a shared link, read out, translated or in the export of a post. Those who write with you and your agents do see them. Only words can be hidden, not a block such as a picture.
 
 ## In the middle or at the right
 
-`/center` on an empty line puts it in the middle, and paragraphs and headings can also stand at the right. With the floating tools on, select some text and press **Aa**, then **Align**, or click the handle beside the block. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
+Select some text and press **Aa** in the bar that comes up, then **Align**: paragraphs and headings can stand at the left, in the middle or at the right. The handle beside a block has it too, and so has `/center` on an empty line. Backspace at the start of a line brings it back to the left. In a table it is the cell that is aligned, and lists cannot be.
 
 Markdown has no way to write this, so an export says `:::center` and `:::right`. Published pages show it as you do.
 
@@ -166,12 +164,20 @@ Change the original later, and that button has a dot. The translation then says 
 
 A translation that is not ready can stay in while the rest goes out: turn off **Publish … as well** where you publish. If readers have an older one, they keep it. To take a language away from them, take it off the post.
 
+## Write as in plain Markdown
+
+Turn on **Markdown mode** under **Settings, Writing**, or press `⌘K` and look for `Markdown`. It is off to begin with, and is for your own editor: the text stays the same.
+
+The signs then come back wherever the caret is: `**` on both sides of bold words, the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the address to change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
+
+On a computer the floating tools are away too, as the shortcuts and `/` do the same. To hide words from readers or keep a snippet you need the bar, so turn the mode off first. A phone has no shortcuts, and keeps the bar.
+
 ## The way you like it
 
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. **Restore defaults** comes up beside what you have changed, and can be undone. There is also:
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
-- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. On a computer they are away until you turn them on, as the shortcuts and `/` do the same. On a phone they are there.
+- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
 - **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.

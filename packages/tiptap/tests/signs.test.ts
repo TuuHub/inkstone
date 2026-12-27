@@ -10,8 +10,8 @@ import { inPage, kit } from './page.ts';
 inPage();
 
 /** `←` `→` `⌫` `⌦` `⇤` are keys, everything else is typed. */
-function after(keys: string, html = '<p></p>'): { html: string; line: string } {
-  const editor = new Editor({ element: document.createElement('div'), extensions: [kit(), CjkTyping, MarkdownHabits, MarkdownSigns], content: html });
+function after(keys: string, html = '<p></p>', drawn = [MarkdownSigns]): { html: string; line: string } {
+  const editor = new Editor({ element: document.createElement('div'), extensions: [kit(), CjkTyping, MarkdownHabits, ...drawn], content: html });
   const { view } = editor;
   editor.commands.setTextSelection(editor.state.doc.content.size - 1);
   const press = (key: string) => view.someProp('handleKeyDown', (take) => take(view, { key, preventDefault: () => undefined } as KeyboardEvent));
@@ -64,6 +64,16 @@ test('signs may be written in any order', () => {
   // Sums, and a star that is only one.
   expect(after('⇤→*', '<p>23*4</p>').html).toBe('<p>2*3*4</p>');
   expect(after('⇤*', '<p> a *</p>').html).not.toContain('<em>');
+});
+
+test('turned off, keys do what they do without it', () => {
+  const off = [MarkdownSigns.configure({ enabled: () => false })];
+  for (const [keys, html] of [
+    ['今天**很冷**⌫'], ['**bold**啊⌫⌫'], ['*so*⇤*'], ['*so*←⌦'], ['⇤→*', '<p><strong>so</strong></p>'], ['⌫', '<p>a <strong>b</strong></p>'],
+    ['⇤#', '<h2>T</h2>'], ['⇤⌦', '<h3>T</h3>'], ['⇤→→真', '<p>今天<strong>很冷</strong></p>'],
+  ]) expect([keys, after(keys!, html, off).html]).toEqual([keys, after(keys!, html, []).html]);
+  // But for this, which would stand there as stars for readers too.
+  expect(after('⇤**', '<p>很冷**</p>', off).html).toBe('<p><strong>很冷</strong></p>');
 });
 
 test('a heading has its number signs beside it', () => {

@@ -44,12 +44,6 @@ export const test = base.extend<{ inside: Page }>({
 /** The text that can be written in. */
 export const textOf = (page: Page) => page.getByRole('textbox', { name: 'Text', exact: true });
 
-/** The bar over chosen words, the + and the handle, which are away until somebody wants them. */
-export async function wantTools(page: Page): Promise<void> {
-  const set = await page.request.patch('/api/account/prefs', { headers: { origin: new URL(page.url()).origin }, data: { tools: true } });
-  expect(set.status()).toBe(200);
-}
-
 /** Chromium lets nobody copy in a test unless it is allowed to; the others know no such thing. */
 export async function letCopy(page: Page): Promise<void> {
   if (isChromium(page)) await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

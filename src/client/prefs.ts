@@ -91,7 +91,6 @@ export function used(id: string): void {
 /** What a new block of code begins as: in the language that was chosen last. */
 export const asLast = (): { language: string } | undefined => (now.code ? { language: now.code } : undefined);
 
-// --- What is chosen for this kind of screen ---
+// --- How large the text is on this kind of screen ---
 
 export const setTextSize = (size: number): void => { if (KIND === 'touch') told('text', String(size)); else prefer({ size }); };
-export const setTools = (on: boolean): void => { if (KIND === 'touch') told('tools', on ? 'on' : 'off'); else prefer({ tools: on }); };

@@ -76,7 +76,7 @@ this they are there again while the caret is in or beside the words, and they ar
 - A heading has its `##` in the attribute `data-signs`; one more or fewer at its beginning is a level more or fewer.
 
 They are drawn, and never in the document: a caret that passes by changes nothing for others.
-How they look is up to you: `.md-signs`, `.md-address`, `[data-signs]::after`.
+`enabled` turns them off and on while somebody writes. When they are off, the first of two signs may still be written last. How they look is up to you: `.md-signs`, `.md-address`, `[data-signs]::after`.
 
 ## LinkTyping
 

@@ -151,11 +151,13 @@ function pair(tr: Transaction, at: number, typed = false): boolean {
 
 const plainAt = (tr: Transaction, at: number) => tr.setSelection(TextSelection.create(tr.doc, at)).setStoredMarks(tr.doc.resolve(at).marks().filter((mark) => !signed([mark]).length));
 
-/** `*`, `~`, `=` or a backtick is written. Null where it is a letter like any other for now, or closes what was begun before it. */
-export function writeSign(state: EditorState, letter: string): Transaction | null {
+/** `*`, `~`, `=` or a backtick is written. Null where it is a letter like any other for now, or closes what was begun before it. `shown`: whether there are signs to see. */
+export function writeSign(state: EditorState, letter: string, shown = true): Transaction | null {
   const caret = caretIn(state);
   if (!caret || !/^[*~=`]$/u.test(letter)) return null;
   const { $at, signs, past } = caret;
+  // Nobody writes at a sign they do not see.
+  if (!shown && signs.length) return null;
   if (signed(state.storedMarks ?? $at.marks()).some(({ type }) => type.spec.code)) return null;
   const { tr } = state;
   // One more beside the one of *so*: on its way to **so**.

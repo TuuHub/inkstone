@@ -208,7 +208,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       Music.configure({ sources: songSources }),
       ...cards(body.split(':')[0]!, files),
       CjkTyping.configure({ wide: isWide }), MarkdownHabits.configure({ wide: isWide }), LinkTyping,
-      MarkdownSigns.configure({ address: (written) => { const read = readAddress(written); return 'href' in read ? read.href : null; }, addressLabel: () => t('Link address') }),
+      MarkdownSigns.configure({ enabled: () => prefs().markdown, address: (written) => { const read = readAddress(written); return 'href' in read ? read.href : null; }, addressLabel: () => t('Link address') }),
       ...(editable ? inHand(lang) : []),
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
