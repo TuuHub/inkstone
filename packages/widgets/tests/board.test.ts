@@ -51,7 +51,7 @@ test('a board brings components of its own, and keeps them', () => {
 test('what a board brings of its own cannot run, lead away or cover what is around it', () => {
   const said = '<a href="https://e.test" style="position:fixed;inset:0">go</a><button popovertarget=y>b</button><div id=y popover>p</div><dialog open>d</dialog><img src=x onerror=alert(1)><script>1</script><div class="ink-card">{title}</div><p>{body}</p>';
   const html = partHtml({ kind: 'x', text: '<i>t</i>\n"u"' }, { x: { html: said } });
-  expect(html).not.toMatch(/<a[\s>]|<button|<dialog|<script|<img|popover|onerror|position|<i>/u);
+  expect(html).not.toMatch(/<a[\s>]|<button|<dialog|<script|<img|popover|onerror|position|<i>/iu);
   expect(html).toContain('<div class="ink-card">&lt;i&gt;t&lt;/i&gt;</div>');
 });
 
