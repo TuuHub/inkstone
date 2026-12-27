@@ -1,26 +1,47 @@
 // A board, on a canvas that takes the whole window. Things are put down, moved,
 // sized, written in and joined by lines here; what draws them is what a reader
-// sees them with. AntV X6 does the holding of things.
+// sees them with. AntV X6 does the holding of things. Several can have it open
+// at once: what the board is lies in the shared document of its text (live.ts),
+// and what readers get of it is taken as it goes (picture.ts).
 
-import { Clipboard, Graph, History, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
+import { Clipboard, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
 import * as React from 'react';
+import * as Y from 'yjs';
 
 import { t } from '#core/shared/words.ts';
-import { BOARD_CSS, draw, edgeOf, itemOf, itemsOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, mergeBoards, PARTS, sizeOf, TONES, type Board, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
+import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
+import { boardCode, boardFrom, PARTS, sizeOf, TONES, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
+import { useWorld } from '../library.tsx';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Hang, say, sure } from '../ui/ui.tsx';
+import { Button, Dialog, Hang, say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
+import { keepLive, raise, type Live } from './live.ts';
+import { inText, keepPicture, type Picture, type Place } from './picture.ts';
+import { Seen, signal } from './Seen.tsx';
 
 /** How near and how far it can be looked at. */
 const [FARTHEST, CLOSEST] = [0.1, 4];
 /** Room that the bars over it keep free. */
 const EDGE = { left: 72, right: 32, top: 68, bottom: 60 };
 
-let serial = 0;
-const newId = () => `${Date.now().toString(36)}-${serial += 1}`;
+/** Of how many things that are held the others are told. */
+const HELD = 40;
+/** No two on one board get the same, whoever puts it there. */
+const newId = () => crypto.randomUUID();
+
+/** Where nothing is shared, the board is this browser's alone, and its picture goes into the text the way any change by hand does. */
+function byHand(on: OnHand, code: string, map: Y.Map<unknown>): Place {
+  let last = code;
+  return {
+    now: () => on.name,
+    holds: () => Promise.resolve(last),
+    put: async (next) => { await on.save(last, () => next); last = next; map.doc!.transact(() => tookLive(map, next)); return true; },
+    watch: () => () => undefined,
+  };
+}
 
 /** What runs in an html thing is a widget of its own, made once for its code. */
 const made = new Map<string, Promise<string>>();
@@ -48,9 +69,11 @@ const names = (): Record<Part, string> => ({
   card: t('Card'), button: t('Button'), tag: t('Tag'), list: t('List'), segments: t('Segments'), switch: t('Switch'), field: t('Field'),
   callout: t('Callout'), stat: t('Stat'), person: t('Person'), text: t('Text'), heading: t('Heading'), frame: t('Frame'),
 });
+/** What one is called. One that the board brings goes by its own name, which may be any word. */
+const nameFor = (kind: string): string => (Object.hasOwn(names(), kind) ? names()[kind as Part] : kind);
 /** The words one is put down with, to be written over. Lines of text stand empty until written. */
 function wordsFor(kind: string): string | undefined {
-  const name = names()[kind as Part] ?? kind;
+  const name = nameFor(kind);
   if (kind === 'text' || kind === 'heading') return undefined;
   if (kind === 'list') return `${name}\n1\n2`;
   if (kind === 'segments') return 'A\nB\nC';
@@ -59,27 +82,46 @@ function wordsFor(kind: string): string | undefined {
 }
 const tones = (): Record<Tone | 'none', string> => ({ none: t('White'), gray: t('Gray'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), orange: t('Orange'), red: t('Red') });
 
-/** Words being written, over the thing they are written in. */
-interface Writing { id: string; text: string; x: number; y: number; w: number; h: number; s: number }
+interface Box { x: number; y: number; w: number; h: number; s: number }
+/** Words being written, over the thing they are written in. `item`: that thing as it was then. `fresh`: it was put down for these words. */
+interface Writing extends Box { id: string; item: Item; fresh: boolean }
 /** What is chosen, and where it is on the stage. */
 interface Picked { ids: string[]; x: number; top: number; bottom: number; html: Node | null }
 
-export default function Canvas({ on, code, onClose }: { on: OnHand; code: string; onClose: () => void }) {
+/** Where words are written in a thing: over it, or for a line in the middle of it. */
+function boxOf(at: Graph, cell: Cell): Box {
+  const box = at.localToGraph(cell.isNode() ? cell.getBBox() : at.getCellsBBox([cell])!);
+  const s = at.zoom();
+  const [w, h] = cell.isNode() ? [box.width, box.height] : [160 * s, 28 * s];
+  return { x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, w, h, s };
+}
+
+/** `onWrong`: it cannot be drawn. */
+export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; code: string; onClose: () => void; onWrong: (error: Error) => void }) {
+  const { sync, others } = useWorld();
+  const { body } = on;
+  /** Which board: all who open it go by the same. */
+  const board = React.useMemo(() => boardFrom(code).id ?? on.name.replace(/\.\w+$/u, ''), [code, on]);
+  /** Put back to an older copy, a text is another document. */
+  const epoch = React.useSyncExternalStore(sync.subscribe, () => (body ? sync.epoch(body) : 0));
   const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
   const graph = React.useRef<Graph | null>(null);
-  const before = React.useRef('');
+  const live = React.useRef<Live | null>(null);
+  const picture = React.useRef<Picture | null>(null);
+  const [view] = React.useState(signal);
   const [picked, setPicked] = React.useState<Picked | null>(null);
   const [writing, setWriting] = React.useState<Writing | null>(null);
   const [can, setCan] = React.useState({ undo: false, redo: false });
   const [zoom, setZoom] = React.useState(1);
-  const [busy, setBusy] = React.useState(false);
   /** The code of an html thing as it is typed: of a new one, or of the one with this id. */
   const [coding, setCoding] = React.useState<{ id: string | null; code: string } | null>(null);
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
   /** The button the components hang on, while they are shown. */
   const [adding, setAdding] = React.useState<HTMLElement | null>(null);
   /** The components this board brings of its own. */
-  const parts = React.useMemo(() => boardFrom(code).parts, [code]);
+  const [parts, setParts] = React.useState(() => boardFrom(code).parts);
+  const brought = React.useRef(parts);
+  brought.current = parts;
 
   const fit = React.useCallback(() => {
     const at = graph.current;
@@ -103,186 +145,230 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     setPicked({ ids: cells.map((cell) => cell.id), x: box.x + box.width / 2, top: box.y, bottom: box.y + box.height, html: item?.kind === 'html' ? itemOf(first!) as Node : null });
   }, []);
 
-  const write = React.useCallback((cell: Cell) => {
-    const at = graph.current!;
+  const write = React.useCallback((cell: Cell, fresh = false) => {
     const item = itemOf(cell);
-    if (item.kind === 'html') return setCoding({ id: item.id, code: item.code! });
-    const local = cell.isNode() ? cell.getBBox() : at.getCellsBBox([cell])!;
-    const box = at.localToGraph(local);
-    const s = at.zoom();
-    const [w, h] = cell.isNode() ? [box.width, box.height] : [160 * s, 28 * s];
-    setWriting({ id: cell.id, text: item.text ?? '', x: box.x + (box.width - w) / 2, y: box.y + (box.height - h) / 2, w, h, s });
+    if (item.kind === 'html') return setCoding({ id: item.id, code: (item as Node).code! });
+    setWriting({ id: cell.id, item, fresh, ...boxOf(graph.current!, cell) });
   }, []);
 
   /** One step, to be taken back at once. */
   const step = React.useCallback((work: (at: Graph) => void) => {
-    const at = graph.current!;
+    const at = graph.current;
+    if (!at) return;
+    live.current!.step();
     at.startBatch('hand');
     work(at);
     at.stopBatch('hand');
+    live.current!.flush();
     look();
   }, [look]);
 
-  const top = () => Math.max(0, ...graph.current!.getCells().map((cell) => cell.getZIndex() ?? 0)) + 1;
-
   /** A new thing with its middle at this point of the board. */
   const put = React.useCallback((kind: string, x: number, y: number, rest: Partial<Node> = {}) => {
-    const [w, h] = sizeOf(kind, parts);
+    const [w, h] = sizeOf(kind, brought.current);
     const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, w, h, ...rest };
     let cell: CellNode;
-    step((at) => { cell = at.addNode(nodeOf(item, top())); });
+    step((at) => { cell = at.addNode(nodeOf(item, live.current!.top())); });
     graph.current!.resetSelection(cell!);
     return cell!;
-  }, [step, parts]);
+  }, [step]);
 
   const add = (kind: string, rest: Partial<Node> = {}) => {
-    const at = graph.current!;
+    const at = graph.current;
+    if (!at) return;
     const middle = at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
     // Not on top of what was put there a moment ago.
     const taken = () => at.getNodes().some((node) => Math.abs(node.getPosition().x + node.getSize().width / 2 - middle.x) < 12 && Math.abs(node.getPosition().y + node.getSize().height / 2 - middle.y) < 12);
     while (taken()) { middle.x += 24; middle.y += 24; }
     const words = kind === 'html' ? undefined : wordsFor(kind);
     const cell = put(kind, middle.x, middle.y, { ...(words ? { text: words } : {}), ...rest });
-    if (kind !== 'html') write(cell);
+    if (kind !== 'html') write(cell, !words);
   };
 
   React.useEffect(() => {
     if (!stage) return;
-    shapes({ parts, fill });
-    const holder = document.createElement('div');
-    stage.append(holder);
-    const at: Graph = new Graph({
-      container: holder, async: false, autoResize: stage,
-      grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
-      scaling: { min: FARTHEST, max: CLOSEST },
-      connecting: {
-        snap: { radius: 24 }, allowBlank: true, allowLoop: false, allowNode: true, allowPort: true, highlight: true,
-        // Without ends of its own: given ones would win over the things it is pulled between.
-        createEdge() {
-          const { source: _from, target: _to, ...edge } = edgeOf({ id: newId(), kind: 'line', from: [0, 0], to: [0, 0] }, top());
-          return at.createEdge(edge);
+    const held = body ? sync.open(body) : { doc: new Y.Doc(), ready: Promise.resolve(), release: () => {} };
+    let gone = false;
+    let end: (() => void) | null = null;
+
+    /** The graph, on the board of this document. Gives what takes it all down again. */
+    const begin = (doc: Y.Doc) => {
+      const map = doc.getMap(liveName(board));
+      const place = body ? inText(doc, on.name, board) : byHand(on, code, map);
+      const join = (said: string) => doc.transact(() => joinLive(map, boardCode({ ...boardFrom(said), id: board })));
+      // What it was opened with may be older than what stands there by now, and would take back what came since.
+      if (!readLive(map) || place.now() === on.name) join(code);
+      const first = readLive(map)!.parts;
+      shapes({ parts: first, fill });
+      setParts(first);
+
+      const holder = document.createElement('div');
+      stage.append(holder);
+      const at: Graph = new Graph({
+        container: holder, async: false, autoResize: stage,
+        grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
+        scaling: { min: FARTHEST, max: CLOSEST },
+        connecting: {
+          snap: { radius: 24 }, allowBlank: true, allowLoop: false, allowNode: true, allowPort: true, highlight: true,
+          // Without ends of its own: given ones would win over the things it is pulled between.
+          createEdge() {
+            const { source: _from, target: _to, ...edge } = edgeOf({ id: newId(), kind: 'line', from: [0, 0], to: [0, 0] }, live.current!.top());
+            return at.createEdge(edge);
+          },
         },
-      },
-    });
-    graph.current = at;
-    at.use(new Snapline({ enabled: true }));
-    at.use(new Selection({ enabled: true, multiple: true, rubberband: true, movable: true, showNodeSelectionBox: true, showEdgeSelectionBox: false, pointerEvents: 'none' }));
-    at.use(new Transform({ resizing: { enabled: true, minWidth: 24, minHeight: 24, orthogonal: true }, rotating: false }));
-    at.use(new Clipboard({ enabled: true }));
-    draw(at, boardFrom(code).items);
-    // Only now: what was there at the start is not to be taken back.
-    at.use(new History({ enabled: true, beforeAddCommand: (_event, args) => !['tools', 'ports'].includes((args as { key?: string }).key ?? '') }));
-    before.current = boardCode({ board: 1, parts, items: itemsOf(at) });
-    fit();
-    setZoom(at.zoom());
+      });
+      graph.current = at;
+      at.use(new Snapline({ enabled: true }));
+      at.use(new Selection({ enabled: true, multiple: true, rubberband: true, movable: true, showNodeSelectionBox: true, showEdgeSelectionBox: false, pointerEvents: 'none' }));
+      at.use(new Transform({ resizing: { enabled: true, minWidth: 24, minHeight: 24, orthogonal: true }, rotating: false }));
+      at.use(new Clipboard({ enabled: true }));
 
-    const moved = () => { setZoom(at.zoom()); setWriting(null); look(); };
-    at.on('scale', moved);
-    at.on('translate', moved);
-    at.on('selection:changed', ({ added, removed }) => {
-      // The ends of a line that is held can be taken elsewhere.
-      for (const cell of removed) if (cell.isEdge()) cell.removeTools();
-      for (const cell of added) if (cell.isEdge()) cell.addTools([{ name: 'source-arrowhead' }, { name: 'target-arrowhead' }]);
-      look();
-    });
-    at.on('history:change', () => { setCan({ undo: at.canUndo(), redo: at.canRedo() }); look(); });
-    at.on('node:change:position', look);
-    at.on('node:resized', ({ node }) => redraw(node, itemOf(node)));
-    // A line goes by right angles only while both of its ends are at things.
-    at.on('edge:connected', ({ edge }: { edge: Edge }) => {
-      const item = itemOf(edge);
-      const { router, connector } = edgeOf(item as Extract<Item, { kind: 'line' }>, 0);
-      edge.setData(item, { overwrite: true });
-      if (router) { edge.setRouter(router as never); edge.setConnector(connector as never); } else { edge.removeRouter(); edge.removeConnector(); }
-    });
-    // What lies in a frame goes along with it.
-    let carried: CellNode[] = [];
-    at.on('node:mousedown', ({ node }) => {
-      const room = node.getBBox();
-      carried = node.getData<Node>().kind === 'frame' ? at.getNodes().filter((other) => other !== node && room.containsRect(other.getBBox()) && !at.isSelected(other)) : [];
-    });
-    let was: { x: number; y: number } | null = null;
-    at.on('node:move', ({ node }) => { was = node.getPosition(); });
-    at.on('node:moving', ({ node }) => {
-      const now = node.getPosition();
-      if (was) for (const other of carried) other.translate(now.x - was.x, now.y - was.y);
-      was = now;
-    });
-    at.on('cell:dblclick', ({ cell }) => write(cell));
-    at.on('blank:dblclick', ({ x, y }) => write(put('text', x, y)));
+      const mine = keepPicture(map, board, place);
+      picture.current = mine;
+      /** The box that words are written in goes where its thing went. */
+      const along = () => setWriting((now) => { const cell = now && at.getCellById(now.id); return cell ? { ...now, ...boxOf(at, cell) } : now; });
+      const hand = keepLive(at, map, stage, {
+        done: mine.changed,
+        followed: () => { mine.heard(); look(); along(); view.tick(); },
+        parted: (next) => { shapes({ parts: next, fill }); setParts(next); },
+        can: (undo, redo) => setCan({ undo, redo }),
+        failed: onWrong,
+      });
+      live.current = hand;
+      const unwatch = place.watch((said) => {
+        try { join(said); mine.came(said); } catch (error) { onWrong(error as Error); }
+      });
+      fit();
+      setZoom(at.zoom());
 
-    // The wheel moves it about; with Control or Command, or two fingers apart, it comes nearer.
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      if (!(event.ctrlKey || event.metaKey)) return void at.translateBy(-event.deltaX, -event.deltaY);
-      const from = stage.getBoundingClientRect();
-      const [px, py] = [event.clientX - from.left, event.clientY - from.top];
-      const local = at.graphToLocal(px, py);
-      const s = Math.min(CLOSEST, Math.max(FARTHEST, at.zoom() * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * 0.004)));
-      at.zoomTo(s);
-      at.translate(px - local.x * s, py - local.y * s);
+      // Where this one is, for the others on the board.
+      let pointer: [number, number] | undefined;
+      const tell = () => { if (body) others?.board(body, { id: board, ...(pointer ? { at: pointer } : {}), picked: at.getSelectedCells().slice(0, HELD).map((cell) => cell.id) }); };
+      const point = (event: PointerEvent) => {
+        const local = at.clientToLocal(event.clientX, event.clientY);
+        pointer = [Math.round(local.x), Math.round(local.y)];
+        tell();
+      };
+      const away = () => { pointer = undefined; tell(); };
+      stage.addEventListener('pointermove', point);
+      stage.addEventListener('pointerleave', away);
+      tell();
+
+      const moved = () => { setZoom(at.zoom()); along(); look(); view.tick(); };
+      at.on('scale', moved);
+      at.on('translate', moved);
+      at.on('cell:changed', view.tick);
+      at.on('selection:changed', ({ added, removed }) => {
+        // The ends of a line that is held can be taken elsewhere.
+        for (const cell of removed) if (cell.isEdge() && at.getCellById(cell.id)) cell.removeTools();
+        for (const cell of added) if (cell.isEdge()) cell.addTools([{ name: 'source-arrowhead' }, { name: 'target-arrowhead' }]);
+        look();
+        tell();
+      });
+      at.on('node:change:position', look);
+      at.on('node:resized', ({ node }) => redraw(node, itemOf(node)));
+      // A line goes by right angles only while both of its ends are at things.
+      at.on('edge:connected', ({ edge }: { edge: Edge }) => redraw(edge, itemOf(edge)));
+      // What lies in a frame goes along with it.
+      let carried: CellNode[] = [];
+      at.on('node:mousedown', ({ node }) => {
+        const room = node.getBBox();
+        carried = node.getData<Node>().kind === 'frame' ? at.getNodes().filter((other) => other !== node && room.containsRect(other.getBBox()) && !at.isSelected(other)) : [];
+      });
+      let was: { x: number; y: number } | null = null;
+      at.on('node:move', ({ node }) => { was = node.getPosition(); });
+      at.on('node:moving', ({ node }) => {
+        const now = node.getPosition();
+        if (was) for (const other of carried) other.translate(now.x - was.x, now.y - was.y);
+        was = now;
+      });
+      at.on('cell:dblclick', ({ cell }) => write(cell));
+      at.on('blank:dblclick', ({ x, y }) => write(put('text', x, y), true));
+
+      // Each time the pointer goes down, what follows is a step of its own.
+      const taken = (event: PointerEvent) => {
+        if ((event.target as Element).closest('textarea')) return;
+        // Words that are being written are done with first.
+        const field = document.activeElement;
+        if (field instanceof HTMLTextAreaElement) field.blur();
+        hand.step();
+      };
+      stage.addEventListener('pointerdown', taken, true);
+      // The wheel moves it about; with Control or Command, or two fingers apart, it comes nearer.
+      const wheel = (event: WheelEvent) => {
+        event.preventDefault();
+        if (!(event.ctrlKey || event.metaKey)) return void at.translateBy(-event.deltaX, -event.deltaY);
+        const from = stage.getBoundingClientRect();
+        const [px, py] = [event.clientX - from.left, event.clientY - from.top];
+        const local = at.graphToLocal(px, py);
+        const s = Math.min(CLOSEST, Math.max(FARTHEST, at.zoom() * Math.exp(-Math.max(-60, Math.min(60, event.deltaY)) * 0.004)));
+        at.zoomTo(s);
+        at.translate(px - local.x * s, py - local.y * s);
+      };
+      stage.addEventListener('wheel', wheel, { passive: false });
+      // Dragging the ground chooses what is in the box drawn; with the space bar or the middle button it moves the board.
+      let space = false;
+      const key = (event: KeyboardEvent) => {
+        if (event.code !== 'Space' || (event.target as Element).closest('textarea, input')) return;
+        event.preventDefault();
+        space = event.type === 'keydown';
+        stage.toggleAttribute('data-pan', space);
+      };
+      const drag = (event: PointerEvent) => {
+        if (!(event.button === 1 || (event.button === 0 && space))) return;
+        event.preventDefault();
+        event.stopPropagation();
+        stage.setPointerCapture(event.pointerId);
+        const move = (next: PointerEvent) => at.translateBy(next.movementX, next.movementY);
+        const stop = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', stop); };
+        stage.addEventListener('pointermove', move);
+        stage.addEventListener('pointerup', stop);
+      };
+      addEventListener('keydown', key);
+      addEventListener('keyup', key);
+      stage.addEventListener('pointerdown', drag, true);
+      const mouse = (event: MouseEvent) => { if (event.button === 1 || space) event.stopPropagation(); };
+      stage.addEventListener('mousedown', mouse, true);
+      return () => {
+        stage.removeEventListener('pointermove', point);
+        stage.removeEventListener('pointerleave', away);
+        stage.removeEventListener('pointerdown', taken, true);
+        stage.removeEventListener('wheel', wheel);
+        stage.removeEventListener('pointerdown', drag, true);
+        stage.removeEventListener('mousedown', mouse, true);
+        removeEventListener('keydown', key);
+        removeEventListener('keyup', key);
+        if (body) others?.board(body, null);
+        unwatch();
+        hand.stop();
+        // Closing loses nothing: the picture is taken all the same, and the text held until it is in.
+        void mine.close().then(held.release);
+        at.dispose();
+        holder.remove();
+        graph.current = null;
+        live.current = null;
+        picture.current = null;
+      };
     };
-    stage.addEventListener('wheel', wheel, { passive: false });
-    // Dragging the ground chooses what is in the box drawn; with the space bar or the middle button it moves the board.
-    let space = false;
-    const key = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' || (event.target as Element).closest('textarea, input')) return;
-      event.preventDefault();
-      space = event.type === 'keydown';
-      stage.toggleAttribute('data-pan', space);
-    };
-    const drag = (event: PointerEvent) => {
-      if (!(event.button === 1 || (event.button === 0 && space))) return;
-      event.preventDefault();
-      event.stopPropagation();
-      stage.setPointerCapture(event.pointerId);
-      const move = (next: PointerEvent) => at.translateBy(next.movementX, next.movementY);
-      const stop = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', stop); };
-      stage.addEventListener('pointermove', move);
-      stage.addEventListener('pointerup', stop);
-    };
-    addEventListener('keydown', key);
-    addEventListener('keyup', key);
-    stage.addEventListener('pointerdown', drag, true);
-    const mouse = (event: MouseEvent) => { if (event.button === 1 || space) event.stopPropagation(); };
-    stage.addEventListener('mousedown', mouse, true);
+    // What goes wrong here is not caught by what catches it while the app is drawn.
+    void held.ready.then(() => { if (!gone) end = begin(held.doc); }).catch(onWrong);
     return () => {
-      stage.removeEventListener('wheel', wheel);
-      stage.removeEventListener('pointerdown', drag, true);
-      stage.removeEventListener('mousedown', mouse, true);
-      removeEventListener('keydown', key);
-      removeEventListener('keyup', key);
-      at.dispose();
-      holder.remove();
-      graph.current = null;
+      gone = true;
+      if (end) end(); else held.release();
     };
-  }, [stage, code, parts, fit, look, put, write]);
-
-  const now = (): Board => ({ board: 1, ...(parts ? { parts } : {}), items: itemsOf(graph.current!) });
-  const dirty = () => boardCode(now()) !== before.current;
-  const leave = async () => {
-    if (!graph.current || !dirty() || await sure(t('Leave without saving?'), t('Leave'))) onClose();
-  };
-  const save = async () => {
-    if (busy || !graph.current) return;
-    if (!dirty()) return onClose();
-    setBusy(true);
-    const mine = now();
-    try {
-      // Somebody else may have changed it meanwhile: theirs stays where I did nothing.
-      await on.save(code, (theirs) => boardCode(theirs === code ? mine : mergeBoards(boardFrom(code), mine, boardFrom(theirs))));
-      onClose();
-    } catch (error) {
-      say(error instanceof Error && error.name === 'Said' ? error.message : t('Failed, try again'), { bad: true });
-      setBusy(false);
-    }
-  };
+  }, [stage, body, epoch, board, code, on, sync, others, view, fit, look, put, write, onWrong]);
 
   const chosen = () => graph.current!.getSelectedCells();
   const remove = () => step((at) => at.removeCells(chosen()));
+  const paste = (at: Graph) => {
+    const top = live.current!.top();
+    const cells = at.paste({ offset: 24 });
+    raise(cells, top);
+    at.resetSelection(cells);
+  };
   const again = () => step((at) => {
-    at.copy(chosen(), { deep: true });
-    at.resetSelection(at.paste({ offset: 24 }));
+    at.copy(chosen().toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true });
+    paste(at);
   });
   const tone = (next: Tone | 'none') => step(() => {
     for (const cell of chosen()) {
@@ -291,30 +377,44 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     }
   });
   const written = (text: string) => {
-    const at = graph.current!;
-    const cell = at.getCellById(writing!.id);
+    const at = graph.current;
+    const { id, item, fresh } = writing!;
     setWriting(null);
-    if (!cell) return;
-    const item = itemOf(cell);
+    if (!at) return;
+    const cell = at.getCellById(id);
     // Words with no words are nothing.
-    if ((item.kind === 'text' || item.kind === 'heading') && !text.trim()) return step(() => at.removeCell(cell));
-    if (text !== (item.text ?? '')) step(() => redraw(cell, { ...item, text: text.trim() ? text : undefined }));
+    const empty = (item.kind === 'text' || item.kind === 'heading') && !text.trim();
+    // Nothing new was typed: what stands there stays, which may be somebody else's from meanwhile.
+    const same = text === (item.text ?? '');
+    if (!cell) {
+      if (same || !text.trim() || item.kind === 'line') return;
+      step(() => { at.addNode(nodeOf({ ...item as Node, text }, live.current!.top())); });
+      return say(t('It was removed meanwhile, so yours was put back'));
+    }
+    if (same && !(fresh && empty)) return;
+    const change = () => { if (empty) at.removeCell(cell); else redraw(cell, { ...itemOf(cell), text: text.trim() ? text : undefined }); };
+    // The first words of what was just put down are one step with putting it there.
+    if (!fresh) return step(change);
+    change();
+    live.current!.flush();
+    look();
   };
   const coded = () => {
     const { id, code: next } = coding!;
     setCoding(null);
     if (!next.trim()) return;
     if (!id) return add('html', { code: next });
-    const cell = graph.current!.getCellById(id);
+    const cell = graph.current?.getCellById(id);
     if (cell) step(() => redraw(cell, { ...itemOf(cell), code: next } as Item));
   };
   const goInside = (item: Node) => void pageOf(item.code!).then((name) => setInside({
     item,
     on: {
-      name, width: item.w, height: item.h, fills: false,
-      save: async (base, change) => {
-        const cell = graph.current!.getCellById(item.id);
-        if (cell) step(() => redraw(cell, { ...itemOf(cell), code: change(base) } as Item));
+      name, width: item.w, height: item.h, fills: false, body: null,
+      save: async (_base, change) => {
+        const cell = graph.current?.getCellById(item.id);
+        // On what stands there now, which others may have changed.
+        if (cell) step(() => redraw(cell, { ...itemOf(cell), code: change((itemOf(cell) as Node).code!) } as Item));
       },
     },
   }), (error: Error) => say(error.message, { bad: true }));
@@ -328,12 +428,12 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     const key = event.key.toLowerCase();
     const command = event.metaKey || event.ctrlKey;
     const nudge: Record<string, [number, number]> = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] };
-    if (command && key === 's') void save();
-    else if (command && key === 'z') { if (event.shiftKey) at.redo(); else at.undo(); }
-    else if (command && key === 'y') at.redo();
+    if (command && key === 's') void picture.current?.take();
+    else if (command && key === 'z') { if (event.shiftKey) live.current?.redo(); else live.current?.undo(); }
+    else if (command && key === 'y') live.current?.redo();
     else if (command && key === 'a') at.resetSelection(at.getCells());
     else if (command && (key === 'c' || key === 'x')) { at.copy(chosen(), { deep: true }); if (key === 'x') remove(); }
-    else if (command && key === 'v') step(() => { if (!at.isClipboardEmpty()) at.resetSelection(at.paste({ offset: 24 })); });
+    else if (command && key === 'v') step(() => { if (!at.isClipboardEmpty()) paste(at); });
     else if (command && key === 'd') again();
     else if (key === 'delete' || key === 'backspace') remove();
     else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); });
@@ -359,18 +459,19 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     top: picked.top > EDGE.top + 56 ? picked.top - 56 : Math.min(stage.clientHeight - 112, picked.bottom + 16),
   } : null;
   return (
-    <Dialog label={t('Board')} className="dialog-hand" onClose={() => void leave()}>
+    <Dialog label={t('Board')} className="dialog-hand" onClose={onClose}>
       <div className="hand" onKeyDown={onKey}>
         <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
-        <div className="hand-bar hand-close"><Button icon="close" label={t('Cancel')} onClick={() => void leave()} /></div>
-        <div className="hand-bar hand-save"><Button kind="main" disabled={busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button></div>
+        {body && <Seen graph={graph} body={body} board={board} view={view} />}
+
+        <div className="hand-bar hand-close"><Button icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
           <Button icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
           <hr />
-          <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => graph.current!.undo()} />
-          <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => graph.current!.redo()} />
+          <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => live.current?.undo()} />
+          <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => live.current?.redo()} />
         </div>
         {bar && (
           <div className="hand-bar hand-pick" style={bar} role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
@@ -378,7 +479,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
             {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ id: picked!.html!.id, code: picked!.html!.code! })} />}
             {picked!.html && <Button icon="brush" label={t('Change on screen')} onClick={() => goInside(picked!.html!)} />}
             <Button icon="copy" label={t('Duplicate')} onClick={again} />
-            <Button icon="up" label={t('Bring to front')} onClick={() => step(() => { for (const cell of chosen()) cell.setZIndex(top()); })} />
+            <Button icon="up" label={t('Bring to front')} onClick={() => step(() => raise(chosen(), live.current!.top()))} />
             <Button icon="trash" label={t('Delete')} onClick={remove} />
           </div>
         )}
@@ -388,7 +489,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
             // The key: writing in another one starts over.
             key={writing.id}
             aria-label={t('Text@hand')}
-            defaultValue={writing.text}
+            defaultValue={writing.item.text ?? ''}
             ref={(field) => { if (field && !field.dataset.begun) { field.dataset.begun = 'true'; requestAnimationFrame(() => { field.focus(); field.select(); }); } }}
             style={{ left: writing.x, top: writing.y, width: writing.w, height: writing.h, fontSize: 14 * writing.s, lineHeight: `${20 * writing.s}px` }}
             onBlur={(event) => written(event.target.value)}
@@ -410,7 +511,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
         <Hang anchor={adding} placement="right-start" label={t('Add')} className="ink-shelf" onClose={() => setAdding(null)}>
           <div className="inkboard">
             {[...PARTS, ...Object.keys(parts ?? {}), 'html'].map((kind) => {
-              const name = kind === 'html' ? 'HTML' : names()[kind as Part] ?? kind;
+              const name = kind === 'html' ? 'HTML' : nameFor(kind);
               return (
                 <div key={kind} className="ink-shelf-one">
                   {kind === 'html'

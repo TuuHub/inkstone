@@ -1,0 +1,236 @@
+// The graph and the board's shared map, kept the same: what is done on the graph
+// goes into the map at once, only what was changed of each thing, and what
+// others put there is followed without anything else being drawn again. What was
+// done here can be taken back, and nothing of what others did.
+
+import type { Cell, Graph } from '@antv/x6';
+import * as Y from 'yjs';
+
+import { readLive, writeLive } from '#widgets/board-live.ts';
+import { draw, edgeOf, itemOf, nodeOf, redraw } from '#widgets/board-draw.ts';
+import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
+
+/** Where what is done here comes from. */
+const HAND = Symbol('hand');
+/** No more often than this while something is dragged. */
+const BEAT_MS = 30;
+
+/** How far from its number in the list a thing lies on the graph, as board-draw.ts puts it there: frames under all, and lines under what they join. */
+const layerOf = (kind: string): number => (kind === 'frame' ? -10_000 : kind === 'line' ? -5000 : 0);
+const zOf = (cell: Cell): number => (cell.getZIndex() ?? 0) - layerOf(itemOf(cell).kind);
+/** Puts these on top of what lies under `from`, keeping which of them lies on which. */
+export const raise = (cells: Cell[], from: number): void => cells.toSorted((a, b) => zOf(a) - zOf(b)).forEach((cell, index) => cell.setZIndex(from + index + layerOf(itemOf(cell).kind)));
+
+export interface Live {
+  /** Writes what was done and is not written yet. */
+  flush: () => void;
+  /** What comes now is taken back apart from what came before. */
+  step: () => void;
+  undo: () => void;
+  redo: () => void;
+  /** The number above those of all the things. */
+  top: () => number;
+  stop: () => void;
+}
+
+interface Asked {
+  /** Something was done here, and is in the map. */
+  done: () => void;
+  /** What others did is on the graph. */
+  followed: () => void;
+  /** The components the board brings are others now. */
+  parted: (parts: Board['parts']) => void;
+  can: (undo: boolean, redo: boolean) => void;
+  /** What the map says could not be drawn. */
+  failed: (error: Error) => void;
+}
+
+/** What a cell says of its thing, with the number that says what it lies on. */
+function record(cell: Cell): Record<string, unknown> {
+  return Object.fromEntries(Object.entries({ ...itemOf(cell), z: zOf(cell) }).filter(([field, value]) => field !== 'id' && value !== undefined));
+}
+
+/** `area`: what the graph is in, to know while the pointer is down on it. The board must have begun in the map. */
+export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, asked: Asked): Live {
+  /** What each cell said when it and the map were last the same. */
+  const had = new Map<string, Record<string, unknown>>();
+  /** What of the map is on the graph, to draw no more than what changed. */
+  const seen = new Map<string, string>();
+  const touched = new Set<string>();
+  let following = false;
+  let [beat, next, last] = [0, 0, 0];
+  /** A line that is being pulled out. It is nobody's business until it is let go. */
+  let drawing: string | null = null;
+  let held = false;
+
+  const flush = () => {
+    window.clearTimeout(beat);
+    beat = 0;
+    if (!touched.size) return;
+    const board = readLive(map)!;
+    const items = new Map(board.items.map((item) => [item.id, item]));
+    /** New ones, and those brought to the front. */
+    const raised: [z: number, id: string][] = [];
+    let changed = false;
+    for (const id of touched) {
+      if (id === drawing) continue;
+      touched.delete(id);
+      const cell = graph.getCellById(id);
+      const was = had.get(id);
+      if (!cell) {
+        if (was) changed = items.delete(id) || changed;
+        had.delete(id);
+        seen.delete(id);
+        continue;
+      }
+      const now = record(cell);
+      const fields = [...new Set([...Object.keys(was ?? {}), ...Object.keys(now)])].filter((field) => JSON.stringify(was?.[field]) !== JSON.stringify(now[field]));
+      had.set(id, now);
+      const current = items.get(id);
+      // Taken away by somebody else meanwhile, it is not brought back by being moved.
+      if (!fields.length || (was && !current)) continue;
+      const item = { ...current, id } as unknown as Record<string, unknown>;
+      for (const field of fields) if (field !== 'z') { if (now[field] === undefined) delete item[field]; else item[field] = now[field]; }
+      items.set(id, item as unknown as Item);
+      if (fields.includes('z')) raised.push([now.z as number, id]);
+      seen.delete(id);
+      changed = true;
+    }
+    if (!changed) return;
+    last = performance.now();
+    const lifted = new Set(raised.map(([, id]) => id));
+    const list = [
+      ...board.items.flatMap(({ id }) => (lifted.has(id) || !items.has(id) ? [] : [items.get(id)!])),
+      ...raised.toSorted(([a], [b]) => a - b).map(([, id]) => items.get(id)!),
+    ];
+    map.doc!.transact(() => writeLive(map, { ...board, items: list }), HAND);
+    asked.done();
+  };
+  const soon = () => { beat ||= window.setTimeout(flush, Math.max(0, last + BEAT_MS - performance.now())); };
+
+  let parts = JSON.stringify(readLive(map)!.parts ?? {});
+  /** Puts on the graph what the map says, where the two differ. */
+  const follow = () => {
+    const board = readLive(map);
+    if (!board) return;
+    const want = new Set(board.items.map((item) => item.id));
+    const brought = JSON.stringify(board.parts ?? {});
+    if (brought !== parts) {
+      parts = brought;
+      asked.parted(board.parts);
+      // What the board brings is drawn anew.
+      for (const cell of graph.getNodes()) if (![...PARTS, 'html'].includes(itemOf(cell).kind)) graph.removeCell(cell);
+    }
+    for (const cell of graph.getCells()) {
+      if (want.has(cell.id) || cell.id === drawing || !graph.getCellById(cell.id)) continue;
+      graph.removeCell(cell);
+      had.delete(cell.id);
+      seen.delete(cell.id);
+    }
+    // What lies on what: a cell keeps its number where the order allows.
+    const z = new Map<string, number>();
+    let top = -1;
+    for (const { id } of board.items) {
+      const cell = graph.getCellById(id);
+      const own = cell ? zOf(cell) : -1;
+      top = own > top ? own : top + 1;
+      z.set(id, top);
+    }
+    // The things first, so that the lines have something to join.
+    for (const item of board.items.toSorted((a, b) => Number(a.kind === 'line') - Number(b.kind === 'line'))) {
+      const said = JSON.stringify(item);
+      const at = z.get(item.id)!;
+      let cell = graph.getCellById(item.id);
+      if (cell && itemOf(cell).kind !== item.kind) { graph.removeCell(cell); cell = null as never; }
+      // Also a line that left the graph with a thing that it was joined to.
+      if (!cell) cell = graph.addCell(item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, at)) : graph.createNode(nodeOf(item as Node, at))) as never;
+      else {
+        if (cell.getZIndex() !== at + layerOf(item.kind)) cell.setZIndex(at + layerOf(item.kind));
+        if (seen.get(item.id) !== said) redraw(cell, item);
+      }
+      seen.set(item.id, said);
+      had.set(item.id, record(graph.getCellById(item.id)!));
+    }
+  };
+  const follows = () => {
+    window.clearTimeout(next);
+    next = 0;
+    flush();
+    following = true;
+    try {
+      graph.startBatch('live');
+      follow();
+      graph.stopBatch('live');
+      asked.followed();
+    } catch (error) {
+      asked.failed(error as Error);
+    } finally {
+      following = false;
+    }
+  };
+
+  // What is there to begin with is put on all at once.
+  const first = readLive(map)!;
+  draw(graph, first.items);
+  for (const item of first.items) {
+    seen.set(item.id, JSON.stringify(item));
+    had.set(item.id, record(graph.getCellById(item.id)!));
+  }
+
+  const touch = ({ cell }: { cell: Cell }) => {
+    if (following) return;
+    touched.add(cell.id);
+    soon();
+  };
+  const added = (args: { cell: Cell }) => {
+    if (!following && held && args.cell.isEdge()) drawing = args.cell.id;
+    touch(args);
+  };
+  const events = ['cell:removed', 'cell:change:position', 'cell:change:size', 'cell:change:data', 'cell:change:zIndex', 'cell:change:source', 'cell:change:target'];
+  graph.on('cell:added', added);
+  for (const event of events) graph.on(event, touch);
+  const down = () => { held = true; };
+  const up = () => {
+    if (!held) return;
+    held = false;
+    // After the graph has heard of it too.
+    if (drawing) window.setTimeout(() => { drawing = null; flush(); });
+  };
+  area.addEventListener('pointerdown', down, true);
+  addEventListener('pointerup', up, true);
+  addEventListener('pointercancel', up, true);
+
+  const undo = new Y.UndoManager(map, { trackedOrigins: new Set([HAND]), captureTimeout: Infinity });
+  const can = () => asked.can(undo.undoStack.length > 0, undo.redoStack.length > 0);
+  for (const event of ['stack-item-added', 'stack-item-popped', 'stack-item-updated', 'stack-cleared'] as const) undo.on(event, can);
+  const heard = (_: unknown, { origin }: Y.Transaction) => { if (origin !== HAND) next ||= window.setTimeout(follows); };
+  map.observe(heard);
+
+  const step = () => { flush(); undo.stopCapturing(); };
+  const take = (back: () => void) => {
+    step();
+    back();
+    follows();
+    undo.stopCapturing();
+    asked.done();
+  };
+  return {
+    flush,
+    step,
+    undo: () => take(() => undo.undo()),
+    redo: () => take(() => undo.redo()),
+    top: () => Math.max(-1, ...graph.getCells().map(zOf)) + 1,
+    stop: () => {
+      drawing = null;
+      flush();
+      window.clearTimeout(next);
+      map.unobserve(heard);
+      undo.destroy();
+      graph.off('cell:added', added);
+      for (const event of events) graph.off(event, touch);
+      area.removeEventListener('pointerdown', down, true);
+      removeEventListener('pointerup', up, true);
+      removeEventListener('pointercancel', up, true);
+    },
+  };
+}

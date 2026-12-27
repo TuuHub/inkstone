@@ -537,7 +537,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
 .ink-canvas .x6-edge-tool path { fill: var(--raise); stroke: var(--accent); }
 .ink-canvas .ink-holder { pointer-events: none; }
-.ink-canvas > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); }
+.hand > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); }
+/* The others on the same board: what each holds, and their pointer, with their name. */
+.ink-seen-all { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ink-seen > div { position: absolute; top: 0; left: 0; }
+.ink-seen-box { box-sizing: border-box; border: 2px solid var(--one); border-radius: var(--radius-xs); }
+.ink-seen-box > .ink-seen-name { bottom: 100%; left: -2px; font: var(--font-note); }
+.ink-seen-pointer { transition: translate var(--quick) linear; }
+.ink-seen-pointer > svg { display: block; fill: var(--one); }
+.ink-seen-pointer > .ink-seen-name { top: 100%; left: var(--space-2); font: var(--font-note); }
 /* The components there are, each as it will be. */
 .ink-shelf { width: 520px; max-width: calc(100vw - 2 * var(--space-4)); max-height: var(--room, 70vh); overflow: auto; }
 .ink-shelf > .inkboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
@@ -1530,9 +1538,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 @keyframes found { from { background: color-mix(in oklab, var(--danger) 16%, transparent); } }
 
 /* Somebody else's caret. The name shows as they move, then steps back so that it hides no words. */
-.ed-caret { --one: oklch(0.62 0.15 var(--hue)); position: relative; margin: 0 -1px; border-left: 2px solid var(--one); pointer-events: none; user-select: none; word-break: normal; }
+.ed-caret, .ink-seen { --one: oklch(0.62 0.15 var(--hue)); }
+.ed-caret { position: relative; margin: 0 -1px; border-left: 2px solid var(--one); pointer-events: none; user-select: none; word-break: normal; }
 .ed-caret::before { content: ''; position: absolute; top: -2px; left: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--one); }
-.ed-caret > span { position: absolute; z-index: 4; bottom: 100%; left: -2px; padding: 0 var(--space-2); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0; background: oklch(0.52 0.14 var(--hue)); font: 500 11px/18px var(--sans); font-style: normal; letter-spacing: 0; color: #fff; white-space: nowrap; opacity: 0; animation: caret-name 2.4s ease-out; }
+.ed-caret > span, .ink-seen-name { position: absolute; padding: 0 var(--space-2); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) 0; background: oklch(0.52 0.14 var(--hue)); color: #fff; white-space: nowrap; }
+.ed-caret > span { z-index: 4; bottom: 100%; left: -2px; font: 500 11px/18px var(--sans); font-style: normal; letter-spacing: 0; opacity: 0; animation: caret-name 2.4s ease-out; }
 @keyframes caret-name { 0%, 80% { opacity: 1; } }
 .ed-picked { background: oklch(0.62 0.15 var(--hue) / 0.2); }
 

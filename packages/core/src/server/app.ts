@@ -5,7 +5,7 @@ import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
 import { AT_ONCE, MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
-import { BLOCKS, BODY, inPieces, partOfMany, readBody, writeBody, writeMany, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
+import { BLOCKS, BODY, inPieces, partOfMany, readBody, writeBody, writeMany, type BoardHere, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
 import type { Backups } from './backup.ts';
@@ -64,6 +64,9 @@ export type { Line };
 
 /** Longer than any place in a text is. */
 const CARET_LIMIT = 400;
+/** How far from the middle of a board a pointer can be, and how much is told of what is held on it. */
+const BOARD_FAR = 1_000_000;
+const PICKED_BYTES = 1000;
 
 /** The app's own files. An address without one of its own gets the page. */
 export interface Pages {
@@ -224,7 +227,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   }
   /** Those that have a post open which is not there for them, as one that they have just made and that comes after. */
   const early = new Map<Line, Whereabouts>();
-  function hearHere(line: Line, { body, caret }: Whereabouts, { me, sight }: End): void {
+  function hearHere(line: Line, { body, caret, board }: Whereabouts, { me, sight }: End): void {
     if (!line.ready) return;
     const was = line.here;
     const place = (value: unknown) => typeof value === 'string' && value.length <= CARET_LIMIT;
@@ -238,8 +241,20 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     }
     const before = was?.body ? postOfBody(was.body) : null;
     if (before && before !== post) for (const other of lines.at(before)) tellWhere(line, other, me, { body: null });
-    lines.move(line, post ? { body, ...(Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null);
+    const onBoard = boardHere(board);
+    // One or the other: what is kept of a line stays small.
+    lines.move(line, post ? { body, ...(onBoard ? { board: onBoard } : Array.isArray(caret) && caret.length === 2 && caret.every(place) ? { caret: [caret[0], caret[1]] } : {}) } : null);
     if (line.here || was) tellHere(line, me.id, line.here, was);
+  }
+  /** What of it is as it should be. Nothing where it names no board. */
+  function boardHere(said: unknown): BoardHere | undefined {
+    const { id, at, picked } = (typeof said === 'object' && said ? said : {}) as Record<string, unknown>;
+    if (typeof id !== 'string' || !/^[\w-]{1,64}$/u.test(id)) return;
+    const spot = Array.isArray(at) && at.length === 2 && at.every((one) => typeof one === 'number' && Math.abs(one) <= BOARD_FAR);
+    // As many of what they hold as fit beside the rest.
+    let room = PICKED_BYTES;
+    const held = (Array.isArray(picked) ? picked : []).filter((one): one is string => typeof one === 'string' && one.length > 0 && one.length <= 80 && (room -= Buffer.byteLength(one) + 3) >= 0);
+    return { id, ...(spot ? { at: [at[0], at[1]] as [number, number] } : {}), ...(held.length ? { picked: held } : {}) };
   }
   /** Where another one is. */
   function tellWhere(line: Line, other: Line, me: Member, where: Whereabouts): void {

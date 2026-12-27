@@ -6,6 +6,7 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
+import { isBody } from '#core/shared/model.ts';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
 import { boardCode, isBoard } from '#widgets/board.ts';
@@ -23,6 +24,8 @@ export interface OnHand {
   width: number;
   height: number;
   fills: boolean;
+  /** The shared text it stands in, or null where what it stands in is this browser's alone. */
+  body: string | null;
   /** Puts other code where the widget stands. `change` makes it out of what stands there by then, which is `base` unless somebody was quicker. */
   save: (base: string, change: (theirs: string) => string) => Promise<void>;
 }
@@ -52,7 +55,8 @@ function widgets(editor: Editor, at: number): { name: string; pos: number }[] {
 
 /** Puts an empty board where one is writing, and opens it. */
 export async function newBoard(editor: Editor): Promise<void> {
-  const outcome = await makeWidget(boardCode({ board: 1, items: [] }));
+  // Its own from the start: two empty ones are still two.
+  const outcome = await makeWidget(boardCode({ board: 1, id: crypto.randomUUID(), items: [] }));
   if ('wrong' in outcome) { say(outcome.wrong.message, { bad: true }); return; }
   if (editor.isDestroyed) return;
   const at = editor.state.selection.from;
@@ -73,14 +77,17 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
     return editor;
   };
   const others = new Set(widgets(from, at).map((one) => one.name));
+  /** What it was made into here last, as a board that is being worked on is made again and again. */
+  let own = name;
   show({
     name,
     ...size,
+    body: body && isBody(body) ? body : null,
     save: async (code, change) => {
       // Its widget is not there any more: one that was not there before may be what it was made into.
       const all = widgets(text(), at);
-      const [was, made] = all.some((one) => one.name === name) ? [name, undefined] : [all.find((one) => !others.has(one.name))?.name ?? name, true];
-      const base = made && was !== name ? await api.widgetCode(was) : code;
+      const [was, made] = all.some((one) => one.name === own) ? [own, undefined] : [all.find((one) => !others.has(one.name))?.name ?? own, true];
+      const base = made && was !== own ? await api.widgetCode(was) : code;
       const pos = () => widgets(text(), at).find((one) => one.name === was)?.pos;
       const title = String(text().state.doc.nodeAt(pos() ?? -1)?.attrs.title ?? '');
       const outcome = await makeWidget(change(base), title);
@@ -90,13 +97,14 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
       const place = pos();
       if (place !== undefined) {
         editor.view.dispatch(tr.setNodeMarkup(place, undefined, { ...doc.nodeAt(place)!.attrs, src: outcome.made.src }));
-        if (was !== name) say(t('It was changed meanwhile. Your changes are on the new one'));
+        if (was !== own) say(t('It was changed meanwhile. Your changes are on the new one'));
       } else {
         // Somebody took it out. What was done to it is not lost.
         const near = doc.resolve(Math.min(at, doc.content.size));
         editor.view.dispatch(tr.insert(near.depth ? near.after(1) : near.pos, editor.schema.nodes.widget!.create({ src: outcome.made.src, title: outcome.made.title })));
         say(t('It was removed meanwhile, so yours was put back'));
       }
+      own = widgetName(outcome.made.src)!;
     },
   });
 }
@@ -307,14 +315,23 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
 
 const Canvas = React.lazy(() => import('./board/Canvas.tsx'));
 
+/** What goes wrong in drawing a board takes the canvas with it, and not the app. */
+class Caught extends React.Component<{ onWrong: (error: Error) => void; children: React.ReactNode }, { wrong: boolean }> {
+  override state = { wrong: false };
+  static getDerivedStateFromError() { return { wrong: true }; }
+  override componentDidCatch(error: Error) { this.props.onWrong(error); }
+  override render() { return this.state.wrong ? null : this.props.children; }
+}
+
 /** With its code in hand it is known what to open it with. */
 function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
   const [code, setCode] = React.useState<string | null>(null);
   React.useEffect(() => {
     void api.widgetCode(on.name).then(setCode, () => { say(t('Cannot open the widget'), { bad: true }); onClose(); });
   }, [on, onClose]);
+  const wrong = React.useCallback((error: Error) => { say(error.message, { bad: true }); onClose(); }, [onClose]);
   if (code === null) return null;
-  return isBoard(code) ? <React.Suspense><Canvas on={on} code={code} onClose={onClose} /></React.Suspense> : <Screen on={on} code={code} onClose={onClose} />;
+  return isBoard(code) ? <Caught onWrong={wrong}><React.Suspense><Canvas on={on} code={code} onClose={onClose} onWrong={wrong} /></React.Suspense></Caught> : <Screen on={on} code={code} onClose={onClose} />;
 }
 
 /** The one that is open, if one is. */

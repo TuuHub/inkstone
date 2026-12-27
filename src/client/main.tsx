@@ -150,7 +150,8 @@ function Root() {
   if (route.page === 'docs' && (door ? !door.open : !world && !known)) return <DocsDoor doc={route.doc} />;
   return (
     <>
-      {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /></WorldProvider>)}
+      {/* What is changed by hand lies over the app, and knows who else is there. */}
+      {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /><Hands /></WorldProvider>)}
       {door && (door.me.demo && !door.me.in ? <Away /> : <Login me={door.me} open={door.open} onIn={enter} onGone={leave} />)}
     </>
   );
@@ -189,7 +190,6 @@ catchStray(window);
 createRoot(document.getElementById('root')!, { onCaughtError: (error) => { console.error(error); noteError(error, 'page broke'); } }).render(
   <QueryClientProvider client={answers}>
     {lent ? <GuestPage of={lent} /> : <RouterProvider router={router} />}
-    <Hands />
     <Over />
     <Notes />
   </QueryClientProvider>,

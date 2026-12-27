@@ -1,5 +1,5 @@
 // A board in a text: begun empty, drawn on by hand, and kept as the list of
-// what is on it.
+// what is on it. Several can draw on it at once.
 
 import { expect, test, textOf, type Page } from './page.ts';
 
@@ -26,7 +26,8 @@ async function drag(page: Page, from: [number, number], to: [number, number]): P
   await page.mouse.up();
 }
 
-test('a board is drawn by hand: things, words, a line between them, and it stays', async ({ inside: page }) => {
+/** A new board at the end of the text, open. */
+async function begin(page: Page): Promise<void> {
   await textOf(page).getByRole('paragraph').last().click();
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
@@ -34,6 +35,20 @@ test('a board is drawn by hand: things, words, a line between them, and it stays
   await expect(page.getByRole('option', { name: 'Board' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(dialogOf(page)).toBeVisible();
+}
+const cardOf = (page: Page) => textOf(page).locator('.ed-widget').last();
+const open = async (page: Page) => {
+  await cardOf(page).hover();
+  await cardOf(page).getByRole('button', { name: 'Change on screen' }).click();
+  await expect(dialogOf(page)).toBeVisible();
+};
+const close = async (page: Page) => {
+  await press(page, 'Close');
+  await expect(dialogOf(page)).toHaveCount(0);
+};
+
+test('a board is drawn by hand: things, words, a line between them, and it stays', async ({ inside: page }) => {
+  await begin(page);
 
   // A card is put down and written in at once.
   // Escape puts the components away, and not the board.
@@ -43,6 +58,10 @@ test('a board is drawn by hand: things, words, a line between them, and it stays
   await expect(dialogOf(page)).toBeVisible();
 
   await add(page, 'Card');
+  await expect(writing(page)).toBeFocused();
+  // Words are written over the thing they are written in.
+  const [over, under] = [(await writing(page).boundingBox())!, (await thing(page, 'Card').locator('.ink-body').boundingBox())!];
+  expect([over.x - under.x, over.y - under.y].map(Math.round)).toEqual([0, 0]);
   await writing(page).fill('Draft');
   await page.keyboard.press('Enter');
   await expect(thing(page, 'Draft')).toHaveCount(1);
@@ -87,7 +106,7 @@ test('a board is drawn by hand: things, words, a line between them, and it stays
   await expect(thing(page, 'Draft')).toHaveCount(1);
   await expect(lines(page)).toHaveCount(1);
 
-  // A copy is one of its own, and can be saved beside what it is a copy of.
+  // A copy is one of its own, and stands beside what it is a copy of.
   await page.mouse.click(40, 700);
   await page.mouse.click(...await middle(page, 'Ship it'));
   await press(page, 'Duplicate');
@@ -96,29 +115,129 @@ test('a board is drawn by hand: things, words, a line between them, and it stays
   await page.keyboard.press('ControlOrMeta+z');
   await expect(thing(page, 'Ship it')).toHaveCount(2);
 
-  await press(page, 'Save');
-  await expect(dialogOf(page)).toHaveCount(0);
-  const card = textOf(page).locator('.ed-widget').last();
+  // Nothing is saved by hand: what readers get is taken as it goes.
+  const card = cardOf(page);
   const shown = card.frameLocator('iframe');
-  await expect(shown.getByText('Draft')).toBeVisible();
   await expect(shown.getByText('Ship it')).toHaveCount(2);
+  await expect(shown.getByText('Draft')).toHaveCount(1);
+  await close(page);
 
-  // Opened again it is as it was left, and leaving it untouched asks nothing.
-  await card.hover();
-  await card.getByRole('button', { name: 'Change on screen' }).click();
+  // Opened again it is as it was left.
+  await open(page);
   await expect(thing(page, 'Ship it')).toHaveCount(2);
   await expect(lines(page)).toHaveCount(1);
-  await press(page, 'Cancel');
-  await expect(dialogOf(page)).toHaveCount(0);
 
-  // Words are changed where they stand.
-  await card.hover();
-  await card.getByRole('button', { name: 'Change on screen' }).click();
+  // Words are changed where they stand, and closing at once loses nothing.
   await thing(page, 'Draft').dblclick();
   await writing(page).fill('Write');
   await page.keyboard.press('Enter');
-  await press(page, 'Save');
+  await close(page);
   await expect(shown.getByText('Write')).toBeVisible();
+});
+
+test('two draw on one board at once: both changes stand, each takes back their own, and each sees the other', async ({ inside: page, browser, baseURL }) => {
+  await begin(page);
+  await add(page, 'Card');
+  await writing(page).fill('Draft');
+  await page.keyboard.press('Enter');
+  await expect(cardOf(page).frameLocator('iframe').getByText('Draft')).toBeVisible();
+
+  // Somebody else is asked in, and opens the same board.
+  const { origin } = new URL(baseURL!);
+  const made = await page.request.post('/api/places/demo-start/people', { headers: { origin }, data: { who: 'Lin', may: 'write' } });
+  expect(made.status(), await made.text()).toBe(201);
+  const context = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 } });
+  // The same copy of the demo, and their own way into it.
+  await context.addCookies((await page.context().cookies()).filter(({ name }) => name === 'inkstone-demo'));
+  const { link } = await made.json() as { link: string };
+  const entered = await context.request.post('/api/login/link', { headers: { origin }, data: { code: link.split('#')[1] } });
+  expect(entered.status(), await entered.text()).toBe(200);
+  // Not through the door, as above: who they are, and a way to come back.
+  for (const [of, data] of [['account', { name: 'Lin', email: '' }], ['account/password', { password: crypto.randomUUID() }]] as const) {
+    const done = await context.request.post(`/api/${of}`, { headers: { origin }, data });
+    expect(done.status(), await done.text()).toBe(200);
+  }
+  const lin = await context.newPage();
+  const wrong: string[] = [];
+  lin.on('pageerror', ({ message }) => wrong.push(message));
+  await lin.goto('/p/demo-start');
+  await expect(textOf(lin)).toContainText('Inkstone is where you write');
+  await open(lin);
+  await expect(thing(lin, 'Draft')).toHaveCount(1);
+
+  // Both put things down and move them at the same time.
+  await Promise.all([
+    (async () => {
+      await add(page, 'Button');
+      await writing(page).fill('Ship it');
+      await page.keyboard.press('Enter');
+    })(),
+    (async () => {
+      await add(lin, 'Tag');
+      await writing(lin).fill('Later');
+      await lin.keyboard.press('Enter');
+    })(),
+  ]);
+  for (const who of [page, lin]) for (const words of ['Draft', 'Ship it', 'Later']) await expect(thing(who, words)).toHaveCount(1);
+
+  // What one holds, and where their pointer is, the other sees, with their name.
+  await lin.mouse.click(40, 700);
+  await lin.mouse.click(...await middle(lin, 'Later'));
+  const seen = dialogOf(page).locator('.ink-seen');
+  await expect(seen.locator('.ink-seen-box')).toHaveText('Lin');
+  await expect(seen.locator('.ink-seen-pointer')).toHaveText('Lin');
+  await expect(dialogOf(lin).locator('.ink-seen')).toContainText('Ada');
+
+  // Moved by one, it goes there for the other, who keeps what they hold.
+  await page.mouse.click(40, 700);
+  await page.mouse.click(...await middle(page, 'Ship it'));
+  await lin.mouse.click(40, 700);
+  const [before] = await middle(page, 'Draft');
+  // By its left end, which what was put down later does not cover.
+  const card = (await thing(lin, 'Draft').locator('.ink-body').boundingBox())!;
+  await drag(lin, [card.x + 16, card.y + 16], [card.x - 284, card.y + 176]);
+  await expect.poll(async () => Math.round((await middle(page, 'Draft'))[0] - before)).toBeLessThan(-280);
+  await expect(dialogOf(page).getByRole('button', { name: 'Duplicate' })).toBeVisible();
+
+  // Words that are being written stay while the other draws.
+  await thing(page, 'Ship it').dblclick();
+  await writing(page).fill('Ship it now');
+  await add(lin, 'Card');
+  await writing(lin).fill('Review');
+  await lin.keyboard.press('Enter');
+  await expect(thing(page, 'Review')).toHaveCount(1);
+  await expect(writing(page)).toHaveValue('Ship it now');
+  await page.keyboard.press('Enter');
+  await expect(thing(lin, 'Ship it now')).toHaveCount(1);
+
+  // Each takes back what they did, and nothing of the other.
+  await press(page, 'Undo');
+  await expect(thing(lin, 'Ship it now')).toHaveCount(0);
+  await expect(thing(lin, 'Review')).toHaveCount(1);
+  await press(lin, 'Undo');
+  await expect(thing(page, 'Review')).toHaveCount(0);
+  await expect(thing(page, 'Ship it')).toHaveCount(1);
+
+  // Gone, they are not seen.
+  await close(lin);
+  await expect(seen).toHaveCount(0);
+
+  // What is written into its place in the text, as an agent or a restore would, comes onto the open board.
+  await expect(cardOf(lin).frameLocator('iframe').getByText('Ship it', { exact: true })).toBeVisible();
+  await cardOf(lin).hover();
+  await cardOf(lin).getByRole('button', { name: 'Code', exact: true }).click();
+  const code = lin.getByRole('textbox', { name: 'Code or description' });
+  const board = JSON.parse(await code.inputValue()) as { items: object[] };
+  await code.fill(JSON.stringify({ ...board, items: [...board.items, { id: 'outside', kind: 'tag', x: 0, y: 0, text: 'From outside' }] }));
+  await lin.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(thing(page, 'From outside')).toHaveCount(1);
+  await expect(thing(page, 'Draft')).toHaveCount(1);
+
+  // And what both did is what readers get.
+  await close(page);
+  for (const words of ['Draft', 'Ship it', 'Later', 'From outside']) await expect(cardOf(page).frameLocator('iframe').getByText(words, { exact: true })).toBeVisible();
+  expect(wrong).toEqual([]);
+  await context.close();
 });
 
 test('a board brings components of its own, and nothing in them runs', async ({ inside: page }) => {
