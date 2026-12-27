@@ -1487,6 +1487,15 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(page.getByText('The demo sends no reminders')).toBeVisible();
 });
 
+test('what is called so comes before the texts that only mention it', async ({ inside: page }) => {
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.type('Markdown mode');
+  const found = page.getByRole('option');
+  // The texts come in a moment later.
+  await expect(found.filter({ hasText: 'Markdown works too' })).toBeVisible();
+  await expect(found.first()).toHaveText('Turn on Markdown mode');
+});
+
 test('a post begins as a template, and a part of it is kept and put in again', async ({ inside: page }) => {
   await page.goto('/');
   await page.getByRole('main').waitFor();

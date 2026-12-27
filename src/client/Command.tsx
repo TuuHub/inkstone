@@ -161,12 +161,15 @@ export function Command({ onClose }: { onClose: () => void }) {
   // Nothing is called that yet. Where all that is new begins as a template, the template gives the title.
   const make = room && !link && words.length > 1 && !inTitle.length && !beginsAs(world, room.id) ? { id: 'make', icon: <Icon name="compose" />, label: t('New post: {title}', { title: query.trim() }), group: t('Actions') } satisfies Choice : null;
   const actions = acts.filter((act) => !words || plain(`${act.label} ${act.words}`).includes(words));
+  // What is called so, or nearly, comes before the texts that only mention it: they come in a moment later, and would slip under an Enter.
+  const isCalled = ({ label }: Act) => words !== '' && plain(label).includes(words) && words.length * 2 >= label.length;
   const choices: Choice[] = [
     ...(link ? [link] : []),
     ...(words ? [] : actions.slice(0, here ? 5 : 1).map((act) => ({ ...act, ...(here && { group: titleOf(here) }) }))),
     ...inTitle.slice(0, words ? 8 : 6).map((post) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: words && !plain(titleOf(post)).includes(words) ? post.slug : undefined, group: t('Posts') })),
+    ...actions.filter(isCalled).map((act) => ({ ...act, group: t('Actions') })),
     ...inText.slice(0, 12).map(({ post, hit: { text } }) => ({ id: `post:${post.id}`, label: titleOf(post), icon: markOf(post), hint: text?.around ?? post.slug, group: t('Text') })),
-    ...(words ? actions : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
+    ...(words ? actions.filter((act) => !isCalled(act)) : actions.slice(here ? 5 : 1)).map((act) => ({ ...act, group: t('Actions') })),
     ...(make ? [make] : []),
   ].map((choice) => ('name' in choice ? { ...choice, icon: <Icon name={choice.name as IconName} /> } : choice));
 
