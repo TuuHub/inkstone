@@ -4,6 +4,7 @@
 
 import * as Y from 'yjs';
 
+import { changeIn } from '#merge/yjs.ts';
 import { api, Refused } from '../api.ts';
 import type { World } from '../library.tsx';
 import { withoutMarkup, write } from './text.ts';
@@ -25,9 +26,7 @@ export async function turnMarkup({ sync, read, schema, host }: World): Promise<v
       // On a copy: the server's word that it was taken brings the change here.
       const copy = new Y.Doc();
       Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-      const from = Y.encodeStateVector(copy);
-      write(copy, next);
-      return Y.encodeStateAsUpdate(copy, from);
+      return changeIn(copy, () => write(copy, next));
     });
     try {
       if (update) await api.restate(body, rev, new Uint8Array(update));

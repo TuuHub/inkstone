@@ -6,6 +6,7 @@
 
 import * as Y from 'yjs';
 
+import { changeIn } from '../../../merge/src/yjs.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
@@ -75,7 +76,10 @@ export class UnreadEdits {
   }
 
   /** The text as it would stand had no agent, or not this one, touched it since the owner last looked. */
-  without(post: string, body: string, by?: string, why?: string): Y.Doc | null {
+  without(post: string, body: string, by?: string, why?: string): Y.Doc | null { return this.undoing(post, body, by, why)?.doc ?? null; }
+
+  /** The same, and the change that takes it there from how it stands. */
+  private undoing(post: string, body: string, by?: string, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
     const rows = this.rows(post, by, why).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
@@ -87,9 +91,9 @@ export class UnreadEdits {
       Y.applyUpdate(doc, row.data!, AGENT);
     }
     Y.applyUpdate(doc, this.store.body(body).state);
-    while (undo.undo()) { /* until there is nothing of theirs left */ }
+    const change = changeIn(doc, () => { while (undo.undo()) { /* until there is nothing of theirs left */ } });
     undo.destroy();
-    return doc;
+    return { doc, change };
   }
 
   keep(post: string, whose?: string, why?: string): void {
@@ -103,8 +107,8 @@ export class UnreadEdits {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return;
     for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
-      const now = Y.encodeStateVectorFromUpdate(this.store.body(body).state);
-      this.store.write(body, Y.encodeStateAsUpdate(this.without(post, body, whose, why)!, now), by);
+      const { change } = this.undoing(post, body, whose, why)!;
+      if (change) this.store.write(body, change, by);
     }
     this.passOn(post, rows);
     const record = this.store.get('post', post) as unknown as Record<string, unknown> | null;
