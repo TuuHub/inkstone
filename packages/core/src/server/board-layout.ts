@@ -4,7 +4,7 @@
 
 import { graphlib, layout } from '@dagrejs/dagre';
 
-import { labelSize, type Box } from '../../../widgets/src/board-routes.ts';
+import { fits, hand, labelSize, type Box } from '../../../widgets/src/board-routes.ts';
 import type { Side } from '../../../widgets/src/board.ts';
 import { lines } from './board-notes.ts';
 
@@ -60,12 +60,26 @@ function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map
   g.setGraph({ rankdir: dir, nodesep: BESIDE, ranksep: GAP, edgesep: 24 });
   g.setDefaultEdgeLabel(() => ({}));
   for (const { id, w, h } of things) g.setNode(id, { width: w, height: h });
+  // Long lines are long ways to lay out: with many of them, none is much longer than another.
+  const longest = links.length > 60 ? 2 : 5;
   links.forEach((link, at) => {
     const [width, height] = link.text ? labelSize(link.text) : [0, 0];
-    g.setEdge(link.from, link.to, { width: width ? width + 8 : 0, height, labelpos: 'c', minlen: Math.min(5, link.minlen ?? 1) }, String(at));
+    g.setEdge(link.from, link.to, { width: width ? width + 8 : 0, height, labelpos: 'c', minlen: Math.min(longest, link.minlen ?? 1) }, String(at));
   });
-  layout(g);
-  return new Map(things.map(({ id, w, h }) => { const at = g.node(id); return [id, { x: at.x! - w / 2, y: at.y! - h / 2, w, h }]; }));
+  // The last tidying of the order takes several times as long, and very many lines cross whatever is done.
+  layout(g, links.length > 100 ? { disableOptimalOrderHeuristic: true } : undefined);
+  const out = new Map(things.map(({ id, w, h }) => { const at = g.node(id); return [id, { x: at.x! - w / 2, y: at.y! - h / 2, w, h }]; }));
+  // Two that are a few points out of line with one another are put in line: the line between them would have a kink.
+  const [across, size] = dir === 'TB' || dir === 'BT' ? ['x', 'w'] as const : ['y', 'h'] as const;
+  const coming = new Map<string, number>();
+  for (const { from, to } of links) if (from !== to) coming.set(to, (coming.get(to) ?? 0) + 1);
+  const downwards = links.filter(({ from, to }) => from !== to && coming.get(to) === 1).sort((a, b) => g.node(a.from).rank! - g.node(b.from).rank!);
+  for (const { from, to } of downwards) {
+    const [a, b] = [out.get(from)!, out.get(to)!];
+    const off = a[across] + a[size] / 2 - (b[across] + b[size] / 2);
+    if (off && Math.abs(off) <= 12) b[across] += off;
+  }
+  return out;
 }
 
 /**
@@ -154,13 +168,13 @@ export function layOut(things: readonly Thing[], links: readonly Link[], root?: 
 // --- Lines ----------------------------------------------------------------------------------------
 
 type Point = [number, number];
-const hand = ({ x, y, w, h }: Box, side: Side): Point => (side === 'top' ? [x + w / 2, y] : side === 'bottom' ? [x + w / 2, y + h] : side === 'left' ? [x, y + h / 2] : [x + w, y + h / 2]);
 /** How far a line goes out before it turns. */
 const OUT = 24;
 
 /** The corners of the way in right angles from one side to another, about as it is drawn (board-draw.ts). */
 export function way(from: Box, a: Side, to: Box, b: Side): Point[] {
-  const [start, end] = [hand(from, a), hand(to, b)];
+  const [{ x: ax, y: ay }, { x: bx, y: by }] = [hand(from, a), hand(to, b)];
+  const [start, end]: [Point, Point] = [[ax, ay], [bx, by]];
   const vertical = (side: Side) => side === 'top' || side === 'bottom';
   if (a === b) {
     if (vertical(a)) {
@@ -192,9 +206,10 @@ const FACING: Record<'TB' | 'BT' | 'LR' | 'RL', [Side, Side]> = { TB: ['bottom',
  * By which sides a line between two should leave and arrive: on with the flow,
  * or else round by a flank, the first way that goes through nothing. `others`:
  * everything else that is not a frame. `taken`: ways between the two that other
- * lines go already. Null where none is clear, and the drawing finds its own.
+ * lines go already. Of the ways that are clear, the first that `better` takes,
+ * where it takes one. Null where none is clear, and the drawing finds its own.
  */
-export function sidesOf(from: Box, to: Box, others: readonly Box[], dir: Dir, taken: ReadonlySet<string>): [Side, Side] | null {
+export function sidesOf(from: Box, to: Box, others: readonly Box[], dir: Dir, taken: ReadonlySet<string>, better: (a: Side, b: Side, path: Point[]) => boolean = () => true): [Side, Side] | null {
   const [across, up] = [to.x + to.w / 2 - from.x - from.w / 2, to.y + to.h / 2 - from.y - from.h / 2];
   const flows: Exclude<Dir, 'grid'> = dir !== 'grid' ? dir : Math.abs(up) > Math.abs(across) ? 'TB' : 'LR';
   const vertical = flows === 'TB' || flows === 'BT';
@@ -208,8 +223,32 @@ export function sidesOf(from: Box, to: Box, others: readonly Box[], dir: Dir, ta
   if (on && (vertical ? Math.abs(across) > (from.w + to.w) / 2 : Math.abs(up) > (from.h + to.h) / 2)) {
     tries.splice(1, 0, vertical ? [across > 0 ? 'right' : 'left', flows === 'TB' ? 'top' : 'bottom'] : [up > 0 ? 'bottom' : 'top', flows === 'LR' ? 'left' : 'right']);
   }
+  // And with one corner, from the side of one to the top or bottom of the other, or the other way about.
+  const [right, down] = [across > 0, up > 0];
+  tries.push([right ? 'right' : 'left', down ? 'top' : 'bottom'], [down ? 'bottom' : 'top', right ? 'left' : 'right']);
   const all = [...others, from, to];
-  return tries.find(([a, b]) => !taken.has(`${a} ${b}`) && !crosses(way(from, a, to, b), all)) ?? null;
+  const clear = tries.filter(([a, b]) => !taken.has(`${a} ${b}`) && fits(from, to, a, b) && !crosses(way(from, a, to, b), all));
+  const fine = clear.map((sides) => ({ sides, path: way(from, sides[0], to, sides[1]) })).filter(({ sides: [a, b], path }) => better(a, b, path));
+  // On with the flow where that will do, and else the shortest there is, a corner counting as some way.
+  const length = (path: Point[]) => path.slice(1).reduce((sum, [x, y], at) => sum + Math.abs(x - path[at]![0]) + Math.abs(y - path[at]![1]), 60 * (path.length - 2));
+  return (fine[0]?.sides === tries[0] ? tries[0] : fine.sort((a, b) => length(a.path) - length(b.path))[0]?.sides) ?? clear[0] ?? null;
+}
+
+/** Whether two ways run on one another for so long that they read as one line. `against`: only where they go opposite ways. */
+export function along(one: readonly Point[], two: readonly Point[], against: boolean): boolean {
+  return one.slice(1).some((b, i) => {
+    const a = one[i]!;
+    return two.slice(1).some((d, j) => {
+      const c = two[j]!;
+      // Both upright or both level, 0 for across and 1 for up, at the same place, and for some length together.
+      return [0, 1].some((way) => {
+        const flat = 1 - way;
+        if (Math.abs(a[flat]! - b[flat]!) > 1 || Math.abs(c[flat]! - d[flat]!) > 1 || Math.abs(a[flat]! - c[flat]!) > 6) return false;
+        const shared = Math.min(Math.max(a[way]!, b[way]!), Math.max(c[way]!, d[way]!)) - Math.max(Math.min(a[way]!, b[way]!), Math.min(c[way]!, d[way]!));
+        return shared > 24 && (!against || (b[way]! - a[way]!) * (d[way]! - c[way]!) < 0);
+      });
+    });
+  });
 }
 // --- Free room ------------------------------------------------------------------------------------
 

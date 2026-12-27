@@ -1,7 +1,7 @@
 // A board an agent drew without one number, as a reader sees it: every word in
 // its box, no box on another, and no line through a box it does not join.
 
-import { expect, test, textOf } from './page.ts';
+import { expect, test, textOf, type Page } from './page.ts';
 
 const MERMAID = `flowchart TD
   subgraph one [第一阶段：收集需求]
@@ -37,8 +37,9 @@ const ITEMS = [
   { id: 'z', kind: 'line', from: 'card', to: 'who' },
 ];
 
-test('what was drawn without places has no box on another and no line through one', async ({ inside: page }) => {
-  const { post, stored } = await page.evaluate(async (board) => {
+/** A post with a board in it that an agent attached and wrote, and the board as it is stored. */
+const drawnByAgent = (page: Page, board: object) => page.evaluate(async (board) => {
+
     const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
     const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
     const call = async (name: string, args: Record<string, unknown>) => {
@@ -52,7 +53,10 @@ test('what was drawn without places has no box on another and no line through on
     const post = (await call('write', { title: 'Drawn', markdown: `Before.\n\n${made.markdown}` })).id as string;
     const { code } = await (await fetch(`/api/widgets/${(made.address as string).split('/').at(-1)}`)).json() as { code: string };
     return { post, stored: (JSON.parse(code) as { items: { id: string; kind: string; h?: number; from?: string; to?: string }[] }).items };
-  }, { board: 1, mermaid: MERMAID, items: ITEMS });
+}, board);
+
+test('what was drawn without places has no box on another and no line through one', async ({ inside: page }) => {
+  const { post, stored } = await drawnByAgent(page, { board: 1, mermaid: MERMAID, items: ITEMS });
   await page.goto(`/p/${post}`);
   const shown = textOf(page).locator('.ed-widget iframe:not([data-next])').contentFrame();
   await expect(shown.locator('.x6-node')).toHaveCount(stored.filter(({ kind }) => kind !== 'line').length);
@@ -100,4 +104,55 @@ test('what was drawn without places has no box on another and no line through on
   // Nothing grew past the size it was stored with to hold its words.
   const heights = await shown.locator('.x6-node foreignObject').evaluateAll((all) => Object.fromEntries(all.map((one) => [one.closest('.x6-node')!.getAttribute('data-cell-id')!, Number(one.getAttribute('height'))])));
   expect(stored.filter(({ id, h }) => h !== undefined && (heights[id] ?? 0) > h + 1).map(({ id }) => id)).toEqual([]);
+});
+
+// Lines that go out of one thing together, and others that go back: their words had lain on one another.
+const BRANCHES = `flowchart LR
+  idle([空闲]) -->|收到请求| busy[处理中]
+  busy -->|成功完成| done((完成))
+  busy -->|出错了需要重试| retry[重试队列]
+  retry -->|退避之后| busy
+  retry -->|超过三次，写了整整两句话的连线说明，好让它必须分成几行才放得下| dead[死信队列]
+  done -->|清理| idle
+  dead -->|人工处理| idle`;
+
+test('the words of one line are not put on those of another', async ({ inside: page }) => {
+  const { post, stored } = await drawnByAgent(page, { board: 1, mermaid: BRANCHES });
+  await page.goto(`/p/${post}`);
+  const shown = textOf(page).locator('.ed-widget iframe:not([data-next])').contentFrame();
+  await expect(shown.locator('.x6-edge')).toHaveCount(stored.filter(({ kind }) => kind === 'line').length);
+  const wrong = () => shown.locator('.x6-graph').evaluate((graph) => {
+    const all = [...graph.querySelectorAll('.x6-edge-label')].map((label) => ({ words: label.textContent, box: label.getBoundingClientRect() }));
+    return all.flatMap((a, at) => all.slice(at + 1)
+      .filter((b) => a.box.right > b.box.left + 1 && b.box.right > a.box.left + 1 && a.box.bottom > b.box.top + 1 && b.box.bottom > a.box.top + 1)
+      .map((b) => `"${a.words}" on "${b.words}"`));
+  });
+  await expect.poll(wrong).toEqual([]);
+});
+
+test('a line finds its own way once a person moves a thing so that the sides it was given do not fit', async ({ inside: page }) => {
+  const { post } = await drawnByAgent(page, { board: 1, mermaid: 'flowchart TD\n  a[Collect] --> b[Draft] --> c[Publish]' });
+  await page.goto(`/p/${post}`);
+  const card = textOf(page).locator('.ed-widget').last();
+  await card.hover();
+  await card.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Board' });
+  const publish = dialog.locator('.x6-node').filter({ hasText: 'Publish' });
+  const [from, draft] = [(await publish.boundingBox())!, (await dialog.locator('.x6-node').filter({ hasText: 'Draft' }).boundingBox())!];
+  // Beside the one it follows, a little lower: from the foot of that one there is no way down into its top.
+  await page.mouse.move(from.x + from.width * 0.3, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(draft.x + draft.width * 1.8, draft.y + draft.height * 0.7, { steps: 8 });
+  await page.mouse.up();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const code = page.getByRole('textbox', { name: 'Code or description' });
+  // The code is read as it is when the box is opened: opened until what was drawn has been stored.
+  await expect.poll(async () => {
+    await card.hover();
+    await card.getByRole('button', { name: 'Code', exact: true }).click();
+    const { items } = JSON.parse(await code.inputValue()) as { items: { id: string; kind: string; fromSide?: string; toSide?: string }[] };
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    return items.filter(({ kind }) => kind === 'line').map(({ id, fromSide, toSide }) => [id, fromSide ?? null, toSide ?? null]);
+  }).toEqual([['a-b', 'bottom', 'top'], ['b-c', null, null]]);
 });

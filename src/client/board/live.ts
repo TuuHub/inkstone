@@ -8,6 +8,7 @@ import * as Y from 'yjs';
 
 import { readLive, writeLive } from '#widgets/board-live.ts';
 import { draw, edgeOf, itemOf, nodeOf, redraw, tidy } from '#widgets/board-draw.ts';
+import { fits, type Box } from '#widgets/board-routes.ts';
 import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
 
 /** Where what is done here comes from. */
@@ -52,6 +53,11 @@ function record(cell: Cell): Record<string, unknown> {
   return Object.fromEntries(Object.entries({ ...itemOf(cell), z: zOf(cell) }).filter(([field, value]) => field !== 'id' && value !== undefined));
 }
 
+const boxesOf = (graph: Graph): Map<string, Box> => new Map(graph.getNodes().map((node) => {
+  const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
+  return [node.id, { x, y, w, h }];
+}));
+
 /** `area`: what the graph is in, to know while the pointer is down on it. The board must have begun in the map. */
 export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, asked: Asked): Live {
   /** What each cell said when it and the map were last the same. */
@@ -65,10 +71,29 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   let drawing: string | null = null;
   let held = false;
 
+  /** Where each thing stood when no hand was on it last. */
+  let stood = new Map<string, Box>();
+  /**
+   * The sides a line was given hold while they lead to one another. One that did
+   * until a thing was moved by hand, and does no longer, finds its own way.
+   */
+  const loosen = () => {
+    const now = boxesOf(graph);
+    for (const edge of graph.getEdges()) {
+      const { fromSide, toSide, ...rest } = itemOf(edge) as Line;
+      if (!fromSide || !toSide || typeof rest.from !== 'string' || typeof rest.to !== 'string') continue;
+      const [a, b, c, d] = [stood.get(rest.from), stood.get(rest.to), now.get(rest.from), now.get(rest.to)];
+      if (a && b && c && d && fits(a, b, fromSide, toSide) && !fits(c, d, fromSide, toSide)) redraw(edge, rest);
+    }
+    stood = now;
+  };
+
   const flush = () => {
     window.clearTimeout(beat);
     beat = 0;
     if (!touched.size) return;
+    // Not while it is pulled about: it may come back to where it was.
+    if (!held) loosen();
     const pulled = new Set(held ? [...touched, ...(drawing ? [drawing] : [])] : []);
     const board = readLive(map)!;
     const items = new Map(board.items.map((item) => [item.id, item]));
@@ -170,6 +195,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       follow();
       tidy(graph);
       graph.stopBatch('live');
+      stood = boxesOf(graph);
       asked.followed();
     } catch (error) {
       asked.failed(error as Error);
@@ -181,6 +207,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   // What is there to begin with is put on all at once.
   const first = readLive(map)!;
   draw(graph, first.items);
+  stood = boxesOf(graph);
   for (const item of first.items) {
     seen.set(item.id, JSON.stringify(item));
     had.set(item.id, record(graph.getCellById(item.id)!));
@@ -203,7 +230,10 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     if (!held) return;
     held = false;
     // After the graph has heard of it too.
-    if (drawing) window.setTimeout(() => { drawing = null; flush(); });
+    window.setTimeout(() => {
+      if (drawing) { drawing = null; flush(); }
+      loosen();
+    });
   };
   area.addEventListener('pointerdown', down, true);
   addEventListener('pointerup', up, true);

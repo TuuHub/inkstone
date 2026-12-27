@@ -4,7 +4,7 @@
 
 import { columns, tableRows } from '../../../widgets/src/board-kinds/content.ts';
 import { unreadRows } from '../../../widgets/src/board-kinds/charts.ts';
-import { facing, gaps, labelSize, type Box } from '../../../widgets/src/board-routes.ts';
+import { facing, gaps, labelSize, lengthOf, type Box } from '../../../widgets/src/board-routes.ts';
 import { boardFrom, isBoard, type Board, type Line, type Node } from '../../../widgets/src/board.ts';
 import { codeIn } from '../../../widgets/src/code.ts';
 import { byTemml } from '../../../text/src/temml.ts';
@@ -80,9 +80,8 @@ export function checkChange(change: unknown, now: string): string[] {
 
 // --- How tall ---------------------------------------------------------------------------------------
 
-const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/u;
 /** About how many points of the board a line of words takes. */
-export const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 14 : letter === ' ' ? 4 : 7.3), 0);
+export const long = (text: string) => lengthOf(text, 14, 7.3, 4);
 /** How many lines it takes at this width, about. */
 export const lines = (said: string[], width: number, scale = 1) => said.reduce((sum, line) => sum + Math.max(1, Math.ceil((long(line) * scale) / Math.max(14, width))), 0);
 const said = (all: string[]) => all.map((line) => line.trim()).filter(Boolean);

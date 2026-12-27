@@ -9,7 +9,7 @@ import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { partHtml } from './board-parts.ts';
-import { holds, labelPlace, labelSize, type Box, type Hold, type Holds } from './board-routes.ts';
+import { holds, labelPlace, labelSize, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
 import { INSET, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
@@ -138,7 +138,7 @@ function lineLooks(item: Line) {
   const tone = `tone-${item.tone ?? 'none'}`;
   return {
     attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: null } },
-    labels: item.text ? [{ attrs: { label: { text: item.text, class: 'ink-words', fontSize: 12 }, body: { class: 'ink-label-ground' } } }] : [],
+    labels: item.text ? [{ attrs: { label: { text: wrapped(item.text), class: 'ink-words', fontSize: 12, lineHeight: 15 }, body: { class: 'ink-label-ground' } } }] : [],
   };
 }
 
@@ -232,15 +232,31 @@ export function tidy(graph: Graph, pulled?: ReadonlySet<string>): void {
   });
   // What frames things holds the lines between them, and their words.
   const inTheWay = [...boxes.values()].filter((box) => box.kind !== 'frame');
-  for (const edge of edges) {
+  if (!edges.some((edge) => edge.getData<Line>().text)) return;
+  const views = edges.map((edge) => graph.findViewByCell(edge) as EdgeView | null);
+  /** Points along each line, close together: the words of one are not put where another runs. */
+  const runs = edges.length > MANY ? [] : views.map((view) => {
+    if (!view) return [];
+    const steps = Math.max(1, Math.ceil(view.getConnectionLength() / 4));
+    return Array.from({ length: steps + 1 }, (_, at) => view.getPointAtRatio(at / steps) as Point);
+  });
+  edges.forEach((edge, at) => {
     const item = edge.getData<Line>();
-    const view = item.text ? graph.findViewByCell(edge) as EdgeView | null : null;
-    if (!view) continue;
-    const place = labelPlace((ratio) => view.getPointAtRatio(ratio) ?? { x: 0, y: 0 }, labelSize(item.text!), inTheWay);
+    const view = views[at];
+    if (!item.text || !view) return;
+    const size = labelSize(item.text);
+    const others = runs.flatMap((run, other) => (other === at ? [] : run));
+    const place = labelPlace((ratio) => view.getPointAtRatio(ratio) ?? { x: 0, y: 0 }, size, inTheWay, others);
+    const along = view.getPointAtRatio(place.distance) ?? { x: 0, y: 0 };
     const label = lineLooks(item).labels[0]!;
     if (!same(edge.getLabelAt(0), { ...label, position: place })) edge.setLabelAt(0, { ...label, position: place });
-  }
+    // The words of the next are not put on these.
+    inTheWay.push({ x: along.x + (place.offset?.x ?? 0) - size[0] / 2, y: along.y + (place.offset?.y ?? 0) - size[1] / 2, w: size[0], h: size[1] });
+  });
 }
+
+/** With more lines than this, the words are only kept off the things: looking at every other line takes too long. */
+const MANY = 200;
 
 /** Puts a list of things on the graph. */
 export function draw(graph: Graph, items: Item[]): void {

@@ -6,7 +6,7 @@
 
 import { detectFlowchart, parseFlowchart } from '@mermaid-js/diagram-flowchart/language';
 
-import type { Board, Line, Part } from '../../../widgets/src/board.ts';
+import { WORDS, type Board, type Line, type Part } from '../../../widgets/src/board.ts';
 import type { Dir } from './board-layout.ts';
 import { Mistake } from './mistake.ts';
 
@@ -39,9 +39,17 @@ const KINDS: [Part, string][] = [
 const KIND = new Map(KINDS.flatMap(([kind, names]) => names.split(' ').map((name) => [name, kind] as const)));
 const DIRS: Record<string, Dir> = { TB: 'TB', TD: 'TB', BT: 'BT', LR: 'LR', RL: 'RL' };
 
+/** As long as a flowchart can be. A thousand nodes take about half of it, and what is much longer holds up the server only to be refused. */
+const LONGEST_SOURCE = 60_000;
+
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** The letter of that number, or the sign for one that there is none of. */
+const letter = (at: number): string => String.fromCodePoint(at > 0 && at <= 0x10ffff && (at < 0xd800 || at > 0xdfff) ? at : 0xfffd);
+
 /** A label as the words of a thing: its line breaks kept, and what only styles it gone. */
 function words(label: string, type: string, styled: () => void): string {
+  // Before it is looked through for marks, which takes long for one of no end.
+  if (label.length > WORDS) throw new Mistake(`mermaid: a label is longer than ${WORDS} characters.`);
   let out = label.replace(/<br\s*\/?>|\\n/giu, '\n');
   const bare = out.replace(/<\/?[a-z][^<>]*>/giu, '').replace(/\bfa[bsrl]?:fa-[\w-]+\s*/gu, '');
   if (bare !== out) styled();
@@ -52,7 +60,7 @@ function words(label: string, type: string, styled: () => void): string {
     out = plain;
   }
   return out.replace(/&(#x?[\da-f]+|\w+);/giu, (whole, name: string) => (name[0] === '#'
-    ? String.fromCodePoint(Number(name[1]?.toLowerCase() === 'x' ? `0x${name.slice(2)}` : name.slice(1)) || 0xfffd)
+    ? letter(Number(name[1]?.toLowerCase() === 'x' ? `0x${name.slice(2)}` : name.slice(1)))
     : ENTITIES[name.toLowerCase()] ?? whole)).split('\n').map((line) => line.trim()).join('\n').trim();
 }
 
@@ -61,6 +69,7 @@ const named = (ids: string[]) => `${ids.slice(0, 5).map((id) => `"${id}"`).join(
 /** The flowchart in `source`, beside the board `before` where there is one. Refused with what the parser says. */
 export function flowchart(source: string, before: Board | null): Flowchart {
   const text = source.trim().replace(/^```(?:mermaid)?[^\n]*\n/u, '').replace(/\n```$/u, '');
+  if (text.length > LONGEST_SOURCE) throw new Mistake(`mermaid: at most ${LONGEST_SOURCE} characters. Draw it as several boards.`);
   const { model, diagnostics } = parseFlowchart(text, { maxNodes: 1000, maxEdges: 2000, maxDepth: 8 });
   const lineOf = (at: number) => text.slice(0, at).split('\n').length;
   const wrong = diagnostics.find(({ severity }) => severity === 'error');
@@ -87,6 +96,9 @@ export function flowchart(source: string, before: Board | null): Flowchart {
     if (next !== id) rename.set(id, next);
   }
   const meant = (id: string) => rename.get(id) ?? id;
+
+  const long = [...model.vertices, ...model.subgraphs].find(({ id }) => id.length > 80)?.id;
+  if (long) throw new Mistake(`mermaid: the id "${long.slice(0, 40)}…" is longer than 80 characters. Give it a short one, as in a["…"].`);
 
   const items: Record<string, unknown>[] = [];
   for (const sub of model.subgraphs) {
