@@ -13,8 +13,6 @@ import { late } from './sync/renew.ts';
 
 /** A text and its title. */
 const WRITTEN = '.ed-host .ProseMirror, textarea.title';
-/** So long after a key what comes in is by that key, and has been struck already. */
-const BY_KEY_MS = 40;
 
 let stage: Stage | null = null;
 let coming: Promise<Stage> | null = null;
@@ -37,12 +35,15 @@ export function useSmash(): void {
   React.useEffect(() => {
     if (!on) return undefined;
     staged().catch(() => { coming = null; });
-    let struck = -Infinity;
+    /** By the key that is down. What comes in before the next one, or before it is let go, is by it too. */
+    let struck = false;
     /** What an input method holds, which is not in the text for good yet. */
     let held = '';
+    let soon = 0;
     const written = ({ target }: Event) => (target instanceof Element && target.closest(WRITTEN) ? target : null);
 
     const press = (event: KeyboardEvent) => {
+      struck = false;
       const at = written(event);
       // 229 is a key that an input method has taken. Safari says no more of the one that ends it.
       if (!at || !stage || event.isComposing || event.keyCode === 229) return;
@@ -52,12 +53,13 @@ export function useSmash(): void {
       else if (key === 'Backspace' || key === 'Delete') stage.shatter(at);
       else if ([...key].length === 1) stage.hit(at, key);
       else return;
-      struck = event.timeStamp;
+      struck = true;
     };
+    const release = () => { struck = false; };
     // The keyboard of a phone does not say which key it was, only what comes of it.
     const come = (event: InputEvent) => {
       const at = written(event);
-      if (!at || !stage || event.isComposing || event.timeStamp - struck < BY_KEY_MS) return;
+      if (!at || !stage || event.isComposing || struck) return;
       // A word that a phone offered, or that was dictated, comes down whole.
       const letters = [...event.data ?? ''];
       if (event.inputType === 'insertText' && letters.length > 1) stage.land(at, letters.length);
@@ -72,21 +74,26 @@ export function useSmash(): void {
       held = now;
       const what = composed(was, now);
       if (!at || !stage || !what) return;
-      if (what === 'fewer') stage.shatter(at); else stage.hit(at, what);
+      // What was chosen is held for a moment too, before it comes down. That is one blow and not two.
+      if (what === 'fewer') stage.shatter(at); else soon = window.setTimeout(() => stage?.hit(at, what));
     };
     const end = (event: CompositionEvent) => {
       const at = written(event);
       const letters = landed(held, event.data);
       held = '';
-      if (at && stage && letters.length) stage.land(at, letters.length);
+      if (!at || !stage || !letters.length) return;
+      clearTimeout(soon);
+      stage.land(at, letters.length);
     };
     document.addEventListener('keydown', press, true);
+    document.addEventListener('keyup', release, true);
     document.addEventListener('beforeinput', come, true);
     document.addEventListener('compositionstart', begin, true);
     document.addEventListener('compositionupdate', compose, true);
     document.addEventListener('compositionend', end, true);
     return () => {
       document.removeEventListener('keydown', press, true);
+      document.removeEventListener('keyup', release, true);
       document.removeEventListener('beforeinput', come, true);
       document.removeEventListener('compositionstart', begin, true);
       document.removeEventListener('compositionupdate', compose, true);

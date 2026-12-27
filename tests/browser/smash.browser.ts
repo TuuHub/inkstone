@@ -29,6 +29,8 @@ test('every key is counted, and the text and the way back are what they are with
   await begin(page);
   const lines = textOf(page).locator('p');
   const count = page.locator('.smash b');
+  // On a slow machine what comes of a key comes long after it, and is one blow with it all the same.
+  await page.evaluate(() => { window.addEventListener('keydown', () => { const from = performance.now(); while (performance.now() - from < 60); }); });
   await page.keyboard.type('Read the rain');
   await expect(lines).toHaveText(['Read the rain']);
   await expect(count).toHaveText('×13');
@@ -45,6 +47,8 @@ test('every key is counted, and the text and the way back are what they are with
     for (const text of ['w', 'wo', 'woq', 'woqu']) await keyboard.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
     await keyboard.send('Input.insertText', { text: '我去' });
     await expect(lines).toHaveText(['Read the rain', 'And go我去']);
+    // By then the last one is down.
+    await page.waitForTimeout(500);
     await expect(count).toHaveText('×27');
   }
   for (let n = 0; n < 12 && (await lines.first().textContent()) !== ''; n++) await page.keyboard.press('ControlOrMeta+z');
