@@ -4,10 +4,23 @@
 //   {"board":1,"items":[{"id":"a","kind":"box","x":0,"y":0,"text":"Draft"},
 //                       {"id":"a-b","kind":"line","from":"a","to":"b"}]}
 
-/** The components every board has, by name. A board can bring more of its own, and \`html\` runs anything. */
-export const PARTS = ['card', 'button', 'tag', 'list', 'segments', 'switch', 'field', 'callout', 'stat', 'person', 'text', 'heading', 'frame'] as const;
+/** The components every board has, by what they are for. A board can bring more of its own, and \`html\` runs anything. */
+export const GROUPS = {
+  shapes: ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'frame'],
+  content: ['heading', 'text', 'note', 'card', 'list', 'checklist', 'table', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
+  charts: ['bars', 'trend', 'pie', 'progress', 'stat'],
+  flows: ['steps', 'timeline', 'kanban', 'quadrant', 'funnel'],
+  interface: ['button', 'segments', 'switch', 'field'],
+} as const;
+export type Group = keyof typeof GROUPS;
+export type Part = (typeof GROUPS)[Group][number];
+export const PARTS: readonly Part[] = Object.values(GROUPS).flat();
+/** Those a family of its own draws (board-kinds/). */
+export type Shape = Exclude<(typeof GROUPS)['shapes'][number], 'frame'> | 'note';
+export type Content = 'checklist' | 'table' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
+export type Chart = 'bars' | 'trend' | 'pie' | 'progress';
+export type Flow = (typeof GROUPS)['flows'][number];
 export const TONES = ['gray', 'blue', 'green', 'yellow', 'orange', 'red'] as const;
-export type Part = (typeof PARTS)[number];
 export type Tone = (typeof TONES)[number];
 /** Where a line begins or ends: at a thing, by its id, or at a point. */
 export type End = string | [number, number];
@@ -28,7 +41,14 @@ export interface Board { board: 1; id?: string; parts?: Record<string, Custom>; 
 export const SIZES: Record<Part | 'html', [number, number]> = {
   card: [240, 80], button: [120, 32], tag: [88, 24], list: [240, 120], segments: [240, 32], switch: [220, 48], field: [240, 56],
   callout: [280, 48], stat: [160, 88], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
+  rect: [160, 72], rounded: [160, 72], terminal: [160, 56], ellipse: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
+  hexagon: [176, 80], cylinder: [144, 104], document: [160, 96], actor: [80, 112], note: [176, 176],
+  checklist: [240, 128], table: [360, 160], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],
+  bars: [320, 200], trend: [320, 200], pie: [320, 200], progress: [280, 64],
+  steps: [480, 80], timeline: [280, 208], kanban: [240, 240], quadrant: [400, 320], funnel: [280, 200],
 };
+/** How far inside its box the middle of a side of one is, where a line takes hold: of a shape that leans. */
+export const INSET: Partial<Record<Part, number>> = { parallelogram: 8 };
 export const sizeOf = (kind: string, parts: Board['parts'] = {}): [number, number] => SIZES[kind as Part] ?? [parts[kind]?.w ?? 240, parts[kind]?.h ?? 80];
 const MOST = 2000;
 /** Each of them is a page of its own inside the board's. */

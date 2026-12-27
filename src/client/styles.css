@@ -548,8 +548,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-seen-pointer > .ink-seen-name { top: 100%; left: var(--space-2); font: var(--font-note); }
 /* The components there are, each as it will be. */
 .ink-shelf { width: 520px; max-width: calc(100vw - 2 * var(--space-4)); max-height: var(--room, 70vh); overflow: auto; }
-.ink-shelf > .inkboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
-.ink-shelf-one { position: relative; display: grid; align-content: center; padding: var(--space-2); border-radius: var(--radius-s); }
+.ink-shelf > .segments { position: sticky; top: 0; z-index: 1; display: grid; background-color: var(--page); }
+.ink-shelf > .inkboard { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
+.ink-shelf-one { position: relative; display: grid; place-content: center; min-height: 112px; padding: var(--space-1); border-radius: var(--radius-s); }
 .ink-shelf-one:hover { background: var(--hover); }
 .ink-shelf-one > button { position: absolute; inset: 0; border-radius: inherit; }
 .ink-shelf-code { display: grid; place-items: center; min-height: var(--size-l); color: var(--ink-2); font: var(--font-row); }

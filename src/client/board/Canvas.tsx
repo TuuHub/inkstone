@@ -11,12 +11,12 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, boardIds, LONGEST, PARTS, sizeOf, TONES, WORDS, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, sizeOf, TONES, WORDS, type Group, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { useWorld } from '../library.tsx';
 import { isDark } from '../theme.ts';
-import { Button, composing, Dialog, Hang, say } from '../ui/ui.tsx';
+import { Button, composing, Dialog, Hang, say, Segments } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 import { keepLive, raise, type Live } from './live.ts';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
@@ -68,17 +68,30 @@ function fill(box: HTMLElement, item: Node): void {
 const names = (): Record<Part, string> => ({
   card: t('Card'), button: t('Button'), tag: t('Tag'), list: t('List'), segments: t('Segments'), switch: t('Switch'), field: t('Field'),
   callout: t('Callout'), stat: t('Stat'), person: t('Person'), text: t('Text'), heading: t('Heading'), frame: t('Frame'),
+  rect: t('Rectangle'), rounded: t('Rounded rectangle'), terminal: t('Start or end'), ellipse: t('Ellipse'), diamond: t('Diamond'),
+  parallelogram: t('Parallelogram'), hexagon: t('Hexagon'), cylinder: t('Database'), document: t('Document'), actor: t('Actor'), note: t('Sticky note'),
+  checklist: t('Checklist'), table: t('Table'), code: t('Code'), formula: t('Formula'), quote: t('Quote'), qr: t('QR code'), image: t('Picture'),
+  bars: t('Bar chart'), trend: t('Line chart'), pie: t('Pie chart'), progress: t('Progress'),
+  steps: t('Steps'), timeline: t('Timeline'), kanban: t('Column'), quadrant: t('Quadrant'), funnel: t('Funnel'),
 });
+const groupNames = (): [Group, string][] => [['shapes', t('Shapes')], ['content', t('Content')], ['charts', t('Charts')], ['flows', t('Flows')], ['interface', t('Interface')]];
+/** What one of these is put down with: the shape of what it reads, to be written over. */
+const SAMPLES: Partial<Record<Part, string>> = {
+  list: '\n1\n2', segments: 'A\nB\nC', checklist: '[x] 1\n[ ] 2\n[ ] 3', table: 'A | B\n1 | 2\n3 | 4', code: 'js\nconst a = 1;', formula: 'E = mc^2',
+  qr: 'https://example.com', bars: 'A: 3\nB: 5\nC: 4', trend: 'A: 2\nB: 5\nC: 4\nD: 7', pie: 'A: 5\nB: 3\nC: 2', steps: '1\n2\n3',
+  timeline: '1 | A\n2 | B\n3 | C', quadrant: 'A\nB\nC\nD', funnel: 'A: 100\nB: 60\nC: 30',
+};
 /** What one is called. One that the board brings goes by its own name, which may be any word. */
 const nameFor = (kind: string): string => (Object.hasOwn(names(), kind) ? names()[kind as Part] : kind);
 /** The words one is put down with, to be written over. Lines of text stand empty until written. */
 function wordsFor(kind: string): string | undefined {
   const name = nameFor(kind);
-  if (kind === 'text' || kind === 'heading') return undefined;
-  if (kind === 'list') return `${name}\n1\n2`;
-  if (kind === 'segments') return 'A\nB\nC';
+  if (kind === 'text' || kind === 'heading' || kind === 'image') return undefined;
+  if (kind === 'list') return `${name}${SAMPLES.list}`;
+  if (kind === 'kanban') return `${name}\n1\n2`;
   if (kind === 'stat') return `0\n${name}`;
-  return name;
+  if (kind === 'progress') return `${name}: 60`;
+  return Object.hasOwn(SAMPLES, kind) ? SAMPLES[kind as Part] : name;
 }
 const tones = (): Record<Tone | 'none', string> => ({ none: t('White'), gray: t('Gray'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), orange: t('Orange'), red: t('Red') });
 
@@ -121,6 +134,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
   /** The button the components hang on, while they are shown. */
   const [adding, setAdding] = React.useState<HTMLElement | null>(null);
+  const [group, setGroup] = React.useState<Group>('shapes');
   /** The components this board brings of its own. */
   const [parts, setParts] = React.useState(() => boardFrom(code).parts);
   const brought = React.useRef(parts);
@@ -530,14 +544,17 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       {adding && (
         // Each as it will be, which says what it is better than a name would.
         <Hang anchor={adding} placement="right-start" label={t('Add')} className="ink-shelf" onClose={() => setAdding(null)}>
+          <Segments label={t('Add')} value={group} options={groupNames()} onChange={setGroup} />
           <div className="inkboard">
-            {[...PARTS, ...Object.keys(parts ?? {}), 'html'].map((kind) => {
+            {[...GROUPS[group], ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => {
               const name = kind === 'html' ? 'HTML' : nameFor(kind);
+              const [w, h] = sizeOf(kind, parts);
               return (
                 <div key={kind} className="ink-shelf-one">
                   {kind === 'html'
                     ? <span className="ink-shelf-code">{'</>'} HTML</span>
-                    : <div inert dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
+                    // Drawn at its own size, and made small enough to be seen whole.
+                    : <div inert style={{ width: w, height: h, zoom: Math.min(1, 150 / w, 104 / h) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
                   <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ id: null, code: '' }); else add(kind); }} />
                 </div>
               );

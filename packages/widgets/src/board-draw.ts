@@ -3,8 +3,13 @@
 
 import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
+import { CHARTS_CSS } from './board-kinds/charts.ts';
+import { CONTENT_CSS } from './board-kinds/content.ts';
+import { FLOWS_CSS } from './board-kinds/flows.ts';
+import { tint } from './board-kinds/kind.ts';
+import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { partHtml } from './board-parts.ts';
-import { SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Side, type Tone } from './board.ts';
+import { INSET, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
 
@@ -12,7 +17,6 @@ export { partHtml };
 
 /** Which of the interface's own colours each tone is. */
 const HUES: Record<Tone, string> = { gray: 'var(--ink-3)', blue: 'var(--blue)', green: 'var(--green)', yellow: 'var(--yellow)', orange: 'var(--orange)', red: 'var(--red)' };
-const tint = (share: number) => `color-mix(in oklab, var(--hue) ${share}%, var(--raise))`;
 
 /**
  * Every colour, corner and letter is one of the interface's (packages/ui/src/tokens.css),
@@ -69,6 +73,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
+  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...FLOWS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------
@@ -111,7 +116,11 @@ export function nodeOf(item: Node, z: number): NodeMetadata {
     attrs: { body: { class: 'ink-body' } },
     ports: {
       groups: Object.fromEntries(SIDES.map((side) => [side, { position: side, attrs: { circle: { r: 4, magnet: true, class: 'ink-port' } } }])),
-      items: SIDES.map((side) => ({ id: side, group: side })),
+      // On the middle of the side as it is drawn.
+      items: SIDES.map((side) => {
+        const inset = (side === 'left' || side === 'right') && Object.hasOwn(INSET, item.kind) ? INSET[item.kind as Part]! : 0;
+        return { id: side, group: side, ...(inset ? { args: { dx: side === 'left' ? inset : -inset } } : {}) };
+      }),
     },
   };
 }

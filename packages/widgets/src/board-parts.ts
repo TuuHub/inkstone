@@ -3,12 +3,15 @@
 
 import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
 import type { Board, Node, Part } from './board.ts';
-
-const escaped = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
-const lined = (lines: string[]) => lines.map(escaped).join('<br>');
+import { CHARTS } from './board-kinds/charts.ts';
+import { CONTENT } from './board-kinds/content.ts';
+import { FLOWS } from './board-kinds/flows.ts';
+import { escaped, lined, type Draw } from './board-kinds/kind.ts';
+import { SHAPES } from './board-kinds/shapes.ts';
 
 /** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
-const DRAWN: Record<Part, (first: string, rest: string[]) => string> = {
+const DRAWN: Record<Part, Draw> = {
+  ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS,
   card: (first, rest) => `<div class="ink-card"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
   button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
   tag: (first) => `<span class="chip ink-fill">${escaped(first)}</span>`,
@@ -31,6 +34,6 @@ export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'>, parts: Boar
   const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
   // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
   // its links lead nowhere: this is drawn in the app itself.
-  const inside = known ? known(first, rest) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
+  const inside = known ? known(first, rest, item.text ?? '') : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
   return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
 }
