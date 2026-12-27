@@ -87,10 +87,14 @@ addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; is?
   if (from && data?.type === 'inkstone-widget' && data.is === 'here') theme(from);
 });
 
-/** The last that was asked before the board was drawn. */
+// What the page around says before the board is drawn, which waits for the letters, is kept until then.
+/** The last that was asked, and whether it can put the board over its whole window (host.ts). */
 let asked: unknown;
-addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; held?: unknown } | null>) => {
-  if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) asked = data.held;
+let hosted = false;
+addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; held?: unknown; opens?: boolean } | null>) => {
+  if (source !== parent || data?.type !== 'inkstone-widget') return;
+  if (data.held !== undefined) asked = data.held;
+  if (data.opens) hosted = true;
 });
 
 const canvas = document.createElement('div');
@@ -249,11 +253,6 @@ void (async () => {
     place();
   }
 
-  /** Whether the page around can put it over its whole window (host.ts). */
-  let hosted = false;
-  addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; opens?: boolean } | null>) => {
-    if (source === parent && data?.type === 'inkstone-widget' && data.opens) hosted = true;
-  });
   const tell = (is: string) => parent.postMessage({ type: 'inkstone-widget', is }, '*');
   const open = () => {
     if (hosted) tell('large');

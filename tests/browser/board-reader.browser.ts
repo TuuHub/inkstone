@@ -56,14 +56,25 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
 const LONG = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:20px"><p>Above</p>SHOWN<div style="height:2000px">Below</div><script src="/widgets.js"></script>`;
 
 /** A page that is not the app, with the board in it as a published post has it. */
-async function published(inside: Page, page: Page): Promise<void> {
-  const made = await inside.request.post('/api/widgets', { headers: { origin: new URL(inside.url()).origin }, data: { code: JSON.stringify(BOARD), title: 'Plan' } });
+async function published(inside: Page, page: Page, board: object = BOARD): Promise<void> {
+  const made = await inside.request.post('/api/widgets', { headers: { origin: new URL(inside.url()).origin }, data: { code: JSON.stringify(board), title: 'Plan' } });
   expect(made.status(), await made.text()).toBe(201);
   const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
   await page.route('/elsewhere', (route) => route.fulfill({ contentType: 'text/html', body: LONG.replace('SHOWN', `<iframe data-widget src="${src}" title="Plan" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="display:block;width:100%;height:200px;border:0"></iframe>`) }));
   await page.goto('/elsewhere');
 }
 const wideOf = async (frame: FrameLocator) => (await frame.locator('.x6-node').first().boundingBox())!.width;
+
+test('a board whose letters are slow to come still opens over the window', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // The page around says what it can do as soon as the frame is there, which is long before these have come.
+  await context.route('**/assets/*.woff2', async (route) => { await new Promise((done) => setTimeout(done, 2000)); await route.continue(); });
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'button', x: 0, y: 0, text: '雨' }] });
+  await page.frameLocator('iframe[data-widget]').getByText('雨').click();
+  await expect(page.frameLocator('dialog iframe').getByText('雨')).toBeVisible();
+  await context.close();
+});
 
 test('a reader brings a board nearer and opens it over the window, and the wheel alone goes on down the page', async ({ inside, browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 500, height: 600 } });
