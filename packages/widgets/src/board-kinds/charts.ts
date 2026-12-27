@@ -1,26 +1,40 @@
-import { escaped, type Draw } from './kind.ts';
+import { amount, escaped, type Draw } from './kind.ts';
 import type { Chart } from '../board.ts';
 
 // A drawing is told no width or height, so what is measured is left to CSS: the marks are placed in shares of
 // their box, the words are HTML and never stretched, and a column too narrow for its words asks by itself.
 
-/** One line of data. `said`: the number as it was written. */
-interface Datum { label: string; said: string; value: number }
+/** One line of data. `said`: the number as it was written. `value` is null where no number can be read. */
+interface Datum { label: string; said: string; value: number | null }
+/** What stands for a number that could not be read: never 0, which would be taken for one. */
+const NONE = '—';
 
-const DATUM = /^(.*)[:：]\s*([-+−]?\s*[$¥￥€£]?\s*(?:\d{1,3}(?:[,，]\d{3})+|\d+)?(?:\.\d+)?)\s*([%％]?)$/u;
-function datum(line: string): Datum | null {
-  const [, label, number, percent] = DATUM.exec(line) ?? [];
-  if (!number || !/\d/u.test(number)) return null;
-  const value = Number(number.replace('−', '-').replace(/[^\d.-]/gu, ''));
-  return { label: label!.trim(), said: number + percent!, value: Number.isFinite(value) ? value : 0 };
+/** `label: number`, by the last colon. */
+function split(line: string): [label: string, after: string] | null {
+  const at = Math.max(line.lastIndexOf(':'), line.lastIndexOf('：'));
+  return at < 0 ? null : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
 }
-const bare = (line: string): Datum => ({ label: line.replace(/[:：]$/u, ''), said: '0', value: 0 });
+function datum(line: string): Datum | null {
+  const [label, after] = split(line) ?? [];
+  const value = after === undefined ? null : amount(after);
+  return value === null ? null : { label: label!, said: after!, value };
+}
+const bare = (line: string): Datum => ({ label: line.replace(/[:：]$/u, ''), said: NONE, value: null });
 
-/** A first line that is no data is the title. A later one without a number counts as 0. */
+/** A first line that is no data is the title. */
 function read(text: string, one: (line: string) => Datum | null = datum): { title: string; data: Datum[] } {
   const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
   const title = lines.length && !one(lines[0]!) ? lines.shift()! : '';
   return { title, data: lines.map((line) => one(line) ?? bare(line)) };
+}
+
+/** The rows of a chart that are drawn without a number, for whoever wrote them. */
+export function unreadRows(kind: string, text: string): string[] {
+  if (kind !== 'bars' && kind !== 'trend' && kind !== 'pie' && kind !== 'progress') return [];
+  const one = kind === 'progress' ? step : datum;
+  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  if (lines.length && !one(lines[0]!)) lines.shift();
+  return lines.filter((line) => !one(line));
 }
 
 const chart = (of: string, title: string, inside: string) => `<div class="ink-chart ink-${of}">${title ? `<h3>${escaped(title)}</h3>` : ''}${inside}</div>`;
@@ -37,33 +51,47 @@ const STRIDES = [2, 4, 8, 16];
 const HAN = /[\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFF60]/u;
 const wide = (text: string) => [...text].reduce((sum, letter) => sum + (HAN.test(letter) ? 13 : 7), 0);
 const fit = (steps: number[], need: number) => steps.find((step) => step >= need) ?? steps.at(-1)!;
+/** What all the labels begin with up to a mark, such as a year: said once on the first, so that the rest can be told apart where they are cut short. */
+function begun(labels: string[]): number {
+  if (labels.length < 2) return 0;
+  const first = labels[0]!;
+  let same = 0;
+  while (same < first.length && labels.every((label) => label[same] === first[same])) same += 1;
+  while (same > 0 && !/[\s\-/.年]/u.test(first[same - 1]!)) same -= 1;
+  return labels.every((label) => label.length > same) && same > 2 ? same : 0;
+}
 /** A label may go in two lines: its longest word has to fit, and two letters of what breaks anywhere. */
 const longest = (label: string) => Math.max(0, ...label.split(/\s+/u).map((word) => (HAN.test(word) ? Math.min(wide(word), 26) : wide(word))));
 
 function columns(of: 'bars' | 'trend', text: string): string {
   const { title, data } = read(text);
   const n = data.length;
-  const values = data.map((one) => one.value);
+  // Without a number it takes no part in the scale and has no mark.
+  const values = data.map((one) => one.value ?? 0);
+  const known = data.flatMap((one) => (one.value === null ? [] : [one.value]));
   // Bars stand on nothing, so zero is always among them. A line shows how it goes, and takes what there is.
-  const [low, high] = of === 'bars' ? [Math.min(0, ...values), Math.max(0, ...values)] : [Math.min(...values), Math.max(...values)];
+  const [low, high] = of === 'bars' || !known.length ? [Math.min(0, ...known), Math.max(0, ...known)] : [Math.min(...known), Math.max(...known)];
   const at = (value: number) => share(high > low ? (value - low) / (high - low) : of === 'bars' ? 0 : 0.5);
-  const [most, least] = [values.indexOf(Math.max(...values)), values.indexOf(Math.min(...values))];
+  const [most, least] = [data.findIndex((one) => one.value === Math.max(...known)), data.findIndex((one) => one.value === Math.min(...known))];
   // Where there is no room for every value, these are still said. One is above its mark and one below, so they never meet.
   const key = (i: number) => i === most || (i === least && (of === 'bars' ? values[i]! < 0 : values[least] !== values[most]));
   const under = (i: number) => (of === 'bars' ? values[i]! < 0 : i !== most && (i === least || values[i]! < ((values[i - 1] ?? values[i + 1] ?? 0) + (values[i + 1] ?? values[i - 1] ?? 0)) / 2));
   const value = fit(VALUES, Math.max(0, ...data.map((one) => wide(one.said))));
-  const label = fit(LABELS, Math.max(0, ...data.map((one) => longest(one.label) + 4)));
+  const cut = begun(data.map((one) => one.label));
+  const ticked = data.map((one, i) => (i ? one.label.slice(cut) : one.label));
+  const label = fit(LABELS, Math.max(0, ...ticked.map((one) => longest(one) + 4)));
 
   const cells = data.map((one, i) => {
-    const mark = of === 'bars' ? `<i style="--at:${at(Math.min(0, one.value))};--size:${share(Math.abs(at(one.value) - at(0)))}"></i>` : `<i style="--at:${at(one.value)}"></i>`;
-    const end = of === 'bars' && one.value < 0 ? at(one.value) : at(of === 'bars' ? Math.max(0, one.value) : one.value);
+    const now = values[i]!;
+    const mark = of === 'bars' ? `<i style="--at:${at(Math.min(0, now))};--size:${one.value === null ? 0 : share(Math.abs(at(now) - at(0)))}"></i>` : one.value === null ? '' : `<i style="--at:${at(now)}"></i>`;
+    const end = one.value === null ? at(0) : of === 'bars' && now < 0 ? at(now) : at(of === 'bars' ? Math.max(0, now) : now);
     return `<div class="ink-col${under(i) ? ' ink-under' : ''}${key(i) ? ' ink-key' : ''}${i < n / 2 ? '' : ' ink-late'}" style="grid-column:${i + 1}" data-tip="${named(one)}">${mark}<b style="--at:${end}">${escaped(one.said)}</b></div>`;
   }).join('');
-  const ticks = data.some((one) => one.label) ? data.map((one, i) => {
+  const ticks = data.some((one) => one.label) ? data.map((_, i) => {
     const off = STRIDES.filter((stride) => i % stride || (i && i + stride > n)).map((stride) => ` ink-x${stride}`).join('');
-    return `<div class="ink-tick${i ? '' : ' ink-first'}${off}" style="grid-column:${i + 1};--left:${n - i}"><span data-whole>${escaped(one.label)}</span></div>`;
+    return `<div class="ink-tick${i ? '' : ' ink-first'}${off}" style="grid-column:${i + 1};--left:${n - i}"><span data-whole>${escaped(ticked[i]!)}</span></div>`;
   }).join('') : '';
-  const line = of === 'trend' && n > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${data.map((one, i) => `${share((i + 0.5) / n * 100)},${share((1 - at(one.value)) * 100)}`).join(' ')}"/></svg>` : '';
+  const line = of === 'trend' && known.length > 1 ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${data.flatMap((one, i) => (one.value === null ? [] : [`${share((i + 0.5) / n * 100)},${share((1 - at(one.value)) * 100)}`])).join(' ')}"/></svg>` : '';
   const zero = of === 'bars' || (low < 0 && high > 0) ? at(0) : 0;
   const foot = of === 'trend' || low < 0 ? ' ink-foot' : '';
   return chart(of, title, `<div class="ink-plot ink-v${value} ink-n${label}${foot}" style="--of:${Math.max(1, n)}"><s style="--at:${zero}"></s>${line}${cells}${ticks}</div>`);
@@ -71,12 +99,17 @@ function columns(of: 'bars' | 'trend', text: string): string {
 
 // --- A donut --------------------------------------------------------------------------------------
 
+const FEW = 4;
+const HUES = ['--blue', '--orange', '--green', '--red', '--yellow', '--ink-3'];
+
 function pie(text: string): string {
   const { title, data } = read(text);
   // What is below nothing is no share of a whole: it is named, and takes none of the ring.
-  const parts = data.map((one) => Math.max(0, one.value));
+  const parts = data.map((one) => Math.max(0, one.value ?? 0));
   const all = parts.reduce((sum, part) => sum + part, 0);
-  const shade = (i: number) => `color-mix(in oklab,var(--data) ${Math.round(100 - (i * 70) / Math.max(1, data.length - 1))}%,var(--raise))`;
+  // Shades of one colour can be told apart while there are few. Past that each has a colour of its own, and then again, paler.
+  const shade = (i: number) => (data.length <= FEW ? `color-mix(in oklab,var(--data) ${Math.round(100 - (i * 70) / Math.max(1, data.length - 1))}%,var(--raise))`
+    : `color-mix(in oklab,var(${HUES[i % HUES.length]}) ${Math.max(30, 100 - Math.floor(i / HUES.length) * 45)}%,var(--raise))`);
   const gap = parts.filter(Boolean).length > 1 ? 0.8 : 0;
   let from = 0;
   const slices = data.map((_, i) => {
@@ -94,11 +127,12 @@ function pie(text: string): string {
 
 // --- Progress -------------------------------------------------------------------------------------
 
-const PART = /^(.*)[:：]\s*(\d+(?:\.\d+)?)\s*[/／]\s*(\d+(?:\.\d+)?)$/u;
+const SHARE = /^(\d+(?:\.\d+)?) ?[/／] ?(\d+(?:\.\d+)?)$/u;
 /** `value`: how much of the bar is filled, of 100. */
 function step(line: string): Datum | null {
-  const [, label, done, of] = PART.exec(line) ?? [];
-  if (done) return { label: label!.trim(), said: `${done}/${of}`, value: (Number(done) / Number(of)) * 100 || 0 };
+  const [label, after] = split(line) ?? [];
+  const [, done, of] = (after === undefined ? null : SHARE.exec(after)) ?? [];
+  if (done) return { label: label!, said: `${done}/${of}`, value: (Number(done) / Number(of)) * 100 || 0 };
   const one = datum(line);
   return one && { ...one, said: /[%％]$/u.test(one.said) ? one.said : `${one.said}%` };
 }
@@ -106,7 +140,7 @@ const track = (value: number) => `<div class="ink-track"><i style="width:${share
 
 function progress(text: string): string {
   const { title, data } = read(text, step);
-  const rows = data.map((one) => `<div class="ink-step"><p><span>${escaped(one.label)}</span><b>${escaped(one.said === '0' ? '0%' : one.said)}</b></p>${track(one.value)}</div>`).join('');
+  const rows = data.map((one) => `<div class="ink-step"><p><span>${escaped(one.label)}</span><b>${escaped(one.said)}</b></p>${track(one.value ?? 0)}</div>`).join('');
   return chart('progress', title, rows || track(0));
 }
 
@@ -175,7 +209,7 @@ export const CHARTS_CSS: string[] = [
 
 /** What agents are told: how large each is and what it makes of its `text`. */
 export const CHARTS_ABOUT = [
-  'Charts. Data lines are "label: number" (full-width colon, thousands commas and % are fine; a line without a number is 0). A first line that is not data is the title. `tone` colours the data.',
+  'Charts. Data lines are "label: number" (full-width colon, thousands commas, %, k, 万, 亿 and a short unit are fine; a line without a readable number shows "—"). A first line that is not data is the title. `tone` colours the data.',
   'bars (320x200): one upright bar a line, in the order given, negative ones below zero.',
   'trend (320x200): a line chart, one point a line, left to right; the scale runs from the smallest to the largest value, not from zero.',
   'pie (320x200): a donut with every label and value listed beside it; negative values take no share. Grows taller for a long list.',

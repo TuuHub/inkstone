@@ -3,12 +3,15 @@
 // code in the text is what readers get: a picture of it, taken as it goes.
 //
 // All of it is one flat map, a key for each thing said of each item, so that two
-// who change different things of one item both keep what they did, and no two
-// can each make a container that only one of which stays.
+// who change different things of one item both keep what they did. The words of
+// an item are a text of their own in there, so that two who write in it both keep
+// what they wrote. It is put there with the item and stays as long as that does:
+// no two can each make one that only one of which stays.
 
 import * as Y from 'yjs';
 
-import { boardCode, boardFrom, itemFrom, mergeBoards, type Board, type Custom, type Item } from './board.ts';
+import { edits } from '../../merge/src/words.ts';
+import { boardCode, boardFrom, itemFrom, mergeBoards, WORDS, type Board, type Custom, type Item } from './board.ts';
 
 /** The name of the map in the post's document: `doc.getMap(liveName(id))`. */
 export const liveName = (id: string): string => `board:${id}`;
@@ -55,7 +58,7 @@ function stored(item: Item): Record<string, unknown> {
   return out;
 }
 
-/** Each item's keys, as they are in the map. */
+/** Each item's keys, as they are in the map. Its words as far as an item holds any: more, as two can write between them, stays where it is. */
 function keysOf(map: Y.Map<unknown>): Map<string, Record<string, unknown>> {
   const all = new Map<string, Record<string, unknown>>();
   for (const [key, value] of map.entries()) {
@@ -63,7 +66,7 @@ function keysOf(map: Y.Map<unknown>): Map<string, Record<string, unknown>> {
     if (at < 1) continue;
     const id = key.slice(0, at);
     const item = all.get(id) ?? { id };
-    item[key.slice(at + 1)] = value;
+    item[key.slice(at + 1)] = value instanceof Y.Text ? value.toString().slice(0, WORDS) : value;
     all.set(id, item);
   }
   return all;
@@ -87,6 +90,16 @@ export function readLive(map: Y.Map<unknown>): Board | null {
   return { board: 1, ...(id ? { id } : {}), ...(Object.keys(parts).length ? { parts } : {}), items: whole };
 }
 
+/** Makes the words at this key say `next`, touching no more of them than differs. `made`: the item is new here. */
+function setWords(map: Y.Map<unknown>, key: string, next: string, made: boolean): void {
+  const held = map.get(key);
+  if (held instanceof Y.Text) {
+    const now = held.toString();
+    if (next === now.slice(0, WORDS)) return;
+    for (const { at, gone, put } of edits(now, next)) { held.delete(at, gone); held.insert(at, put); }
+  } else if (made || next !== (held ?? '')) map.set(key, new Y.Text(next));
+}
+
 /** Writes into the map what of `next` differs from it, and no more. Call it inside a transaction of the document. */
 export function writeLive(map: Y.Map<unknown>, next: Board): void {
   const now = keysOf(map);
@@ -103,8 +116,9 @@ export function writeLive(map: Y.Map<unknown>, next: Board): void {
     const z = holds ? was.z as number : Number.isFinite(top) ? Math.floor(top) + 1 : 0;
     [top, under] = [z, item.id];
     const says = stored(item);
-    for (const field of new Set([...Object.keys(was ?? {}), ...Object.keys(says), 'z'])) {
-      if (field !== 'id') set(`${item.id}${OF}${field}`, field === 'z' ? z : says[field]);
+    for (const field of new Set([...Object.keys(was ?? {}), ...Object.keys(says), 'z', ...(was ? [] : ['text'])])) {
+      if (field === 'text') setWords(map, `${item.id}${OF}${field}`, (says.text as string | undefined) ?? '', !was);
+      else if (field !== 'id') set(`${item.id}${OF}${field}`, field === 'z' ? z : says[field]);
     }
   }
   for (const [name, part] of Object.entries(next.parts ?? {})) set(`${PART}${name}`, part);
@@ -118,6 +132,8 @@ const numberOf = (text: string): number => {
   return number >>> 0;
 };
 
+const nameOfMap = (map: Y.Map<unknown>): string => [...map.doc!.share].find(([, type]) => (type as unknown) === map)![0];
+
 /**
  * Fills a map nobody began on. Written as if by one writer that is made of the
  * code, so that two who begin at once write the very same, and what one of them
@@ -125,11 +141,37 @@ const numberOf = (text: string): number => {
  */
 function seed(map: Y.Map<unknown>, board: Board, code: string): void {
   const doc = map.doc!;
-  const name = [...doc.share].find(([, type]) => (type as unknown) === map)![0];
+  const name = nameOfMap(map);
   const made = new Y.Doc();
   made.clientID = numberOf(code);
   made.transact(() => { const to = made.getMap(name); setBase(to, code); writeLive(to, board); });
   Y.applyUpdate(doc, Y.encodeStateAsUpdate(made));
+  made.destroy();
+}
+
+/**
+ * A map from before words were texts of their own holds them as strings, and
+ * for some items nothing. Each gets its text here, written as if by one writer
+ * that is made of what was there, so that two who do it at once write the very
+ * same, and neither writes into one that does not stay.
+ */
+export function readyLive(map: Y.Map<unknown>): void {
+  const lacking = [...keysOf(map).values()].filter((said) => typeof said.kind === 'string' && !(map.get(`${said.id as string}${OF}text`) instanceof Y.Text));
+  if (!lacking.length) return;
+  const doc = map.doc!;
+  const made = new Y.Doc();
+  Y.applyUpdate(made, Y.encodeStateAsUpdate(doc));
+  const to = made.getMap(nameOfMap(map));
+  const since = Y.encodeStateVector(made);
+  for (const { id } of lacking) {
+    const key = `${id as string}${OF}text`;
+    // What this takes the place of, or else what began the item.
+    const before = (to._map.get(key) ?? to._map.get(`${id as string}${OF}kind`))!.id;
+    made.clientID = numberOf(`${key}:${before.client}:${before.clock}`);
+    const held = to.get(key);
+    to.set(key, new Y.Text(typeof held === 'string' ? held : ''));
+  }
+  Y.applyUpdate(doc, Y.encodeStateAsUpdate(made, since));
   made.destroy();
 }
 
@@ -145,7 +187,8 @@ export function joinLive(map: Y.Map<unknown>, code: string): Board {
   const given = boardFrom(code);
   const said = boardCode(given);
   if (base === null) seed(map, given, said);
-  else if (base !== said) {
+  else readyLive(map);
+  if (base !== null && base !== said) {
     const next = mergeBoards(boardFrom(base), readLive(map)!, given);
     setBase(map, said);
     writeLive(map, next);

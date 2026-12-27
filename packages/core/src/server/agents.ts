@@ -1252,6 +1252,7 @@ export class Agents {
         post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
+        reader: { knew: (body, board) => this.seen.board(agent.id, body, board), saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words) },
       }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),

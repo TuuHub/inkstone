@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { partHtml } from '../src/board-parts.ts';
-import { CHARTS_ABOUT, CHARTS_CSS } from '../src/board-kinds/charts.ts';
+import { CHARTS_ABOUT, CHARTS_CSS, unreadRows } from '../src/board-kinds/charts.ts';
 
 const drawn = (kind: string, text = '') => partHtml({ kind, text });
 /** The values as they are said on the marks, and how far up each mark is and how tall. */
@@ -12,7 +12,8 @@ const titled = (html: string) => html.match(/<h3>([^<]*)<\/h3>/u)?.[1];
 test('a line of data is a label and a number, however the colon and the thousands are written', () => {
   const html = drawn('bars', 'Sales\nA: 1,200\nB：600\nC: 50%\nD\nE:\n10:30: ¥300');
   expect(titled(html)).toBe('Sales');
-  expect(values(html)).toEqual(['1,200', '600', '50%', '0', '0', '¥300']);
+  // A row no number can be read in says so, and is not taken for a 0.
+  expect(values(html)).toEqual(['1,200', '600', '50%', '—', '—', '¥300']);
   expect(bars(html).map(([, size]) => size)).toEqual([1, 0.5, 0.0417, 0, 0, 0.25]);
   expect(html).toContain('>10:30</span>');
   // A first line that is data is no title.
@@ -51,7 +52,7 @@ test('a donut says every label and value, and what is nothing or less takes no s
 test('progress is a share of 100, or so many of so many', () => {
   const html = drawn('progress', 'Launch\nDesign: 60\nBuild：3/5\nQA: 140%\nDocs\nOps: 1/0\nOld: -5');
   expect(titled(html)).toBe('Launch');
-  expect(values(html)).toEqual(['60%', '3/5', '140%', '0%', '1/0', '-5%']);
+  expect(values(html)).toEqual(['60%', '3/5', '140%', '—', '1/0', '-5%']);
   expect([...html.matchAll(/width:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
   // One line is a bar, and a fraction on the first line is no title.
   expect(titled(drawn('progress', 'Tasks: 3/5'))).toBeUndefined();
@@ -67,6 +68,26 @@ test('what is empty or no number draws something, and nothing of the words is ta
     const html = drawn(kind, '<img src=x onerror=a>\n"><script>: 3\n<b>: <i>');
     expect(html).not.toMatch(/<img|<script|<b><|""/iu);
   }
+});
+
+test('numbers are read as people write them, and what cannot be read is never drawn as 0', () => {
+  const html = drawn('bars', 'a: 2.4万\nb：3亿元\nc: 12k\nd: 40 %\ne: 1，200 人\nf: -$3.5m\nQ4 目标 30000\ng: soon');
+  expect(values(html)).toEqual(['2.4万', '3亿元', '12k', '40 %', '1，200 人', '-$3.5m', '—', '—']);
+  expect(bars(html).map(([, size]) => Math.round(size! * 1000))).toEqual([0, 989, 0, 0, 0, 12, 0, 0]);
+  expect(html).toContain('>Q4 目标 30000</span>');
+  expect(unreadRows('bars', 'Sales\nQ4 目标 30000\na: 1\ng: soon')).toEqual(['Q4 目标 30000', 'g: soon']);
+  expect(unreadRows('progress', 'x: 3/5\ny: 60')).toEqual([]);
+  // A line goes past one that says nothing.
+  expect(drawn('trend', 'a: 1\nb: ?\nc: 3')).toContain('points="16.6667,100 83.3333,0"');
+});
+
+test('many slices are told apart by colour, and long runs of labels by what differs', () => {
+  const pie = drawn('pie', Array.from({ length: 10 }, (_, at) => `s${at}: ${at + 1}`).join('\n'));
+  const colours = [...pie.matchAll(/background:([^"]+)"/gu)].map(([, colour]) => colour);
+  expect(new Set(colours).size).toBe(10);
+  expect(colours.slice(0, 3)).toEqual(['color-mix(in oklab,var(--blue) 100%,var(--raise))', 'color-mix(in oklab,var(--orange) 100%,var(--raise))', 'color-mix(in oklab,var(--green) 100%,var(--raise))']);
+  const trend = drawn('trend', Array.from({ length: 12 }, (_, at) => `2026年${at + 1}月: ${at}`).join('\n'));
+  expect([...trend.matchAll(/<span data-whole>([^<]*)<\/span>/gu)].map(([, label]) => label).slice(0, 3)).toEqual(['2026年1月', '2月', '3月']);
 });
 
 test('every rule is the board\'s own, and agents are told of each kind', () => {

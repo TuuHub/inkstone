@@ -1305,6 +1305,12 @@
   "edit_board": {
    "type": "object",
    "properties": {
+    "notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "changed": {
      "type": "boolean"
     },
@@ -1313,6 +1319,26 @@
     },
     "address": {
      "type": "string"
+    },
+    "now": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "code": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "covers": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
     }
    },
    "required": [
@@ -1829,6 +1855,12 @@
   "make_widget": {
    "type": "object",
    "properties": {
+    "notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
     "address": {
      "type": "string"
     },
@@ -1837,12 +1869,6 @@
     },
     "markdown": {
      "type": "string"
-    },
-    "notes": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
     }
    },
    "required": [

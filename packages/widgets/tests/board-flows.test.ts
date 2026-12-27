@@ -38,6 +38,14 @@ test('a timeline says when beside what, and keeps no room for dates there are no
   expect(drawn('timeline', 'a\nb')).not.toMatch(/<b>|ink-dated/u);
 });
 
+test('a timeline takes a title line, as a column and a chart do', () => {
+  const html = drawn('timeline', '本周时间线\n周一 | 选题会\n周五 | 发布');
+  expect(all(html, /<h3>([^<]*)<\/h3>/gu)).toEqual(['本周时间线']);
+  expect(all(html, /<p>([^<]*)<\/p>/gu)).toEqual(['选题会', '发布']);
+  // Where no line says when, the first is an event like the others.
+  expect(drawn('timeline', 'a\nb')).not.toContain('<h3>');
+});
+
 test('a column says its name and how many cards it has', () => {
   const html = drawn('kanban', 'To do\none\n\ntwo\n');
   expect(html).toContain('<h3><span>To do</span><small>2</small></h3>');

@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 
 import { overruledBy } from '../../merge/src/yjs.ts';
 import { boardCode, boardFrom, patchBoard, type Board } from '../src/board.ts';
-import { joinLive, liveName, readLive, tookLive, writeLive } from '../src/board-live.ts';
+import { joinLive, liveName, readLive, readyLive, tookLive, writeLive } from '../src/board-live.ts';
 
 const code = boardCode(boardFrom(JSON.stringify({ board: 1, id: 'plan', items: [
   { id: 'a', kind: 'card', x: 0, y: 0, text: 'Draft' },
@@ -135,4 +135,95 @@ test('a thing moved again and again takes no more room for it', () => {
   const before = size();
   for (let step = 2; step < 500; step += 1) say(mine, { id: 'a', x: step % 90, y: step % 70 });
   expect(size() - before).toBeLessThan(100);
+});
+
+const words = (doc: Y.Doc, id = 'a') => (by(readLive(doc.getMap(liveName('plan')))!)[id] as { text?: string } | undefined)?.text;
+/** What one did by hand, to be taken back: as the canvas keeps it (live.ts). */
+function hand(doc: Y.Doc) {
+  const HAND = Symbol('hand');
+  const undo = new Y.UndoManager(doc.getMap(liveName('plan')), { trackedOrigins: new Set([HAND]), captureTimeout: Infinity });
+  return { undo, say: (...items: object[]) => { undo.stopCapturing(); doc.transact(() => { const map = doc.getMap(liveName('plan')); writeLive(map, patchBoard(readLive(map)!, JSON.stringify({ board: 1, items }))); }, HAND); } };
+}
+
+test('two who write in one thing at once both keep their words, and each takes back only their own', () => {
+  const { mine, theirs, map, pass, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  say(mine, { id: 'a', text: 'Todo\nCover' });
+  pass();
+  const person = hand(mine);
+  person.say({ id: 'a', text: 'Todo\nCover\nBy a person' });
+  say(theirs, { id: 'a', text: 'Todo\nBy an agent\nCover' });
+  pass();
+  expect(words(mine)).toBe('Todo\nBy an agent\nCover\nBy a person');
+  expect(words(theirs)).toBe(words(mine));
+  person.undo.undo();
+  pass();
+  expect(words(mine)).toBe('Todo\nBy an agent\nCover');
+  expect(words(theirs)).toBe(words(mine));
+  person.undo.redo();
+  expect(words(mine)).toBe('Todo\nBy an agent\nCover\nBy a person');
+});
+
+test('what was taken away or put down is taken back with its words', () => {
+  const { mine, map } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  const person = hand(mine);
+  person.say({ id: 'a', gone: true });
+  person.undo.undo();
+  expect(words(mine)).toBe('Draft');
+  person.say({ id: 'n', kind: 'note', x: 0, y: 0, text: 'New' });
+  person.undo.undo();
+  expect(words(mine, 'n')).toBeUndefined();
+  person.undo.redo();
+  expect(words(mine, 'n')).toBe('New');
+});
+
+test('two who write first in a thing that had no words lose neither', () => {
+  const { mine, theirs, map, pass, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  say(mine, { id: 'e', kind: 'rect', x: 0, y: 200 });
+  pass();
+  say(mine, { id: 'e', text: 'mine' });
+  say(theirs, { id: 'e', text: 'theirs' });
+  pass();
+  expect(words(theirs, 'e')).toBe(words(mine, 'e'));
+  expect(words(mine, 'e')).toContain('mine');
+  expect(words(mine, 'e')).toContain('theirs');
+});
+
+/** A map as it was before words were texts of their own. */
+function older() {
+  const both = two();
+  const { mine, map, pass } = both;
+  mine.transact(() => {
+    joinLive(map(mine), code);
+    for (const id of ['a', 'b']) map(mine).set(`${id}\u001ftext`, words(mine, id));
+    map(mine).delete('ab\u001ftext');
+  });
+  pass();
+  return both;
+}
+
+test('a map that holds its words as strings is read, and two who open it at once write into the same texts', () => {
+  const { mine, theirs, map, pass, say } = older();
+  expect(words(theirs)).toBe('Draft');
+  // Whoever opens it, and then writes, before hearing of the other.
+  mine.transact(() => readyLive(map(mine)));
+  theirs.transact(() => joinLive(map(theirs), code));
+  say(mine, { id: 'a', text: 'Draft, mine' });
+  say(theirs, { id: 'a', text: 'Theirs: Draft' }, { id: 'ab', text: 'then' });
+  pass();
+  expect(words(mine)).toBe('Theirs: Draft, mine');
+  expect(words(theirs)).toBe(words(mine));
+  expect(words(mine, 'ab')).toBe('then');
+  expect(words(mine, 'b')).toBe('Ship');
+});
+
+test('code written from elsewhere keeps what was written here in the same words', () => {
+  const { mine, map, say } = two();
+  mine.transact(() => joinLive(map(mine), code));
+  say(mine, { id: 'a', text: 'Draft\nmine' });
+  const theirs = boardCode(patchBoard(boardFrom(code), JSON.stringify({ board: 1, items: [{ id: 'a', text: 'Draft\ntheirs' }] })));
+  mine.transact(() => joinLive(map(mine), theirs));
+  expect(words(mine)).toBe('Draft\nmine\ntheirs');
 });

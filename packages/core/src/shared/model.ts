@@ -334,6 +334,8 @@ export interface Unread {
   at: string;
   /** The texts and the fields they touched. */
   bodies: string[];
+  /** Of those texts, the ones where nothing but boards was changed. */
+  boards?: string[];
   fields: string[];
   /** What it was all for, each once. */
   jobs?: Job[];

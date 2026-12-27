@@ -537,7 +537,10 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
 .ink-canvas .x6-edge-tool path { fill: var(--raise); stroke: var(--accent); }
 .ink-canvas .ink-holder { pointer-events: none; }
-.hand > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); }
+/* In the letters and the place of its thing (Writing.tsx), whose own words are not seen meanwhile. */
+.hand > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; box-shadow: var(--shadow-focus); transform-origin: 0 0; }
+.ink-canvas .ink-written .ink-part.ink-part *, .ink-canvas .ink-covered .ink-part.ink-part * { color: transparent; }
+.ink-canvas .ink-covered .ink-part.ink-part > * { visibility: hidden; }
 /* The others on the same board: what each holds, and their pointer, with their name. */
 .ink-seen-all { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .ink-seen > div { position: absolute; top: 0; left: 0; }
@@ -1554,11 +1557,16 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 :is(.ed, .version .title) ins { text-decoration: none; }
 .ed-put { border-radius: var(--radius-xs); background: var(--added-soft); }
+/* An inline block, so that the line through what is gone does not run through what is said of it. */
+:is(.ed, .version) .board-changes { display: inline-block; width: 100%; margin: 0; padding: 0; font: var(--font-ui); color: var(--ink-2); }
+:is(.ed, .version) .board-changes > li { margin: 0; list-style: none; }
+.board-changes ins { color: var(--added); text-decoration: none; }
+.board-changes del { color: var(--danger); }
 .ed-cut { border-radius: var(--radius-xs); background: var(--hover); color: var(--ink-3); text-decoration: line-through; }
 .ed-put + .ed-cut { margin-left: var(--space-half); }
 .ed-restyled { border-bottom: 1px dotted var(--ink-3); }
-.ed-put-block, .ed-cut-block, .ed-touched, .ed-was { position: relative; }
-.ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: -16px; width: 1px; background: var(--added); }
+.ed-put-block, .ed-cut-block, .ed-touched, .ed-was, .ed-redrawn { position: relative; }
+.ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before, .ed-redrawn::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: -16px; width: 1px; background: var(--added); }
 :is(.ed-put-block, .ed-stacked :is(.ed-was, .ed-touched, .ed-cut-block)) { --tint: var(--added-soft); border-radius: var(--radius-xs); background: var(--tint); box-shadow: 0 0 0 4px var(--tint); }
 .ed-cut-block { margin-bottom: 0.9em; color: var(--ink-3); text-decoration: line-through; }
 .ed-cut-block::before { background: var(--ink-3); }
@@ -1569,11 +1577,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-cut-block img { width: min(100%, 320px); border-radius: var(--radius-s); opacity: 0.45; }
 /* In a list or a quote too they stand in one line, at the edge of the text. Only there with an anchor: Safari looks for every one of them again at each step of a scroll. */
 @supports (anchor-scope: all) {
-  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was):not(.prose > *) { position: static; anchor-name: --edited; anchor-scope: --edited; }
-  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was):not(.prose > *)::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was, .ed-redrawn):not(.prose > *) { position: static; anchor-name: --edited; anchor-scope: --edited; }
+  :is(.ed-put-block, .ed-cut-block, .ed-touched, .ed-was, .ed-redrawn):not(.prose > *)::before { position-anchor: --edited; top: calc(anchor(top) + var(--space-half)); bottom: calc(anchor(bottom) + var(--space-half)); }
 }
 .ed-here::before { width: 2px; }
-:is(.ed-touched, .ed-put-block, .ed-cut-block, .ed-was):not(.ed-here)::before { opacity: 0.45; }
+:is(.ed-touched, .ed-put-block, .ed-cut-block, .ed-was, .ed-redrawn):not(.ed-here)::before { opacity: 0.45; }
 :is(.ed-put.ed-here, .ed-stacked .ed-put) { background: color-mix(in oklab, var(--added) 26%, transparent); }
 /* Paragraph by paragraph: as it was on red, and right below as it is on green, with the words that differ stronger in both. */
 .ed-stacked :is(.ed-was, .ed-cut-block) { --tint: var(--danger-soft); }
@@ -2599,7 +2607,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .doc-page.doc-page { padding-inline: 20px; }
   .doc.doc { font: var(--font-touch); line-height: 1.6; }
   .doc.doc h2 { font-size: calc(18px * var(--type)); }
-  .ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before { left: -11px; }
+  .ed-put-block::before, .ed-cut-block::before, .ed-touched::before, .ed-was::before, .ed-redrawn::before { left: -11px; }
 
   /* The panel lies there. It is not fixed by itself, so Safari takes its colour from here. */
   .shade:has(+ .under) .tint-low { background-color: var(--page); }
@@ -2705,7 +2713,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 
 @media (pointer: coarse) {
   /* Under 16px, iOS zooms the page into a field when it takes focus. */
-  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *) { font-size: max(16px, calc(15px * var(--type))) !important; }
+  :is(input, textarea):not(.title, .tag-page > .line > *, .block-page > header .line > *, .ink-writing) { font-size: max(16px, calc(15px * var(--type))) !important; }
   /* So what stands beside such a field over a text goes with it. */
   :is(.meta, .facts) { font: var(--font-touch-second); }
   .meta { --h: var(--size-l); --icon: 16px; }
@@ -2917,6 +2925,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .ed-widget iframe { display: block; width: 100%; border: 0; border-radius: 8px; }
 /* The first press picks it; what is in it is for the next one. */
 .ed-widget[data-still] iframe { pointer-events: none; }
+/* The next picture of it, drawn where it cannot be seen. */
+.ed-widget iframe[data-next] { position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; }
 .ed-widget > .ed-broken { min-height: 0; margin-top: 8px; padding: 8px 8px 8px 14px; font-family: var(--sans); }
 .ed-widget > .ed-broken .button { flex: none; }
 .ed-make { margin: 0; font: 13px/20px var(--sans); }

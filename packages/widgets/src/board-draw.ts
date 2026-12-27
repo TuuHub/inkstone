@@ -1,7 +1,7 @@
 // How a board is drawn, by AntV X6. One drawing for both: the page a reader is
 // given and the canvas it is changed on, so that neither can look unlike the other.
 
-import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type Node as CellNode, type NodeMetadata } from '@antv/x6';
+import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
 import { CHARTS_CSS } from './board-kinds/charts.ts';
 import { CONTENT_CSS } from './board-kinds/content.ts';
@@ -9,6 +9,7 @@ import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { partHtml } from './board-parts.ts';
+import { holds, labelPlace, labelSize, type Box, type Hold, type Holds } from './board-routes.ts';
 import { INSET, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
@@ -61,7 +62,8 @@ export const BOARD_CSS = [
   '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red) .ink-person>i{background:${tint(36)}}`,
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
-  '.inkboard .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head)}',
+  // Lines of like length, so that no one letter is left alone on the last.
+  '.inkboard .ink-part .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head);text-wrap:balance}',
   '.inkboard .ink-section{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--hover);color:var(--ink-2)}',
   `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-section{border-color:${tint(45)};background:${tint(8)}}`,
   '.inkboard .ink-words{fill:var(--ink-2);font-family:var(--sans)}',
@@ -125,7 +127,12 @@ export function nodeOf(item: Node, z: number): NodeMetadata {
   };
 }
 
-const terminal = (end: End, side?: Side) => (typeof end !== 'string' ? { x: end[0], y: end[1] } : side ? { cell: end, port: side } : { cell: end, anchor: 'center', connectionPoint: 'boundary' });
+// Up to the very point: a circle that marks one would else stand between the line and the box.
+const terminal = (end: End, side?: Side, hold?: Hold) => {
+  if (typeof end !== 'string') return { x: end[0], y: end[1] };
+  if (hold) return { cell: end, anchor: { name: hold.side, args: hold.side === 'left' || hold.side === 'right' ? { dy: hold.by } : { dx: hold.by } }, connectionPoint: 'anchor' };
+  return side ? { cell: end, port: side, connectionPoint: 'anchor' } : { cell: end, anchor: 'center', connectionPoint: 'boundary' };
+};
 
 function lineLooks(item: Line) {
   const tone = `tone-${item.tone ?? 'none'}`;
@@ -135,16 +142,18 @@ function lineLooks(item: Line) {
   };
 }
 
-/** `router`: the one that goes around things takes long where there are very many lines. */
-export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'manhattan'): EdgeMetadata {
+/** `router`: the one that goes around things takes long where there are very many lines. `held`: where its ends have to take hold (board-routes.ts). */
+export function edgeOf(item: Line, z: number, router: 'manhattan' | 'orth' = 'manhattan', held: Holds = {}): EdgeMetadata {
+  // An end that is held leaves by its side, and not by whichever is nearest.
+  const toward = { ...(held.from ? { startDirections: [held.from.side] } : {}), ...(held.to ? { endDirections: [held.to.side] } : {}) };
   const between = typeof item.from === 'string' && typeof item.to === 'string';
   return {
     // Under the things, so that where they are taken hold of stays free; over what frames them.
     id: item.id, shape: 'edge', zIndex: z - 5000, data: { ...item },
-    source: terminal(item.from, item.fromSide), target: terminal(item.to, item.toSide),
+    source: terminal(item.from, item.fromSide, held.from), target: terminal(item.to, item.toSide, held.to),
     // Between two things it goes in right angles, around them. From or to a point it is straight.
     // What frames things is not in the way of the lines between them.
-    ...(between ? { router: router === 'orth' ? { name: 'orth' } : { name: 'manhattan', args: { padding: 16, excludeShapes: ['ink-frame'] } }, connector: { name: 'rounded', args: { radius: 8 } } } : {}),
+    ...(between ? { router: router === 'orth' ? { name: 'orth' } : { name: 'manhattan', args: { padding: 16, excludeShapes: ['ink-frame'], ...toward } }, connector: { name: 'rounded', args: { radius: 8 } } } : {}),
     ...lineLooks(item),
   };
 }
@@ -180,8 +189,13 @@ export function itemOf(cell: Cell): Item {
   const said = cell.getData<Item>();
   if (cell.isEdge()) {
     const end = (at: ReturnType<Edge['getSource']>): End => ('cell' in at ? String(at.cell) : [Math.round((at as { x: number }).x), Math.round((at as { y: number }).y)]);
-    const side = (key: 'fromSide' | 'toSide', at: ReturnType<Edge['getSource']>) => ('port' in at && at.port ? { [key]: at.port as Side } : {});
-    const { fromSide: _from, toSide: _to, ...rest } = said as Line;
+    const { fromSide, toSide, ...rest } = said as Line;
+    // One that was only held for the drawing says what was said of it, and no more.
+    const side = (key: 'fromSide' | 'toSide', at: ReturnType<Edge['getSource']>) => {
+      const was = key === 'fromSide' ? fromSide : toSide;
+      const by = 'port' in at && at.port ? at.port as Side : 'anchor' in at && typeof at.anchor === 'object' && at.anchor.args ? was : undefined;
+      return by ? { [key]: by } : {};
+    };
     return { ...rest, id: cell.id, from: end(cell.getSource()), to: end(cell.getTarget()), ...side('fromSide', cell.getSource()), ...side('toSide', cell.getTarget()) };
   }
   const node = cell as CellNode;
@@ -198,11 +212,42 @@ const placeOf = (cell: Cell) => (cell.getZIndex() ?? 0) + (cell.isEdge() ? 5000 
 /** Everything on the graph, the lowest first. */
 export const itemsOf = (graph: Graph): Item[] => graph.getCells().toSorted((a, b) => placeOf(a) - placeOf(b)).map(itemOf);
 
+/** Sets the lines so that none lies on another going the other way, and their words so that none lies under a thing. Again after anything moved. `pulled`: what a hand has hold of this moment, which is left as it is. */
+export function tidy(graph: Graph, pulled?: ReadonlySet<string>): void {
+  const boxes = new Map<string, Box>(graph.getNodes().map((node) => {
+    const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
+    return [node.id, { x, y, w, h, kind: node.getData<Node>().kind }];
+  }));
+  const edges = graph.getEdges().toSorted((a, b) => placeOf(a) - placeOf(b));
+  const lines = edges.map((edge) => itemOf(edge) as Line);
+  const held = holds(lines, boxes);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  edges.forEach((edge, at) => {
+    if (pulled?.has(edge.id)) return;
+    const item = lines[at]!;
+    const { source, target, router } = edgeOf(item, 0, (edge.getRouter() as { name?: string } | undefined)?.name === 'orth' ? 'orth' : 'manhattan', held.get(edge.id));
+    if (!same(edge.getSource(), source)) edge.setSource(source as never);
+    if (!same(edge.getTarget(), target)) edge.setTarget(target as never);
+    if (router && !same(edge.getRouter(), router)) edge.setRouter(router as never);
+  });
+  // What frames things holds the lines between them, and their words.
+  const inTheWay = [...boxes.values()].filter((box) => box.kind !== 'frame');
+  for (const edge of edges) {
+    const item = edge.getData<Line>();
+    const view = item.text ? graph.findViewByCell(edge) as EdgeView | null : null;
+    if (!view) continue;
+    const place = labelPlace((ratio) => view.getPointAtRatio(ratio) ?? { x: 0, y: 0 }, labelSize(item.text!), inTheWay);
+    const label = lineLooks(item).labels[0]!;
+    if (!same(edge.getLabelAt(0), { ...label, position: place })) edge.setLabelAt(0, { ...label, position: place });
+  }
+}
+
 /** Puts a list of things on the graph. */
 export function draw(graph: Graph, items: Item[]): void {
   const router = items.filter((item) => item.kind === 'line').length > 150 ? 'orth' : 'manhattan';
   const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, z, router)) : graph.createNode(nodeOf(item as Node, z))));
   graph.resetCells(cells);
+  tidy(graph);
 }
 
 let registered = false;

@@ -84,3 +84,9 @@ test('what draws code, formulas and QR codes is named with its licence', () => {
   const said = licencesOfParts();
   for (const name of ['highlight.js ', 'temml ', 'uqr ']) expect(said).toContain(name);
 });
+
+test('a long cell leaves the columns beside it room for their words', () => {
+  const widths = [...html('table', '功能 | 状态 | 负责人\n手机适配：触摸拖动、双指缩放、长按菜单 | 进行中 | 一个名字特别长的负责人甲').matchAll(/width:([\d.]+)%/gu)].map((one) => Number(one[1]));
+  // Of 360 pixels, three Han letters and the room around them.
+  expect(widths[1]! * 3.6).toBeGreaterThanOrEqual(3 * 14 + 24);
+});

@@ -17,6 +17,7 @@ import { CODE, textNodes } from '#text/nodes.ts';
 import type { Numbering } from '#text/numbering.ts';
 import { CiteNode } from '#text/paper.ts';
 import { t } from '#core/shared/words.ts';
+import { changedWidget } from '../board/changed.ts';
 import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, PlainCopy, isAddress, showChanges } from '#tiptap/index.ts';
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
@@ -202,7 +203,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
       HtmlBlock,
       Maths, Equation, MathKeys, CiteNode, References, Numbers.configure({ lang, numbering: countsBy }),
       Lint.configure({ grammar: grammarNow }),
-      Changes.configure({ deletedBlock: () => t('Deleted block') }),
+      Changes.configure({ deletedBlock: () => t('Deleted block'), redrawn: ['widget'], instead: (was, now) => changedWidget(was, now, () => t('Deleted block')) }),
       PlainCopy.configure({ about: saidBeside }),
       Asides,
       Find,

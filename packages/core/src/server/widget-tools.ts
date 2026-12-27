@@ -7,7 +7,8 @@ import { widgetGuide } from '../shared/text/widget-guide.ts';
 import { widgetPage } from '../shared/text/widgets.ts';
 import { said } from '../shared/words.ts';
 import { bodyId, type Post } from '../shared/model.ts';
-import { changeBoard, readBoard } from './boards.ts';
+import { checkChange, checkedCode, noted } from './board-notes.ts';
+import { changeBoard, readBoard, type Reader } from './boards.ts';
 import type { Config } from './config.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Texts } from './text.ts';
@@ -30,9 +31,11 @@ interface InPosts {
   /** What it last read of a text now says `to` where it said one of `from`, by its own doing. */
   renamed: (body: string, from: string[], to: string) => void;
   why: (input: Input) => string;
+  /** What it last had before it of the words on boards. */
+  reader: Reader;
 }
 
-export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, writing, renamed, why }: InPosts): Tool[] {
+export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, writing, renamed, why, reader }: InPosts): Tool[] {
   const boards = { store, texts, widgets };
   return [
     {
@@ -52,8 +55,8 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const before = from ? await widgets.code(String(from)) : '';
         if (before === null) throw missing('There is no widget at the address in from.');
         try {
-          const { src, notes } = await widgets.make(String(code), String(title).trim(), before);
-          return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...(notes.length ? { notes: notes.map(said) } : {}) };
+          const { src, notes } = await widgets.make(checkedCode(String(code)), String(title).trim(), before);
+          return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...noted(await widgets.code(src), notes.map(said)) };
         } catch (error) {
           if (error instanceof WidgetError) throw new Mistake(`${error.line ? `Line ${error.line}: ` : ''}${error.message}.`);
           throw error;
@@ -69,7 +72,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const code = input.address === undefined ? null : await widgets.code(String(input.address));
         if (input.post !== undefined && (code === null || isBoard(code))) {
           const post = found(input);
-          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''));
+          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''), reader);
         }
         if (code === null) throw missing('There is no widget at that address.');
         return code;
@@ -77,7 +80,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
     },
     {
       name: 'edit_board',
-      description: 'Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post.',
+      description: 'Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap.',
       needs: 'write',
       properties: {
         post: string('The post it stands in: its id, its slug, or its title.'),
@@ -90,13 +93,15 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const post = owned(input);
         const body = bodyId(post, langOf(input, post));
         writing(post.id);
-        const which = (input.board as { id?: unknown } | null)?.id;
-        const { id, src, own } = await changeBoard(boards, body, typeof which === 'string' ? which : '', input.board, by, () => void owned(input));
+        const which = String((input.board as { id?: unknown } | null)?.id ?? '');
+        // Only for its fields: without the reader, so that the agent is not taken to have seen these words.
+        const gone = checkChange(input.board, await readBoard(boards, body, which));
+        const { id, src, own, now, covers } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader);
         if (own) {
-          unread.noteBody(post.id, body, own.before, own.update, by, why(input));
+          unread.noteBody(post.id, body, own.before, own.update, by, why(input), true);
           renamed(body, own.was, src);
         }
-        return { changed: own !== undefined, board: id, address: src };
+        return { changed: own !== undefined, board: id, address: src, ...(now ? { now } : {}), ...(covers ? { covers } : {}), ...noted(await widgets.code(src), gone) };
       },
     },
   ];

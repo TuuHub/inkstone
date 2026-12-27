@@ -28,7 +28,7 @@ const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
 const { boardFrom, boardCode } = await import('#widgets/board.ts');
-const { joinLive, liveName, readLive, writeLive } = await import('#widgets/board-live.ts');
+const { joinLive, liveName, readLive, tookLive, writeLive } = await import('#widgets/board-live.ts');
 type Asks = import('#core/server/ask.ts').Asks;
 
 const port = 4793;
@@ -249,6 +249,98 @@ test('what people do on the board meanwhile stays, and reading it shows that', a
   expect(now().b).toMatchObject({ y: 70, text: 'B' });
   const read = boardFrom(JSON.stringify(await tool('read', { post, widget: name })));
   expect(read.items).toEqual(readLive(map)!.items);
+});
+
+test('that only a board was changed is told, and it is held against as it was, whoever went on with it', async () => {
+  const { post, doc, map, src, canvas, name } = await boardPost('Seen', [card('a', 0), card('b', 300)]);
+  await change(post, { items: [{ id: 'a', text: 'Draft' }] });
+  expect(app.store.get('post', post)!.unread).toMatchObject({ boards: [post], jobs: [{ why: 'Plan it' }] });
+  // Then somebody moves a thing, and the picture there is theirs, with the agent's words in it.
+  await canvas((items) => items.map((item) => (item.id === 'b' ? { ...item, x: 500 } : item)));
+  const theirs = (await app.widgets.make(boardCode({ ...readLive(map)!, id: name }), 'Plan')).src;
+  const since = Y.encodeStateVector(doc);
+  const node = doc.getXmlFragment('default').toArray().find((one): one is Y.XmlElement => one instanceof Y.XmlElement && one.nodeName === 'widget')!;
+  doc.transact(() => { node.setAttribute('src', theirs); tookLive(map, boardCode({ ...readLive(map)!, id: name })); });
+  app.store.write(post, Y.encodeStateAsUpdate(doc, since), 'owner');
+  const { doc: before } = await (await call(`/api/posts/${post}/without`, 'POST', { body: post })).json() as { doc: { content: { type: string; attrs: { src: string } }[] } };
+  const held = before.content.find((one) => one.type === 'widget')!.attrs.src;
+  expect((await boardAt(held)).items.map((item) => [item.text, (item as { x: number }).x])).toEqual([['A', 0], ['B', 500]]);
+  // Nothing of that is kept.
+  expect(src()).toBe(theirs);
+  // With words of the text changed too, it is the text that was changed.
+  await tool('write', { post, edits: [{ find: 'After.', replace: 'Later.' }] });
+  expect(app.store.get('post', post)!.unread!.boards).toBeUndefined();
+});
+
+/** The words of a column, a line each. */
+const column = (id: string, x: number, ...lines: string[]) => ({ id, kind: 'kanban', x, y: 0, text: lines.join('\n') });
+const wordsOn = (now: () => Record<string, any>, id: string) => String(now()[id]?.text ?? '').split('\n');
+const write = (items: any[], id: string, text: string) => items.map((item) => (item.id === id ? { ...item, text } : item));
+
+test('an agent writes on top of what it read: what a person wrote since stays, and where both rewrote a word it is told', async () => {
+  const { post, canvas, now, name } = await boardPost('Together', [column('todo', 0, 'Todo', 'Cover'), { id: 'n', kind: 'note', x: 300, y: 0, text: 'Out on 15 May' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'todo', 'Todo\nCover\nBy a person'));
+  const said = await change(post, { items: [{ id: 'todo', text: 'Todo\nCover\nBy the agent' }] });
+  expect(wordsOn(now, 'todo')).toEqual(['Todo', 'Cover', 'By a person', 'By the agent']);
+  expect(said.now).toEqual({ todo: { text: 'Todo\nCover\nBy a person\nBy the agent' } });
+  // Said again as it was, on what it was told: nothing twice.
+  await change(post, { items: [{ id: 'todo', text: said.now.todo.text, x: 10 }] });
+  expect(wordsOn(now, 'todo')).toEqual(['Todo', 'Cover', 'By a person', 'By the agent']);
+
+  // Both rewrote the same words: nothing is written, and it hears how they stand.
+  await canvas((items) => write(items, 'n', 'Out on 18 May'));
+  const refused = await change(post, { items: [{ id: 'n', text: 'Out on 20 May' }, { id: 'todo', x: 50 }] });
+  expect(refused.error).toContain('Out on 18 May');
+  expect(now().n.text).toBe('Out on 18 May');
+  expect(now().todo.x).toBe(10);
+  expect(await change(post, { items: [{ id: 'n', text: 'Out on 20 May, not 18' }] })).toMatchObject({ changed: true });
+
+  // Nor is a thing taken away that was written on since.
+  await canvas((items) => write(items, 'todo', 'Todo\nLate'));
+  expect((await change(post, { items: [{ id: 'todo', gone: true }] })).error).toContain('Late');
+  expect(now().todo).toBeDefined();
+  expect(await change(post, { items: [{ id: 'todo', gone: true }] })).toMatchObject({ changed: true });
+  expect(now().todo).toBeUndefined();
+});
+
+test.each(['from', 'to'])('a card an agent moved goes back when that is taken back, once, and what a person added to the column it went %s stays', async (where) => {
+  const { post, canvas, now, src } = await boardPost(`Moved ${where}`, [column('a', 0, 'A', 'Minutes', 'Cover', 'Survey'), column('b', 300, 'B', 'Year')]);
+  await change(post, { items: [{ id: 'a', text: 'A\nMinutes\nCover' }, { id: 'b', text: 'B\nYear\nSurvey' }] });
+  const id = where === 'from' ? 'a' : 'b';
+  await canvas((items) => write(items, id, `${items.find((item) => item.id === id).text}\nAdded`));
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(wordsOn(now, 'a').toSorted()).toEqual(['A', ...(where === 'from' ? ['Added'] : []), 'Cover', 'Minutes', 'Survey']);
+  expect(wordsOn(now, 'b')).toEqual(['B', 'Year', ...(where === 'to' ? ['Added'] : [])]);
+  expect((await boardAt(src())).items.map((item) => item.text)).toEqual([now().a.text, now().b.text]);
+});
+
+test('taking an agent\'s change back keeps what a person wrote on what the agent put there', async () => {
+  const { post, canvas, now } = await boardPost('Written on', [column('a', 0, 'A', 'One')]);
+  await change(post, { items: [{ id: 'a', text: 'A\nOne\nCard' }, column('new', 300, 'New'), column('left', 600, 'Alone')] });
+  await canvas((items) => write(write(items, 'a', 'A\nOne\nCard, by Friday'), 'new', 'New\nMy own'));
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(wordsOn(now, 'a')).toEqual(['A', 'One', 'Card, by Friday']);
+  expect(wordsOn(now, 'new')).toEqual(['New', 'My own']);
+  expect(now().left).toBeUndefined();
+});
+
+test('a write to a board is answered with the words as they now stand, and with what will look wrong on it', async () => {
+  const { post, canvas, now, name } = await boardPost('Both said', [column('todo', 0, 'Todo'), { id: 'below', kind: 'card', x: 0, y: 320, text: 'Below' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'todo', 'Todo\nBy a person'));
+  const said = await change(post, { items: [{ id: 'todo', text: `Todo\n${Array.from({ length: 10 }, (_, n) => `Card ${n}`).join('\n')}` }, { id: 'ghost', gone: true }] });
+  expect(wordsOn(now, 'todo')).toContain('By a person');
+  expect(said.now).toEqual({ todo: { text: now().todo.text } });
+  expect(said.covers).toEqual([expect.stringContaining('"below"')]);
+  expect(said.notes).toEqual(['There was no item "ghost" to take away.', expect.stringMatching(/^"todo" grows .* runs into "below"/u)]);
+});
+
+test('a change that makes one thing lie over another says so', async () => {
+  const { post } = await boardPost('Crowded', [column('todo', 0, 'Todo'), { id: 'below', kind: 'card', x: 0, y: 320, text: 'Below' }]);
+  expect((await change(post, { items: [{ id: 'todo', text: 'Todo\nOne' }] })).covers).toBeUndefined();
+  const grown = await change(post, { items: [{ id: 'todo', text: `Todo\n${Array.from({ length: 10 }, (_, n) => `Card ${n}`).join('\n')}` }] });
+  expect(grown.covers).toEqual([expect.stringContaining('"below"')]);
 });
 
 test('a board is changed only where the post may be written in, and what is wrong is said plainly', async () => {

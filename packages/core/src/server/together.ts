@@ -6,7 +6,8 @@
 import { createHash } from 'node:crypto';
 
 import { align } from '../../../merge/src/index.ts';
-import type { Database } from './db.ts';
+import type { Words } from './boards.ts';
+import { BESIDE, type Database } from './db.ts';
 
 interface Script {
   /** What stands where each block did, or null for the block itself. */
@@ -131,6 +132,14 @@ export class Seen {
     this.put(agent, `${id}:fields`, last ? { ...last, since: { ...last.since, ...of(fields, sync) } } : { at: '', sync, since: {} } satisfies Look);
   }
   looked = (agent: string, id: string): Look | null => this.kept(agent, `${id}:fields`);
+
+  /** The words it last had before it on a board of a text. */
+  board = (agent: string, body: string, board: string): Words | null => this.kept(agent, `${body}:board:${board}`);
+  sawBoard(agent: string, body: string, board: string, words: Words): void {
+    // Where a row holds no more, the board is taken as never read.
+    const most = (this.db.most ?? Infinity) - BESIDE;
+    this.put(agent, `${body}:board:${board}`, new TextEncoder().encode(JSON.stringify(words)).length > most ? null as never : words);
+  }
 
   /** These were in a list it was shown. */
   list(agent: string, model: string, ids: string[], sync: number): void {

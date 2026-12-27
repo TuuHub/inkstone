@@ -2,11 +2,13 @@
 // people may be on it. What they are doing is in the board's live map, in the
 // same document as the text: a change goes into that map field by field, so what
 // is not named stays theirs, and it reaches every open canvas as one update
-// together with the new picture in the text.
+// together with the new picture in the text. Words are written on top of what
+// the agent last had before it, so that it drops none that it has not seen.
 
 import * as Y from 'yjs';
 
-import { boardCode, BoardError, boardFrom, boardIds, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
+import { mergeText } from '../../../merge/src/words.ts';
+import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
 import { joinLive, liveName, readLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
@@ -16,6 +18,16 @@ import type { Texts } from './text.ts';
 import type { Widgets } from './widgets.ts';
 
 export interface Boards { store: Store; texts: Texts; widgets: Widgets }
+
+/** What people write on the things of a board, by the thing. */
+export type Words = Record<string, { text?: string; code?: string }>;
+/** What one agent last had before it of the words on a board. */
+export interface Reader {
+  knew: (body: string, board: string) => Words | null;
+  saw: (body: string, board: string, words: Words) => void;
+}
+const WRITTEN = ['text', 'code'] as const;
+const wordsOf = (board: Board): Words => Object.fromEntries(board.items.map((item) => [item.id, { text: item.text ?? '', ...('code' in item && item.code ? { code: item.code } : {}) }]));
 
 /** One board of a text, and each place it stands in. */
 interface Standing { id: string; code: string; title: string; places: Y.XmlElement[] }
@@ -87,6 +99,55 @@ function patched(before: Board, said: unknown): Board {
   return next;
 }
 
+/**
+ * A change as it goes on top of the board that is there now, where others may
+ * have written since the agent read it: both are kept, and where both rewrote the
+ * same words nothing is written. `told`: what stands there now and is other than
+ * what the agent said, for it to hear. `clashed`: what stood in the way.
+ */
+function against(knew: Words, now: Board, said: unknown): { said: unknown; told: Words; clashed: Words } {
+  const [told, clashed]: [Words, Words] = [{}, {}];
+  const items = (said as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return { said, told, clashed };
+  const there = new Map(now.items.map((item) => [item.id, item as Item & { code?: string }]));
+  const next = items.map((one: unknown) => {
+    const { id } = (one ?? {}) as { id?: unknown };
+    const current = typeof id === 'string' ? there.get(id) : undefined;
+    if (!current || !Object.hasOwn(knew, current.id)) return one;
+    const item = { ...(one as Record<string, unknown>) };
+    for (const field of WRITTEN) {
+      const was = knew[current.id]![field];
+      const theirs = current[field] ?? '';
+      if (was === undefined || was === theirs) continue;
+      // Taken away, it would take along what the agent never saw.
+      if (item.gone === true) { (clashed[current.id] ??= {})[field] = theirs; continue; }
+      const mine = item[field] === null ? '' : item[field];
+      if (typeof mine !== 'string' || mine === theirs) continue;
+      const merged = mergeText(was, mine, theirs, { lines: true });
+      if (merged === null) (clashed[current.id] ??= {})[field] = theirs;
+      else if (merged !== mine) {
+        item[field] = merged || null;
+        (told[current.id] ??= {})[field] = merged;
+      }
+    }
+    return item;
+  });
+  return { said: { ...(said as object), items: next }, told, clashed };
+}
+
+/** What the agent has before it now: what it knew, and what it has just said or been told. */
+function learned(knew: Words | null, said: unknown): Words {
+  const all: Words = { ...knew };
+  for (const item of ((said as { items?: unknown }).items ?? []) as Record<string, unknown>[]) {
+    const id = item.id as string;
+    if (item.gone === true) { delete all[id]; continue; }
+    for (const field of WRITTEN) if (field in item) all[id] = { ...all[id], [field]: (item[field] ?? '') as string };
+  }
+  return all;
+}
+
+const sayClash = (clashed: Words): string => `Somebody else wrote there since you read it, where you would write. Nothing was written. It now says: ${JSON.stringify(clashed)}. Send your change again with theirs in it`;
+
 /** As short as it can be said: without the sizes that every one of a kind has. */
 const short = (board: Board): string => boardCode({
   ...board,
@@ -106,7 +167,7 @@ function plainly(error: unknown): never {
 }
 
 /** The board as it is this moment: what people have on their canvas, or else the code in the text. */
-export async function readBoard({ store, texts, widgets }: Boards, body: string, which: string): Promise<string> {
+export async function readBoard({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader): Promise<string> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   for (;;) {
@@ -116,7 +177,9 @@ export async function readBoard({ store, texts, widgets }: Boards, body: string,
     try {
       const board = pick(standing(texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
-      return short(readLive(map) ? doc.transact(() => joined(map, board)) : { ...boardFrom(board.code), id: board.id });
+      const read = readLive(map) ? doc.transact(() => joined(map, board)) : { ...boardFrom(board.code), id: board.id };
+      reader?.saw(body, board.id, wordsOf(read));
+      return short(read);
     } catch (error) {
       return plainly(error);
     }
@@ -135,15 +198,19 @@ async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<
   try { return await mine; } finally { if (turns.get(body) === mine) turns.delete(body); }
 }
 
-/** What came of a change. `own`: the change itself and the text just before it, for whoever may take it back. */
-export interface Changed { id: string; src: string; own?: { before: Uint8Array; update: Uint8Array; was: string[] } }
+/**
+ * What came of a change. `own`: the change itself and the text just before it,
+ * for whoever may take it back. `now`: words that stand there otherwise than
+ * said, with what others wrote. `covers`: what has come to lie over what.
+ */
+export interface Changed { id: string; src: string; now?: Words; covers?: string[]; own?: { before: Uint8Array; update: Uint8Array; was: string[] } }
 
 /**
  * Changes a board in a text, naming only what changes, and writes nothing where
  * that is how it already is. `still`: asked once more after the last wait, and
  * throws where the change may no longer be made.
  */
-export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string, still?: () => void): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by, still));
+export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by, still, reader));
 
 /**
  * Takes the pictures anew of the boards of a text whose picture does not say
@@ -163,7 +230,7 @@ export async function refreshBoards(boards: Boards, body: string, by: string): P
 }
 
 /** `said` null: nothing is changed, only the picture brought up to the map. */
-async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void): Promise<Changed> {
+async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader): Promise<Changed> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   let picture = { code: '', src: '' };
@@ -175,11 +242,27 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const board = pick(standing(texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
       const since = Y.encodeStateVector(doc);
-      const [was, next] = doc.transact(() => {
+      const knew = said === null ? null : reader?.knew(body, board.id) ?? null;
+      const [was, next, meant] = doc.transact(() => {
         const live = joined(map, board);
-        return [live, said === null ? live : { ...patched(live, said), id: board.id }] as const;
+        if (said === null) return [live, live, null] as const;
+        const meant = against(knew ?? {}, live, said);
+        if (Object.keys(meant.clashed).length) {
+          // It has been told how that stands, and its next change is made on it.
+          const all = { ...knew };
+          for (const [id, words] of Object.entries(meant.clashed)) all[id] = { ...all[id], ...words };
+          reader!.saw(body, board.id, all);
+          throw new BoardError(sayClash(meant.clashed));
+        }
+        return [live, { ...patched(live, meant.said), id: board.id }, meant] as const;
       });
-      if (boardCode(next) === (said === null ? boardCode({ ...boardFrom(board.code), id: board.id }) : boardCode(was))) return { id: board.id, src: String(board.places[0]!.getAttribute('src')) };
+      /** What the agent is told beside the change, and what it has read with that. */
+      const heard = (): Pick<Changed, 'now'> => {
+        if (!meant) return {};
+        reader?.saw(body, board.id, learned(knew, meant.said));
+        return Object.keys(meant.told).length ? { now: meant.told } : {};
+      };
+      if (boardCode(next) === (said === null ? boardCode({ ...boardFrom(board.code), id: board.id }) : boardCode(was))) return { id: board.id, src: String(board.places[0]!.getAttribute('src')), ...heard() };
       const code = boardCode(next);
       if (picture.code !== code && taken < AGAIN) {
         picture = { code, src: (await widgets.make(code, board.title)).src };
@@ -201,7 +284,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const update = Y.encodeStateAsUpdate(doc, since);
       store.room(state.length + update.length);
       if (store.write(body, update, by) === null) throw missing('That post is gone.');
-      return { id: board.id, src: picture.src, own: { before, update: Y.encodeStateAsUpdate(doc, begun), was: old } };
+      const covers = said === null ? [] : covered(was, next);
+      return { id: board.id, src: picture.src, ...heard(), ...(covers.length ? { covers } : {}), own: { before, update: Y.encodeStateAsUpdate(doc, begun), was: old } };
     }
   } catch (error) {
     return plainly(error);

@@ -4,6 +4,8 @@
 //   {"board":1,"items":[{"id":"a","kind":"box","x":0,"y":0,"text":"Draft"},
 //                       {"id":"a-b","kind":"line","from":"a","to":"b"}]}
 
+import { mergeKept } from '../../merge/src/words.ts';
+
 /** The components every board has, by what they are for. A board can bring more of its own, and \`html\` runs anything. */
 export const GROUPS = {
   shapes: ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'frame'],
@@ -186,7 +188,9 @@ function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): Ite
   const [before, now] = [was, mine] as unknown as Record<string, unknown>[];
   for (const key of new Set([...Object.keys(before!), ...Object.keys(now!)])) {
     if (same(before![key], now![key])) continue;
-    if (now![key] === undefined) delete out[key];
+    // Words that both wrote are brought together: neither's are dropped.
+    if (key === 'text') out[key] = mergeKept(String(before![key] ?? ''), String(now![key] ?? ''), String(out[key] ?? '')).text || undefined;
+    else if (now![key] === undefined) delete out[key];
     else out[key] = now![key];
   }
   // Both together can be nothing, as when one made a line of what the other sized.
@@ -243,4 +247,36 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     out.splice(under ? out.findIndex((one) => one.id === under.id) + 1 : 0, 0, taken!);
   }
   return whole(out, parts, base.id ?? theirs.id ?? mine.id);
+}
+
+/** About how many lines of `wide` points the words come to: nothing here can measure them. */
+function rows(text: string, wide: number): number {
+  const room = Math.max(1, wide / 8);
+  // Han and kana are twice as wide as the letters of a line.
+  return text.split('\n').reduce((all, line) => all + Math.max(1, Math.ceil([...line].reduce((sum, letter) => sum + (letter > '\u2e7f' ? 2 : 1), 0) / room)), 0);
+}
+/** About how tall a thing is drawn: one that shows its words line by line grows with them (board-draw.ts). */
+function tall({ kind, w, h, text = '' }: Node): number {
+  if (kind === 'kanban') return Math.max(h, 44 + text.split('\n').slice(1).filter((line) => line.trim()).reduce((all, card) => all + 22 + 20 * rows(card, w - 40), 0));
+  if (kind === 'table' || kind === 'list' || kind === 'checklist' || kind === 'timeline') return Math.max(h, 16 + 30 * rows(text, w - 40));
+  if (kind === 'note' || kind === 'card' || kind === 'text' || kind === 'rect' || kind === 'rounded') return Math.max(h, 4 + 20 * rows(text, w - 24));
+  return h;
+}
+
+/** What a change made lie over something else that it did not lie over before, in words for whoever made it. */
+export function covered(was: Board, now: Board): string[] {
+  const boxes = ({ items }: Board) => new Map(items.filter((item): item is Node => item.kind !== 'line' && item.kind !== 'frame').map((item) => [item.id, { x: item.x, y: item.y, right: item.x + item.w, foot: item.y + tall(item) }]));
+  const [before, after] = [boxes(was), boxes(now)];
+  type Box = { x: number; y: number; right: number; foot: number };
+  const meet = (a?: Box, b?: Box) => Boolean(a && b && a.x < b.right && b.x < a.right && a.y < b.foot && b.y < a.foot);
+  const found: string[] = [];
+  const all = [...after];
+  const changed = new Set(all.filter(([id, box]) => JSON.stringify(before.get(id)) !== JSON.stringify(box)).map(([id]) => id));
+  for (const [index, [id, box]] of all.entries()) {
+    for (const [other, under] of all.slice(index + 1)) {
+      if ((changed.has(id) || changed.has(other)) && meet(box, under) && !meet(before.get(id), before.get(other))) found.push(`"${id}" (down to y ${box.foot}) and "${other}" (down to y ${under.foot}) now overlap`);
+      if (found.length === 8) return found;
+    }
+  }
+  return found;
 }

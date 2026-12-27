@@ -4,7 +4,7 @@ import { isSource } from '../../../core/src/shared/blocks/safe.ts';
 import { codeHtml } from '../../../core/src/shared/text/code.ts';
 import { MATHS } from '../../../text/src/maths-style.ts';
 import { byTemml } from '../../../text/src/temml.ts';
-import type { Content } from '../board.ts';
+import { SIZES, type Content } from '../board.ts';
 import { escaped, lined, tint, TONED, type Draw } from './kind.ts';
 
 const MARKED = /^\s*(?:[-*+]\s+)?\[([ xX]?)\]\s*(.*)$/u;
@@ -22,17 +22,32 @@ const cells = (line: string) => line.trim().replace(/^\||(?<!\\)\|$/gu, '').spli
 /** How much room the words of a cell ask for: Han and kana are twice as wide. */
 const WIDE = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uff60\u{20000}-\u{3ffff}]/u;
 const long = (text: string) => [...text].reduce((sum, letter) => sum + (WIDE.test(letter) ? 2 : 1), 0);
-const table: Draw = (_first, _rest, text) => {
-  const rows = text.split('\n').filter((line) => line.trim()).map(cells)
-    .filter((row) => !(row.every((cell) => /^:?-*:?$/u.test(cell)) && row.some((cell) => cell.includes('---'))));
+/** How wide each column is, of 100, in a table so many pixels wide. */
+export function columns(rows: string[][], width: number): number[] {
+  const many = Math.max(...rows.map((row) => row.length));
+  const longest = Array.from({ length: many }, (_, at) => Math.max(...rows.map((row) => long(row[at] ?? ''))));
+  // Set here and not left to the browser, which breaks a short word into letters beside a long one. Each column
+  // first has what a few words of its own need, however long its neighbours are, and the rest goes by what is left to say.
+  const room = (letters: number) => letters * LETTER + PADDING;
+  const least = longest.map((one) => room(Math.min(8, Math.max(4, one))));
+  const more = longest.map((one, at) => Math.max(0, room(Math.min(24, one)) - least[at]!));
+  const sum = (all: number[]) => all.reduce((so, one) => so + one, 0);
+  const left = width - sum(least);
+  const given = left > 0 ? least.map((one, at) => one + left * (sum(more) ? more[at]! / sum(more) : one / sum(least))) : least;
+  return given.map((one) => (one / sum(given)) * 100);
+}
+const LETTER = 7;
+const PADDING = 25;
+export const tableRows = (text: string): string[][] => text.split('\n').filter((line) => line.trim()).map(cells)
+  .filter((row) => !(row.every((cell) => /^:?-*:?$/u.test(cell)) && row.some((cell) => cell.includes('---'))));
+
+const table: Draw = (_first, _rest, text, width = SIZES.table[0]) => {
+  const rows = tableRows(text);
   if (!rows.length) return '<div class="ink-table"></div>';
   const [head, ...body] = rows as [string[], ...string[][]];
-  const many = Math.max(...rows.map((row) => row.length));
-  // Set here and not left to the browser, which breaks a short word into letters beside a long one.
-  const wide = Array.from({ length: many }, (_, at) => 3 + Math.min(24, Math.max(...rows.map((row) => long(row[at] ?? '')))));
-  const all = wide.reduce((sum, one) => sum + one, 0);
+  const wide = columns(rows, width);
   const row = (said: string[], tag: string) => `<tr>${wide.map((_, at) => `<${tag}>${escaped(said[at] ?? '')}</${tag}>`).join('')}</tr>`;
-  return `<div class="ink-table"><table><colgroup>${wide.map((one) => `<col style="width:${(one / all * 100).toFixed(2)}%">`).join('')}</colgroup><thead>${row(head, 'th')}</thead><tbody>${body.map((one) => row(one, 'td')).join('')}</tbody></table></div>`;
+  return `<div class="ink-table"><table><colgroup>${wide.map((one) => `<col style="width:${one.toFixed(2)}%">`).join('')}</colgroup><thead>${row(head, 'th')}</thead><tbody>${body.map((one) => row(one, 'td')).join('')}</tbody></table></div>`;
 };
 
 const code: Draw = (first, rest, text) => {

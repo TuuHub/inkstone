@@ -167,7 +167,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [...LANG],
         markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
-        board: [{ type: 'object', description: 'Changes its board: see guide of read.' }, 'edit_board'],
+        board: [{ type: 'object', description: 'Changes its board: see read.' }, 'edit_board'],
         version: [string('With markdown: the version read or your last write gave. What others wrote stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
@@ -185,7 +185,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         const steps = [
           ...(given(text) ? [{ name: 'edit_post', input: { ...only(input, 'post', 'lang', 'version'), ...text, ...matter }, missing: NEW }] : []),
           // After the text, which may have been sent with the board's old address in it.
-          ...(board === undefined ? [] : [{ name: 'edit_board', input: { ...only(input, 'post', 'lang'), board, ...matter }, after: given(text) ? 'The text was changed, but not the board' : undefined, missing: NEW }]),
+          ...(board === undefined ? [] : [{ name: 'edit_board', input: { ...only(input, 'post', 'lang'), board, ...matter }, after: given(text) ? 'The text was changed, but not the board' : undefined }]),
           ...(given(fields) ? [{ name: 'set_post', input: { ...only(input, 'post', 'lang'), ...fields, ...matter }, after: 'The text was changed, but not the fields', missing: NEW }] : []),
         ];
         if (!steps.length) throw new Mistake('Say what to change: edits, markdown, board, or a field such as title or tags.');
@@ -294,7 +294,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gives Markdown for write to put in: a file kept here, a link card, a widget, or part of a picture.',
+      description: () => 'Gives Markdown for write to put in: a kept file, link card, widget, whiteboard or part of a picture.',
       properties: {
         file: [string('Address of a picture, sound, film or paper to fetch and keep.'), 'add_file'],
         data: [string('Or the file in base64, with type.'), 'add_file'],
@@ -302,7 +302,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of.'), 'make_link_card'],
-        code: [string('A widget: all its code, React (JSX), HTML or a board. See guide of read.'), 'make_widget'],
+        code: [string('React, HTML or whiteboard {"board":1,"items":[{id,kind,x,y,text}]}. See guide of read.'), 'make_widget'],
         from: [string('With code: the widget being changed.'), 'make_widget'],
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],

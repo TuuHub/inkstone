@@ -8,6 +8,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { licenceTexts } from '../../../src/parts/licences.ts';
+import { ja } from '../../core/src/shared/words/ja.ts';
+import { zh } from '../../core/src/shared/words/zh.ts';
+
+/** What a board's page says, taken out of the interface's words: the page has no room for all of them. */
+const BOARD_SAYS = ['Open large', 'Smaller', 'Larger', 'Fit the window', 'Close'] as const;
+const SAID = JSON.stringify(Object.fromEntries(Object.entries({ zh, ja }).map(([tongue, book]) => [tongue, Object.fromEntries(BOARD_SAYS.map((words) => [words, book[words]]))])));
 
 /** What a file brings, by the names it is asked for with. */
 const PARTS: Record<string, { gives: Record<string, string>; needs?: string[] }> = {
@@ -58,7 +64,7 @@ export async function buildParts(out: string): Promise<void> {
   // Not libraries of a widget: what lays a person's changes over one, what they are made with, and what draws a board.
   await Promise.all(['lay', 'hand', 'board'].map(async (name) => {
     // A board's page takes its colours and its letters with it.
-    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' } });
+    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' }, define: { __SAID__: SAID } });
     if (!built.success) throw new AggregateError(built.logs, name);
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));

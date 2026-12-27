@@ -20,8 +20,9 @@ export const SHAPES: Record<Shape, Draw> = {
   cylinder: shape('cylinder', `<i></i>${piece('0 0 2 2', 'M0 1A1 1 0 0 1 2 1A1 1 0 0 1 0 1Z')}${piece('0 0 2 1', 'M0 0A1 1 0 0 0 2 0')}`),
   // A wave and a half, so that it is lowest in the middle, where a line takes hold.
   document: shape('document', `<i></i>${piece('0 0 6 2', 'M0 0V1C.35.45.65 0 1 0C1.73 0 2.27 2 3 2S4.27 0 5 0C5.35 0 5.65.45 6 1V0')}`),
-  // The arms are a rule of their own, at half the height and as wide as the box: that is where lines take hold at either side.
-  actor: shape('actor', '<i></i><svg viewBox="0 0 40 56" aria-hidden="true"><circle cx="20" cy="10" r="9"/><path d="M20 19V38M8 56L20 38L32 56"/></svg>'),
+  // The arms are at half the height, where lines take hold at either side, and short of the sides of the box: a line stops
+  // at the box, clear of the hand, and is not taken for more arm.
+  actor: shape('actor', '<svg viewBox="0 0 40 56" aria-hidden="true"><circle cx="20" cy="10" r="9"/><path d="M4 28H36M20 19V38M8 56L20 38L32 56"/></svg>'),
   note: shape('note'),
 };
 
@@ -65,11 +66,10 @@ export const SHAPES_CSS: string[] = [
   '.inkboard .ink-document{padding-bottom:var(--space-5)}',
   '.inkboard .ink-document>i{bottom:calc(var(--space-3) + var(--half));border-width:var(--hair) var(--hair) 0}',
   '.inkboard .ink-document>svg{bottom:var(--half);height:var(--space-3)}',
-  // The name stays under the feet: the figure grows no taller than the width lets it.
-  '.inkboard .ink-actor{justify-content:flex-end;min-height:var(--h);padding:0;--h:112px}',
-  '.inkboard .ink-actor>i{position:absolute;inset:50% 0 auto;height:0;border:0;border-top:var(--hair) solid var(--ink-2);background:none}',
+  // The figure stays in the middle, where lines take hold: what a long name needs below it, it has above it too.
+  '.inkboard .ink-actor{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 56px 1fr;min-height:var(--h);padding:0;--h:112px}',
+  '.inkboard .ink-actor>p{grid-row:3;align-self:end}',
   '.inkboard .ink-actor>svg{position:absolute;left:50%;top:calc(50% - 28px);width:40px;height:56px;translate:-50%;overflow:visible;stroke:var(--ink-2)}',
-  `.inkboard ${TONED}>.ink-actor>i{border-color:var(--hue)}`,
   `.inkboard ${TONED}>.ink-actor>svg{stroke:var(--hue)}`,
   '.inkboard .ink-actor>svg>path{fill:none}',
   // Paper of its own colour, yellow where none is said.

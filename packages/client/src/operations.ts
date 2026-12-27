@@ -406,7 +406,7 @@ export interface Operations {
     block?: string;
   }, how?: How): Promise<{ deleted: boolean; can_be_restored_for_days?: number }>;
 
-  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post. */
+  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap. */
   edit_board(input: {
     /** The post it stands in: its id, its slug, or its title. */
     post: string;
@@ -416,7 +416,14 @@ export interface Operations {
     board: Record<string, unknown>;
     /** What for, in a few words of the owner's language. */
     why?: string;
-  }, how?: How): Promise<{ changed: boolean; board: string; address: string }>;
+  }, how?: How): Promise<{
+    notes?: string[];
+    changed: boolean;
+    board: string;
+    address: string;
+    now?: Record<string, { text?: string; code?: string }>;
+    covers?: string[];
+  }>;
 
   /** Changes the text. Give edits (each find must occur exactly once in the Markdown read_post returned) or the whole markdown, with the version you made it from. To translate a post, write its other language with lang and markdown. */
   edit_post(input: {
@@ -621,7 +628,7 @@ export interface Operations {
     title: string;
     /** The address of the widget this one replaces. What a person changed on that one is carried over. */
     from?: string;
-  }, how?: How): Promise<{ address: string; page: string; markdown: string; notes?: string[] }>;
+  }, how?: How): Promise<{ notes?: string[]; address: string; page: string; markdown: string }>;
 
   /** Gives a version a name, which keeps it for good and makes it easy to find. Without version, the text as it is now. */
   name_version(input: {

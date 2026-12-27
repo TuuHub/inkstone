@@ -7,7 +7,7 @@ import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
 import { readLive, writeLive } from '#widgets/board-live.ts';
-import { draw, edgeOf, itemOf, nodeOf, redraw } from '#widgets/board-draw.ts';
+import { draw, edgeOf, itemOf, nodeOf, redraw, tidy } from '#widgets/board-draw.ts';
 import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
 
 /** Where what is done here comes from. */
@@ -24,6 +24,8 @@ export const raise = (cells: Cell[], from: number): void => cells.toSorted((a, b
 export interface Live {
   /** Writes what was done and is not written yet. */
   flush: () => void;
+  /** And puts on the graph, now, what others did and is not on it yet. */
+  catchUp: () => void;
   /** What comes now is taken back apart from what came before. */
   step: () => void;
   undo: () => void;
@@ -67,6 +69,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     window.clearTimeout(beat);
     beat = 0;
     if (!touched.size) return;
+    const pulled = new Set(held ? [...touched, ...(drawing ? [drawing] : [])] : []);
     const board = readLive(map)!;
     const items = new Map(board.items.map((item) => [item.id, item]));
     /** New ones, and those brought to the front. */
@@ -98,6 +101,11 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     }
     if (!changed) return;
     last = performance.now();
+    // What moved may have brought two lines onto one another, or a thing over the words of one.
+    const before = following;
+    following = true;
+    tidy(graph, pulled);
+    following = before;
     const lifted = new Set(raised.map(([, id]) => id));
     const list = [
       ...board.items.flatMap(({ id }) => (lifted.has(id) || !items.has(id) ? [] : [items.get(id)!])),
@@ -160,6 +168,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     try {
       graph.startBatch('live');
       follow();
+      tidy(graph);
       graph.stopBatch('live');
       asked.followed();
     } catch (error) {
@@ -204,7 +213,8 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   const can = () => asked.can(undo.undoStack.length > 0, undo.redoStack.length > 0);
   for (const event of ['stack-item-added', 'stack-item-popped', 'stack-item-updated', 'stack-cleared'] as const) undo.on(event, can);
   const heard = (_: unknown, { origin }: Y.Transaction) => { if (origin !== HAND) next ||= window.setTimeout(follows); };
-  map.observe(heard);
+  // Deep: the words of each item are a text of their own in there.
+  map.observeDeep(heard);
 
   const step = () => { flush(); undo.stopCapturing(); };
   const take = (back: () => void) => {
@@ -212,10 +222,13 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     back();
     follows();
     undo.stopCapturing();
+    // What others have written over since is not taken back, and may leave nothing to take.
+    can();
     asked.done();
   };
   return {
     flush,
+    catchUp: follows,
     step,
     undo: () => take(() => undo.undo()),
     redo: () => take(() => undo.redo()),
@@ -224,7 +237,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       drawing = null;
       flush();
       window.clearTimeout(next);
-      map.unobserve(heard);
+      map.unobserveDeep(heard);
       undo.destroy();
       graph.off('cell:added', added);
       for (const event of events) graph.off(event, touch);

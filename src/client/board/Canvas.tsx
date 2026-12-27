@@ -9,19 +9,21 @@ import * as React from 'react';
 import * as Y from 'yjs';
 
 import { t } from '#core/shared/words.ts';
-import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
+import { mergeKept, mergeText } from '#merge/words.ts';
+import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
 import { BOARD_CSS, edgeOf, itemOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, SIZES, sizeOf, TONES, WORDS, type Group, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
+import { boardCode, boardFrom, boardIds, GROUPS, LONGEST, SIZES, sizeOf, TONES, WORDS, type Group, type Item, type Line, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { useWorld } from '../library.tsx';
 import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
-import { Button, composing, Dialog, Hang, say, Segments } from '../ui/ui.tsx';
+import { Button, Dialog, Hang, Notes, say, Segments } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 import { keepLive, raise, type Live } from './live.ts';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
 import { Seen, signal } from './Seen.tsx';
+import { WritingField, type Box, type Writing } from './Writing.tsx';
 
 /** How near and how far it can be looked at. */
 const [FARTHEST, CLOSEST] = [0.1, 4];
@@ -110,9 +112,8 @@ function wordsFor(kind: string): string | undefined {
 }
 const tones = (): Record<Tone | 'none', string> => ({ none: t('White'), gray: t('Gray'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), orange: t('Orange'), red: t('Red') });
 
-interface Box { x: number; y: number; w: number; h: number; s: number }
-/** Words being written, over the thing they are written in. `item`: that thing as it was then. `fresh`: it was put down for these words. */
-interface Writing extends Box { id: string; item: Item; fresh: boolean }
+/** The code of an html thing as it is typed: of a new one, or of one that is there, as it was then. */
+interface Coding { item: Node | null; code: string }
 /** What is chosen, and where it is on the stage. */
 interface Picked { ids: string[]; x: number; top: number; bottom: number; html: Node | null; copies: boolean }
 
@@ -144,8 +145,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const [writing, setWriting] = React.useState<Writing | null>(null);
   const [can, setCan] = React.useState({ undo: false, redo: false });
   const [zoom, setZoom] = React.useState(1);
-  /** The code of an html thing as it is typed: of a new one, or of the one with this id. */
-  const [coding, setCoding] = React.useState<{ id: string | null; code: string } | null>(null);
+  const [coding, setCoding] = React.useState<Coding | null>(null);
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
   /** The button the components hang on, while they are shown. */
   const [adding, setAdding] = React.useState<HTMLElement | null>(null);
@@ -155,6 +155,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const brought = React.useRef(parts);
   brought.current = parts;
   const chooser = React.useRef<HTMLInputElement>(null);
+  /** The words that are being written, until they are put on their thing, and what stands in the field. */
+  const open = React.useRef<Writing | null>(null);
+  open.current = writing;
+  const typed = React.useRef('');
+  const putWords = React.useRef<(words: string) => void>(() => undefined);
   /** What was last copied here. `mark`: what the browser's clipboard was told beside it, '' while it was told nothing. */
   const copied = React.useRef<{ mark: string; words: string } | null>(null);
 
@@ -182,7 +187,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
   const write = React.useCallback((cell: Cell, fresh = false) => {
     const item = itemOf(cell);
-    if (item.kind === 'html') return setCoding({ id: item.id, code: (item as Node).code! });
+    if (item.kind === 'html') return setCoding({ item: item as Node, code: (item as Node).code! });
+    typed.current = item.text ?? '';
     setWriting({ id: cell.id, item, fresh, ...boxOf(graph.current!, cell) });
   }, []);
 
@@ -256,6 +262,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }));
   };
 
+  // Closed while words were being written, they go on their thing all the same. Before the effect below, which takes the graph down.
+  React.useEffect(() => () => { if (open.current) putWords.current(typed.current); }, []);
+
   React.useEffect(() => {
     if (!stage) return;
     const held = body ? sync.open(body) : { doc: new Y.Doc(), ready: Promise.resolve(), release: () => {} };
@@ -271,6 +280,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       const join = (said: string) => doc.transact(() => joinLive(map, boardCode({ ...boardFrom(said), id })));
       // What it was opened with may be older than what stands there by now, and would take back what came since.
       if (!readLive(map) || place.now() === on.name) join(code);
+      doc.transact(() => readyLive(map));
       const first = readLive(map)!.parts;
       shapes({ parts: first, fill });
       setParts(first);
@@ -463,49 +473,72 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       redraw(cell, (next === 'none' ? item : { ...item, tone: next }) as Item);
     }
   });
+  /** What was taken away by others while somebody wrote on it is put there again, with what they wrote. */
+  const putBack = (item: Item, box: Writing | null) => {
+    const at = graph.current!;
+    const ends = item.kind === 'line' ? [(item as Line).from, (item as Line).to] : [];
+    if (ends.some((end) => typeof end === 'string' && !at.getCellById(end))) {
+      // What the line joined is gone: its words stand by themselves.
+      const { x, y } = box ? at.graphToLocal(box.x + box.w / 2, box.y + box.h / 2) : at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
+      put('text', x, y, { text: item.text });
+    } else step(() => { if (item.kind === 'line') at.addEdge(edgeOf(item as Line, live.current!.top())); else at.addNode(nodeOf(item as Node, live.current!.top())); });
+    say(t('It was removed meanwhile, so yours was put back'));
+  };
+  /**
+   * The words are put on their thing: what was changed of them since the field
+   * was opened, on what stands there now, which others may have written on.
+   */
   const written = (text: string) => {
     const at = graph.current;
-    const { id, item, fresh } = writing!;
+    const from = open.current;
+    if (!from) return;
+    open.current = null;
     setWriting(null);
     if (!at) return;
+    const { id, item, fresh } = from;
+    live.current!.catchUp();
     const cell = at.getCellById(id);
+    const was = item.text ?? '';
+    const next = text === was ? was : text.trimEnd();
     // Words with no words are nothing.
-    const empty = (item.kind === 'text' || item.kind === 'heading') && !text.trim();
-    // Nothing new was typed: what stands there stays, which may be somebody else's from meanwhile.
-    const same = text === (item.text ?? '');
+    const bare = item.kind === 'text' || item.kind === 'heading';
     if (!cell) {
-      if (same || !text.trim() || item.kind === 'line') return;
-      step(() => { at.addNode(nodeOf({ ...item as Node, text }, live.current!.top())); });
-      return say(t('It was removed meanwhile, so yours was put back'));
+      // Nothing new was typed: it stays away.
+      if (next !== was && next.trim()) putBack({ ...item, text: next }, from);
+      return;
     }
-    if (same && !(fresh && empty)) return;
-    const change = () => { if (empty) at.removeCell(cell); else redraw(cell, { ...itemOf(cell), text: text.trim() ? text : undefined }); };
+    if (next === was && !(fresh && bare && !next.trim())) return;
+    const { text: merged, both } = mergeKept(was, next, itemOf(cell).text ?? '');
+    if (both) say(t('Others changed it meanwhile, so both are kept'));
+    const change = () => { if (bare && !merged.trim()) at.removeCell(cell); else redraw(cell, { ...itemOf(cell), text: merged.trim() ? merged : undefined }); };
     // The first words of what was just put down are one step with putting it there.
     if (!fresh) return step(change);
     change();
     live.current!.flush();
     look();
   };
+  putWords.current = written;
   const coded = () => {
-    const { id, code: next } = coding!;
+    const { item, code: next } = coding!;
     setCoding(null);
     if (!next.trim()) return;
-    if (!id) return add('html', { code: next });
-    const cell = graph.current?.getCellById(id);
-    if (cell) step(() => redraw(cell, { ...itemOf(cell), code: next } as Item));
+    if (!item) return add('html', { code: next });
+    if (next !== item.code) recode(item, (now) => mergeText(item.code!, next, now, { lines: true }) ?? next);
+  };
+  /** On the code that stands there now, which others may have changed, or taken away with its thing. */
+  const recode = (item: Node, change: (code: string) => string) => {
+    live.current?.catchUp();
+    const cell = graph.current?.getCellById(item.id);
+    const code = change(cell ? (itemOf(cell) as Node).code! : item.code!);
+    if (code.length > LONGEST) throw new Error(t('File too large'));
+    if (cell) step(() => redraw(cell, { ...itemOf(cell), code } as Item));
+    else if (graph.current && code !== item.code) putBack({ ...item, code }, null);
   };
   const goInside = (item: Node) => void pageOf(item.code!).then((name) => setInside({
     item,
     on: {
       name, width: item.w, height: item.h, fills: false, body: null,
-      save: async (_base, change) => {
-        const cell = graph.current?.getCellById(item.id);
-        if (!cell) return;
-        // On what stands there now, which others may have changed.
-        const next = change((itemOf(cell) as Node).code!);
-        if (next.length > LONGEST) throw new Error(t('File too large'));
-        step(() => redraw(cell, { ...itemOf(cell), code: next } as Item));
-      },
+      save: async (_base, change) => recode(item, change),
     },
   }), (error: Error) => say(error.message, { bad: true }));
 
@@ -625,7 +658,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {bar && (
           <div className="hand-bar hand-pick" style={bar} role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
             {(['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => tone(one)} />)}
-            {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ id: picked!.html!.id, code: picked!.html!.code! })} />}
+            {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ item: picked!.html!, code: picked!.html!.code! })} />}
             {picked!.html && <Button icon="brush" label={t('Change on screen')} onClick={() => goInside(picked!.html!)} />}
             {picked!.copies && <Button icon="copy" label={t('Duplicate')} onClick={again} />}
             <Button icon="up" label={t('Bring to front')} onClick={() => step(() => raise(chosen(), live.current!.top()))} />
@@ -633,22 +666,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
           </div>
         )}
         {writing && (
-          <textarea
-            className="ink-writing"
-            // The key: writing in another one starts over.
-            key={writing.id}
-            aria-label={t('Text@hand')}
-            maxLength={WORDS}
-            defaultValue={writing.item.text ?? ''}
-            ref={(field) => { if (field && !field.dataset.begun) { field.dataset.begun = 'true'; requestAnimationFrame(() => { field.focus(); field.select(); }); } }}
-            style={{ left: writing.x, top: writing.y, width: writing.w, height: writing.h, fontSize: 14 * writing.s, lineHeight: `${20 * writing.s}px` }}
-            onBlur={(event) => written(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (composing(event)) return;
-              if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) { event.preventDefault(); stage!.focus({ preventScroll: true }); }
-            }}
-          />
+          // The key: writing in another one starts over.
+          <WritingField key={writing.id} writing={writing} drawn={graph.current?.findViewByCell(writing.id)?.container ?? null} onWords={(words) => { typed.current = words; }} onDone={written} onEnd={() => stage!.focus({ preventScroll: true })} />
         )}
         <div className="hand-bar hand-zoom">
           <Button aria-label={t('Smaller')} onClick={() => near(0.8)}>−</Button>
@@ -670,7 +689,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
                     ? <span className="ink-shelf-code">{'</>'} HTML</span>
                     // A large one is drawn smaller to begin with, so that its words can still be read.
                     : <div inert style={{ width: Math.min(w, 200), height: Math.min(h, 136), zoom: Math.min(1, 150 / Math.min(w, 200), 104 / Math.min(h, 136)) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
-                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ id: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} />
+                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} />
                 </div>
               );
             })}
@@ -683,12 +702,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
             <textarea className="area ed-make-code" rows={12} aria-label={t('Code')} maxLength={LONGEST} spellCheck={false} autoCapitalize="off" value={coding.code} onChange={(event) => setCoding({ ...coding, code: event.target.value })} />
             <div>
               <Button onClick={() => setCoding(null)}>{t('Cancel')}</Button>
-              <Button kind="main" disabled={!coding.code.trim()} onClick={coded}>{coding.id ? t('Update') : t('Insert')}</Button>
+              <Button kind="main" disabled={!coding.code.trim()} onClick={coded}>{coding.item ? t('Update') : t('Insert')}</Button>
             </div>
           </div>
         </Dialog>
       )}
       {inside && <Screen on={inside.on} code={inside.item.code!} onClose={() => setInside(null)} />}
+      {/* What is said lies under a dialog that is open: here it is over the board. */}
+      <Notes />
     </Dialog>
   );
 }

@@ -1,7 +1,9 @@
 // A board as a reader is shown it: all of it, in the colours it was given, and
 // no hindrance to the finger that goes down the page.
 
-import { expect, test, textOf } from './page.ts';
+import type { FrameLocator } from '@playwright/test';
+
+import { expect, test, textOf, type Page } from './page.ts';
 
 const BOARD = {
   board: 1,
@@ -49,4 +51,109 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
   expect(text).toBe(around);
 
   expect(await shown.locator('.x6-graph').evaluate((graph) => getComputedStyle(graph).touchAction)).toBe('auto');
+});
+
+const LONG = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:20px"><p>Above</p>SHOWN<div style="height:2000px">Below</div><script src="/widgets.js"></script>`;
+
+/** A page that is not the app, with the board in it as a published post has it. */
+async function published(inside: Page, page: Page): Promise<void> {
+  const made = await inside.request.post('/api/widgets', { headers: { origin: new URL(inside.url()).origin }, data: { code: JSON.stringify(BOARD), title: 'Plan' } });
+  expect(made.status(), await made.text()).toBe(201);
+  const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
+  await page.route('/elsewhere', (route) => route.fulfill({ contentType: 'text/html', body: LONG.replace('SHOWN', `<iframe data-widget src="${src}" title="Plan" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" style="display:block;width:100%;height:200px;border:0"></iframe>`) }));
+  await page.goto('/elsewhere');
+}
+const wideOf = async (frame: FrameLocator) => (await frame.locator('.x6-node').first().boundingBox())!.width;
+
+test('a reader brings a board nearer and opens it over the window, and the wheel alone goes on down the page', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 500, height: 600 } });
+  const page = await context.newPage();
+  await published(inside, page);
+  const shown = page.frameLocator('iframe[data-widget]');
+  await expect(shown.getByText('and round')).toBeVisible();
+  const small = await wideOf(shown);
+  const over = async () => { const box = (await page.locator('iframe[data-widget]').boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); };
+
+  // Nearer with Control, and not the page.
+  await over();
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -200);
+  await page.mouse.wheel(0, -200);
+  await page.keyboard.up('Control');
+  await expect.poll(() => wideOf(shown)).toBeGreaterThan(small * 1.3);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  // Dragged, it goes with the mouse, and nothing is opened by it.
+  const before = (await shown.locator('.x6-node').first().boundingBox())!.x;
+  await page.mouse.down();
+  await page.mouse.move((await page.viewportSize())!.width / 2 + 60, 80, { steps: 5 });
+  await page.mouse.up();
+  expect((await shown.locator('.x6-node').first().boundingBox())!.x).not.toBe(before);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await shown.getByRole('button', { name: 'Fit the window' }).click();
+  await expect.poll(() => wideOf(shown)).toBeCloseTo(small, 0);
+  await over();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+  await page.evaluate(() => scrollTo(0, 0));
+
+  // A press on it opens it, larger than in the text.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(shown.getByText('and round')).toBeVisible();
+  const inText = await wideOf(shown);
+  await page.setViewportSize({ width: 500, height: 600 });
+  await shown.getByText('Plain').click();
+  const large = page.frameLocator('dialog iframe');
+  await expect(large.getByText('and round')).toBeVisible();
+  await large.getByRole('button', { name: 'Larger' }).click();
+  await large.getByRole('button', { name: 'Larger' }).click();
+  await expect.poll(() => wideOf(large)).toBeGreaterThan(inText);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await large.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('dialog')).toHaveCount(0);
+
+  // The button does the same, and Escape puts it away.
+  await over();
+  await shown.getByRole('button', { name: 'Open large' }).click();
+  await expect(large.getByText('and round')).toBeVisible();
+  await large.getByText('Plain').click();
+  // The frame is gone before the key is up again, so that only its going down can be told.
+  await page.keyboard.down('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await context.close();
+});
+
+test('on a phone a finger on a board goes down the page, two bring it nearer, and a tap opens it', async ({ inside, browser, baseURL, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be given fingers');
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await published(inside, page);
+  const shown = page.frameLocator('iframe[data-widget]');
+  await expect(shown.getByText('and round')).toBeVisible();
+  const small = await wideOf(shown);
+  const box = (await page.locator('iframe[data-widget]').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const hand = await context.newCDPSession(page);
+  const fingers = async (...steps: [number, number][][]) => {
+    for (const [index, touchPoints] of steps.entries()) await hand.send('Input.dispatchTouchEvent', { type: index ? 'touchMove' : 'touchStart', touchPoints: touchPoints.map(([x, y], id) => ({ x, y, id })) });
+    await hand.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+
+  await fingers(...[0, 1, 2, 3, 4, 5].map((step): [number, number][] => [[x - 30 - step * 15, y], [x + 30 + step * 15, y]]));
+  await expect.poll(() => wideOf(shown)).toBeGreaterThan(small * 1.5);
+  expect(await page.evaluate(() => [scrollY, visualViewport!.scale])).toEqual([0, 1]);
+  // Brought near, it holds the finger that goes down the page no more than before.
+  await fingers(...[0, 1, 2, 3, 4, 5, 6].map((step): [number, number][] => [[x, y - step * 20]]));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  // Until the page has come to rest, a finger on it only stops it.
+  await page.waitForTimeout(1000);
+  await page.evaluate(() => scrollTo(0, 0));
+  const whole = shown.getByRole('button', { name: 'Fit the window' });
+  await expect(async () => {
+    if (await whole.isVisible()) await whole.tap();
+    expect(await wideOf(shown)).toBeCloseTo(small, 0);
+  }).toPass();
+  await shown.getByText('Plain').tap();
+  await expect(page.frameLocator('dialog iframe').getByText('and round')).toBeVisible();
+  await context.close();
 });

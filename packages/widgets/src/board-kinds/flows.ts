@@ -29,12 +29,16 @@ export const FLOWS: Record<Flow, Draw> = {
   }).join('')}</ol>`,
 
   timeline: (_first, _rest, text) => {
-    const rows = some(said(text.split('\n')), '').map((line) => {
+    const lines = said(text.split('\n'));
+    // As with a chart: a first line that is no event is the title, where the rest say when.
+    const title = lines.length > 1 && !/[|｜]/u.test(lines[0]!) && lines.slice(1).some((line) => /[|｜]/u.test(line)) ? lines.shift()! : '';
+    const rows = some(lines, '').map((line) => {
       const at = line.search(/[|｜]/u);
       return at < 0 ? ['', line] as const : [line.slice(0, at).trim(), line.slice(at + 1).trim()] as const;
     });
     const dated = rows.some(([when]) => when);
-    return `<ol class="ink-timeline${dated ? ' ink-dated' : ''}">${rows.map(([when, what]) => `<li>${dated ? `<b>${escaped(when)}</b>` : ''}<i><u></u></i><p>${escaped(what)}</p></li>`).join('')}</ol>`;
+    const list = `<ol class="ink-timeline${dated ? ' ink-dated' : ''}">${rows.map(([when, what]) => `<li>${dated ? `<b>${escaped(when)}</b>` : ''}<i><u></u></i><p>${escaped(what)}</p></li>`).join('')}</ol>`;
+    return title ? `<div class="ink-titled"><h3>${escaped(title)}</h3>${list}</div>` : list;
   },
 
   kanban: (first, rest) => {
@@ -88,6 +92,7 @@ export const FLOWS_CSS: string[] = [
   `.inkboard ${TONED} .ink-steps .ink-done i{background:var(--hue);color:var(--page)}`,
   `.inkboard ${TONED} .ink-steps .ink-done>span::after,.inkboard ${TONED} .ink-steps .ink-done+li>span::before{background:var(--hue)}`,
 
+  '.inkboard .ink-titled{display:flex;flex-direction:column;justify-content:center;gap:var(--space-2)}',
   '.inkboard .ink-timeline{display:grid;grid-template-columns:var(--space-3) minmax(0,1fr);align-content:center;column-gap:var(--space-2)}',
   '.inkboard .ink-timeline.ink-dated{grid-template-columns:fit-content(40%) var(--space-3) minmax(0,1fr)}',
   '.inkboard .ink-timeline li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;min-height:var(--space-5)}',
@@ -132,7 +137,7 @@ export const FLOWS_CSS: string[] = [
 /** What agents are told: how large each is and what it makes of its `text`. */
 export const FLOWS_ABOUT = [
   'steps (480x80): numbered stages in a row, one per line; "[x] " before one marks it done.',
-  'timeline (280x208): one event per line, "when | what", down a vertical line; a line without "|" has no date.',
+  'timeline (280x208): one event per line, "when | what", down a vertical line; a line without "|" has no date, and a first one without it is the title where later ones have it.',
   'kanban (240x240): one column of a kanban board. The first line is its name, shown with the count; each other line is a card. Put several side by side for a board.',
   'quadrant (400x320): a 2x2 matrix. The first four lines name the quarters (top left, top right, bottom left, bottom right); then "@1 thing" puts a thing in quarter 1, up to "@4".',
   'funnel (280x200): one stage per line, "label: number", largest first; each bar is as wide as its number, with the label on its left and the number on its right.',

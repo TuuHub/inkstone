@@ -88,7 +88,7 @@ test('a picture is chosen or dropped, put down in its proportions, and readers s
   expect(sent()).toBe(5);
 
   // A reader's page is shut in on its own, and lets in the pictures of its site.
-  const shown = textOf(page).locator('.ed-widget').last().frameLocator('iframe');
+  const shown = textOf(page).locator('.ed-widget').last().frameLocator('iframe:not([data-next])');
   await expect(shown.locator('.ink-image img')).toHaveCount(2);
   await expect.poll(() => shown.locator('.ink-image img').evaluateAll((all) => all.map((one) => (one as HTMLImageElement).naturalWidth))).toEqual([640, 640]);
 });
@@ -133,6 +133,8 @@ test('what is pasted is a picture, words, or what was copied on the board', asyn
   await page.keyboard.press('End');
   await page.keyboard.press('ControlOrMeta+v');
   await expect(writing).toHaveValue('ElsewhereElsewhere');
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
   await expect(things(page)).toHaveCount(4);
+  // Left empty: the clipboard is the browser's, and the next to paste here would get it.
+  await page.evaluate(() => navigator.clipboard.writeText(''));
 });

@@ -28,12 +28,12 @@ const DRAWN: Record<Part, Draw> = {
 };
 
 /** What a component shows: its HTML with these words in it. */
-export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'>, parts: Board['parts'] = {}): string {
+export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'> & { w?: number }, parts: Board['parts'] = {}): string {
   const [first = '', ...rest] = (item.text ?? '').split('\n');
   const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Part] : null;
   const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
   // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
   // its links lead nowhere: this is drawn in the app itself.
-  const inside = known ? known(first, rest, item.text ?? '') : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
+  const inside = known ? known(first, rest, item.text ?? '', item.w) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
   return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
 }
