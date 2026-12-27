@@ -2,6 +2,8 @@ import type { Mistakes } from '../models.ts';
 const DISK = 'src/client/sync/disk.ts';
 const FILES = 'src/client/sync/files.ts';
 const GUEST = 'src/client/guest.ts';
+const TEXT = 'src/client/outside/text.ts';
+const LIBRARY = 'src/client/library.tsx';
 
 export default {
   mistakes: [
@@ -33,5 +35,9 @@ export default {
     { model: 'guest-room.tear.ts', file: GUEST, right: '    this.waiting.delete(id);\n    this.theirs', wrong: '    this.theirs', finds: 'what-is-taken-back-stays-away' },
     // What the owner wrote since is not put on the page.
     { model: 'guest-room.tear.ts', file: GUEST, right: 'if (JSON.stringify(seen.text) !== before) {', wrong: 'if (!before) {', finds: 'the-text-is-the-servers' },
+    // What no block can hold is thrown away with its words.
+    { model: 'outside.fuzz.ts', file: TEXT, right: 'if (!said && !SHELL.test(html)) return [json];', wrong: 'if (!said && !SHELL.test(html)) return [];', finds: 'no-word-is-dropped' },
+    // The editor's reader is given the text itself, and takes out of it what it does not know.
+    { model: 'outside.fuzz.ts', file: LIBRARY, right: 'if (!knows(schema, given)) Y.applyUpdate', wrong: 'if (knows(schema, given)) Y.applyUpdate', finds: 'reading-changes-nothing' },
   ],
 } satisfies Mistakes;

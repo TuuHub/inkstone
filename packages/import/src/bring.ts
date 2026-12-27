@@ -205,7 +205,8 @@ function liftImages(root: ParentNode, page: Document): void {
       if (!isPicture(node)) { piece.push(node); continue; }
       end();
       const image = node.nodeName === 'IMG' ? node as Element : (node as Element).querySelector('img')!;
-      const link = image.closest('a');
+      // A link around the whole line stays where it is: it cannot go into what stands in it.
+      const link = line.contains(image.closest('a')) ? image.closest('a') : null;
       const figure = make(page, 'figure', { class: `kg-card kg-image-card ${widthOf(image)}` }, link ?? image);
       let next = index + 1;
       while (isGap(nodes[next])) next += 1;

@@ -194,6 +194,10 @@ test('markup and bare addresses in Markdown become what they show', () => {
   ]);
 });
 
+test('a link left open around a heading with a picture in it does not stop the reading', () => {
+  expect(outline(read('<a href="https://a.b/"><h2><img src="https://a.b/1.png">'))).toEqual(['figure https://a.b/1.png']);
+});
+
 test('markup kept from before turns into blocks, and only what cannot stays', () => {
   const doc = schema.nodeFromJSON({ type: 'doc', content: [
     { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
