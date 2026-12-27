@@ -547,9 +547,10 @@ test('a browser that cannot keep things says so, and keeps them once it can', as
   expect(words(await next.text(id))).toBe('first|nowhere to put it');
 }, 10_000);
 
-test('what was still on its way to the disk when the page was left is there the next time', async () => {
+for (const [where, room] of [['', 5_000_000], [', though it is more than fits on the shelf', 0]] as const) test(`what was still on its way to the disk when the page was left is there the next time${where}`, async () => {
   const at = await place();
   const mine = browser(at);
+  mine.shelf.room = room;
   const tab = await mine.open();
   const id = await begin(tab);
   await settled(tab);
@@ -566,7 +567,25 @@ test('what was still on its way to the disk when the page was left is there the 
   mine.goOnline();
   await settled(next);
   expect(at.text(id)).toBe('first|the last words');
+  expect(mine.shelf.length).toBe(0);
 }, 10_000);
+
+test('who signs out leaves nothing on the shelf', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const tab = await mine.open();
+  const id = await begin(tab);
+  mine.goOffline();
+  await quiet();
+  tab.slow();
+  write(await tab.text(id), 'the last words');
+  (tab.sync as unknown as { flush(): void }).flush();
+  expect(mine.shelf.length).toBeGreaterThan(0);
+  const { disk } = tab.sync as unknown as { disk: { clear(): Promise<void>; write: () => Promise<void> } };
+  disk.write = () => Promise.resolve();
+  await disk.clear();
+  expect(mine.shelf.length).toBe(0);
+});
 
 test('the last words are kept too where the disk let go of the text, or began it anew, before they came', async () => {
   const at = await place();
@@ -700,6 +719,7 @@ test('a page that is shown again after it was left leaves nothing behind', async
   await settled(tab);
   const next = await mine.open();
   await settled(next);
+  expect(mine.shelf.length).toBe(0);
   expect(words(await next.text(id))).toBe('first|one|two|three');
   expect(at.text(id)).toBe('first|one|two|three');
   expect(at.store.get('post', id).title).toBe('three');

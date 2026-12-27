@@ -2802,7 +2802,7 @@ test('a change made in the moment of leaving is kept while the page is still put
   await expect(posts).toHaveAttribute('aria-checked', 'true');
   // As with much to put by on a slow disk: what comes next has to wait until all of that is done.
   await page.evaluate(async () => {
-    const [{ name }] = (await indexedDB.databases()).filter((one) => !one.name!.endsWith('-late')) as [{ name: string }];
+    const [{ name }] = (await indexedDB.databases()).filter((one) => !/-(?:late|files)$/u.test(one.name!)) as [{ name: string }];
     const db = await new Promise<IDBDatabase>((resolve) => { const asked = indexedDB.open(name); asked.onsuccess = () => resolve(asked.result); });
     const store = db.transaction('pending', 'readwrite').objectStore('pending');
     await new Promise<void>((resolve) => { const on = () => { store.count().onsuccess = on; resolve(); }; on(); });

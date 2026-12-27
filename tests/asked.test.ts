@@ -64,7 +64,7 @@ describe('what the privacy policy has to say', () => {
     'packages/core/src/shared/words.ts localStorage', 'demo/landing/client.ts localStorage', 'src/client/theme.ts localStorage', 'src/client/screen.ts localStorage', 'src/client/ui/Edge.tsx localStorage', 'src/client/prefs.ts localStorage', 'src/client/keyboard.ts localStorage',
     'src/client/start.ts localStorage', 'src/client/places.ts localStorage', 'src/client/route.ts sessionStorage', 'src/client/Margin.tsx localStorage', 'src/client/Login.tsx sessionStorage', 'src/client/sync/renew.ts sessionStorage',
     // What was written, to go on without a network, and the pages that show it.
-    'src/client/main.tsx localStorage', 'src/client/main.tsx caches', 'src/client/copies.ts localStorage', 'src/client/api.ts localStorage', 'src/client/sync/offline.ts localStorage', 'src/client/sync/offline.ts caches', 'src/client/sync/files.ts indexedDB', 'src/client/sync/disk.ts indexedDB', 'src/client/sync/renew.ts caches', 'public/sw.js caches', 'src/client/editor/piece.ts caches',
+    'src/client/main.tsx localStorage', 'src/client/main.tsx caches', 'src/client/copies.ts localStorage', 'src/client/api.ts localStorage', 'src/client/sync/offline.ts localStorage', 'src/client/sync/offline.ts caches', 'src/client/sync/files.ts indexedDB', 'src/client/sync/disk.ts indexedDB', 'src/client/sync/disk.ts localStorage', 'src/client/sync/renew.ts caches', 'public/sw.js caches', 'src/client/editor/piece.ts caches',
     // What went wrong, for the owner to send if they like.
     'src/client/log.ts localStorage',
   ];
