@@ -100,6 +100,33 @@ test.describe('the scorer of boards', () => {
     expect(await wrong(TASK, [joined({ text: '正常' })])).toEqual({});
   });
 
+  const found = async (...more: Said[]) => wrong(TASK, [code([...CLEAN, ...more])]);
+
+  test('a miss of two px is not seen, and one of three is', async () => {
+    expect(await found(node('d', 640, 0, ''), node('e', 642, 136, ''))).toEqual({});
+    expect(await found(node('d', 640, 0, ''), node('e', 643, 136, ''))).toEqual({ align: ['d and e are 3px off in x'] });
+  });
+
+  // A heading has no border: of its box, what is seen is where its words are.
+  test('the edge of a heading that no word reaches lines up with nothing', async () => {
+    const heading: Said = { id: 'h', kind: 'heading', x: 640, y: 0, w: 292, text: '经过' };
+    expect(await found(heading, node('d', 768, 120, ''))).toEqual({});
+    expect(await found(heading, node('d', 644, 120, ''))).toEqual({ align: ['h and d are 4px off in x'] });
+  });
+
+  test('one line in a pill given less than it takes is no growth to see, two lines are', async () => {
+    const pill = (text: string) => node('d', 640, 400, text, { kind: 'rounded', h: 32 });
+    expect(await found(pill('启动资金 35 万'))).toEqual({});
+    expect(Object.keys(await found(pill('启动资金\n35 万')))).toEqual(['clipped']);
+  });
+
+  // With little room between two, the way found for a line can be a hook along the side of each.
+  test('a line that runs along the sides of the things it joins goes into neither', async () => {
+    const joined = (y: number) => found(node('d', 640, 0, ''), node('e', 640, y, ''), line('l', 'd', 'e', { fromSide: 'bottom', toSide: 'top' }));
+    expect(await joined(208)).toEqual({});
+    expect(await joined(112)).toEqual({ through: ['line l runs along the side of d, which it joins', 'line l runs along the side of e, which it joins'] });
+  });
+
   test('a button level with the box of the field it stands beside', async () => {
     expect(await wrong(TASK, [code([...CLEAN, FIELD, { id: 'get', kind: 'button', x: 820, y: 424, text: '获取' }])])).toEqual({});
   });

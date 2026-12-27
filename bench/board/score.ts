@@ -53,6 +53,10 @@ interface Words { said: string; box: Box; goesOn: boolean }
 interface Drawn {
   nodes: {
     id: string; box: Box; words: Words[]; clipped: string[];
+    /** Where its words and what is painted of it are. */
+    seen: Box;
+    /** Whether a border or a ground goes round the whole box, so that its edges are to be seen. */
+    framed: boolean;
     /** Of a field: the box one types in, under its name. */
     input: Box | null;
     /** What stands first in a timeline of dates and has none. */
@@ -94,10 +98,22 @@ function measure(): Drawn {
       const { overflowX, overflowY } = getComputedStyle(element);
       if ((overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) || (overflowY !== 'visible' && element.scrollHeight > element.clientHeight + 1)) clipped.add(element.textContent.trim().slice(0, 30));
     }
+    // A shape may be painted beside the box its words are in.
+    const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
+    const paint = [...cell.querySelectorAll('*')].filter((element) => {
+      if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
+      const style = getComputedStyle(element);
+      if (element instanceof SVGGeometryElement) return !none(style.stroke) || !none(style.fill);
+      return element instanceof HTMLElement && (!none(style.backgroundColor) || (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`])));
+    }).map((element) => boxOf(element.getBoundingClientRect())).filter((at) => at.w || at.h);
+    const framed = paint.some((at) => Math.abs(at.x - box.x) <= 1 && Math.abs(at.y - box.y) <= 1 && Math.abs(at.x + at.w - box.x - box.w) <= 1 && Math.abs(at.y + at.h - box.y - box.h) <= 1);
+    const all = [...paint, ...words.map((word) => word.box)];
+    const [left, top] = [Math.min(...all.map((at) => at.x)), Math.min(...all.map((at) => at.y))];
+    const seen = all.length ? { x: left, y: top, w: Math.max(...all.map((at) => at.x + at.w)) - left, h: Math.max(...all.map((at) => at.y + at.h)) - top } : box;
     const input = holder.querySelector('.ink-stack>.field');
     const first = holder.querySelector('.ink-timeline.ink-dated>li:first-child');
     const undated = first && !first.querySelector('b')!.textContent!.trim() ? first.querySelector('p')!.textContent!.trim() : null;
-    return { id: cell.getAttribute('data-cell-id')!, box, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
+    return { id: cell.getAttribute('data-cell-id')!, box, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
   });
   const lines = [...document.querySelectorAll('.x6-edge[data-cell-id]')].map((cell) => {
     const path = cell.querySelector<SVGPathElement>('path.ink-line')!;
@@ -123,6 +139,10 @@ const inside = (points: [number, number][], box: Box, by: number) => points.filt
 const apart = (a: Box, b: Box) => Math.hypot(Math.max(0, a.x - b.x - b.w, b.x - a.x - a.w), Math.max(0, a.y - b.y - b.h, b.y - a.y - a.h));
 /** Further apart than this, nobody sees whether two line up. */
 const NEAR = 200;
+/** Nor a miss of this little: a board is mostly shown smaller than it is. */
+const UNSEEN = 2;
+/** What one line of words takes, however little height a shape was given for it. */
+const ONE_LINE = 40;
 /** A thing in a frame that comes nearer to its edge than this looks stuck to it. */
 const TOUCHING = 4;
 const touches = (frame: Box, b: Box) => Math.min(b.x - frame.x, b.y - frame.y, frame.x + frame.w - b.x - b.w, frame.y + frame.h - b.y - b.h) < TOUCHING;
@@ -136,6 +156,18 @@ function along(one: [number, number][], other: [number, number][]): number {
     most = Math.max(most, run);
   }
   return most;
+}
+/** How far a line goes along a side of a thing without leaving it. One that comes to the side has but a few px there. */
+function beside(points: [number, number][], box: Box): number {
+  const sides = [[0, box.x, box.y, box.y + box.h], [0, box.x + box.w, box.y, box.y + box.h], [1, box.y, box.x, box.x + box.w], [1, box.y + box.h, box.x, box.x + box.w]] as const;
+  return Math.max(...sides.map(([axis, at, from, to]) => {
+    let [run, most] = [0, 0];
+    for (const point of points) {
+      run = Math.abs(point[axis] - at) < 2.5 && point[1 - axis]! >= from && point[1 - axis]! <= to ? run + 2 : 0;
+      most = Math.max(most, run);
+    }
+    return most;
+  }));
 }
 /** A corner of a line takes 8px. A line that comes back nearer to its way out than two of them is knotted there. */
 const KNOT = 16;
@@ -201,10 +233,12 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     return touches(frame.box, other!.box) ? [`${other!.id} touches the edge of ${frame.id}`] : [];
   });
 
-  const clipped = nodes.flatMap(({ id, box, clipped: cut }) => {
+  const clipped = nodes.flatMap(({ id, box, words, clipped: cut }) => {
     const item = items.get(id) as Node;
     // A field at its own size is 2px taller than that already.
-    const grown = (SHAPED.has(item.kind) || sized.has(id)) && box.h > item.h + 4 ? [`${id} had to grow from ${item.h} to ${Math.round(box.h)} for its words`] : [];
+    // One line in the least shape that holds it changes nothing that is to be seen. Should it then meet another, that is told as such.
+    const oneLine = words.length > 0 && Math.max(...words.map((word) => word.box.y + word.box.h)) - Math.min(...words.map((word) => word.box.y)) <= 24;
+    const grown = (SHAPED.has(item.kind) || sized.has(id)) && box.h > item.h + 4 && !(oneLine && box.h <= ONE_LINE) ? [`${id} had to grow from ${item.h} to ${Math.round(box.h)} for its words`] : [];
     return [...grown, ...cut.map((words) => `${id}: "${words}" is cut off`)];
   });
 
@@ -213,6 +247,8 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     ...[...things, ...titles].filter((node) => !joins(id, node.id) && inside(points, node.box, 1) > 4).map((node) => `line ${id} runs through ${node.id}`),
     // Under a thing at its own end it cannot be seen, nor the arrow it may end in. A side may lie 8px inside the box.
     ...things.filter((node) => joins(id, node.id) && inside(points, node.box, -10) > 4).map((node) => `line ${id} runs under ${node.id}, which it joins`),
+    // Between two that are close, a line can be a hook from side to side that goes into neither.
+    ...things.filter((node) => joins(id, node.id) && beside(points, node.box) > 8).map((node) => `line ${id} runs along the side of ${node.id}, which it joins`),
   ]);
 
   const label = lines.flatMap(({ id, label: own }, at) => {
@@ -246,16 +282,35 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     const control = (GROUPS.interface as readonly string[]).includes(kind(other.id)) && other.box.h <= one.box.h + 1;
     return one.input && beside && control && middle > one.box.y && middle < one.box.y + one.box.h ? one.input : one.box;
   };
+  /**
+   * Where a thing can be seen to begin, end or have its middle, one way, by its place along it. Without a
+   * border or ground round it, that is where its words are: they reach the edges of its box that they are set
+   * to, and no others.
+   */
+  const guides = ({ box, seen, framed }: Drawn['nodes'][number], at: 'x' | 'y', size: 'w' | 'h'): Map<number, number> => {
+    const from = framed || Math.abs(seen[at] - box[at]) <= 2.5;
+    const to = framed || Math.abs(seen[at] + seen[size] - box[at] - box[size]) <= 2.5;
+    const own = framed ? box : seen;
+    return new Map((from && to ? [0, 0.5, 1] : from ? [0] : to ? [1] : [0.5]).map((part) => [part, own[at] + own[size] * part]));
+  };
   const align = pairs(nodes.filter(({ id }) => !task.loose?.includes(id))).flatMap(([a, b]) => {
     if (holds(a.box, b.box) || holds(b.box, a.box) || apart(a.box, b.box) > NEAR) return [];
     // A frame and what is beside it line up by their edges. Nobody sees where the middle of a frame is.
     const parts = (kind(a.id) === 'frame') === (kind(b.id) === 'frame') ? [0, 0.5, 1] : [0, 1];
     return ([['x', 'w'], ['y', 'h']] as const).flatMap(([at, size]) => {
       const [one, other] = at === 'y' ? [level(a, b), level(b, a)] : [a.box, b.box];
-      const off = Math.round(Math.min(...parts.map((part) => Math.abs(one[at] + one[size] * part - other[at] - other[size] * part))));
       // Further off is meant to be elsewhere, but not right beside the box one types in.
       const typed = one !== a.box || other !== b.box;
-      return off >= 1 && (typed || off <= 8) ? [`${a.id} and ${b.id} are ${off}px off in ${at}`] : [];
+      const whole = (box: Box) => new Map([0, 0.5, 1].map((part) => [part, box[at] + box[size] * part]));
+      /** By how much they miss, where that is little enough to look like a mistake and enough to be seen. */
+      const miss = (mine: Map<number, number>, theirs: Map<number, number>) => {
+        const off = Math.round(Math.min(...parts.flatMap((part) => (mine.has(part) && theirs.has(part) ? [Math.abs(mine.get(part)! - theirs.get(part)!)] : []))));
+        return off > UNSEEN && (typed ? off < Infinity : off <= 8) ? off : null;
+      };
+      // By their boxes, and by what is seen of them: the edge of a box that nothing is drawn on misses nothing.
+      if (miss(whole(one), whole(other)) === null) return [];
+      const off = miss(one === a.box ? guides(a, at, size) : whole(one), other === b.box ? guides(b, at, size) : whole(other));
+      return off === null ? [] : [`${a.id} and ${b.id} are ${off}px off in ${at}`];
     });
   });
 
