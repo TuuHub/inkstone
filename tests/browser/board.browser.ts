@@ -9,10 +9,12 @@ const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Board' });
 const press = (page: Page, name: string) => dialogOf(page).getByRole('button', { name, exact: true }).click();
 const things = (page: Page) => dialogOf(page).locator('.x6-node');
 const lines = (page: Page) => dialogOf(page).locator('.x6-edge');
-/** Puts one down, chosen among the components as they look. */
+/** Puts one down, chosen among the components as they look. What a board brings, and HTML, stand with the content. */
 const add = async (page: Page, name: string) => {
   await press(page, 'Add');
-  await page.getByRole('dialog', { name: 'Add' }).getByRole('button', { name, exact: true }).click();
+  const shelf = page.getByRole('dialog', { name: 'Add' });
+  await shelf.getByRole('button', { name: name === 'Button' ? 'Interface' : 'Content', exact: true }).click();
+  await shelf.getByRole('button', { name, exact: true }).click();
 };
 const writing = (page: Page) => dialogOf(page).getByRole('textbox', { name: 'Text' });
 const thing = (page: Page, words: string) => things(page).filter({ hasText: words });
