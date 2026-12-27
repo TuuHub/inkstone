@@ -1277,8 +1277,8 @@ test('nothing of the text shows through what opens over it', async ({ inside: pa
   });
   const signs = page.locator('.ed-insert');
   const text = (await textOf(page).boundingBox())!;
-  await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 });
-  await expect(signs).toBeVisible();
+  // The text is there a moment before the editor listens to the pointer.
+  await expect(async () => { await page.mouse.move(text.x + 80, text.y + 200, { steps: 2 }); await expect(signs).toBeVisible({ timeout: 1000 }); }).toPass();
   const marks = (await page.locator('.outline-marks').boundingBox())!;
   await page.mouse.move(marks.x + marks.width / 2, marks.y + marks.height / 2, { steps: 2 });
   await expect(page.locator('.outline ul')).toHaveCSS('opacity', '1');

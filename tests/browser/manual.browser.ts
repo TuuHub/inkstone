@@ -132,15 +132,17 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
       let held = Promise.resolve();
       await page.route(/\/(?:theme|assets\/.*)\.js$/u, (route) => route.abort());
       await page.route('**/assets/index-*.css', async (route) => { await held; await route.continue(); });
-      await page.addInitScript({ content: `window.stylesOf = ${stylesOf.toString()}` });
+      await page.addInitScript({ content: `Object.assign(window, { stylesOf: ${stylesOf.toString()}, askForLetters: ${askForLetters.toString()} })` });
       const tongue = on === 'a phone' ? 'zh' : 'en';
       for (const id of pages) {
         held = new Promise<void>((resolve) => { come = resolve; });
         await page.goto(`/docs/${tongue}/${id}`, { waitUntil: 'commit' });
         await page.locator('link[rel="stylesheet"][href^="/assets/"]').waitFor({ state: 'attached' });
         await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length);
-        // `ready` would wait for the held file too, but for in Chromium. WebKit says of letters that are on their way, as of those a computer has not got, that they failed.
-        const many = await page.evaluate(async () => { while ([...document.fonts].some(({ family, status }) => status === 'loading' || (status === 'error' && / Variable$/u.test(family.replaceAll('"', ''))))) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
+        // The Chinese letters stand in a sheet of their own, and until that is there nobody knows of them.
+        await page.waitForFunction(() => [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]:not([href^="/assets/"])')].every(({ sheet }) => sheet));
+        // `ready` would wait for the held file too, but for in Chromium. WebKit says of letters that are on their way, as of those a computer has not got, that they failed. And of those that are not asked for yet nobody says that they are missing.
+        const many = await page.evaluate(async () => { await (window as unknown as Seen).askForLetters(); while ([...document.fonts].some(({ family, status }) => status === 'loading' || (status === 'error' && / Variable$/u.test(family.replaceAll('"', ''))))) await new Promise(requestAnimationFrame); const here = window as unknown as Seen; here.first = here.stylesOf(); return here.first.length; });
         expect(many, id).toBeGreaterThan(150);
         come();
         await page.waitForLoadState('load');
@@ -151,7 +153,18 @@ for (const [on, device] of [['a phone', { viewport: { width: 440, height: 836 },
   });
 }
 
-interface Seen { first: string[][]; stylesOf: () => string[][] }
+interface Seen { first: string[][]; stylesOf: () => string[][]; askForLetters: () => Promise<unknown> }
+/** After this all that the words here are written in has been asked for: it is on its way, here, or not to be had. */
+function askForLetters(): Promise<unknown> {
+  const words = new Map<string, string>();
+  const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (all.nextNode()) {
+    const { fontWeight, fontFamily } = getComputedStyle(all.currentNode.parentElement!);
+    // One at a time: a list is given up at the first that the computer has not got.
+    for (const family of fontFamily.split(',')) words.set(`${fontWeight} 16px ${family}`, (words.get(`${fontWeight} 16px ${family}`) ?? '') + all.currentNode.textContent!);
+  }
+  return Promise.allSettled([...words].map(([font, text]) => document.fonts.load(font, text)));
+}
 /** All that the browser made of the rules, once for each kind of element in each kind of place. */
 function stylesOf(): string[][] {
   const kind = (one: Element | null) => (one ? `${one.tagName}.${one.getAttribute('class') ?? ''}` : '');

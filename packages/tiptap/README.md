@@ -221,3 +221,6 @@ Composing.configure({
   },
 });
 ```
+
+It also sees to it that Markdown counts for whoever types fast. Tiptap looks at a composed sign a moment
+after it, and not at all once the next word has begun.

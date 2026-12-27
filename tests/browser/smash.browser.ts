@@ -120,10 +120,13 @@ test.describe('for whom things may move', () => {
     await turnOn(page);
     expect(await (await word).jsonValue()).toBe('DUANG!');
     await expect(page.locator('.smash strong')).toHaveCount(0);
+    const shaken = page.waitForFunction(() => document.querySelector<HTMLElement>('.app')!.style.translate);
     await page.keyboard.type('Boom');
-    await expect.poll(() => moved(page)).not.toBe('');
+    await shaken;
     await expect.poll(() => moved(page)).toBe('');
-    expect((await foot()).equals(bare)).toBe(false);
+    // Where a browser has nothing to draw with, as Firefox without a graphics card, nothing is thrown up, and all else is as it is elsewhere.
+    const draws = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+    expect((await foot()).equals(bare)).toBe(!draws);
     await expect.poll(async () => (await foot()).equals(bare)).toBe(true);
     await expect(textOf(page).locator('p')).toHaveText(['Boom']);
     await page.keyboard.press('ControlOrMeta+k');
@@ -132,5 +135,22 @@ test.describe('for whom things may move', () => {
     await expect(page.locator('.smash')).toHaveCount(0);
     expect(await moved(page)).toBe('');
     expect(await page.evaluate(() => ('highlights' in CSS ? [...CSS.highlights.keys()].filter((name) => name.startsWith('smash-')) : []))).toEqual([]);
+  });  test('on a slow machine the page is still soon enough', async ({ inside: page }) => {
+    await begin(page);
+    await turnOn(page);
+    await expect(page.locator('.smash strong')).toHaveCount(0);
+    await expect.poll(() => moved(page)).toBe('');
+    // Five pictures a second.
+    await page.evaluate(() => { window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 200); });
+    const took = page.evaluate(() => new Promise<number>((done) => {
+      const { style } = document.querySelector<HTMLElement>('.app')!;
+      let from = 0;
+      const look = setInterval(() => {
+        if (style.translate) from ||= performance.now();
+        else if (from) { clearInterval(look); done(performance.now() - from); }
+      }, 20);
+    }));
+    await page.keyboard.type('B');
+    expect(await took).toBeLessThan(1500);
   });
 });
