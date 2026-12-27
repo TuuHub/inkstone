@@ -85,6 +85,8 @@ if (gone) keepVersion(before);
 What its writer had read and then deleted does not count. `takesAway(update)` is a quick
 look at whether an update deletes anything at all. `lostIn(updates)` finds the same in
 updates that are already stored, and gives back the text as it was before each.
+Where `overruledBy` says `unborn`, what came was written in something `doc` had thrown out
+already: `lostOnArrival(doc, [update], stored)` gives back the text with it.
 
 **Two wrote apart.** When somebody comes back with changes of their own, `reconcile`
 makes whole sentences of it:

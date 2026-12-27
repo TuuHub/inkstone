@@ -17,7 +17,7 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
-import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
+import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
 import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
@@ -679,7 +679,7 @@ export class Sync {
       if (found.gone) keep.push(before);
       // Two tabs put it there and neither lived to see what the one did to the other.
       settled = open && (found.unborn || found.late.length > 0);
-      if (settled) keep.push(...lostIn(updates));
+      if (settled) keep.push(...lostOnArrival(text.doc, updates));
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
     for (const state of keep) this.putBy(body, {}, state, true);
@@ -754,7 +754,7 @@ export class Sync {
       const unborn = found.unborn && rev !== null && (owes || text.near);
       if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
       // Written in another tab into what was thrown out in this one, or before this one had caught up with it. The disk has the rest, and perhaps not this yet.
-      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, ...found.late, update])) this.putBy(body, {}, lost, true); }, () => undefined);
+      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostOnArrival(text.doc, [...found.late, update], updates)) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };

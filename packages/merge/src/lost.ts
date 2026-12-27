@@ -129,17 +129,57 @@ function written(update: Uint8Array): Uint8Array {
 
 /** Puts all that was written before all that was thrown out, for how the text stood before each change that threw out something unseen. What has no place left at all goes to the end. */
 export function lostIn(updates: Uint8Array[], { field = 'default' }: { field?: string } = {}): Uint8Array[] {
+  return before(updates, field);
+}
+
+/**
+ * The same for what came into `doc` and was dead on arrival. That its place was thrown out may be known to `doc` alone,
+ * and any state of it taken since says that these words are gone as well, as if somebody had read them and meant it.
+ * `beside`: what else there is of the text, for the words to stand where they were written.
+ */
+export function lostOnArrival(doc: Y.Doc, came: Uint8Array[], beside: Uint8Array[] = [], { field = 'default' }: { field?: string } = {}): Uint8Array[] {
+  const { named, came: items } = said(came);
+  const gone: Spans = new Map([...structsOf(doc)].map(([client, structs]) => [client, structs.flatMap((struct) => (struct.deleted ? [{ clock: struct.id.clock, len: struct.length }] : []))]));
+  const dead: Spans = new Map();
+  for (const { id: { client, clock }, length } of items) {
+    const unseen = without([{ clock, len: length }], named.get(client));
+    // Of these, what is gone here.
+    const stands = without(unseen, gone.get(client));
+    dead.set(client, [...(dead.get(client) ?? []), ...without(unseen, stands)]);
+  }
+  const meant: Spans = new Map([...gone].map(([client, spans]) => [client, without(spans, dead.get(client))]));
+  // First, before any that says more than was meant, or knows the words as gone only.
+  return before([taking(meant), ...came, ...beside], field, dead);
+}
+
+/** A change that takes these away and does nothing else. */
+function taking(all: Spans): Uint8Array {
+  const bytes = [0];
+  const put = (number: number) => { for (let rest = number; ; rest = Math.floor(rest / 128)) { bytes.push(rest > 127 ? (rest % 128) + 128 : rest); if (rest <= 127) return; } };
+  const clients = [...all].filter(([, spans]) => spans.length);
+  put(clients.length);
+  for (const [client, spans] of clients) {
+    put(client);
+    put(spans.length);
+    for (const { clock, len } of spans) { put(clock); put(len); }
+  }
+  return Uint8Array.from(bytes);
+}
+
+/** `unseen`: what nobody meant to throw out, whatever is said of it. */
+function before(updates: Uint8Array[], field: string, unseen: Spans = new Map()): Uint8Array[] {
   const doc = new Y.Doc();
   const states: Uint8Array[] = [];
   // One change can do both, as when Enter moves half a paragraph into a new one.
   for (const update of updates) Y.applyUpdate(doc, written(update));
   // Written into what was cleared away so long ago that nobody has it any more. The words are all there is left.
   const { named, came } = said(updates);
-  const words = came.flatMap(({ id: { client, clock }, length, content }) => (content instanceof Y.ContentString && deadIn(doc, client, without([{ clock, len: length }], named.get(client))) ? [content.str] : [])).join('');
+  const meant = (client: number) => without(named.get(client) ?? [], unseen.get(client));
+  const words = came.flatMap(({ id: { client, clock }, length, content }) => (content instanceof Y.ContentString && deadIn(doc, client, without([{ clock, len: length }], meant(client))) ? [content.str] : [])).join('');
   for (const update of updates.filter(takesAway)) {
     const work = () => Y.applyUpdate(doc, update);
-    const before = Y.encodeStateAsUpdate(doc);
-    if (overruledBy(doc, [update], work).gone) states.push(before);
+    const stood = Y.encodeStateAsUpdate(doc);
+    if (overruledBy(doc, [update], work).gone) states.push(stood);
   }
   if (words.trim()) {
     const paragraph = new Y.XmlElement('paragraph');

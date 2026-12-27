@@ -540,6 +540,41 @@ test('the last words are kept too where the disk let go of the text, or began it
   expect(at.text(id)).toBe('first|second|the last words');
 }, 10_000);
 
+test('words are kept that a tab without a line wrote where another device had taken the paragraph out, though the post was deleted and came back', async () => {
+  const at = await place();
+  const mine = browser(at);
+  const [one, two] = [await mine.open(), await mine.open()];
+  const id = await begin(one);
+  write(await one.text(id), 'second');
+  await until(() => two.sync.posts.length === 1);
+  await two.text(id);
+  await settled(one, two);
+  await until(async () => words(await two.text(id)) === 'first|second');
+  // Only the first tab hears what becomes of the post from here on.
+  mine.online = false;
+  two.cut();
+  await until(() => two.sync.status === 'offline');
+  const elsewhere = at.store.doc(id);
+  const from = Y.encodeStateVector(elsewhere);
+  elsewhere.getXmlFragment('default').delete(1, 1);
+  at.store.write(id, Y.encodeStateAsUpdate(elsewhere, from));
+  await until(async () => words(await one.text(id)) === 'first', 'the paragraph to go');
+  at.store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'delete', set: {}, at: new Date().toISOString() });
+  await until(() => !one.sync.posts.length, 'the post to go');
+  await quiet();
+  const text = line(await two.text(id), 1);
+  text.insert(text.length, ' and more');
+  at.store.restore(id, 'owner');
+  await until(() => one.sync.posts.length === 1, 'the post to be back');
+  await quiet();
+  two.kill();
+  mine.goOnline();
+  await quiet();
+  await settled(one);
+  const kept = () => at.store.versions(id).map((version: { id: number }) => words(at.store.docFrom(at.store.version(version.id).state)));
+  await until(() => [at.text(id), ...kept()].some((all) => all.includes('and more')), 'the words to be among the versions');
+}, 10_000);
+
 test('a page that is shown again after it was left leaves nothing behind', async () => {
   const at = await place();
   const mine = browser(at);
