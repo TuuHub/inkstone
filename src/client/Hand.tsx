@@ -1,28 +1,30 @@
-// A widget, changed by hand: moved, sized, written in, coloured. It opens over
-// the whole page and belongs to no text, so that what is written there meanwhile
-// takes nothing from it. What is saved is the same code with the changes at its
-// end, as a widget of its own.
+// A widget, changed by hand: a board on a canvas, and anything else where it
+// is, moved, sized, written in, coloured. It opens over the whole page and
+// belongs to no text, so that what is written there meanwhile takes nothing from
+// it. What is saved is a widget of its own.
 
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
+import { boardCode, isBoard } from '#widgets/board.ts';
 import { asChanges, changesIn, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
+import { insertBlock } from './editor/blocks.ts';
 import { openText } from './editor/here.ts';
 import { isDark } from './theme.ts';
 import { Button, Colour, Dialog, Pop, say, sure } from './ui/ui.tsx';
 import { makeWidget } from './widgets.ts';
 
-interface OnHand {
+export interface OnHand {
   name: string;
   /** How large it stands in the text. `fills`: it takes what it is given. */
   width: number;
   height: number;
   fills: boolean;
-  /** Puts the code with these changes where the widget stands. */
-  save: (code: string, changes: Changes | null) => Promise<void>;
+  /** Puts other code where the widget stands. `change` makes it out of what stands there by then, which is `base` unless somebody was quicker. */
+  save: (base: string, change: (theirs: string) => string) => Promise<void>;
 }
 
 let now: OnHand | null = null;
@@ -48,6 +50,17 @@ function widgets(editor: Editor, at: number): { name: string; pos: number }[] {
   return found.toSorted((a, b) => Math.abs(a.pos - at) - Math.abs(b.pos - at));
 }
 
+/** Puts an empty board where one is writing, and opens it. */
+export async function newBoard(editor: Editor): Promise<void> {
+  const outcome = await makeWidget(boardCode({ board: 1, items: [] }));
+  if ('wrong' in outcome) { say(outcome.wrong.message, { bad: true }); return; }
+  if (editor.isDestroyed) return;
+  const at = editor.state.selection.from;
+  editor.commands.command(insertBlock(editor.schema.nodes.widget!.create({ src: outcome.made.src, title: t('Board') })));
+  const place = widgets(editor, at)[0]!;
+  changeByHand(editor, place.pos, place.name, { width: 720, height: 240, fills: false });
+}
+
 /** Opens the widget that stands in the text at `at`. */
 export function changeByHand(from: Editor, at: number, name: string, size: Pick<OnHand, 'width' | 'height' | 'fills'>): void {
   const here = openText();
@@ -63,15 +76,14 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
   show({
     name,
     ...size,
-    save: async (code, changes) => {
+    save: async (code, change) => {
       // Its widget is not there any more: one that was not there before may be what it was made into.
       const all = widgets(text(), at);
       const [was, made] = all.some((one) => one.name === name) ? [name, undefined] : [all.find((one) => !others.has(one.name))?.name ?? name, true];
       const base = made && was !== name ? await api.widgetCode(was) : code;
-      const merged = base === code ? changes : mergeChanges(changesIn(base), changes);
       const pos = () => widgets(text(), at).find((one) => one.name === was)?.pos;
       const title = String(text().state.doc.nodeAt(pos() ?? -1)?.attrs.title ?? '');
-      const outcome = await makeWidget(withChanges(base, merged), title);
+      const outcome = await makeWidget(change(base), title);
       if ('wrong' in outcome) throw told(outcome.wrong.message);
       const editor = text();
       const { doc, tr } = editor.state;
@@ -132,12 +144,16 @@ const zoomed = (view: View, by: number, x: number, y: number): View => {
   return { s, x: x - ((x - view.x) * s) / view.s, y: y - ((y - view.y) * s) / view.s };
 };
 
-function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
+export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClose: () => void }) {
   const frame = React.useRef<HTMLIFrameElement>(null);
   const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
-  const [source, setSource] = React.useState<{ code: string; before: string } | null>(null);
-  const [width, setWidth] = React.useState(on.width);
-  const [tall, setTall] = React.useState(on.height);
+  const [source] = React.useState(() => {
+    const changes = changesIn(code);
+    // As wide as it was when it was last changed, where it was.
+    return { code, wide: changes?.width ?? on.width, before: JSON.stringify(changes?.list ?? []) };
+  });
+  const [width, setWidth] = React.useState(source.wide);
+  const [tall, setTall] = React.useState(() => Math.round(on.fills ? source.wide * 9 / 16 : on.height * (source.wide / on.width)));
   const [room, setRoom] = React.useState<{ w: number; h: number } | null>(null);
   /** Nothing until somebody moves it: then it is as large as fits. */
   const [moved, setMoved] = React.useState<View | null>(null);
@@ -147,17 +163,6 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
   const view = moved ?? (room ? fitted(room, width, tall) : { s: 1, x: 0, y: 0 });
   const now = React.useRef(view);
   now.current = view;
-
-  React.useEffect(() => {
-    void api.widgetCode(on.name).then((code) => {
-      const changes = changesIn(code);
-      // As wide as it was when it was last changed, where it was.
-      const wide = changes?.width ?? on.width;
-      setWidth(wide);
-      setTall(Math.round(on.fills ? wide * 9 / 16 : on.height * (wide / on.width)));
-      setSource({ code, before: JSON.stringify(changes?.list ?? []) });
-    }, () => { say(t('Cannot open the widget'), { bad: true }); onClose(); });
-  }, [on, onClose]);
 
   const send = React.useCallback((what: Record<string, unknown>) => frame.current?.contentWindow?.postMessage({ type: TALK, ...what }, '*'), []);
   const ready = state !== null;
@@ -187,16 +192,17 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
     return () => { watch.disconnect(); stage.removeEventListener('wheel', turn); };
   }, [stage, wheel]);
 
-  const dirty = Boolean(source && state && JSON.stringify(state.changes.list) !== source.before);
+  const dirty = Boolean(state && JSON.stringify(state.changes.list) !== source.before);
   const leave = async () => {
     if (!dirty || await sure(t('Leave without saving?'), t('Leave'))) onClose();
   };
   const save = async () => {
-    if (!source || !state || busy) return;
+    if (!state || busy) return;
     if (!dirty) return onClose();
     setBusy(true);
     try {
-      await on.save(source.code, state.changes.list.length ? state.changes : null);
+      const changes = state.changes.list.length ? state.changes : null;
+      await on.save(source.code, (theirs) => withChanges(theirs, theirs === source.code ? changes : mergeChanges(changesIn(theirs), changes)));
       onClose();
     } catch (error) {
       say(error instanceof Error && error.name === 'Said' ? error.message : t('Failed, try again'), { bad: true });
@@ -256,16 +262,14 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
           onPointerDown={drag}
           onPointerMove={(event) => { if (stage?.hasPointerCapture(event.pointerId)) shift(event.movementX, event.movementY); }}
         >
-          {source && (
-            <iframe
-              ref={frame}
-              src={`/widget/${on.name}?hand#theme=${isDark() ? 'dark' : 'light'}`}
-              title={t('Widget')}
-              sandbox={SANDBOX}
-              data-ready={state && room ? '' : undefined}
-              style={{ width, height: tall, colorScheme: isDark() ? 'dark' : 'light', transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
-            />
-          )}
+          <iframe
+            ref={frame}
+            src={`/widget/${on.name}?hand#theme=${isDark() ? 'dark' : 'light'}`}
+            title={t('Widget')}
+            sandbox={SANDBOX}
+            data-ready={state && room ? '' : undefined}
+            style={{ width, height: tall, colorScheme: isDark() ? 'dark' : 'light', transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
+          />
           {!state && <span className="spinner" role="status" aria-label={t('Reading')} />}
         </div>
 
@@ -301,9 +305,21 @@ function Screen({ on, onClose }: { on: OnHand; onClose: () => void }) {
   );
 }
 
+const Canvas = React.lazy(() => import('./board/Canvas.tsx'));
+
+/** With its code in hand it is known what to open it with. */
+function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
+  const [code, setCode] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    void api.widgetCode(on.name).then(setCode, () => { say(t('Cannot open the widget'), { bad: true }); onClose(); });
+  }, [on, onClose]);
+  if (code === null) return null;
+  return isBoard(code) ? <React.Suspense><Canvas on={on} code={code} onClose={onClose} /></React.Suspense> : <Screen on={on} code={code} onClose={onClose} />;
+}
+
 /** The one that is open, if one is. */
 export function Hands() {
   const on = React.useSyncExternalStore(subscribe, () => now, () => null);
   const close = React.useCallback(() => show(null), []);
-  return on ? <Screen key={on.name} on={on} onClose={close} /> : null;
+  return on ? <Opened key={on.name} on={on} onClose={close} /> : null;
 }

@@ -513,6 +513,30 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .hand-zoom { right: var(--space-3); bottom: var(--space-3); font-variant-numeric: tabular-nums; }
 .hand-lost { bottom: var(--space-3); left: 50%; padding-inline: var(--space-3); color: var(--ink-2); translate: -50% 0; }
 .hand-colours { flex-wrap: wrap; width: 200px; padding: var(--space-3); }
+.hand-pick .swatch { flex: none; }
+.hand-pick .ink-swatch { background: color-mix(in oklab, var(--hue) 55%, var(--raise)); }
+.hand-pick .ink-swatch.tone-none { border: var(--hair) solid var(--line-2); background: var(--raise); }
+.ink-canvas { cursor: default; }
+.ink-canvas:active { cursor: default; }
+.ink-canvas[data-pan], .ink-canvas[data-pan] * { cursor: grab; }
+.ink-canvas > div { position: absolute; inset: 0; }
+.ink-canvas .ink-label-ground { fill: var(--ground); }
+.ink-canvas .ink-html > iframe { pointer-events: none; }
+.ink-canvas .x6-node:hover .ink-port, .ink-canvas .x6-port-body.adsorbed, .ink-canvas .x6-port .available { opacity: 1; }
+.ink-canvas .ink-port { cursor: crosshair; }
+/* What X6 draws around what is held, in the colours of the interface. Said twice over, as it brings its own styles later. */
+.ink-canvas .x6-widget-selection-box { pointer-events: none; margin: -3px 0 0 -3px; padding: 0 4px 4px 0; border: var(--hair) solid var(--accent); border-radius: var(--radius-xs); box-shadow: none; }
+.ink-canvas .x6-widget-selection-inner { border: var(--hair) solid var(--accent); box-shadow: none; }
+.ink-canvas .x6-widget-selection-rubberband { border: var(--hair) solid var(--accent); background: var(--accent-soft); opacity: 1; }
+.ink-canvas .x6-widget-transform { border-color: transparent; }
+.ink-canvas .x6-widget-transform > div { border: var(--hair) solid var(--accent); border-radius: var(--radius-xs); background: var(--raise); }
+.ink-canvas .x6-widget-transform > div:hover { background: var(--accent); }
+/* By its corners only: the middles of its sides are where lines are pulled from. */
+.ink-canvas .x6-widget-transform > div:is([data-position='top'], [data-position='right'], [data-position='bottom'], [data-position='left']) { display: none; }
+.ink-canvas .x6-widget-snapline-vertical, .ink-canvas .x6-widget-snapline-horizontal { stroke: var(--blue); }
+.ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
+.ink-canvas .x6-edge-tool path { fill: var(--raise); stroke: var(--accent); }
+.ink-canvas > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-2); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); text-align: center; }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }

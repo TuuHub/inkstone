@@ -6,6 +6,7 @@ import { presetWind3 } from '@unocss/preset-wind3';
 import RESET_SHEET from '@unocss/reset/tailwind.css' with { type: 'text' };
 import { transform } from 'sucrase';
 
+import { boardCode, BoardError, boardFrom, isBoard, patchBoard, type Board } from './board.ts';
 import { base64, bring, HOSTS, type Ask } from './bring.ts';
 import { changesIn, withChanges, withoutChanges, type Changes } from './changes.ts';
 import { codeIn, kindOf, titleOf, type Kind } from './code.ts';
@@ -35,10 +36,13 @@ export interface Made {
 
 /** Takes in what somebody wrote, or the answer of a model that it stands in. Throws a WidgetError that says what is wrong with it, and in which line. */
 export interface Maker {
-  /** `before`: the code of the one this replaces. What a person changed on that comes along, unless the new code says itself what was changed. */
+  /**
+   * `before`: the code of the one this replaces. What a person changed on that comes along, unless the new code
+   * says itself what was changed. Of a board, the new code need only say what is to be other than it was.
+   */
   (said: string, title?: string, before?: string): Promise<Made>;
   /** Keeps one of the parts that are no library, such as `hand`, and gives its address. */
-  part(name: 'lay' | 'hand'): Promise<string>;
+  part(name: 'lay' | 'hand' | 'board'): Promise<string>;
 }
 
 type Index = Record<string, { gives: string[]; needs: string[] }>;
@@ -189,8 +193,33 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
   /** After the page, what a person changed on it, and the script that lays that over it. */
   const changed = async (changes: Changes) => `<script>window.__changes=${JSON.stringify(changes).replace(/</gu, '\\u003c')}</script><script src="${await libraries.place('lay')}"></script>`;
 
+  /** The page of a board: its list, the pages of what runs on it, and the script that draws them. */
+  async function board(given: string, title: string, before: string): Promise<Made> {
+    let all: Board;
+    try {
+      all = before && isBoard(before) ? patchBoard(boardFrom(before), given) : boardFrom(given);
+    } catch (error) {
+      throw error instanceof BoardError ? new WidgetError(error.message) : error;
+    }
+    const code = boardCode(all);
+    if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
+    const notes: Note[] = [];
+    const pages: Record<string, string> = {};
+    for (const item of all.items) {
+      if (item.kind !== 'html') continue;
+      if (isBoard(item.code!)) throw new WidgetError(`Item "${item.id}": a board does not go on a board`);
+      const made = await make(item.code!);
+      pages[item.id] = made.page;
+      notes.push(...made.notes);
+    }
+    const data = (value: unknown) => JSON.stringify(value).replace(/</gu, '\\u003c');
+    const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${prelude(true, 0)}<style>body{margin:0}</style></head><body><div class="inkboard"></div><script>window.__board=${data(all)};window.__pages=${data(pages)}</script><script src="${await libraries.place('board')}"></script></body></html>`;
+    return { page, code, kind: 'board', title, notes };
+  }
+
   const make = async (said: string, title = '', before = ''): Promise<Made> => {
     const given = codeIn(said).replace(/\r\n?/gu, '\n').trim();
+    if (isBoard(given)) return board(given, title, before);
     const code = changesIn(given) ? given : withChanges(given, changesIn(before));
     if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
     const written = withoutChanges(code);
@@ -202,7 +231,7 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
     const page = kind === 'jsx' ? await componentPage(written, called, libraries, notes) : await htmlPage(written, kind, called, { keep, ask }, notes);
     return { page: changes ? page + await changed(changes) : page, code, kind, title: called, notes };
   };
-  return Object.assign(make, { part: (name: 'lay' | 'hand') => libraries.place(name) });
+  return Object.assign(make, { part: (name: 'lay' | 'hand' | 'board') => libraries.place(name) });
 }
 
 /**

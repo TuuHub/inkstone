@@ -299,7 +299,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of.'), 'make_link_card'],
-        code: [string('A widget: all its code, React (JSX) or HTML. See guide of read.'), 'make_widget'],
+        code: [string('A widget: all its code, React (JSX), HTML or a board. See guide of read.'), 'make_widget'],
         from: [string('With code: the widget being changed.'), 'make_widget'],
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],

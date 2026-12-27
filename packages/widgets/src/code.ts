@@ -1,7 +1,9 @@
 // Whether a text is something that runs, and what kind.
 
-/** A component, a whole page of HTML, or a part of one. */
-export type Kind = 'jsx' | 'page' | 'piece';
+import { isBoard } from './board.ts';
+
+/** A component, a whole page of HTML, a part of one, or a board. */
+export type Kind = 'jsx' | 'page' | 'piece' | 'board';
 
 const PAGE = /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html|head|body)\b/iu;
 const MODULE = /^\s*(?:import\b[\s\S]*?\bfrom\s*['"]|import\s*['"]|export\s+(?:default|const|function)\b)/mu;
@@ -10,12 +12,13 @@ const COMPONENT = /(?:^|\n)\s*(?:export\s+default\s+)?(?:function\s+[A-Z]\w*\s*\
 
 /** The one piece of code in an answer, or the whole of it. */
 export function codeIn(text: string): string {
-  const fences = [...text.matchAll(/^(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gmu)].filter(([, , language, code]) => /^(?:jsx|tsx|js|javascript|react|html|svg|xml|)$/iu.test(language!) && kindOf(code!));
+  const fences = [...text.matchAll(/^(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gmu)].filter(([, , language, code]) => /^(?:jsx|tsx|js|javascript|json|react|html|svg|xml|)$/iu.test(language!) && kindOf(code!));
   return fences.sort((a, b) => b[3]!.length - a[3]!.length)[0]?.[3] ?? text;
 }
 
 /** Null when it is nothing that would run or draw. */
 export function kindOf(code: string): Kind | null {
+  if (isBoard(code)) return 'board';
   if (PAGE.test(code)) return 'page';
   if (/^\s*(?:<!--[\s\S]*?-->\s*)*<(?:svg|style|script|div|section|main|article|canvas|figure|h[1-6]|p|button|link|table|ul)\b/iu.test(code)) return 'piece';
   if ((MODULE.test(code) || COMPONENT.test(code)) && DRAWS.test(code)) return 'jsx';

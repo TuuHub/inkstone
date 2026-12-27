@@ -1,0 +1,62 @@
+// A board, shown to a reader: all of it, as large as the text is wide at most,
+// and what runs on it can be used. Nothing on it can be moved here.
+
+import { Graph } from '@antv/x6';
+
+import INTER from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2' with { type: 'dataurl' };
+import TOKENS from '../../ui/src/tokens.css' with { type: 'text' };
+import { around, BOARD_CSS, draw, shapes } from '../src/board-draw.ts';
+import type { Item } from '../src/board.ts';
+
+const { __board: board, __pages: pages = {} } = window as unknown as { __board: { items: Item[] }; __pages?: Record<string, string> };
+const root = document.documentElement;
+const MARGIN = 16;
+
+const style = document.createElement('style');
+// The interface's own colours and letters, which a frame of its own has none of.
+style.textContent = `${TOKENS}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}`;
+document.head.append(style);
+const box = document.querySelector<HTMLElement>('.inkboard')!;
+
+const frames = new Set<HTMLIFrameElement>();
+const theme = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ type: 'inkstone-widget', theme: root.dataset.theme }, '*');
+shapes((place, item) => {
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = item.text ?? '';
+  frame.srcdoc = pages[item.id] ?? '';
+  frames.add(frame);
+  place.append(frame);
+});
+// What runs on it says when it can be told whether to be light or dark.
+addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; is?: string } | null>) => {
+  const from = [...frames].find((frame) => frame.contentWindow === source);
+  if (from && data?.type === 'inkstone-widget' && data.is === 'here') theme(from);
+});
+
+const canvas = document.createElement('div');
+box.append(canvas);
+const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
+void (async () => {
+  // The words are measured to be broken into lines, so the letters have to be here first.
+  await document.fonts.load("450 14px 'Inter Variable'").catch(() => undefined);
+  draw(graph, board.items);
+
+  /** All of it in sight: made smaller where it is wider than the page, never larger. */
+  function fit() {
+    const all = around(board.items);
+    const width = innerWidth;
+    const scale = Math.min(1, (width - MARGIN * 2) / Math.max(1, all.width));
+    const height = Math.ceil(all.height * scale + MARGIN * 2);
+    graph.resize(width, height);
+    graph.zoomTo(scale);
+    graph.translate((width - all.width * scale) / 2 - all.x * scale, MARGIN - all.y * scale);
+  }
+  fit();
+  let wide = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== wide) { wide = innerWidth; fit(); } });
+
+  const light = () => { for (const frame of frames) theme(frame); };
+  light();
+  new MutationObserver(light).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+})();

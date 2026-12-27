@@ -601,7 +601,7 @@ export interface Operations {
     out?: boolean;
   }, how?: How): Promise<Speech & { given_to_readers?: boolean }>;
 
-  /** Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place. */
+  /** Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place. */
   make_widget(input: {
     /** All of the code. */
     code: string;

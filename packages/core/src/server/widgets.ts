@@ -29,7 +29,7 @@ const SCRIPT = /^[a-f0-9]{32}\.js$/u;
 const text = async (stream: ReadableStream<Uint8Array>) => new Response(stream).text();
 
 /** What it is kept as. */
-const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html' };
+const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html', board: 'text/html' };
 /** Never for anything in here, wherever it is sent on to. */
 const ask: Ask = async (address, { headers, signal }) => {
   const found = await fetchOut(address, signal, headers).catch((error: unknown) => { console.error('widget', address, error instanceof Error ? error.message : error); return null; });

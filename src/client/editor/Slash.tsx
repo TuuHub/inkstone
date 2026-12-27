@@ -12,6 +12,7 @@ import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
 import { matchItems } from './matches.ts';
 import { setAlign, SIDES } from './align.ts';
+import { newBoard } from '../Hand.tsx';
 import { insertBlock } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
@@ -131,6 +132,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'file', far: true, label: t('File@paper'), words: ['file', 'attachment', 'pdf', 'download', 'document', 'word', 'excel', 'wenjian', 'wj', 'fujian', 'fj', 'xiazai', '附件', '下载', '文档'], icon: icon('file'), run: block('file') },
     { id: 'bookmark', far: true, label: t('Link card'), words: ['bookmark', 'link', 'card', 'lianjie', 'lj', 'ljkp', 'kapian', '网址'], icon: icon('bookmark'), run: block('bookmark') },
     { id: 'embed', far: true, label: t('Embed'), words: ['embed', 'iframe', 'youtube', 'bilibili', 'vimeo', 'spotify', 'qianru', 'qr', '嵌入'], icon: icon('frame'), run: block('embed') },
+    { id: 'board', far: true, label: t('Board'), words: ['board', 'whiteboard', 'canvas', 'draw', 'diagram', 'huaban', 'hb', 'baiban', 'bb', '画板', '白板'], icon: icon('oval'), run: (editor) => void newBoard(editor) },
     { id: 'widget', far: true, label: t('Widget'), words: ['widget', 'artifact', 'jsx', 'react', 'interactive', 'claude', 'xiaozujian', 'xzj', 'zujian', 'zj', 'jiaohu', '组件', '交互'], icon: icon('widget'), run: block('widget') },
     { id: 'h2', turns: true, label: t('Heading 1'), hint: '##', words: ['h2', 'heading', 'title', 'dabiaoti', 'biaoti', 'dbt', 'bt', '标题'], icon: glyph('H1'), run: (editor) => editor.commands.setNode('heading', { level: 2 }) },
     { id: 'h3', turns: true, label: t('Heading 2'), hint: '###', words: ['h3', 'heading', 'subtitle', 'xiaobiaoti', 'biaoti', 'xbt', 'bt', '标题'], icon: glyph('H2'), run: (editor) => editor.commands.setNode('heading', { level: 3 }) },

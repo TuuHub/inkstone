@@ -22,7 +22,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config): Too
     },
     {
       name: 'make_widget',
-      description: 'Turns a React component (JSX) or HTML into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place.',
+      description: 'Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place.',
       needs: 'write',
       properties: { code: string('All of the code.'), title: string('What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail.'), from: string('The address of the widget this one replaces. What a person changed on that one is carried over.') },
       required: ['code', 'title'],

@@ -55,9 +55,10 @@ export async function buildParts(out: string): Promise<void> {
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
 
-  // Not libraries of a widget: what lays a person's changes over one, and what they are made with.
-  await Promise.all(['lay', 'hand'].map(async (name) => {
-    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true });
+  // Not libraries of a widget: what lays a person's changes over one, what they are made with, and what draws a board.
+  await Promise.all(['lay', 'hand', 'board'].map(async (name) => {
+    // A board's page takes its colours and its letters with it.
+    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' } });
     if (!built.success) throw new AggregateError(built.logs, name);
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
@@ -86,7 +87,7 @@ export async function buildParts(out: string): Promise<void> {
 /** The licences of all that is in them, word for word. */
 export const licencesOfParts = (): string => licenceTexts([
   ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
-  'lucide-react', '@unocss/reset',
+  'lucide-react', '@unocss/reset', '@antv/x6', '@fontsource-variable/inter',
 ]);
 
 if (import.meta.main) {

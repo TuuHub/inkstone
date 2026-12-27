@@ -16,7 +16,7 @@ const PARTS = {
 };
 writeFileSync(join(dist, 'parts/index.json'), JSON.stringify(PARTS));
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: 'heart', Moon: 'moon' }, nodes: { heart: [['path', { d: 'M1 1' }]], moon: [['path', { d: 'M2 2' }]] } }));
-for (const name of [...Object.keys(PARTS), 'lay', 'hand']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
+for (const name of [...Object.keys(PARTS), 'lay', 'hand', 'board']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { BLOCKS } = await import('#core/shared/protocol.ts');
 const { withRoom } = await import('#core/shared/text/widgets.ts');
@@ -134,6 +134,16 @@ test('what a person changed on one comes along when it is made anew, and only it
   expect(read).toContain('window.__changes=');
   expect(hand.length).toBeGreaterThan(read.length);
   expect(hand).toStartWith(read);
+});
+
+test('an agent draws a board, and changes on it only what it names', async () => {
+  const first = await tool('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'box', x: 0, y: 0, text: 'Draft' }] }), title: 'Plan' });
+  const address = String(first.markdown).match(/src="([^"]+)"/u)![1]!;
+  const next = await tool('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'b', kind: 'box', x: 240, y: 0, text: 'Ship' }, { id: 'ab', kind: 'line', from: 'a', to: 'b' }] }), title: 'Plan', from: address });
+  // Its code is JSON, so it comes back read already.
+  const kept = await tool('read_widget', { address: String(next.markdown).match(/src="([^"]+)"/u)![1] }) as unknown as { items: { id: string }[] };
+  expect(kept.items.map((item) => item.id)).toEqual(['a', 'b', 'ab']);
+  expect((await tool('attach', { code: '{"board":1,"items":[{"id":"x","kind":"star"}]}', title: 'x' })).error).toContain('"kind" is one of');
 });
 
 test('an agent makes one, puts it in a text, and readers get it at its height', async () => {

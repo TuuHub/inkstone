@@ -26,4 +26,19 @@ Tailwind classes work in a component, and in HTML that loads Tailwind.
 - Nothing is remembered from one visit to the next. No forms that go anywhere, no \`alert\`.
 - Whatever moves by itself stops for \`prefers-reduced-motion\`. What can be pressed is a button with a name.
 - Quiet and small: it says one thing. No credits, no instructions for what can be seen.
-- Whoever writes the article may take hold of it and move or rewrite things. So a drawing is made of real elements and real words, in SVG or HTML, not painted on a canvas, and what belongs together is in one group.`;
+- Whoever writes the article may take hold of it and move or rewrite things. So a drawing is made of real elements and real words, in SVG or HTML, not painted on a canvas, and what belongs together is in one group.
+
+## A board
+
+For what is made of boxes, words and the lines between them, such as a flow, a plan, a map of ideas or how parts fit together, make a board and not a drawing in HTML. The person can then move and rewrite all of it on a canvas, and add to it. Its code is JSON and nothing else:
+
+\`{"board":1,"items":[{"id":"draft","kind":"box","x":0,"y":0,"text":"Draft","tone":"blue"},{"id":"ok","kind":"diamond","x":240,"y":-18,"text":"Good?"},{"id":"l1","kind":"line","from":"draft","to":"ok"}]}\`
+
+- Each item has an \`id\` of its own and a \`kind\`: \`box\`, \`ellipse\`, \`diamond\`, \`text\`, \`note\`, \`frame\`, \`html\` or \`line\`. A later item lies on an earlier one.
+- All but lines have \`x\` and \`y\`, their upper left corner, and may have \`w\` and \`h\`: a box is 160 by 64, an ellipse 140 by 80, a diamond 150 by 100, a note 160 by 120, a frame 360 by 240. A box grows taller for its words. Leave 60 or more between things, and line them up by their middles.
+- \`text\` is the words. \`tone\` is \`gray\`, \`blue\`, \`green\`, \`yellow\`, \`orange\` or \`red\`, used for a meaning and left out otherwise. There are no other colours, and nothing to set about type.
+- A \`frame\` is a titled area behind what belongs together. What lies wholly in it moves with it.
+- A \`line\` has \`from\` and \`to\`, each an item's \`id\` or a point \`[x, y]\`, and may have \`text\`, \`fromSide\` and \`toSide\` (\`top\`, \`right\`, \`bottom\`, \`left\`), and \`"head": false\` for no arrow. Give the sides to a line that goes back, so that it does not run along the one that came.
+- An \`html\` item has \`code\`, HTML or a component as above, for what boxes and lines cannot say: a chart, a table, a mock-up, something to play with.
+
+To change a board that is in a text, read it first, as the person may have changed it. Then give only what is to be other than it was, with the old address as \`from\`: an item with a known \`id\` changes in what you say of it, a new one is added, \`{"id":"…","gone":true}\` is taken away, and all you do not name stays.`;
