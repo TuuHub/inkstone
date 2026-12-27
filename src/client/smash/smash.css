@@ -1,10 +1,15 @@
 /* Over the page and what is beside it, and under whatever opens. */
 .smash { position: fixed; z-index: var(--z-bar); inset: 0; overflow: clip; pointer-events: none; contain: strict; visibility: hidden; }
 .smash[data-on] { visibility: visible; }
-.smash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.smash span { position: absolute; color: var(--hot); text-align: center; text-shadow: 0 0 0.35em var(--glow), 0 0 1em var(--glow); white-space: pre; will-change: scale, opacity; }
-/* How many in a row, and how long there is to go on. */
-.smash b { position: absolute; top: 72px; color: var(--ink); font-family: var(--sans); font-style: italic; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.05em; text-shadow: 0.05em 0.05em 0 var(--glow); rotate: -4deg; transform-origin: 100% 0; opacity: 0; transition: opacity var(--slow); }
-.smash b[data-narrow] { top: calc(env(safe-area-inset-top) + 8px); right: 50%; translate: 50% 0; transform-origin: 50% 50%; }
+.smash :is(canvas, div) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.smash div span { position: absolute; color: var(--hot); text-align: center; text-shadow: 0 0 0.22em var(--glow); white-space: pre; transform-origin: 50% 82%; will-change: scale, opacity; }
+/* How many in a row, hotter from below the more there are, and how long there is to go on. */
+.smash b { position: absolute; top: 68px; display: flex; align-items: baseline; font-family: var(--sans); font-style: italic; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -0.055em; opacity: 0; transition: opacity var(--slow); }
+.smash b[data-narrow] { top: calc(env(safe-area-inset-top) + 4px); right: 50%; align-items: center; height: var(--size-touch); padding: 0 18px 0 16px; border-radius: var(--radius-full); background: var(--raise); box-shadow: var(--shadow-glass); translate: 50% 0; }
+.smash b[data-narrow]::before { right: calc(18px + 0.08em); }
+.smash b[data-narrow]::after { right: 18px; bottom: 4px; left: 16px; }
 .smash b[data-on] { opacity: 1; }
-.smash b::after { content: ''; position: absolute; right: 0; bottom: -0.16em; left: 0.1em; height: 0.07em; background: var(--glow); scale: var(--left, 1) 1; transform-origin: 100% 0; }
+.smash b span { padding: 0 0.08em 0.04em 0; background: linear-gradient(to top, var(--glow), var(--hot) calc(var(--heat) * 0.6), var(--ink) var(--heat)) text; color: transparent; transform-origin: 60% 70%; }
+.smash b small { margin-right: 0.26em; color: var(--glow); font-size: 0.56em; font-weight: 700; }
+.smash b::before { content: attr(data-said); position: absolute; right: 0.08em; color: transparent; -webkit-text-stroke: 1px var(--glow); transform-origin: 60% 50%; opacity: 0; }
+.smash b::after { content: ''; position: absolute; right: 0.1em; bottom: -9px; left: 0; height: 2px; border-radius: 1px; background: linear-gradient(to left, var(--glow), transparent); scale: var(--left, 1) 1; transform-origin: 100% 0; }

@@ -14,6 +14,8 @@ const begin = async (page: Page) => {
   await expect(page).not.toHaveURL(/demo-start/u);
   await textOf(page).click();
 };
+/** How many letters still glow. Not every browser can show it. */
+const hot = (page: Page) => page.evaluate(() => ('highlights' in CSS ? [...CSS.highlights].filter(([name]) => name.startsWith('smash-')).reduce((all, [, those]) => all + those.size, 0) : null));
 /** What the page was moved by. */
 const moved = (page: Page) => page.locator('.app').evaluate(({ style }: HTMLElement) => style.translate + style.rotate + style.scale);
 
@@ -32,8 +34,12 @@ test('every key is counted, and the text and the way back are what they are with
   // On a slow machine what comes of a key comes long after it, and is one blow with it all the same.
   await page.evaluate(() => { window.addEventListener('keydown', () => { const from = performance.now(); while (performance.now() - from < 60); }); });
   await page.keyboard.type('Read the rain');
+  // The letters glow where they stand and cool down, and nothing is put into the text for it.
+  await expect.poll(() => hot(page)).not.toBe(0);
   await expect(lines).toHaveText(['Read the rain']);
   await expect(count).toHaveText('×13');
+  expect(await lines.first().innerHTML()).toBe('Read the rain');
+  await expect.poll(() => hot(page).then((many) => many || 0)).toBe(0);
   // It lies over all of the page, and a press goes through it.
   expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('.smash') ?? null)).toBeNull();
   await page.waitForTimeout(600);
@@ -81,5 +87,6 @@ test.describe('for whom things may move', () => {
     await page.getByRole('option', { name: 'Turn off smash mode' }).click();
     await expect(page.locator('.smash')).toHaveCount(0);
     expect(await moved(page)).toBe('');
+    expect(await page.evaluate(() => ('highlights' in CSS ? [...CSS.highlights.keys()].filter((name) => name.startsWith('smash-')) : []))).toEqual([]);
   });
 });

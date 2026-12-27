@@ -37,7 +37,55 @@ export type SoundName = keyof typeof WAVES;
 /** More at once than this is only noise. */
 const MOST = 10;
 /** So fast the one before makes room, in seconds. */
-export const HUSH = 0.022;
+const HUSH = 0.022;
+/** Whatever is struck, it is in tune: five notes that go with each other in any order, a low one first. */
+const NOTES = [-5, -3, 0, 2, 4, 7, 9].map((half) => 2 ** (half / 12));
+
+/** A small room, or it would sound as if there were nothing around it. */
+function room(context: BaseAudioContext): ConvolverNode {
+  const buffer = new AudioBuffer({ length: Math.ceil(0.7 * RATE), sampleRate: RATE, numberOfChannels: 2 });
+  for (const side of [0, 1]) {
+    const points = buffer.getChannelData(side);
+    let dull = 0;
+    for (let n = 0; n < points.length; n++) {
+      const t = n / RATE;
+      // The longer it goes on, the duller it is.
+      dull += (Math.random() * 2 - 1 - dull) * (0.1 + 0.55 * Math.exp(-t * 14));
+      points[n] = t < 0.011 ? 0 : dull * Math.exp(-t * 8.5);
+    }
+  }
+  return new ConvolverNode(context, { buffer });
+}
+
+/** What all of it goes through, on its way out. */
+export function wire(context: BaseAudioContext): AudioNode {
+  // Many at once are to be dense, and not louder and louder.
+  const press = new DynamicsCompressorNode(context, { threshold: -11, knee: 8, ratio: 5, attack: 0.004, release: 0.12 });
+  press.connect(new GainNode(context, { gain: 0.85 })).connect(context.destination);
+  const all = new GainNode(context);
+  all.connect(press);
+  // The low end stays dry, or the room would boom.
+  all.connect(new BiquadFilterNode(context, { type: 'highpass', frequency: 170 })).connect(room(context)).connect(new GainNode(context, { gain: 0.3 })).connect(press);
+  return all;
+}
+
+/** One sound at a time of the context, which is hushed by the next. */
+export function strike(context: BaseAudioContext, out: AudioNode, { name, at, rate, loud, side, before }: { name: SoundName; at: number; rate: number; loud: number; side: number; before: GainNode | null }, made: Map<SoundName, AudioBuffer>): { source: AudioBufferSourceNode; gain: GainNode } {
+  let buffer = made.get(name);
+  if (!buffer) {
+    const points = WAVES[name]();
+    buffer = new AudioBuffer({ length: points.length, sampleRate: RATE });
+    buffer.copyToChannel(points, 0);
+    made.set(name, buffer);
+  }
+  const source = new AudioBufferSourceNode(context, { buffer, playbackRate: rate });
+  const gain = new GainNode(context, { gain: loud });
+  source.connect(gain).connect(new StereoPannerNode(context, { pan: Math.max(-1, Math.min(1, side)) })).connect(out);
+  // The next one takes its place, or many of them would be one long roar and not a blow each.
+  before?.gain.setTargetAtTime(0, at, HUSH);
+  source.start(at);
+  return { source, gain };
+}
 
 export class Sound {
   #context: AudioContext | null = null;
@@ -46,40 +94,23 @@ export class Sound {
   #playing = 0;
   /** The one before, unless it is to ring on. */
   #before: GainNode | null = null;
+  #note = 2;
 
-  #open(): AudioContext {
-    if (this.#context) return this.#context;
-    const context = new AudioContext({ latencyHint: 'interactive' });
-    // Many at once are to be dense, and not louder and louder.
-    const press = new DynamicsCompressorNode(context, { threshold: -11, knee: 8, ratio: 5, attack: 0.004, release: 0.12 });
-    press.connect(new GainNode(context, { gain: 0.7 })).connect(context.destination);
-    this.#out = press;
-    this.#context = context;
-    return context;
-  }
-
-  /** `heat`: the hotter, the higher. */
-  play(name: SoundName, heat = 0, loud = 1): void {
+  /** `heat`: the hotter, the higher. `side`: from -1 on the left to 1 on the right. */
+  play(name: SoundName, heat = 0, loud = 1, side = 0): void {
     if (this.#playing >= MOST) return;
-    const context = this.#open();
+    const context = this.#context ??= new AudioContext({ latencyHint: 'interactive' });
+    const out = this.#out ??= wire(context);
     // A browser holds it back until a key was pressed, and a phone after it was away.
     if (context.state !== 'running') void context.resume().catch(() => undefined);
-    let buffer = this.#made.get(name);
-    if (!buffer) {
-      const points = WAVES[name]();
-      buffer = new AudioBuffer({ length: points.length, sampleRate: RATE });
-      buffer.copyToChannel(points, 0);
-      this.#made.set(name, buffer);
-    }
-    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: (0.93 + Math.random() * 0.14) * (1 + heat * 0.22) });
-    const gain = new GainNode(context, { gain: loud });
-    source.connect(gain).connect(this.#out!);
-    // The next one takes its place, or many of them would be one long roar and not a blow each.
-    this.#before?.gain.setTargetAtTime(0, context.currentTime, HUSH);
+    // Up or down by a note or two, as a tune goes, and never the same twice.
+    const step = 1 + Math.floor(Math.random() * 2);
+    this.#note += this.#note - step < 0 || (this.#note + step < NOTES.length && Math.random() < 0.5) ? step : -step;
+    const rate = name === 'hit' ? NOTES[this.#note]! * (1 + heat * 0.12) : (0.97 + Math.random() * 0.06) * (1 + heat * 0.12);
+    const { source, gain } = strike(context, out, { name, at: context.currentTime, rate, loud, side, before: this.#before }, this.#made);
     this.#before = name === 'burst' ? null : gain;
     this.#playing++;
     source.onended = () => { this.#playing--; };
-    source.start();
   }
 
   end(): void { void this.#context?.close().catch(() => undefined); this.#context = null; }

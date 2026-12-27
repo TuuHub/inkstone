@@ -1,7 +1,7 @@
 // Where a letter stands on the screen. The browser is asked and not the editor,
 // so that a title, a text and what an input method holds are all the same.
 
-export interface Letter { said: string; x: number; y: number; width: number; height: number; /** How it is written. */ style: CSSStyleDeclaration }
+export interface Letter { said: string; x: number; y: number; width: number; height: number; /** How it is written. */ style: CSSStyleDeclaration; /** Itself, where it is in a text. */ range?: Range }
 
 const isLow = (code: number) => code >= 0xDC00 && code < 0xE000;
 /** The one that ends there, whole where it is made of two halves. */
@@ -17,7 +17,7 @@ function inText(node: Text, end: number, back: number): Letter | null {
   range.setEnd(node, end);
   // At the end of a line a blank is at both ends of it. The last one is where the hand is.
   const box = [...range.getClientRects()].at(-1);
-  return box ? { said: node.data.slice(from, end), x: box.left, y: box.top, width: box.width, height: box.height, style } : null;
+  return box ? { said: node.data.slice(from, end), x: box.left, y: box.top, width: box.width, height: box.height, style, range } : null;
 }
 
 const COPIED = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-feature-settings', 'letter-spacing', 'line-height', 'text-align', 'text-indent', 'word-break', 'line-break', 'overflow-wrap', 'text-wrap', 'text-spacing-trim', 'text-autospace', 'padding', 'border-width', 'direction'];
@@ -34,7 +34,7 @@ function inField(field: HTMLTextAreaElement | HTMLInputElement, back: number): L
   document.body.append(twin);
   const at = inText(text, field.selectionStart ?? field.value.length, back);
   twin.remove();
-  return at ? { ...at, style } : { said: '', x: left + parseFloat(style.paddingLeft), y: top, width: 0, height: Math.min(height, parseFloat(style.lineHeight) || height), style };
+  return at ? { ...at, style, range: undefined } : { said: '', x: left + parseFloat(style.paddingLeft), y: top, width: 0, height: Math.min(height, parseFloat(style.lineHeight) || height), style };
 }
 
 /** The letter so many before the caret, 1 for the one right before it. At the start of a line there is only the place. */
