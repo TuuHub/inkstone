@@ -4,6 +4,7 @@ const FILES = 'src/client/sync/files.ts';
 const GUEST = 'src/client/guest.ts';
 const TEXT = 'src/client/outside/text.ts';
 const LIBRARY = 'src/client/library.tsx';
+const TURN = 'src/client/outside/turn.ts';
 
 export default {
   mistakes: [
@@ -39,5 +40,9 @@ export default {
     { model: 'outside.fuzz.ts', file: TEXT, right: 'if (!said && !SHELL.test(html)) return [json];', wrong: 'if (!said && !SHELL.test(html)) return [];', finds: 'no-word-is-dropped' },
     // The editor's reader is given the text itself, and takes out of it what it does not know.
     { model: 'outside.fuzz.ts', file: LIBRARY, right: 'if (!knows(schema, given)) Y.applyUpdate', wrong: 'if (knows(schema, given)) Y.applyUpdate', finds: 'reading-changes-nothing' },
+    // The text is turned where it stands in this browser, and the server has not said that it took it.
+    { model: 'turn.tear.ts', file: TURN, right: 'return changeIn(copy, () => write(copy, next));', wrong: 'return changeIn(doc, () => write(doc, next));', finds: 'a-text-is-changed-only-by-the-server' },
+    // Looked at is written down before the server took it, which it may not.
+    { model: 'turn.tear.ts', file: TURN, right: 'if (update) await api.restate(body, rev, new Uint8Array(update));\n      else seen.revs[body] = rev;', wrong: 'seen.revs[body] = rev;\n      if (update) await api.restate(body, rev, new Uint8Array(update));', finds: 'all-that-can-be-blocks-is' },
   ],
 } satisfies Mistakes;
