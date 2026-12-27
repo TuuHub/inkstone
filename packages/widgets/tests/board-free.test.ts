@@ -30,3 +30,9 @@ test('an outline is drawn with its colours, stretched to its box, and one of nei
   expect(html).toMatch(/fill:url\(#(ink-g\w+)\);stroke:#111/u);
   expect(partHtml(item({ kind: 'path', d: 'M0 0L10 10' }))).toContain('stroke:var(--ink)');
 });
+
+test('nothing that is said of how a thing looks becomes a tag, also where it was never looked at', () => {
+  const bad = '"><img src=x onerror=alert(1)>';
+  const said = { kind: 'path', d: bad, w: bad, h: bad, view: [bad, bad], fill: bad, stroke: bad, strokeWidth: bad, strokeDash: bad, shadow: `0 0 0 ${bad}`, color: bad, opacity: bad, radius: bad, rotate: bad } as unknown as Node;
+  for (const kind of ['path', 'box', 'oval', 'text', 'card']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
+});

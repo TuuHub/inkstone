@@ -354,7 +354,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const at = graph.current;
     const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
     if (!at || root.nodeName !== 'svg') return say(t('This picture cannot be read'), { bad: true });
-    const { items } = fromSvg(tagOf(root), { prefix: newId().slice(0, 8) });
+    const read = fromSvg(tagOf(root), { prefix: newId().slice(0, 8) }).items;
+    // What comes from elsewhere is held to what a board takes, as an agent's is.
+    const items = boardFrom(JSON.stringify({ board: 1, items: read })).items as Node[];
     if (!items.length) return say(t('This picture cannot be read'), { bad: true });
     const [right, foot] = [Math.max(...items.map(({ x, w }) => x + w)), Math.max(...items.map(({ y, h }) => y + h))];
     const spot = point ?? (() => { const free = room(at, 'path', right, foot); return { x: free.x + right / 2, y: free.y + foot / 2 }; })();
