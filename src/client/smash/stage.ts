@@ -38,7 +38,7 @@ const COUNTED = 5;
 type Fire = [hot: Colour, bright: Colour, dull: Colour];
 /** The word itself. */
 const DUANG = 'DUANG!';
-const { PI, random, cos, sin, min, max, exp, sqrt } = Math;
+const { PI, random, ceil, cos, sin, min, max, exp, sqrt } = Math;
 const any = (least: number, most: number) => least + random() * (most - least);
 const oneOf = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
 
@@ -154,9 +154,10 @@ export function build(): Stage {
   }
   function sway(seconds: number): void {
     if (!shaken) return;
-    // Pushed down by the blow, and thrown back by a hard spring.
-    for (let n = 0; n < 3; n++) {
-      const dt = seconds / 3;
+    // Pushed down by the blow, and thrown back by a hard spring, which would fly apart in longer steps.
+    const steps = ceil(seconds / 0.0056);
+    for (let n = 0; n < steps; n++) {
+      const dt = seconds / steps;
       moved.vx += (-1500 * moved.x - 34 * moved.vx) * dt;
       moved.vy += (-1500 * moved.y - 34 * moved.vy) * dt;
       moved.x += moved.vx * dt;
@@ -604,14 +605,16 @@ export function build(): Stage {
   }
 
   function tick(now: number): void {
-    flying.paced((now - then) / 1000);
-    const real = min(0.034, (now - then) / 1000);
+    const passed = (now - then) / 1000;
+    const real = min(0.034, passed);
     then = now;
+    flying.paced(passed);
     clock += real;
     see();
     for (const one of later.filter(({ at }) => at <= clock)) { later.splice(later.indexOf(one), 1); one.run(); }
     if (came) tells(came);
-    sway(real);
+    // What flies may take longer on a slow machine, and is seen better so. The page may not: somebody writes on it.
+    sway(min(0.2, passed));
     if (held > 0) held -= real; else {
       flying.step(real, view.floor, view.wide);
       pile.step(real, view.floor, view.wide);
