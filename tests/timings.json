@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "files": {
+    "tests/visitors.test.ts": 51000,
+    "tests/offline.test.ts": 22000,
+    "tests/colleague.test.ts": 14000,
+    "tests/storm.test.ts": 12000,
+    "tests/apart.test.ts": 10000,
+    "tests/past.test.ts": 7000,
+    "tests/server.test.ts": 6000,
+    "tests/entry.test.ts": 5000,
+    "tests/edge-day.test.ts": 4000,
+    "tests/answers.test.ts": 4000,
+    "tests/known.test.ts": 4000,
+    "tests/crowd.test.ts": 4000,
+    "tests/text.test.ts": 4000,
+    "tests/shut.test.ts": 3000
+  }
+}

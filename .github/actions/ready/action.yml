@@ -1,0 +1,25 @@
+name: Ready
+description: Bun, the packages, and the app built from them if it is asked for.
+
+inputs:
+  build:
+    description: Whether the app is built as well.
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      with: { bun-version-file: package.json }
+    - run: bun install --frozen-lockfile
+      shell: bash
+    # To cut the Chinese letters takes most of a build. Each file is named after what it was made of, so an older lot does no harm.
+    - if: inputs.build == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/fitted
+        key: fitted-${{ hashFiles('src/parts/fitted.ts', 'node_modules/@fontsource-variable/noto-sans-sc/package.json') }}
+        restore-keys: fitted-
+    - if: inputs.build == 'true'
+      run: bun run build
+      shell: bash
