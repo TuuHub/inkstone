@@ -1,6 +1,16 @@
 // What an agent is told about widgets here, and how it hands one over.
 
-import { GUIDE } from '../../../../widgets/src/guide.ts';
+import { guideWith, type Places } from '../../../../widgets/src/guide.ts';
+
+/** Here the server gives a place to what is written without one (server/board-place.ts). */
+const PLACED: Places = {
+  example: `\`{"board":1,"items":[{"id":"draft","kind":"card","text":"Draft\\nBy Friday","tone":"blue"},{"id":"go","kind":"button","text":"Publish"},{"id":"l1","kind":"line","from":"draft","to":"go"}]}\``,
+  items: `- Each item has an \`id\` of its own and a \`kind\`. A later item lies on an earlier one.
+- Leave out \`x\`, \`y\`, \`w\` and \`h\`: you cannot see how large words make a thing. A new item is sized for its words and put by its lines, where there is room; what has a place is never moved. To set one yourself give both \`x\` and \`y\`, its upper left corner.
+- \`"in":"<a frame's id>"\` puts a new item in that frame. \`"layout"\` (\`"down"\`, \`"right"\`, \`"grid"\`), on the board or a frame, says which way things follow. \`"arrange":true\` lays all out anew, also what people placed: only when asked to.
+- A flowchart can be \`"mermaid"\` beside or instead of \`items\`: \`{"board":1,"mermaid":"flowchart LR\\n a[Draft] --> b{Ready?}"}\`. Its node ids are the items' ids, its subgraphs frames; \`notes\` names what was left out, such as styles. Other diagrams are refused.`,
+  added: 'a new one is added and placed',
+};
 
 const HAND_OVER = (origin: string) => `## Handing it over
 
@@ -13,7 +23,7 @@ A board in a post is not made again, since people may be on it:
 
 If not: answer with the whole code in one code block. It is pasted into the article in Inkstone, which shows it and says what is wrong.`;
 
-export const widgetGuide = (origin: string): string => `${GUIDE}\n\n${HAND_OVER(origin)}`;
+export const widgetGuide = (origin: string): string => `${guideWith(PLACED)}\n\n${HAND_OVER(origin)}`;
 
 export interface WidgetWish {
   wish: string;

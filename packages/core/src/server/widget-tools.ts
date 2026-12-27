@@ -8,15 +8,27 @@ import { widgetPage } from '../shared/text/widgets.ts';
 import { said } from '../shared/words.ts';
 import { bodyId, type Post } from '../shared/model.ts';
 import { checkChange, checkedCode, noted } from './board-notes.ts';
+import { placedCode } from './board-place.ts';
 import { changeBoard, readBoard, type Reader } from './boards.ts';
 import type { Config } from './config.ts';
 import { Mistake, missing } from './mistake.ts';
 import type { Texts } from './text.ts';
-import { string, type Input, type Tool } from './tool.ts';
+import { flag, string, type Input, type Tool } from './tool.ts';
 import type { Store } from './store.ts';
 import type { UnreadEdits } from './unread.ts';
 import type { Widgets } from './widgets.ts';
-import { isBoard } from '../../../widgets/src/board.ts';
+import { isBoard, LAYOUTS, PARTS, SIDES, TONES } from '../../../widgets/src/board.ts';
+
+/** A change to a board, or what a new one begins with. Made from what a board takes, so that the two agree. */
+const BOARD = {
+  type: 'object',
+  description: `Changes its board: see read. items: id, kind (${PARTS.join(' ')} html line, or its own), text, tone (${TONES.join(' ')}), in (a frame), from, to, fromSide, toSide (${SIDES.join(' ')}). x, y, w, h may be left out.`,
+  properties: {
+    layout: string('Also of a frame.', { enum: [...LAYOUTS] }),
+    mermaid: string('A flowchart, drawn as items.'),
+    arrange: flag('Lays all of it out anew.'),
+  },
+};
 
 /** What it takes to get at a board in a post, as this agent may. */
 interface InPosts {
@@ -49,14 +61,15 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
       name: 'make_widget',
       description: 'Turns a React component (JSX), HTML or a board into a widget and gives the Markdown that puts it in a text, for edit_post. It is made for one place in one text; for something with a form that is used again and again, see save_block. To change one, make it again with from, and put the new address in its place; a board that is already in a post, change with edit_board.',
       needs: 'write',
-      properties: { code: string('All of the code.'), title: string('What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail.'), from: string('The address of the widget this one replaces. What a person changed on that one is carried over.') },
+      properties: { code: string('All of the code. A board\'s items may leave out x, y, w, h.'), title: string('What it is, in a few words, in the language of the text. Read out to whoever cannot see it, and the words of the link in feeds and mail.'), from: string('The address of the widget this one replaces. What a person changed on that one is carried over.') },
       required: ['code', 'title'],
       run: async ({ code, title, from }) => {
         const before = from ? await widgets.code(String(from)) : '';
         if (before === null) throw missing('There is no widget at the address in from.');
         try {
-          const { src, notes } = await widgets.make(checkedCode(String(code)), String(title).trim(), before);
-          return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...noted(await widgets.code(src), notes.map(said)) };
+          const drawn = placedCode(String(code), before);
+          const { src, notes } = await widgets.make(checkedCode(drawn.code), String(title).trim(), before);
+          return { address: src, page: widgetPage(src), markdown: texts.blockMarkdown({ type: 'widget', attrs: { src, title: String(title).trim() } }), ...noted(await widgets.code(src), [...drawn.notes, ...notes.map(said)]) };
         } catch (error) {
           if (error instanceof WidgetError) throw new Mistake(`${error.line ? `Line ${error.line}: ` : ''}${error.message}.`);
           throw error;
@@ -80,12 +93,12 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
     },
     {
       name: 'edit_board',
-      description: 'Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind, x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap.',
+      description: 'Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind and is placed for you without x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap.',
       needs: 'write',
       properties: {
         post: string('The post it stands in: its id, its slug, or its title.'),
         lang: string('Which language of it. The post\'s own when left out.'),
-        board: { type: 'object', description: 'What changes on it.' },
+        board: BOARD,
         why: string('What for, in a few words of the owner\'s language.'),
       },
       required: ['post', 'board'],
@@ -96,12 +109,12 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const which = String((input.board as { id?: unknown } | null)?.id ?? '');
         // Only for its fields: without the reader, so that the agent is not taken to have seen these words.
         const gone = checkChange(input.board, await readBoard(boards, body, which));
-        const { id, src, own, now, covers } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader);
+        const { id, src, own, now, covers, notes = [] } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader);
         if (own) {
           unread.noteBody(post.id, body, own.before, own.update, by, why(input), true);
           renamed(body, own.was, src);
         }
-        return { changed: own !== undefined, board: id, address: src, ...(now ? { now } : {}), ...(covers ? { covers } : {}), ...noted(await widgets.code(src), gone) };
+        return { changed: own !== undefined, board: id, address: src, ...(now ? { now } : {}), ...(covers ? { covers } : {}), ...noted(await widgets.code(src), [...gone, ...notes]) };
       },
     },
   ];

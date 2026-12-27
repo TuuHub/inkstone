@@ -10,6 +10,8 @@ import { instructions } from '../agents.ts';
 import { ownBlocks } from '../block-tools.ts';
 import type { House } from '../app.ts';
 import { answerQuestion, designBlock, designWidget } from '../ask.ts';
+import { placedCode } from '../board-place.ts';
+import { Mistake } from '../mistake.ts';
 import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';
 import { workAt } from '../works.ts';
@@ -26,6 +28,8 @@ const isKey = (key: unknown): key is string => typeof key === 'string' && key.le
 const failed = (what: string) => (error: unknown) => { console.error(what, forLog(error)); return null; };
 /** What is wrong with the code of a widget. Anything else is not theirs to mend. */
 const wrongWith = (error: unknown) => {
+  // A board that could not be placed, such as a flowchart that does not parse.
+  if (error instanceof Mistake) return { note: error.message, line: undefined };
   if (!(error instanceof WidgetError)) throw error;
   return { note: error.note, line: error.line };
 };
@@ -114,14 +118,19 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
     .get('/widgets', writes, (c) => json({ waiting: c.get('me').spaces ? [] : widgets.waiting() }))
     .post('/widgets', writes, async (c) => {
       const { code, title } = await sent<{ code: string; title: string }>(c);
-      return widgets.make(String(code ?? ''), String(title ?? '')).then((made) => json(made, 201), (error: unknown) => json({ error: 'code', ...wrongWith(error) }, 422));
+      // A board pasted from a model that was told to leave places out is given them here, as an agent's is.
+      const make = async () => widgets.make(placedCode(String(code ?? ''), null).code, String(title ?? ''));
+      return make().then((made) => json(made, 201), (error: unknown) => json({ error: 'code', ...wrongWith(error) }, 422));
     })
     .post('/widgets/design', writes, async (c) => {
       const asked = await sent<{ code: string; title: string; wish: string; trouble: string; around: string }>(c);
-      const make = (code: string) => widgets.make(code, asked.title, asked.code).catch((error: unknown) => {
-        const { note, line } = wrongWith(error);
-        return { wrong: `${line ? `Line ${line}: ` : ''}${typeof note === 'string' ? note : said(note)}` };
-      });
+      // A board is written without places, and given them here.
+      const make = async (code: string) => {
+        try { return await widgets.make(placedCode(code, asked.code ?? null).code, asked.title, asked.code); } catch (error) {
+          const { note, line } = wrongWith(error);
+          return { wrong: `${line ? `Line ${line}: ` : ''}${typeof note === 'string' ? note : said(note)}` };
+        }
+      };
       const made = await designWidget({ ...asked, wish: String(asked.wish ?? '') }, make, asks()).catch(failed('design'));
       return made ? json(made, 201) : no(502, 'design');
     })

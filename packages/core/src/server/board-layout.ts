@@ -1,0 +1,241 @@
+// Where things of given sizes go: by the lines between them (dagre), in rows,
+// and inside the frames they belong to; which sides a line takes hold of; and
+// where there is free room on a board that already has things. Numbers only.
+
+import { graphlib, layout } from '@dagrejs/dagre';
+
+import { labelSize, type Box } from '../../../widgets/src/board-routes.ts';
+import type { Side } from '../../../widgets/src/board.ts';
+import { lines } from './board-notes.ts';
+
+/** Which way the things of a board or of a frame follow one another. */
+export type Dir = 'TB' | 'BT' | 'LR' | 'RL' | 'grid';
+export interface Thing { id: string; kind: string; w: number; h: number; parent?: string; dir?: Dir; text?: string }
+export interface Link { from: string; to: string; text?: string; minlen?: number }
+
+/** Between two that follow one another, and between two beside each other. */
+export const GAP = 64;
+const BESIDE = 48;
+/** Inside a frame, around what it holds. */
+export const PAD = 24;
+/** As wide as rows of a grid get, so that an article does not have to shrink the board (board-notes.ts). */
+const ROW = 900;
+
+/** How far down in a frame of this width what it holds begins: under its title. */
+export const head = (text: string | undefined, width: number): number => (text?.trim() ? 24 + 20 * lines(text.trim().split('\n').slice(0, 1), width - 32) : PAD);
+
+const bounds = (boxes: Iterable<Box>): Box => {
+  const all = [...boxes];
+  if (!all.length) return { x: 0, y: 0, w: 0, h: 0 };
+  const [x, y] = [Math.min(...all.map((one) => one.x)), Math.min(...all.map((one) => one.y))];
+  return { x, y, w: Math.max(...all.map((one) => one.x + one.w)) - x, h: Math.max(...all.map((one) => one.y + one.h)) - y };
+};
+
+/** Those joined by lines, each group in the order its first stands. */
+export function joinedBy(ids: string[], links: readonly Pick<Link, 'from' | 'to'>[]): string[][] {
+  const root = new Map(ids.map((id) => [id, id]));
+  const of = (id: string): string => { while (root.get(id) !== id) { root.set(id, root.get(root.get(id)!)!); id = root.get(id)!; } return id; };
+  for (const { from, to } of links) if (root.has(from) && root.has(to)) root.set(of(to), of(from));
+  const groups = new Map<string, string[]>();
+  for (const id of ids) groups.set(of(id), [...groups.get(of(id)) ?? [], id]);
+  return [...groups.values()];
+}
+
+/** Rows from the left, and a heading on a row of its own. */
+function grid(things: Thing[], most: number): Map<string, Box> {
+  const out = new Map<string, Box>();
+  const row = Math.max(most, ...things.map((one) => one.w));
+  let [x, y, high] = [0, 0, 0];
+  for (const one of things) {
+    const alone = one.kind === 'heading';
+    if (x && (alone || x + one.w > row)) [x, y, high] = [0, y + high + BESIDE, 0];
+    out.set(one.id, { x, y, w: one.w, h: one.h });
+    [x, high] = [alone ? row : x + one.w + BESIDE, Math.max(high, one.h)];
+  }
+  return out;
+}
+
+function byLines(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map<string, Box> {
+  const g = new graphlib.Graph({ multigraph: true });
+  g.setGraph({ rankdir: dir, nodesep: BESIDE, ranksep: GAP, edgesep: 24 });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const { id, w, h } of things) g.setNode(id, { width: w, height: h });
+  links.forEach((link, at) => {
+    const [width, height] = link.text ? labelSize(link.text) : [0, 0];
+    g.setEdge(link.from, link.to, { width: width ? width + 8 : 0, height, labelpos: 'c', minlen: Math.min(5, link.minlen ?? 1) }, String(at));
+  });
+  layout(g);
+  return new Map(things.map(({ id, w, h }) => { const at = g.node(id); return [id, { x: at.x! - w / 2, y: at.y! - h / 2, w, h }]; }));
+}
+
+/**
+ * Things of one level, those joined by lines laid out together. What is not
+ * joined follows in the direction of the whole; chains of their own, where that
+ * is to the right, stand one below another.
+ */
+function flow(things: Thing[], links: Link[], dir: Exclude<Dir, 'grid'>): Map<string, Box> {
+  const byId = new Map(things.map((one) => [one.id, one]));
+  const own = links.filter(({ from, to }) => from !== to);
+  const parts = joinedBy(things.map((one) => one.id), own).map((ids) => {
+    const members = ids.map((id) => byId.get(id)!);
+    const inside = new Set(ids);
+    const boxes = members.length === 1 ? new Map([[ids[0]!, { x: 0, y: 0, w: members[0]!.w, h: members[0]!.h }]]) : byLines(members, own.filter(({ from }) => inside.has(from)), dir);
+    return { boxes, around: bounds(boxes.values()) };
+  });
+  const across = (dir === 'LR' || dir === 'RL') && parts.every(({ boxes }) => boxes.size === 1);
+  if (across && dir === 'RL') parts.reverse();
+  // Frames in a row stand on one line at the top; other things by their middles.
+  const framed = things.some((one) => one.kind === 'frame');
+  const down = dir === 'TB' || dir === 'BT';
+  const widest = Math.max(0, ...parts.map(({ around }) => around.w));
+  const tallest = Math.max(0, ...parts.map(({ around }) => around.h));
+  const out = new Map<string, Box>();
+  let at = 0;
+  for (const { boxes, around } of parts) {
+    const [left, top] = across ? [at, framed ? 0 : (tallest - around.h) / 2] : [down ? (widest - around.w) / 2 : 0, at];
+    for (const [id, box] of boxes) out.set(id, { ...box, x: box.x - around.x + left, y: box.y - around.y + top });
+    at += (across ? around.w : around.h) + GAP;
+  }
+  return out;
+}
+
+/**
+ * All of them from the corner 0, 0. A frame is as large as what it holds asks,
+ * and at least as large as it says. Lines reach across frames: between two
+ * levels, each end counts as the frame there that holds it.
+ */
+export function layOut(things: readonly Thing[], links: readonly Link[], root?: Dir): Map<string, Box> {
+  const byId = new Map(things.map((one) => [one.id, one]));
+  const inside = new Map<string | undefined, Thing[]>();
+  for (const one of things) inside.set(one.parent, [...inside.get(one.parent) ?? [], { ...one }]);
+  /** Of what an end is in, the one that lies right in `level`. */
+  const at = (id: string, level: string | undefined): string | null => {
+    for (let one = byId.get(id); one; one = one.parent === undefined ? undefined : byId.get(one.parent)) if (one.parent === level) return one.id;
+    return null;
+  };
+  const between = (level: string | undefined): Link[] => links.flatMap((link) => {
+    const [from, to] = [at(link.from, level), at(link.to, level)];
+    return from && to && from !== to ? [{ ...link, from, to }] : [];
+  });
+
+  const places = new Map<string | undefined, Map<string, Box>>();
+  function level(of: string | undefined, dir: Dir): { w: number; h: number } {
+    const members = inside.get(of) ?? [];
+    for (const member of members) {
+      if (!inside.has(member.id)) continue;
+      const joined = between(member.id).length > 0;
+      const next: Dir = member.dir ?? (dir === 'grid' && joined ? 'TB' : dir);
+      const held = level(member.id, next);
+      const wide = Math.max(member.w, held.w + 2 * PAD, Math.min(360, member.text ? 32 + 8 * member.text.split('\n')[0]!.length : 0));
+      Object.assign(member, { w: wide, h: Math.max(member.h, head(member.text, wide) + held.h + PAD) });
+    }
+    const boxes = !members.length ? new Map<string, Box>() : dir === 'grid' ? grid(members, of === undefined ? ROW : ROW - 2 * PAD) : flow(members, between(of), dir);
+    places.set(of, boxes);
+    const around = bounds(boxes.values());
+    return { w: around.w, h: around.h };
+  }
+  level(undefined, root ?? (links.some(({ from, to }) => from !== to) ? 'TB' : 'grid'));
+
+  const out = new Map<string, Box>();
+  /** What each frame holds is set out from its corner, in the middle of its width. */
+  function settle(of: string | undefined, x: number, y: number): void {
+    for (const [id, box] of places.get(of) ?? []) {
+      const whole = { ...box, x: Math.round(x + box.x), y: Math.round(y + box.y) };
+      out.set(id, whole);
+      if (!inside.has(id)) continue;
+      const held = bounds(places.get(id)!.values());
+      settle(id, whole.x + (whole.w - held.w) / 2, whole.y + head(byId.get(id)!.text, whole.w));
+    }
+  }
+  settle(undefined, 0, 0);
+  return out;
+}
+
+// --- Lines ----------------------------------------------------------------------------------------
+
+type Point = [number, number];
+const hand = ({ x, y, w, h }: Box, side: Side): Point => (side === 'top' ? [x + w / 2, y] : side === 'bottom' ? [x + w / 2, y + h] : side === 'left' ? [x, y + h / 2] : [x + w, y + h / 2]);
+/** How far a line goes out before it turns. */
+const OUT = 24;
+
+/** The corners of the way in right angles from one side to another, about as it is drawn (board-draw.ts). */
+export function way(from: Box, a: Side, to: Box, b: Side): Point[] {
+  const [start, end] = [hand(from, a), hand(to, b)];
+  const vertical = (side: Side) => side === 'top' || side === 'bottom';
+  if (a === b) {
+    if (vertical(a)) {
+      const y = a === 'top' ? Math.min(from.y, to.y) - OUT : Math.max(from.y + from.h, to.y + to.h) + OUT;
+      return [start, [start[0], y], [end[0], y], end];
+    }
+    const x = a === 'left' ? Math.min(from.x, to.x) - OUT : Math.max(from.x + from.w, to.x + to.w) + OUT;
+    return [start, [x, start[1]], [x, end[1]], end];
+  }
+  if (vertical(a) && vertical(b)) {
+    const y = (start[1] + end[1]) / 2;
+    return [start, [start[0], y], [end[0], y], end];
+  }
+  if (!vertical(a) && !vertical(b)) {
+    const x = (start[0] + end[0]) / 2;
+    return [start, [x, start[1]], [x, end[1]], end];
+  }
+  return vertical(a) ? [start, [start[0], end[1]], end] : [start, [end[0], start[1]], end];
+}
+
+/** Whether a stretch of such a way goes through the inside of a box. */
+const through = ([x1, y1]: Point, [x2, y2]: Point, { x, y, w, h }: Box): boolean =>
+  Math.max(x1, x2) > x + 1 && Math.min(x1, x2) < x + w - 1 && Math.max(y1, y2) > y + 1 && Math.min(y1, y2) < y + h - 1;
+export const crosses = (path: Point[], boxes: readonly Box[]): boolean => path.slice(1).some((point, at) => boxes.some((box) => through(path[at]!, point, box)));
+
+const FACING: Record<'TB' | 'BT' | 'LR' | 'RL', [Side, Side]> = { TB: ['bottom', 'top'], BT: ['top', 'bottom'], LR: ['right', 'left'], RL: ['left', 'right'] };
+
+/**
+ * By which sides a line between two should leave and arrive: on with the flow,
+ * or else round by a flank, the first way that goes through nothing. `others`:
+ * everything else that is not a frame. `taken`: ways between the two that other
+ * lines go already. Null where none is clear, and the drawing finds its own.
+ */
+export function sidesOf(from: Box, to: Box, others: readonly Box[], dir: Dir, taken: ReadonlySet<string>): [Side, Side] | null {
+  const [across, up] = [to.x + to.w / 2 - from.x - from.w / 2, to.y + to.h / 2 - from.y - from.h / 2];
+  const flows: Exclude<Dir, 'grid'> = dir !== 'grid' ? dir : Math.abs(up) > Math.abs(across) ? 'TB' : 'LR';
+  const vertical = flows === 'TB' || flows === 'BT';
+  const on = { TB: to.y >= from.y + from.h, BT: to.y + to.h <= from.y, LR: to.x >= from.x + from.w, RL: to.x + to.w <= from.x }[flows];
+  const beside: [Side, Side] = vertical ? (across > 0 ? ['right', 'left'] : ['left', 'right']) : (up > 0 ? ['bottom', 'top'] : ['top', 'bottom']);
+  const flanks: [Side, Side][] = vertical ? [['right', 'right'], ['left', 'left']] : [['bottom', 'bottom'], ['top', 'top']];
+  if (vertical ? across < 0 : up < 0) flanks.reverse();
+  const level = vertical ? from.y < to.y + to.h && to.y < from.y + from.h : from.x < to.x + to.w && to.x < from.x + from.w;
+  const tries: [Side, Side][] = on ? [FACING[flows], ...flanks] : level ? [beside, ...flanks] : [...flanks, beside];
+  // Side on where the two stand apart across the flow, as out of a decision.
+  if (on && (vertical ? Math.abs(across) > (from.w + to.w) / 2 : Math.abs(up) > (from.h + to.h) / 2)) {
+    tries.splice(1, 0, vertical ? [across > 0 ? 'right' : 'left', flows === 'TB' ? 'top' : 'bottom'] : [up > 0 ? 'bottom' : 'top', flows === 'LR' ? 'left' : 'right']);
+  }
+  const all = [...others, from, to];
+  return tries.find(([a, b]) => !taken.has(`${a} ${b}`) && !crosses(way(from, a, to, b), all)) ?? null;
+}
+// --- Free room ------------------------------------------------------------------------------------
+
+export const near = (a: Box, b: Box, gap: number): boolean => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+/** Of what is in the way, as many as are looked around, the nearest first. */
+const AROUND = 40;
+
+/**
+ * The free place for something so large that is nearest to where it is wanted,
+ * `gap` away from all that is there, and against the flow only for want of
+ * room. Inside `within` where that is given. Null where there is none.
+ */
+export function room(size: { w: number; h: number }, want: { x: number; y: number }, there: readonly Box[], gap: number, dir: Dir, within?: Box): { x: number; y: number } | null {
+  const by = [...there].sort((a, b) => Math.hypot(a.x + a.w / 2 - want.x, a.y + a.h / 2 - want.y) - Math.hypot(b.x + b.w / 2 - want.x, b.y + b.h / 2 - want.y)).slice(0, AROUND);
+  const xs = [want.x, ...by.flatMap((one) => [one.x + one.w + gap, one.x - size.w - gap, one.x]), ...(within ? [within.x, within.x + within.w - size.w] : [])];
+  const ys = [want.y, ...by.flatMap((one) => [one.y + one.h + gap, one.y - size.h - gap, one.y]), ...(within ? [within.y, within.y + within.h - size.h] : [])];
+  const cost = (x: number, y: number) => {
+    const [across, up] = [x - want.x, y - want.y];
+    const back = { TB: -up, BT: up, LR: -across, RL: across, grid: -up }[dir];
+    return Math.hypot(across, up) + Math.max(0, back) * 2;
+  };
+  const tries = [...new Set(xs.map(Math.round))].flatMap((x) => [...new Set(ys.map(Math.round))].map((y) => ({ x, y, cost: cost(x, y) }))).sort((a, b) => a.cost - b.cost);
+  const found = tries.find(({ x, y }) => {
+    if (within && (x < within.x || y < within.y || x + size.w > within.x + within.w || y + size.h > within.y + within.h)) return false;
+    const box = { x, y, w: size.w, h: size.h };
+    return !there.some((one) => near(box, one, gap - 1));
+  });
+  return found ? { x: found.x, y: found.y } : null;
+}

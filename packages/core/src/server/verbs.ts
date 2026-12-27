@@ -28,7 +28,7 @@ export interface Step {
 export interface Verb {
   name: string;
   description: string;
-  schema: { type: 'object'; properties: Record<string, object>; required: string[]; additionalProperties: false };
+  schema: { type: 'object'; properties: Record<string, object>; required?: string[] };
   hints: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: boolean };
   /** All it can lead to. */
   leads: string[];
@@ -83,7 +83,7 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenc
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('You read its space\'s conventions: the one read or find in spaces gave.');
+const CONVENTIONS = string('The one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -167,7 +167,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [...LANG],
         markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
-        board: [{ type: 'object', description: 'Changes its board: see read.' }, 'edit_board'],
+        board: [of('edit_board', 'board'), 'edit_board'],
         version: [string('With markdown: the version read or your last write gave. What others wrote stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
@@ -302,7 +302,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
         link: [string('A page to make a card of.'), 'make_link_card'],
-        code: [string('React, HTML or whiteboard {"board":1,"items":[{id,kind,x,y,text}]}. See guide of read.'), 'make_widget'],
+        code: [string('React, HTML or whiteboard {"board":1,"items":[{id,kind,x,y,text}]}, x,y optional. See guide of read.'), 'make_widget'],
         from: [string('With code: the widget being changed.'), 'make_widget'],
         title: [string('With code: a few words on it, in the text\'s language.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],
@@ -322,7 +322,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how this is set up, leaving what you do not name. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how this is set up, leaving what you do not name. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(' ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],
@@ -394,7 +394,7 @@ export function verbs(offers: Offer[]): Verb[] {
     return [{
       name,
       description: description() + (asks(there) ? ` ${FIRST}` : ''),
-      schema: { type: 'object' as const, properties: Object.fromEntries(shown), required, additionalProperties: false as const },
+      schema: { type: 'object' as const, properties: Object.fromEntries(shown), ...(required.length ? { required } : {}) },
       hints: { readOnlyHint: reads, destructiveHint: there.some(({ final }) => final), openWorldHint: there.some(({ outside }) => outside) },
       leads, steps, held: Object.keys(properties).filter((property) => !shown.some(([name]) => name === property)),
     }];
