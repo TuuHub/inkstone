@@ -4,30 +4,31 @@
 import { Graph } from '@antv/x6';
 
 import INTER from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2' with { type: 'dataurl' };
+import PARTS from '../../ui/src/parts.css' with { type: 'text' };
 import TOKENS from '../../ui/src/tokens.css' with { type: 'text' };
 import { around, BOARD_CSS, draw, shapes } from '../src/board-draw.ts';
-import type { Item } from '../src/board.ts';
+import type { Board } from '../src/board.ts';
 
-const { __board: board, __pages: pages = {} } = window as unknown as { __board: { items: Item[] }; __pages?: Record<string, string> };
+const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
 const root = document.documentElement;
 const MARGIN = 16;
 
 const style = document.createElement('style');
-// The interface's own colours and letters, which a frame of its own has none of.
-style.textContent = `${TOKENS}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}`;
+// The interface's own colours, letters and parts, which a frame of its own has none of.
+style.textContent = `${TOKENS}\n${PARTS}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}`;
 document.head.append(style);
 const box = document.querySelector<HTMLElement>('.inkboard')!;
 
 const frames = new Set<HTMLIFrameElement>();
 const theme = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ type: 'inkstone-widget', theme: root.dataset.theme }, '*');
-shapes((place, item) => {
+shapes({ parts: board.parts, fill: (place, item) => {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.title = item.text ?? '';
   frame.srcdoc = pages[item.id] ?? '';
   frames.add(frame);
   place.append(frame);
-});
+} });
 // What runs on it says when it can be told whether to be light or dark.
 addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; is?: string } | null>) => {
   const from = [...frames].find((frame) => frame.contentWindow === source);
@@ -44,7 +45,7 @@ void (async () => {
 
   /** All of it in sight: made smaller where it is wider than the page, never larger. */
   function fit() {
-    const all = around(board.items);
+    const all = around(board.items, board.parts);
     const width = innerWidth;
     const scale = Math.min(1, (width - MARGIN * 2) / Math.max(1, all.width));
     const height = Math.ceil(all.height * scale + MARGIN * 2);

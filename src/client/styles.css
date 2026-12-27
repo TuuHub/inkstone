@@ -536,7 +536,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .ink-canvas .x6-widget-snapline-vertical, .ink-canvas .x6-widget-snapline-horizontal { stroke: var(--blue); }
 .ink-canvas .x6-highlight-stroke { stroke: var(--accent); }
 .ink-canvas .x6-edge-tool path { fill: var(--raise); stroke: var(--accent); }
-.ink-canvas > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-2); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); text-align: center; }
+.ink-canvas .ink-holder { pointer-events: none; }
+.ink-canvas > .ink-writing { position: absolute; inset: auto; z-index: 5; display: block; box-sizing: border-box; resize: none; overflow: hidden; padding: var(--space-3) var(--space-4); border-radius: var(--radius-m); box-shadow: var(--shadow-focus); background: var(--raise); color: var(--ink); }
+/* The components there are, each as it will be. */
+.ink-shelf { width: 520px; max-width: calc(100vw - 2 * var(--space-4)); max-height: var(--room, 70vh); overflow: auto; }
+.ink-shelf > .inkboard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
+.ink-shelf-one { position: relative; display: grid; align-content: center; padding: var(--space-2); border-radius: var(--radius-s); }
+.ink-shelf-one:hover { background: var(--hover); }
+.ink-shelf-one > button { position: absolute; inset: 0; border-radius: inherit; }
+.ink-shelf-code { display: grid; place-items: center; min-height: var(--size-l); color: var(--ink-2); font: var(--font-row); }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
 :root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }

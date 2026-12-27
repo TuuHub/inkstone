@@ -6,12 +6,12 @@ import { Clipboard, Graph, History, Selection, Snapline, Transform, type Cell, t
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { BOARD_CSS, draw, edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
-import { boardCode, boardFrom, mergeBoards, SIZES, TONES, type Board, type Item, type Node, type Shape, type Tone } from '#widgets/board.ts';
+import { BOARD_CSS, draw, edgeOf, itemOf, itemsOf, nodeOf, partHtml, redraw, shapes } from '#widgets/board-draw.ts';
+import { boardCode, boardFrom, mergeBoards, PARTS, sizeOf, TONES, type Board, type Item, type Node, type Part, type Tone } from '#widgets/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { Screen, type OnHand } from '../Hand.tsx';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, say, sure, type IconName } from '../ui/ui.tsx';
+import { Button, Dialog, Hang, say, sure } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 
 /** How near and how far it can be looked at. */
@@ -44,9 +44,19 @@ function fill(box: HTMLElement, item: Node): void {
   void pageOf(item.code!).then((name) => { frame.src = `/widget/${name}#theme=${isDark() ? 'dark' : 'light'}`; }, (error: Error) => say(error.message, { bad: true }));
 }
 
-const titles = (): Record<Shape, [IconName, string]> => ({
-  box: ['square', t('Add box')], ellipse: ['oval', t('Add ellipse')], diamond: ['diamond', t('Add diamond')], note: ['note', t('Add note')], text: ['text', t('Add text')], frame: ['frame', t('Add frame')], html: ['code', t('Add HTML')],
+const names = (): Record<Part, string> => ({
+  card: t('Card'), button: t('Button'), tag: t('Tag'), list: t('List'), segments: t('Segments'), switch: t('Switch'), field: t('Field'),
+  callout: t('Callout'), stat: t('Stat'), person: t('Person'), text: t('Text'), heading: t('Heading'), frame: t('Frame'),
 });
+/** The words one is put down with, to be written over. Lines of text stand empty until written. */
+function wordsFor(kind: string): string | undefined {
+  const name = names()[kind as Part] ?? kind;
+  if (kind === 'text' || kind === 'heading') return undefined;
+  if (kind === 'list') return `${name}\n1\n2`;
+  if (kind === 'segments') return 'A\nB\nC';
+  if (kind === 'stat') return `0\n${name}`;
+  return name;
+}
 const tones = (): Record<Tone | 'none', string> => ({ none: t('White'), gray: t('Gray'), blue: t('Blue'), green: t('Green'), yellow: t('Yellow'), orange: t('Orange'), red: t('Red') });
 
 /** Words being written, over the thing they are written in. */
@@ -66,6 +76,10 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
   /** The code of an html thing as it is typed: of a new one, or of the one with this id. */
   const [coding, setCoding] = React.useState<{ id: string | null; code: string } | null>(null);
   const [inside, setInside] = React.useState<{ item: Node; on: OnHand } | null>(null);
+  /** The button the components hang on, while they are shown. */
+  const [adding, setAdding] = React.useState<HTMLElement | null>(null);
+  /** The components this board brings of its own. */
+  const parts = React.useMemo(() => boardFrom(code).parts, [code]);
 
   const fit = React.useCallback(() => {
     const at = graph.current;
@@ -112,33 +126,34 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
   const top = () => Math.max(0, ...graph.current!.getCells().map((cell) => cell.getZIndex() ?? 0)) + 1;
 
   /** A new thing with its middle at this point of the board. */
-  const put = React.useCallback((kind: Shape, x: number, y: number, rest: Partial<Node> = {}) => {
-    const [w, h] = SIZES[kind];
+  const put = React.useCallback((kind: string, x: number, y: number, rest: Partial<Node> = {}) => {
+    const [w, h] = sizeOf(kind, parts);
     const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, w, h, ...rest };
     let cell: CellNode;
     step((at) => { cell = at.addNode(nodeOf(item, top())); });
     graph.current!.resetSelection(cell!);
     return cell!;
-  }, [step]);
+  }, [step, parts]);
 
-  const add = (kind: Shape, rest: Partial<Node> = {}) => {
+  const add = (kind: string, rest: Partial<Node> = {}) => {
     const at = graph.current!;
     const middle = at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
     // Not on top of what was put there a moment ago.
     const taken = () => at.getNodes().some((node) => Math.abs(node.getPosition().x + node.getSize().width / 2 - middle.x) < 12 && Math.abs(node.getPosition().y + node.getSize().height / 2 - middle.y) < 12);
     while (taken()) { middle.x += 24; middle.y += 24; }
-    const cell = put(kind, middle.x, middle.y, rest);
+    const words = kind === 'html' ? undefined : wordsFor(kind);
+    const cell = put(kind, middle.x, middle.y, { ...(words ? { text: words } : {}), ...rest });
     if (kind !== 'html') write(cell);
   };
 
   React.useEffect(() => {
     if (!stage) return;
-    shapes(fill);
+    shapes({ parts, fill });
     const holder = document.createElement('div');
     stage.append(holder);
     const at: Graph = new Graph({
       container: holder, async: false, autoResize: stage,
-      grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line-2)', thickness: 1 } },
+      grid: { visible: true, size: 10, type: 'dot', args: { color: 'var(--line)', thickness: 1 } },
       scaling: { min: FARTHEST, max: CLOSEST },
       connecting: {
         snap: { radius: 24 }, allowBlank: true, allowLoop: false, allowNode: true, allowPort: true, highlight: true,
@@ -157,7 +172,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     draw(at, boardFrom(code).items);
     // Only now: what was there at the start is not to be taken back.
     at.use(new History({ enabled: true, beforeAddCommand: (_event, args) => !['tools', 'ports'].includes((args as { key?: string }).key ?? '') }));
-    before.current = boardCode({ board: 1, items: itemsOf(at) });
+    before.current = boardCode({ board: 1, parts, items: itemsOf(at) });
     fit();
     setZoom(at.zoom());
 
@@ -241,9 +256,9 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
       holder.remove();
       graph.current = null;
     };
-  }, [stage, code, fit, look, put, write]);
+  }, [stage, code, parts, fit, look, put, write]);
 
-  const now = (): Board => ({ board: 1, items: itemsOf(graph.current!) });
+  const now = (): Board => ({ board: 1, ...(parts ? { parts } : {}), items: itemsOf(graph.current!) });
   const dirty = () => boardCode(now()) !== before.current;
   const leave = async () => {
     if (!graph.current || !dirty() || await sure(t('Leave without saving?'), t('Leave'))) onClose();
@@ -282,7 +297,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     if (!cell) return;
     const item = itemOf(cell);
     // Words with no words are nothing.
-    if (item.kind === 'text' && !text.trim()) return step(() => at.removeCell(cell));
+    if ((item.kind === 'text' || item.kind === 'heading') && !text.trim()) return step(() => at.removeCell(cell));
     if (text !== (item.text ?? '')) step(() => redraw(cell, { ...item, text: text.trim() ? text : undefined }));
   };
   const coded = () => {
@@ -304,6 +319,9 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     },
   }), (error: Error) => say(error.message, { bad: true }));
 
+  // A bar over the canvas does not take the keys from it: its buttons come and go, and the keys would go with them.
+  const stay = (event: React.MouseEvent) => event.preventDefault();
+
   const onKey = (event: React.KeyboardEvent) => {
     const at = graph.current;
     if (!at || (event.target as Element).closest('textarea, input')) return;
@@ -319,6 +337,7 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     else if (command && key === 'd') again();
     else if (key === 'delete' || key === 'backspace') remove();
     else if (nudge[key] && chosen().length) step(() => { for (const cell of chosen()) if (cell.isNode()) cell.translate(nudge[key]![0] * (event.shiftKey ? 10 : 1), nudge[key]![1] * (event.shiftKey ? 10 : 1)); });
+    else if (key === 'escape' && adding) setAdding(null);
     else if (key === 'escape' && chosen().length) at.cleanSelection();
     else if (key === 'enter' && chosen().length === 1) write(chosen()[0]!);
     else return;
@@ -339,7 +358,6 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
     left: Math.min(stage.clientWidth - 180, Math.max(180, picked.x)),
     top: picked.top > EDGE.top + 56 ? picked.top - 56 : Math.min(stage.clientHeight - 112, picked.bottom + 16),
   } : null;
-  const names = titles();
   return (
     <Dialog label={t('Board')} className="dialog-hand" onClose={() => void leave()}>
       <div className="hand" onKeyDown={onKey}>
@@ -348,14 +366,14 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
 
         <div className="hand-bar hand-close"><Button icon="close" label={t('Cancel')} onClick={() => void leave()} /></div>
         <div className="hand-bar hand-save"><Button kind="main" disabled={busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button></div>
-        <div className="hand-bar hand-add">
-          {(Object.keys(names) as Shape[]).map((kind) => <Button key={kind} icon={names[kind][0]} label={names[kind][1]} onClick={() => (kind === 'html' ? setCoding({ id: null, code: '' }) : add(kind))} />)}
+        <div className="hand-bar hand-add" onMouseDown={stay}>
+          <Button icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
           <hr />
           <Button icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => graph.current!.undo()} />
           <Button icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => graph.current!.redo()} />
         </div>
         {bar && (
-          <div className="hand-bar hand-pick" style={bar} role="toolbar" aria-label={t('Board')}>
+          <div className="hand-bar hand-pick" style={bar} role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
             {(['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => tone(one)} />)}
             {picked!.html && <Button icon="code" label={t('Code')} onClick={() => setCoding({ id: picked!.html!.id, code: picked!.html!.code! })} />}
             {picked!.html && <Button icon="brush" label={t('Change on screen')} onClick={() => goInside(picked!.html!)} />}
@@ -387,6 +405,24 @@ export default function Canvas({ on, code, onClose }: { on: OnHand; code: string
           <Button aria-label={t('Larger')} onClick={() => near(1.25)}>+</Button>
         </div>
       </div>
+      {adding && (
+        // Each as it will be, which says what it is better than a name would.
+        <Hang anchor={adding} placement="right-start" label={t('Add')} className="ink-shelf" onClose={() => setAdding(null)}>
+          <div className="inkboard">
+            {[...PARTS, ...Object.keys(parts ?? {}), 'html'].map((kind) => {
+              const name = kind === 'html' ? 'HTML' : names()[kind as Part] ?? kind;
+              return (
+                <div key={kind} className="ink-shelf-one">
+                  {kind === 'html'
+                    ? <span className="ink-shelf-code">{'</>'} HTML</span>
+                    : <div inert dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
+                  <button type="button" aria-label={name} data-tip={name} onClick={() => { setAdding(null); if (kind === 'html') setCoding({ id: null, code: '' }); else add(kind); }} />
+                </div>
+              );
+            })}
+          </div>
+        </Hang>
+      )}
       {coding && (
         <Dialog label={t('Code')} onClose={() => setCoding(null)}>
           <div className="wish">

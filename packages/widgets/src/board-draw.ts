@@ -2,98 +2,136 @@
 // given and the canvas it is changed on, so that neither can look unlike the other.
 
 import { Graph, Shape, type Cell, type Edge, type EdgeMetadata, type Node as CellNode, type NodeMetadata } from '@antv/x6';
+import DOMPurify from 'dompurify';
 
-import { SIDES, SIZES, type End, type Item, type Line, type Node, type Side, type Tone } from './board.ts';
+import { SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
-const SIZE = 14;
-const LEADING = 20;
-const PAD = 12;
+// --- Looks ----------------------------------------------------------------------------------------
 
 /** Which of the interface's own colours each tone is. */
 const HUES: Record<Tone, string> = { gray: 'var(--ink-3)', blue: 'var(--blue)', green: 'var(--green)', yellow: 'var(--yellow)', orange: 'var(--orange)', red: 'var(--red)' };
-const mixed = (share: number) => `color-mix(in oklab, var(--hue) ${share}%, var(--raise))`;
+const tint = (share: number) => `color-mix(in oklab, var(--hue) ${share}%, var(--raise))`;
 
 /**
  * Every colour, corner and letter is one of the interface's (packages/ui/src/tokens.css),
- * so that a board looks like what it stands in, on light paper and on dark.
+ * and its buttons, chips, fields, rows and switches are the interface's own (parts.css):
+ * a board looks like what it stands in, on light paper and on dark.
  */
 export const BOARD_CSS = [
   ...Object.entries(HUES).map(([tone, hue]) => `.tone-${tone}{--hue:${hue}}`),
   '.inkboard{font-family:var(--sans)}',
-  '.inkboard .ink-body{fill:var(--raise);stroke:var(--line-2);stroke-width:1}',
-  `.inkboard .ink-body:not(.tone-none){fill:${mixed(12)};stroke:${mixed(45)}}`,
-  '.inkboard .ink-words{fill:var(--ink);font-family:var(--sans);font-weight:450}',
-  '.inkboard .ink-body.ink-text,.inkboard .ink-body.ink-html{fill:transparent;stroke:transparent}',
-  '.inkboard .ink-body.ink-frame{fill:var(--hover);stroke:var(--line-2)}',
-  '.inkboard .ink-frame~.ink-words{fill:var(--ink-2);font-weight:var(--weight-strong)}',
-  `.inkboard .ink-body.ink-note{fill:${mixed(24)};stroke:none}`,
+  // For a page of its own, which has no base of the interface under it. Weaker than any part.
+  ':where(.inkboard) *{box-sizing:border-box}',
+  ':where(.inkboard) :is(h2,h3,p){margin:0;font:inherit}',
+  ':where(.inkboard) button{border:0;padding:0;background:none;font:inherit;color:inherit}',
+  '.inkboard .ink-body{fill:transparent;stroke:none}',
+  // What a board brings stays in its own box, whatever it says of itself.
+  '.inkboard .ink-holder{width:100%;height:100%;overflow:hidden;contain:layout paint}',
+  '.inkboard .ink-part{display:flex;flex-direction:column;width:100%;height:100%;color:var(--ink);font:var(--font-row);text-align:start}',
+  '.ink-measure{position:absolute;visibility:hidden;left:-9999px;top:0}.ink-measure .ink-part{height:auto}',
+  '.inkboard .ink-part>*{flex:1 0 auto}',
+  '.inkboard .ink-part>.ink-fill{width:100%;height:auto;min-height:var(--h);justify-content:center}',
+  '.inkboard .ink-part>:is(.button,.chip){display:flex;align-items:center}',
+  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-3) var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(45)};background:${tint(12)}}`,
+  '.inkboard .ink-part h3{font-weight:var(--weight-strong)}',
+  '.inkboard .ink-part p{color:var(--ink-2)}',
+  '.inkboard .ink-part .chip.ink-fill{background:var(--press);color:var(--ink)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>:is(.chip,.button-main){background:${tint(24)};color:var(--ink)}`,
+  '.inkboard .ink-list{justify-content:flex-start;padding:var(--space-3) var(--space-2)}',
+  '.inkboard .ink-list h3{padding:0 var(--space-2)}',
+  '.inkboard .ink-list .row{cursor:inherit}',
+  '.inkboard .segments>button[aria-pressed=true]{color:var(--ink)}',
+  '.inkboard .ink-across{flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-3)}',
+  '.inkboard .ink-across>.switch{flex:none}',
+  '.inkboard .ink-stack{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1)}',
+  '.inkboard .ink-stack label{color:var(--ink-2);font:var(--font-note)}',
+  '.inkboard .ink-stack .field{display:flex;align-items:center;min-height:var(--h);background:var(--raise);border:var(--hair) solid var(--line-2)}',
+  '.inkboard .ink-callout{display:flex;flex-direction:column;justify-content:center;padding:var(--space-3) var(--space-4);border-radius:var(--radius-s);background:var(--hover)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-callout{background:${tint(16)}}`,
+  '.inkboard .ink-stat{align-items:flex-start}',
+  '.inkboard .ink-stat strong{font:var(--font-title);font-size:28px;line-height:36px}',
+  '.inkboard .ink-person{justify-content:flex-start}',
+  '.inkboard .ink-person>i{flex:none;display:grid;place-items:center;width:var(--size-l);height:var(--size-l);border-radius:50%;background:var(--press);font-style:normal;font-weight:var(--weight-strong)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red) .ink-person>i{background:${tint(36)}}`,
+  '.inkboard .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
+  '.inkboard .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head)}',
+  '.inkboard .ink-section{padding:var(--space-2) var(--space-3);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--hover);color:var(--ink-2)}',
+  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-section{border-color:${tint(45)};background:${tint(8)}}`,
+  '.inkboard .ink-words{fill:var(--ink-2);font-family:var(--sans)}',
   '.inkboard .ink-line{fill:none;stroke:var(--ink-3);stroke-width:1.25}',
   '.inkboard .ink-line:not(.tone-none){stroke:var(--hue)}',
   '.inkboard marker path{fill:context-stroke;stroke:context-stroke}',
   '.inkboard .ink-label-ground{fill:var(--page)}',
   // Where a line is drawn from. Only the canvas shows them.
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
-  '.inkboard .ink-html{width:100%;height:100%;box-sizing:border-box;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
+  '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-m);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
 ].join('\n');
 
-// --- Words ----------------------------------------------------------------------------------------
+// --- Components -----------------------------------------------------------------------------------
 
-let pen: CanvasRenderingContext2D | null = null;
-const wide = (text: string) => {
-  pen ??= document.createElement('canvas').getContext('2d')!;
-  pen.font = `450 ${SIZE}px ${getComputedStyle(document.documentElement).getPropertyValue('--sans')}`;
-  return pen.measureText(text).width;
+const escaped = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
+const lined = (lines: string[]) => lines.map(escaped).join('<br>');
+
+/** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
+const DRAWN: Record<Part, (first: string, rest: string[]) => string> = {
+  card: (first, rest) => `<div class="ink-card"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
+  button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
+  tag: (first) => `<span class="chip ink-fill">${escaped(first)}</span>`,
+  list: (first, rest) => `<div class="ink-card ink-list"><h3>${escaped(first)}</h3>${rest.map((line) => `<div class="row"><span class="row-label">${escaped(line)}</span></div>`).join('')}</div>`,
+  segments: (first, rest) => `<div class="segments ink-fill" style="--of:${rest.length + 1};--at:0">${[first, ...rest].map((line, at) => `<button tabindex="-1"${at ? '' : ' aria-pressed="true"'}><span>${escaped(line)}</span></button>`).join('')}</div>`,
+  switch: (first) => `<div class="ink-card ink-across"><span>${escaped(first)}</span><span class="switch" role="switch" aria-checked="true"><span></span></span></div>`,
+  field: (first, rest) => `<div class="ink-stack"><label>${escaped(first)}</label><div class="field">${escaped(rest.join(' '))}</div></div>`,
+  callout: (first, rest) => `<div class="ink-callout">${lined([first, ...rest])}</div>`,
+  stat: (first, rest) => `<div class="ink-card ink-stat"><strong>${escaped(first)}</strong><p>${lined(rest)}</p></div>`,
+  person: (first, rest) => `<div class="ink-card ink-across ink-person"><i>${escaped([...first][0] ?? '')}</i><div><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div></div>`,
+  text: (first, rest) => `<p class="ink-text">${lined([first, ...rest])}</p>`,
+  heading: (first, rest) => `<h2 class="ink-heading">${lined([first, ...rest])}</h2>`,
+  frame: (first) => `<div class="ink-section"><h3>${escaped(first)}</h3></div>`,
 };
-// Where a line may be broken: after a space, and around any character of Chinese or Japanese.
-const WORDS = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]|[^\s\u2e80-\u9fff\uf900-\ufaff\uff00-\uff60]+\s*|\s+/gu;
 
-/** The words as the lines they are written in, measured, so that none runs out of its box. */
-export function lines(text: string, room: number): string[] {
-  return text.split('\n').flatMap((said) => {
-    const out = [''];
-    for (const word of said.match(WORDS) ?? []) {
-      if (wide((out.at(-1)! + word).trimEnd()) <= room) out[out.length - 1] += word;
-      // A word longer than a line is cut where the line ends.
-      else if (wide(word.trimEnd()) > room) for (const letter of word) { if (out.at(-1) && wide(out.at(-1)! + letter) > room) out.push(letter); else out[out.length - 1] += letter; }
-      else out.push(word);
-    }
-    return out.map((line) => line.trimEnd());
-  });
+/** What a component shows: its HTML with these words in it. */
+export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'>, parts: Board['parts'] = {}): string {
+  const [first = '', ...rest] = (item.text ?? '').split('\n');
+  const known = DRAWN[item.kind as Part];
+  const own = parts[item.kind];
+  // One a board brings was written by somebody: nothing in it runs.
+  const inside = known ? known(first, rest) : own ? DOMPurify.sanitize(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), { FORBID_TAGS: ['style', 'form'] }) : '';
+  return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
 }
 
-/** How much of the width of each shape words may take. */
-const ROOM: Partial<Record<Node['kind'], number>> = { ellipse: 0.8, diamond: 0.76 };
-/** The words of a thing as written in it, and how tall it has to be for all of them. */
-function fitted(item: Node): { text: string; height: number } {
-  if (!item.text || item.kind === 'html') return { text: '', height: item.h };
-  const wrapped = lines(item.text, Math.max(20, item.w * (ROOM[item.kind] ?? 1) - PAD * 2));
-  const need = wrapped.length * LEADING + (item.kind === 'text' ? 4 : 16);
-  return { text: wrapped.join('\n'), height: item.kind === 'frame' ? item.h : Math.max(item.h, Math.ceil(need / (ROOM[item.kind] ?? 1))) };
+/** How tall it has to be at this width for all that is in it. */
+function fitted(item: Node, parts: Board['parts']): number {
+  if (item.kind === 'html' || item.kind === 'frame') return item.h;
+  const trial = document.createElement('div');
+  trial.className = 'inkboard ink-measure';
+  trial.style.width = `${item.w}px`;
+  trial.innerHTML = partHtml(item, parts);
+  document.body.append(trial);
+  const need = trial.offsetHeight;
+  trial.remove();
+  return Math.max(item.h, need);
 }
 
 // --- Things ---------------------------------------------------------------------------------------
 
-const SHAPE: Partial<Record<Node['kind'], string>> = { ellipse: 'ellipse', diamond: 'polygon', frame: 'ink-frame', html: 'ink-html' };
+/** What the board that is drawn brings, for the shapes to draw it by. */
+interface Given { parts: Board['parts']; fill: (box: HTMLElement, item: Node) => void }
+let given: Given | null = null;
 
-function looks(item: Node, text: string): NonNullable<NodeMetadata['attrs']> {
-  const tone = `tone-${item.tone ?? (item.kind === 'note' ? 'yellow' : 'none')}`;
-  const body = { class: `ink-body ink-${item.kind} ${tone}`, ...(item.kind === 'box' || item.kind === 'frame' ? { rx: 12, ry: 12 } : item.kind === 'note' ? { rx: 4, ry: 4 } : {}), ...(item.kind === 'diamond' ? { refPoints: '0,10 10,0 20,10 10,20' } : {}) };
-  const label = { text, class: `ink-words ${tone}`, fontSize: SIZE, lineHeight: LEADING, ...(item.kind === 'frame' ? { refX: PAD, refY: 10, textAnchor: 'start', textVerticalAnchor: 'top' } : {}) };
-  return { body, label };
-}
+const shapeOf = (kind: string) => (kind === 'html' ? 'ink-html' : kind === 'frame' ? 'ink-frame' : 'ink-part');
 
 /** A thing as X6 takes it. `z`: its place in the list, which is what lies on what. */
 export function nodeOf(item: Node, z: number): NodeMetadata {
-  const { text, height } = fitted(item);
   return {
-    id: item.id, shape: SHAPE[item.kind] ?? 'rect', x: item.x, y: item.y, width: item.w, height,
+    id: item.id, shape: shapeOf(item.kind), x: item.x, y: item.y, width: item.w, height: fitted(item, given?.parts),
     // What frames other things lies under all of them.
     zIndex: item.kind === 'frame' ? z - 10_000 : z,
     data: { ...item },
-    attrs: item.kind === 'html' ? { body: { class: 'ink-body ink-html' } } : looks(item, text),
+    attrs: { body: { class: 'ink-body' } },
     ports: {
-      groups: Object.fromEntries(SIDES.map((side) => [side, { position: side, attrs: { circle: { r: 4.5, magnet: true, class: 'ink-port' } } }])),
+      groups: Object.fromEntries(SIDES.map((side) => [side, { position: side, attrs: { circle: { r: 4, magnet: true, class: 'ink-port' } } }])),
       items: SIDES.map((side) => ({ id: side, group: side })),
     },
   };
@@ -105,7 +143,7 @@ function lineLooks(item: Line) {
   const tone = `tone-${item.tone ?? 'none'}`;
   return {
     attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: null } },
-    labels: item.text ? [{ attrs: { label: { text: item.text, class: `ink-words tone-none`, fontSize: 12 }, body: { class: 'ink-label-ground' } } }] : [],
+    labels: item.text ? [{ attrs: { label: { text: item.text, class: 'ink-words', fontSize: 12 }, body: { class: 'ink-label-ground' } } }] : [],
   };
 }
 
@@ -126,18 +164,16 @@ export function edgeOf(item: Line, z: number): EdgeMetadata {
 export function redraw(cell: Cell, item: Item): void {
   cell.setData({ ...item }, { overwrite: true });
   if (item.kind === 'line') {
-    const { attrs, labels } = lineLooks(item);
+    const { attrs, labels } = lineLooks(item as Line);
     (cell as Edge).setAttrs(attrs);
     (cell as Edge).setLabels(labels);
     return;
   }
   const node = cell as CellNode;
-  const { text, height } = fitted(item);
-  if (item.kind !== 'html') node.setAttrs(looks(item, text));
+  const height = fitted(item as Node, given?.parts);
   const size = node.getSize();
-  if (size.height !== height || size.width !== item.w) node.resize(item.w, height);
+  if (size.height !== height || size.width !== (item as Node).w) node.resize((item as Node).w, height);
 }
-
 /** What a cell is now, as a thing of the list. */
 export function itemOf(cell: Cell): Item {
   const said = cell.getData<Item>();
@@ -145,11 +181,12 @@ export function itemOf(cell: Cell): Item {
     const end = (at: ReturnType<Edge['getSource']>): End => ('cell' in at ? String(at.cell) : [Math.round((at as { x: number }).x), Math.round((at as { y: number }).y)]);
     const side = (key: 'fromSide' | 'toSide', at: ReturnType<Edge['getSource']>) => ('port' in at && at.port ? { [key]: at.port as Side } : {});
     const { fromSide: _from, toSide: _to, ...rest } = said as Line;
-    return { ...rest, from: end(cell.getSource()), to: end(cell.getTarget()), ...side('fromSide', cell.getSource()), ...side('toSide', cell.getTarget()) };
+    return { ...rest, id: cell.id, from: end(cell.getSource()), to: end(cell.getTarget()), ...side('fromSide', cell.getSource()), ...side('toSide', cell.getTarget()) };
   }
   const node = cell as CellNode;
   const [{ x, y }, { width, height }] = [node.getPosition(), node.getSize()];
-  return { ...said as Node, x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
+  // The cell's own id: one that was pasted still carries the data of what it is a copy of.
+  return { ...said as Node, id: cell.id, x: Math.round(x), y: Math.round(y), w: Math.round(width), h: Math.round(height) };
 }
 
 /** Everything on the graph, the lowest first. */
@@ -157,33 +194,43 @@ export const itemsOf = (graph: Graph): Item[] => graph.getCells().toSorted((a, b
 
 /** Puts a list of things on the graph. */
 export function draw(graph: Graph, items: Item[]): void {
-  const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item, z)) : graph.createNode(nodeOf(item, z))));
+  const cells = items.map((item, z) => (item.kind === 'line' ? graph.createEdge(edgeOf(item as Line, z)) : graph.createNode(nodeOf(item as Node, z))));
   graph.resetCells(cells);
 }
 
-let filled: ((box: HTMLElement, item: Node) => void) | null = null;
-/** Makes the two shapes X6 does not come with. `fill`: puts into the box of an html thing what runs there. */
-export function shapes(fill: (box: HTMLElement, item: Node) => void): void {
-  const first = !filled;
-  filled = fill;
-  if (!first) return;
-  Graph.registerNode('ink-frame', { inherit: 'rect' }, true);
-  Shape.HTML.register({
-    shape: 'ink-html', effect: ['data'],
-    html(cell) {
-      const box = document.createElement('div');
-      box.className = 'ink-html';
-      filled!(box, cell.getData<Node>());
-      return box;
-    },
-  });
+let registered = false;
+/**
+ * Makes the shapes a board is drawn with, each of them HTML. `parts`: the
+ * components the board brings. `fill`: puts into the box of an html thing what runs there.
+ */
+export function shapes(next: Given): void {
+  given = next;
+  if (registered) return;
+  registered = true;
+  for (const shape of ['ink-part', 'ink-frame', 'ink-html']) {
+    Shape.HTML.register({
+      shape, effect: ['data'],
+      html(cell) {
+        const item = cell.getData<Node>();
+        const box = document.createElement('div');
+        if (shape === 'ink-html') {
+          box.className = 'ink-html';
+          given!.fill(box, item);
+        } else {
+          box.className = 'ink-holder';
+          box.innerHTML = partHtml(item, given!.parts);
+        }
+        return box;
+      },
+    });
+  }
 }
 
 /** Around all of the things: where they are, and how far they reach. */
-export function around(items: Item[]): { x: number; y: number; width: number; height: number } {
+export function around(items: Item[], parts: Board['parts'] = {}): { x: number; y: number; width: number; height: number } {
   const at = items.flatMap((item) => (item.kind === 'line'
-    ? [item.from, item.to].filter((end): end is [number, number] => typeof end !== 'string')
-    : [[item.x, item.y], [item.x + item.w, item.y + fitted(item).height]] as [number, number][]));
+    ? [(item as Line).from, (item as Line).to].filter((end): end is [number, number] => typeof end !== 'string')
+    : [[(item as Node).x, (item as Node).y], [(item as Node).x + (item as Node).w, (item as Node).y + fitted(item as Node, parts)]] as [number, number][]));
   if (!at.length) return { x: 0, y: 0, width: SIZES.frame[0], height: SIZES.frame[1] / 2 };
   const [xs, ys] = [at.map(([x]) => x), at.map(([, y]) => y)];
   return { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
