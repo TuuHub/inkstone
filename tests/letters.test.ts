@@ -24,20 +24,15 @@ test('the public page names the same letters for the scripts as the editor does'
   expect(said(reader!, /const SERIF_SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--serif-scripts: (.+);/u));
 });
 
-test('a Linux without Chinese letters is given ours, and only after all that a computer may have itself', async () => {
-  const [code, ...sheets] = await Promise.all(['packages/core/src/shared/fitted.ts', 'packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
-  const asked = [.../\[('PingFang SC'[^\]]*)\]/u.exec(code!)![1]!.matchAll(/'([^']+)'/gu)].map(([, name]) => name!);
+test('Chinese is set in the letters that come with the site, on every computer', async () => {
+  const [...sheets] = await Promise.all(['packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
   // On Cloudflare, `navigator.userAgent` is written over while the server is built, and the page would ask about that.
   expect(FITTED).toMatch(/^\(function fitted\(\) \{/u);
   expect(FITTED).not.toContain('navigator.userAgent');
-  // The reader has two: for a page, and for a title in a list.
-  const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Gothic',\s?-apple-system,([^;}]*sans-serif)/gu)].map(([, names]) => names!.split(',').map((name) => name.trim().replaceAll("'", ''))));
+  // The reader has two: for a page, and for a title in a list. Ours stand right after the Latin ones, before any of the computer's own.
+  const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Fitted',\s?-apple-system,([^;}]*sans-serif)/gu)]);
   expect(stacks.map((all) => all.length)).toEqual([1, 2, 1]);
-  for (const names of stacks.flat()) {
-    expect(names.slice(-2)).toEqual(['Chinese Fitted', 'sans-serif']);
-    expect(asked).toEqual(expect.arrayContaining(names.slice(0, -2)));
-  }
-  expect(stacks[0]).toEqual([[...asked, 'Chinese Fitted', 'sans-serif']]);
+  for (const css of sheets) expect(css).not.toContain('Chinese Gothic');
 });
 
 test('a language is known by its first part', () => {
