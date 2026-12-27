@@ -36,6 +36,7 @@ const shape = data.cover ? await shapeOf(data.cover) : undefined;
     '@context': 'https://schema.org', '@type': 'BlogPosting', headline: data.title, description: data.summary, inLanguage: tongue(data.lang),
     datePublished: data.date.toISOString(), dateModified: (data.updated ?? data.date).toISOString(), ...(data.image ? { image: data.image } : {}),
     author: data.authors.map(({ name, link }) => ({ '@type': 'Person', name, ...(link ? { url: link } : {}) })),
+    ...(data.access === 'public' ? {} : { isAccessibleForFree: false, hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywall' } }),
   }}
 >
   {set && (
@@ -67,6 +68,7 @@ const shape = data.cover ? await shapeOf(data.cover) : undefined;
           </figure>
         )}
         <Fragment set:html={set ? paired(beside ? rest : html) : html} />
+        {data.access !== 'public' && <p class="paywall">{wordsIn(data.lang).rest[data.access]}</p>}
       </article>
     </div>
     {data.tags.length > 0 && <p class="under">{data.tags.map(({ slug, name, names }) => <a href={tagHref(slug, lang)} rel="tag">{names[lang] || name}</a>)}</p>}

@@ -10,6 +10,8 @@ export { postNodes, textNodes, type PostOptions, type WritingOptions } from './n
 export { told, type Note, type Saying } from './notes.ts';
 export type { Numbering } from './numbering.ts';
 export { readPaper, type Paper } from './paper.ts';
+export { freePart } from './paywall.ts';
+export { PAYWALL_SIGN } from './paywall-sign.ts';
 export { findProblems, type Finding } from './problems.ts';
 export type { SongRef, SongSource } from './songs.ts';
 export { cardStyles } from './styles.ts';

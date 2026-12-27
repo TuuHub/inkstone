@@ -89,6 +89,18 @@ An About or a list of friends is no post. Press **Everyone can read** in the pro
 
 If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Other addresses**, in **Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
 
+## Paid posts
+
+Type `/`, choose **Paywall**, and a line goes in: above it is for everybody, below it for **Paid readers** or **Signed-up readers**. Press the words on the line to change which. Put it at the very top and all of the post is behind it. Delete it, and the post is for everybody again.
+
+In Markdown it is a line of its own, `<!--members-only-->`, the sign Ghost has for it.
+
+Inkstone says where the line is. Signing readers up, taking money and letting them read on is what your site does: a [Ghost site](ghost.md) can already, and one of your own [asks for the rest](api.md#paid-posts).
+
+- Inkstone's own pages, the feed, what agents and search engines get, the description, and repositories for Hugo and Hexo have only what is above the line. A reading aloud goes with the paid part.
+- Each language needs the line. A post does not go out while one that has text is without it.
+- Pictures and files below the line are not locked away: whoever has the address of one can open it.
+
 ## Take a post back
 
 **Unpublish** removes the page. The post stays here as a draft. Copies in search engines and feed readers are out of reach and can stay for a while.

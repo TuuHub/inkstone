@@ -32,7 +32,7 @@ WordPress and Ghost leave pictures and attached files out of their exports, so I
 
 With **Keep published status**, posts that were out are marked as published here too. Nothing is sent to your site. Without it they come in as drafts.
 
-Posts for members, private ones and ones with a password always come in as drafts.
+Posts for members come in with a [paywall](publish.md#paid-posts) where they had one, or at the very top. Private ones and ones with a password always come in as drafts.
 
 ## What does not come along
 

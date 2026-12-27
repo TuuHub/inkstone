@@ -208,7 +208,8 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
 
   /** One that began as a template that did not come along follows nothing. */
-  const rules = ({ sheet, numbering, facts, template }: Incoming): Partial<PostFields> => ({
+  const rules = ({ sheet, numbering, facts, template, paywall }: Incoming): Partial<PostFields> => ({
+    ...(paywall ? { paywall } : {}),
     ...(sheet ? { sheet } : {}), ...(numbering ? { numbering } : {}), ...(facts ? { facts } : {}),
     ...(template && (builtIns('en').some(({ id }) => id === template) || sync.posts.some(({ id, keptAs }) => id === template && keptAs === 'template')) ? { follows: template } : {}),
   });

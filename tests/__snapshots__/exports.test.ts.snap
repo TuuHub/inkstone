@@ -80,7 +80,7 @@ exports[`ghost.json: every post, by whom, when, and who may read it 1`] = `
     },
     {
       "by": "Ada Example",
-      "closed": true,
+      "live": true,
       "on": "2024-04-01",
       "slug": "for-members",
       "title": "For members",
@@ -378,6 +378,7 @@ paragraph: In a while
 exports[`ghost.json: every text, block by block: for-members 1`] = `
 "
 paragraph: Free part
+paywall
 paragraph: Paid part
 "
 `;

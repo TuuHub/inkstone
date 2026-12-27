@@ -3808,3 +3808,33 @@ test('the signs of Markdown come back where the caret is, and are letters again'
   await expect(text.locator('.md-signs')).toHaveCount(0);
   await expect(text.locator('[data-signs]')).toHaveCount(0);
 });
+
+test('a paywall is one line in the text, and on it is said who may read on', async ({ inside: page }) => {
+  const text = textOf(page);
+  await page.goto('/p/demo-trip');
+  await expect(text).toBeVisible();
+  const walls = text.locator('.ed-paywall');
+  await text.locator('p').first().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/paywall');
+  await page.getByRole('option', { name: 'Paywall' }).click();
+  await expect(walls).toHaveCount(1);
+  // The caret goes on below it.
+  await page.keyboard.type('Only for some.');
+  await expect(text.locator('h2').first()).toHaveText('Only for some.The plan');
+  await walls.getByRole('button', { name: 'Paid readers' }).click();
+  await page.getByRole('menuitemradio', { name: 'Signed-up readers' }).click();
+  await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
+
+  // Put in again further down, it has moved there.
+  await text.locator('p').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/paywall');
+  await page.getByRole('option', { name: 'Paywall' }).click();
+  await expect(walls).toHaveCount(1);
+  await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
+  await page.reload();
+  await expect(walls.getByRole('button', { name: 'Signed-up readers' })).toBeVisible();
+});

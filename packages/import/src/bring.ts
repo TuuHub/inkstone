@@ -4,6 +4,7 @@
 
 import { settleCode, TEXT } from './code.ts';
 import { embedOf } from './embeds.ts';
+import { isPaywallSign } from '../../text/src/paywall-sign.ts';
 import { nameAt, titleFrom } from './names.ts';
 
 // The page may be of a parser that was only lent, so its kinds are known by their numbers.
@@ -276,7 +277,7 @@ export function bring(root: HTMLElement, { mark: own = NO_MARK, keep = false }: 
     box.append(...parts);
     box.replaceWith(make(page, 'div', { 'data-raw-html': box.innerHTML.trim() }));
   }
-  comments.forEach((comment) => comment.remove());
+  for (const comment of comments) if (isPaywallSign(`<!--${comment.data}-->`)) comment.replaceWith(make(page, 'div', { 'data-paywall': '' })); else comment.remove();
   settleCode(root, page);
 
   root.querySelectorAll('figcaption').forEach((caption) => settleCaption(caption, page));

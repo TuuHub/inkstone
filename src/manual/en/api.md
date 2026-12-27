@@ -14,6 +14,19 @@ The list comes with the latest first. In a space that is [in manual order](notes
 
 A site that builds itself can report a failed build to `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
+## Paid posts
+
+A post says in `access` who may read all of it: `public`, `members` for whoever signed up, or `paid`. When it is not `public`, the `html`, `markdown`, `headings`, `parts` and `clean` of a text stop at its [paywall](publish.md#paid-posts), and `audio` is missing. A site that knows nothing of this shows only what is free.
+
+With `?paid`, for one post or the list, such a text also has `paid`, with `html`, `markdown`, `headings` and the others for all of it. Ask for that on your server alone, once you know that the reader has access, and keep the answer out of caches others are served from.
+
+`access` is what you need to tell search engines why there is less to see than they were promised, as [Google asks](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content):
+
+```json
+{ "@type": "BlogPosting", "isAccessibleForFree": false,
+  "hasPart": { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".paywall" } }
+```
+
 ## Let Inkstone in
 
 Inkstone also opens your public pages: to see whether a post is live, to put a draft into one, and for link cards. If your site turns programs away, it can know these requests by three headers:
@@ -218,7 +231,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
+Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{access}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
 
 Unlisted posts, and pages without a **Page address**, need a line with `{unlisted}` or `{list}` that the theme goes by. Without one they are not sent.
 

@@ -8,6 +8,7 @@ authors: [yan]
 cover: books.jpg
 coverAlt: 三本硬壳旧书叠在一起
 stage: ready
+paywall: members
 ---
 
 今年没怎么买新书，把书架上的重读了一遍。按读完的顺序：
@@ -19,6 +20,8 @@ stage: ready
 [!book title="瓦尔登湖" by="亨利·戴维·梭罗" year=1854 score=3 status="Read" note="记账的那几页，比湖好看。"]
 
 [!book title="野草" by="鲁迅" year=1927 score=4 status="Reading" note="一天只能读一篇。"]
+
+<!--members-only-->
 
 ## 抄了一段
 
