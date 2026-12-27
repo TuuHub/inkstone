@@ -21,7 +21,8 @@ export interface Line { id: string; kind: 'line'; from: End; to: End; fromSide?:
 export type Item = Node | Line;
 /** A component a board brings: HTML that says `{title}` for the first line of the words and `{body}` for the rest. */
 export interface Custom { html: string; w?: number; h?: number }
-export interface Board { board: 1; parts?: Record<string, Custom>; items: Item[] }
+/** `id`: which board it is, however often it was changed. Those who work on it at once find each other by it. */
+export interface Board { board: 1; id?: string; parts?: Record<string, Custom>; items: Item[] }
 
 /** How large one is that does not say: as large as it is in the interface. */
 export const SIZES: Record<Part | 'html', [number, number]> = {
@@ -68,7 +69,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
 /** Whether a text is meant to be a board. */
 export const isBoard = (code: string): boolean => /^\s*\{\s*"board"\s*:/u.test(code);
 
-function parsed(code: string): { items: unknown[]; parts: NonNullable<Board['parts']> } {
+function parsed(code: string): { id?: string; items: unknown[]; parts: NonNullable<Board['parts']> } {
   let said: unknown;
   try { said = JSON.parse(code); } catch (error) { throw new BoardError(`The board is no JSON: ${(error as Error).message}`); }
   if (!plain(said) || said.board !== 1 || !Array.isArray(said.items) || (said.parts !== undefined && !plain(said.parts))) throw new BoardError('A board is {"board":1,"items":[…]}');
@@ -79,11 +80,12 @@ function parsed(code: string): { items: unknown[]; parts: NonNullable<Board['par
     const { html, w, h } = one as unknown as Custom;
     parts[name] = { html, ...(near(w) && w >= 1 ? { w } : {}), ...(near(h) && h >= 1 ? { h } : {}) };
   }
-  return { items: said.items, parts };
+  const { id } = said;
+  return { ...(typeof id === 'string' && /^[\w-]{1,64}$/u.test(id) ? { id } : {}), items: said.items, parts };
 }
 
 /** What is whole in a list: no id twice, and no line to what is not there. */
-function whole(items: Item[], parts: NonNullable<Board['parts']>): Board {
+function whole(items: Item[], parts: NonNullable<Board['parts']>, id?: string): Board {
   if (items.length > MOST) throw new BoardError(`A board holds ${MOST} items at most`);
   const ids = new Set<string>();
   for (const { id } of items) {
@@ -93,15 +95,15 @@ function whole(items: Item[], parts: NonNullable<Board['parts']>): Board {
   const nodes = new Set(items.filter((item) => item.kind !== 'line').map((item) => item.id));
   // A line goes with what it joined: taking a box away takes its lines.
   const kept = items.filter((item) => item.kind !== 'line' || [(item as Line).from, (item as Line).to].every((end) => typeof end !== 'string' || nodes.has(end)));
-  return { board: 1, ...(Object.keys(parts).length ? { parts } : {}), items: kept };
+  return { board: 1, ...(id ? { id } : {}), ...(Object.keys(parts).length ? { parts } : {}), items: kept };
 }
 
 export function boardFrom(code: string): Board {
-  const { items, parts } = parsed(code);
-  return whole(items.map((item) => itemFrom(item, parts)), parts);
+  const { id, items, parts } = parsed(code);
+  return whole(items.map((item) => itemFrom(item, parts)), parts, id);
 }
 /** The code of a board. No `<` stands in it, so that no browser takes a part of it for a tag. */
-export const boardCode = ({ parts, items }: Board): string => JSON.stringify({ board: 1, ...(parts && Object.keys(parts).length ? { parts } : {}), items }).replace(/</gu, '\\u003c');
+export const boardCode = ({ id, parts, items }: Board): string => JSON.stringify({ board: 1, ...(id ? { id } : {}), ...(parts && Object.keys(parts).length ? { parts } : {}), items }).replace(/</gu, '\\u003c');
 
 /**
  * What was said on top of a board that is there. An item with a known id is
@@ -117,7 +119,7 @@ export function patchBoard(before: Board, code: string): Board {
     if (item.gone === true) items.delete(item.id);
     else items.set(item.id, itemFrom({ ...items.get(item.id), ...item }, parts));
   }
-  return whole([...items.values()], parts);
+  return whole([...items.values()], parts, before.id ?? said.id);
 }
 
 const same = (a: Item | undefined, b: Item | undefined) => JSON.stringify(a) === JSON.stringify(b);
@@ -134,5 +136,5 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   }
   // What only I have: what I put in, and what I changed that they took away.
   for (const item of mine.items) if (!their.has(item.id) && !same(was.get(item.id), item)) out.push(item);
-  return whole(out, { ...mine.parts, ...theirs.parts });
+  return whole(out, { ...mine.parts, ...theirs.parts }, base.id ?? theirs.id ?? mine.id);
 }
