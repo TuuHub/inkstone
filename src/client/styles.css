@@ -824,6 +824,10 @@ form.set-row { scroll-margin: 24px; }
 .want-text dl > div { display: flex; gap: var(--space-2); min-width: 0; }
 .want-text dt { flex: none; color: var(--ink-3); }
 .want-text dd { overflow: hidden; margin: 0; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.want-look { padding: 0 var(--space-3) 0 0; text-align: start; }
+.want-look b { display: flex; align-items: center; gap: var(--space-1); }
+.want-look b > .icon { flex: none; color: var(--ink-3); transition: color var(--quick); }
+.want-look:is(:hover, [aria-expanded='true']) b > .icon { color: var(--ink); }
 .want > .button { --h: var(--size-l); }
 
 /* The list and the text as they come out with what is chosen under them. */
@@ -1553,6 +1557,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 68px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }
 .ed-broken p { margin: 0; }
+.ed-broken > span { display: flex; flex: none; gap: var(--space-1); margin-inline-start: auto; }
+.ed-broken:has(> span) { flex-wrap: wrap; }
+.ed-broken:has(> span) > p { flex: 1 0 140px; }
 .ed-broken[data-quiet] { background: var(--hover); }
 .ed-broken[data-quiet] strong { color: inherit; }
 
@@ -2840,7 +2847,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-knocks { margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--hair) solid var(--line); }
 .lend-knocks .lend-one { gap: var(--space-2); }
 .lend-knocks .lend-name { padding-left: var(--space-1); }
-.lend-knocks .button:last-child { margin-right: calc(var(--space-1) * -1); }
 .lend-asked { min-width: 18px; margin-left: var(--space-half); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 550 11px/18px var(--sans); text-align: center; }
 .head-told { flex: none; color: var(--ink-3); }
 
