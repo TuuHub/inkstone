@@ -1454,6 +1454,8 @@ export const zh = {
   'Files elsewhere': '其他位置的文件',
   'First-line indent': '首行缩进',
   'Focus mode': '专注模式',
+  'Turn on smash mode': '打开重击模式',
+  'Turn off smash mode': '关闭重击模式',
   'Markdown mode': 'Markdown 模式',
   'Turn on Markdown mode': '打开 Markdown 模式',
   'Turn off Markdown mode': '关闭 Markdown 模式',
