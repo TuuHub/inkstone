@@ -14,135 +14,36 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# However many can run at once is shared by everything that is under way here, so there are few jobs, and each does much.
 jobs:
+  # What comes to main was mostly tried just before, in its pull request. `passed` leaves a note there for all the files
+  # as they were, and if they are the same now, what only looks at them is not run again.
+  seen:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+      actions: read
+    outputs: { same: '${{ steps.look.outputs.same }}' }
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          # Whoever sends something from a repository of their own can leave any note.
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$tree" \
+            --jq '[.artifacts[] | select(.expired | not) | .workflow_run | select(.head_repository_id == .repository_id)] | length')
+          echo "$notes notes for $tree"
+          if (( notes > 0 )); then echo same=true >> "$GITHUB_OUTPUT"; fi
+
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      - run: bun run check
-      # OSV-Scanner asks one list of known holes, and this asks the registry the packages come from.
-      - name: Packages with known holes
-        if: ${{ !cancelled() }}
-        run: for of in . packages/theme packages/astro; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
-      - name: Packages
-        run: |
-          (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)
-          # Made of the libraries the app has, and of Astro's types.
-          (cd packages/astro && bun install --frozen-lockfile)
-          for package in packages/core packages/kit; do
-            (cd "$package" && bun run check && bun run build)
-          done
-
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { part: [1, 2, 3] }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - run: bun run build:edge
-      # Those of the drive wait for restic most of the time, and have a job of their own.
-      - run: bun test --path-ignore-patterns tests/drive.test.ts "--shard=$PART/3"
-        env: { PART: '${{ matrix.part }}' }
-
-  drive:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      # The same as in the image, and made again only when something about them has changed.
-      - id: made
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: build/drives, key: "drives-${{ runner.os }}-${{ hashFiles('Dockerfile', 'drives/**') }}" }
-      - name: restic and rclone
-        if: steps.made.outputs.cache-hit != 'true'
-        run: docker build --target drives --output build/drives .
-      - run: sudo cp -r build/drives/. /usr/local
-      # Signing in to a drive needs this one, which any connection of the machine could be given.
-      - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
-      - run: bun test tests/drive.test.ts
-
-  browser:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix: { part: [1, 2, 3] }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - run: bunx playwright install --only-shell chromium
-      - run: bun run test:browser "--shard=$PART/3"
-        env: { PART: '${{ matrix.part }}' }
-
-  image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - run: docker build --tag inkstone .
-      # Only what somebody has mended already: the rest nobody here can do anything about.
-      - name: Known holes in the image
-        run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
-          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum --check
-          tar -xzf trivy.tar.gz trivy
-          ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
-      - run: docker build --target demo .
-
-  # The other one that a release makes.
-  arm:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      # What is run in it takes an ARM machine, or what acts as one.
-      - run: sudo apt-get update && sudo apt-get install -y qemu-user-binfmt
-      - run: docker build --platform linux/arm64 --tag inkstone:arm .
-      - run: docker run --rm --platform linux/arm64 inkstone:arm sh -c 'uname -m && restic version && bun --version'
-
-  # What a release has for Cloudflare, in the runtime it has there.
-  edge:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      - run: bun run build
-      - run: bun run build:edge
-      - run: bun tests/edge-walk.ts
-
-  security:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # Gitleaks looks through commits, also for what a later one took out.
+        # Gitleaks looks through commits, also for what a later one took out, and the API is held against what was there before.
         with: { persist-credentials: false, fetch-depth: 0 }
       - name: Get the scanners
         run: |
@@ -157,6 +58,7 @@ jobs:
           echo "$PWD" >> "$GITHUB_PATH"
       # Of a pull request only what it brings, and otherwise all there ever was.
       - name: Keys and passwords
+        if: ${{ !cancelled() }}
         run: |
           range=HEAD
           if [[ $GITHUB_EVENT_NAME == pull_request ]]; then range='HEAD^1..HEAD^2'; fi
@@ -168,6 +70,107 @@ jobs:
       - name: Workflows
         if: ${{ !cancelled() }}
         run: actionlint && zizmor --offline --no-progress .github
+      - uses: ./.github/actions/ready
+        if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() }}
+        run: bun run check
+      # OSV-Scanner asks one list of known holes, and this asks the registry the packages come from.
+      - name: Packages with known holes, as the registry has it
+        if: ${{ !cancelled() }}
+        run: for of in . packages/theme packages/astro; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
+      - name: Packages
+        if: ${{ !cancelled() }}
+        run: |
+          (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)
+          # Made of the libraries the app has, and of Astro's types.
+          (cd packages/astro && bun install --frozen-lockfile)
+          for package in packages/core packages/kit; do
+            (cd "$package" && bun run check && bun run build)
+          done
+      # Scripts and agents of others go on working.
+      - name: Get oasdiff
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/oasdiff" && cd "$RUNNER_TEMP/oasdiff"
+          curl -fsSL --retry 3 -o oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
+          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  oasdiff.tar.gz" | sha256sum --check
+          tar -xzf oasdiff.tar.gz oasdiff && rm oasdiff.tar.gz
+          echo "$PWD" >> "$GITHUB_PATH"
+      - if: ${{ !cancelled() }}
+        run: bun tests/api.ts HEAD^1
+
+  test:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { build: true }
+      - id: built
+        run: bun run build:edge
+      # The slowest files first, which are those in timings.json: the last one would have the machine to itself.
+      - run: bun test --parallel --timings=tests/timings.json --path-ignore-patterns tests/drive.test.ts --path-ignore-patterns tests/avif.test.ts
+      # To write a picture takes all of a processor for seconds, and there is an end to how long it may.
+      - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        run: bun test tests/avif.test.ts
+      - uses: ./.github/actions/drives
+        if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+      # Those of the drive wait for restic most of the time, so they do it together.
+      - name: Drives
+        if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        run: |
+          sudo cp -r build/drives/amd64/. /usr/local
+          # Signing in to a drive needs this one, which any connection of the machine could be given.
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=53682
+          bun test --concurrent tests/drive.test.ts
+      # What a release has for Cloudflare, in the runtime it has there.
+      - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        run: bun tests/edge-walk.ts
+
+  browser:
+    needs: seen
+    if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3, 4] }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/ready
+        with: { build: true }
+      - run: bunx playwright install --only-shell chromium
+      - run: bun run test:browser "--shard=$PART/4"
+        env: { PART: '${{ matrix.part }}' }
+
+  # Both that a release makes. What is the same for every machine is made once.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/drives
+      - run: docker build --build-context drives=build/drives/amd64 --tag inkstone .
+      # Only what somebody has mended already: the rest nobody here can do anything about.
+      - name: Known holes in the image
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 -o trivy.tar.gz https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz" | sha256sum --check
+          tar -xzf trivy.tar.gz trivy
+          ./trivy image --scanners vuln --ignore-unfixed --severity HIGH,CRITICAL --exit-code 1 --no-progress inkstone
+      - run: docker build --target demo .
+      - uses: ./.github/actions/drives
+        with: { arch: arm64 }
+      # What is run in it takes an ARM machine, or what acts as one.
+      - run: sudo apt-get update && sudo apt-get install -y qemu-user-binfmt
+      - run: docker build --platform linux/arm64 --build-context drives=build/drives/arm64 --tag inkstone:arm .
+      - run: docker run --rm --platform linux/arm64 inkstone:arm sh -c 'uname -m && restic version && bun --version'
 
   # The rules that must always hold, in every order that things can happen in. Each is then broken on purpose, and has to be missed.
   models:
@@ -175,46 +178,51 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3, 4, 5, 6] }
+      matrix: { part: [1, 2] }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/ready
+      # What passed before and is still made of the same is not asked again, but for a release, and once a week.
+      - if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: models-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: models-${{ matrix.part }}-
       - run: tests/model/tools.sh "$RUNNER_TEMP/provers"
-      - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/6"
+      - run: PATH="$RUNNER_TEMP/provers/bin:$PATH" bun run test:models "--part=$PART/2" --kept=build/models
         env: { PART: '${{ matrix.part }}' }
-
-  # Scripts and agents of others go on working.
-  api:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        # With what was there before: of a pull request that is where it goes.
-        with: { persist-credentials: false, fetch-depth: 2 }
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with: { bun-version-file: package.json }
-      - run: bun install --frozen-lockfile
-      - name: Get oasdiff
-        run: |
-          mkdir "$RUNNER_TEMP/oasdiff" && cd "$RUNNER_TEMP/oasdiff"
-          curl -fsSL --retry 3 -o oasdiff.tar.gz https://github.com/oasdiff/oasdiff/releases/download/v1.46.0/oasdiff_1.46.0_linux_amd64.tar.gz
-          echo "f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9  oasdiff.tar.gz" | sha256sum --check
-          tar -xzf oasdiff.tar.gz oasdiff && rm oasdiff.tar.gz
-          echo "$PWD" >> "$GITHUB_PATH"
-      - run: bun tests/api.ts HEAD^1
+      # Also when one failed: the others need not be asked again.
+      - if: ${{ !cancelled() }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/models
+          key: models-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # The one for the rules of the branch to ask for: it is there however many jobs there are.
   passed:
     if: ${{ always() }}
-    needs: [check, test, drive, browser, image, arm, edge, security, models, api]
+    needs: [seen, check, test, browser, image, models]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "$RESULTS"
-          for result in $RESULTS; do [[ $result == success ]] || exit 1; done
+          jq 'map_values(.result)' <<< "$NEEDS"
+          # Only what `seen` has seen may be left out.
+          jq -e '.seen.outputs.same as $same | to_entries | all(.value.result == "success"
+            or (.value.result == "skipped" and (.key == "seen" or ($same == "true" and (.key == "test" or .key == "browser")))))' <<< "$NEEDS"
+      - name: Leave a note for main
+        id: note
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          echo "$tree" > "$RUNNER_TEMP/passed"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: 'passed-${{ steps.note.outputs.tree }}', path: '${{ runner.temp }}/passed', retention-days: 14, overwrite: true }

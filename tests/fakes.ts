@@ -19,8 +19,8 @@ export const RealSocket = globalThis.WebSocket;
 const RealChannel = globalThis.BroadcastChannel;
 
 export class Place {
-  /** Every library in one test file has a port of its own. */
-  private static next = Number(process.env.PORTS ?? 4801);
+  /** Every library in one test file has a port of its own, and so has every file of those that run beside it (`bun test --parallel`). */
+  private static next = Number(process.env.PORTS ?? 4801 + 1000 * Number(process.env.BUN_TEST_WORKER_ID ?? 0));
   readonly port = Place.next++;
   readonly origin = `http://localhost:${this.port}`;
   readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));

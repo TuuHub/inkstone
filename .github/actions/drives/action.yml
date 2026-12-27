@@ -1,0 +1,18 @@
+name: Drives
+description: restic and rclone as they are in the image, into build/drives. Made again only when something about them has changed.
+
+inputs:
+  arch:
+    description: amd64 or arm64.
+    default: amd64
+
+runs:
+  using: composite
+  steps:
+    - id: made
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with: { path: 'build/drives/${{ inputs.arch }}', key: "drives-${{ inputs.arch }}-${{ hashFiles('Dockerfile', 'drives/**') }}" }
+    - if: steps.made.outputs.cache-hit != 'true'
+      run: docker build --platform "linux/$ARCH" --target drives --output "build/drives/$ARCH" .
+      shell: bash
+      env: { ARCH: '${{ inputs.arch }}' }

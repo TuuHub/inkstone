@@ -11,19 +11,23 @@
 //     bun run test:models             all of them
 //     bun run test:models schedule    those with this in their name
 //     bun run test:models --part=2/4  the second of four parts of about the same size
+//     bun run test:models --kept=build/models  without those that passed before, with all they are
+//                                     made of as it is now. That is remembered in this folder.
 //
 // `*.mistakes.ts` has the mistakes. LemmaScript, Dafny and F* come by themselves: see
 // model/tools.sh. The others need nothing but `bun install`.
 
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { cpus, tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const HERE = 'tests/model';
-const RUNS = process.env.RUNS ?? '100';
+const RUNS = Number(process.env.RUNS ?? 100);
 const LIMIT_MS = 5 * 60_000;
+/** Its clock and its network are real, so that it waits more than it works: its journeys are made in several places at once. */
 const LONG = /^sync\.tear\.ts/u;
+const SPLIT = 4;
 
 /** What is there, once, and what is put in its place. */
 export interface Edit { right: string; wrong: string }
@@ -73,11 +77,11 @@ async function prove(model: string, root: string): Promise<Answer> {
   } finally { rmSync(place, { recursive: true, force: true }); }
 }
 
-function run(model: string, root: string): Promise<Answer> {
+function run(model: string, root: string, tear = ['--runs', String(RUNS)]): Promise<Answer> {
   const file = join(HERE, model);
   const bin = (name: string) => join(ROOT, 'node_modules/.bin', name);
   if (model.endsWith('.tla.ts')) return call([bin('tla'), file, '-noGenerateSpecTE'], root);
-  if (model.endsWith('.tear.ts')) return call([bin('tear'), 'test', file, '--runs', RUNS], root);
+  if (model.endsWith('.tear.ts')) return call([bin('tear'), 'test', file, ...tear], root);
   if (model.endsWith('.proof.ts')) return prove(model, root);
   if (/\.(?:exhaust|fuzz)\.ts$/u.test(model)) return call(['bun', file], root);
   const granted = GRANTED.exec(readFileSync(join(root, file), 'utf8'));
@@ -93,8 +97,8 @@ const SKIPPED = /^tla-ts calls no .*$/mu;
 const near = (said: string, finds: string) => FOUND.test(said) && said.includes(finds);
 
 /** What is wrong, or null. */
-async function check(model: string, known?: Known): Promise<string | null> {
-  const { code, said } = await run(model, ROOT);
+async function check(model: string, known?: Known, runs = RUNS): Promise<string | null> {
+  const { code, said } = await run(model, ROOT, ['--runs', String(runs)]);
   const skipped = SKIPPED.exec(said)?.[0];
   if (skipped) return skipped;
   if (!known) return code === 0 ? null : said;
@@ -110,41 +114,104 @@ async function plant({ model, file, finds, ...edit }: Mistake): Promise<string |
     }
     symlinkSync(join(ROOT, 'node_modules'), join(copy, 'node_modules'));
     change(copy, file, edit);
-    const { said } = await run(model, copy);
+    // That it is found is enough. The shortest way there is for somebody who has to mend it.
+    const { said } = await run(model, copy, ['--runs', String(RUNS), '--no-shrink']);
     return near(said, finds) ? null : `nobody noticed by ${finds}\n${said}`;
   } catch (error) { return String(error); } finally { rmSync(copy, { recursive: true, force: true }); }
 }
+
+/** Whatever is named by where it lies: what is imported, also for its types, a worker, a file that is read. */
+const NAMED = /(['"`])((?:\.{1,2}|#[\w-]+)\/[^'"`\s$]+)\1/gu;
+/** And from the root, which only the models do. */
+const FROM_ROOT = /\b(?:packages|src|cloudflare|tests)\/[\w./-]+\.\w+/gu;
+/** What counts for all of them. The packages of others are in the lockfile. */
+const ALWAYS = ['bun.lock', 'package.json', 'tsconfig.json', 'wrangler.jsonc', 'tests/models.ts', `${HERE}/tools.sh`];
+
+/** All that a model is made of, by where it lies: what it names, what that names, and so on. */
+export function madeOf(model: string, more: string[] = []): string[] {
+  const { imports } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { imports: Record<string, string> };
+  const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+  const seen = new Set<string>();
+  const take = (path: string): void => {
+    if (seen.has(path)) return;
+    seen.add(path);
+    if (!/\.(?:[cm]?[jt]sx?)$/u.test(path)) return;
+    const code = readFileSync(path, 'utf8');
+    if (dirname(path) === join(ROOT, HERE)) for (const [name] of code.matchAll(FROM_ROOT)) if (isFile(join(ROOT, name))) take(join(ROOT, name));
+    for (const [, , name] of code.matchAll(NAMED)) {
+      const alias = imports[`${name!.split('/')[0]}/*`];
+      const to = alias ? join(ROOT, alias.replace('*', name!.slice(name!.indexOf('/') + 1))) : resolve(dirname(path), name!);
+      if (isFile(to)) take(to);
+    }
+  };
+  // Those of F* may open each other.
+  const beside = model.endsWith('.fst') ? readdirSync(join(ROOT, HERE)).filter((file) => file.endsWith('.fst')).map((file) => join(HERE, file)) : [];
+  for (const path of [join(HERE, model), ...beside, ...more, ...ALWAYS]) take(join(ROOT, path));
+  return [...seen].map((path) => relative(ROOT, path)).sort();
+}
+
+/** What has passed, by what it was made of: an empty file for each. */
+class Kept {
+  private static readonly DAYS = 14;
+  private readonly hashes = new Map<string, string>();
+  constructor(private readonly folder: string) {
+    mkdirSync(folder, { recursive: true });
+    for (const name of readdirSync(folder)) if (Date.now() - statSync(join(folder, name)).mtimeMs > Kept.DAYS * 86_400_000) rmSync(join(folder, name));
+  }
+  private hashOf(path: string): string {
+    const hash = this.hashes.get(path) ?? new Bun.CryptoHasher('sha256').update(readFileSync(join(ROOT, path))).digest('hex');
+    this.hashes.set(path, hash);
+    return hash;
+  }
+  private at = ({ name, model, mistake }: Job) => join(this.folder, new Bun.CryptoHasher('sha256')
+    .update(JSON.stringify([name, RUNS, Bun.version, mistake, madeOf(model, mistake && [mistake.file]).map((path) => [path, this.hashOf(path)])])).digest('hex'));
+  has(job: Job): boolean {
+    const at = this.at(job);
+    if (!existsSync(at)) return false;
+    utimesSync(at, new Date(), new Date());
+    return true;
+  }
+  add(job: Job): void { writeFileSync(this.at(job), ''); }
+}
+
+interface Job { name: string; model: string; mistake?: Mistake; start(): Promise<string | null> }
 
 if (import.meta.main) {
   const only = process.argv.slice(2).find((word) => !word.startsWith('--')) ?? '';
   const [part = 1, of = 1] = process.argv.find((word) => word.startsWith('--part='))?.slice(7).split('/').map(Number) ?? [];
   if (!(part >= 1 && part <= of)) throw new Error('There is no such part');
+  const folder = process.argv.find((word) => word.startsWith('--kept='))?.slice(7);
+  const kept = folder ? new Kept(resolve(ROOT, folder)) : null;
   const files = readdirSync(join(ROOT, HERE)).sort();
   const lists = await Promise.all(files.filter((file) => file.endsWith('.mistakes.ts')).map(async (file) => (await import(join(ROOT, HERE, file)) as { default: Mistakes }).default));
   const mistakes = lists.flatMap((list) => list.mistakes);
   const known = new Map(lists.flatMap((list) => list.known ?? []).map((one) => [one.model, one]));
   const models = files.filter((file) => /\.(?:(?:tla|tear|proof|exhaust|fuzz)\.ts|fst)$/u.test(file) && file.includes(only));
-  const jobs = models.flatMap((model) => {
+  const all = models.flatMap((model): Job[] => {
     const mine = mistakes.filter((mistake) => mistake.model === model);
     const why = known.get(model);
+    const parts = LONG.test(model) && !why ? SPLIT : 1;
     return [
-      { name: why ? `${model} (known: ${why.why})` : model, start: () => check(model, why) },
+      ...Array.from({ length: parts }, (_, at) => ({ name: `${model}${why ? ` (known: ${why.why})` : ''}${parts > 1 ? ` ${at + 1}/${parts}` : ''}`, model, start: () => check(model, why, Math.ceil(RUNS / parts)) })),
       // One that fails already has shown that it can.
-      ...(mine.length || why ? [] : [{ name: `${model} without a mistake`, start: () => Promise.resolve('Nothing shows that it can fail.') }]),
-      ...mine.map((mistake) => ({ name: `${model} finds ${mistake.finds}`, start: () => plant(mistake) })),
+      ...(mine.length || why ? [] : [{ name: `${model} without a mistake`, model, start: () => Promise.resolve('Nothing shows that it can fail.') }]),
+      ...mine.map((mistake) => ({ name: `${model} finds ${mistake.finds}`, model, mistake, start: () => plant(mistake) })),
     ];
-  }).filter((_, index) => index % of === part - 1)
-    // What takes minutes goes first. As the last one it would have the machine to itself.
-    .sort((a, b) => Number(LONG.test(b.name)) - Number(LONG.test(a.name)));
-  let isGood = jobs.length > 0;
+  })
+    // What takes minutes goes first, and to each part as much of it. As the last one it would have the machine to itself.
+    .sort((a, b) => Number(LONG.test(b.name)) - Number(LONG.test(a.name)))
+    .filter((_, index) => index % of === part - 1);
+  const jobs = all.filter((job) => !kept?.has(job));
+  if (kept) console.log(`${all.length - jobs.length} of ${all.length} passed before, and nothing they are made of has changed`);
+  let isGood = all.length > 0;
   const work = async () => {
     for (let job = jobs.shift(); job; job = jobs.shift()) {
       const began = performance.now();
       const problem = await job.start();
-      if (problem !== null) isGood = false;
+      if (problem === null) kept?.add(job); else isGood = false;
       console.log(`${problem === null ? 'ok  ' : 'FAIL'}  ${job.name}  ${((performance.now() - began) / 1000).toFixed(1)}s${problem === null ? '' : `\n${problem}`}`);
     }
   };
-  await Promise.all(Array.from({ length: Math.max(2, Math.floor(cpus().length / 2)) }, work));
+  await Promise.all(Array.from({ length: Math.max(2, cpus().length) }, work));
   process.exitCode = isGood ? 0 : 1;
 }
