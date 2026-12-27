@@ -143,6 +143,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: ./.github/actions/ready
         with: { build: true }
+      # As every computer that Chinese is read on has some. Without any there are narrow boxes until the site's own come, and what stands beside them moves.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-droid-fallback
       - run: bunx playwright install --only-shell chromium
       - run: bun run test:browser "--shard=$PART/4"
         env: { PART: '${{ matrix.part }}' }
