@@ -55,6 +55,12 @@ test('a drawing is moved and written in by hand, and stays so', async ({ inside:
   const rect = (await there.locator('rect').first().boundingBox())!;
   expect(Math.abs(rect.x + rect.width / 2 - mx)).toBeLessThan(6);
 
+  // Its colour goes on the box, which had one of its own.
+  await dialogOf(page).getByRole('button', { name: 'Fill colour' }).click();
+  await page.getByRole('dialog', { name: 'Fill colour' }).getByRole('textbox').fill('#c2410c');
+  await expect(there.locator('rect').first()).toHaveCSS('fill', 'rgb(194, 65, 12)');
+  await page.keyboard.press('Escape');
+
   await page.mouse.dblclick(sx, sy);
   await there.locator('input').fill('Publish');
   await page.keyboard.press('Enter');

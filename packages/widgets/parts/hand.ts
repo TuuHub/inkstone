@@ -382,6 +382,15 @@ const colorOf = (element: Drawn, what: 'fill' | 'ink') => {
   return what === 'ink' ? 'color' as const : 'background' as const;
 };
 type Color = Extract<Change, { op: 'color' }>;
+/** What of a thing takes a colour: for the words, all that writes some; for the fill of a group, the shape behind them. */
+function painted(element: Drawn, what: 'fill' | 'ink'): Drawn[] {
+  if (what === 'ink') return [element, ...element.querySelectorAll<Drawn>('*')].filter((one) => [...one.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()));
+  if (element.localName !== 'g') return [element];
+  const area = (one: Element) => { const box = one.getBoundingClientRect(); return box.width * box.height; };
+  // A line that joins two things may reach further than the box it starts at.
+  const shapes = ['rect,circle,ellipse,polygon', 'path'].map((kinds) => [...element.querySelectorAll<SVGElement>(kinds)]).find((found) => found.length);
+  return shapes ? [shapes.reduce((most, one) => (area(one) > area(most) ? one : most))] : [element];
+}
 interface Asked { do: string; what?: 'fill' | 'ink'; value?: string; kind?: 'text' | 'box'; text?: string }
 const commands: Record<string, (asked: Asked) => void> = {
   color({ what = 'fill', value = '' }) {
@@ -390,8 +399,7 @@ const commands: Record<string, (asked: Asked) => void> = {
     if (colouring?.of !== selected || colouring.what !== what) { remember(); colouring = { of: selected, what }; }
     const added = addedOf(selected);
     if (added) { added[what] = value; return laid.apply(); }
-    const all = what === 'ink' && selected.localName === 'g' ? [...selected.querySelectorAll<SVGElement>('text')] : [selected];
-    for (const element of all) {
+    for (const element of painted(selected, what)) {
       const prop = colorOf(element, what);
       changeFor(element, (one): one is Color => one.op === 'color' && one.prop === prop, () => ({ op: 'color', at: signOf(element), prop, value })).value = value;
     }
