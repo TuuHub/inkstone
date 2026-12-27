@@ -94,7 +94,8 @@ test('what an agent changed on a board is marked on it, with the words that went
   await expect(mark).toBeVisible();
   const apart = async () => {
     const [outline, thing] = [(await mark.boundingBox())!, (await old.locator('.x6-node[data-cell-id=n] .ink-body').boundingBox())!];
-    return { wide: Math.round(outline.width - thing.width), from: Math.round(thing.x - outline.x), width: thing.width };
+    // Under half a pixel short rounds to -0, which is not 0 to a matcher.
+    return { wide: Math.round(outline.width - thing.width) + 0, from: Math.round(thing.x - outline.x) + 0, width: thing.width };
   };
   const before = await apart();
   await old.locator('.inkboard').hover({ position: { x: 20, y: 20 } });
