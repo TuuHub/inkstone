@@ -533,7 +533,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     event.preventDefault();
     const data = event.clipboardData;
     // Word and Pages also put a picture of the text on the clipboard.
-    const written = data.getData('text/html').replace(/<img\b[^>]*>|<meta\b[^>]*>/giu, '').replace(/<[^>]+>/gu, '').trim();
+    // Read by the browser's own parser, which runs and fetches nothing of it.
+    const written = new DOMParser().parseFromString(data.getData('text/html'), 'text/html').body.textContent.trim();
     const pictures = [...data.files].filter(isPicture);
     if (pictures.length && !written) return void addPictures(pictures);
     const words = data.getData('text/plain').replace(/\r\n?/gu, '\n').trim().slice(0, WORDS).toWellFormed();

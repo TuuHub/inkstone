@@ -16,7 +16,7 @@ test('a shape shows all of its words, line by line, and none of them as HTML', (
   for (const kind of KINDS) {
     const html = partHtml({ kind, text: '<img src=x onerror=alert(1)> & "q"\n\n用户登录' });
     expect(words(html)).toBe('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot;<br><br>用户登录');
-    expect(html).not.toMatch(/<img|<script|<a[\s>]|href=|src="/u);
+    expect(html).not.toMatch(/<img|<script|<a[\s>]|href=|src="/iu);
     // With nothing said there is the shape and no word of our own.
     expect(words(partHtml({ kind }))).toBe('');
   }

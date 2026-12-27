@@ -65,7 +65,7 @@ test('what is empty or no number draws something, and nothing of the words is ta
       expect(html).not.toMatch(/NaN|Infinity|undefined/u);
     }
     const html = drawn(kind, '<img src=x onerror=a>\n"><script>: 3\n<b>: <i>');
-    expect(html).not.toMatch(/<img|<script|<b><|""/u);
+    expect(html).not.toMatch(/<img|<script|<b><|""/iu);
   }
 });
 
