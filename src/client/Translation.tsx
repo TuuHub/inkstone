@@ -1,7 +1,6 @@
 // A text in another language than its own: how it begins, and how it keeps up with its original.
 
 import type { Editor } from '@tiptap/core';
-import pLimit from 'p-limit';
 import * as React from 'react';
 
 import type { ModelTrouble } from '#core/shared/models.ts';
@@ -9,6 +8,7 @@ import { madeFrom, MODEL, type Behind } from '#core/shared/behind.ts';
 import { isEmpty } from '#core/shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
+import { limited } from '#core/shared/limit.ts';
 import { api, Refused } from './api.ts';
 import { modelTrouble, needsOwner } from './settings/Ai.tsx';
 import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
@@ -83,7 +83,7 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
   setGoing([...going, ...langs.map((lang) => bodyId(post, lang))]);
   // Also that the letter is gone that opened the menu this was chosen in: with that in it, the text is not an empty one.
   await sync.handedOver();
-  await pLimit(AT_ONCE).map(langs, one);
+  await limited(AT_ONCE).map(langs, one);
   const several = langs.length > 1;
   const named = (all: string[]) => listed(all.map(languageName));
   if (several && written.length) say(t('Translated: {languages}', { languages: named(written) }));
