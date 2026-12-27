@@ -5,7 +5,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import * as Y from 'yjs';
 
 import { contains } from '../../../merge/src/index.ts';
-import { lostIn, overruledBy } from '../../../merge/src/yjs.ts';
+import { lostIn, overruledBy, takesAway } from '../../../merge/src/yjs.ts';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
@@ -763,21 +763,49 @@ export class Store {
   private undone = 0;
 
   /**
+   * Which line took something out of a text, or that several did, since this began to run. Only what others took out can
+   * have been the place of what comes, so whoever writes alone never has the whole text read for a letter. What went before
+   * that, everybody has heard of by the time they write again.
+   */
+  private cutBy = new Map<string, number>();
+  private lines = new WeakMap<object, number>();
+  /** Nobody in particular, such as an agent, is never the same one twice. */
+  private lineNo(from: unknown): number {
+    if (typeof from !== 'object' || from === null) return 0;
+    if (!this.lines.has(from)) this.lines.set(from, this.lineCount += 1);
+    return this.lines.get(from)!;
+  }
+  private lineCount = 0;
+  private isCut(body: string, from: unknown): boolean {
+    const by = this.cutBy.get(body);
+    return by !== undefined && (by === 0 || by !== this.lineNo(from));
+  }
+  private noteCut(body: string, from: unknown): void { this.cutBy.set(body, this.isCut(body, from) ? 0 : this.lineNo(from)); }
+
+  /**
    * The text with a change in it, and whether that took away words its writer
    * cannot have known of, as when a paragraph is turned into a heading while
    * somebody else goes on in it. `lost`: how it stood with words in it whose
    * place was gone before they came. Their writer would notice, but may have closed the page and never come back.
    */
-  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
+  private bring(body: string, data: Uint8Array, from: unknown): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
     if (this.undone !== this.db.turn()) { this.undone = this.db.turn(); this.open.clear(); }
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
-    if (!rev) return { doc: null, unseen: false, lost: [] };
-    const doc = there?.rev === rev ? there.doc : this.doc(body);
-    const { gone, unborn, late } = overruledBy(doc, [data], () => Y.applyUpdate(doc, data));
-    return { doc, unseen: gone, lost: unborn || late.length ? lostIn([this.body(body).state, data]) : [] };
+    const cuts = takesAway(data);
+    const takes = rev > 0 && (this.hush || cuts || this.isCut(body, from));
+    if (cuts) this.noteCut(body, from);
+    const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
+    if (!doc) return { doc, unseen: false, lost: [] };
+    const work = () => Y.applyUpdate(doc, data);
+    if (takes) {
+      const { gone, unborn, late } = overruledBy(doc, [data], work);
+      return { doc, unseen: gone, lost: unborn || late.length ? lostIn([this.body(body).state, data]) : [] };
+    }
+    work();
+    return { doc, unseen: false, lost: [] };
   }
 
   revOf(body: string): number { return this.heads.all.get(body) ?? 0; }
@@ -809,7 +837,7 @@ export class Store {
     const { ds } = Y.decodeUpdate(data);
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
-    const { doc, unseen, lost } = this.bring(body, data);
+    const { doc, unseen, lost } = this.bring(body, data, from);
     const all = !this.revOf(body);
     const rev = this.heads.then(body, this.db.transaction(() => {
       const now = this.now();
