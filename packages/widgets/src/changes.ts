@@ -22,8 +22,8 @@ export interface Changes {
 
 const MOST = 2000;
 /** How the comment begins and ends: in HTML, and in JSX. */
-const HTML = { open: '<!--inkstone:changes ', close: '-->', ends: /\}--!?>$/u };
-const JSX = { open: '/*inkstone:changes ', close: '*/', ends: /\}\*\/$/u };
+const HTML = { open: '<!--inkstone:changes ', ends: /\}--!?>$/u };
+const JSX = { open: '/*inkstone:changes ', ends: /\}\*\/$/u };
 
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 const word = (value: unknown): value is string => typeof value === 'string' && value.length <= 4000;
@@ -84,8 +84,7 @@ export function withChanges(code: string, changes: Changes | null): string {
   // Nothing in there may end the comment, or be taken for a tag.
   const said = JSON.stringify(changes).replace(/[<>/*]/gu, (letter) => `\\u00${letter.charCodeAt(0).toString(16).padStart(2, '0')}`);
   // HTML begins with a tag, or with a comment that begins like one.
-  const { open, close } = bare.trimStart().startsWith('<') ? HTML : JSX;
-  return `${bare}\n${open}${said}${close}`;
+  return bare.trimStart().startsWith('<') ? `${bare}\n${HTML.open}${said}-->` : `${bare}\n${JSX.open}${said}*/`;
 }
 
 /** Which thing a change is about, and what about it. Two with the same are one. */
