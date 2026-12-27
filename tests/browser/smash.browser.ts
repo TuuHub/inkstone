@@ -111,6 +111,7 @@ test('every key is counted, and the text and the way back are what they are with
 test.describe('for whom things may move', () => {
   test.use({ contextOptions: { reducedMotion: 'no-preference' }, viewport: { width: 900, height: 560 } });
   test('the page is shaken, stands as it did, and is left alone once it is off', async ({ inside: page }) => {
+    test.setTimeout(120_000);
     await begin(page);
     // At the foot of the page there is nothing, until what was thrown up has come down there and lies.
     const foot = () => page.screenshot({ clip: { x: 420, y: 536, width: 180, height: 24 } });
@@ -133,7 +134,9 @@ test.describe('for whom things may move', () => {
     // Where a browser has nothing to draw with, as Firefox without a graphics card, nothing is thrown up, and all else is as it is elsewhere.
     const draws = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
     expect((await foot()).equals(bare)).toBe(!draws);
-    await expect.poll(async () => (await foot()).equals(bare)).toBe(true);
+    // What flies takes longer on a slow machine, and is meant to (smash/stage.ts): it only has to come to an end.
+    await expect(page.locator('.smash:not([data-on])')).toBeAttached({ timeout: 60_000 });
+    expect((await foot()).equals(bare)).toBe(true);
     await expect(textOf(page).locator('p')).toHaveText(['Boom']);
     await page.keyboard.press('ControlOrMeta+k');
     await page.keyboard.type('smash');
@@ -146,20 +149,19 @@ test.describe('for whom things may move', () => {
     await turnOn(page);
     await expect(page.locator('.smash strong')).toHaveCount(0);
     await expect.poll(() => moved(page)).toBe('');
-    // Five pictures a second.
-    await page.evaluate(() => { window.requestAnimationFrame = (draw) => window.setTimeout(() => draw(performance.now()), 200); });
-    // Somebody looks before the key is pressed, and at every move: a busy page may be still again before it is asked.
+    // Five pictures a second, and after each a look at whether the page is still.
     const shaken = await page.evaluateHandle(() => {
-      const app = document.querySelector<HTMLElement>('.app')!;
-      let from = 0;
-      return { took: new Promise<number>((done) => {
-        new MutationObserver(() => {
-          if (app.style.translate) from ||= performance.now();
-          else if (from) done(performance.now() - from);
-        }).observe(app, { attributeFilter: ['style'] });
+      const { style } = document.querySelector<HTMLElement>('.app')!;
+      let moves = 0;
+      return { pictures: new Promise<number>((done) => {
+        window.requestAnimationFrame = (draw) => window.setTimeout(() => {
+          draw(performance.now());
+          if (style.translate) moves += 1; else if (moves) done(moves);
+        }, 200);
       }) };
     });
     await page.keyboard.type('B');
-    expect(await shaken.evaluate(({ took }) => took)).toBeLessThan(1500);
+    // Counted and not timed: how long each takes is up to the machine this runs on. At this pace it is a second and a half.
+    expect(await shaken.evaluate(({ pictures }) => pictures)).toBeLessThan(8);
   });
 });
