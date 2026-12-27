@@ -28,7 +28,7 @@ import { inHand } from './hand.ts';
 import { useHost } from './host.ts';
 import { Leave } from './keys.ts';
 import { isCode, Letters, Line, Lines, linesOf, Looks, markdownOf, offsetOf, posOf, replaceWords, SourceKeys } from './source-lines.ts';
-import { both, closed, piecesOf, samePlace, steps, toSource, toText } from './source.ts';
+import { both, closed, piecesOf, samePlace, saidAside, steps, toSource, toText } from './source.ts';
 import { followTaps } from './tap.ts';
 
 /** After the last letter, and at the latest while somebody types on. */
@@ -128,7 +128,7 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
       const mine = markdownOf(view.state.doc);
       if (mine === said) return;
       const now = readShared(fragment, texts.schema);
-      const made = texts.fromMarkdown(closed(base, mine, done), now);
+      const made = texts.fromMarkdown(saidAside(closed(base, mine, done)), now);
       isWriting = true;
       try {
         // By the name of the editor, so that it can be taken back there.

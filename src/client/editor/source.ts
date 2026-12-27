@@ -100,6 +100,25 @@ export function closed(was: string, now: string, done = false): string {
   return [...pieces.slice(0, taken - 1), `${pieces[taken - 1]!}\n${sign}`, ...pieces.slice(taken)].join(GAP);
 }
 
+/** A comment of HTML has no place in a text, and is lost there. What it says becomes words that readers do not get. */
+export function saidAside(markdown: string): string {
+  if (!markdown.includes('<!--')) return markdown;
+  let open: string | null = null;
+  const lines = markdown.split('\n');
+  const inCode = lines.map((line) => {
+    const sign = fenceIn(line, open);
+    const was = open !== null || sign !== null;
+    if (sign !== null) open = open === null ? sign : null;
+    return was;
+  });
+  // Code stands aside while the comments are looked for, those of several lines too.
+  const code: string[] = [];
+  const aside = (text: string) => `\u{e000}${code.push(text) - 1}\u{e001}`;
+  return lines.map((line, at) => (inCode[at] ? aside(line) : line.replace(/(`+)(?!`).+?(?<!`)\1(?!`)/gu, aside))).join('\n')
+    .replace(/<!--([^]*?)-->/gu, (_, said: string) => said.split('\n').map((line) => (line.trim() ? `<span hidden>${line.trim()}</span>` : line)).join('\n'))
+    .replace(/\u{e000}(\d+)\u{e001}/gu, (_, at: string) => code[Number(at)]!);
+}
+
 // --- Which place is which ---
 
 /** What a line begins with that is not of its words. */

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { Texts } from '#core/server/text.ts';
-import { both, closed, piecesOf, samePlace, steps, toSource, toText } from '../src/client/editor/source.ts';
+import { both, closed, piecesOf, saidAside, samePlace, steps, toSource, toText } from '../src/client/editor/source.ts';
 
 const texts = new Texts([]);
 const read = (markdown: string) => texts.fromMarkdown(markdown);
@@ -75,6 +75,13 @@ test('code that is not closed yet takes nothing with it that stands below', () =
   const odd = 'a\n\n```\n\nb\n\n```js\nc\n```\n\nd';
   expect(closed(was, odd, true)).toBe(odd);
   expect(closed('a\n\nb', 'a\n\n```\n\nb', true)).toBe('a\n\n```\n```\n\nb');
+});
+
+test('a comment is kept as words that readers do not get, and code stays code', () => {
+  const said = 'It rained. <!-- since when? -->\n\n<!--\nAsk Ada.\n\nAnd Wren.\n-->\n\nUse `<!-- x -->` so:\n\n```html\n<!-- y -->\n```';
+  const text = texts.toMarkdown(read(saidAside(said)));
+  expect(text).toBe('It rained. <span hidden>since when?</span>\n\n<span hidden>Ask Ada.</span>\n\n<span hidden>And Wren.</span>\n\nUse `<!-- x -->` so:\n\n```html\n<!-- y -->\n```');
+  expect(saidAside('no <!-- end')).toBe('no <!-- end');
 });
 
 test('the caret is at the same letter in both', () => {
