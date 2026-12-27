@@ -40,6 +40,18 @@ test('the first page comes whole, in one answer that is small', async () => {
   }
 });
 
+test('the window of the app comes with what moves it, not in the page', async () => {
+  for (const tongue of ['zh', 'ja', 'en'] as const) {
+    const code = await front.file(pageOf[tongue].match(/src="([^"?]+)[^"]*" defer/u)![1]!)!.text();
+    const { tree } = WORDS[tongue].library;
+    for (const said of [WORDS[tongue].me, tree[0]![0] as string, WORDS[tongue].advice, WORDS[tongue].yours]) expect(code, said).toContain(said);
+    expect(code).toMatch(/^const DESK=\{"html":"<div class=\\"desk/u);
+    expect(pageOf[tongue]).not.toContain('desk-top');
+    // Whoever sees no script run reads the text all the same.
+    expect(pageOf[tongue]).toContain(WORDS[tongue].text.title);
+  }
+});
+
 test('every file it names is there', async () => {
   const named = new Set(Object.values(pageOf).flatMap((html) => [...html.matchAll(/\/welcome\/([\w.-]+)\?/gu)].map(([, name]) => name!)));
   for (const name of named) expect(front.file(`/welcome/${name}`)?.status, name).toBe(200);

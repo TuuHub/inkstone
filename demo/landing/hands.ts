@@ -13,7 +13,7 @@ export interface Aim extends Spot {
   /** Without its name. */
   quiet?: boolean;
 }
-export interface Hand extends Spot { who: string; element: HTMLElement; seen: boolean; vx: number; vy: number; lean: number; nears: boolean; seed: number; says?: string; tag: HTMLElement; long: number }
+export interface Hand extends Spot { who: string; element: HTMLElement; seen: boolean; vx: number; vy: number; lean: number; nears: boolean; seed: number; says?: string; tag: HTMLElement; long: number; over: number }
 export type Moved = (hand: Hand, from: Spot) => void;
 
 const BOUNCE = 0.82;
@@ -21,7 +21,7 @@ const [SHY, AWAY] = [96, 58];
 const step = 1 / 120;
 
 export function gather(stage: HTMLElement): Map<string, Hand> {
-  return new Map([...stage.querySelectorAll<HTMLElement>('[data-hand]')].map((element, at) => [element.dataset.hand!, { who: element.dataset.hand!, element, x: 0, y: 0, vx: 0, vy: 0, lean: 0, seen: false, nears: false, seed: at * 2.4, tag: element.querySelector<HTMLElement>('.tag')!, long: 0 }]));
+  return new Map([...stage.querySelectorAll<HTMLElement>('[data-hand]')].map((element, at) => [element.dataset.hand!, { who: element.dataset.hand!, element, x: 0, y: 0, vx: 0, vy: 0, lean: 0, seen: false, nears: false, seed: at * 2.4, tag: element.querySelector<HTMLElement>('.tag')!, long: 0, over: 0 }]));
 }
 
 /** One step for one of them. `home` is where it comes from and goes to when it has nothing to do here. Says if it still moves. */
@@ -60,12 +60,13 @@ export function fly(hand: Hand, aim: Aim | undefined, { home, wide, took, clock,
   if (hand.says !== aim?.says) {
     hand.says = aim?.says;
     hand.long = 0;
-    for (const line of element.querySelectorAll<HTMLElement>('[data-says-when]')) if (line.toggleAttribute('data-on', line.dataset.saysWhen === hand.says)) hand.long = line.offsetWidth;
+    for (const line of element.querySelectorAll<HTMLElement>('[data-says-when]')) if (line.toggleAttribute('data-on', line.dataset.saysWhen === hand.says)) hand.long = line.firstElementChild!.scrollWidth;
   }
-  // Its name stays in the window, and what it says.
+  // Its name stays in the window, and what it says, as wide as that is once it has opened.
   hand.long = Math.max(hand.long, hand.tag.firstElementChild!.clientWidth);
-  const over = aim ? Math.max(0, Math.min(hand.long + 26, hand.x + 27 + hand.long - wide)) : 0;
-  hand.tag.style.translate = over > 0.5 ? `${-over}px 0` : '';
+  const over = aim ? Math.max(0, Math.min(hand.long + 26, hand.x + 42 + hand.long - wide)) : 0;
+  hand.over += (over - hand.over) * (1 - Math.exp(-took * 14));
+  hand.tag.style.translate = hand.over > 0.5 ? `-${hand.over.toFixed(1)}px 0` : '';
   if (!aim && Math.hypot(home.x - hand.x, home.y - hand.y) < 30) { hand.seen = false; delete element.dataset.seen; return false; }
   return true;
 }

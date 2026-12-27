@@ -44,16 +44,16 @@ export const WORDS = {
     yours: '在此写下一行',
     names: { mate: '船夫', guest: '金陵人' },
     advice: '下文“舟中人两三粒”，并非独往',
-    /** What they say beside their hands: when they come, and once it is settled. */
+    /** What they say beside their hands, and ChatGPT in the margin: when they come, and once it is settled. */
     says: {
-      mate: '独往？那我呢？', guest: '来，喝一杯', claude: '“独往”与下文矛盾', chatgpt: '同意，舟中另有船夫', press: '可以发布了',
+      mate: '独往？那我呢？', guest: '来，喝一杯', chatgpt: '同意，舟中另有船夫', press: '可以发布了',
       taken: { mate: '这还差不多', claude: '已修改', chatgpt: '前后一致' },
       left: { mate: '行，我不是人', claude: '保留原文', chatgpt: '“独”是心境，合理' },
       barred: { mate: '不让我写？', guest: '那我看看', friend: '那我看看' }, friend: '我来了',
     },
     /** All that he wrote, as it could lie in Inkstone: his memories, his encyclopedia and his guide to the lake. `finds`: what is looked for, and what those pages say. */
     library: {
-      tree: [['陶庵梦忆', ['湖心亭看雪', '龙山雪', '西湖七月半']], ['夜航船', [['天文', ['雪霜', '风云']], '地理']], ['西湖梦寻', ['湖心亭', '断桥']]] as Leaf[],
+      tree: [['陶庵梦忆', ['湖心亭看雪', '龙山雪', '西湖七月半', '柳敬亭说书']], ['夜航船', [['天文', ['雪霜', '风云']], '地理', '考古']], ['西湖梦寻', ['湖心亭', '断桥', '孤山', '岳王坟']]] as Leaf[],
       linked: '西湖七月半',
       finds: '雪', pages: [['湖心亭看雪', '大雪三日，湖中人鸟声俱绝'], ['西湖七月半', '止可看看七月半之人'], ['龙山雪', '天启六年十二月，大雪深三尺许'], ['雪霜', '凡草木花多五出，雪花独六出']],
     },
@@ -97,13 +97,13 @@ export const WORDS = {
     names: { mate: '小童', guest: '山守' },
     advice: '小童が毎日訪れており、「ひとり」と矛盾します',
     says: {
-      mate: 'ひとり？ぼくは？', guest: '差し入れ、持ってきた', claude: '「ひとり」は後文と矛盾', chatgpt: '同意。小童がいます', press: '公開できます',
+      mate: 'ひとり？ぼくは？', guest: '差し入れ、持ってきた', chatgpt: '同意。小童がいます', press: '公開できます',
       taken: { mate: 'よろしい', claude: '修正しました', chatgpt: '一貫しています' },
       left: { mate: 'もう遊んであげない', claude: '原文を維持', chatgpt: '心境としては妥当です' },
       barred: { mate: '書けないの？', guest: 'では、拝見', friend: '見てるね' }, friend: '来たよ',
     },
     library: {
-      tree: [['山の暮らし', ['方丈記', '庵のまわり', '琵琶']], ['都の記録', [['災い', ['大火', '辻風']], '遷都']], ['場所', ['日野山', '賀茂川']]] as Leaf[],
+      tree: [['山の暮らし', ['方丈記', '庵のまわり', '琵琶', '四季の眺め']], ['都の記録', [['災い', ['大火', '辻風']], '遷都', '飢饉']], ['場所', ['日野山', '賀茂川', '宇治川', '岩間寺']]] as Leaf[],
       linked: '庵のまわり',
       finds: '水', pages: [['方丈記', 'しかももとの水にあらず'], ['大火', '火の光に映じて、あまねく紅なる中に'], ['庵のまわり', '岩をたたみて水をためたり'], ['琵琶', '水の音に流泉の曲をあやつる']],
     },
@@ -145,13 +145,13 @@ export const WORDS = {
     names: { mate: 'Mom', guest: 'Emerson' },
     advice: 'The last line has somebody else doing his washing',
     says: {
-      mate: 'Alone? I did your laundry', guest: 'Nice cabin', claude: 'Contradicts the last line', chatgpt: 'Agreed. Mom was there', press: 'Ready to publish',
+      mate: 'Alone? I did your laundry', guest: 'Nice cabin', chatgpt: 'Agreed. Mom was there', press: 'Ready to publish',
       taken: { mate: 'Thank you', claude: 'Updated', chatgpt: 'Consistent now' },
       left: { mate: 'Wash your own shirts', claude: 'Kept as written', chatgpt: 'Fair. A state of mind' },
       barred: { mate: 'I can’t write?', guest: 'Just looking, then', friend: 'Just looking, then' }, friend: 'I’m here',
     },
     library: {
-      tree: [['The woods', ['Walden', 'The pond in winter', 'The bean-field']], ['Accounts', [['The house', ['Boards', 'Nails']], 'Beans']], ['Places', ['Walden Pond', 'Concord']]] as Leaf[],
+      tree: [['The woods', ['Walden', 'The pond in winter', 'The bean-field', 'Winter visitors']], ['Accounts', [['The house', ['Boards', 'Nails']], 'Beans', 'Rice']], ['Places', ['Walden Pond', 'Concord', 'Fair Haven Hill', 'Baker Farm']]] as Leaf[],
       linked: 'The pond in winter',
       finds: 'pond', pages: [['Walden', 'On the shore of Walden Pond'], ['Boards', 'Mostly shanty boards'], ['The pond in winter', '…surface of the pond'], ['The bean-field', '…this field, to the pond']],
     },

@@ -17,7 +17,7 @@ const SIZES = [2048, 1280];
 /** Drawn so many times as large, and made smaller afterwards: no edge has steps then. */
 const FINER = 2;
 /** Cut into its edge behind the sign of who made it, as was always done with an inkstone: whose it is goes wherever the picture goes. Seen by whoever looks closely, and by nobody else. */
-const SAYS = 'inkstone by tuuhub';
+const SAYS = 'Inkstone by TuuHub';
 const LOOKS = { quality: 72, qualityAlpha: -1, speed: 2, subsample: 3, bitDepth: 8, denoiseLevel: 0, tileColsLog2: 0, tileRowsLog2: 0, chromaDeltaQ: false, sharpness: 0, tune: 0, enableSharpYUV: false, lossless: false };
 
 /** `p` is in radii of the stone, with y up. A height of 0 is its face, and up is towards whoever looks. */

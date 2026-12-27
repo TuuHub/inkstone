@@ -70,7 +70,8 @@ test('the first page can be read without a script, and is as wide as a phone', a
   await context.close();
 });
 
-test('the first page tells its story as far as somebody has scrolled, and nothing on it jumps', async ({ page }) => {
+for (const [where, size] of [['a desk', { width: 1280, height: 720 }], ['a phone', { width: 393, height: 760 }]] as const) test(`the first page tells its story as far as somebody has scrolled, and nothing on it jumps, on ${where}`, async ({ page }) => {
+  await page.setViewportSize(size);
   await page.addInitScript(() => {
     const all = window as unknown as { moved: number };
     all.moved = 0;
@@ -208,6 +209,19 @@ test('on the first page friends come to write as far as they are let, and so doe
   await page.keyboard.press('Enter');
   await expect(lent('friend-0')).toContainText('Melville');
   await expect(hand('friend-0')).toHaveAttribute('data-seen', '', FRONT);
+});
+
+test('what a friend says beside their pointer can be read whole, on a phone too', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 760 });
+  const { to, hand } = await plays(page);
+  await to(2.7);
+  const said = hand('mate').locator('[data-on] i');
+  await expect(async () => {
+    const [shown, needs, ends] = await said.evaluate((line) => [line.clientWidth, line.scrollWidth, line.closest('.tag')!.getBoundingClientRect().right], undefined, { timeout: 500 });
+    expect(needs).toBeGreaterThan(100);
+    expect(shown).toBe(needs);
+    expect(ends).toBeLessThanOrEqual(393);
+  }).toPass(FRONT);
 });
 
 test('what the agents found on the first page is up to whoever reads it, and goes out as they left it', async ({ page }) => {

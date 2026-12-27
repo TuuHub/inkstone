@@ -28,7 +28,7 @@ button:focus-visible { border-radius: var(--radius-full); }
   --size: clamp(56px, min(6.25vw, 11.2vh), 124px);
   /* What each screen claims is set smaller than the headline. */
   --act: 0.76;
-  --left: max(40px, 8.333vw);
+  --left: max(40px, 6.25vw);
   --right: max(40px, 8.333vw);
   --from: 27vh;
   /* What each screen claims begins higher: under it stand three facts. */
@@ -44,11 +44,12 @@ button:focus-visible { border-radius: var(--radius-full); }
   /* How wide the headline may get before it would run into the stone. */
   --most: 35vw;
   /* The window of the app. */
-  --desk-x: 43.5vw;
-  --desk-y: 15vh;
+  --desk-x: 38.5vw;
+  --desk-y: 11vh;
+  --desk-low: 7.5vh;
 }
 .landing:lang(ja) { --large: 'large latin', 'large han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; --written: 'text latin', 'text han', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif CJK JP', serif; }
-@supports (height: 1svh) { .landing { --from: 27svh; --says: 24svh; --desk-y: 15svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
+@supports (height: 1svh) { .landing { --from: 27svh; --says: 24svh; --desk-y: 11svh; --desk-low: 7.5svh; --mid-y: 107svh; --reach: min(83svh, 52vw); } }
 
 /* --- What is large --- */
 .say { position: relative; padding: 0 var(--right) 0 var(--left); }
@@ -129,53 +130,12 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .hello { padding-top: var(--from); min-height: 100vh; min-height: 100svh; }
 
 /* Three facts for each claim: what it is, and a line on it. Nothing but room stands between them. */
-.facts { display: grid; margin: calc(var(--size) * 0.44) 0 0; padding: 0; width: min(calc(var(--desk-x) - var(--left) - 56px), 27em); list-style: none; }
+.facts { display: grid; margin: calc(var(--size) * 0.44) 0 0; padding: 0; width: min(calc(var(--desk-x) - var(--left) - 40px), 27em); list-style: none; }
 .facts :is(a, button) { display: grid; width: 100%; padding: clamp(8px, 1.15vh, 12px) 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .facts b { display: flex; align-items: center; gap: 6px; font: 550 20px/30px var(--sans); }
 .facts span { color: var(--ink-2); font: 400 16px/26px var(--sans); }
 .facts svg { width: 15px; height: 15px; color: var(--ink-3); transition: translate var(--base); }
 @media (hover: hover) { .facts a:hover svg { translate: 2px -2px; } }
-
-/* --- The app, with one text open in it: the bar, the text, and what stands over it --- */
-.desk { --pad: clamp(24px, 3.2vw, 52px); position: relative; border-radius: 14px; background: var(--page); box-shadow: 0 0 0 1px var(--line-2), 0 2px 6px -2px var(--falls), 0 48px 96px -44px var(--falls); color: var(--ink); }
-.desk button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
-.desk-top { display: flex; align-items: center; gap: 4px; height: 52px; padding: 0 12px; font-size: 14px; line-height: 20px; white-space: nowrap; }
-.desk-top svg { width: 18px; height: 18px; }
-.desk-top > i, .cloud { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: var(--ink-2) !important; padding: 0; }
-.cloud svg { grid-area: 1 / 1; transition: opacity 250ms; }
-.cloud[aria-pressed='false'] svg + svg, .cloud[aria-pressed='true'] svg:first-child { opacity: 0; }
-.state { flex: 1; min-width: 0; margin-left: 2px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.faces { display: flex; margin-right: 6px; }
-.faces > span { width: 0; opacity: 0; scale: 0.4; transition: width 500ms var(--ease), opacity 300ms, scale 500ms var(--ease); }
-.faces > [data-in] { width: 30px; opacity: 1; scale: none; }
-.faces .lend-face { width: 26px; height: 26px; }
-.lend-face.logo { display: grid; place-items: center; background: var(--chatgpt); color: var(--page); }
-.logo[data-logo='claude'] { background: #d97757; color: #fff; }
-.logo svg { width: 15px !important; height: 15px !important; fill: currentColor; }
-.desk-does { height: 32px; padding: 0 12px; border-radius: 8px; font-weight: 550 !important; }
-.publish-top { background: var(--under) !important; }
-@media (hover: hover) { :is(.desk-does, .cloud):hover { background: var(--hover) !important; } .publish-top:hover { background: color-mix(in srgb, var(--ink) 12%, transparent) !important; } }
-.sheet { width: calc(19.7em + 2px); margin: clamp(18px, 4.4vh, 48px) 0 0 var(--pad); font: 400 clamp(15.5px, min(1.3vw, 2.1vh), 21px)/2 var(--sans); }
-:lang(en) .sheet { width: 25.5em; line-height: 1.7; }
-:lang(ja) .sheet { width: 21.2em; }
-.sheet strong { display: block; margin-bottom: 0.7em; font: 650 1.65em/1.35 var(--sans); letter-spacing: -0.005em; }
-:lang(en) .sheet strong { letter-spacing: -0.02em; }
-.sheet > p + p { margin-top: 0.7em; }
-.sheet > p { transition: opacity 500ms; }
-:lang(en) .sheet > p { text-wrap: pretty; }
-.types { transition: color 600ms; }
-.caret { position: relative; display: none; font-style: normal; }
-.caret::before { content: ''; position: absolute; bottom: -0.16em; left: 0; width: 2px; height: 1.36em; background: currentColor; }
-[data-who='mate'] { --whose: var(--mate); }
-[data-who='guest'] { --whose: var(--guest); }
-/* What an agent would change is marked as in the app. */
-.mends del { display: none; }
-.mends ins { text-decoration: none; }
-.press, .hands, .by-hand, .advice, .lend, .side, .peek, .desk .yours { display: none; }
-.lend-face { display: block; flex: none; width: 24px; height: 24px; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
-.lend-face:not(.logo) svg { display: block; width: 100%; height: 100%; }
-.lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
-.far-screen { display: none !important; }
 
 .last { position: relative; }
 .fill { display: grid; place-items: center; place-content: center; border: 0; padding: 0; background: none; cursor: pointer; }
@@ -190,11 +150,17 @@ h1:not([data-free]) .line:last-child::after, h1[data-free]:not(:focus)::after { 
 .maker-frame { opacity: 0.5; }
 .maker-wave { stroke-width: 1.4; }
 
+.press, .by-hand { display: none; }
+
 /* Without a script, and for whoever wants nothing to move: one below the other. */
-html:not(.pinned) :is(.site, .top-go, .say[data-act='write'] h2, .fill small, .stone[data-stone='last'], .state, .desk-top button, .faces) { display: none; }
+html:not(.pinned) :is(.site, .top-go, .say[data-act='write'] h2, .fill small, .stone[data-stone='last']) { display: none; }
 html:not(.pinned) .paper { position: absolute; inset: 100vh 0 0; background: var(--page); }
 html:not(.pinned) :is(.say[data-act], .last) { position: relative; padding-top: clamp(96px, 16vh, 200px); }
-html:not(.pinned) .desk { max-width: 760px; margin: clamp(96px, 16vh, 200px) var(--right) 0 var(--left); padding-bottom: 40px; }
+/* The text of the app without the app: that comes with what moves it (desk.css). */
+.pinned .desk { visibility: hidden; }
+html:not(.pinned) .desk { max-width: 760px; margin: clamp(96px, 16vh, 200px) var(--right) 0 var(--left); padding: clamp(24px, 4vw, 52px); border-radius: 16px; box-shadow: 0 0 0 1px var(--line-2), 0 48px 96px -44px var(--falls); font-size: 17px; line-height: 1.9; }
+html:not(.pinned) .sheet strong { display: block; margin-bottom: 0.7em; font: 650 28px/1.35 var(--sans); }
+html:not(.pinned) .sheet p + p { margin-top: 0.7em; }
 html:not(.pinned) .hill { position: relative; padding-top: clamp(96px, 16vh, 200px); }
 html:not(.pinned) .hill img { width: 100%; height: auto; }
 html:not(.pinned) .fill { margin-left: var(--left); height: 64px; padding: 0 34px; border-radius: 32px; background: var(--ink); color: var(--page); }
@@ -262,40 +228,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .pinned .top-go { display: block; position: absolute; right: 0; }
 .pinned .top :is(.brand, nav, .top-go) { opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
 .pinned .stage:is([data-step='hello'], [data-step='last']) .top :is(.brand, nav), .pinned .stage:is([data-step='write'], [data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish'], [data-step='yours']) .top :is(.brand, .top-go) { opacity: 1; visibility: visible; transition: opacity 500ms 100ms, visibility 0s; }
-.pinned .desk { left: var(--desk-x); right: var(--edge); top: var(--desk-y); bottom: 13vh; max-height: max(560px, 66vw); opacity: 0; visibility: hidden; translate: 0 26px; transition: opacity 500ms, translate 900ms var(--ease), visibility 0s 500ms; }
-.pinned .stage:is([data-step='write'], [data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .desk { opacity: 1; visibility: visible; translate: none; transition: opacity 600ms 100ms, translate 900ms var(--ease) 100ms, visibility 0s; }
-/* It goes up as it goes out. */
-.pinned .stage:is([data-step='site'], [data-step='yours'], [data-step='last']) .desk { translate: 0 -26px; }
-.pinned [data-to-come] { opacity: 0; }
-/* What others will write takes no room before they begin: as in the app, the text makes way for it then. */
-.pinned .types:not([data-who='you']) [data-there]:empty ~ [data-to-come] { display: none; }
-.pinned .types[data-now] .caret { display: inline; }
-[data-old] .caret { visibility: hidden; }
-/* What a friend writes is theirs to see: in their colour, and marked as with a wide pen. */
-.pinned .types[data-who]:not([data-who='you']) .caret { color: var(--whose); }
-.pinned .types:not([data-who='you']) [data-there] { padding-block: 0.16em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 600ms, color 600ms; }
-.pinned .stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 15%, transparent); color: var(--whose); }
-.pinned .types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
-/* Only what it is about now is black. */
-.pinned .stage[data-step='friends'] .types[data-who='you'], .pinned .stage[data-step='friends'] .mends, .pinned .stage[data-step='agents'] .sheet > :is(strong, p:not([data-mends])) { color: color-mix(in srgb, var(--ink) 48%, transparent); }
-.pinned .mends { transition: color 600ms; }
-.pinned .mends:not([data-written]) { opacity: 0; }
-.pinned .mends del { display: inline; text-decoration-thickness: 1.5px; }
-.pinned .mends ins { display: none; border-radius: 3px; background: var(--added-soft); box-shadow: 0 1.5px var(--added); color: var(--added); }
-.pinned .mends[data-found] del { color: var(--ink-3); text-decoration-line: line-through; }
-.pinned .mends:not([data-found]) del, .stage[data-left] .mends del { text-decoration-line: none; color: inherit; }
-.pinned .mends[data-found] ins { display: inline; animation: comes 500ms; }
-.pinned .stage[data-left] .mends ins, .pinned .mends[data-taken] del { display: none; }
-.pinned .mends[data-taken] ins { background: none; box-shadow: none; color: inherit; transition: background-color 700ms, color 700ms; }
-@keyframes comes { 0% { opacity: 0; } }
-.pinned .advice { display: grid; gap: 8px; position: absolute; z-index: 1; right: 16px; top: calc(52px + clamp(18px, 4.4vh, 48px) + 4.6em); width: min(250px, 17.5vw); padding: 14px 16px 16px; border-radius: 14px; box-shadow: 0 0 0 1px var(--line-2); background: var(--raise); font-size: 15px; line-height: 22px; opacity: 0; visibility: hidden; translate: 0 8px; transition: opacity 350ms, translate 600ms var(--ease), visibility 0s 350ms; }
-.stage[data-step='agents'][data-asks] .advice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
-.advice p:first-child { display: flex; align-items: center; gap: 9px; }
-.advice b { font-weight: 550; }
-.choice { display: flex; gap: 8px; margin-top: 6px; }
-.choice button { --h: 32px !important; }
-.choice .press { background: var(--ink); color: var(--page); }
-.choice .chip { background: none; box-shadow: inset 0 0 0 1px var(--line-2); }
 .press { transition: opacity 400ms, translate 600ms var(--ease), scale 160ms var(--ease), background-color 300ms, color 300ms, box-shadow 300ms; }
 @media (hover: hover) { .press:hover { background: light-dark(#000, #fff); } }
 .press:active { scale: 0.95; }
@@ -329,135 +261,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .one-of::before { content: ''; position: absolute; inset: 3px auto 3px 3px; width: calc((100% - 6px) / 3); border-radius: 17px; background: light-dark(#fff, #3a3937); box-shadow: 0 1px 3px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.4)); translate: calc(100% * var(--at, 0)); transition: translate 420ms var(--ease); }
 .one-of button { --h: 34px; position: relative; width: auto; font-size: 15px; background: none; color: var(--ink-2); transition: color var(--base); }
 .one-of :is([aria-pressed='true'], :hover) { color: var(--ink); }
-/* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
-[data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
-[data-kept], .pinned .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
-[data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
-[data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
-/* An iPhone, 434 points wide with its frame. One em is ten of them. */
-.pinned .far-screen { display: block !important; --metal: light-dark(#bdb9b1, #57544f); --phone: clamp(150px, min(15.2vw, 25.5vh), 260px); position: absolute; z-index: 2; right: 4%; bottom: -5.5vh; isolation: isolate; box-sizing: border-box; width: var(--phone); height: calc(var(--phone) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 34px 64px -28px var(--falls), 0 10px 22px -14px var(--falls); font-size: calc(var(--phone) / 43.4); }
-.pinned .stage:not([data-step='write']) .far-screen { opacity: 0; visibility: hidden; translate: 0 60px; }
-.pinned .far-screen { transition: opacity 400ms, translate 700ms var(--ease), visibility 0s 700ms; }
-.pinned .stage[data-step='write'] .far-screen { transition: opacity 500ms 250ms, translate 900ms var(--ease) 250ms, visibility 0s; }
-/* What one presses at its sides. */
-.far-screen::before { content: ''; position: absolute; z-index: -1; inset: -0.55em -0.9em; background: linear-gradient(var(--metal) 0 0) 0 16.6em / 0.35em 3.2em, linear-gradient(var(--metal) 0 0) 0 23em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 0 30.9em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 100% 25.4em / 0.35em 9.8em; background-repeat: no-repeat; }
-.glass { position: relative; box-sizing: border-box; height: 100%; padding: 12.4em 2.2em 0; border-radius: 6.1em; background: var(--page); overflow: hidden; }
-.glass::after { content: ''; position: absolute; bottom: 0.8em; left: 50%; width: 13.9em; height: 0.5em; margin-left: -6.95em; border-radius: 1em; background: var(--ink); }
-.status b, .status i, .status svg { position: absolute; }
-.status b { left: 0; top: 1.4em; width: 8.05em; font: 600 1.72em/1 -apple-system, BlinkMacSystemFont, var(--sans); text-align: center; }
-.status i { top: 1.4em; left: 50%; width: 12.5em; height: 3.7em; margin-left: -6.25em; border-radius: 2em; background: radial-gradient(circle at 10.6em 50%, #26304a 0 0.28em, #10131c 0.34em 0.62em, transparent 0.7em), #000; }
-.status svg { top: 2.6em; right: 3em; width: 7.8em; height: 1.3em; fill: currentColor; }
-/* What the app has at the top of a text on a phone. */
-.bar { position: absolute; top: 6em; left: 1.6em; right: 1.6em; display: flex; justify-content: space-between; }
-.bar i { display: flex; align-items: center; justify-content: center; gap: 2.4em; min-width: 4.4em; height: 4.4em; border-radius: 2.2em; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 0.6em 1.6em -0.6em var(--falls); }
-.bar i + i { min-width: 8.8em; }
-.bar svg { width: 1.9em; height: 1.9em; }
-.bar [data-of] { stroke-width: 2.4; }
-.glass strong { display: block; margin: 0 0 0.45em; font: 650 2.9em/1.4 var(--sans); }
-.glass p { margin: 0; font: 400 2.05em/1.85 var(--sans); }
-.glass p + p { margin-top: 0.5em; }
-:lang(en) .glass p { line-height: 1.55; }
-.glass > :is(strong, p) { transition: opacity 500ms; }
-[data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
-[data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
-
-/* The library: the pages come in from the left, and the text makes room for them. Nothing of either is seen beside the window. */
-.pinned .desk { --side: clamp(188px, 17vw, 264px); }
-.pinned .side { display: block; position: absolute; z-index: 1; inset: 0 auto 0 0; width: var(--side); padding: 10px; overflow: hidden; border-radius: 14px 0 0 14px; background: var(--ground); font-size: 15px; line-height: 20px; visibility: hidden; translate: -100%; clip-path: inset(0 0 0 100%); transition: translate 700ms var(--ease), clip-path 700ms var(--ease), visibility 0s 700ms; }
-.pinned .desk[data-lists] .side { visibility: visible; translate: none; clip-path: inset(0); transition: translate 900ms var(--ease) 150ms, clip-path 900ms var(--ease) 150ms, visibility 0s; }
-.sheet, .desk-top > :is(i, .cloud, .state, [data-share]) { transition: translate 700ms var(--ease), opacity 260ms; }
-[data-lists] :is(.sheet, .desk-top > :is(i, .cloud, .state)) { translate: calc(var(--side) - 8px); transition: translate 900ms var(--ease) 150ms, opacity 260ms; }
-.side svg, .peek svg, .find svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
-.side :is(button, summary, p), .peek p { display: flex; align-items: center; gap: 9px; height: 32px; border-radius: 8px; white-space: nowrap; }
-.side button { width: 100%; margin-bottom: 10px; padding: 0 10px; background: var(--under); color: var(--ink-3); }
-.side kbd { margin-left: auto; font: inherit; font-size: 13px; }
-.side :is(summary, p) { padding: 0 10px; color: var(--ink-2); transition: background-color 500ms, color 500ms; }
-.side summary { list-style: none; cursor: pointer; }
-.side summary::-webkit-details-marker { display: none; }
-.side details details, .side details > p { margin-left: 16px; }
-.side summary svg { transition: rotate 200ms var(--ease); }
-.side [open] > summary svg { rotate: 90deg; }
-.side [data-leaf='now'] { background: var(--under); color: var(--ink); }
-[data-peeks] .side [data-leaf='linked'] { color: var(--ink); background: var(--added-soft); }
-@media (hover: hover) { .side :is(button, summary):hover { background: var(--hover); } }
-/* A word leads on once a line has been drawn under it. */
-[data-links='']:is(span) { background: linear-gradient(currentColor, currentColor) 0 calc(100% - 0.12em) / 0 1px no-repeat; transition: background-size 700ms var(--ease), color 600ms; }
-.desk[data-links] span[data-links] { background-size: 100% 1px; }
-.pinned .peek { display: block; position: absolute; z-index: 2; right: 16px; bottom: 16px; width: 236px; padding: 14px 16px 10px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; opacity: 0; visibility: hidden; translate: 0 12px; transition: opacity 260ms, translate 400ms var(--ease), visibility 0s 400ms; }
-.pinned [data-peeks] .peek { opacity: 1; visibility: visible; translate: none; transition: opacity 400ms, translate 700ms var(--ease), visibility 0s; }
-.peek b { display: block; font: 650 18px/26px var(--sans); }
-.peek small { display: block; margin-top: 8px; color: var(--ink-3); font-size: 13px; }
-.peek p:last-child { opacity: 0; translate: 0 8px; transition: opacity 400ms, translate 600ms var(--ease); }
-[data-known] .peek p:last-child { opacity: 1; translate: none; }
-.pinned .lend.find { top: 72px; left: 0; right: 0; width: min(500px, 100% - 40px); margin: auto; padding: 0 8px 8px; transform-origin: 50% 0; }
-.find input { width: 100%; height: 52px; padding: 0 10px; border: 0; outline: 0; background: none; color: var(--ink); font: 400 17px/24px var(--sans); }
-.find p { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 9px; }
-.find p:not([hidden], [data-none], p:not([hidden]) ~ p) { background: var(--under); }
-.find [data-none] { color: var(--ink-3); }
-.find b { flex: none; font-weight: 400; }
-.find span { flex: 1; min-width: 0; margin-left: 12px; overflow: hidden; color: var(--ink-3); font-size: 14px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
-.desk::after { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: inherit; background: rgb(0 0 0 / 0.14); opacity: 0; pointer-events: none; transition: opacity 260ms; }
-.desk:has(.find[data-open])::after { opacity: 1; }
-
-/* What shares it, as it is in the app. */
-.pinned .lend { display: block; position: absolute; z-index: 3; top: 48px; right: 12px; width: 356px; max-width: calc(100% - 24px); padding: 12px; border-radius: 14px; background: var(--raise); box-shadow: var(--shadow); font-size: 15px; line-height: 20px; transform-origin: calc(100% - 40px) 0; }
-.lend button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.lend .menu, .lend-people { margin: 0; padding: 0; list-style: none; }
-.lend svg { flex: none; width: 16px; height: 16px; }
-.lend-title { padding: 2px 4px 8px; font-weight: 550; }
-.lend[data-panel='write'] { width: 230px; }
-.lend-versions { margin: 0; padding: 0; list-style: none; }
-.lend-versions li { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; border-radius: 8px; color: var(--ink-2); transition: background-color 300ms, color 300ms; }
-.lend-versions [data-on] { background: var(--under); color: var(--ink); }
-.lend-versions .lend-face { width: 20px; height: 20px; }
-.lend dl { margin: 0; }
-.lend dl div { display: flex; justify-content: space-between; height: 38px; padding: 9px 4px; }
-.lend dt { color: var(--ink-2); }
-.lend dd { margin: 0; font-weight: 500; text-autospace: no-autospace; }
-.lend .publish { --h: 40px; width: 100%; margin-top: 10px; background: var(--ink); color: var(--page); font: 550 16px/20px var(--sans); }
-.lend-ask { display: flex; align-items: center; height: 36px; padding: 0 4px 0 12px; border-radius: 9px; background: var(--hover); }
-.lend-ask:focus-within { background: var(--page); box-shadow: var(--shadow-focus); }
-.lend-ask input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; user-select: text; }
-.lend-ask input::placeholder { color: var(--ink-3); opacity: 1; }
-.lend-ask input:placeholder-shown + button { display: none; }
-.lend-ask button { height: 28px; padding: 0 10px; border-radius: 7px; background: var(--ink); color: var(--page); font-size: 14px; font-weight: 510; }
-.lend-people { padding-top: 6px !important; }
-.lend-people li { height: 40px; overflow: hidden; transition: height 420ms var(--ease), opacity 420ms; }
-.lend-people [data-lent]:not([data-in]) { height: 0; opacity: 0; visibility: hidden; }
-.lend-one { display: flex; align-items: center; gap: 12px; height: 40px; }
-.lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lend-name b { font-weight: 500; }
-.lend-name span { margin-left: 8px; color: var(--ink-3); transition: opacity 300ms; }
-[data-came] .lend-name span { opacity: 0; }
-.lend-fixed { padding-right: 4px; color: var(--ink-3); }
-.lend-may { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 4px 0 8px; border-radius: 7px; color: var(--ink-2) !important; white-space: nowrap; }
-.lend .lend-may svg { width: 12px; height: 12px; color: var(--ink-3); }
-.lend-may[aria-expanded='true'] { background: var(--hover) !important; color: var(--ink) !important; }
-.lend-mark { display: grid; flex: none; place-items: center; width: 24px; color: var(--ink-2); }
-.lend .lend-mark svg { width: 18px; height: 18px; }
-.lend-foot { display: flex; justify-content: flex-end; margin: 6px -12px -4px; padding: 8px 12px 0; border-top: var(--hair) solid var(--line); transition: opacity 200ms; }
-.lend[data-unlinked] .lend-foot { display: none; }
-.lend-foot button { display: grid; margin-right: -4px; padding: 0 8px; height: 28px; border-radius: 7px; color: var(--ink-2) !important; }
-.lend-foot span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 7px; transition: opacity 200ms; }
-.lend-foot span + span, .lend-foot [data-done] span { opacity: 0; }
-.lend-foot [data-done] span + span { opacity: 1; }
-.lend .menu { position: absolute; z-index: 2; right: 12px; min-width: 168px; padding: 4px; border-radius: 12px; background: var(--raise); box-shadow: var(--shadow); }
-.menu button { display: flex; align-items: center; gap: 9px; width: 100%; height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; }
-.menu button:not([data-on], [data-set='gone']) svg { opacity: 0; }
-.menu li:has([data-set='gone']) { margin-top: 5px; padding-top: 4px; border-top: var(--hair) solid var(--line); }
-.menu [data-set='gone'] { color: var(--danger) !important; }
-@media (hover: hover) { .lend-may:hover, .lend-foot button:hover, .menu button:hover { background: var(--hover) !important; color: var(--ink); } }
-.pinned .stage .lend { opacity: 0; visibility: hidden; scale: 0.96; translate: none; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; transition-delay: 0s; }
-.pinned .stage .lend[data-open] { opacity: 1; visibility: visible; scale: none; pointer-events: auto; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s; }
-
-/* The last line is whoever's who reads this. */
-.yours { min-height: 2.1em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; }
-.yours:empty::before { content: attr(data-empty); opacity: 0.36; }
-.yours:empty:not(:focus)::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 0.12em; vertical-align: -0.22em; background: currentColor; animation: blinks 1.15s steps(1) infinite; }
-.pinned .desk .yours { display: block; opacity: 0; visibility: hidden; }
-.pinned .stage:is([data-step='friends'], [data-step='publish']) .yours[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
-.pinned .stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0; }
-
 /* The site: its own name and address, and the mountain behind all of it. */
 .pinned .site { inset: 0; z-index: 5; opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
 .pinned .stage[data-step='site'] .site { opacity: 1; visibility: visible; transition: opacity 600ms 100ms, visibility 0s; }
@@ -485,7 +288,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 .post .lead { color: var(--ink-2); }
 .post p + p { margin-top: 0.5em; }
 .post .is, [data-taken] .post .was, .post [data-out]:empty, [data-barred~='mate'] .post [data-said-by='mate'], [data-barred~='guest'] .post [data-said-by='guest'] { display: none; }
-[data-barred~='mate'] .types[data-who='mate'] .caret, [data-barred~='guest'] .types[data-who='guest'] .caret { visibility: hidden; }
 [data-taken] .post .is { display: inline; }
 .looks { position: absolute; left: var(--left); bottom: calc(40px + env(safe-area-inset-bottom)); backdrop-filter: blur(12px); }
 /* Three of the themes that come with it, on the same text. */
@@ -500,31 +302,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
 [data-look='photos'] .post strong { margin: 0; font: 600 20px/30px var(--sans); letter-spacing: 0; white-space: normal; }
 [data-look='photos'] .post .by { flex-direction: column; gap: 0; margin-block: 6px 20px; font-size: 14px; line-height: 22px; }
 [data-look='photos'] .post p:not(.by, .lead, [data-out]) { display: none; }
-
-/* Whoever else is here: a pointer, a name, and now and then a word. */
-.pinned .hands { display: block; z-index: 7; inset: 0; pointer-events: none; }
-/* What is said on a colour is white, so by night it is hardly lighter than by day. ChatGPT's is black by day and white by night. */
-.hands { --mate: light-dark(#47735c, #4d7e65); --guest: light-dark(#75587f, #80618b); --claude: #c15f3c; }
-.hand:is([data-hand='chatgpt'], [data-hand^='reader']) .tag { color: var(--page); }
-.hand { --whose: var(--ink); position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
-.hand[data-seen] { visibility: visible; }
-.hand[data-hand='mate'] { --whose: var(--mate); }
-.hand[data-hand='guest'] { --whose: var(--guest); }
-.hand[data-hand='claude'] { --whose: var(--claude); }
-.hand[data-hand='chatgpt'] { --whose: var(--chatgpt); }
-.arrow { position: absolute; left: -3px; top: -3px; overflow: visible; fill: var(--whose); stroke: light-dark(#fff, #191918); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 2px 5px var(--falls)); }
-.tag { position: absolute; left: 19px; top: 22px; display: grid; justify-items: start; gap: 5px; color: #fff; font: 500 15px/20px var(--sans); white-space: nowrap; }
-.tag b { transition: opacity 250ms; }
-[data-quiet] .tag b { opacity: 0; }
-.tag > * { padding: 6px 13px; border-radius: 16px; background: var(--whose); box-shadow: 0 6px 18px -6px var(--falls); }
-.tag b { display: flex; align-items: center; gap: 7px; font-weight: 550; }
-.tag svg { fill: currentColor; }
-.tag b:has(svg) { padding: 8px 15px 8px 10px; border-radius: 18px; }
-.tag [data-says-when] { position: absolute; top: calc(100% + 5px); border-radius: 5px 16px 16px; opacity: 0; scale: 0.6; transform-origin: 0 0; transition: opacity 160ms, scale 160ms ease-in; }
-.tag [data-on] { opacity: 1; scale: 1; transition: opacity 160ms, scale 380ms cubic-bezier(0.3, 1.5, 0.5, 1); }
-.hand[data-hand='you'] .tag b { background: var(--raise); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
-.hand[data-hand^='reader'] .tag b { background: light-dark(rgb(255 255 255 / 0.94), #2c2c2a); color: var(--ink); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); }
-.hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
 
 /* The stone at the end is the way in, and how far it is filled is how near that is. */
 .pinned .last { left: calc(50% + 0.086 * var(--last)); top: calc(var(--last-y) - 0.179 * var(--last)); width: 0; height: 0; opacity: 0; visibility: hidden; mix-blend-mode: difference; transition: opacity 200ms, visibility 0s 200ms; }
@@ -553,11 +330,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .landing { --left: 28px; --right: 28px; --edge: 28px; --size: clamp(46px, 14.4vw, 68px); --act: 0.8; --from: calc(104px + env(safe-area-inset-top)); --says: calc(84px + env(safe-area-inset-top)); --reach: 93vw; --mid-x: 80vw; --mid-y: max(100vh, 396px + 91vw); --last: 46vw; --most: calc(100vw - 56px); --desk-y: calc(var(--says) + var(--size) * var(--act) * 1.22 + 86px); }
   .landing:lang(en) { --desk-y: calc(var(--says) + var(--size) * var(--act) * 2.04 + 86px); }
   @supports (height: 1svh) { .landing { --mid-y: max(100svh, 396px + 91vw); } }
-  .arrow { width: 22px; height: 24px; }
-  .tag { left: 15px; top: 18px; font-size: 13px; line-height: 18px; }
-  .tag > * { padding: 4px 10px; }
-  .tag b:has(svg) { padding: 5px 11px 5px 7px; gap: 5px; }
-  .tag b svg { width: 17px; height: 17px; }
   .top { margin-top: calc(14px + env(safe-area-inset-top)); }
   .landing .top nav { gap: 26px; }
   .hello > p { margin-top: 18px; font-size: min(16px, 4.05vw); }
@@ -573,29 +345,6 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .pinned .facts button { grid-template-rows: none; padding: 0; }
   .facts b { font-size: 17px; line-height: 26px; }
   .facts span { font-size: 15px; line-height: 23px; }
-  .desk { --pad: 20px; border-radius: 16px; }
-  .pinned .desk { left: 12px; right: 12px; bottom: -20px; max-height: none; }
-  .desk-top { height: 48px; padding: 0 8px; }
-  .faces > [data-in] { width: 27px; }
-  .faces .lend-face { width: 24px; height: 24px; }
-  .state { overflow: hidden; font-size: 13px; text-overflow: ellipsis; }
-  .sheet { width: auto; margin: 10px var(--pad) 0; font-size: min(17px, calc((100vw - 66px) / 19.7)); line-height: 1.85; }
-  :lang(en) .sheet { width: auto; font-size: 16px; line-height: 1.55; }
-  :lang(ja) .sheet { width: auto; font-size: min(17px, calc((100vw - 66px) / 21.2)); }
-  .sheet strong { margin-bottom: 0.45em; font-size: 1.5em; }
-  .sheet > p + p { margin-top: 0.55em; }
-  .pinned .far-screen { --phone: min(33vw, 17vh); right: 14px; bottom: calc(100lvh - 100svh + 8px); }
-  .pinned .lend { top: 44px; right: 8px; width: calc(100% - 16px); max-width: 356px; }
-  .lend-ask input { font-size: 16px; }
-  .pinned .desk { --side: min(264px, 72%); }
-  .pinned .sheet { clip-path: inset(-40px); transition: translate 700ms var(--ease), clip-path 700ms var(--ease); }
-  .pinned [data-lists] .sheet { clip-path: inset(-40px calc(var(--side) - 28px) -40px -40px); transition: translate 900ms var(--ease) 150ms, clip-path 900ms var(--ease) 150ms; }
-  [data-lists] .desk-top > :is(i, .cloud, .state, [data-share]) { opacity: 0; }
-  .pinned .peek { right: var(--pad); bottom: calc(100lvh - 100svh + 44px); }
-  .pinned .lend.find { top: 56px; width: calc(100% - 16px); }
-  .pinned .advice { top: calc(48px + 10px + 7.4em); right: var(--pad); left: var(--pad); width: auto; }
-  .stage[data-step='agents'][data-asks] .sheet > [data-mends] ~ p { opacity: 0; }
-  .yours { min-height: 0; font-size: max(16px, 1em); }
   .pinned .hill img { position: absolute; top: calc(var(--from) + 10vh); left: -88vw; width: 214vw; height: auto; }
   .site-top { margin-top: calc(14px + env(safe-area-inset-top)); }
   .site-top span { gap: 22px; }
@@ -616,17 +365,12 @@ html:not(.pinned) .foot { position: relative; margin-top: 16vh; }
   .landing { --from: calc(84px + env(safe-area-inset-top)); --says: calc(72px + env(safe-area-inset-top)); --size: clamp(42px, 12.6vw, 60px); --mid-y: max(100vh, 380px + 91vw); }
   .hello > p { margin-top: 14px; }
   .ways { margin-top: 24px; }
-  .sheet { font-size: min(15.5px, calc((100vw - 66px) / 19.7)); line-height: 1.75; }
-  :lang(en) .sheet { font-size: 15px; line-height: 1.45; }
 }
 /* A low window: whoever writes a line there sees it on the site. */
 @media (min-width: 761px) and (max-height: 760px) {
   .landing { --from: 22vh; --says: 19vh; }
   .post:has([data-out]:not(:empty)) p:is(:nth-of-type(4), :nth-of-type(5)) { display: none; }
 }
-/* What an agent says goes under it where there is no room beside it. */
-@media (min-width: 761px) and (max-width: 1180px) {
-  .landing { --desk-x: 45vw; }
-  .sheet { margin-left: 28px; font-size: min(15.5px, calc((55vw - 36px - 56px) / 19.7)); }
-  .pinned .advice { width: 250px; top: calc(52px + clamp(18px, 4.4vh, 48px) + 8.4em); }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .landing { --desk-x: 42vw; }
 }

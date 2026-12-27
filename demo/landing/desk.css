@@ -1,0 +1,369 @@
+/* The window of the app on the first page, after landing.css. It is laid out as the app
+   is (src/client/styles.css), and all of it is measured in its own letters, so that a
+   large screen shows the same window larger, and not one with more nothing in it. */
+@property --side { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --more { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --beside { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --cover { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.desk {
+  --side: 12.4em;
+  --beside: calc(var(--side) - 0.5em);
+  /* How wide the text is, and how high its picture may be: what is under that has to fit in. */
+  --pad: clamp(20px, 3.3vw, 72px);
+  --col: calc(100vw - var(--desk-x) - var(--edge) - var(--side) - 0.5em - 2 * var(--pad));
+  --rest: 26.5em;
+  --fits: min(var(--col) / 2.3, 100vh - var(--desk-y) - var(--desk-low) - 1em - var(--rest), 22em);
+  /* A strip of it is worse than none. */
+  --cover: max(0px, min(var(--fits), (var(--fits) - 4.5em) * 999));
+  /* All that is around something: a hair of ink, and the light on its upper edge. */
+  --rim: light-dark(rgb(38 37 35 / 0.1), rgb(255 253 249 / 0.13));
+  --float: 0 0 0 1px var(--rim), 0 1px 2px light-dark(rgb(38 37 35 / 0.05), rgb(0 0 0 / 0.3)), 0 6px 16px -4px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.4)), 0 24px 48px -12px light-dark(rgb(38 37 35 / 0.16), rgb(0 0 0 / 0.55)), inset 0 1px 0 light-dark(#fff, rgb(255 253 249 / 0.06));
+  font: 400 clamp(14px, min(1.1vw, 1.92vh), 23px)/1.5 var(--sans);
+  border-radius: 1em;
+  color: var(--ink);
+}
+:lang(en) .desk { --rest: 30.5em; }
+:lang(ja) .desk { --rest: 28.7em; }
+.pinned .desk { left: var(--desk-x); right: var(--edge); top: var(--desk-y); bottom: var(--desk-low); opacity: 0; visibility: hidden; translate: 0 26px; transition: opacity 500ms, translate 900ms var(--ease), visibility 0s 500ms; }
+.pinned .stage:is([data-step='write'], [data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .desk { opacity: 1; visibility: visible; translate: none; transition: opacity 600ms 100ms, translate 900ms var(--ease) 100ms, visibility 0s; }
+/* It goes up as it goes out. */
+.pinned .stage:is([data-step='site'], [data-step='yours'], [data-step='last']) .desk { translate: 0 -26px; }
+.desk-in { position: absolute; inset: 0; border-radius: inherit; background: var(--ground); box-shadow: 0 0 0 1px var(--rim), 0 1px 1px light-dark(rgb(38 37 35 / 0.04), transparent), 0 8px 20px -8px light-dark(rgb(38 37 35 / 0.1), rgb(0 0 0 / 0.5)), 0 32px 64px -24px light-dark(rgb(38 37 35 / 0.2), rgb(0 0 0 / 0.7)), 0 80px 120px -60px light-dark(rgb(38 37 35 / 0.24), rgb(0 0 0 / 0.8)), inset 0 1px 0 light-dark(#fff, rgb(255 253 249 / 0.07)); overflow: hidden; }
+.desk button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+.desk .icon { flex: none; width: 1.2em; height: 1.2em; stroke-width: 1.25; }
+.desk .icon[data-small] { width: 0.86em; height: 0.86em; }
+.desk .icon[data-of] { stroke-width: 1.9; }
+
+/* --- The pages at the left --- */
+.side { position: absolute; inset: 0 auto 0 0; display: flex; flex-direction: column; box-sizing: border-box; width: var(--side); padding: 0.5em 0.45em 0.45em 0.6em; line-height: 1.3; color: var(--ink-2); opacity: 0; visibility: hidden; translate: -1.6em; transition: translate 700ms var(--ease), opacity 260ms, visibility 0s 700ms; }
+.desk[data-lists] .side { opacity: 1; visibility: visible; translate: none; transition: translate 900ms var(--ease) 150ms, opacity 500ms 250ms, visibility 0s; }
+.side > * { font-size: 0.93em !important; }
+.side-top, .side-foot { display: flex; align-items: center; gap: 0.75em; padding: 0 0.6em; }
+.side-top { height: 2.9em; }
+.side :is(.side-top, .side-foot) b { display: flex; flex: 1; align-items: center; gap: 0.55em; min-width: 0; color: var(--ink); font-weight: 550; }
+.side-top .logo { width: 1.25em; height: 1.25em; }
+.side-foot { height: 2.6em; margin-top: auto; }
+.side-foot b { font-weight: 400 !important; }
+.side-foot .lend-face { width: 1.55em; height: 1.55em; }
+.side :is(.side-top, .side-foot, .space > summary > .icon + span + .icon, .side-search) .icon, .side p .icon { color: var(--ink-3); }
+.side-search { display: flex; align-items: center; gap: 0.55em; height: 2.15em; margin: 0.1em 0 0.85em; padding: 0 0.6em; border-radius: 0.55em; background: var(--hover) !important; color: var(--ink-3) !important; text-align: left; }
+.side-search kbd { margin-left: auto; font: inherit; font-size: 0.86em; }
+.side-pages { min-height: 0; overflow: hidden; flex: 1; -webkit-mask: linear-gradient(#000 calc(100% - 3em), transparent); mask: linear-gradient(#000 calc(100% - 3em), transparent); }
+.side :is(summary, p) { display: flex; align-items: center; gap: 0.55em; height: 2.1em; padding: 0 0.6em; border-radius: 0.55em; white-space: nowrap; transition: background-color 500ms, color 500ms; }
+.side summary { list-style: none; cursor: pointer; }
+.side summary::-webkit-details-marker { display: none; }
+.side :is(summary, p) span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.side summary .icon[data-small] { color: var(--ink-3); transition: rotate 200ms var(--ease); }
+.side [open] > summary .icon[data-small] { rotate: 90deg; }
+.space + .space { margin-top: 0.7em; }
+.space summary > .icon:last-child { color: var(--ink-3); }
+/* A line down from the sign of what holds them, as in the app. */
+.space > div { position: relative; margin-left: 1.2em; padding-left: 0.4em; }
+.space > div::before { content: ''; position: absolute; inset: 0.15em auto 0.15em 0; width: 1px; background: var(--line-2); }
+.side details details > div { padding-left: 1.3em; }
+.side [data-leaf='now'] { background: var(--press); color: var(--ink); font-weight: 550; }
+.desk[data-peeks] .side [data-leaf='linked'] { color: var(--ink); background: var(--added-soft); }
+@media (hover: hover) { .side :is(.side-search, summary):hover { background: var(--press) !important; } }
+
+/* --- The sheet with the text --- */
+.board { position: absolute; isolation: isolate; inset: 0.5em; border-radius: 0.75em; clip-path: inset(-4px round 1em); }
+/* Its paper is in two halves that lie over each other, with an edge that nothing shows through. So it can grow wider and never be laid out again: that would be work in each frame, and a jump to whoever counts them. */
+.board::before, .board::after { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--page); box-shadow: 0 0 0 1px light-dark(#e6e5e3, #282826); }
+.board::before { right: 45%; border-top-right-radius: 0; border-bottom-right-radius: 0; clip-path: inset(-4px 2px -4px -4px); }
+.board::after { left: 50%; border-top-left-radius: 0; border-bottom-left-radius: 0; clip-path: inset(-4px -4px -4px 2px); }
+@media (min-width: 1101px) {
+  .board::before, .sheet, .desk-top > :is(i:first-child, .cloud, .state) { transition: translate 700ms var(--ease); }
+  .desk[data-lists] .board::before, .desk[data-lists] :is(.sheet, .desk-top > :is(i:first-child, .cloud, .state)) { translate: var(--beside); transition: translate 900ms var(--ease) 150ms; }
+  .state { margin-right: var(--side); }
+  /* The sheet is as wide as the window all the time, so what is pressed at the left would be the sheet. */
+  .desk[data-lists] .side { z-index: 1; }
+}
+.desk-top { display: flex; align-items: center; gap: 0.15em; height: 3.2em; padding: 0 0.7em; white-space: nowrap; }
+.desk-top > i, .cloud { display: grid; place-items: center; flex: none; width: 2em; height: 2em; border-radius: 0.5em; color: var(--ink-2) !important; padding: 0; }
+.cloud svg { grid-area: 1 / 1; transition: opacity 250ms; }
+.cloud[aria-pressed='false'] svg + svg, .cloud[aria-pressed='true'] svg:first-child { opacity: 0; }
+.state { flex: 1; min-width: 0; margin-left: 0.1em; overflow: hidden; color: var(--ink-3); font-size: 0.88em; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.faces { display: flex; margin-right: 0.3em; }
+.faces > span { width: 0; opacity: 0; scale: 0.4; transition: width 500ms var(--ease), opacity 300ms, scale 500ms var(--ease); }
+.faces > [data-in] { width: 2.1em; opacity: 1; scale: none; }
+/* Whoever is there has their colour around them. */
+.faces .lend-face { box-sizing: content-box; width: 1.45em; height: 1.45em; border-radius: 50%; padding: 2px; clip-path: none; box-shadow: 0 0 0 1.5px var(--whose); overflow: visible; }
+.faces .lend-face svg { border-radius: 50%; overflow: hidden; }
+.faces [data-face='mate'] { --whose: var(--mate); }
+.faces [data-face='guest'] { --whose: var(--guest); }
+.faces .logo { box-shadow: none; padding: 0; width: 1.75em; height: 1.75em; }
+.lend-face { display: block; flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; overflow: hidden; clip-path: circle(50%); }
+.lend-face:not(.logo) svg { display: block; width: 100%; height: 100%; }
+.lend-face .drawn-face-wash { overflow: visible; filter: blur(2.1px); }
+.lend-face.logo { display: grid; place-items: center; background: var(--chatgpt); color: var(--page); }
+.logo[data-logo='claude'] { background: #d97757; color: #fff; }
+.lend-face.logo svg { width: 62%; height: 62%; fill: currentColor; }
+.desk-does { height: 2em; padding: 0 0.75em; border-radius: 0.5em; color: var(--ink-2) !important; font-weight: 500 !important; }
+.publish-top { margin-left: 0.35em; background: var(--press) !important; color: var(--ink) !important; font-weight: 550 !important; }
+@media (hover: hover) { :is(.desk-does, .cloud, .desk-top > i):hover { background: var(--hover) !important; } .publish-top:hover { background: color-mix(in srgb, var(--ink) 14%, transparent) !important; } }
+
+.sheet { position: relative; width: var(--col); margin: 0.4em 0 0 var(--pad); }
+.sheet > p { font-size: 1.04em; line-height: 2; }
+:lang(en) .sheet > p { font-size: 1em; line-height: 1.65; }
+.cover { display: block; height: var(--cover); clip-path: inset(0 round 0.6em); isolation: isolate; }
+.cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
+/* By night the picture is paper that is dark, with the moon behind the mountain, as on the site. */
+@media (prefers-color-scheme: dark) {
+  .cover { background: radial-gradient(60% 150% at 74% 60%, #77797c, #5d5f61 16%, #464748 34%, #333334 56%, #262625 78%, #1f1f1e); }
+  .cover img { mix-blend-mode: multiply; }
+}
+.sheet strong { display: block; margin: 0.62em 0 0; font: 650 1.95em/1.35 var(--sans); letter-spacing: 0; }
+:lang(en) .sheet strong { letter-spacing: -0.022em; }
+.about { display: flex; gap: 0.5em; margin: 0.7em 0 1.35em; font-size: 0.86em; line-height: 1.4; }
+.known { display: flex; align-items: center; gap: 0.5em; height: 2.1em; padding: 0 0.85em 0 0.6em; border-radius: 1.1em; background: var(--raise); box-shadow: 0 0 0 1px var(--line); color: var(--ink-2); white-space: nowrap; }
+.stack { display: flex; }
+.by .lend-face { width: 1.25em; height: 1.25em; }
+.stack [data-by] { margin-left: -0.35em; }
+[data-by]:not([data-in]) { display: none; }
+[data-by] { animation: comes 500ms; }
+.stage-sign { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: var(--yellow); stroke-width: 1.5; }
+.stage-sign path { fill: var(--yellow); stroke: none; }
+.sheet > p { transition: opacity 500ms; }
+.sheet > p + p { margin-top: 0.68em; }
+:lang(en) .sheet > p { text-wrap: pretty; }
+.count { position: absolute; right: 1.1em; bottom: 0.8em; color: var(--ink-3); font-size: 0.84em; font-variant-numeric: tabular-nums; }
+.count:empty { display: none; }
+
+/* What is written, and by whom. */
+.caret { position: relative; display: none; font-style: normal; }
+.caret::before { content: ''; position: absolute; bottom: -0.16em; left: 0; width: 2px; height: 1.36em; border-radius: 1px; background: currentColor; }
+[data-who='mate'] { --whose: var(--mate); }
+[data-who='guest'] { --whose: var(--guest); }
+[data-to-come] { opacity: 0; }
+/* What others will write takes no room before they begin: as in the app, the text makes way for it then. */
+.types:not([data-who='you']) [data-there]:empty ~ [data-to-come] { display: none; }
+.types[data-now] .caret { display: inline; }
+[data-old] .caret, [data-barred~='mate'] .types[data-who='mate'] .caret, [data-barred~='guest'] .types[data-who='guest'] .caret { visibility: hidden; }
+/* What a friend writes is theirs to see: in their colour, and marked as with a wide pen. */
+.types[data-who]:not([data-who='you']) .caret { color: var(--whose); }
+.types:not([data-who='you']) [data-there] { padding-block: 0.12em; border-radius: 0.2em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color 600ms, color 600ms; }
+.stage[data-step='friends'] .types:not([data-who='you']) [data-there] { background: color-mix(in srgb, var(--whose) 14%, transparent); color: var(--whose); }
+.types[data-now]:not([data-goes]) .caret::before { animation: blinks 1.15s steps(1) infinite; }
+/* What an agent would change is marked as in the app. */
+.mends { transition: color 600ms; }
+.mends:not([data-written]) { opacity: 0; }
+.mends :is(del, ins) { padding-block: 0.12em; }
+.mends del { display: inline; text-decoration-thickness: 1.5px; }
+.mends ins { display: none; background: var(--added-soft); box-shadow: 0 1.5px var(--added); color: var(--ink); text-decoration: none; }
+.mends[data-found] del { background: var(--danger-soft); color: var(--ink-3); text-decoration: line-through color-mix(in oklab, var(--danger) 70%, transparent); }
+.mends:not([data-found]) del, .stage[data-left] .mends del { background: none; text-decoration-line: none; color: inherit; }
+.mends[data-found] ins { display: inline; animation: comes 500ms; }
+.stage[data-left] .mends ins, .mends[data-taken] del { display: none; }
+.mends[data-taken] ins { background: none; box-shadow: none; color: inherit; transition: background-color 700ms, color 700ms; }
+@keyframes comes { 0% { opacity: 0; } }
+/* A word leads on once a line has been drawn under it. */
+span[data-links] { text-decoration: underline 1px transparent; text-underline-offset: 0.3em; transition: text-decoration-color 600ms, color 600ms; }
+.desk[data-links] span[data-links] { text-decoration-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+/* Without a net the water stands still, what is written there waits in pencil, and the other device stays as it was. */
+[data-net='off'][data-step='write'] .pool { opacity: 0.25; transition-duration: 600ms; }
+[data-kept], .mends[data-waits] del { color: color-mix(in srgb, var(--ink) 46%, transparent); }
+[data-kept] { text-decoration: underline 1.5px dotted transparent; text-underline-offset: 0.36em; }
+[data-net='off'] [data-kept] { text-decoration-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+/* The last line is whoever's who reads this. */
+.desk .yours { min-height: 1.9em; outline: none; cursor: text; caret-color: var(--ink); overflow-wrap: anywhere; opacity: 0; visibility: hidden; transition: opacity 500ms; }
+.yours:empty::before { content: attr(data-empty); opacity: 0.36; }
+.yours:empty:not(:focus)::after { content: ''; display: inline-block; width: 2px; height: 1.2em; margin-left: 0.12em; vertical-align: -0.22em; background: currentColor; animation: blinks 1.15s steps(1) infinite; }
+.stage:is([data-step='friends'], [data-step='publish']) .yours[data-on] { opacity: 1; visibility: visible; pointer-events: auto; }
+.stage[data-step='publish'] .yours:empty:not(:focus) { opacity: 0; }
+
+/* --- What an agent says, beside the line it is about: a card in the margin, as in the app --- */
+.advice { position: absolute; z-index: 1; left: calc(100% + 1.3em); width: calc(var(--side) + var(--pad) - 2.6em); margin-top: -0.6em; padding: 0.7em 0.85em 0.8em; box-sizing: border-box; border-radius: 0.75em; background: var(--raise); box-shadow: var(--float); line-height: 1.5; opacity: 0; visibility: hidden; translate: 0.8em 0; transition: opacity 350ms, translate 600ms var(--ease), visibility 0s 350ms; }
+.stage[data-step='agents'][data-asks] .advice { opacity: 1; visibility: visible; translate: none; transition-delay: 0s; }
+.remark { display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.2em; }
+.remark b { font-weight: 550; }
+.remark time { color: var(--ink-3); font-size: 0.9em; }
+.remark .lend-face { width: 1.35em; height: 1.35em; }
+.advice > * { font-size: 0.93em; }
+/* The other one answers under it. */
+.answers { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 520ms var(--ease), opacity 400ms 120ms; }
+.answers > div { min-height: 0; overflow: hidden; }
+.answers .remark { padding-top: 0.7em; }
+.stage[data-agrees] .answers { grid-template-rows: 1fr; opacity: 1; }
+.choice { display: flex; gap: 0.4em; margin-top: 0.8em; }
+.choice button { height: 2em; padding: 0 0.85em; border-radius: 0.5em; font-weight: 550; transition: background-color var(--base), scale 160ms var(--ease); }
+.choice button:first-child { background: var(--ink); color: var(--page); }
+.choice button:last-child { background: var(--hover); }
+.choice button:active { scale: 0.96; }
+@media (hover: hover) { .choice button:first-child:hover { background: light-dark(#000, #fff); } .choice button:last-child:hover { background: var(--press); } }
+
+/* --- What a link leads to, and what is looked for --- */
+.peek { position: absolute; z-index: 2; left: 0; top: 0; width: 15.5em; padding: 0.85em 0.5em 0.5em; border-radius: 0.85em; background: var(--raise); box-shadow: var(--float); opacity: 0; visibility: hidden; scale: 0.97; transform-origin: 3em 0; transition: opacity 200ms, scale 300ms var(--ease), visibility 0s 300ms; }
+.desk[data-peeks] .peek { opacity: 1; visibility: visible; scale: none; transition: opacity 260ms, scale 420ms var(--ease), visibility 0s; }
+.peek b { display: block; padding: 0 0.5em; font: 650 1.12em/1.4 var(--sans); }
+.peek small { display: block; margin: 0.35em 0 0.15em; padding: 0 0.65em; color: var(--ink-3); font-size: 0.86em; }
+.peek p { display: flex; align-items: center; gap: 0.55em; height: 2.05em; padding: 0 0.55em; border-radius: 0.5em; }
+.peek .icon { color: var(--ink-3); }
+.peek p:last-child { opacity: 0; translate: 0 0.5em; transition: opacity 400ms, translate 600ms var(--ease), background-color 900ms 600ms; }
+[data-known] .peek p:last-child { opacity: 1; translate: none; background: var(--hover); }
+.desk::after { content: ''; position: absolute; z-index: 2; inset: 0; border-radius: inherit; background: var(--shade); opacity: 0; pointer-events: none; transition: opacity 260ms; }
+.desk:has(.find[data-open])::after { opacity: 1; }
+
+/* --- What opens over the text --- */
+.lend { position: absolute; z-index: 3; top: 3.9em; right: 1.2em; box-sizing: border-box; width: 22em; max-width: calc(100% - 1.6em); padding: 0.8em; border-radius: 0.9em; background: var(--raise); box-shadow: var(--float); line-height: 1.35; transform-origin: calc(100% - 2.5em) 0; opacity: 0; visibility: hidden; scale: 0.96; transition: opacity 180ms, scale 260ms var(--ease), visibility 0s 260ms; }
+.lend[data-open] { opacity: 1; visibility: visible; scale: none; transition: opacity 180ms, scale 320ms var(--ease), visibility 0s; }
+.lend .menu, .lend-people, .lend-versions { margin: 0; padding: 0; list-style: none; }
+.lend-title { padding: 0.15em 0.3em 0.55em; font-weight: 550; }
+.lend.find { top: 15%; left: 0; right: 0; width: min(33em, 100% - 2.5em); max-width: none; margin: auto; padding: 0; transform-origin: 50% 0; }
+.find label { display: flex; align-items: center; gap: 0.65em; height: 3.3em; padding: 0 1.05em; border-bottom: 1px solid var(--line); }
+.find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 400 1.08em/1.5 var(--sans); }
+.find > div { padding: 0.45em; }
+.find p { display: flex; align-items: center; gap: 0.65em; height: 2.5em; padding: 0 0.65em; border-radius: 0.55em; }
+.find .icon, .find label .icon { color: var(--ink-3); }
+.find p:not([hidden], [data-none], p:not([hidden]) ~ p) { background: var(--hover); }
+.find [data-none] { color: var(--ink-3); }
+.find b { flex: none; font-weight: 400; }
+.find span { flex: 1; min-width: 0; margin-left: 0.8em; overflow: hidden; color: var(--ink-3); font-size: 0.92em; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+
+.lend[data-panel='write'] { width: 18em; }
+.lend-versions li { display: flex; align-items: center; gap: 0.6em; height: 2.35em; padding: 0 0.5em; border-radius: 0.55em; transition: background-color 300ms; }
+.lend-versions b { font-weight: 400; }
+.lend-versions span:last-child { margin-left: auto; color: var(--ink-3); font-size: 0.92em; }
+.lend-versions [data-on] { background: var(--press); }
+.lend-versions .lend-face { width: 1.35em; height: 1.35em; }
+
+.lend dl { margin: 0; }
+.lend dl div { display: flex; justify-content: space-between; align-items: center; height: 2.35em; padding: 0 0.3em; }
+.lend dt { color: var(--ink-2); }
+.lend dd { margin: 0; font-weight: 500; text-autospace: no-autospace; }
+.lend .publish { --h: 2.4em; width: 100%; height: 2.4em; margin-top: 0.75em; border-radius: 0.6em; background: var(--ink); color: var(--page); font: 550 1em/1.4 var(--sans); }
+
+.lend-ask { display: flex; align-items: center; height: 2.35em; padding: 0 0.3em 0 0.75em; border-radius: 0.6em; background: var(--hover); }
+.lend-ask:focus-within { background: var(--page); box-shadow: var(--shadow-focus); }
+.lend-ask input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; user-select: text; }
+.desk input::placeholder { color: var(--ink-3); opacity: 1; }
+.lend-ask input:placeholder-shown + button { display: none; }
+.lend-ask button { height: 1.8em; padding: 0 0.7em; border-radius: 0.4em; background: var(--ink); color: var(--page); font-size: 0.93em; font-weight: 510; }
+.lend-people { padding-top: 0.4em !important; }
+.lend-people li { height: 2.6em; overflow: hidden; transition: height 420ms var(--ease), opacity 420ms; }
+.lend-people [data-lent]:not([data-in]) { height: 0; opacity: 0; visibility: hidden; }
+.lend-one { display: flex; align-items: center; gap: 0.75em; height: 2.6em; padding-left: 0.25em; }
+.lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lend-name b { font-weight: 500; }
+.lend-name span { margin-left: 0.55em; color: var(--ink-3); transition: opacity 300ms; }
+.lend-name small { margin-left: 0.7em; color: var(--ink-3); font-size: 0.92em; }
+.lend-name small::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.45em; border-radius: 50%; background: var(--green); vertical-align: 0.1em; }
+[data-came] .lend-name span { opacity: 0; }
+.lend-fixed { padding-right: 0.3em; color: var(--ink-3); }
+.lend-may { display: flex; align-items: center; gap: 0.35em; height: 1.85em; padding: 0 0.3em 0 0.55em; border-radius: 0.45em; color: var(--ink-2) !important; white-space: nowrap; }
+.lend .lend-may svg { color: var(--ink-3); }
+.lend-may[aria-expanded='true'] { background: var(--hover) !important; color: var(--ink) !important; }
+.lend-mark { display: grid; flex: none; place-items: center; width: 1.6em; color: var(--ink-2); }
+.lend-foot { display: flex; justify-content: flex-end; margin: 0.4em -0.8em -0.3em; padding: 0.5em 0.8em 0; border-top: 1px solid var(--line); transition: opacity 200ms; }
+.lend[data-unlinked] .lend-foot { display: none; }
+.lend-foot button { display: grid; margin-right: -0.2em; padding: 0 0.55em; height: 1.9em; border-radius: 0.45em; color: var(--ink-2) !important; }
+.lend-foot span { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: 0.45em; transition: opacity 200ms; }
+.lend-foot span + span, .lend-foot [data-done] span { opacity: 0; }
+.lend-foot [data-done] span + span { opacity: 1; }
+.lend .menu { position: absolute; z-index: 2; right: 0.8em; min-width: 10.5em; padding: 0.25em; border-radius: 0.75em; background: var(--raise); box-shadow: var(--float); }
+.menu button { display: flex; align-items: center; gap: 0.55em; width: 100%; height: 2.1em; padding: 0 0.6em; border-radius: 0.5em; text-align: left; }
+.menu button:not([data-on], [data-set='gone']) svg { opacity: 0; }
+.menu li:has([data-set='gone']) { margin-top: 0.3em; padding-top: 0.25em; border-top: 1px solid var(--line); }
+.menu [data-set='gone'] { color: var(--danger) !important; }
+@media (hover: hover) { .lend-may:hover, .lend-foot button:hover, .menu button:hover { background: var(--hover) !important; color: var(--ink); } }
+
+/* --- An iPhone, 434 points wide with its frame. One em is ten of them. --- */
+.far-screen { --metal: light-dark(#bdb9b1, #57544f); --phone: clamp(150px, min(14.6vw, 25vh), 320px); position: absolute; z-index: 2; left: -1.2em; bottom: calc(-1 * var(--desk-low) - 7.5em); isolation: isolate; box-sizing: border-box; width: var(--phone); height: calc(var(--phone) * 2.087); padding: 1.05em; border: 0.55em solid transparent; border-radius: 7.7em; background: linear-gradient(#070707, #070707) padding-box, linear-gradient(100deg, light-dark(#8d8982, #86827b), light-dark(#e9e6e0, #45423e) 7%, light-dark(#cfcbc4, #393633) 50%, light-dark(#f1eee9, #4b4844) 93%, light-dark(#8d8982, #86827b)) border-box; box-shadow: 0 0 0 0.5px light-dark(#827e77, #000), 0 1em 2em -0.8em var(--falls), 0 5em 9em -3em var(--falls); font-size: calc(var(--phone) / 43.4); }
+.stage:not([data-step='write']) .far-screen { opacity: 0; visibility: hidden; translate: 0 60px; transition: opacity 400ms, translate 700ms var(--ease), visibility 0s 700ms; }
+.stage[data-step='write'] .far-screen { transition: opacity 500ms 250ms, translate 900ms var(--ease) 250ms, visibility 0s; }
+/* What one presses at its sides. */
+.far-screen::before { content: ''; position: absolute; z-index: -1; inset: -0.55em -0.9em; background: linear-gradient(var(--metal) 0 0) 0 16.6em / 0.35em 3.2em, linear-gradient(var(--metal) 0 0) 0 23em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 0 30.9em / 0.35em 6.2em, linear-gradient(var(--metal) 0 0) 100% 25.4em / 0.35em 9.8em; background-repeat: no-repeat; }
+.glass { position: relative; box-sizing: border-box; height: 100%; padding: 12em 2.2em 0; border-radius: 6.1em; background: var(--page); overflow: hidden; }
+.glass::after { content: ''; position: absolute; bottom: 0.8em; left: 50%; width: 13.9em; height: 0.5em; margin-left: -6.95em; border-radius: 1em; background: var(--ink); }
+.status b, .status i, .status svg { position: absolute; }
+.status b { left: 0; top: 1.4em; width: 8.05em; font: 600 1.72em/1 -apple-system, BlinkMacSystemFont, var(--sans); text-align: center; }
+.status i { top: 1.4em; left: 50%; width: 12.5em; height: 3.7em; margin-left: -6.25em; border-radius: 2em; background: radial-gradient(circle at 10.6em 50%, #26304a 0 0.28em, #10131c 0.34em 0.62em, transparent 0.7em), #000; }
+.status svg { top: 2.6em; right: 3em; width: 7.8em; height: 1.3em; fill: currentColor; }
+/* What the app has at the top of a text on a phone. */
+.bar { position: absolute; top: 6em; left: 1.6em; right: 1.6em; display: flex; justify-content: space-between; }
+.bar i { display: flex; align-items: center; justify-content: center; gap: 2.4em; min-width: 4.4em; height: 4.4em; border-radius: 2.2em; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 0.6em 1.6em -0.6em var(--falls); }
+.bar i + i { min-width: 8.8em; }
+.bar .icon { width: 1.9em; height: 1.9em; }
+.glass .cover { height: 15em; clip-path: inset(0 round 1.2em); }
+.glass strong { display: block; margin: 0.5em 0 0; font: 650 2.9em/1.35 var(--sans); }
+.glass .about { margin: 0.6em 0 1.1em; font-size: 1.4em; }
+.glass p { font: 400 1.95em/1.75 var(--sans); }
+.glass p + p { margin-top: 0.4em; }
+:lang(en) .glass p { line-height: 1.5; }
+.glass > :is(strong, p) { transition: opacity 500ms; }
+[data-net='off'] .glass > :is(strong, p) { opacity: 0.38; }
+[data-far] span + span, [data-far-mend]:not([data-there]) { opacity: 0; }
+
+/* --- Whoever else is here: a pointer, a name, and under it now and then a word --- */
+.hands { --big: clamp(13px, min(0.9vw, 1.57vh), 18px); z-index: 7; inset: 0; pointer-events: none; }
+/* What is said on a colour is white, so by night it is hardly lighter than by day. ChatGPT's is black by day and white by night. */
+.hands { --mate: light-dark(#47735c, #4d7e65); --guest: light-dark(#75587f, #80618b); --claude: #c15f3c; }
+.hand { --whose: var(--ink); position: absolute; left: 0; top: 0; visibility: hidden; transform-origin: 0 0; will-change: transform; }
+.hand[data-seen] { visibility: visible; }
+.hand[data-hand='mate'] { --whose: var(--mate); }
+.hand[data-hand='guest'] { --whose: var(--guest); }
+.hand[data-hand='claude'] { --whose: var(--claude); }
+.hand[data-hand='chatgpt'] { --whose: var(--chatgpt); }
+.hand[data-hand^='friend'] { --whose: light-dark(#4c6480, #587292); }
+.arrow { position: absolute; left: -3px; top: -3px; width: 21px; height: auto; overflow: visible; fill: var(--whose); stroke: light-dark(#fff, #191918); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; filter: drop-shadow(0 1px 1.5px var(--falls)); }
+.tag { position: absolute; left: 14px; top: 17px; display: grid; justify-items: start; width: max-content; padding: 0.3em 0.75em 0.36em; border-radius: 4px 1em 1em; background: linear-gradient(light-dark(rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.06)), transparent) var(--whose); box-shadow: 0 1px 2px var(--falls), 0 8px 20px -8px var(--falls); color: #fff; font: 500 calc(var(--big) + 1px) / 1.43 var(--sans); white-space: nowrap; transition: opacity 250ms; }
+[data-quiet] .tag { opacity: 0; }
+.tag b { display: flex; align-items: center; gap: 0.38em; font-size: var(--big); font-weight: 550; line-height: 1.4; }
+.tag svg { width: 1em; height: 1em; margin-left: -1px; fill: currentColor; }
+/* It grows for what is said, and is small again once that has been read. */
+.tag span { display: grid; grid-template: 0fr / 0fr; opacity: 0; transition: grid-template 200ms var(--ease), opacity 120ms; }
+.tag i { min-width: 0; min-height: 0; overflow: hidden; font-style: normal; }
+.tag [data-on] { grid-template: 1fr / 1fr; opacity: 1; transition: grid-template 420ms var(--ease), opacity 240ms 100ms; }
+.tag:has([data-on]) b { opacity: 0.78; }
+.hand:is([data-hand='chatgpt'], [data-hand^='reader']) .tag { color: var(--page); }
+.hand:is([data-hand='you'], [data-hand^='reader']) .tag { padding-block: 0.3em; border-radius: 1em; background: light-dark(rgb(255 255 255 / 0.94), #2c2c2a); box-shadow: 0 0 0 0.5px var(--edge-line), 0 6px 18px -6px var(--falls); color: var(--ink); }
+.hand[data-hand^='reader'] .tag { border-top-left-radius: 4px; }
+
+/* --- Where the pages have no room beside the text, they push it aside while it is about them --- */
+@media (max-width: 1100px) {
+  .desk { --col: calc(100vw - var(--desk-x) - var(--edge) - 1em - 2 * var(--pad)); }
+  .board { transition: translate 700ms var(--ease); }
+  .desk[data-lists] .board { translate: var(--beside); transition: translate 900ms var(--ease) 150ms; }
+  /* What an agent says goes under what it is about. */
+  .advice { left: auto; right: 0; width: min(19em, 100%); margin-top: 2.6em; translate: 0 0.6em; }
+  :lang(en) .advice { margin-top: 3.9em; }
+  .stage[data-step='agents'][data-asks] .sheet > [data-mends] ~ p { opacity: 0; }
+  /* The other device lies beside the text, not on it. */
+  .far-screen { left: calc(-0.88 * var(--phone)); }
+}
+/* --- On a phone it is the app as it is there: the sheet alone, from the claim down past the edge of the screen --- */
+@media (max-width: 760px) {
+  .desk { --pad: 18px; --side: 17em; --rest: 28.4em; --col: calc(100vw - 24px - 2 * var(--pad)); --fits: min(var(--col) / 2.5, 100svh - var(--desk-y) - var(--rest)); font-size: 15px; border-radius: 18px; }
+  :lang(en) .desk { --rest: 30em; }
+  .pinned .desk { left: 12px; right: 12px; bottom: -24px; }
+  .board { inset: 0; border-radius: inherit; }
+  .desk[data-lists] .board { translate: var(--side); }
+  .desk-top { padding: 0 0.5em; }
+  .desk-top .desk-does ~ i { display: none; }
+  .side { padding-bottom: calc(24px + 100lvh - 100svh); }
+  .sheet { margin-top: 0; }
+  .sheet > p { font-size: min(16.5px, calc(var(--col) / 20.05)); line-height: 1.75; }
+  :lang(en) .sheet > p { font-size: 16px; line-height: 1.5; }
+  .sheet > p + p { margin-top: 0.5em; }
+  .sheet strong { margin-top: 0.4em; font-size: 1.6em; }
+  .about { height: 1.8em; margin: 0.6em 0 1em; }
+  .known { height: 1.8em; }
+  .count { display: none; }
+  /* The other device lies where the picture pushes the text to, and so does what an agent says. The text only goes up over what is not shown: nothing is laid out again. */
+  .stage:not([data-step='library'], [data-step='friends'], [data-step='publish']) .sheet { --up: var(--cover); }
+  .stage:not([data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .sheet { --more: 2.4em; }
+  .sheet > .cover { transition: opacity 400ms; }
+  .stage:not([data-step='library'], [data-step='friends'], [data-step='publish']) .sheet > .cover, .stage:not([data-step='library'], [data-step='friends'], [data-step='agents'], [data-step='publish']) .sheet > .about { opacity: 0; }
+  .sheet > :is(strong, .about) { translate: 0 calc(-1 * var(--up, 0px)); transition: opacity 400ms, translate 700ms var(--ease); }
+  .desk .sheet > p { translate: 0 calc(-1 * var(--up, 0px) - var(--more, 0px)); transition: opacity 500ms, translate 700ms var(--ease); }
+  .advice { transform: translateY(calc(-1 * var(--up, 0px))); }
+  .far-screen { --phone: min(34vw, 18vh); left: auto; right: 16px; top: 288px; bottom: auto; }
+  :lang(en) .far-screen { top: 338px; }
+  .lend { top: 3.4em; right: 0.6em; width: min(22em, 100% - 1.2em); max-width: none; }
+  .lend.find { top: 3.6em; width: calc(100% - 1.2em); }
+  .desk input { font-size: 16px; }
+  .advice { left: 0; width: auto; margin-top: 4.5em; }
+  :lang(en) .advice { margin-top: 5.4em; }
+  .arrow { width: 19px; }
+  .tag { left: 12px; top: 15px; padding: 3px 9px 4px; font-size: 13.5px; line-height: 19px; }
+  .tag b { font-size: 12.5px; }
+}

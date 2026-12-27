@@ -11,12 +11,14 @@ import dayLarge from '../../src/client/ui/stone/day-2048.avif' with { type: 'fil
 import daySmall from '../../src/client/ui/stone/day-1280.avif' with { type: 'file' };
 import nightLarge from '../../src/client/ui/stone/night-2048.avif' with { type: 'file' };
 import nightSmall from '../../src/client/ui/stone/night-1280.avif' with { type: 'file' };
+import { drawDesk } from './desk.tsx';
 import { drawLanding } from './page.tsx';
 import { WORDS, type Tongue } from './words.ts';
 
 /** Once it is built, all of the server is one file beside this folder. */
 const BUILT = !import.meta.dir.endsWith('landing');
 const HERE = BUILT ? join(import.meta.dir, 'landing') : import.meta.dir;
+const TONGUES = Object.keys(WORDS) as Tongue[];
 const YEAR = 'public, max-age=31536000, immutable';
 const hash = (what: string | Uint8Array) => new Bun.CryptoHasher('sha256').update(what).digest('base64');
 const small = (css: string) => css.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\s+/gu, ' ').replaceAll(/(?<=[:;{},]) | (?=[{}])/gu, '');
@@ -53,8 +55,6 @@ export async function openFront(pages: Pages): Promise<Front> {
   const files = new Map<string, { path: string; hash: string } | { text: string; hash: string }>();
   for (const name of (readdirSync(HERE, { recursive: true }) as string[]).filter((one) => /\.(?:webp|woff2)$/u.test(one))) files.set(name, { path: join(HERE, name), hash: hash(readFileSync(join(HERE, name))) });
   for (const [name, path] of Object.entries({ 'day-2048.avif': dayLarge, 'day-1280.avif': daySmall, 'night-2048.avif': nightLarge, 'night-1280.avif': nightSmall })) { const at = join(import.meta.dir, isAbsolute(path) ? relative(import.meta.dir, path) : path); files.set(name, { path: at, hash: hash(readFileSync(at)) }); }
-  const client = await script();
-  files.set('client.js', { text: client, hash: hash(client) });
   const asset = (name: string) => `/welcome/${name}?${files.get(name)?.hash.replaceAll(/\W/gu, '').slice(0, 10) ?? ''}`;
 
   const ranges = (letters: string) => [...letters].map((letter) => `U+${letter.codePointAt(0)!.toString(16)}`).join();
@@ -80,11 +80,15 @@ export async function openFront(pages: Pages): Promise<Front> {
   };
   rest('zh');
   rest('ja');
-  const own = small(readFileSync(join(HERE, 'landing.css'), 'utf8'));
+  const [own, ofDesk] = ['landing.css', 'desk.css'].map((name) => small(readFileSync(join(HERE, name), 'utf8'))) as [string, string];
   const styles = (tongue: Tongue) => {
     const [all, by] = [forTongue(small(tokens), tongue), forTongue(own, tongue)];
-    return used(all, by) + by + faces(tongue);
+    return used(all, by + ofDesk) + by + faces(tongue);
   };
+  const keep = (name: string, text: string) => files.set(name, { text, hash: hash(text) });
+  keep('client.js', await script());
+  // The window of the app is seen only once it moves, so it comes beside what moves it, and the page is not kept waiting for it.
+  for (const tongue of TONGUES) keep(`desk-${tongue}.js`, `const DESK=${JSON.stringify({ html: drawDesk({ tongue, words: WORDS[tongue], asset }), css: forTongue(ofDesk, tongue) })}`);
   /** The files that the app begins with, which its first one names, so that they are there before somebody goes in. */
   const app = (async () => {
     const read = async (path: string) => (await pages.file(path, new Request(`http://localhost${path}`), {})).text();
@@ -99,7 +103,7 @@ export async function openFront(pages: Pages): Promise<Front> {
     async page(tongue, head) {
       const body = drawn.get(tongue) ?? drawLanding({ tongue, words: WORDS[tongue], asset, docs: (id) => (tongue === 'zh' ? `/docs/zh/${id}` : `/docs/${id}`), privacy: `/privacy/${tongue}` });
       drawn.set(tongue, body);
-      const html = `<!doctype html><html lang="${tongue}" data-write="${asset(`write-${tongue === 'ja' ? 'ja' : 'zh'}.css`)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${styles(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset('client.js')}" type="module"></script></body></html>`;
+      const html = `<!doctype html><html lang="${tongue}" data-write="${asset(`write-${tongue === 'ja' ? 'ja' : 'zh'}.css`)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f7f6f4" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icon-180.png">${head}<script ${AS_IT_IS}>${FIRST}</script><style>${styles(tongue)}</style></head><body>${body}<script type="application/json" data-app>${JSON.stringify(await app)}</script><script ${AS_IT_IS} src="${asset(`desk-${tongue}.js`)}" defer fetchpriority="low"></script><script ${AS_IT_IS} src="${asset('client.js')}" type="module" fetchpriority="low"></script></body></html>`;
       return new Response(Bun.gzipSync(html), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-cache', Vary: 'Accept-Language, Cookie', 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
     },
     file(path) {

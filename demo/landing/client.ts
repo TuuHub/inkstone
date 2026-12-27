@@ -12,10 +12,15 @@ import { TRY } from './hand.ts';
 import { type Aim, fly, gather, type Hand } from './hands.ts';
 import { fill as pondOf, type Ground, type Ink, inkOf, type Pool, type Spot, type View } from './pool.ts';
 
+/** The window of the app, in the language of the page: front.ts puts it before this. */
+declare const DESK: { html: string; css: string };
+
 fitted();
 
 const page = document.documentElement;
 const still = !page.classList.contains('pinned');
+/** How far down they were when they came. What lies before that has been told, and from there on it plays, also for whoever scrolls before all of it is there. */
+const CAME = scrollY;
 const all = <E extends HTMLElement>(what: string, from: ParentNode = document) => [...from.querySelectorAll<E>(what)];
 const one = <E extends HTMLElement>(what: string, from: ParentNode = document) => from.querySelector<E>(what)!;
 const rest = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -59,7 +64,7 @@ const PANELS: Partial<Record<Name, readonly [number, number]>> = { write: [4.8, 
 const [LOOKS_BACK, WAS] = [[5.4, 6.4], 0.44] as const;
 /** In the library a word begins to lead to another page, which then knows of it, and at last something is looked for, so many seconds a letter. */
 const [LINKS, KNOWN, LOOKS_FOR, A_LETTER] = [2.7, 3.2, 5.4, 0.16] as const;
-/** Here the pages lie beside the text all the time, and on a smaller screen only while it is about them. */
+/** Here the pages lie beside the text, except where an agent needs the room for what it says. On a smaller screen they are only there while it is about them. */
 const BESIDE = 1100;
 /** The link is copied, and with it they come. Then one of them may write: the list is opened, and it is chosen. */
 const COPIED = [0.9, 1.8] as const;
@@ -142,7 +147,10 @@ function plan(group: SVGGElement[], from: number, to: number) {
 
 function tell(story: HTMLElement): void {
   const stage = one('.stage', story);
+  document.head.append(Object.assign(document.createElement('style'), { textContent: DESK.css }));
+  one('.desk', stage).outerHTML = DESK.html;
   const [paper, canvas, mends, desk, sheet, publish, stoneAtEnd, share, yours, address, device, cloud, state] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.desk', stage), one('.sheet', stage), one('.publish', stage), one('[data-stone="last"]', stage), one('[data-share]', stage), one('[data-yours]', stage), one('.address', stage), one('.far-screen', stage), one('.cloud', stage), one('.state', stage)];
+  const [board, side, peek, count] = [one('.board', stage), one('.side', stage), one('.peek', stage), one('.count', stage)];
   const [stones, fill, hill] = [all('[data-stone]', stage), one('.fill', stage), one<HTMLImageElement>('.hill img', stage)];
   const pond = one<HTMLCanvasElement>('.pool', stage);
   const hands = gather(stage);
@@ -251,6 +259,7 @@ function tell(story: HTMLElement): void {
       mark(row, 'in', there && may.get(who) !== 'gone');
       mark(row, 'came', came);
     }
+    for (const by of all('[data-by]', sheet)) mark(by, 'in', t >= WRITES[by.dataset.by as 'mate'][1] && !barred(by.dataset.by!));
     for (const face of all('[data-face]', desk)) { const who = face.dataset.face!; mark(face, 'in', who in JOIN ? t >= WRITES[who as 'mate'][1] - COMES && may.get(who) !== 'gone' : is.told >= BEGINS.agents + 0.3); }
     // Somebody gets the right to more than to read, once that is told.
     let gives: string | null = null;
@@ -272,10 +281,19 @@ function tell(story: HTMLElement): void {
     if (seeks.value !== what) seeks.value = what;
     for (const each of pages) each.hidden = !each.textContent!.toLowerCase().includes(what.trim().toLowerCase());
     none.hidden = pages.some(({ hidden }) => !hidden);
-    mark(desk, 'lists', name === 'library' && (wide > BESIDE || t < FACTS.library![1]));
+    mark(desk, 'lists', wide > BESIDE ? name !== 'agents' : name === 'library' && t < FACTS.library![1]);
     mark(desk, 'links', t >= LINKS);
-    mark(desk, 'peeks', name === 'library' && t >= LINKS && t < PANELS.library![0]);
+    const peeks = name === 'library' && t >= LINKS + 0.3 && t < PANELS.library![0];
+    if (peeks && !('peeks' in desk.dataset)) leads();
+    mark(desk, 'peeks', peeks);
     mark(desk, 'known', t >= KNOWN);
+  };
+  /** What a link leads to is told right under it. */
+  const link = one('span[data-links]', sheet);
+  const leads = () => {
+    const [{ left, bottom }, around] = [link.getBoundingClientRect(), desk.getBoundingClientRect()];
+    peek.style.left = `${Math.min(left - around.left - 14, desk.clientWidth - peek.offsetWidth - 14)}px`;
+    peek.style.top = `${bottom - around.top + 6}px`;
   };
   const listOf = (who: string) => one(`[data-menu="${who === 'link' ? 'link' : who in JOIN || who.startsWith('friend') ? 'who' : 'agent'}"]`, stage);
   /** What stands beside somebody in the list. */
@@ -343,6 +361,10 @@ function tell(story: HTMLElement): void {
     for (const letter of letters.values()) letter.draw(is.told);
     seek(now?.[0]);
     mark(stage, 'asks', is.told >= BEGINS.agents + ASKS && !settled);
+    mark(stage, 'agrees', is.told >= BEGINS.agents + AGREES + 0.15);
+    const stands = pieces.map(({ element }) => one('[data-there]', element).textContent! + (element.querySelector('[data-kept]')?.textContent ?? '')).join(page.lang === 'en' ? ' ' : '');
+    const many = page.lang === 'en' ? stands.split(/\s+/u).filter(Boolean).length : stands.length;
+    if (count.dataset.many !== String(many)) { count.dataset.many = String(many); count.textContent = many ? count.dataset.counts!.replace('{n}', String(many)) : ''; }
     opens();
     for (const [row, [from, each]] of Object.entries(OTHERS)) {
       const place = one(`[data-row="${row}"] dd`, stage);
@@ -396,7 +418,10 @@ function tell(story: HTMLElement): void {
     if (!now) return {};
     const t = is.told - BEGINS[now[0]];
     const small = wide <= 760;
-    const page = desk.getBoundingClientRect();
+    // The sheet, without what the pages beside it take of it.
+    const whole = board.getBoundingClientRect();
+    const beside = 'lists' in desk.dataset && wide > BESIDE ? side.offsetWidth - board.offsetLeft : 0;
+    const page = new DOMRect(whole.left + beside, whole.top, whole.width - beside, whole.height);
     const out: Partial<Record<string, Aim>> = {};
     if (now[0] === 'friends') {
       for (const who of ['mate', 'guest'] as const) {
@@ -406,8 +431,9 @@ function tell(story: HTMLElement): void {
         const caret = one('.types[data-now] .caret', stage.querySelector<HTMLElement>(`.types[data-who="${who}"]`)!.parentElement!).getBoundingClientRect();
         const pen = { x: caret.left + 5, y: caret.bottom - caret.height * 0.1 };
         const seats = who === 'mate'
-          ? [{ x: pen.x + 8, y: pen.y + 8 }, small ? { x: page.left + 24, y: high - 150 } : { x: page.left + page.width * 0.58, y: page.top + page.height * 0.72 }]
-          : [{ x: small ? page.right - 110 : page.left + page.width * 0.62, y: caret.top - 8 }, small ? { x: page.right - 130, y: high - 120 } : { x: page.right - 190, y: page.top + page.height * 0.24 }];
+          // Not over the line that waits for whoever looks at this.
+          ? [{ x: Math.max(pen.x + 8, page.left + page.width * 0.54), y: pen.y + 8 }, small ? { x: page.left + 24, y: high - 150 } : { x: page.left + page.width * 0.58, y: page.bottom - 96 }]
+          : [{ x: pen.x + 6, y: small ? caret.top - 8 : pen.y }, small ? { x: page.right - 112, y: page.top + 50 } : { x: page.right - 190, y: page.top + page.height * 0.3 }];
         const writes = !stopped && now_ >= from - 0.12 && now_ < done + 0.25;
         out[who] = { ...(writes || !stopped && now_ < from ? pen : now_ < done + 1.2 ? seats[0]! : turn(who, seats)), firm: writes, says: stopped ? 'barred' : now_ < done + 0.2 ? 'begins' : undefined };
       }
@@ -421,11 +447,11 @@ function tell(story: HTMLElement): void {
       const says_ = choice && t >= LAUGHS ? choice : undefined;
       // First they are only there. One goes to what does not add up, and then both stand beside what they say.
       out.claude = t < FOUND - 0.5 ? (small ? { x: page.left + 26, y: high - 170 } : { x: page.left + page.width * 0.1, y: page.top + page.height * 0.72 })
-        : t < FOUND + 0.35 ? { x: wrong.right - 2, y: wrong.bottom - 4, firm: true, says: 'begins' }
-          : { ...(small ? { x: page.left + 26, y: card.bottom + 24 } : { x: card.left + 10, y: card.bottom + 22 }), says: says_ ?? 'begins' };
-      if (t > 0.5) out.chatgpt = t < AGREES ? (small ? { x: page.left + 150, y: high - 130 } : { x: page.left + page.width * 0.36, y: page.top + page.height * 0.82 }) : { ...(small ? { x: page.left + 60, y: card.bottom + 118 } : wide > 1180 ? { x: card.left + 44, y: card.bottom + 128 } : { x: card.left - 172, y: card.bottom + 22 }), says: says_ ?? 'checked' };
+        : t < FOUND + 0.35 ? { x: wrong.right - 2, y: wrong.bottom - 4, firm: true }
+          : { ...(small ? { x: page.left + 22, y: card.bottom + 18 } : { x: card.left + 4, y: card.bottom + 18 }), says: says_ };
+      if (t > 0.5) out.chatgpt = t < AGREES ? (small ? { x: page.left + 150, y: high - 130 } : { x: page.left + page.width * 0.36, y: page.top + page.height * 0.82 }) : { ...(small ? { x: page.left + 150, y: card.bottom + 40 } : { x: card.left - card.width * 0.62, y: wide > BESIDE ? card.bottom + 14 : card.top + card.height * 0.45 }), says: says_ };
       // Whom it is about comes back to hear it.
-      if (choice && t > TAKEN) out.mate = { ...(small ? { x: page.right - 170, y: wrong.top + 34 } : { x: page.left + page.width * 0.3, y: wrong.bottom + 60 }), says: choice };
+      if (choice && t > TAKEN) out.mate = { ...(small ? { x: page.right - 170, y: wrong.top + 34 } : { x: page.left + page.width * 0.3, y: yours.getBoundingClientRect().top + 14 }), says: choice };
     }
     if (now[0] === 'publish') {
       const { left, bottom } = publish.getBoundingClientRect();
@@ -584,12 +610,13 @@ function tell(story: HTMLElement): void {
   // As it is where they left it, and not on its way in by itself.
   measure();
   seed = { x: wide * 0.6, y: high * 0.7 };
-  to = Math.max(0, -story.getBoundingClientRect().top / Math.max(1, high));
+  to = Math.min(CAME, scrollY) / Math.max(1, high);
   spent = to >= FILL[0];
   is.far = within(to, ...DIVE);
   is.told = is.far === 1 ? ends() : 0;
   is.sent = written();
   draw();
+  scrolled();
   addEventListener('scroll', scrolled, { passive: true });
   new ResizeObserver(() => { measure(); scrolled(); draw(); }).observe(stage);
   went = {
@@ -710,14 +737,15 @@ const MOST = { title: 60, about: 160, line: 60 };
 /** What they wrote, to go on with. */
 const wrote: { title?: string; text?: string; line?: string } = {};
 
+/** What somebody wrote there, and nothing where nobody did. */
+const said = (place: HTMLElement) => ('writes' in place.dataset && !('free' in place.dataset) ? '' : place.innerText).replaceAll('\u00a0', ' ').replace(/\n+$/u, '').trim();
+
 function write(): void {
   const places = all('[data-writes]');
   const [title, about] = places as [HTMLElement, HTMLElement];
   const first = new Map(places.map((place) => [place, [...place.childNodes]]));
   const printed = (place: HTMLElement) => all('.line, .turns b, [data-turn][data-now]', place).map(({ className, textContent }) => (className === 'line' ? textContent!.trim() : textContent!)).join(place === title ? '\n' : '') || place.textContent!;
   const as = new Map(places.map((place) => [place, printed(place)]));
-  /** What somebody wrote there, and nothing where nobody did. */
-  const said = (place: HTMLElement) => ('writes' in place.dataset && !('free' in place.dataset) ? '' : place.innerText).replaceAll('\u00a0', ' ').replace(/\n+$/u, '').trim();
   const free = (place: HTMLElement) => { if (!('free' in place.dataset)) { as.set(place, printed(place)); place.textContent = as.get(place)!; place.dataset.free = ''; } };
   /** As large as it can be in the room that it has: a few words on two lines, more on three. */
   const fit = () => {
@@ -779,25 +807,11 @@ function write(): void {
     });
   }
   const toEnd = (place: HTMLElement) => { free(place); place.focus({ preventScroll: true }); getSelection()?.selectAllChildren(place); getSelection()?.collapseToEnd(); };
-  // The line under the text is on the site as soon as it is written, and in the text they go on with.
-  const [yours, out] = [one('[data-yours]'), one('[data-out]')];
-  yours.setAttribute('contenteditable', 'plaintext-only');
-  if (yours.contentEditable !== 'plaintext-only') yours.setAttribute('contenteditable', 'true');
-  yours.spellcheck = false;
-  yours.setAttribute('enterkeyhint', 'done');
-  yours.addEventListener('input', () => {
-    if (!yours.textContent!.trim()) yours.replaceChildren();
-    out.textContent = said(yours);
-    if (said(yours)) wrote.line = said(yours); else delete wrote.line;
-  });
-  yours.addEventListener('beforeinput', (event) => { if (event.inputType.startsWith('format') || event.inputType.startsWith('insert') && !event.isComposing && yours.textContent!.length >= MOST.line) event.preventDefault(); });
-  yours.addEventListener('paste', (event) => { event.preventDefault(); document.execCommand('insertText', false, (event.clipboardData?.getData('text/plain') ?? '').replaceAll(/\s+/gu, ' ').slice(0, MOST.line)); });
-  yours.addEventListener('drop', (event) => event.preventDefault());
-  yours.addEventListener('keydown', (event) => { if (event.key === 'Escape' || event.key === 'Enter' && !event.isComposing) { event.preventDefault(); yours.blur(); } });
   // Whoever just begins to type means the headline, or that line once it is there.
   window.addEventListener('keydown', (event) => {
     if (document.activeElement !== document.body || event.ctrlKey || event.metaKey || event.altKey || event.key === ' ' || [...event.key].length !== 1) return;
-    if ('on' in yours.dataset && ['friends', 'publish'].includes(one('.stage').dataset.step!)) yours.focus({ preventScroll: true });
+    const yours = document.querySelector<HTMLElement>('[data-yours]');
+    if (yours && 'on' in yours.dataset && ['friends', 'publish'].includes(one('.stage').dataset.step!)) yours.focus({ preventScroll: true });
     else if (still || scrollY <= innerHeight * 0.1) toEnd(title);
   });
   if (!still) addEventListener('scroll', () => { if (scrollY > innerHeight * 0.3) (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-writes]')?.blur(); }, { passive: true });
@@ -813,6 +827,24 @@ function write(): void {
   }, TURNS_EVERY);
   // Letters that came later are not as wide as those that stood in for them.
   document.fonts.addEventListener('loadingdone', fit);
+}
+
+/** The line under the text is on the site as soon as it is written, and in the text they go on with. */
+function under(): void {
+  const [yours, out] = [one('[data-yours]'), one('[data-out]')];
+  yours.setAttribute('contenteditable', 'plaintext-only');
+  if (yours.contentEditable !== 'plaintext-only') yours.setAttribute('contenteditable', 'true');
+  yours.spellcheck = false;
+  yours.setAttribute('enterkeyhint', 'done');
+  yours.addEventListener('input', () => {
+    if (!yours.textContent!.trim()) yours.replaceChildren();
+    out.textContent = said(yours);
+    if (said(yours)) wrote.line = said(yours); else delete wrote.line;
+  });
+  yours.addEventListener('beforeinput', (event) => { if (event.inputType.startsWith('format') || event.inputType.startsWith('insert') && !event.isComposing && yours.textContent!.length >= MOST.line) event.preventDefault(); });
+  yours.addEventListener('paste', (event) => { event.preventDefault(); document.execCommand('insertText', false, (event.clipboardData?.getData('text/plain') ?? '').replaceAll(/\s+/gu, ' ').slice(0, MOST.line)); });
+  yours.addEventListener('drop', (event) => event.preventDefault());
+  yours.addEventListener('keydown', (event) => { if (event.key === 'Escape' || event.key === 'Enter' && !event.isComposing) { event.preventDefault(); yours.blur(); } });
 }
 
 // --- In ----------------------------------------------------------------------------------------
@@ -851,7 +883,11 @@ async function enter(): Promise<void> {
   }
 }
 for (const button of all('[data-go]')) button.addEventListener('click', () => void enter());
-if (!still) for (const story of all('[data-story]')) tell(story);
 write();
+// The stone is seen before the rest begins: to lay out the window of the app takes a slow phone a while, and would keep the picture waiting.
+if (!still) void Promise.race([one<HTMLImageElement>('[data-stone] img').decode().catch(() => undefined), rest(1500)]).then(() => new Promise(requestAnimationFrame)).then(() => {
+  for (const story of all('[data-story]')) tell(story);
+  under();
+});
 // Back from the app by the browser's own button: as it was.
 addEventListener('pageshow', (event) => { if ((event as PageTransitionEvent).persisted) { delete page.dataset.going; went?.back(); } });
