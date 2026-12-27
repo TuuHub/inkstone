@@ -12,7 +12,7 @@ import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf, type Caller } from '#core/shared/needs.ts';
-import { FIELD_NAMES } from './parts.tsx';
+import { FIELD_NAMES, Looks } from './parts.tsx';
 import { prefer, usePrefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
@@ -142,8 +142,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
       <div className="agent-bar" role="region" aria-label={t('For you')}>
         <Whose by={now.by} />
         <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p data-whole>{asked!.note}</p>}</div>
-        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
-        <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
+        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button kind="plain" disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
+        <Button kind="main" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
       </div>
     );
@@ -154,19 +154,17 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const made = becameOf(post) || whys.join(' · ');
   const decide = (
     <>
-      <Button className="agent-decide" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
   if (!open) {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-        <Whose by={now.by} />
-        <div className="agent-said" data-tip={[...whys, ago(unread.at)].join(' · ')}>
-          <p>{narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p>
-          {made && <p className="agent-made">{made}</p>}
-        </div>
-        <Button disabled={busy || (!editor && !comes)} aria-expanded={false} onClick={show}>{narrow ? t('View') : t('Show changes')}</Button>
+        <Looks
+          mark={<Whose by={now.by} />} words={narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })} made={made}
+          tip={[...whys, ago(unread.at)].join(' · ')} disabled={busy || (!editor && !comes)} onOpen={show}
+        />
         {decide}
         {more}
       </div>
@@ -204,6 +202,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
         ))}
       </ul>
       <div className="part-foot">
+        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
         {edits > 1 && (
           <span className="history-steps">
             <Button icon="down" className="history-back" label={t('Previous change')} onClick={() => step(-1)} />
@@ -212,7 +211,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
           </span>
         )}
         {edits > 0 && <Button icon="stacked" label={t('Paragraph by paragraph')} aria-pressed={stacked} onClick={() => prefer({ stacked: !stacked })} />}
-        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
+        <i className="part-apart" />
         {decide}
       </div>
     </div>

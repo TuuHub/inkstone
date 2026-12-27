@@ -2117,8 +2117,16 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
 /* What came of it, in one line that never makes the notice wider than it has to be. */
-.agent-said > .agent-made { display: block; width: 0; min-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.agent-made { display: block; overflow: hidden; width: 0; min-width: 100%; font: var(--font-note); font-weight: 450; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .agent-said:has(> .agent-made)::after { content: ''; display: block; width: 280px; max-width: 100%; }
+/* All of what it says opens it. Its ground is seen when it is pointed at, as far from the edge as the buttons. */
+.agent-look { display: flex; flex: 1; align-items: center; min-width: 0; margin: calc(var(--space-1) * -1) var(--space-3) calc(var(--space-1) * -1) calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); text-align: start; transition: background-color var(--quick); }
+.agent-look:hover:not(:disabled) { background: var(--hover); }
+.agent-look:hover:not(:disabled) .agent-line .icon { color: var(--ink); }
+.agent-look > .agent-said { margin-inline-end: 0; }
+.agent-line { display: flex; align-items: center; gap: var(--space-1); line-height: 20px; font-weight: 550; }
+.agent-line > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.agent-line > .icon { color: var(--ink-3); transition: color var(--quick); }
 /* Open, it is the list of who changed what, with what is done about it below. */
 .agent-open { display: block; width: min(560px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2); }
 /* The change that is looked at is never below it. */
@@ -2139,8 +2147,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .part-field > span { margin-right: var(--space-2); color: var(--ink-3); }
 .part-field button { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .part-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
-.part-foot .history-steps { margin: 0 auto 0 0; }
-.agent-bar > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
+.part-foot .history-steps { margin: 0; }
+/* What is only for looking stands at one end, what decides at the other. */
+.part-apart { flex: 1; }
+/* Two grounds side by side need more between them than two words do. */
+.agent-decide + .agent-decide { margin-inline-start: var(--space-1); }
+:is(.agent-bar, .agent-look) > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
 .translate-said { padding: var(--space-1) var(--space-2) var(--space-2); font-weight: 550; }
 .translate-changed { display: grid; gap: var(--space-2); padding: 0 var(--space-2) var(--space-3); color: var(--ink-2); }
 .translate-changed li { padding-inline-start: var(--space-3); border-inline-start: var(--hair) solid var(--line-2); border-radius: 0; overflow-wrap: anywhere; }
@@ -2651,13 +2663,16 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .entry-rest::before { inset-inline-start: calc(var(--space-half) * -1); }
   .agent-bar:not(.agent-open) .agent-said { margin: 0 4px 0 6px; }
   .agent-bar:not(.agent-open) .agent-said p { -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; }
-  .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
+  .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-made, .agent-decide) { display: none; }
+  .agent-bar:not(.agent-open) .agent-line { font: var(--font-touch-second); }
+  .agent-look { min-height: var(--size-finger); margin-inline: calc(var(--space-2) * -1) 0; }
   .agent-bar .button:not(.button-icon) { --sides: var(--space-3); flex: none; }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
   /* One size for the whole line. What changed is darker, and nothing in it is heavier. */
   .agent-bar:not(.agent-open) .agent-said p { font: var(--font-touch-second); }
   .part-who time { font: var(--font-touch-note); }
   .part-foot { gap: 0; }
+  .agent-decide + .agent-decide { margin-inline-start: var(--space-2); }
   .part-foot .button-icon { width: 30px; }
 }
 

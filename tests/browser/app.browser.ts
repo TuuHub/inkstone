@@ -609,9 +609,30 @@ test('an agent that changed something is known for one, with what came of it, an
   await page.keyboard.press('Escape');
   // Where there is less room it still says that something was changed, in full.
   await page.setViewportSize({ width: 360, height: 780 });
-  const said = bar.locator('.agent-said p').first();
+  const said = bar.locator('.agent-line > span');
   await expect(said).toHaveText('Search description changed');
   expect(await said.evaluate((words) => words.scrollHeight - words.clientHeight)).toBeLessThanOrEqual(1);
+});
+
+test('of what can be done about a change one stands out, one stands back, and looking at it is neither', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const look = bar.getByRole('button', { name: 'Show changes' });
+  const [revert, keep] = [bar.getByRole('button', { name: 'Revert' }), bar.getByRole('button', { name: 'Keep' })];
+  const ground = (of: typeof keep) => of.evaluate((button) => getComputedStyle(button).backgroundColor);
+  const ranked = async () => {
+    const [first, second] = [await ground(keep), await ground(revert)];
+    expect(first).not.toBe(second);
+    expect(second).not.toBe('rgba(0, 0, 0, 0)');
+    return second;
+  };
+  await expect(look).toContainText('Barometer changed Search description');
+  expect(await ground(look)).not.toBe(await ranked());
+  await look.click();
+  // Open, what only closes it is at the other end.
+  const [shut, back] = [await bar.getByRole('button', { name: 'Collapse' }).boundingBox(), await revert.boundingBox()];
+  expect(back!.x - shut!.x - shut!.width).toBeGreaterThan(80);
+  await ranked();
 });
 
 test('what just happened is told over the changes and never on them', async ({ inside: page }) => {
@@ -620,7 +641,7 @@ test('what just happened is told over the changes and never on them', async ({ i
   const note = page.locator('.note:not([data-leaving])');
   for (const [width, height] of [[1280, 800], [390, 780]] as const) {
     await page.setViewportSize({ width, height });
-    await bar.getByRole('button', { name: width < 860 ? 'View' : 'Show changes' }).click();
+    await bar.getByRole('button', { name: 'Show changes' }).click();
     await expect(bar.getByRole('button', { name: 'Collapse' })).toBeVisible();
     await textOf(page).focus();
     await page.keyboard.press('ControlOrMeta+s');
@@ -680,7 +701,7 @@ test.describe('in the moment before the editor is there', () => {
     // Nobody is as quick as this, but a slow machine makes the moment long.
     await page.addInitScript(() => {
       new MutationObserver((_, watch) => {
-        const show = [...document.querySelectorAll<HTMLButtonElement>('.agent-bar .button:enabled')].find(({ textContent }) => textContent === 'Show changes');
+        const show = document.querySelector<HTMLButtonElement>('.agent-look:enabled');
         if (!show) return;
         watch.disconnect();
         Object.assign(window, { early: !document.querySelector('.ProseMirror') });
