@@ -9,10 +9,11 @@ import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
 import { PLOT_CSS } from './board-kinds/plot.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
+import { LOOKS_CSS } from './board-looks.ts';
 import { partHtml } from './board-parts.ts';
 import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
 import { MOST_WAYS, ways, waysReady } from './board-ways.ts';
-import { INSET, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
+import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
 
@@ -87,7 +88,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
-  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS,
+  ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------
@@ -102,8 +103,8 @@ export const letters = (written: string): Promise<unknown> => Promise.all([
 const heights = new Map<string, number>();
 /** How tall it has to be at this width for all that is in it. */
 function fitted(item: Node, parts: Board['parts']): number {
-  if (item.kind === 'html' || item.kind === 'frame') return item.h;
-  const key = JSON.stringify([item.kind, item.w, item.text]);
+  if (item.kind === 'html' || item.kind === 'frame' || isFree(item)) return item.h;
+  const key = JSON.stringify([item.kind, item.w, item.text, item.fontSize, item.fontWeight, item.font, item.strokeWidth]);
   let need = heights.get(key);
   if (need === undefined) {
     const trial = document.createElement('div');
@@ -129,7 +130,7 @@ const shapeOf = (kind: string) => (kind === 'html' ? 'ink-html' : kind === 'fram
 /** A thing as X6 takes it. `z`: its place in the list, which is what lies on what. */
 export function nodeOf(item: Node, z: number): NodeMetadata {
   return {
-    id: item.id, shape: shapeOf(item.kind), x: item.x, y: item.y, width: item.w, height: fitted(item, given?.parts),
+    id: item.id, shape: shapeOf(item.kind), x: item.x, y: item.y, width: item.w, height: fitted(item, given?.parts), ...(item.rotate ? { angle: item.rotate } : {}),
     // What frames other things lies under all of them.
     zIndex: item.kind === 'frame' ? z - 10_000 : z,
     data: { ...item },
@@ -159,7 +160,7 @@ const terminal = (end: End, side?: Side, hold?: Hold) => {
 function lineLooks(item: Line) {
   const tone = `tone-${item.tone ?? 'none'}`;
   return {
-    attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: item.dashed ? '6 5' : null } },
+    attrs: { line: { class: `ink-line ${tone}`, targetMarker: item.head === false ? null : { name: 'classic', size: 8 }, strokeDasharray: item.dashed ? '6 5' : null, style: [item.stroke && `stroke:${item.stroke}`, item.strokeWidth !== undefined && `stroke-width:${item.strokeWidth}`, item.opacity !== undefined && `opacity:${item.opacity}`].filter(Boolean).join(';') || null } },
     labels: item.text ? [{ attrs: { label: { text: wrapped(item.text), class: 'ink-words', fontSize: 12, lineHeight: 15 }, body: { class: 'ink-label-ground' } } }] : [],
   };
 }
@@ -228,6 +229,7 @@ export function redraw(cell: Cell, item: Item): void {
   const { x, y, w } = item as Node;
   const at = node.getPosition();
   if (Math.abs(at.x - x) >= 0.5 || Math.abs(at.y - y) >= 0.5) node.setPosition(x, y);
+  if (node.getAngle() !== ((item as Node).rotate ?? 0)) node.rotate((item as Node).rotate ?? 0, { absolute: true });
   const height = fitted(item as Node, given?.parts);
   const size = node.getSize();
   if (size.height !== height || size.width !== w) node.resize(w, height);
@@ -251,8 +253,10 @@ export function itemOf(cell: Cell): Item {
   const before = said as Node;
   // Only what was moved or sized is said anew: one that grew for its words has not been given another height.
   const near = (now: number, was: number) => (Math.abs(now - was) < 0.5 ? was : Math.round(now));
+  const turned = Math.round(node.getAngle()) % 360;
+  const { rotate = 0, ...plain } = before;
   // The cell's own id: one that was pasted still carries the data of what it is a copy of.
-  return { ...before, id: cell.id, x: near(x, before.x), y: near(y, before.y), w: near(width, before.w), h: Math.abs(height - fitted(before, given?.parts)) < 0.5 ? before.h : Math.round(height) };
+  return { ...plain, ...(turned === Math.round(rotate) % 360 ? rotate ? { rotate } : {} : turned ? { rotate: turned } : {}), id: cell.id, x: near(x, before.x), y: near(y, before.y), w: near(width, before.w), h: Math.abs(height - fitted(before, given?.parts)) < 0.5 ? before.h : Math.round(height) };
 }
 
 /** Where a cell stands in the list: lines and frames are drawn lower than their place in it. */

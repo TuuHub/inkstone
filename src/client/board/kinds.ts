@@ -4,6 +4,7 @@ import { t } from '#core/shared/words.ts';
 import { GROUPS, type Group, type Part } from '#widgets/board.ts';
 
 const names = (): Record<Part, string> => ({
+  box: t('Plain box'), oval: t('Oval'), path: t('Vector'),
   card: t('Card'), button: t('Button'), tag: t('Tag'), list: t('List'), segments: t('Segments'), switch: t('Switch'), field: t('Field'),
   callout: t('Callout'), stat: t('Stat'), person: t('Person'), text: t('Text'), heading: t('Heading'), frame: t('Frame'),
   rect: t('Rectangle'), rounded: t('Rounded rectangle'), terminal: t('Start or end'), ellipse: t('Ellipse'), diamond: t('Diamond'),
@@ -12,7 +13,7 @@ const names = (): Record<Part, string> => ({
   bars: t('Bar chart'), trend: t('Line chart'), pie: t('Pie chart'), chart: t('Chart'), progress: t('Progress'),
   steps: t('Steps'), timeline: t('Timeline'), kanban: t('Column'), quadrant: t('Quadrant'), funnel: t('Funnel'),
 });
-export const groupNames = (): [Group, string][] => [['shapes', t('Shapes')], ['content', t('Content')], ['charts', t('Charts')], ['flows', t('Flows')], ['interface', t('Interface')]];
+export const groupNames = (): [Group, string][] => [['drawing', t('Drawing')], ['shapes', t('Shapes')], ['content', t('Content')], ['charts', t('Charts')], ['flows', t('Flows')], ['interface', t('Interface')]];
 /** What one of these is put down with: the shape of what it reads, to be written over. */
 const SAMPLES: Partial<Record<Part, string>> = {
   list: '\n1\n2', segments: 'A\nB\nC', checklist: '[x] 1\n[ ] 2\n[ ] 3', table: 'A | B\n1 | 2\n3 | 4', class: 'User\n---\nid: int\n---\nsave()', code: 'js\nconst a = 1;', formula: 'E = mc^2',

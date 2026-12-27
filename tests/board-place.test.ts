@@ -87,7 +87,7 @@ test('long words, in Chinese and in English, have room in every kind that has wo
     english: 'Internationalization of pneumonoultramicroscopicsilicovolcanoconiosis is a considerably longer explanation than anyone would write',
     short: '好',
   };
-  const kinds = PARTS.filter((kind) => !['frame', 'html', 'image', 'qr'].includes(kind));
+  const kinds = PARTS.filter((kind) => !['frame', 'html', 'image', 'qr', 'path'].includes(kind));
   const items = kinds.flatMap((kind) => Object.entries(words).map(([name, text]) => ({ id: `${kind}-${name}`, kind, text: `${text}\n${text}` })));
   const { board } = made({ items, layout: 'grid' });
   tidy(board);
@@ -387,7 +387,7 @@ test('the schema says what a board takes, as the board itself has it', async () 
   const { board } = tools.find(({ name }) => name === 'write')!.inputSchema.properties;
   for (const word of [...PARTS, ...TONES, ...SIDES, 'x, y, w, h may be left out']) expect(board.description).toContain(word);
   expect(board.properties.layout.enum).toEqual([...LAYOUTS]);
-  expect(Object.keys(board.properties)).toEqual(['layout', 'mermaid', 'arrange']);
+  expect(Object.keys(board.properties)).toEqual(['layout', 'mermaid', 'svg', 'arrange']);
 });
 
 test('an agent draws and adds to a board without one number, over MCP', async () => {

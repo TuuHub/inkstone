@@ -11,6 +11,7 @@ import { along, GAP, head, joinedBy, layOut, near, PAD, room, sidesOf, way, type
 import { flowchart, type Flowchart } from './board-mermaid.ts';
 import { boardSaid, long, standing } from './board-notes.ts';
 import { sized } from './board-size.ts';
+import { pieces } from './board-svg.ts';
 import { Mistake } from './mistake.ts';
 
 type Said = Record<string, unknown>;
@@ -29,7 +30,21 @@ const MOST_GROUPS = 200;
  * A change, or a new board, with its flowchart taken apart into items. What
  * is said of an item by its id goes on what the flowchart says of it.
  */
-export function spelled(said: unknown, before: Board | null): { said: unknown; chart: Flowchart | null } {
+export function spelled(given: unknown, before: Board | null): { said: unknown; chart: Flowchart | null; notes?: string[] } {
+  if (plain(given) && given.svg !== undefined) {
+    const { svg, ...rest } = given;
+    const { items = [] } = rest;
+    if (typeof svg !== 'string') throw new Mistake('"svg" is a string: a picture in SVG.');
+    if (!Array.isArray(items)) return { said: given, chart: null };
+    const taken = new Set([...before?.items ?? [], ...items.filter(plain)].map((item) => String(item.id)));
+    // Under what is there.
+    const foot = Math.max(-GAP, ...(before?.items ?? []).filter((item): item is Node => item.kind !== 'line').map((item) => standing(item)).map((box) => box.y + box.h));
+    const drawn = pieces(svg, { y: foot + GAP, taken });
+    const { notes, items: own } = drawn;
+    const next = spelled({ ...rest, items: [...own, ...items] }, before);
+    return { ...next, notes: [...notes, ...next.notes ?? []] };
+  }
+  const said = given;
   if (!plain(said) || said.mermaid === undefined) return { said, chart: null };
   if (typeof said.mermaid !== 'string') throw new Mistake('"mermaid" is a string: a flowchart.');
   const { items = [] } = said;
@@ -494,7 +509,7 @@ export function placedCode(said: string, before: string | null): { code: string;
   try { was = before && isBoard(before) ? boardFrom(before) : null; } catch { /* as a new one */ }
   const drawn = spelled(board, was);
   const done = placed(drawn.said, was, drawn.chart);
-  return { code: JSON.stringify(done.said), notes: done.notes };
+  return { code: JSON.stringify(done.said), notes: [...drawn.notes ?? [], ...done.notes] };
 }
 
 /**

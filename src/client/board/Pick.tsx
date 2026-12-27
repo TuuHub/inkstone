@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { TONES, type Align, type Board, type Tone } from '#widgets/board.ts';
+import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#widgets/board.ts';
 import { Button, Menu, Pop } from '../ui/ui.tsx';
 import { SHAPES } from './kinds.ts';
 import { Choice } from './Shelf.tsx';
@@ -12,6 +12,7 @@ import { Choice } from './Shelf.tsx';
 /** What is chosen. `left` to `bottom`: what on the stage the bar keeps off. */
 export interface Picked {
   ids: string[];
+  items: Item[];
   left: number;
   top: number;
   right: number;
@@ -39,7 +40,7 @@ const aligns = (): [Align, string][] => [
 /** A bar over the canvas does not take the keys from it: its buttons come and go, and the keys would go with them. */
 export const stay = (event: React.MouseEvent) => event.preventDefault();
 
-export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, onLine, onAlign, onAgain, onFront, onRemove }: {
+export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, onLine, onAlign, onGroup, onAgain, onFront, onRemove }: {
   picked: Picked;
   stage: HTMLElement;
   parts: Board['parts'];
@@ -49,6 +50,7 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
   onShape: (kind: string) => void;
   onLine: (change: { dashed?: boolean; head?: boolean }) => void;
   onAlign: (how: Align) => void;
+  onGroup: () => void;
   onAgain: () => void;
   onFront: () => void;
   onRemove: () => void;
@@ -67,7 +69,7 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
   const several = picked.things > 1;
   return (
     <div ref={bar} className="hand-bar hand-pick" role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
-      {(['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => onTone(one)} />)}
+      {!picked.items.every(isFree) && (['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => onTone(one)} />)}
       {picked.html && <Button icon="code" label={t('Code')} onClick={onCode} />}
       {picked.html && <Button icon="brush" label={t('Change on screen')} onClick={onInside} />}
       {picked.shapes && (
@@ -82,6 +84,7 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
           {(close) => <Menu items={aligns().filter(([how]) => picked.things > 2 || (how !== 'across' && how !== 'down')).map(([how, label]) => ({ id: how, label, run: () => onAlign(how) }))} onDone={close} />}
         </Pop>
       )}
+      {picked.ids.length > 1 && <Button icon="group" label={t('Group')} aria-pressed={picked.items.every((item) => item.group && item.group === picked.items[0]!.group)} onClick={onGroup} />}
       {picked.copies && <Button icon="copy" label={t('Duplicate')} onClick={onAgain} />}
       <Button icon="up" label={t('Bring to front')} onClick={onFront} />
       <Button icon="trash" label={t('Delete')} onClick={onRemove} />

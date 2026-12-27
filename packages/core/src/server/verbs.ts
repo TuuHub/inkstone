@@ -98,7 +98,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'find',
       leads: Object.values(PLACES).map(({ name }) => name),
-      description: () => 'Lists or searches one kind of thing. Posts and notes come last changed first, with their fields. Comments are those in the margin and suggestions, not readers\'.',
+      description: () => 'Lists or searches one kind of thing. Posts and notes: last changed first, with their fields. Comments: in the margin and suggestions, not readers\'.',
       properties: {
         in: [string('What to look through. posts, notes among them, when left out.', { enum: places })],
         words: [string('In posts: words in the title, slug or text. In photos: what to show, best in English. In songs: title or artist. In works, to cite one: its DOI, arXiv number or address.')],
@@ -266,7 +266,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'undo',
       leads: ['undo_changes', 'restore_version', 'name_version', 'restore_post'],
-      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all. Or brings a text back to an earlier version, and keeps how it is now. Or brings back what was deleted.',
+      description: () => 'Takes back what agents changed since the owner last looked, and nothing the owner wrote: in one post, or with by or why in all. Or brings a text back to an earlier version, keeping how it is now. Or brings back what was deleted.',
       properties: {
         post: [POST, 'undo_changes'],
         by: [string('Only what this agent did, by name.'), 'undo_changes'],
@@ -287,7 +287,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'delete',
       leads: ['delete'],
-      description: () => `Removes one thing, only when the owner asked for that very thing. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
+      description: () => `Removes one thing, only when the owner asked for it. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
       properties: Object.fromEntries(Object.entries(offers.get('delete')?.schema.properties ?? {}).map(([name, schema]) => [name, [schema] as Said])),
       steps: (input) => [{ name: 'delete', input }],
     },
@@ -367,7 +367,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on.',
+      description: () => 'Waits for something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },

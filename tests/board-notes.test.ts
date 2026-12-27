@@ -90,9 +90,9 @@ test('a picture of several code points is measured as one for its height too', (
 });
 
 test('a field that nothing is made of is refused by its name', () => {
-  expect(() => checkChange({ items: [{ id: 'a', txt: 'no' }] }, JSON.stringify({ board: 1, items: [rect('a', 0, 0)] }))).toThrow('Item "a" has no "txt". It has: id, kind, x, y, w, h, text, tone, gone.');
+  expect(() => checkChange({ items: [{ id: 'a', txt: 'no' }] }, JSON.stringify({ board: 1, items: [rect('a', 0, 0)] }))).toThrow('Item "a" has no "txt". It has: id, kind, x, y, w, h, text, tone, fill, stroke,');
   expect(() => checkChange({ items: [{ id: 'l', x: 4 }] }, JSON.stringify({ board: 1, items: [rect('a', 0, 0), line('l', 'a', 'a')] }))).toThrow('Line "l" has no "x"');
-  expect(() => checkedCode('{"board":1,"items":[{"id":"a","kind":"rect","x":0,"y":0,"label":"no","color":"red"}]}')).toThrow('Item "a" has no "label", "color"');
+  expect(() => checkedCode('{"board":1,"items":[{"id":"a","kind":"rect","x":0,"y":0,"label":"no","colour":"red"}]}')).toThrow('Item "a" has no "label", "colour"');
   expect(() => checkedCode('{"board":1,"itms":[],"items":[]}')).toThrow('A board has no "itms"');
   expect(checkChange({ items: [{ id: 'nope', gone: true }] }, JSON.stringify({ board: 1, items: [] }))).toEqual(['There was no item "nope" to take away.']);
 });

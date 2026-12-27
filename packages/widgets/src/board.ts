@@ -5,9 +5,11 @@
 //                       {"id":"a-b","kind":"line","from":"a","to":"b"}]}
 
 import { mergeKept } from '../../merge/src/words.ts';
+import { LINE_LOOKS, looksFrom, type Looks } from './board-looks.ts';
 
 /** The components every board has, by what they are for. A board can bring more of its own, and \`html\` runs anything. */
 export const GROUPS = {
+  drawing: ['box', 'oval', 'path'],
   shapes: ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'frame'],
   content: ['heading', 'text', 'note', 'card', 'list', 'checklist', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
   charts: ['bars', 'trend', 'pie', 'chart', 'progress', 'stat'],
@@ -18,6 +20,7 @@ export type Group = keyof typeof GROUPS;
 export type Part = (typeof GROUPS)[Group][number];
 export const PARTS: readonly Part[] = Object.values(GROUPS).flat();
 /** Those a family of its own draws (board-kinds/). */
+export type Drawn = (typeof GROUPS)['drawing'][number];
 export type Shape = Exclude<(typeof GROUPS)['shapes'][number], 'frame'> | 'note';
 export type Content = 'checklist' | 'table' | 'class' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
 export type Chart = 'bars' | 'trend' | 'pie' | 'progress' | 'chart';
@@ -34,8 +37,8 @@ export const LAYOUTS = ['down', 'right', 'grid'] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 /** `kind`: one of `PARTS`, `html`, or one the board brings. */
-export interface Node { id: string; kind: string; x: number; y: number; w: number; h: number; text?: string; tone?: Tone; code?: string }
-export interface Line { id: string; kind: 'line'; from: End; to: End; fromSide?: Side; toSide?: Side; text?: string; tone?: Tone; head?: boolean; dashed?: boolean }
+export interface Node extends Looks { id: string; kind: string; x: number; y: number; w: number; h: number; text?: string; tone?: Tone; code?: string; d?: string; view?: [number, number] }
+export interface Line extends Pick<Looks, (typeof LINE_LOOKS)[number]> { id: string; kind: 'line'; from: End; to: End; fromSide?: Side; toSide?: Side; text?: string; tone?: Tone; head?: boolean; dashed?: boolean }
 export type Item = Node | Line;
 /** A component a board brings: HTML that says `{title}` for the first line of the words and `{body}` for the rest. */
 export interface Custom { html: string; w?: number; h?: number }
@@ -44,6 +47,7 @@ export interface Board { board: 1; id?: string; parts?: Record<string, Custom>; 
 
 /** How large one is that does not say: as large as it is in the interface. */
 export const SIZES: Record<Part | 'html', [number, number]> = {
+  box: [120, 80], oval: [120, 80], path: [120, 80],
   card: [240, 94], button: [120, 32], tag: [88, 24], list: [240, 120], segments: [240, 32], switch: [220, 48], field: [240, 56],
   callout: [280, 54], stat: [160, 94], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
   rect: [160, 72], rounded: [160, 72], terminal: [160, 56], ellipse: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
@@ -64,6 +68,11 @@ export const FAR = 100_000;
 /** How long the code of an html thing, and the words of any, can be. What is longer is no item: who writes must stop there. */
 export const LONGEST = 200_000;
 export const WORDS = 10_000;
+/** And that of an outline. */
+export const OUTLINE = 50_000;
+const isOutline = (d: unknown): d is string => typeof d === 'string' && d.length <= OUTLINE && /^\s*[Mm][\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/u.test(d);
+/** Drawn free: put on one another as whoever draws likes, and no larger for what is in it. */
+export const isFree = (item: Item): boolean => (GROUPS.drawing as readonly string[]).includes(item.kind) || (item as Node).wrap === false || (item as Node).group !== undefined;
 
 export class BoardError extends Error {}
 
@@ -88,7 +97,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
       if (said[key] !== undefined && !(SIDES as readonly unknown[]).includes(said[key])) not(`"${key}" is one of ${SIDES.join(', ')}`);
       return said[key] ? { [key]: said[key] as Side } : {};
     };
-    return { id, kind, from: said.from as End, to: said.to as End, ...side('fromSide'), ...side('toSide'), ...words, ...(said.head === false ? { head: false } : {}), ...(said.dashed === true ? { dashed: true } : {}) };
+    return { id, kind, from: said.from as End, to: said.to as End, ...side('fromSide'), ...side('toSide'), ...words, ...(said.head === false ? { head: false } : {}), ...(said.dashed === true ? { dashed: true } : {}), ...looksFrom(said, not, LINE_LOOKS) };
   }
   const known = [...PARTS, 'html', ...Object.keys(parts)];
   if (!known.includes(kind as string)) not(`"kind" is one of ${known.join(', ')}, line`);
@@ -97,7 +106,11 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
   if (!near(x) || !near(y)) not('needs "x" and "y", numbers');
   if (!near(w) || !near(h) || w < 1 || h < 1) not('"w" and "h" are numbers above 0');
   if (kind === 'html' && (typeof code !== 'string' || !code.trim() || code.length > LONGEST)) not('an html item needs "code"');
-  return { id, kind: kind as string, x: x as number, y: y as number, w: w as number, h: h as number, ...words, ...(kind === 'html' ? { code: code as string } : {}) };
+  if (kind === 'path' && !isOutline(said.d)) not('a path needs "d", an outline as SVG writes it, beginning with M');
+  if (said.view !== undefined && !(Array.isArray(said.view) && said.view.length === 2 && said.view.every((one) => near(one) && one > 0))) not('"view" is [w, h], the size "d" was drawn at');
+  // Sized later, it is still known what `d` was drawn at.
+  const outline = kind === 'path' ? { d: said.d as string, view: (said.view ?? [w, h]) as [number, number] } : {};
+  return { id, kind: kind as string, x: x as number, y: y as number, w: w as number, h: h as number, ...words, ...outline, ...looksFrom(said, not), ...(kind === 'html' ? { code: code as string } : {}) };
 }
 
 /**
@@ -270,7 +283,7 @@ function tall({ kind, w, h, text = '' }: Node): number {
 
 /** What a change made lie over something else that it did not lie over before, in words for whoever made it. */
 export function covered(was: Board, now: Board): string[] {
-  const boxes = ({ items }: Board) => new Map(items.filter((item): item is Node => item.kind !== 'line' && item.kind !== 'frame').map((item) => [item.id, { x: item.x, y: item.y, right: item.x + item.w, foot: item.y + tall(item) }]));
+  const boxes = ({ items }: Board) => new Map(items.filter((item): item is Node => item.kind !== 'line' && item.kind !== 'frame' && !isFree(item)).map((item) => [item.id, { x: item.x, y: item.y, right: item.x + item.w, foot: item.y + tall(item) }]));
   const [before, after] = [boxes(was), boxes(now)];
   type Box = { x: number; y: number; right: number; foot: number };
   const meet = (a?: Box, b?: Box) => Boolean(a && b && a.x < b.right && b.x < a.right && a.y < b.foot && b.y < a.foot);

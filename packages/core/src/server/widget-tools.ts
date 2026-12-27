@@ -22,11 +22,12 @@ import { isBoard, LAYOUTS, PARTS, SIDES, TONES } from '../../../widgets/src/boar
 /** A change to a board, or what a new one begins with. Made from what a board takes, so that the two agree. */
 const BOARD = {
   type: 'object',
-  description: `Changes its board: see read. items: id, kind (${PARTS.join(' ')} html line, or its own), text, tone (${TONES.join(' ')}), in (a frame), from, to, fromSide, toSide (${SIDES.join(' ')}). x, y, w, h may be left out.`,
+  description: `Changes its board: see read. items: id, kind (${PARTS.join(' ')} html line or its own), text, tone (${TONES.join(' ')}), in (a frame), from, to, fromSide, toSide (${SIDES.join(' ')}). x, y, w, h may be left out.`,
   properties: {
     layout: string('Also of a frame.', { enum: [...LAYOUTS] }),
-    mermaid: string('A flowchart, drawn as items.'),
-    arrange: flag('Lays all of it out anew.'),
+    mermaid: string('A flowchart.'),
+    svg: string('Any picture, as items.'),
+    arrange: flag('Lays all out anew.'),
   },
 };
 

@@ -1,0 +1,78 @@
+// Whatever is no component: drawn by hand, looked after in figures and colours,
+// taken from SVG piece by piece, and held together in groups.
+
+import { begin, close, dialogOf, drag, things, writing } from './drawing.ts';
+import { expect, test, type Page } from './page.ts';
+
+const paths = (page: Page) => dialogOf(page).locator('.ink-path');
+const boxOf = async (page: Page, at: number) => (await things(page).nth(at).locator('.ink-body').boundingBox())!;
+const paste = (page: Page, words: string) => dialogOf(page).locator('.hand').evaluate((hand, said) => {
+  const data = new DataTransfer();
+  data.setData('text/plain', said);
+  hand.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+}, words);
+
+/** A new board, once it takes the keys. */
+const ready = async (page: Page) => { await begin(page); await expect(dialogOf(page).locator('.hand-stage')).toBeFocused(); };
+
+test('boxes, ovals, lines, words and lines of the hand are drawn where the pointer goes, one tool after another', async ({ inside: page }) => {
+  await ready(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 120], [500, 260]);
+  const box = await boxOf(page, 0);
+  expect([box.x, box.y, box.width, box.height].map(Math.round)).toEqual([300, 120, 200, 140]);
+  // A colour is chosen in between: the keys are the canvas's again after it.
+  await dialogOf(page).getByRole('button', { name: 'Fill', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Hex' }).fill('#FDBA74');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(things(page).first().locator('.ink-box')).toHaveCSS('background-color', 'rgb(253, 186, 116)');
+  await page.keyboard.press('o');
+  await drag(page, [600, 120], [700, 220]);
+  await expect(things(page).locator('.ink-oval')).toHaveCount(1);
+  await page.keyboard.press('p');
+  await page.mouse.move(320, 400);
+  await page.mouse.down();
+  for (let at = 0; at < 30; at += 1) await page.mouse.move(320 + at * 10, 420 + Math.sin(at / 4) * 60);
+  await page.mouse.up();
+  await expect(paths(page)).toHaveCount(1);
+  // The pencil stays in hand.
+  await drag(page, [320, 560], [420, 600]);
+  await expect(paths(page)).toHaveCount(2);
+  await page.keyboard.press('l');
+  await drag(page, [520, 180], [580, 180]);
+  await expect(dialogOf(page).locator('.x6-edge')).toHaveCount(1);
+  await page.keyboard.press('t');
+  await page.mouse.click(800, 300);
+  await expect(writing(page)).toBeFocused();
+  await page.keyboard.type('Anything');
+  await page.keyboard.press('Escape');
+  await expect(things(page).filter({ hasText: 'Anything' })).toHaveCount(1);
+  // And it is still so for whoever opens it next.
+  await close(page);
+  const card = page.locator('.ed-widget').last();
+  await expect(card.frameLocator('iframe:not([data-next])').locator('.ink-path')).toHaveCount(2);
+});
+
+const SVG = `<svg viewBox="0 0 400 300"><defs><linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#g)"/><g id="house"><rect x="100" y="120" width="120" height="80" fill="#8a5a44"/><polygon points="90,120 160,60 230,120" fill="#5a2e2e"/></g><text x="20" y="40" font-size="24" fill="#fff">Home</text></svg>`;
+
+test('SVG that is pasted comes apart, and what was one group moves as one until it is opened', async ({ inside: page }) => {
+  await ready(page);
+  await paste(page, SVG);
+  await expect(things(page)).toHaveCount(4);
+  await page.keyboard.press('Escape');
+  const [wall, roof] = [await boxOf(page, 1), await boxOf(page, 2)];
+  const middle = [wall.x + wall.width / 2, wall.y + wall.height / 2] as [number, number];
+  await drag(page, middle, [middle[0] + 60, middle[1] + 30]);
+  const shifted = async (at: number, was: { x: number; y: number }) => { const now = await boxOf(page, at); return [now.x - was.x, now.y - was.y].map(Math.round); };
+  await expect.poll(async () => [await shifted(1, wall), await shifted(2, roof)]).toEqual([[60, 30], [60, 30]]);
+  // Pressed twice, its things are taken hold of one by one.
+  await page.keyboard.press('Escape');
+  await page.mouse.dblclick(middle[0] + 60, middle[1] + 30);
+  await page.waitForTimeout(400);
+  await drag(page, [middle[0] + 60, middle[1] + 30], [middle[0] + 60, middle[1] + 70]);
+  await expect.poll(async () => [await shifted(1, wall), await shifted(2, roof)]).toEqual([[60, 70], [60, 30]]);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => shifted(1, wall)).toEqual([60, 30]);
+});

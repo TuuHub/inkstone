@@ -4,7 +4,8 @@
 
 import { unreadRows } from '../../../widgets/src/board-kinds/charts.ts';
 import { facing, gaps, holds, labelPlace, labelSize, lengthOf, type Box, type Hold, type Point } from '../../../widgets/src/board-routes.ts';
-import { boardFrom, isBoard, type Board, type Line, type Node, type Side } from '../../../widgets/src/board.ts';
+import { LINE_LOOKS, LOOKS } from '../../../widgets/src/board-looks.ts';
+import { boardFrom, isBoard, isFree, type Board, type Line, type Node, type Side } from '../../../widgets/src/board.ts';
 import { codeIn } from '../../../widgets/src/code.ts';
 import { byTemml } from '../../../text/src/temml.ts';
 import { tall } from './board-measure.ts';
@@ -12,8 +13,8 @@ import { Mistake } from './mistake.ts';
 
 // --- What is not known of it ----------------------------------------------------------------------
 
-const NODE = ['id', 'kind', 'x', 'y', 'w', 'h', 'text', 'tone'];
-const LINE = ['id', 'kind', 'from', 'to', 'fromSide', 'toSide', 'text', 'tone', 'head', 'dashed'];
+const NODE = ['id', 'kind', 'x', 'y', 'w', 'h', 'text', 'tone', ...LOOKS];
+const LINE = ['id', 'kind', 'from', 'to', 'fromSide', 'toSide', 'text', 'tone', 'head', 'dashed', ...LINE_LOOKS];
 const BOARD = ['board', 'id', 'items', 'parts'];
 const PART = ['html', 'w', 'h'];
 
@@ -32,7 +33,7 @@ export function checkFields(said: unknown, kindOf: (id: string) => string | unde
   for (const item of Array.isArray(said.items) ? said.items : []) {
     if (!plain(item) || typeof item.id !== 'string') continue;
     const kind = typeof item.kind === 'string' ? item.kind : kindOf(item.id);
-    const known = kind === 'line' ? LINE : kind === 'html' ? [...NODE, 'code'] : kind ? NODE : [...new Set([...NODE, ...LINE, 'code'])];
+    const known = kind === 'line' ? LINE : kind === 'html' ? [...NODE, 'code'] : kind === 'path' ? [...NODE, 'd', 'view'] : kind ? NODE : [...new Set([...NODE, ...LINE, 'code', 'd', 'view'])];
     only(item, [...known, 'gone'], kind === 'line' ? `Line "${item.id}"` : `Item "${item.id}"`);
   }
 }
@@ -45,7 +46,7 @@ export function boardSaid(said: string): Record<string, unknown> | null {
   let board: unknown;
   // Broken as it is, the maker says what is wrong with it.
   try { board = JSON.parse(inside); } catch { return null; }
-  return plain(board) && (Array.isArray(board.items) || board.mermaid !== undefined) ? board : null;
+  return plain(board) && (Array.isArray(board.items) || board.mermaid !== undefined || board.svg !== undefined) ? board : null;
 }
 
 /** Code as an agent gave it, ready to be made: a board that does not say it is one is told so. */
@@ -61,7 +62,7 @@ export function checkedCode(said: string): string {
 /** What only says where things are to go, which board-place.ts reads and takes out. */
 function withoutPlacing(change: unknown): unknown {
   if (!plain(change)) return change;
-  const { mermaid: _, layout: __, arrange: ___, ...rest } = change;
+  const { mermaid: _, layout: __, arrange: ___, svg: ____, ...rest } = change;
   if (!Array.isArray(change.items)) return rest;
   return { ...rest, items: change.items.map((item) => {
     if (!plain(item)) return item;
@@ -87,6 +88,7 @@ export const lines = (said: string[], width: number, scale = 1) => said.reduce((
 
 /** A thing as it will stand: no smaller than its words ask. */
 export function standing(item: Node): Box {
+  if (isFree(item)) return { x: item.x, y: item.y, w: item.w, h: item.h, kind: item.kind };
   return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(tall(item.kind, item.text ?? '', item.w))), kind: item.kind };
 }
 
@@ -176,7 +178,7 @@ const WIDEST = 1200;
 
 function* wrong(board: Board): Generator<string> {
   const nodes = board.items.filter((item): item is Node => item.kind !== 'line');
-  const things = nodes.filter((item) => item.kind !== 'frame').map((item) => ({ item, box: standing(item) }));
+  const things = nodes.filter((item) => item.kind !== 'frame' && !isFree(item)).map((item) => ({ item, box: standing(item) }));
   for (const [at, under] of things.entries()) {
     for (const over of things.slice(at + 1)) {
       // What was put wholly on another, as a tag on a card, is meant to be there.

@@ -267,7 +267,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         const done = placed(meant.said, live, drawn.chart);
         // Asked to arrange what is arranged already, nothing is left to change.
         const still = (meant.said as { arrange?: unknown }).arrange === true && !(done.said as { items: unknown[] }).items.length;
-        return [live, still ? live : { ...patched(live, done.said), id: board.id }, meant, done.notes] as const;
+        return [live, still ? live : { ...patched(live, done.said), id: board.id }, meant, [...drawn.notes ?? [], ...done.notes]] as const;
       };
       // What is done to it here is what is written: see `changeIn` for why nothing else.
       let worked!: ReturnType<typeof work>;

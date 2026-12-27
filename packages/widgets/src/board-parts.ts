@@ -2,8 +2,10 @@
 // canvas, so that it can be asked for where there is no browser.
 
 import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
-import type { Board, Node, Part, Tone } from './board.ts';
+import { dressed } from './board-looks.ts';
+import { SIZES, type Board, type Drawn, type Node, type Part, type Tone } from './board.ts';
 import { CHARTS } from './board-kinds/charts.ts';
+import { DRAWINGS } from './board-kinds/drawn.ts';
 import { CONTENT } from './board-kinds/content.ts';
 import { PLOT } from './board-kinds/plot.ts';
 import { FLOWS } from './board-kinds/flows.ts';
@@ -16,7 +18,7 @@ const KNOW = '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>';
 const SIGNS: Record<Tone, string> = { gray: KNOW, blue: KNOW, green: '<circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.7 2.7L16 9.5"/>', yellow: CAREFUL, orange: CAREFUL, red: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>' };
 
 /** Each as the interface draws it (packages/ui/src/parts.css): `first` is the first line of its words, `rest` the others. */
-const DRAWN: Record<Part, Draw> = {
+const DRAWN: Record<Exclude<Part, Drawn>, Draw> = {
   ...SHAPES, ...CONTENT, ...CHARTS, ...FLOWS, chart: PLOT,
   card: (first, rest) => `<div class="ink-card ink-about"><h3>${escaped(first)}</h3>${rest.length ? `<p>${lined(rest)}</p>` : ''}</div>`,
   button: (first) => `<span class="button button-main ink-fill">${escaped(first)}</span>`,
@@ -34,12 +36,15 @@ const DRAWN: Record<Part, Draw> = {
 };
 
 /** What a component shows: its HTML with these words in it. */
-export function partHtml(item: Pick<Node, 'kind' | 'text' | 'tone'> & { w?: number; h?: number }, parts: Board['parts'] = {}): string {
+export function partHtml(item: Partial<Node> & Pick<Node, 'kind'>, parts: Board['parts'] = {}): string {
   const [first = '', ...rest] = (item.text ?? '').split('\n');
-  const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Part] : null;
+  const known = Object.hasOwn(DRAWN, item.kind) ? DRAWN[item.kind as Exclude<Part, Drawn>] : null;
+  const free = Object.hasOwn(DRAWINGS, item.kind) ? DRAWINGS[item.kind as Drawn] : null;
+  const [w, h] = free ? SIZES[item.kind as Drawn] : [0, 0];
+  const { classes, style } = dressed(item);
   const own = Object.hasOwn(parts, item.kind) ? parts[item.kind] : null;
   // One a board brings was written by somebody. It is held to what a block somebody defined is (safe.ts), and
   // its links lead nowhere: this is drawn in the app itself.
-  const inside = known ? known(first, rest, item.text ?? '', item.w, item.tone, item.h) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
-  return `<div class="ink-part tone-${item.tone ?? 'none'}">${inside}</div>`;
+  const inside = free ? free({ ...item, w: item.w ?? w, h: item.h ?? h }) : known ? known(first, rest, item.text ?? '', item.w, item.tone, item.h) : own ? safeHtml(own.html.replace(/\{(title|body)\}/gu, (_, what: string) => (what === 'title' ? escaped(first) : lined(rest))), '').replace(/<(\/?)a(?=[\s>])/gu, '<$1span') : '';
+  return `<div class="ink-part tone-${item.tone ?? 'none'}${classes}"${style ? ` style="${escaped(style)}"` : ''}>${inside}</div>`;
 }
