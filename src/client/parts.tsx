@@ -160,8 +160,10 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [bad, setBad] = React.useState<string | null>(null);
-  const save = () => {
-    if (draft === null) { onLeave?.(); return; }
+  const save = (field: HTMLInputElement) => {
+    // What is to be pasted is often fetched in another window: the caret is still in here then.
+    const left = () => { if (document.activeElement !== field) onLeave?.(); };
+    if (draft === null) { left(); return; }
     const checked = check ? check(draft.trim()) : { good: draft.trim() };
     if ('bad' in checked) {
       setBad(checked.bad);
@@ -169,7 +171,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
     }
     if (checked.good !== value) onSave(checked.good);
     setDraft(null);
-    onLeave?.();
+    left();
   };
   return (
     <span className="line" data-bad={bad ? '' : undefined}>
@@ -185,7 +187,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
         autoComplete="off" data-1p-ignore=""
         autoFocus={autoFocus}
         onChange={(event) => { setBad(null); setDraft(event.target.value); }}
-        onBlur={save}
+        onBlur={(event) => save(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter') event.currentTarget.blur();
