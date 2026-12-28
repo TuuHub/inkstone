@@ -243,8 +243,8 @@ function MusicView({ node, editor, getPos, selected, updateAttributes }: NodeVie
         <p><strong>{issue}</strong></p>
         {live && (
           <span>
-            {!missing && <Button onClick={() => setAttempt((n) => n + 1)}>{t('Try again')}</Button>}
             <Button onClick={() => setChanging(true)}>{t('Change song')}</Button>
+            {!missing && <Button kind="plain" onClick={() => setAttempt((n) => n + 1)}>{t('Try again')}</Button>}
           </span>
         )}
       </div>

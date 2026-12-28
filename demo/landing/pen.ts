@@ -1,4 +1,4 @@
-// What is written with a red pen on the first page. A stroke is a line through a
+// What is written by hand on the first page. A stroke is a line through a
 // few points, drawn as a broad nib draws it: wide across the nib and thin along it.
 
 type Point = [x: number, y: number];
@@ -48,21 +48,3 @@ export function stroke(points: Point[], pressing = 1): Stroke {
     long: Math.ceil(long) + 2,
   };
 }
-
-const some = (points: Point[], x: number, y = 0): Point[] => points.map(([across, down]) => [across + x, down + y]);
-const one: Point[] = [[2, 16], [13, 4], [12, 30], [10, 60]];
-const two: Point[] = [[1, 17], [8, 5], [20, 3], [27, 13], [21, 29], [9, 45], [1, 58], [14, 56], [33, 55]];
-/** 1 + 1 = 2, in 236 by 72 from -4. */
-export const SUM: Stroke[] = [
-  some(one, 4, 2),
-  [[40, 38], [55, 36.5], [73, 34]],
-  [[58, 18], [57, 36], [55, 55]],
-  some(one, 96),
-  [[134, 30], [148, 28], [166, 27]],
-  [[132, 45], [148, 44], [167, 42]],
-  some(two, 196, -1),
-].map((points) => stroke(points as Point[]));
-/** And whoever looks it over agrees. */
-export const TICK: Stroke = stroke([[258, 34], [272, 54], [286, 34], [310, 4]], 1.25);
-/** Through a letter, in 60 by 60. */
-export const STRUCK: Stroke = stroke([[1, 41], [16, 33], [38, 27], [59, 14]], 1.7);

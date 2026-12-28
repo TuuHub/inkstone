@@ -198,7 +198,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               <div className="publish-foot">
                 <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>
                 <Button kind="plain" disabled={held} onClick={() => setAt(asLocal(due.trouble ? nextMorning() : new Date(due.at)))}>{t('Change time')}</Button>
-                <Button kind={due.trouble ? 'main' : 'plain'} disabled={held || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
+                <Button kind="main" disabled={held || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
               </div>
             </>
           ) : canSend ? (
