@@ -203,7 +203,7 @@ function Runs() {
           {newer
             ? (
               <>
-                <Button kind="plain" onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
+                <Button kind={offered ? 'quiet' : 'plain'} onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
                 {offered && <Button kind="plain" disabled={under} onClick={() => void update()}>{under ? t('Updating') : t('Update')}</Button>}
               </>
             )

@@ -248,11 +248,21 @@ test('whoever has a post open hears at once what changes about it, the others a 
   // After a pause nobody waits.
   title('1');
   await until(() => near.all().includes('1') && far.all().includes('1'));
-  // Each goes out before the next, and nobody waits for it to arrive: on a slow machine that takes longer than the others are left waiting.
-  for (const words of ['2', '3', '4']) { title(words); await new Promise((done) => { setImmediate(done); }); }
-  await until(() => far.all().includes('4'));
-  expect(far.heard).toEqual([['1'], ['2', '3', '4']]);
-  expect(near.heard).toEqual([['1'], ['2'], ['3'], ['4']]);
+  // Each goes out before the next, and nobody waits for it to arrive. A machine that took longer over the three than the others are left waiting is asked again.
+  let words: string[];
+  let from: number;
+  let round = 0;
+  do {
+    await until(() => far.all().length === near.all().length);
+    for (const one of [near, far]) one.heard.length = 0;
+    words = ['a', 'b', 'c'].map((letter) => `${letter}${round}`);
+    round += 1;
+    from = performance.now();
+    for (const one of words) { title(one); await new Promise((done) => { setImmediate(done); }); }
+  } while (performance.now() - from > 100);
+  await until(() => far.all().includes(words.at(-1)!));
+  expect(far.heard).toEqual([words]);
+  expect(near.heard).toEqual(words.map((one) => [one]));
 
   // What it asked for does not wait, and does not go past what does.
   title('5');
@@ -260,7 +270,7 @@ test('whoever has a post open hears at once what changes about it, the others a 
   expect(far.all()).not.toContain('5');
   far.say({ type: 'ping' });
   await until(() => far.all().includes('pong'));
-  expect(far.heard.slice(2)).toEqual([['5'], ['pong']]);
+  expect(far.heard.slice(1)).toEqual([['5'], ['pong']]);
 
   // It is still told when something after it could not be put by.
   await Bun.sleep(250);
@@ -276,5 +286,5 @@ test('whoever has a post open hears at once what changes about it, the others a 
   await until(() => far.all().filter((word) => word === 'pong').length === 2);
   db.transaction = real;
   expect(fails).toBeGreaterThan(0);
-  expect(far.heard.slice(4)).toEqual([['6'], ['7'], ['pong']]);
+  expect(far.heard.slice(3)).toEqual([['6'], ['7'], ['pong']]);
 });

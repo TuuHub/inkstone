@@ -95,6 +95,35 @@ test('a button is given its height, and the rest follows', async () => {
   expect(rules.filter(([, , said]) => /(?:^|[;\s])(?:height|font-size|font|border-radius):/u.test(said!)).map(([, name]) => name!.trim())).toEqual([]);
 });
 
+/** The buttons with words that are written one under the other, each on a line of its own: how each is drawn. */
+const rowsOf = (code: string) => {
+  const rows: { at: number; room: string; kinds: string[] }[] = [];
+  for (const [at, line] of code.split('\n').entries()) {
+    const found = /^(\s*)(?:\{[^?]*&& )?<Button\b(.*)>[^<>]+<\/Button>\}?$/u.exec(line);
+    if (!found) continue;
+    const kind = /(?:^|\s)kind=(?:"(\w+)"|(\{[^}]*\}))/u.exec(found[2]!);
+    const last = rows.at(-1);
+    if (last && last.room === found[1] && last.at + last.kinds.length === at) last.kinds.push(kind?.[1] ?? kind?.[2] ?? 'quiet');
+    else rows.push({ at, room: found[1]!, kinds: [kind?.[1] ?? kind?.[2] ?? 'quiet'] });
+  }
+  return rows.filter(({ kinds }) => kinds.length > 1);
+};
+const outOfOrder = (code: string) => rowsOf(code).filter(({ kinds }) => kinds.some((kind, i) => i > 0 && kind === kinds[i - 1]) || kinds.slice(0, -1).some((kind) => kind === 'main' || kind === 'danger')).map(({ at, kinds }) => `${at + 1}: ${kinds.join(', ')}`);
+
+test('of what can be done side by side one thing stands out, and stands last', async () => {
+  const drawn = (...kinds: string[]) => kinds.map((kind) => `  <Button${kind && ` kind="${kind}"`} onClick={() => go()}>{t('Go')}</Button>`).join('\n');
+  expect(outOfOrder(drawn('', 'plain', 'main'))).toEqual([]);
+  expect(outOfOrder(drawn('', '', 'plain'))).toEqual(['1: quiet, quiet, plain']);
+  expect(outOfOrder(drawn('main', ''))).toEqual(['1: main, quiet']);
+  let rows = 0;
+  for (const file of [...new Bun.Glob('src/client/**/*.tsx').scanSync(), ...new Bun.Glob('packages/ui/src/*.tsx').scanSync()]) {
+    const code = await Bun.file(file).text();
+    rows += rowsOf(code).length;
+    expect([file, outOfOrder(code)]).toEqual([file, []]);
+  }
+  expect(rows).toBeGreaterThan(20);
+});
+
 test('room and heights go in steps of 4', () => {
   const all = [...tokens.matchAll(/--((?:space|size|radius)-[\w-]+): (\d+)px/gu)];
   expect(all.length).toBeGreaterThan(15);
@@ -120,4 +149,12 @@ test('what the parts are called is drawn in their own sheets', async () => {
     const names = [...(await Bun.file(file).text()).matchAll(/className="([^"]+)"/gu)].flatMap(([, all]) => all!.split(' '));
     expect([file, names.filter((name) => !new RegExp(`\\.${name}(?![\\w-])`, 'u').test(drawn))]).toEqual([file, []]);
   }
+});
+
+test('what is put into a text has a sign of its own, and not that of a tool to draw with', async () => {
+  const [slash, canvas] = await Promise.all(['src/client/editor/Slash.tsx', 'src/client/board/Canvas.tsx'].map((file) => Bun.file(file).text()));
+  const tools = [.../const TOOL_ICONS = \{([^}]+)\}/u.exec(canvas!)![1]!.matchAll(/: '(\w+)'/gu)].map(([, name]) => name);
+  const put = [...slash!.matchAll(/\bicon\('(\w+)'\)/gu)].map(([, name]) => name);
+  expect(tools.length).toBeGreaterThan(4);
+  expect(put.filter((name) => tools.includes(name))).toEqual([]);
 });
