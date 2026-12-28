@@ -2,6 +2,7 @@
 
 import { iconHtml, type IconName } from '../packages/ui/src/icons.tsx';
 import type { Checks, Standing } from './checks.ts';
+import { WAVE } from './mark.ts';
 import type { Invited, Member } from './members.ts';
 import type { Settings, Shown } from './settings.ts';
 
@@ -162,7 +163,9 @@ ${body}
 </html>`;
 
 const logo = (size: number) => `<img class="logo" src="/icon.svg" alt="" width="${size}" height="${size}" />`;
-const small = (inner: string) => `<main class="small">${logo(48)}${inner}</main>`;
+/** Whose it is, at the foot of every page. */
+const foot = (more = '') => `<footer><div><a class="maker" href="https://tuuhub.com">${WAVE}TuuHub</a>${more}</div></footer>`;
+const small = (inner: string) => `<main class="small">${logo(48)}${inner}</main>\n${foot()}`;
 const iconButton = (icon: IconName, name: string, more: string) => `<button type="button" class="button button-icon" title="${quote(name)}" aria-label="${quote(name)}" ${more}>${iconHtml(icon)}</button>`;
 /** Whoever has no picture. */
 const initial = (name: string) => `<span class="face" aria-hidden="true">${quote([...name][0]?.toUpperCase() ?? '')}</span>`;
@@ -234,7 +237,7 @@ const hand = (words: Words) => dialog('hand', `
 <div class="dialog-foot"><button class="button button-plain">${words.done}</button></div>`);
 
 interface In { words: Words; me: Member; set: Settings }
-function drawIn({ words, me, set }: In, at: '/' | '/people', title: string, body: string, foot: string, dialogs = '', says: Record<string, unknown> = {}): string {
+function drawIn({ words, me, set }: In, at: '/' | '/people', title: string, body: string, count: string, dialogs = '', says: Record<string, unknown> = {}): string {
   const place = (path: string, name: string) => `<a class="button" href="${path}"${path === at ? ' aria-current="page"' : ''}>${name}</a>`;
   const repo = quote(set.repo);
   return draw(words, `${title} · Inkstone`, at === '/' ? 'list' : 'people', `
@@ -248,7 +251,7 @@ ${me.owner ? '' : `<button type="button" class="row" data-do="device">${iconHtml
 <button type="button" class="row" data-do="out">${iconHtml('out')}<span class="row-label">${words.out}</span></button>
 </div>
 <main>${body}</main>
-<footer><div><a class="button" href="https://github.com/${repo}">${iconHtml('github')}${repo}</a><span data-foot>${foot}</span></div></footer>
+${foot(`<span data-foot>${count}</span><a class="button button-icon" href="https://github.com/${repo}" title="${repo}" aria-label="${repo}">${iconHtml('github')}</a>`)}
 ${dialogs}${hand(words)}
 <p class="note-over" role="alert"></p>`, { copied: words.copied, copy: words.copy, handTitle: words.handTitle, deviceTitle: words.deviceTitle, ...says });
 }

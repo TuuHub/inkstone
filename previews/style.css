@@ -15,7 +15,7 @@ label { font: var(--font-ui); color: var(--ink-2); }
 
 /* --- The door itself, and what stands in for a preview ------------------------------------- */
 
-.small { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; width: min(320px, 100% - 2 * var(--space-6)); margin: 0 auto; padding: var(--space-12) 0 max(12dvh, var(--space-12)); text-align: center; }
+.small { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; width: min(320px, 100% - 2 * var(--space-6)); margin: 0 auto; padding: var(--space-12) 0; text-align: center; }
 .small .logo { margin-bottom: var(--space-5); }
 .small h1 { font: var(--font-head); letter-spacing: var(--track-head); }
 .small p { margin-top: var(--space-1); color: var(--ink-2); text-wrap: balance; }
@@ -104,8 +104,12 @@ span.state { pointer-events: none; }
 .none h2 { font: var(--font-lead); font-weight: var(--weight-strong); }
 .none p { color: var(--ink-2); }
 
-footer > div { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) 0 max(var(--space-3), env(safe-area-inset-bottom)); border-top: var(--hair) solid var(--line); font: var(--font-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
-footer .button { margin-left: calc(var(--space-2) * -1); padding: 0 var(--space-2); font: var(--font-note); color: var(--ink-3); }
+footer > div { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) 0 max(var(--space-4), env(safe-area-inset-bottom)); border-top: var(--hair) solid var(--line); font: var(--font-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+footer .button { --h: var(--size-l); margin-right: calc(var(--space-2) * -1); }
+.maker { display: flex; align-items: center; gap: var(--space-2); margin-right: auto; border-radius: var(--radius-xs); color: var(--ink); font: var(--font-lead); font-weight: 650; letter-spacing: var(--track-name); }
+.wave { width: 28px; height: 28px; fill: currentColor; }
+.small + footer > div { justify-content: center; border: 0; padding-bottom: max(var(--space-8), env(safe-area-inset-bottom)); }
+.small + footer .maker { margin: 0; }
 
 /* --- What is asked ------------------------------------------------------------------------- */
 
