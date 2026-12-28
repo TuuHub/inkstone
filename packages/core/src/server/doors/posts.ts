@@ -19,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator, whoIs } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -57,7 +57,14 @@ export const posts = (house: House) => {
     .post('/posts/:id/publish', publishes, out, async (c) => {
       const id = c.req.param('id');
       const { seen: saw } = await sent<{ seen: Pick<Sighting, 'sync' | 'revisions'> }>(c);
-      const went = await releases.publish(id, c.get('me').id, { sync: Number.isInteger(saw?.sync) ? saw!.sync : undefined, revisions: saw?.revisions ?? {} });
+      const by = c.get('me').id;
+      const allowed = (post: Post) => {
+        const me = whoIs(c.req.raw);
+        return me?.id === by && mayAt(me, 'publish', post);
+      };
+      const here = store.get('post', id);
+      if (!here || !allowed(here)) return no(404);
+      const went = await releases.publish(id, by, { sync: Number.isInteger(saw?.sync) ? saw!.sync : undefined, revisions: saw?.revisions ?? {} }, allowed);
       if (went && 'release' in went) unread.keep(id);
       return went ? json(went, 'issues' in went ? 422 : 'behind' in went ? 409 : 200) : no(404);
     })
