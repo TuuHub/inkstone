@@ -9,7 +9,7 @@ import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
 import { maySome } from '#core/shared/may.ts';
-import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { bodyId, ID, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
 import { builtIns } from '#core/shared/templates.ts';
 import { settle, teachMarkdown } from '#text/markdown.ts';
 import { readHighlights } from '#text/marks.ts';
@@ -91,7 +91,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     if (post.translates) continue;
     const slug = space.kind === 'site' ? slugs.get(post)! : cleanSlug(post);
     const same = sync.posts.find((other) => other.id === post.id) ?? sync.posts.find((other) => other.space === space.id && (space.kind === 'site' ? slug && other.slug === slug : other.title === post.title));
-    const id = same?.id ?? (slug && space.kind === 'site' ? bySlug.get(slug) : undefined) ?? post.id ?? crypto.randomUUID();
+    const id = same?.id ?? (slug && space.kind === 'site' ? bySlug.get(slug) : undefined) ?? (post.id && ID.test(post.id) ? post.id : crypto.randomUUID());
     ids.set(post, id);
     if (slug && !bySlug.has(slug)) bySlug.set(slug, id);
     if (post.id) renamed.set(post.id, id);

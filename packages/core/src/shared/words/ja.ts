@@ -351,6 +351,7 @@ export const ja = {
   '{n} page|{n} pages': '{n}ページ',
   '{n} empty page|{n} empty pages': '{n}件の空のページ',
   '{n} comment|{n} comments': '{n}件のコメント',
+  'Could not keep published status': '公開状態を維持できませんでした',
   'Keep published status': '公開状態を維持',
   'Sign in on another device': '別のデバイスでログイン',
   'New device': '新しいデバイス',
