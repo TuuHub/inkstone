@@ -2959,6 +2959,55 @@ test('a pointer on its way to the menu beside a row does not lose it', async ({ 
   await expect(entry).not.toHaveAttribute('data-opened');
 });
 
+test('a menu beside a row that a key opened waits for the pointer', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  await page.keyboard.press('Shift+E');
+  const pdf = page.getByRole('menuitem', { name: 'PDF', exact: true });
+  await expect(page.locator('.menu-beside[data-placed]')).toBeVisible();
+  // From the button that opened it, over the rows that lie between.
+  const [from, to] = [(await more.boundingBox())!, (await pdf.boundingBox())!];
+  const [x, y, toX, toY] = [from.x + from.width / 2, from.y + from.height / 2, to.x + 30, to.y + to.height / 2];
+  for (let step = 1; step <= 20; step += 1) await page.mouse.move(x + ((toX - x) * step) / 20, y + ((toY - y) * step) / 20);
+  await expect(pdf).toBeFocused();
+  const saved = page.waitForEvent('download');
+  await page.mouse.click(toX, toY);
+  expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+});
+
+test('whoever clicks anywhere under a text and types writes, and presses no shortcut', async ({ inside: page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('c');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+  await page.keyboard.type('A day out');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('We left early.');
+  const { pathname } = new URL(page.url());
+  const text = (await textOf(page).boundingBox())!;
+  const desk = (await page.locator('.desk').boundingBox())!;
+  const low = desk.y + desk.height - 60;
+  // Far under the last line, and beside where the lines are.
+  for (const [x, words] of [[text.x + 200, 'A good day.'], [desk.x + 12, 'Home by dark.']] as const) {
+    await page.keyboard.press('Escape');
+    await expect(textOf(page)).not.toBeFocused();
+    await page.mouse.click(x, low);
+    await expect(textOf(page)).toBeFocused();
+    await page.keyboard.type(words);
+    await expect(textOf(page).locator(':scope > :last-child')).toHaveText(words);
+  }
+  expect(new URL(page.url()).pathname).toBe(pathname);
+  // In its Markdown too.
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.mouse.click(text.x + 200, low);
+  await expect(sourceOf(page)).toBeFocused();
+  await page.keyboard.type(' At last.');
+  await expect(sourceOf(page)).toContainText('Home by dark. At last.');
+});
+
 test('what a sign means is said beside it, and the next one at once', async ({ inside: page }) => {
   await page.goto('/all');
   const tip = page.getByRole('tooltip');
