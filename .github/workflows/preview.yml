@@ -5,24 +5,63 @@ name: Preview
 on:
   pull_request:
     types: [opened, reopened, synchronize, closed]
+  # For those that nobody pushes to: GitHub runs nothing for them by itself.
+  workflow_dispatch:
+    inputs:
+      pr: { description: 'Numbers of pull requests, such as 12 34. Without any it is all whose newest commit does not run.' }
 
 permissions:
   contents: read
 
-concurrency:
-  group: preview-${{ github.event.number }}
-  cancel-in-progress: true
-
 env:
   IMAGE: ghcr.io/tuuhub/inkstone-preview
   DOOR: https://inkstone.tuu.cat
-  PR: ${{ github.event.number }}
-  COMMIT: ${{ github.event.pull_request.head.sha }}
 
 jobs:
+  which:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      all: ${{ steps.which.outputs.all }}
+    steps:
+      - id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.pr }}
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | .number]")
+          all='[]'
+          for pr in $(jq -r '.[]' <<< "$open"); do
+            one=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '{pr: .number, commit: .head.sha, mergeable}')
+            if [[ $ASKED ]]; then [[ " $ASKED " == *" $pr "* ]] || continue
+            elif [[ $(curl -fsS --max-time 10 "$DOOR/status/$pr" | jq -r .commit) == "$(jq -r .commit <<< "$one")" ]]; then continue; fi
+            # As it will be on main, or as it is where the two do not go together.
+            all=$(jq -c --argjson one "$one" '. + [$one | {pr, commit, ref: (if .mergeable == false then .commit else "refs/pull/\(.pr)/merge" end)}]' <<< "$all")
+          done
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+
   # What comes from a repository of somebody else is not run on ours. Whoever has read it can push it to a branch here.
   up:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    name: up
+    needs: which
+    if: >-
+      !cancelled() && (needs.which.outputs.all || '[]') != '[]' ||
+      !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        # The one that this is about, or each that `which` found.
+        one: ${{ fromJSON(needs.which.outputs.all || '[{}]') }}
+    concurrency:
+      group: preview-${{ matrix.one.pr || github.event.number }}
+      cancel-in-progress: true
+    env:
+      PR: ${{ matrix.one.pr || github.event.number }}
+      COMMIT: ${{ matrix.one.commit || github.event.pull_request.head.sha }}
+      CODE: ${{ matrix.one.ref && 'code' || '.' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -33,6 +72,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # As it will be on main.
         with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.one.ref
+        with: { persist-credentials: false, ref: '${{ matrix.one.ref }}', path: code }
       - name: Say that it is built
         env:
           GH_TOKEN: ${{ github.token }}
@@ -43,7 +85,7 @@ jobs:
           docker build --target demo --provenance=false --tag "$IMAGE:pr-$PR" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$COMMIT" \
-            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CODE"
       - name: Push
         env:
           TOKEN: ${{ github.token }}
@@ -71,6 +113,12 @@ jobs:
   # The server has stopped it already, as it is no longer open. This clears the registry.
   down:
     if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: preview-${{ github.event.number }}
+      cancel-in-progress: true
+    env:
+      PR: ${{ github.event.number }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
