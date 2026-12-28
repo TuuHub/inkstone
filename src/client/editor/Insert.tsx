@@ -60,7 +60,13 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
 
   // What is taken by the handle goes where the pointer is, also when that is beside the text.
   React.useEffect(() => {
-    const carry = carryBlocks(editor.view, host.current!, scroller ?? host.current!, (on) => { carried.current = on; pointed.current = null; look(); });
+    const carry = carryBlocks(editor.view, host.current!, scroller ?? host.current!, (on) => {
+      carried.current = on;
+      pointed.current = null;
+      // What a menu says is about the block at that place, and another will be there.
+      if (on) { setHeld(null); setOpen(false); }
+      look();
+    });
     setCarry(carry);
     editor.on('transaction', carry.changed);
     return () => { editor.off('transaction', carry.changed); carry.stop(); };

@@ -17,7 +17,7 @@ const HERE = '.side, .head-side, .hang, dialog';
 const HOLDS = '[data-opened], [aria-haspopup][aria-expanded="true"], dialog[open], input:focus';
 
 /** What goes on the button. */
-export type Peeks = Required<Pick<React.DOMAttributes<HTMLElement>, 'onPointerMove' | 'onPointerLeave' | 'onPointerDown'>>;
+export type Peeks = Required<Pick<React.DOMAttributes<HTMLElement>, 'onPointerMove' | 'onPointerLeave' | 'onPointerDown'>> & { 'data-tip': undefined };
 
 /** Whether it is out, and what brings it out. `away`: it is put away, and there is a button for it. */
 export function usePeek(away: boolean, app: React.RefObject<HTMLElement | null>): [peek: boolean, peeks: Peeks] {
@@ -26,6 +26,8 @@ export function usePeek(away: boolean, app: React.RefObject<HTMLElement | null>)
   const peeks = React.useMemo<Peeks>(() => {
     let met: HTMLElement | null = null;
     return {
+      // What it does is seen, and words would lie over that.
+      'data-tip': undefined,
       // Not on entering: the button also comes to stand under a pointer that rests, once the sidebar is put away with the keys.
       onPointerMove: (event) => {
         if (event.pointerType !== 'mouse' || event.buttons || met === event.currentTarget || !moved(event)) return;

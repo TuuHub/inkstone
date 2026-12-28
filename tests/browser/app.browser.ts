@@ -934,6 +934,88 @@ test('a block that is carried past the end of what is seen goes on to the end of
   expect(await order()).toEqual(before);
 });
 
+test('a block that is carried leaves no menu behind, is not held without a press, and is where its copy falls', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  // So narrow the page itself scrolls.
+  await page.setViewportSize({ width: 820, height: 700 });
+  for (let line = 1; line < 50; line++) { await page.keyboard.type(`Line ${line}`); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Line 50');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const line = (which: number) => text.locator('p', { hasText: new RegExp(`^Line ${which}$`, 'u') });
+  const order = () => text.locator('p').allInnerTexts();
+  const grip = page.locator('.ed-grip');
+  const carried = page.locator('.ed-carried');
+  const point = async (which: number) => {
+    const box = (await line(which).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 14);
+    await expect.poll(async () => { const at = await grip.boundingBox(); return at && Math.abs(at.y + at.height / 2 - box.y - 14); }).toBeLessThan(6);
+    await grip.hover();
+    return box;
+  };
+
+  // Its menu is open, and would be about whatever stands there next.
+  await point(4);
+  await grip.click();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  const [grab, first] = [(await grip.boundingBox())!, (await line(1).boundingBox())!];
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + 60, first.y + 4, { steps: 6 });
+  await expect(carried).toHaveCount(1);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).slice(0, 4)).toEqual(['Line 4', 'Line 1', 'Line 2', 'Line 3']);
+  await expect(carried).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  // A menu of the browser's own keeps to itself that the button is up again.
+  await point(3);
+  await page.evaluate(() => window.addEventListener('pointerup', (event) => event.stopImmediatePropagation(), { capture: true, once: true }));
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.move(first.x + 60, first.y + 200, { steps: 4 });
+  await expect(carried).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-carried');
+  // It was a click on the handle after all.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  // A wheel goes as far as ever, and the line with the text.
+  await page.mouse.move(first.x + 60, first.y + 300);
+  await point(8);
+  await page.mouse.down();
+  await page.mouse.move(first.x + 60, 350, { steps: 6 });
+  const aim = page.locator('.ed-aim[data-on]');
+  await expect(aim).toHaveCount(1);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => scrollY)).toBe(400);
+  await expect.poll(async () => Math.abs((await aim.boundingBox())!.y - 350)).toBeLessThan(30);
+
+  // The text goes on scrolling while it falls: where the copy is last seen, there is the block.
+  await page.evaluate(() => {
+    const seen: { copy: number; block: number }[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      const copy = document.querySelector('.ed-carried p');
+      const block = [...document.querySelectorAll('.ed-host [contenteditable] > p')].find((one) => one.textContent === 'Line 8');
+      if (copy && block) seen.push({ copy: copy.getBoundingClientRect().top, block: block.getBoundingClientRect().top });
+      if (copy) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.mouse.up();
+  for (let turn = 0; turn < 8; turn++) { await page.mouse.wheel(0, 20); await page.waitForTimeout(16); }
+  await expect(carried).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
+  const last = await page.evaluate(() => (window as unknown as { seen: { copy: number; block: number }[] }).seen.at(-1)!);
+  expect(Math.abs(last.copy - last.block)).toBeLessThan(4);
+});
+
 test('a block can be carried while somebody else writes, and falls without a jump', async ({ inside: page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'New post' }).first().click();
@@ -972,6 +1054,13 @@ test('a block can be carried while somebody else writes, and falls without a jum
   await expect.poll(() => text.locator('p', { hasText: 'One' }).boundingBox().then((box) => Math.round(box!.y - one.y))).toBeGreaterThan(20);
   await expect(page.locator('.ed-carried')).toContainText('Three');
   await expect(aim).toHaveCount(1);
+  // In what is carried too: that is no reason to take it out of a hand.
+  await theirs.locator('p', { hasText: 'Three' }).click();
+  await other.keyboard.press('End');
+  await other.keyboard.type('!');
+  await expect(text).toContainText('Three!');
+  await expect(page.locator('.ed-carried')).toHaveCount(1);
+  await expect(aim).toHaveCount(1);
 
   // Where the one below is from then on, picture by picture.
   await page.evaluate(() => {
@@ -982,7 +1071,7 @@ test('a block can be carried while somebody else writes, and falls without a jum
     requestAnimationFrame(look);
   });
   await page.mouse.up();
-  await expect.poll(kinds).toBe('Three, One, Two and more, Four');
+  await expect.poll(kinds).toBe('Three!, One, Two and more, Four');
   await expect.poll(() => page.evaluate(() => (window as unknown as { seen: number[] }).seen.length)).toBe(40);
   const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
@@ -1732,6 +1821,20 @@ test.describe('on a phone', () => {
     await touch('touchEnd');
     await expect(lifted).toHaveCount(0);
     expect(await text.locator('> *').first().evaluate((element) => element.tagName)).toBe('H2');
+
+    // Safari lays its keyboard over the page: just above that the text goes on, and not only behind it.
+    await words.tap();
+    await expect(grip).toBeVisible();
+    await page.evaluate(() => Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => 460 }));
+    const again = (await grip.boundingBox())!;
+    const [left, top, went] = [again.x + again.width / 2, again.y + again.height / 2, await page.evaluate(() => scrollY)];
+    await touch('touchStart', left, top);
+    await go(left, top, 440);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(went + 100);
+    await page.keyboard.press('Escape');
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    await page.evaluate(() => Reflect.deleteProperty(window.visualViewport!, 'height'));
 
     const picture = text.locator('.ed-figure').first();
     const look = async () => { await picture.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 300)); return (await picture.boundingBox())!.y + 60; };
@@ -2752,6 +2855,8 @@ test.describe('the sidebar that was put away', () => {
       await button(page).hover();
       await expect(search(page)).toBeInViewport();
       await page.waitForTimeout(1200);
+      // What the button does is seen, so no words lie over it.
+      await expect(page.locator('.tip')).toHaveCount(0);
       // On the way into it, at the edge of the window beside it, and back.
       await page.locator('.side').getByRole('link', { name: 'Drafts' }).first().hover();
       await page.waitForTimeout(500);

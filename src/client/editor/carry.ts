@@ -13,8 +13,8 @@ import type { EditorView } from '@tiptap/pm/view';
 import { still } from '#ui/hooks.ts';
 import { isMac } from '#ui/keys.ts';
 import { Pace, spring, sprung } from '#ui/spring.ts';
-import { frameOf, scrollerOf } from '../scroll.ts';
-import { Field, seenOf, standingAt, type Aim, type Span, type Standing } from './aim.ts';
+import { frameOf, onScroll, scrollerOf } from '../scroll.ts';
+import { Field, onItsWay, seenOf, standingAt, type Aim, type Span, type Standing } from './aim.ts';
 import { endStep } from './paste.ts';
 
 interface Point { x: number; y: number }
@@ -80,6 +80,13 @@ function copyOf(from: Element): Element {
   return copy;
 }
 
+/** What is seen of the text. Safari on a phone lays the keyboard over it, and what is behind that is not. */
+function seenIn(view: EditorView): { top: number; bottom: number } {
+  const { top, bottom } = frameOf(view.dom);
+  const seen = window.visualViewport;
+  return { top, bottom: seen ? Math.min(bottom, seen.offsetTop + seen.height) : bottom };
+}
+
 /** What goes with the pointer. It hangs on it by the point where it was taken. */
 class Card {
   readonly element = document.createElement('div');
@@ -126,8 +133,9 @@ class Card {
   }
 
   /** Falls to where the block stands, on from as fast as the hand was, and becomes it. `from`: how much is seen of that until then. */
-  land(parts: HTMLElement[], from: number, span: Span | null, thrown: Point): void {
+  land(view: EditorView, parts: HTMLElement[], from: number, span: Span | null, thrown: Point): void {
     if (still() || !span) { this.element.remove(); return; }
+    this.#follow(view, parts[0]!);
     const end = { x: span.left - this.#hold.x, y: span.top - this.#hold.y };
     const way = { x: this.#at.x - end.x, y: this.#at.y - end.y };
     const [x, y] = (['x', 'y'] as const).map((side) => {
@@ -153,6 +161,18 @@ class Card {
     this.#sheet.animate({ backgroundColor: 'transparent', boxShadow: '0 0 0 0 transparent', opacity: 1 }, { duration: how.duration * 0.5, delay: how.duration * 0.15, easing: 'ease-in', fill: 'forwards' });
     for (const part of parts) part.animate({ opacity: [from, 1] }, { duration: 60, delay: swap - 20, fill: 'backwards' });
     void this.element.animate({ opacity: [1, 0] }, { duration: 90, delay: swap, fill: 'forwards' }).finished.finally(() => this.element.remove());
+  }
+
+  /** The text may go on scrolling while it falls, or somebody write above it. */
+  #follow(view: EditorView, part: HTMLElement): void {
+    const rests = () => part.getBoundingClientRect().top - onItsWay(part, view.dom);
+    const was = rests();
+    const step = () => {
+      if (!this.element.isConnected) return;
+      if (part.isConnected) this.element.style.top = `${rests() - was}px`;
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 }
 
@@ -228,6 +248,7 @@ class Carrying {
   readonly #line: Line;
   readonly #pace = { x: new Pace(), y: new Pace() };
   readonly #watch: ResizeObserver;
+  readonly #unhear: () => void;
   /** Lies over the page, so that the hand looks the same everywhere and nothing under it stirs. To say so of all that is on the page takes longer than a picture. */
   readonly #hand = document.createElement('div');
   #pale: Animation[] = [];
@@ -252,8 +273,14 @@ class Carrying {
     document.documentElement.dataset.carried = '';
     this.#hand.className = 'ed-hand';
     // What lies over all of it is no part of what scrolls.
-    this.#hand.addEventListener('wheel', ({ deltaY, deltaMode }) => { scrollerOf(view.dom).scrollTop += deltaY * (deltaMode ? 20 : 1); this.#look(); }, { passive: true });
+    this.#hand.addEventListener('wheel', (event) => {
+      if (event.ctrlKey) return;
+      // Where the page itself scrolls it would do so once more.
+      event.preventDefault();
+      scrollerOf(view.dom).scrollTop += event.deltaY * (event.deltaMode ? 20 : 1);
+    }, { passive: false });
     host.append(this.#hand);
+    this.#unhear = onScroll(scrollerOf(view.dom), () => this.#look());
     // A picture may only come now, and what is under it goes down.
     this.#watch = new ResizeObserver(() => { this.#field.forget(); this.#look(true); });
     this.#watch.observe(view.dom);
@@ -294,7 +321,7 @@ class Carrying {
       if (node === this.source.node && (found === null || Math.abs(pos - this.source.pos) < Math.abs(found - this.source.pos))) found = pos;
       return !node.inlineContent;
     });
-    const source = found === null ? null : standingAt(this.view, this.source.node, found);
+    const source = found === null ? this.#written(doc) : standingAt(this.view, this.source.node, found);
     if (!source) return false;
     const same = source.parts.every((part, at) => part === this.source.parts[at]);
     this.source = source;
@@ -303,7 +330,20 @@ class Carrying {
     return true;
   }
 
-  get at(): Point { return this.#at; }
+  /** Somebody wrote in it: what stands for it on the page is still the same. */
+  #written(doc: ProseMirrorNode): Standing | null {
+    const { node: { type }, parts: [first] } = this.source;
+    let source: Standing | null = null;
+    doc.descendants((node, pos) => {
+      if (source) return false;
+      if (node.type === type) {
+        const one = standingAt(this.view, node, pos);
+        if (one?.parts[0] === first) source = one;
+      }
+      return !node.inlineContent;
+    });
+    return source;
+  }
 
   #look(anew = false): void {
     const aim = this.#over ? this.#found() : null;
@@ -314,7 +354,7 @@ class Carrying {
 
   #found(): Aim | null {
     const { source } = this;
-    const { top, bottom } = frameOf(this.view.dom);
+    const { top, bottom } = seenIn(this.view);
     // Past the upper or lower end of what is seen, the last that is seen there is meant.
     const y = Math.max(top, Math.min(bottom, this.#at.y)) - this.view.dom.getBoundingClientRect().top;
     const at = (y: number) => {
@@ -343,7 +383,7 @@ class Carrying {
     this.#then = now;
     // The hand has stopped: there it is.
     if (this.#ahead && performance.now() - this.#ahead > AHEAD_MS) { this.#ahead = 0; this.#card.go(this.#at); }
-    const { top, bottom } = frameOf(this.view.dom);
+    const { top, bottom } = seenIn(this.view);
     const { y } = this.#at;
     const deep = !this.#over ? 0 : y < top + EDGE ? (y - top - EDGE) / EDGE : y > bottom - EDGE ? (y - bottom + EDGE) / EDGE : 0;
     if (!deep) { this.#since = 0; return; }
@@ -364,10 +404,11 @@ class Carrying {
     const thrown = { x: this.#pace.x.of(now), y: this.#pace.y.of(now) };
     if (!aim) {
       this.#end();
-      this.#card.land(source.parts, this.#copies ? 1 : PALE, seenOf(source), thrown);
+      this.#card.land(view, source.parts, this.#copies ? 1 : PALE, seenOf(source), thrown);
       return;
     }
     const before = standsNow(this.#field, this.#copies ? null : source.pos);
+    this.#end();
     // A move is undone by itself, and not with what was typed before it.
     endStep(view);
     const { tr } = view.state;
@@ -377,7 +418,6 @@ class Carrying {
     tr.setSelection(source.node.isAtom && NodeSelection.isSelectable(source.node) ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at + source.node.nodeSize), -1));
     view.dispatch(tr.setMeta('uiEvent', 'drop'));
     view.focus();
-    this.#end();
     const there = view.state.doc.nodeAt(at);
     // What React draws of it is only there in a moment, and nothing has been painted yet.
     requestAnimationFrame(() => {
@@ -385,13 +425,14 @@ class Carrying {
       // What holds it may be about to go aside.
       const span = placed && seenOf(placed);
       settle(before);
-      this.#card.land(placed?.parts ?? [], 0, span, thrown);
+      this.#card.land(view, placed?.parts ?? [], 0, span, thrown);
     });
   }
 
   #end(): void {
     cancelAnimationFrame(this.#frame);
     this.#watch.disconnect();
+    this.#unhear();
     this.#line.element.remove();
     this.#hand.remove();
     for (const one of this.#pale) one.cancel();
@@ -465,6 +506,8 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
   /** `held`: it is lifted by staying on it, as moving scrolls. */
   const press = (event: PointerEvent, pos: () => number | null, held: boolean): void => {
     if (!event.isPrimary || event.button !== 0 || now) return;
+    // That asks for a menu, and nobody is told when it is let go.
+    if (isMac && event.ctrlKey) return;
     quit?.();
     const { pointerId, target } = event;
     const from = { x: event.clientX, y: event.clientY };
@@ -495,6 +538,8 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
     const all = <Name extends keyof HTMLElementEventMap>(name: Name, then: (event: HTMLElementEventMap[Name]) => void) => { heard.push(hear(window, name, then, { capture: true })); };
     all('pointermove', (next) => {
       if (next.pointerId !== pointerId) return;
+      // It was let go where nobody heard of it.
+      if (!next.buttons) { end('back'); return; }
       at = { x: next.clientX, y: next.clientY };
       if (!now && held) { if (far() > STRAYED) end('leave'); return; }
       if (!now && far() < MEANT) return;
