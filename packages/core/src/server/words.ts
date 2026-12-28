@@ -20,6 +20,8 @@ const FEW = 50;
 const A_WHILE_MS = 100;
 /** And for no more of them than this. At the edge the clock stands still while a program works, so no time runs out there. */
 export const AT_ONCE = 2000;
+/** So many words are looked for in one go. At the edge a question takes a hundred at most. */
+const AT_A_TIME = 50;
 
 /**
  * What is looked through of a text. One that is too large for a row keeps each
@@ -107,13 +109,24 @@ export class Words {
   }
 
   /** Posts with this in a text of theirs, which is given as it is looked for. */
-  holding(word: string): Set<string> {
+  holding(word: string): Set<string> { return this.holdingEach([word])[0]!; }
+  /** The same for each of these. All texts are gone through once, however many words there are. */
+  holdingEach(words: string[]): Set<string>[] {
+    if (!words.length) return [];
     const revs = this.revs();
     const old = this.old();
     this.look(old.filter((body) => !revs.has(body)));
     // While very many write, one of these may be found by what it said a moment ago.
     this.look(old.filter((body) => revs.has(body)).slice(0, AT_ONCE), performance.now() + A_WHILE_MS);
-    return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => postOfBody(body)));
+    const found = words.map(() => new Set<string>());
+    for (let from = 0; from < words.length; from += AT_A_TIME) {
+      const some = words.slice(from, from + AT_A_TIME);
+      const has = some.map((_, at) => `instr(text, ?${at + 1}) > 0`);
+      for (const { body, holds } of this.store.db.query<{ body: string; holds: string }, string[]>(`SELECT body, '' || ${has.map((one) => `(${one})`).join(' || ')} AS holds FROM words WHERE ${has.join(' OR ')}`).all(...some)) {
+        for (let at = 0; at < some.length; at += 1) if (holds[at] === '1') found[from + at]!.add(postOfBody(body));
+      }
+    }
+    return found;
   }
 
   /** Texts that lead to this post. `unread`: any of these may as well, as too many were not read. */

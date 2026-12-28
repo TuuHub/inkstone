@@ -460,9 +460,12 @@ export class Store {
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
   trash(): Thrown[] {
-    return this.db.query<{ id: string; fields: string; by: string; at: string; along: number }, [string]>(`
-      SELECT id, fields, by, at, (SELECT COUNT(*) FROM trash AS other WHERE other.model = 'post' AND other.top = trash.id AND other.id <> trash.id) AS along
-      FROM trash WHERE model = 'post' AND id = top AND at > ? ORDER BY at DESC, rowid DESC`).all(this.tooOld())
+    // Gone through once. Counted for each of them, a full trash would be read many times over whenever a page is opened.
+    const all = this.db.query<{ id: string; top: string; fields: string | null; by: string; at: string }, [string]>(`
+      SELECT id, top, CASE WHEN id = top THEN fields END AS fields, by, at FROM trash WHERE model = 'post' AND at > ? ORDER BY at DESC, rowid DESC`).all(this.tooOld());
+    const along = new Map<string, number>();
+    for (const { id, top } of all) if (id !== top) along.set(top, (along.get(top) ?? 0) + 1);
+    return all.flatMap(({ top: _, fields, ...one }) => (fields === null ? [] : [{ ...one, fields, along: along.get(one.id) ?? 0 }]))
       .map(({ fields, ...one }) => { const { title, space, ...post } = JSON.parse(fields) as Post; return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space }; });
   }
   private tooOld = () => new Date(this.now().getTime() - TRASH_DAYS * 24 * 60 * 60_000).toISOString();
@@ -545,10 +548,11 @@ export class Store {
     if (changed || old) for (const listen of this.trashListeners) listen();
   }
   private clear(which: string, value: string): number {
-    const posts = this.db.query<{ id: string }, [string]>(`SELECT id FROM trash WHERE model = 'post' AND (${which})`).all(value);
-    for (const { id } of posts) {
+    const posts = this.db.query<{ id: string; top: string }, [string]>(`SELECT id, top FROM trash WHERE model = 'post' AND (${which})`).all(value);
+    for (const { id, top } of posts) {
       this.wipe(id);
-      this.db.query("DELETE FROM trash WHERE id = ?1 OR (model = 'remark' AND fields ->> 'post' = ?1)").run(id);
+      // What was said beside it lies under the same one.
+      this.db.query("DELETE FROM trash WHERE top = ?2 AND (id = ?1 OR (model = 'remark' AND fields ->> 'post' = ?1))").run(id, top);
     }
     return posts.length;
   }

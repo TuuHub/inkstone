@@ -744,7 +744,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
-  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at)');
+  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at); CREATE INDEX IF NOT EXISTS trash_top ON trash (top); CREATE INDEX IF NOT EXISTS trash_at ON trash (model, at); CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person)');
   // Looked for at every start, and hardly ever there.
   db.exec("CREATE INDEX IF NOT EXISTS files_now ON files (name) WHERE lean = 'now'");
   // Whatever was out before addresses were kept.

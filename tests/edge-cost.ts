@@ -1,6 +1,6 @@
 // What Inkstone takes of what Cloudflare gives for nothing, in Cloudflare's own runtime and with a library of a thousand
 // posts: so much for each thing that somebody does, and for a full day of all of them. Whoever goes over it has their
-// Inkstone shut until midnight, so nothing may take more than is said here, and nothing more for a larger library.
+// Inkstone shut until midnight, so nothing may take more than is said here, and nothing more for a larger library, but where all of it is looked through.
 // After `bun run build` and `bun run build:edge`:
 //
 //   bun tests/edge-cost.ts
@@ -58,6 +58,9 @@ for (const { name } of made.filter(({ type }) => type === 'table')) {
 }
 // There is no file in it. Two in each post are not many.
 for (let n = 0; n < 2000; n += 500) await sql(Array.from({ length: 500 }, (_, m) => ["INSERT INTO files (name, size, place, at) VALUES (?, 100000, 'here', '2020-01-01T00:00:00.000Z')", `${(n + m).toString(16).padStart(32, '0')}.webp`]));
+// Somebody tidied up this month, and wants to be reminded.
+await sql(Array.from({ length: 300 }, (_, n) => ["INSERT INTO trash (model, id, fields, created_at, updated_at, top, by, at) VALUES ('post', ?1, '{\"title\":\"Gone\",\"space\":\"default\"}', ?2, ?2, ?1, 'owner', ?2)", `gone-${n}`, new Date().toISOString()]));
+await sql([["INSERT INTO ways (id, person, kind, name, url, secret, owned) VALUES ('way', 'owner', 'hook', 'Mine', 'https://hook.invalid/', '', 1)"], ["INSERT OR IGNORE INTO reminded (person, zone, tongue) VALUES ('owner', 'UTC', 'en')"]]);
 await sql(made.filter(({ type }) => type === 'index').map((one) => [one.sql]));
 
 // --- Asking, and what that took ----------------------------------------------------------------
@@ -115,26 +118,45 @@ try {
   for (const path of ['/health', '/read']) { await get(path); await Bun.sleep(300); await sleep(); }
   await tool('tools/call', { name: 'find', arguments: { words: 'number' } });
   await send(1);
+  await fetch(at('/__meter/alarm'));
+  await Bun.sleep(5500);
+  await fetch(at('/__meter/alarm'));
+  await sleep();
+  // What is read at each start is put by now and then, and what came since is read besides. Here that is about as much as it can be.
+  const before = await page();
+  for (let n = 1; n <= 9; n += 1) {
+    const id = `post-${String(n + 100).padStart(6, '0')}`;
+    before.say({ type: 'tx', tx: { id: crypto.randomUUID(), model: 'post', record: id, op: 'update', set: { excerpt: `Words ${n}` }, at: new Date().toISOString() } });
+    const doc = new Y.Doc();
+    const paragraph = new Y.XmlElement('paragraph');
+    paragraph.insert(0, [new Y.XmlText('Words')]);
+    doc.getXmlFragment('default').push([paragraph]);
+    before.socket.send(writeBody({ kind: BODY.update, body: id, number: n, data: Y.encodeStateAsUpdate(doc) } as never));
+  }
+  before.say({ type: 'now' });
+  await before.until(({ kind, number: of }) => kind === BODY.ack && of === 9);
+  await get('/api/posts/post-000008/links', { headers: owner });
+  before.socket.close();
 
   // --- Whoever comes by --------------------------------------------------------------------
-  await cost('waking up', [60, 0], () => get('/health'), { more: ASKED });
+  await cost('waking up', [90, 0], () => get('/health'), { more: ASKED });
   await cost('asked while awake', [0, 0], () => get('/health'), { asleep: false, more: ASKED });
   await cost('somebody looking for a way in', [0, 0], () => get('/wp-login.php', {}, 404), { more: { worker: 1 } });
-  await cost('a reader, first of all', [70, 0], () => get('/read'), { more: ASKED });
+  await cost('a reader, first of all', [100, 0], () => get('/read'), { more: ASKED });
   await cost('another reader', [5, 0], () => get('/read'), { asleep: false, more: ASKED });
-  await cost('a post that is read', [80, 0], () => get('/read/post-1'), { more: ASKED });
+  await cost('a post that is read', [100, 0], () => get('/read/post-1'), { more: ASKED });
 
   // --- Whoever writes ------------------------------------------------------------------------
   let mine!: Awaited<ReturnType<typeof page>>;
-  // Two hundred people write in this one, and each has a name and a face.
-  await cost('the app, opened anew', [300, 5], async () => { mine = await page(); }, { more: ASKED });
-  await cost('the app, opened again', [300, 5], async () => { const again = await page({ sync: mine.all.sync, db: mine.all.db, run: mine.all.run, rev: 1 }); again.socket.close(); }, { more: ASKED });
-  await cost('somebody who looks at the page', [60, 3], async () => { mine.say({ type: 'awake', is: true, zone: 'UTC', tongue: 'en' }); });
+  // Two hundred people write in this one, and each has a name and a face. Three hundred posts are in the trash.
+  await cost('the app, opened anew', [1000, 5], async () => { mine = await page(); }, { more: ASKED });
+  await cost('the app, opened again', [1000, 5], async () => { const again = await page({ sync: mine.all.sync, db: mine.all.db, run: mine.all.run, rev: 1 }); again.socket.close(); }, { more: ASKED });
+  await cost('somebody who looks at the page', [100, 3], async () => { mine.say({ type: 'awake', is: true, zone: 'UTC', tongue: 'en' }); });
   await cost('and still does', [0, 0], async () => { mine.socket.send(PING); await mine.until(({ type }) => type === (JSON.parse(PONG) as { type: string }).type); });
   check('nobody was woken for that', costs['and still does']!.lives === 0 && costs['and still does']!.messages === 0);
 
   const post = 'post-000008';
-  await cost('a post that is opened', [70, 0], async () => { mine.say({ type: 'here', body: post }); mine.socket.send(writeBody({ kind: BODY.ask, body: post, data: new Uint8Array() } as never)); await mine.until((one) => one.body === post); });
+  await cost('a post that is opened', [100, 0], async () => { mine.say({ type: 'here', body: post }); mine.socket.send(writeBody({ kind: BODY.ask, body: post, data: new Uint8Array() } as never)); await mine.until((one) => one.body === post); });
   const doc = new Y.Doc();
   let number = 0;
   const acked = () => mine.until(({ kind, number: of }) => kind === BODY.ack && of === number);
@@ -154,24 +176,25 @@ try {
     await acked();
     return Date.now() - rested;
   };
-  await cost('the first words', [100, 15], () => type(1));
+  await cost('the first words', [130, 15], () => type(1));
   // Alone a page sends once a second, and few get on for five without a rest.
   await cost('ten seconds of typing', [20, 9], async () => { await type(5, 1000); check('it is on the disk at once when its writer rests', await type(5, 1000) < 500); }, { asleep: false });
   // Beside somebody else it sends each few letters. There are no more rows for that.
   await cost('ten seconds of typing beside others', [20, 9], () => type(83, 120), { asleep: false });
-  await cost('what else a post says of itself', [120, 5], () => get(`/api/posts/${post}/links`, { headers: owner }), { more: ASKED });
+  await cost('what else a post says of itself', [130, 8], () => get(`/api/posts/${post}/links`, { headers: owner }), { more: ASKED });
 
   // --- Whoever works for them, and what goes by itself ---------------------------------------------
-  await cost('an agent asking for news', [80, 4], () => tool('events/poll', { name: 'comment.created' }), { more: ASKED });
+  await cost('an agent asking for news', [110, 4], () => tool('events/poll', { name: 'comment.created' }), { more: ASKED });
   await cost('an agent asking again', [15, 1], () => tool('events/poll', { name: 'comment.created' }), { asleep: false, more: ASKED });
   await cost('an agent reading a post', [150, 8], () => tool('tools/call', { name: 'read_post', arguments: { post } }), { more: ASKED });
   // Each text is one row. The words are in there and nowhere else.
-  await cost('an agent looking for a word', [1200, 8], () => tool('tools/call', { name: 'find', arguments: { words: 'number' } }), { more: ASKED });
-  await cost('an alarm', [70, 1], () => fetch(at('/__meter/alarm')));
+  await cost('an agent looking for a word', [1200, 8], () => tool('tools/call', { name: 'find', arguments: { words: 'number rain in the town' } }), { more: ASKED });
+  await cost('who else is at a post', [1400, 0], () => get(`/api/posts/${post}/beside`, { headers: owner }), { more: ASKED });
+  await cost('an alarm', [100, 1], () => fetch(at('/__meter/alarm')));
 
   // --- Files -----------------------------------------------------------------------------------------
   let src = '';
-  await cost('a file that comes in', [80, 8], async () => { src = await send(2); }, { more: { ...ASKED, a: 1, b: 1 } });
+  await cost('a file that comes in', [120, 8], async () => { src = await send(2); }, { more: { ...ASKED, a: 1, b: 1 } });
   await cost('a file that is looked at', [0, 0], () => get(src), { more: { worker: 1, b: 1 } });
 
   // --- A full day ----------------------------------------------------------------------------------------
@@ -180,7 +203,7 @@ try {
   const day: [string, number][] = [
     ['another reader', 10_000], ['a reader, first of all', 1000], ['a post that is read', 4000], ['a file that is looked at', 15_000], ['somebody looking for a way in', 5000], ['waking up', 1500],
     ['the app, opened anew', 6], ['the app, opened again', 200], ['somebody who looks at the page', 300], ['and still does', 5000], ['a post that is opened', 300],
-    ['the first words', 500], ['ten seconds of typing', 3 * 3 * 360], ['ten seconds of typing beside others', 3 * 360], ['what else a post says of itself', 300],
+    ['the first words', 500], ['ten seconds of typing', 3 * 3 * 360], ['ten seconds of typing beside others', 3 * 360], ['what else a post says of itself', 300], ['who else is at a post', 300],
     ['an agent asking for news', 1000], ['an agent asking again', 8000], ['an agent reading a post', 500], ['an agent looking for a word', 300], ['an alarm', 600], ['a file that comes in', 50],
   ];
   const all = { worker: 0, object: 0, read: 0, written: 0, a: 0, b: 0 };

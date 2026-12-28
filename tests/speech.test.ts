@@ -250,6 +250,32 @@ test('where there is no room for it, nobody is paid to read it', async () => {
   expect((await made(id)).trouble).toBeNull();
 });
 
+test('what there is no room for once it is put together is not paid for, and what could not be is put together later', async () => {
+  const id = await post('rain-whole', 'One stretch of it.\n\nAnd another one.');
+  const { files } = at.up!.app;
+  const { ground } = files as unknown as { ground: { most?: number } };
+  const lies = () => (files.all() as { size: number }[]).reduce((sum, { size }) => sum + size, 0);
+  const { left } = await look(id);
+  // For its stretches, and not for all of it as well.
+  ground.most = lies() + left.seconds * 30_000;
+  expect((await made(id)).trouble).toEqual({ kind: 'full' });
+  expect(mood.asked).toHaveLength(0);
+  // Something else took the room meanwhile.
+  delete ground.most;
+  const keeps = files.keepOwn.bind(files);
+  let kept = 0;
+  files.keepOwn = async (...given: unknown[]) => { const url = await keeps(...given); if (++kept === left.parts) ground.most = lies(); return url; };
+  const late = await made(id);
+  expect([late.left.parts, late.whole, late.trouble]).toEqual([0, null, { kind: 'full' }]);
+  files.keepOwn = keeps;
+  delete ground.most;
+  const asked = mood.asked.length;
+  await ask('POST', `speech/of/${id}`, {});
+  await until(() => !at.up!.app.busy, 'it to be put together');
+  const now = await look(id);
+  expect([Boolean(now.whole), now.trouble, mood.asked.length]).toEqual([true, null, asked]);
+});
+
 test('OpenAI reads over a line, and one that talks instead is not taken', async () => {
   await ask('PATCH', 'speech', { maker: 'openai' });
   await ask('PUT', 'speech/key/openai', { key: 'wrong' });

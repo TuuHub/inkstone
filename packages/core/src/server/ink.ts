@@ -7,15 +7,15 @@
 
 import * as Y from 'yjs';
 
+/** Whose letters are in something, and whose have to be there before it. */
+interface Hands { wrote: Set<number>; leans: Set<number> }
 /** Some letters that follow one another, of one writer. */
-export interface Drop<Of> { from: Of; by: string; parts: Uint8Array[]; numbers: number[] }
-interface Held<Of> extends Drop<Of> { clients: Set<number> }
-interface Well<Of> { drops: Held<Of>[]; bytes: number; clock: ReturnType<typeof setTimeout> }
+export interface Drop<Of> extends Hands { from: Of; by: string; parts: Uint8Array[]; numbers: number[] }
+interface Well<Of> { drops: Drop<Of>[]; bytes: number; clock: ReturnType<typeof setTimeout> }
 /** With more than this it does not wait for more: all of it has to find room in one row. */
 const MOST = 1_000_000;
 
-/** Whose letters are in it, and whose have to be there before it. */
-function handsIn(data: Uint8Array): { wrote: Set<number>; leans: Set<number> } {
+function handsIn(data: Uint8Array): Hands {
   const { structs, ds } = Y.decodeUpdate(data);
   const [wrote, leans] = [new Set<number>(), new Set(ds.clients.keys())];
   for (const struct of structs) {
@@ -40,16 +40,17 @@ export class Ink<Of> {
     let well = this.wells.get(body);
     if (!well) this.wells.set(body, well = { drops: [], bytes: 0, clock: setTimeout(() => this.pour(body), this.ms) });
     // Of two who write at once each has their own in one piece, as long as none of it leans on what the other wrote meanwhile.
-    let mine: Held<Of> | undefined;
+    let mine: Drop<Of> | undefined;
     for (const drop of [...well.drops].reverse()) {
       if (drop.from === from && drop.by === by) { mine = drop; break; }
-      if ([...drop.clients].some((client) => leans.has(client) || wrote.has(client))) break;
+      if ([...drop.wrote].some((client) => leans.has(client) || wrote.has(client))) break;
     }
-    if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], clients: new Set() });
+    if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], wrote: new Set(), leans: new Set() });
     mine.parts.push(data);
     well.bytes += data.length;
     mine.numbers.push(number);
-    for (const client of wrote) mine.clients.add(client);
+    for (const client of wrote) mine.wrote.add(client);
+    for (const client of leans) mine.leans.add(client);
     return true;
   }
 

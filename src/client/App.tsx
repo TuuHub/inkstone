@@ -4,6 +4,7 @@ import type * as Y from 'yjs';
 
 import { isLent, MAIN, postOfBody } from '#core/shared/model.ts';
 import { t, titled } from '#core/shared/words.ts';
+import { lookAgain } from './again.ts';
 import { newPost, save } from './actions.ts';
 import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';
@@ -166,10 +167,12 @@ export function App() {
   React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
   // An agent may have made a widget while nobody was here to see how tall it is.
   React.useEffect(() => {
-    const look = () => { if (!document.hidden && navigator.onLine) void lookAtNew().catch(() => undefined); };
+    let last = 0;
+    // Nobody waits for it, so it is not asked for each time somebody is back.
+    const look = () => { if (!document.hidden && navigator.onLine && Date.now() - last > 110_000) { last = Date.now(); void lookAtNew().catch(() => undefined); } };
     const first = window.setTimeout(look, 5000);
-    const again = window.setInterval(look, 120_000);
-    return () => { window.clearTimeout(first); window.clearInterval(again); };
+    const again = lookAgain(look, () => 120_000, 60 * 60_000);
+    return () => { window.clearTimeout(first); again.stop(); };
   }, []);
 
   const sideOpen = narrow ? drawer : side && !laid;

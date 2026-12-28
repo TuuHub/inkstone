@@ -14,6 +14,7 @@ const { Files } = await import('#core/server/files.ts');
 const { Folder, openDatabase } = await import('#core/server/machine.ts');
 const { NEW } = await import('#core/shared/model.ts');
 const { moveIn } = await import('#core/server/home.ts');
+const { packedIn } = await import('#core/server/packed.ts');
 const { Store } = await import('#core/server/store.ts');
 const { Texts } = await import('#core/server/text.ts');
 const { bucketFrom, regionOf } = await import('#core/server/s3.ts');
@@ -53,9 +54,9 @@ const good = real ?? { endpoint: `http://127.0.0.1:${bucket.port}`, bucket: 'ink
 const origin = 'https://write.example.com';
 let rooms = 0;
 
-function room(fixed: Parameters<typeof bucketFrom>[0] | null = null) {
+function room(fixed: Parameters<typeof bucketFrom>[0] | null = null, counted = false) {
   const place = join(folder, `room-${rooms += 1}`);
-  const db = openDatabase(':memory:');
+  const db = Object.assign(openDatabase(':memory:'), { counted });
   const files = new Files(db, new Folder(place), fixed && bucketFrom(fixed) as never, origin);
   const keep = (body: BodyInit, type: string, limit?: number) => files.keep(new Response(body, { headers: { 'Content-Type': type } }), limit);
   const read = async (url: string, range?: string) => files.serve(url.split('/').at(-1)!, new Request(origin, { headers: range ? { Range: range } : {} }));
@@ -232,6 +233,23 @@ test('what comes back out of a bucket and what is put there meanwhile are not bo
   await new Promise<void>((resolve) => { files.move(resolve); });
   expect(files.storage()).toMatchObject({ failed: 1, elsewhere: 1, bytes: 5000 });
   expect(files.all().filter(({ place }) => place === 'here').map(({ size }) => size)).toEqual([2000]);
+});
+
+test('what lies here is added up once, however many files come back or are sent once more', async () => {
+  const { db, files, keep } = room(null, true);
+  await files.connect({ ...good, prefix: 'many' });
+  const all = [1, 2, 3, 4, 5].map((n) => bytes(100 * n));
+  for (const one of all) address(await keep(one, 'image/png'));
+  files.leave();
+  Object.assign((files as unknown as { ground: object }).ground, { most: 10_000 });
+  const query = db.query.bind(db);
+  let sums = 0;
+  (db as { query: unknown }).query = (sql: string) => { if (sql.includes('SUM(size)')) sums += 1; return query(sql); };
+  await new Promise<void>((resolve) => { files.move(resolve); });
+  for (const one of all) address(await keep(one, 'image/png'));
+  address(await keep(bytes(50), 'image/png'));
+  expect(sums).toBeLessThanOrEqual(1);
+  expect(packedIn(db).get<number>('lying')!.it).toBe(1550);
 });
 
 test('one looks at what takes the room, and goes back to a bucket from before', async () => {

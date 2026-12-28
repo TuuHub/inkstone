@@ -233,7 +233,9 @@ export class Files {
   }
 
   private note(name: string, size: number, place: string): void {
-    this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place, new Date().toISOString());
+    const here = (file: { size: number; place: string } | null) => (file?.place === HERE ? file.size : 0);
+    const by = here({ size, place }) - here(this.db.query<{ size: number; place: string }, [string]>('SELECT size, place FROM files WHERE name = ?').get(name));
+    this.counting(by, () => this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place, new Date().toISOString()));
   }
 
   /** What lies on the ground, as it is: the list may be missing, or be from before a picture was made smaller. */
@@ -338,7 +340,7 @@ export class Files {
         if (full(coming.size)) return { error: 'full', status: 413 };
         await this.place(name, coming, this.used?.id ?? HERE);
       // Whoever sends it once more means to use it.
-      } else this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name);
+      } else this.counting(0, () => this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name));
       return { url: `/media/${name}`, type, size: coming.size };
     } finally {
       await coming.drop();
@@ -362,17 +364,19 @@ export class Files {
     packed.put('lying', 0, bytes);
     return bytes;
   }
+  /** Does what makes it so many bytes more. What is known of it stays known, or many files one after another would each have all of them added up. */
+  private counting(by: number, work: () => void): void {
+    const known = packedIn(this.db).get<number>('lying');
+    work();
+    if (known) packedIn(this.db).put('lying', 0, known.it + by);
+  }
 
   private async place(name: string, coming: Coming, place: string, type = typeOf(name)!): Promise<void> {
     if (place === HERE) {
       this.onTheWay += coming.size;
       try { await this.ground.put(name, coming, type); } finally { this.onTheWay -= coming.size; }
     } else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
-    // Only one that is new: another may take the place of what lay there.
-    const isNew = !this.db.query('SELECT 1 FROM files WHERE name = ?').get(name);
-    const lay = isNew && place === HERE && this.ground.most !== undefined ? this.lying() : null;
     this.note(name, coming.size, place);
-    if (lay !== null) packedIn(this.db).put('lying', 0, lay + coming.size);
   }
 
   async serve(name: string, request: Request): Promise<Response> {

@@ -5,7 +5,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { endingOf, nameAt, PAPERS, withName } from '#core/shared/attachments.ts';
-import { api } from '../api.ts';
+import { api, Refused } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
 import { maySome } from '#core/shared/may.ts';
@@ -51,7 +51,7 @@ export function answersIn({ more = {} }: Pick<Incoming, 'more'>, space: Pick<Spa
   }));
 }
 
-export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; /** The addresses of those that could not keep theirs. */ numbered: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Not for everybody before, so a draft here. */ closed: number }
+export interface Imported { /** Among them `pages`. */ posts: number; pages: number; translations: number; skipped: string[]; /** The addresses of those that could not keep theirs. */ numbered: string[]; live: string[]; /** Files that are still where they were. */ away: number; /** Some were left out for want of room. */ full: boolean; /** Not for everybody before, so a draft here. */ closed: number }
 
 export async function bringIn(world: World, shelf: Shelf, home: string, space: Space, { fetchFiles, onStep }: { fetchFiles: boolean; onStep: (done: number) => void }): Promise<Imported> {
   const { sync, schema } = world;
@@ -59,7 +59,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   // is here under the same name is somebody's work, and stays.
   for (const block of shelf.blocks ?? []) if (!sync.blocks.some(({ name }) => name === block.name)) sync.createBlock(block);
   const host = world.hostOf(sync.blocks);
-  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], numbered: [], live: [], away: 0, closed: 0 };
+  const result: Imported = { posts: 0, pages: 0, translations: 0, skipped: [], numbered: [], live: [], away: 0, full: false, closed: 0 };
   const taken = new Set(sync.posts.filter((post) => post.space === space.id).map((post) => post.slug).filter(Boolean));
   const cleanSlug = (post: Incoming) => (SLUG.test(post.slug) ? post.slug : slugify(post.slug || post.title));
   // Pages in different folders can be called the same, and here all lie side by
@@ -117,6 +117,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   };
   let markdown: MarkdownManager | null = null;
 
+  const leftOut = (error: unknown): null => { result.full ||= error instanceof Refused && error.data.error === 'full'; return null; };
   /** A file that came along, put where the text can show it. */
   const kept = new Map<string, Promise<string | null>>();
   // A few at a time: the old site has readers too.
@@ -125,7 +126,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const known = kept.get(address);
     if (known) return known;
     const lane = kept.size % lanes.length;
-    const taken = lanes[lane]!.then(() => api.takeMedia(address)).catch(() => { result.away += 1; return null; });
+    const taken = lanes[lane]!.then(() => api.takeMedia(address)).catch((error: unknown) => { result.away += 1; return leftOut(error); });
     lanes[lane] = taken.then(() => undefined);
     kept.set(address, taken);
     return taken;
@@ -137,7 +138,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const type = TYPES[found?.split('.').at(-1)?.toLowerCase() ?? ''];
     if (own !== null && (!found || !type)) return fetchFiles ? bringOver(address) : Promise.resolve(null);
     if (!found || !type) return Promise.resolve(null);
-    if (!kept.has(found)) kept.set(found, (type === HEIC ? keepPicture(new File([shelf.files.get(found)!], found, { type })) : plain(new Blob([shelf.files.get(found)!], { type })).then((file) => api.keepMedia(file))).catch(() => null));
+    if (!kept.has(found)) kept.set(found, (type === HEIC ? keepPicture(new File([shelf.files.get(found)!], found, { type })) : plain(new Blob([shelf.files.get(found)!], { type })).then((file) => api.keepMedia(file))).catch(leftOut));
     return kept.get(found)!;
   };
 

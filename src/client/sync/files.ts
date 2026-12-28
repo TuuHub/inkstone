@@ -212,7 +212,7 @@ const said = (message: string) => Object.assign(new Error(message), { name: 'Sai
 
 const NOT_HERE = t('A demo takes no files');
 /** Said when a picture could not be sent at once. */
-export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : error instanceof Error && error.name === 'Said' ? error.message : t('Upload failed, try again'));
+export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : error instanceof Refused && error.data.error === 'full' ? t('Storage full') : error instanceof Error && error.name === 'Said' ? error.message : t('Upload failed, try again'));
 
 let sync: Sync | null = null;
 let sending = false;

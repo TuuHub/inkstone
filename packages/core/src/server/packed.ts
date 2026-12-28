@@ -11,8 +11,8 @@ import { watch, type Database } from './db.ts';
 
 /** So many letters stand in one row: three bytes each at most, and at the edge a row holds 8 MB. */
 const PIECE = 2_000_000;
-/** What came since is read row by row. With more than this, it is worth putting all of it by anew. */
-const FEW = 200;
+/** What came since is read row by row, at every start. With more than this, it is worth putting all of it by anew, which is a few rows. */
+export const FEW = 10;
 /** One that could not be put by is left alone for so long. */
 const REST_MS = 10 * 60_000;
 

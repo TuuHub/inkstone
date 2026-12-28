@@ -206,7 +206,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       if (message) line.send(message, now && !now(line));
     }
   }
-  const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
+  /** Whoever may see more than before may also have more to be reminded of. */
+  const introduce = () => { tell(({ me }) => youAre(me), { apart: 'all' }); reminders.soon(); };
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
   const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', ...(db.counted ? { counted: true } : {}), you: { id, may, without, spaces, places, ...people.known(me), asks: Boolean(models.now) } }; };
   const photos = new Photos(config, db, lock);
@@ -314,7 +315,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach, lines);
   const remarks = new Remarks(store, texts, people);
-  const translator = new Translator(store, texts, remarks, models);
+  const translator = new Translator(store, texts, remarks, models, () => ink.settle());
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
@@ -378,15 +379,17 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
   /** What was typed, where it does not go to the disk letter by letter. */
   const ink = new Ink<Line>(db.counted ? INK_MS : 0, (body, drops) => {
-    // What comes after may lean on it, and is not there either while that is missing.
-    let failed = false;
-    for (const { from, by, parts, numbers } of drops) {
+    /** Whose letters are missing. What was written after them, or into them, is not there either while they are. */
+    const missing = new Set<number>();
+    for (const { from, by, parts, numbers, wrote, leans } of drops) {
       try {
-        if (failed) throw new Error('What it was written after is not there.');
+        if ([...wrote, ...leans].some((client) => missing.has(client))) throw new Error('What it was written after is not there.');
         const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from);
+        // The revision counts what others wrote before it, which one who has left the post was not told yet.
+        letters.catchUp(from, body);
         for (const number of numbers) from.send(writeBody({ kind: BODY.ack, body, number, rev: rev ?? 0 }));
       } catch (error) {
-        failed = true;
+        for (const client of wrote) missing.add(client);
         console.error('Not put by:', body, error);
         from.send(JSON.stringify({ type: 'stuck', of: body } satisfies FromServer));
       }

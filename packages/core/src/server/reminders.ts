@@ -16,14 +16,14 @@ import { chatOf, isPlace, newSecret, sendTo, tellAt } from './letters.ts';
 import type { Line } from './lines.ts';
 import type { Member, People } from './people.ts';
 import { isSubscription, Push, type Subscription } from './push.ts';
-import { packedIn } from './packed.ts';
+import { FEW, packedIn } from './packed.ts';
 import { Rounds } from './rounds.ts';
 import type { Store } from './store.ts';
 
 /** Several things that change at once are looked at once. */
 const SOON_MS = 5_000;
 /** With more than this since the last look, looking is less than going through it. */
-const FEW = 200;
+const MANY = 200;
 /** What could not be looked at is looked at again after so long. */
 const AGAIN_MS = 60_000;
 /** Somebody who writes one comment often writes another. */
@@ -115,13 +115,16 @@ export class Reminders {
   resume(): void {
     this.db.query('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)').run();
     this.rounds.resume();
+    // With nowhere to say anything there is nothing to look for, and what was put by is of no use.
+    if (!this.db.query('SELECT 1 FROM ways LIMIT 1').get()) return;
     const kept = packedIn(this.db).get<Seen | null>('reminders');
     if (kept) this.due = this.kept = kept.upTo || null;
     if (!kept?.it || this.isBehind(kept.it)) this.soon();
+    else if (this.store.last() - kept.it.sync > FEW) packedIn(this.db).put('reminders', kept.upTo, this.seen());
   }
   /** Something came, and that it is to be looked at could not be put by. */
   private isBehind({ sync, asks }: Seen): boolean {
-    const since = this.store.fewSince(sync, FEW);
+    const since = this.store.fewSince(sync, MANY);
     return since === null || since.some(isHeardOf) || asks !== this.seen().asks;
   }
 

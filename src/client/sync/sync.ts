@@ -182,7 +182,8 @@ export class Sync {
   private epochs = new Map<string, number>();
   /** The texts the server had, the last time it said so, and this browser did not. */
   private unseen = new Set<string>();
-  private stuck = new Set<string>();
+  /** What the server could not put by, and with which number on it has all of it after all. */
+  private stuck = new Map<string, number>();
   private old = false;
   private shut = false;
   private left = new Set<string>();
@@ -205,6 +206,8 @@ export class Sync {
   private watch: ReturnType<typeof setTimeout> | undefined;
   private sweeper: ReturnType<typeof setInterval> | undefined;
   private tries = 0;
+  /** The server said that it is to be left alone. */
+  private away = false;
   private retry = 0;
   private sendTimer = 0;
 
@@ -291,12 +294,16 @@ export class Sync {
     const waits = () => this.early.size > 0 || this.owes();
     if (!waits()) return;
     // Asked how far one is, the server first puts by all it was sent. What is not there even then goes from here.
-    if (this.greeted) for (const body of new Set([...this.early, ...this.stuck])) if (this.meta.has(body)) this.want(body);
+    if (this.greeted) for (const body of new Set([...this.early, ...this.stuck.keys()])) if (this.meta.has(body)) this.want(body);
     this.hurry();
     await new Promise<void>((then) => {
       const done = () => { window.clearTimeout(timer); leave(); then(); };
       const timer = window.setTimeout(done, most);
-      const leave = this.subscribe(() => { if (!waits()) done(); });
+      const leave = this.subscribe(() => {
+        if (!waits()) done();
+        // What others typed since the server was asked is on this screen too.
+        else if (this.greeted && !this.owes()) for (const body of this.early) if (this.texts.get(body)?.level) this.want(body);
+      });
     });
   }
 
@@ -488,7 +495,7 @@ export class Sync {
    */
   sight(post: string): { sync: number; revisions: Record<string, number> } {
     const owed = [...this.texts].filter(([, text]) => text.waiting.length > 0 || text.acked < text.sent).map(([body]) => body);
-    if ([...this.early, ...this.stuck, ...owed].some((body) => postOfBody(body) === post)) throw new Error('The server has yet to put by what is on this screen');
+    if ([...this.early, ...this.stuck.keys(), ...owed].some((body) => postOfBody(body) === post)) throw new Error('The server has yet to put by what is on this screen');
     const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && meta.rev >= (this.revisions[meta.body] ?? 0));
     return { sync: this.lastSync, revisions: Object.fromEntries(texts.map(({ body, rev }) => [body, rev])) };
   }
@@ -700,7 +707,9 @@ export class Sync {
       this.owe(body, update);
       this.tell({ body, data: update });
       text.waiting.push(update);
-      const after = this.counted && !this.isSeen(body) && ![...this.beside.values()].includes(postOfBody(body)) ? TEXT_ALONE_MS : TEXT_AFTER_MS;
+      // The first of all is told at once: as long as a text is empty, somebody may be about to put something into it.
+      const isFirst = !text.sent && !this.meta.get(body)?.rev;
+      const after = this.counted && !isFirst && !this.isSeen(body) && ![...this.beside.values()].includes(postOfBody(body)) ? TEXT_ALONE_MS : TEXT_AFTER_MS;
       // Whoever has just come to see it does not wait for as long as nobody would have.
       if (text.timer && text.due > Date.now() + after) { window.clearTimeout(text.timer); text.timer = 0; }
       if (!text.timer) {
@@ -900,7 +909,7 @@ export class Sync {
     if (!this.greeted) return;
     if (this.stuck.size) {
       this.sendPending();
-      for (const body of this.stuck) if (this.meta.has(body)) this.want(body);
+      for (const body of this.stuck.keys()) if (this.meta.has(body)) this.want(body);
     }
     await this.disk.takeLate().catch(() => undefined);
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
@@ -1048,6 +1057,8 @@ export class Sync {
       // Revision 0 says that its post is not there. One that is still on this screen is on its way back. One that was
       // deleted has what was written in it now, or nobody wants it any more.
       if (!frame.rev && this.list('post').some(({ id }) => id === postOfBody(body))) setTimeout(() => { if (this.greeted) this.want(body); }, 1000);
+      // Something before it is not there. That this one is says that it can be tried again: only with all of it is this one of any use.
+      else if (frame.number < (this.stuck.get(body) ?? 0)) { if (this.stuck.get(body) === Infinity && text.level) this.want(body); }
       else if (sent) {
         const { before, ...rest } = meta;
         const met = Boolean(before) && text.apart > 0 && frame.number >= text.apart;
@@ -1082,7 +1093,11 @@ export class Sync {
       // An update with neither items nor deletions is two zero bytes. Deletions
       // alone are repeated even when known, so only a text changed here says any.
       // A server that was put back to an older copy lacks what nobody here owes it.
-      if (missing.length > 2 && (Object.keys(open).length || ahead(text.doc, frame.vector))) this.post(body, text, missing, { ...open }, { at, before });
+      if (missing.length > 2 && (Object.keys(open).length || ahead(text.doc, frame.vector))) {
+        this.post(body, text, missing, { ...open }, { at, before });
+        // Once the server has this one it has all of it.
+        if (this.stuck.has(body)) this.stuck.set(body, text.sent);
+      }
       else this.stuck.delete(body);
       if (Object.keys(open).length && missing.length <= 2) {
         this.meta.set(body, { body, rev: frame.rev, open: {} });
@@ -1320,6 +1335,8 @@ export class Sync {
     this.behind.clear();
     this.asked.clear();
     this.unpacking = null;
+    // On the next line the numbers begin anew.
+    for (const what of this.stuck.keys()) this.stuck.set(what, Infinity);
     for (const text of this.texts.values()) {
       text.level = false;
       text.sent = text.acked = 0;
@@ -1332,9 +1349,9 @@ export class Sync {
     this.later();
   }
 
-  /** Looks again after a while, and less often once that has gone on for some minutes. Whoever comes back to the page does not wait for it. */
+  /** Looks again after a while, and less often once that has gone on for some minutes where every try counts. Whoever comes back to the page does not wait for it. */
   private later(): void {
-    const wait = Math.min(this.tries < 14 ? 30_000 : 300_000, 500 * 2 ** this.tries) * (0.7 + Math.random() * 0.6);
+    const wait = Math.min(this.tries >= 14 && (this.counted || this.away) ? 300_000 : 30_000, 500 * 2 ** this.tries) * (0.7 + Math.random() * 0.6);
     this.tries += 1;
     window.clearTimeout(this.retry);
     this.retry = window.setTimeout(() => void this.again(), wait);
@@ -1347,7 +1364,8 @@ export class Sync {
       // What is to be left alone for hours is not asked for a line as well.
       .then((response) => (Number(response.headers.get('retry-after')) > 600 ? { rests: true } : response.json()) as Promise<{ in?: boolean; rests?: boolean }>)
       .catch(() => null);
-    if (answer?.rests) {
+    this.away = Boolean(answer?.rests);
+    if (this.away) {
       this.tries = Math.max(this.tries, 14);
       this.later();
       return;
@@ -1413,7 +1431,7 @@ export class Sync {
       }
       case 'stuck':
         // It stays here and is tried again. The rest goes on.
-        this.stuck.add(message.of);
+        this.stuck.set(message.of, Infinity);
         this.inFlight.delete(message.of);
         this.caughtUp(message.of);
         this.changed();

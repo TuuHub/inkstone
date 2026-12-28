@@ -1,10 +1,13 @@
 // What a page does where every message to the server counts, as at Cloudflare: it says less, and nobody has to wait for it.
 
-import { afterEach, expect, test } from 'bun:test';
+import { afterEach, expect, spyOn, test } from 'bun:test';
+import * as encoding from 'lib0/encoding';
+import * as Y from 'yjs';
 
 import { Events } from '#core/server/events.ts';
 import { packedIn } from '#core/server/packed.ts';
 import { Reminders } from '#core/server/reminders.ts';
+import { BODY, writeBody } from '#core/shared/protocol.ts';
 
 import { Browser, Place, settled, until, words, write } from './fakes.ts';
 
@@ -17,6 +20,8 @@ async function counted() {
   const at = new Place();
   places.push(at);
   await at.start({ counted: true });
+  // No clock runs there, and it is that clock which puts by each second what waits.
+  at.up!.app.keepTime = async () => {};
   /** How often something came to be put by. */
   const real = at.store.write.bind(at.store);
   let pieces = 0;
@@ -155,6 +160,25 @@ test('what came while that could not be written down is looked at after a new st
   expect(starts().next).toBeGreaterThan(Date.now());
 });
 
+test('whoever may see more is looked at again, and with nowhere to say anything nobody looks', async () => {
+  const { at } = await counted();
+  const { reminders, people, store: { db } } = at.up!.app;
+  const { id } = people.invite('ann@example.com', { may: 'suggest' }) as { id: string };
+  reminders.resume();
+  expect(reminders.next).toBeNull();
+  db.query("INSERT INTO ways (id, person, kind, name, url, secret) VALUES ('w', ?, 'hook', '', 'https://hook.example', '')").run(id);
+  const answer = await fetch(`${at.origin}/api/people/${id}`, { method: 'PATCH', headers: { origin: at.origin, cookie: at.cookie }, body: JSON.stringify({ may: 'write' }) });
+  expect([answer.status, people.member(id)!.may]).toEqual([200, 'write']);
+  expect(reminders.next).toBeGreaterThan(Date.now());
+  db.exec('DELETE FROM ways');
+  let looked = 0;
+  const { store } = at.up!.app;
+  const real = store.fewSince.bind(store);
+  store.fewSince = (...given: unknown[]) => { looked += 1; return real(...given); };
+  reminders.resume();
+  expect(looked).toBe(0);
+});
+
 test('of two who write at once, what goes out has the letters of both, also where only those of one could be put by', async () => {
   const { at } = await counted();
   const [mine, one, two] = [await browser(at).open(), await browser(at).open(), await browser(at).open()];
@@ -178,4 +202,147 @@ test('of two who write at once, what goes out has the letters of both, also wher
     expect([`one ${breaks}`, `two ${breaks}`].filter((said) => !out.includes(said))).toEqual([]);
     at.store.write = puts;
   }
+});
+
+for (const first of ['nothing', 'its address', 'a letter']) test(`what somebody is at can go out while another goes on typing in it, with ${first} changed just before`, async () => {
+  const { at } = await counted();
+  const [here, there] = [browser(at), browser(at, await at.invite({ may: 'write' }))];
+  here.lag = there.lag = () => 40;
+  const [mine, theirs] = [await here.open(), await there.open()];
+  await until(() => [mine, theirs].every(({ sync }) => sync.status === 'synced'));
+  const id = mine.sync.createPost({ title: 'One' });
+  const text = await mine.text(id);
+  write(text, 'first');
+  await settled(mine, theirs);
+  const other = await theirs.text(id);
+  await until(() => mine.told.some(({ type }) => type === 'here') && words(other) === words(text), 'them to know of one another');
+  let on = true;
+  const typing = (async () => { while (on) { write(other, 'b'); await Bun.sleep(120); } })();
+  await Bun.sleep(600);
+  if (first === 'a letter') write(text, 'a');
+  if (first === 'its address') mine.sync.update('post', id, { slug: 'one' }, true);
+  const began = Date.now();
+  await mine.sync.handedOver(4000);
+  const took = Date.now() - began;
+  on = false;
+  await typing;
+  expect(took).toBeLessThan(2000);
+});
+
+test('a translation does not come into a text that somebody began meanwhile', async () => {
+  const { at } = await counted();
+  at.stop();
+  let asked = false;
+  let go = () => {};
+  const waits = new Promise<void>((then) => { go = then; });
+  const model = Bun.serve({ port: 0, fetch: async () => { asked = true; await waits; return Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'Eins', text: 'Aus dem Modell' }) } }] }); } });
+  try {
+    at.env = { ASK_URL: `http://localhost:${model.port}/`, ASK_MODEL: 'm' };
+    await at.start({ counted: true });
+    at.up!.app.keepTime = async () => {};
+    at.store.set('settings', 'settings', { languages: ['en', 'de'] });
+    const tab = await browser(at).open();
+    await until(() => tab.sync.status === 'synced');
+    const id = tab.sync.createPost({ title: 'One', lang: 'en', langs: ['de'] });
+    write(await tab.text(id), 'Hello');
+    const text = await tab.text(`${id}:de`);
+    await settled(tab);
+    const answer = fetch(`${at.origin}/api/posts/${id}/translate`, { method: 'POST', headers: { cookie: at.cookie, origin: at.origin }, body: JSON.stringify({ lang: 'de' }) });
+    await until(() => asked);
+    write(text, 'Meine');
+    for (let n = 0; n < 8; n += 1) { write(text, 'x'); await Bun.sleep(100); }
+    go();
+    write(text, 'y');
+    expect((await answer).status).toBe(409);
+    await settled(tab);
+    expect(at.text(`${id}:de`)).toBe(words(text));
+    expect(at.text(`${id}:de`)).not.toContain('Modell');
+  } finally { go(); await model.stop(true); }
+});
+
+test('who has heard that their last letters are there has those of others before them too, also when they left', async () => {
+  const { at } = await counted();
+  const mine = browser(at);
+  const [here, there] = [await mine.open(), await browser(at, await at.invite({ may: 'write' })).open()];
+  await until(() => [here, there].every(({ sync }) => sync.status === 'synced'));
+  const id = here.sync.createPost({ title: 'One' });
+  const text = await here.text(id, false);
+  write(text, 'first');
+  await settled(here, there);
+  here.sync.tellHere({ body: id });
+  const other = await there.text(id);
+  await until(() => words(other) === words(text));
+  await types(other, 6);
+  write(text, 'last of mine');
+  here.sync.tellHere({ body: null });
+  write(other, 'and on they go');
+  const inside = here.sync as unknown as { owes(): boolean };
+  await until(() => !inside.owes(), 'the word that it is there', 8000);
+  here.kill();
+  await until(() => at.text(id).includes('and on they go'));
+  const again = await mine.open();
+  await until(() => again.sync.status === 'synced' && again.sync.lacks === 0);
+  expect(await again.sync.glance(id, words)).toBe(at.text(id));
+});
+
+test('a change that nobody can put by takes nothing with it of what others wrote', async () => {
+  const { at } = await counted();
+  const [here, there] = [await browser(at).open(), await browser(at, await at.invite({ may: 'write' })).open()];
+  await until(() => [here, there].every(({ sync }) => sync.status === 'synced'));
+  const id = here.sync.createPost({ title: 'One' });
+  const text = await here.text(id);
+  write(text, 'first');
+  await settled(here, there);
+  const inside = there.sync as unknown as { send(frame: Uint8Array): void };
+  // Of one item, that stands after one of its own writer's which is yet to come.
+  const bad = encoding.createEncoder();
+  for (const number of [1, 1, 77, 0]) encoding.writeVarUint(bad, number);
+  encoding.writeUint8(bad, 0x84);
+  encoding.writeVarUint(bad, 77);
+  encoding.writeVarUint(bad, 5);
+  encoding.writeVarString(bad, 'x');
+  for (const number of [1, text.clientID, 1, 2, 1]) encoding.writeVarUint(bad, number);
+  Y.decodeUpdate(encoding.toUint8Array(bad));
+  inside.send(writeBody({ kind: BODY.update, body: id, number: 9000, data: encoding.toUint8Array(bad) } as never));
+  await Bun.sleep(50);
+  await types(text, 8);
+  await until(() => here.sync.safety === 'saved', 'the word that it is saved', 8000);
+  expect(here.told.filter(({ type }) => type === 'stuck')).toEqual([]);
+  expect(at.text(id)).toBe(words(text));
+});
+
+for (const counts of [true, false]) test(`what could not be put by is not taken for saved when what was written after it is, ${counts ? 'where it counts' : 'elsewhere'}`, async () => {
+  const at = new Place();
+  places.push(at);
+  await at.start({ counted: counts });
+  const tab = await browser(at).open();
+  await until(() => tab.sync.status === 'synced');
+  const id = tab.sync.createPost({ title: 'One' });
+  const text = await tab.text(id);
+  write(text, 'first');
+  await settled(tab);
+  const puts = at.store.write.bind(at.store);
+  let failed = false;
+  at.store.write = (...given: unknown[]) => { if (!failed) { failed = true; throw new Error('disk I/O error'); } return puts(...given); };
+  for (let n = 0; n < 40; n += 1) {
+    write(text, `${n}.`);
+    await Bun.sleep(80);
+    if (tab.sync.safety === 'saved') expect(at.text(id)).toBe(words(text));
+  }
+  await until(() => tab.sync.safety === 'saved', 'the word that it is saved', 5000);
+  expect([failed, at.text(id)]).toEqual([true, words(text)]);
+});
+
+test('only where every try counts is the server left alone for minutes', async () => {
+  const at = new Place();
+  places.push(at);
+  await at.start();
+  const { sync } = await browser(at).open();
+  const inside = sync as unknown as { counted: boolean; tries: number; later(): void };
+  await until(() => sync.status === 'synced');
+  const waits: number[] = [];
+  const spy = spyOn(window, 'setTimeout').mockImplementation(((_: unknown, ms: number) => { waits.push(ms); return 0; }) as never);
+  try { for (const is of [false, true]) { inside.counted = is; inside.tries = 20; inside.later(); } } finally { spy.mockRestore(); }
+  expect(waits[0]).toBeLessThan(40_000);
+  expect(waits[1]).toBeGreaterThan(200_000);
 });

@@ -375,9 +375,15 @@ export class Speech {
     if (!this.ready) { this.fail(body, { kind: 'missing' }); return Promise.resolve(); }
     this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(body);
     const { plan, wishes } = this.now(post, lang);
+    const named = (at: number) => (only ? only.includes(at) : !plan.parts[at]!.skip);
+    const lacks = wishes.map((wish) => !this.take(this.keyOf(wish)));
+    const makes = wishes.filter((_, at) => named(at) && (lacks[at] || (again && only)));
+    // All of it put together has to find room too, or what was paid for would never be heard as one.
+    const whole = lacks.some((lack, at) => lack && !plan.parts[at]!.skip && !named(at)) ? [] : wishes.filter((_, at) => !plan.parts[at]!.skip);
+    if (makes.length && !this.files.hasRoom([...makes, ...whole].reduce((sum, { text }) => sum + secondsOf(text), 0) * A_SECOND)) { this.fail(body, { kind: 'full' }); return Promise.resolve(); }
     let stop = false;
     const work = plan.parts.map(async (part, at) => {
-      if (only ? !only.includes(at) : part.skip) return;
+      if (!named(at)) return;
       const wish = wishes[at]!;
       try {
         // Another reading, only of what was named: nobody means all of it.
@@ -436,7 +442,13 @@ export class Speech {
       this.db.query('INSERT INTO speech_wholes (key, name, seconds, parts) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING').run(known.key, await this.keep(mp3), seconds, JSON.stringify(times));
     }).finally(() => this.going.delete(key));
     this.going.set(key, work);
-    await work;
+    try {
+      await work;
+      this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(bodyId(post, lang));
+    } catch (error) {
+      if (!(error instanceof SpeechTrouble)) throw error;
+      this.fail(bodyId(post, lang), this.asTrouble(error));
+    }
   }
 
   /** What goes out with a text: all of it as it stands, or nothing. Half a reading, or one of other words, helps nobody. */
