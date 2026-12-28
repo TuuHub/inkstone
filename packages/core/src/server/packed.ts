@@ -18,6 +18,8 @@ const REST_MS = 10 * 60_000;
 
 /** Those that are of no use once anything is written in one of these. */
 const MADE_OF: Record<string, readonly string[]> = { out: ['published', 'published_pieces'], addresses: ['addresses'], words: ['words'], lying: ['files'] };
+/** Those that nothing has to be read for. An old one would be believed the next time this starts, so they are tried each time. */
+const AT_HAND = ['reminders', 'listens'];
 
 export interface Pack<Of> { upTo: number; it: Of }
 
@@ -51,7 +53,7 @@ export class Packed {
       return true;
     } catch (error) {
       // Whoever wanted it has it all the same. Tried again each time, it would have all of it read again each time.
-      this.rests.set(what, Date.now() + REST_MS);
+      if (!AT_HAND.includes(what)) this.rests.set(what, Date.now() + REST_MS);
       console.error('Not packed:', what, error);
       return false;
     }

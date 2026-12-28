@@ -269,6 +269,17 @@ test('half of it is never there, and what cannot be put by is not tried again ea
   db.close();
 });
 
+test('when to look for reminders is put by as soon as it can be, also just after it could not', () => {
+  const db = openDatabase(':memory:');
+  Object.assign(db, { counted: true });
+  packedIn(db).put('reminders', 0, null);
+  db.exec("CREATE TRIGGER full BEFORE INSERT ON packed BEGIN SELECT RAISE(ABORT, 'full'); END");
+  expect(packedIn(db).put('reminders', 5, null)).toBe(false);
+  db.exec('DROP TRIGGER full');
+  expect([packedIn(db).put('reminders', 5, null), packedIn(db).get('reminders')!.upTo]).toEqual([true, 5]);
+  db.close();
+});
+
 test('nothing is put by where nothing is counted', () => {
   const db = openDatabase(':memory:');
   packedIn(db).put('records', 1, {});
