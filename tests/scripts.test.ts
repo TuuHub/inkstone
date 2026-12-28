@@ -1,6 +1,6 @@
 // The operations over HTTP, each by its own name. The verbs agents have for them are in verbs.test.ts.
 
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -140,6 +140,37 @@ test('all of it can be fetched, as far as the key sees, until the key is gone', 
   await app('DELETE', `agents/${eve.id}`);
   expect((await fetch(url)).status).toBe(404);
   expect((await fetch(`${at.origin}/takeout/none`)).status).toBe(404);
+});
+
+test('version operations follow the current space of the post they belong to', async () => {
+  const keeper = await script('Version keeper', { may: 'publish' });
+  const writer = await script('Version writer', { may: 'write', spaces: ['default'] });
+  const { data: { id: post } } = await keeper.ask('/create_post', { title: 'Moving draft', markdown: 'Before.' });
+  expect((await keeper.ask('/edit_post', { post, edits: [{ find: 'Before.', replace: 'After.' }] })).data.changed).toBe(true);
+  const { data: { versions } } = await keeper.ask('/list_versions', { post });
+  const { version } = versions[0];
+  const aliases = spyOn(at.up!.app.store, 'postsBySlug');
+  try {
+    expect(await writer.ask('/read_version', { version })).toMatchObject({ status: 200, data: { markdown: 'Before.' } });
+    expect(aliases).not.toHaveBeenCalled();
+  } finally {
+    aliases.mockRestore();
+  }
+  expect(await writer.ask('/read_version', { version, post: 'Moving draft' })).toMatchObject({ status: 200, data: { markdown: 'Before.' } });
+  const { data: { id: other } } = await keeper.ask('/create_post', { title: 'Other draft' });
+  expect(await writer.ask('/read_version', { version, post: other })).toMatchObject({ status: 400, data: { error: 'invalid' } });
+
+  expect((await keeper.ask('/save_space', { name: 'Version archive', kind: 'notes' })).status).toBe(200);
+  expect((await keeper.ask('/set_post', { post, space: 'Version archive' })).status).toBe(200);
+  for (const [path, input] of [
+    ['/read_version', { version }],
+    ['/restore_version', { version }],
+    ['/name_version', { version, name: 'Earlier' }],
+  ] as const) {
+    expect(await writer.ask(path, input)).toMatchObject({ status: 404, data: { error: 'missing' } });
+  }
+  expect((await keeper.ask('/read_post', { post })).data.markdown).toBe('After.');
+  expect((await keeper.ask('/list_versions', { post })).data.versions).toEqual(versions);
 });
 
 test('a post brought from elsewhere counts as out, and only what changed can be asked for', async () => {

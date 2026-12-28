@@ -120,25 +120,41 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
 /** A site that is built anew is told by calling an address of its own. */
 function Deploys({ space, links, onLinks }: { space: string; links: SiteLinks | undefined; onLinks: () => void }) {
   const [typing, setTyping] = React.useState(false);
+  /** An address the server has, though its answer to who has what is still on its way. */
+  const [sent, setSent] = React.useState(false);
+  const field = React.useRef<HTMLInputElement>(null);
+  /** Turned off again, it forgets what was typed. */
+  const wanted = React.useRef(false);
   const on = Boolean(links?.hook);
+  if (on && sent) setSent(false);
   // Given to the server from outside, it cannot be taken away in here.
   const fixed = on && !links?.own.hook;
-  const save = (hook: string) => void api.setHook(space, hook).then(() => { setTyping(false); onLinks(); }, (error: unknown) => (error instanceof Refused && error.message === 'inside' ? say(t('Only the owner can use this address'), { bad: true }) : failed()));
+  // Not `autoFocus`: opened again while it was closing, the field is the same one.
+  React.useLayoutEffect(() => { if (typing) field.current?.focus(); }, [typing]);
+  const save = (hook: string) => {
+    setTyping(false);
+    setSent(Boolean(hook));
+    void api.setHook(space, hook).then(onLinks, (error: unknown) => {
+      setSent(false);
+      if (error instanceof Refused && error.message === 'inside') say(t('Only the owner can use this address'), { bad: true }); else failed();
+    });
+  };
   const turn = async () => {
-    if (!on) setTyping(!typing);
+    if (sent) return;
+    if (!on) { wanted.current = !typing; setTyping(!typing); }
     else if (await sure(t('Turn off deploys?'), t('Turn off'), t('The address is forgotten'))) save('');
   };
   return (
     <>
       <Row name={t('Deploy after publishing')} icon="loop">
         {on && <span className="set-aside">{links!.hook}</span>}
-        {fixed ? <span className="set-aside">{t('Set by the server')}</span> : <Switch label={t('Deploy after publishing')} on={on || typing} onChange={() => void turn()} />}
+        {fixed ? <span className="set-aside">{t('Set by the server')}</span> : <Switch keepsCaret label={t('Deploy after publishing')} on={on || typing || sent} onChange={() => void turn()} />}
       </Row>
-      {typing && !on && (
-        <Row name={t('Deploy hook')}>
-          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={save} onLeave={() => setTyping(false)} />
+      <Unfold open={typing && !on}>
+        <Row name={t('Deploy hook')} icon="link">
+          <Line ref={field} label={t('Deploy hook')} placeholder="https://" value="" check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={(hook) => { if (wanted.current) save(hook); }} onLeave={() => setTyping(false)} />
         </Row>
-      )}
+      </Unfold>
     </>
   );
 }
@@ -259,15 +275,19 @@ function Shared({ space }: { space: Space }) {
       bare
       tail={<div className="set-tail"><Switch label={t('Share images')} on={on} onChange={(next) => set({ card: next ? CARD_SERVICE : '' })} /></div>}
     >
-      {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} onAll={() => setAll(true)} />}
-      {/* One that draws in a way of its own has nothing to choose from here. */}
-      {on && (!looks || takesCover(space)) && (
-        <div className="set-box">
-          {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
-          {takesCover(space) && <SwitchRow name={t('Title on cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
-          {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
+      <Unfold open={on} className="set-under">
+        <div>
+          {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} onAll={() => setAll(true)} />}
+          {/* One that draws in a way of its own has nothing to choose from here. */}
+          {(!looks || takesCover(space)) && (
+            <div className="set-box">
+              {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
+              {takesCover(space) && <SwitchRow name={t('Title on cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
+              {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
+            </div>
+          )}
         </div>
-      )}
+      </Unfold>
       {all && (
         <CardLooks space={space} onPick={(cardTheme) => set({ cardTheme })} onClose={() => setAll(false)}>
           <label className="looks-by"><span>{t('Drawn by')}</span><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></label>
