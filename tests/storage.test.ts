@@ -200,6 +200,18 @@ test('files move in and out again, and an address in a text stays what it was', 
   expect(db.query('SELECT * FROM buckets').all()).toEqual([]);
 });
 
+test('what comes back out of a bucket is given no more room than there is', async () => {
+  const { files, keep } = room();
+  await files.connect({ ...good, prefix: 'much' });
+  for (const n of [1, 2, 3]) address(await keep(bytes(1000 * n), 'image/png'));
+  files.leave();
+  Object.assign((files as unknown as { ground: object }).ground, { most: 3500 });
+  await new Promise<void>((resolve) => { files.move(resolve); });
+  const { failed, elsewhere, bytes: all } = files.storage();
+  expect([failed > 0, elsewhere, all]).toEqual([true, failed, 6000]);
+  expect(files.all().filter(({ place }) => place === 'here').reduce((sum, { size }) => sum + size, 0)).toBeLessThanOrEqual(3500);
+});
+
 test('one looks at what takes the room, and goes back to a bucket from before', async () => {
   const { files, keep, there } = room();
   for (const [size, type] of [[10, 'image/png'], [20, 'image/avif'], [300, 'video/mp4'], [40, 'audio/mpeg']] as const) address(await keep(bytes(size), type));

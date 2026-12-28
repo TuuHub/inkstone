@@ -55,7 +55,7 @@ Nothing. Cloudflare's free tier carries three people who write for four hours ea
 
 Should a day's share ever be used up, Inkstone rests until 00:00 UTC and says so. On the free plan no bill comes of it. What you write in a page that is open stays in your browser until then, and goes up by itself.
 
-Only files could cost anything, beyond the 10 GB that R2 holds for nothing. Inkstone takes no more once it has 10 GB. If you would rather pay for more, or something else in your account needs some of the room, set [`MEDIA_GB`](server.md#settings-from-outside).
+Only R2, where the files are, could cost anything: beyond 10 GB, or beyond what it lets be done in a month for nothing, which is ten million files read and about a million put there. On the free plan a day has no requests for that many readers. Inkstone takes no more files once it has 10 GB. If you would rather pay for more, or something else in your account needs some of the room, set [`MEDIA_GB`](server.md#settings-from-outside).
 
 ### An address of your own
 

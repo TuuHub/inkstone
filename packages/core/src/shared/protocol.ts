@@ -209,7 +209,7 @@ export interface BodyFrame {
   body: string;
   /** The browser's own count, sent back in the ack. `update` from the server: 1 where that is all there is to the text. */
   number: number;
-  /** The text's revision on the server. */
+  /** The text's revision on the server. `update` from the server: 0 for what is not on the disk there yet, and is said again once it is. */
   rev: number;
   /** Who made the change. In one from a browser: when it was written, if that was a while ago. */
   by: string;

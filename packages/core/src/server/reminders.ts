@@ -75,8 +75,7 @@ export class Reminders {
   set next(at: number | null) {
     this.due = at;
     if (this.kept === at) return;
-    this.kept = at;
-    packedIn(this.db).put('reminders', at ?? 0, null);
+    if (packedIn(this.db).put('reminders', at ?? 0, null)) this.kept = at;
   }
   private due: number | null = null;
   private kept: number | null = null;

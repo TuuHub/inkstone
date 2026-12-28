@@ -286,14 +286,16 @@ export class Sync {
     return this.pending.length > 0 || [...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent) || [...this.meta.values()].some(isDirty);
   }
 
-  /** Once the server has what was written here, for whoever asks it to do something with that. It goes on without after a while. */
+  /** Once the server has what was written here, and what of others is on this screen, for whoever asks it to do something with that. It goes on without after a while. */
   async handedOver(most = 5_000): Promise<void> {
-    if (!this.owes()) return;
+    const waits = () => this.early.size > 0 || this.owes();
+    if (!waits()) return;
+    if (this.early.size && this.greeted) this.send(JSON.stringify({ type: 'now' }));
     this.hurry();
     await new Promise<void>((then) => {
       const done = () => { window.clearTimeout(timer); leave(); then(); };
       const timer = window.setTimeout(done, most);
-      const leave = this.subscribe(() => { if (!this.owes()) done(); });
+      const leave = this.subscribe(() => { if (!waits()) done(); });
     });
   }
 
@@ -372,6 +374,8 @@ export class Sync {
   private restTimer = 0;
   /** What is sent to the server counts there, and what is written there more so. */
   private counted = false;
+  /** Texts with something in them that somebody else wrote and the server has yet to put by. */
+  private early = new Set<string>();
   /** The posts that other pages of this person have open, by their lines. */
   private beside = new Map<string, string>();
   /** Whether somebody else has it open and sees each letter as it is written. */
@@ -479,7 +483,7 @@ export class Sync {
 
   /** What of a post is on this screen, for what goes out to be just that. A text this page has yet to catch up with is not said. */
   sight(post: string): { sync: number; revisions: Record<string, number> } {
-    const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && meta.rev >= (this.revisions[meta.body] ?? 0));
+    const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && !this.early.has(meta.body) && meta.rev >= (this.revisions[meta.body] ?? 0));
     return { sync: this.lastSync, revisions: Object.fromEntries(texts.map(({ body, rev }) => [body, rev])) };
   }
 
@@ -1063,6 +1067,7 @@ export class Sync {
       else void this.save(body, { rev: frame.rev });
       text.level = true;
       text.waiting = [];
+      this.early.delete(body);
       // Read again: fitting the two together may have added to it.
       const { open, before, at } = this.meta.get(body) ?? meta;
       this.meta.set(body, { body, rev: frame.rev, open, ...(before ? { before } : {}), ...(at ? { at } : {}) });
@@ -1089,7 +1094,8 @@ export class Sync {
       if (!text && !this.meta.has(body) && !all) this.want(body);
       // Not a claim to have what came before it, while that is still on its way.
       const whole = !this.behind.has(body) && (!text || text.level);
-      const rev = whole ? frame.rev : meta.rev;
+      const rev = whole && frame.rev ? frame.rev : meta.rev;
+      if (frame.rev) this.early.delete(body); else this.early.add(body);
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
       if (whole) this.took.set(postOfBody(body), new Date().toISOString());
@@ -1301,6 +1307,7 @@ export class Sync {
     this.pinged = false;
     this.awakeSaid = '';
     this.beside.clear();
+    this.early.clear();
     this.greeted = false;
     this.inFlight.clear();
     this.behind.clear();

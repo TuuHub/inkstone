@@ -2,7 +2,7 @@
 
 This is [Inkstone](https://github.com/TuuHub/inkstone) in your own Cloudflare account. There is nothing to write here: each time it is built, the newest version is taken from its [releases](https://github.com/TuuHub/inkstone/releases).
 
-**It costs nothing.** [What the free tier carries](https://inkstone.tuuhub.com/docs/install#what-it-costs), and what happens at its end, is in the manual.
+**In normal use it costs nothing.** [What the free tier carries](https://inkstone.tuuhub.com/docs/install#what-it-costs), and what happens at its end, is in the manual.
 
 **Update.** In the Cloudflare dashboard, open this Worker and run its last build again. For an Update button in Inkstone, create a deploy hook under Settings, Builds, and add its address as a secret named `UPDATE_HOOK`.
 

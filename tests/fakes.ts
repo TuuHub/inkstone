@@ -30,10 +30,11 @@ export class Place {
   up: { app: Any; server: { stop(now: boolean): unknown }; db: { close(): void }; backups?: Backups } | null = null;
   cookie = '';
 
-  /** With copies of the database only where a test is about them. */
-  async start({ copies = false } = {}): Promise<this> {
+  /** With copies of the database only where a test is about them. `counted`: as at Cloudflare, where every row counts. */
+  async start({ copies = false, counted = false } = {}): Promise<this> {
     const { Folder, openDatabase, readConfig, start } = await import('#core/server/machine.ts');
     const db = openDatabase(this.file);
+    if (counted) Object.assign(db, { counted });
     const backups = copies ? new (await import('#core/server/backup.ts')).Backups(db, join(this.folder, 'copies')) : undefined;
     const { app, server } = start(readConfig({ PORT: String(this.port), ORIGIN: this.origin, ...this.env }, this.folder), { folder: this.folder, db, dist: this.folder, ground: new Folder(join(this.folder, 'media')), backups });
     this.up = { app, server, db, backups };

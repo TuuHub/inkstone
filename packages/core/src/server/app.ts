@@ -378,11 +378,15 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
   /** What was typed, where it does not go to the disk letter by letter. */
   const ink = new Ink<Line>(db.counted ? INK_MS : 0, (body, drops) => {
+    // What comes after may lean on it, and is not there either while that is missing.
+    let failed = false;
     for (const { from, by, parts, numbers } of drops) {
       try {
+        if (failed) throw new Error('What it was written after is not there.');
         const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from);
         for (const number of numbers) from.send(writeBody({ kind: BODY.ack, body, number, rev: rev ?? 0 }));
       } catch (error) {
+        failed = true;
         console.error('Not put by:', body, error);
         from.send(JSON.stringify({ type: 'stuck', of: body } satisfies FromServer));
       }
@@ -435,7 +439,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
         line.send(`{"type":"since","run":${JSON.stringify(run)},"sync":${last},"actions":${said},"bodies":${bodies}${whole > 0 ? `,"whole":${whole}` : ''}}`);
       } else line.send(`${JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1)},"bodies":${sight.revisions()}}`);
       letters.join(line);
-      answer({ type: 'agents', agents: sight.agents(events.states()) });
+      answer({ type: 'agents', agents: sight.agents(events.greet()) });
       if (me.id === OWNER) { answer({ type: 'wants', wants: wants.waiting() }); answer({ type: 'knocks', knocks: knocks.waiting() }); }
       tellTrash(line, trashOf(me));
     } else if (message.type === 'ping') {
@@ -490,7 +494,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       store.room(frame.data.length);
       if (ink.holds(body, line, me.id, frame.number, frame.data)) {
         letters.catchUp(line, body);
-        letters.early(body, frame.data, store.revOf(body), me.id, line);
+        letters.early(body, frame.data, me.id, line);
         return;
       }
     } else ink.settle();

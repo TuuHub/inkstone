@@ -170,7 +170,8 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
   const call = (id: number, name: string) => {
     setNaming(null);
     if (name.trim() === (versions?.find((version) => version.id === id)?.name ?? '')) return;
-    void api.nameVersion(id === NOW ? still?.id ?? body : id, name).then(
+    // What was typed just before belongs to it.
+    void sync.handedOver().then(() => api.nameVersion(id === NOW ? still?.id ?? body : id, name)).then(
       () => answers.invalidateQueries({ queryKey: ask.versions(body).queryKey }),
       () => say(t('Failed, try again'), { bad: true }),
     );

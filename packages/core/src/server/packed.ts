@@ -13,6 +13,8 @@ import { watch, type Database } from './db.ts';
 const PIECE = 2_000_000;
 /** What came since is read row by row. With more than this, it is worth putting all of it by anew. */
 const FEW = 200;
+/** One that could not be put by is left alone for so long. */
+const REST_MS = 10 * 60_000;
 
 /** Those that are of no use once anything is written in one of these. */
 const MADE_OF: Record<string, readonly string[]> = { out: ['published', 'published_pieces'], addresses: ['addresses'], words: ['words'], lying: ['files'] };
@@ -41,9 +43,23 @@ export class Packed {
     return { upTo: rows[0]!.upto, it: JSON.parse(rows.map(({ words }) => words).join('')) as Of };
   }
 
-  /** `since`: how much came after what was put by before. */
-  put(what: string, upTo: number, it: unknown, since = Infinity): void {
-    if (!this.db.counted || since <= FEW) return;
+  /** `since`: how much came after what was put by before. Says whether it is there now. */
+  put(what: string, upTo: number, it: unknown, since = Infinity): boolean {
+    if (!this.db.counted || since <= FEW || Date.now() < (this.rests.get(what) ?? 0)) return false;
+    try {
+      this.db.transaction(() => this.write(what, upTo, it))();
+      return true;
+    } catch (error) {
+      // Whoever wanted it has it all the same. Tried again each time, it would have all of it read again each time.
+      this.rests.set(what, Date.now() + REST_MS);
+      console.error('Not packed:', what, error);
+      return false;
+    }
+  }
+  private rests = new Map<string, number>();
+
+  /** All of it or nothing: half of one could not be read. */
+  private write(what: string, upTo: number, it: unknown): void {
     this.drop(what);
     const words = JSON.stringify(it);
     const add = this.db.query<unknown, [string, number, number, string]>('INSERT INTO packed (what, n, upto, words) VALUES (?, ?, ?, ?)');

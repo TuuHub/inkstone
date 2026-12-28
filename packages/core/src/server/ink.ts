@@ -10,7 +10,9 @@ import * as Y from 'yjs';
 /** Some letters that follow one another, of one writer. */
 export interface Drop<Of> { from: Of; by: string; parts: Uint8Array[]; numbers: number[] }
 interface Held<Of> extends Drop<Of> { clients: Set<number> }
-interface Well<Of> { drops: Held<Of>[]; clock: ReturnType<typeof setTimeout> }
+interface Well<Of> { drops: Held<Of>[]; bytes: number; clock: ReturnType<typeof setTimeout> }
+/** With more than this it does not wait for more: all of it has to find room in one row. */
+const MOST = 1_000_000;
 
 /** Whose letters are in it, and whose have to be there before it. */
 function handsIn(data: Uint8Array): { wrote: Set<number>; leans: Set<number> } {
@@ -34,8 +36,9 @@ export class Ink<Of> {
   holds(body: string, from: Of, by: string, number: number, data: Uint8Array): boolean {
     if (!this.ms) return false;
     const { wrote, leans } = handsIn(data);
+    if ((this.wells.get(body)?.bytes ?? 0) + data.length > MOST) this.pour(body);
     let well = this.wells.get(body);
-    if (!well) this.wells.set(body, well = { drops: [], clock: setTimeout(() => this.pour(body), this.ms) });
+    if (!well) this.wells.set(body, well = { drops: [], bytes: 0, clock: setTimeout(() => this.pour(body), this.ms) });
     // Of two who write at once each has their own in one piece, as long as none of it leans on what the other wrote meanwhile.
     let mine: Held<Of> | undefined;
     for (const drop of [...well.drops].reverse()) {
@@ -44,6 +47,7 @@ export class Ink<Of> {
     }
     if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], clients: new Set() });
     mine.parts.push(data);
+    well.bytes += data.length;
     mine.numbers.push(number);
     for (const client of wrote) mine.clients.add(client);
     return true;

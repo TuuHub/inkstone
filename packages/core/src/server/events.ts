@@ -158,6 +158,11 @@ export class Events {
     return next === Infinity ? null : next;
   }
   private keep(): void { packedIn(this.store.db).put('listens', 0, [...this.lately]); }
+  /** For a page that comes: from now on somebody is to be told when one of them goes. */
+  greet(): AgentState[] {
+    if (this.store.db.counted) this.next = this.ends();
+    return this.states();
+  }
   /** Once that is come. */
   run(): void { if (this.next !== null && this.next <= Date.now()) this.changed(); }
 
@@ -405,7 +410,7 @@ export class Events {
       const look = () => { if (isThere()) done(); };
       const timer = setTimeout(done, ms);
       // Nobody is there to be given anything.
-      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); done(); this.changed(); }, { once: true });
+      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); if (this.store.db.counted) this.keep(); done(); this.changed(); }, { once: true });
       this.waiting.add(look);
       look();
     });

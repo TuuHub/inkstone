@@ -24,6 +24,9 @@ export interface Database {
   exec(sql: string): unknown;
 }
 
+/** Whether Cloudflare gives no more today of what costs nothing: https://developers.cloudflare.com/durable-objects/platform/limits/ */
+export const isSpent = (error: unknown): boolean => /Durable Objects?\b.*\bfree (?:tier|plan)|\bfree (?:tier|plan)\b.*Durable Objects?/iu.test(String(error));
+
 /** A database that tells when something in it was changed, so that what was made of it can be kept until then. */
 export interface Watched extends Database {
   /** Goes up with every change to one of these tables, and may go up without one. */

@@ -9,7 +9,7 @@ import { createApp, type App, type Line, type Pages } from './app.ts';
 import { Auth, LINK_MINUTES } from './auth.ts';
 import { changing, note, noted } from './bookmarks.ts';
 import { configFrom, LEAST_KEY, WrongSetting, type Config, type ConfigFile } from './config.ts';
-import { prepare, TooNew, type Database } from './db.ts';
+import { isSpent, prepare, TooNew, type Database } from './db.ts';
 import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
 import { AWAKE_MS as WATCHED_MS } from './reminders.ts';
 import { PING, PONG } from '../shared/protocol.ts';
@@ -519,9 +519,9 @@ export class Inkstone {
 /** What whoever looks for a way into some other program asks for, all day long. Nothing here is called that, so nobody is woken for it. */
 const ELSEWHERE = /^(?!\/(?:api|media)\/).*\.(?:php\d?|aspx?|jspx?|cgi|env|ini|sql|bak|ya?ml)$|^\/(?:wp-|cgi-bin\/|\.(?!well-known\/))/iu;
 
-/** Cloudflare gives so much a day, and begins anew at midnight UTC: https://developers.cloudflare.com/durable-objects/platform/limits/ */
+/** Cloudflare begins anew at midnight UTC. */
 function spent(error: unknown): Response {
-  if (!/free tier|free plan/iu.test(String(error))) throw error;
+  if (!isSpent(error)) throw error;
   console.error('spent', error);
   const now = Date.now();
   const answer = away('What Cloudflare gives for free in a day is used up. It goes on by itself at 00:00 UTC. Nothing you wrote is lost: what is not here yet waits in your browser.');

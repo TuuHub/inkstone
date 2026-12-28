@@ -125,11 +125,11 @@ export class Letters {
     if ((wait.had.get(from) ?? 0) === parts - 1) wait.had.set(from, parts);
   }
 
-  /** Tells whoever looks at a text what is about to come into it. Once it has, they are told again, and only then how far the text is. */
-  early(body: string, data: Uint8Array, rev: number, by: string, from: Line): void {
+  /** Tells whoever looks at a text what is about to come into it. Once it has, they are told again, and only then how far the text is: until then it is of no revision. */
+  early(body: string, data: Uint8Array, by: string, from: Line): void {
     const post = postOfBody(body);
     const there = this.lines.at(post);
-    if (there.size > 1 || !there.has(from)) this.tell([{ post, frame: writeBody({ kind: BODY.update, body, rev, by, data }), but: [from] }], there);
+    if (there.size > 1 || !there.has(from)) this.tell([{ post, frame: writeBody({ kind: BODY.update, body, rev: 0, by, data }), but: [from] }], there);
   }
 
   /**

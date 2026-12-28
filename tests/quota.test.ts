@@ -80,6 +80,18 @@ test('an agent that waits for news asks seldom while nobody is there, and often 
   quiet(world);
 });
 
+test('whoever comes while an agent listens hears when it does not any more', async () => {
+  const { world, me } = await first();
+  const { key } = (await me.ask('POST', '/api/agents', { name: 'Waits', may: 'write' })).data as { key: string };
+  await me.ask('POST', '/mcp', { jsonrpc: '2.0', id: 1, method: 'events/poll', params: { name: 'comment.created' } }, { authorization: `Bearer ${key}` });
+  await world.sleep();
+  const line = await me.line();
+  const listens = () => (line.said().filter(({ type }) => type === 'agents').at(-1).agents as { listens: boolean }[]).some((agent) => agent.listens);
+  expect(listens()).toBe(true);
+  await world.advance(10 * 60_000);
+  expect(listens()).toBe(false);
+});
+
 test('waking up reads no more of a large library than of a small one', async () => {
   const { world, me } = await first();
   const line = await me.line();
@@ -198,6 +210,32 @@ test('two who write at once each keep their own in one piece, and it all fits to
   }
 });
 
+test('more than has room in one row goes to the disk in several', () => {
+  const put: Drop<string>[] = [];
+  const ink = new Ink<string>(60_000, (_, drops) => put.push(...drops));
+  const one = hand();
+  for (let number = 1; number <= 5; number += 1) ink.holds('post', 'ann', 'ann', number, one.adds('a'.repeat(400_000)));
+  ink.settle();
+  expect(put.map(({ numbers }) => numbers)).toEqual([[1, 2], [3, 4], [5]]);
+});
+
+test('what was written after something that could not be put by is not said to be there', async () => {
+  const { world, me } = await first();
+  const id = await me.post('Typed', 'First.');
+  const [ann, bo] = [await me.line(), await me.line()];
+  const mine = hand();
+  const sent = mine.adds('one');
+  const other = hand(new Y.Doc());
+  Y.applyUpdate(other.doc, sent);
+  await ann.send(writeBody({ kind: BODY.update, body: id, number: 1, data: sent }));
+  await bo.send(writeBody({ kind: BODY.update, body: id, number: 1, data: other.adds(' two') }));
+  let tried = 0;
+  world.fault = ({ kind, key }) => (kind === 'sql' && key.includes('INSERT INTO body_updates') && !tried++ ? new Error('disk I/O error') : false);
+  await ann.send({ type: 'now' });
+  world.fault = null;
+  expect([ann, bo].map((line) => [acks(line).length, line.said().filter(({ type }) => type === 'stuck').length])).toEqual([[0, 1], [0, 1]]);
+});
+
 // --- What is put by whole -----------------------------------------------------------------------------------
 
 test('what was put by comes back as it was, however long, and goes with what it was made of', () => {
@@ -213,6 +251,21 @@ test('what was put by comes back as it was, however long, and goes with what it 
   expect(packed.get('records')!.upTo).toBe(7);
   packed.put('records', 9, {}, 5000);
   expect(packed.get('records')).toEqual({ upTo: 9, it: {} });
+  db.close();
+});
+
+test('half of it is never there, and what cannot be put by is not tried again each time', () => {
+  const db = openDatabase(':memory:');
+  Object.assign(db, { counted: true });
+  packedIn(db).put('records', 1, { was: 1 });
+  db.exec("CREATE TRIGGER full BEFORE INSERT ON packed WHEN new.n = 1 BEGIN SELECT RAISE(ABORT, 'full'); END");
+  const long = { long: 'a'.repeat(3_000_000) };
+  expect(packedIn(db).put('records', 2, long)).toBe(false);
+  expect(packedIn(db).get('records')).toEqual({ upTo: 1, it: { was: 1 } });
+  db.exec('DROP TRIGGER full');
+  expect(packedIn(db).put('records', 2, long)).toBe(false);
+  setSystemTime(Date.now() + 11 * 60_000);
+  expect([packedIn(db).put('records', 2, long), packedIn(db).get('records')!.upTo]).toEqual([true, 2]);
   db.close();
 });
 
@@ -272,15 +325,19 @@ test('a file that is looked at takes one look', async () => {
   expect(world.bucket.asked).toEqual(['get']);
 });
 
-test('once the day is used up it says so, and until when', async () => {
+for (const asleep of [true, false]) test(`once the day is used up it says so, and until when${asleep ? '' : ', also while it is up'}`, async () => {
   const { world, me } = await first();
-  await world.sleep();
+  if (asleep) await world.sleep();
   const why = 'Exceeded allowed rows read in Durable Objects free tier.';
   world.fault = ({ kind }) => (kind === 'sql' ? new Error(why) : false);
+  const asked = Date.now();
   const answer = await me.ask('GET', '/api/me');
   expect([answer.status, answer.text]).toEqual([503, expect.stringContaining('00:00 UTC')]);
-  const until = new Date(Date.now() + Number(answer.headers.get('retry-after')) * 1000);
-  expect([until.getUTCHours() % 23, until.getUTCMinutes() % 59]).toEqual([0, 0]);
+  // In whole seconds, and never before.
+  const midnight = (at: number) => 86_400 - (at / 1000) % 86_400;
+  const left = Number(answer.headers.get('retry-after'));
+  expect(left).toBeGreaterThanOrEqual(midnight(Date.now()));
+  expect(left).toBeLessThanOrEqual(midnight(asked) + 1);
   // Anything else that is wrong is not hidden behind that.
   await world.sleep().catch(() => undefined);
   world.fault = ({ kind }) => (kind === 'sql' ? new Error('disk I/O error') : false);
@@ -295,6 +352,11 @@ test('no more files are taken in than cost nothing, unless whoever runs it wants
   expect([more.status, more.data.error]).toEqual([413, 'full']);
   expect(world.bucket.objects.size).toBe(1);
   expect((await me.ask('GET', '/api/storage')).data).toMatchObject({ bytes: 6000, most: 10_000 });
+  // What is there already takes no more of it.
+  expect((await send(6000, 1)).status).toBe(201);
+  // Two that come at once do not both take what is left.
+  const both = await Promise.all([send(3000, 3), send(3000, 4)]);
+  expect(both.map(({ status }) => status).sort()).toEqual([201, 413]);
   world.deploy({ ...world.env, MEDIA_GB: 'off' });
   expect((await send(6000, 2)).status).toBe(201);
   expect((await me.ask('GET', '/api/storage')).data.most).toBeUndefined();

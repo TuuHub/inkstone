@@ -326,9 +326,9 @@ export class Files {
 
   private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
-    const full = (size: number) => !always && !this.used && this.ground.most !== undefined && this.lying() + size > this.ground.most;
-    // Before it is on its way, where it says how large it is.
-    if (full(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
+    const full = (size: number) => !always && !this.used && !this.fits(size);
+    // Before it is on its way, where it says how large it is. One of just that size may be the same once more.
+    if (full(Number(length) || 0) && !this.db.query('SELECT 1 FROM files WHERE size = ? LIMIT 1').get(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
     if (!coming) return { error: 'size', status: 413 };
     try {
@@ -345,6 +345,12 @@ export class Files {
     }
   }
 
+  /** Whether there is room on the ground for so many bytes more, beside those that are on their way. */
+  private fits(size: number): boolean {
+    return this.ground.most === undefined || this.lying() + this.onTheWay + size <= this.ground.most;
+  }
+  private onTheWay = 0;
+
   /** How many bytes lie on the ground. Added up once, and again after any of it went. */
   private lying(): number {
     const packed = packedIn(this.db);
@@ -356,8 +362,10 @@ export class Files {
   }
 
   private async place(name: string, coming: Coming, place: string, type = typeOf(name)!): Promise<void> {
-    if (place === HERE) await this.ground.put(name, coming, type);
-    else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
+    if (place === HERE) {
+      this.onTheWay += coming.size;
+      try { await this.ground.put(name, coming, type); } finally { this.onTheWay -= coming.size; }
+    } else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
     // Only one that is new: another may take the place of what lay there.
     const isNew = !this.db.query('SELECT 1 FROM files WHERE name = ?').get(name);
     const lay = isNew && place === HERE && this.ground.most !== undefined ? this.lying() : null;
@@ -634,6 +642,7 @@ export class Files {
     const { name, place } = file;
     const to = this.used?.id ?? HERE;
     if (place === to) return;
+    if (to === HERE && !this.fits(file.size)) throw new Error('has no room here');
     const from = this.at(place);
     const body = await from?.read(name);
     const coming = body && await this.ground.take(new Response(body).body!, Infinity, await from!.size(name));
