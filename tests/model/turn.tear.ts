@@ -77,7 +77,7 @@ function open() {
     world.asked.push((how) => {
       if (how === 'broke') reject(new TypeError('the line'));
       else if (how === 'pace') reject(new Refused(429, {}));
-      else if (world.store.restate(body, update, rev)) resolve({} as never);
+      else if (world.store.restate(body, update, rev, 'owner')) resolve({} as never);
       else reject(new Refused(409, {}));
     });
   });

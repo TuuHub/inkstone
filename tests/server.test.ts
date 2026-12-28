@@ -539,7 +539,7 @@ test('a film can be asked for in parts, and one that is no film is not kept', as
   expect((await call('/api/media', { method: 'POST', body: new Blob(['x'], { type: 'text/html' }) })).status).toBe(415);
 });
 
-test('the same text in other blocks is not news to readers, unless somebody wrote meanwhile', async () => {
+test('a restatement from the browser is an edit and leaves the published revision in place', async () => {
   const { store } = app;
   const made = connect();
   await made.hello();
@@ -557,14 +557,13 @@ test('the same text in other blocks is not news to readers, unless somebody wrot
   made.socket.send(writeBody({ kind: BODY.update, body: id, data: write('one') }));
   await until(() => store.revisions()[id]);
   expect((await post(`/api/posts/${id}/publish`)).status).toBe(200);
-  const changed = store.get('post', id)!.updatedAt;
   const rev = store.revisions()[id]!;
   const restate = (at: number, update: Uint8Array) => call(`/api/restate/${id}?rev=${at}`, { method: 'POST', body: update as Uint8Array<ArrayBuffer> });
 
   expect((await restate(rev, write('two'))).status).toBe(200);
   const live = store.get('post', id)!;
-  expect(live.live!.bodies[id]).toBe(store.revisions()[id]!);
-  expect(live.updatedAt).toBe(changed);
+  expect(live.live!.bodies[id]).toBe(rev);
+  expect(hasNews(live, store.revisions())).toBe(true);
   // That one was made from a text that is no longer there.
   expect((await restate(rev, write('three'))).status).toBe(409);
   made.socket.close();
@@ -1372,4 +1371,27 @@ test('single things can be taken from an agent, and stay taken', async () => {
   expect(await known()).toMatchObject({ may: 'publish', without: ['publish'] });
   expect((await allow({ without: ['read'] })).status).not.toBe(200);
   expect((await allow({ without: ['all'] })).status).not.toBe(200);
+});
+
+test('a post goes to its current site with the title the owner reviewed', async () => {
+  const { store, texts } = app;
+  const id = 'post-moved-sighting';
+  const from = 'space-sighting-from';
+  const into = 'space-sighting-into';
+  store.add('space', from, { name: 'Old site', kind: 'site' });
+  store.add('space', into, { name: 'New site', kind: 'site' });
+  const change = (op: 'create' | 'update', set: Record<string, unknown>) => store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op, set, at: new Date().toISOString() });
+  change('create', { space: from, title: 'Reviewed title', slug: 'previous-address', lang: 'en', langs: [] });
+  store.write(id, texts.difference(store.doc(id), texts.piece('A paragraph for readers.'))!);
+  const sync = store.last();
+  change('update', { space: into, title: 'Draft title', slug: 'current-address' });
+  expect(store.get('post', id)).toMatchObject({ space: into, slug: 'current-address' });
+
+  const response = await post(`/api/posts/${id}/publish`, { seen: { sync } });
+  expect(response.status).toBe(200);
+  const { release } = await response.json() as { release: string };
+  const url = `${origin}/read/~${into}/current-address`;
+  expect(store.get('release', release)).toMatchObject({ post: id, space: into, url });
+  expect(await (await fetch(url)).text()).toContain('<title>Reviewed title</title>');
+  expect((await fetch(`${origin}/read/~${from}/previous-address`)).status).toBe(404);
 });

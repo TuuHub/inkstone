@@ -9,6 +9,7 @@ const READ = '    // Read after the address was looked up: something else may ha
 
 export default {
   mistakes: [
+    { model: 'agent-words.tear.ts', file: `${SERVER}/unread.ts`, right: 'Y.applyUpdate(doc, row.data!, AGENT);', wrong: 'Y.applyUpdate(doc, row.data!);', finds: 'undo-leaves-the-owners-words' },
     // What was read in a piece of work that was undone is kept as if it held.
     { model: STOPPED, file: `${SERVER}/db.ts`, right: 'return () => { try { return make(); } catch (error) { all += 1; throw error; } };', wrong: 'return make;', finds: 'what-was-undone-is-still-shown' },
     { model: STOPPED, file: `${SERVER}/machine.ts`, right: 'db.transaction(() => { prepare(db as unknown as Database); }).immediate();', wrong: 'prepare(db as unknown as Database);', finds: 'an-upgrade-is-half-done' },
