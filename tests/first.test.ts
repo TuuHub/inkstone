@@ -26,7 +26,7 @@ test('nothing outside the page is needed for its first picture, and what it runs
   const pages: Pages = { index: async () => index, file: async (path) => new Response(files[path] ?? null, { status: path in files ? 200 : 404 }) };
   const first = (await openFirst(pages, () => [page]))!;
   const [head, body] = first.into(index).split('</head>') as [string, string];
-  const run = [...head.matchAll(/<script>([\s\S]*?)<\/script>/gu)].map(([, script]) => script!);
+  const run = head.split('<script>').slice(1).map((script) => script.split('</script>')[0]!);
   expect(run[0]).toBe('try { early(); } catch { /* never mind */ }');
   // The other waits for the letters that the words are set in.
   expect(run).toHaveLength(2);

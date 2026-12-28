@@ -33,6 +33,7 @@ const en = {
   stale: 'Update failed',
   justNow: 'just now',
   running: '{count} of {most} running',
+  sleeping: '{count} running, {asleep} asleep',
   people: 'People',
   isOwner: 'Owner',
   joined: 'Joined {when}',
@@ -61,6 +62,8 @@ const en = {
   goneLead: 'Its pull request was merged or closed.',
   soon: 'Building this preview',
   soonLead: 'It opens by itself once it is ready.',
+  wakes: 'Waking this preview',
+  wakesLead: 'It was idle. It opens by itself in a few seconds.',
   bad: 'This preview did not start',
   badLead: 'Push a fix, and it is tried again.',
   rests: 'This preview is paused',
@@ -97,6 +100,7 @@ const zh: Words = {
   stale: '更新失败',
   justNow: '刚刚',
   running: '运行中 {count} / {most}',
+  sleeping: '运行中 {count}，休眠 {asleep}',
   people: '成员',
   isOwner: '所有者',
   joined: '{when}加入',
@@ -125,6 +129,8 @@ const zh: Words = {
   goneLead: '对应的 PR 已合并或关闭。',
   soon: '预览构建中',
   soonLead: '就绪后自动打开。',
+  wakes: '正在唤醒预览',
+  wakesLead: '闲置时已休眠，几秒后自动打开。',
   bad: '预览启动失败',
   badLead: '推送修复后会自动重试。',
   rests: '预览已暂停',
@@ -201,12 +207,13 @@ export const drawJoin = (words: Words) => draw(words, words.joinTitle, 'join', s
 export function drawNone(words: Words, one: (Shown & { checks: Checks }) | null, set: Settings): string {
   const builds = one?.state === 'starting' || one?.state === 'up' || one?.checks.preview === 'running';
   const [title, lead] = one === null ? [words.gone, words.goneLead]
+    : one.asleep ? [words.wakes, words.wakesLead]
     : builds ? [words.soon, words.soonLead]
       : one.state === 'failed' ? [words.bad, words.badLead]
         : one.state === 'resting' ? [words.rests, words.restsLead]
           : one.checks.preview === 'failed' ? [words.notBuilt, words.badLead] : [words.without, words.withoutLead];
   // It has no script of the door's own to run, being under another address, so it asks again by itself.
-  const again = one && one.state !== 'resting' ? '<meta http-equiv="refresh" content="5" />' : '';
+  const again = one && one.state !== 'resting' ? `<meta http-equiv="refresh" content="${one.asleep ? 2 : 5}" />` : '';
   return draw(words, title, 'none', small(`
 <h1>${title}</h1>
 <p>${lead}</p>
@@ -280,6 +287,7 @@ export function drawList(words: Words, me: Member, listed: Listed[], set: Settin
   const all = { words, me, set };
   const without = (one: Listed) => !one.commit && (one.state === 'waiting' || one.state === 'resting') && one.checks.preview !== 'running' && one.checks.preview !== 'failed';
   const card = (rows: Listed[]) => `<ul class="card">${rows.map((one) => drawRow(all, one, now)).join('\n')}</ul>`;
+  const asleep = listed.filter((one) => one.asleep).length;
   const [there, not] = [listed.filter((one) => !without(one)), listed.filter(without)];
   return drawIn(all, '/', words.title, `
 <h1 class="unseen">${words.title}</h1>
@@ -287,7 +295,7 @@ export function drawList(words: Words, me: Member, listed: Listed[], set: Settin
 ${listed.length ? '' : `<div class="none"><h2>${words.none}</h2><p>${words.noneLead}</p></div>`}
 ${there.length ? `<section>${card(there)}</section>` : ''}
 ${not.length ? `<section><div class="over"><h2>${words.without}</h2><p>${words.withoutLead}</p></div>${card(not)}</section>` : ''}
-</div>`, fill(words.running, { count: listed.filter(({ commit }) => commit).length, most: set.most }));
+</div>`, fill(asleep ? words.sleeping : words.running, { count: listed.filter(({ commit }) => commit).length - asleep, asleep, most: set.most }));
 }
 
 export function drawPeople(words: Words, me: Member, people: Member[], invited: Invited[], set: Settings, now: number): string {
