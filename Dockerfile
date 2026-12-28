@@ -1,20 +1,22 @@
 # What it makes is the same for every machine, so it is made on the one at hand.
 FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS build
-RUN mkdir /data
 WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
 RUN bun run build && bun run build:demo
+# Docker keeps in memory what stands beside the things that are taken from here, for the last twenty builds.
+# Beside node_modules that was 50 MB each time, so they stand by themselves.
+RUN mkdir -p /made/data /made/src && mv dist build demo /made && mv src/manual /made/src
 
 # The demo for everybody, a library for each: `docker build --target demo`.
 FROM oven/bun:1.5.0-alpine AS demo
 RUN apk upgrade --no-cache
 WORKDIR /app
-COPY --from=build /app/dist dist
-COPY --from=build /app/demo demo
-COPY --from=build /app/src/manual src/manual
-COPY --from=build --chown=bun:bun /data /data
+COPY --from=build /made/dist dist
+COPY --from=build /made/demo demo
+COPY --from=build /made/src/manual src/manual
+COPY --from=build --chown=bun:bun /made/data /data
 ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680
@@ -51,9 +53,9 @@ RUN apk upgrade --no-cache
 WORKDIR /app
 COPY --from=drives / /usr/local/
 COPY THIRD_PARTY.md ./
-COPY --from=build /app/dist dist
-COPY --from=build /app/build build
-COPY --from=build --chown=bun:bun /data /data
+COPY --from=build /made/dist dist
+COPY --from=build /made/build build
+COPY --from=build --chown=bun:bun /made/data /data
 ENV NODE_ENV=production DATA_DIR=/data
 VOLUME /data
 EXPOSE 4680
