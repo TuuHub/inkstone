@@ -30,7 +30,8 @@ read it can push it to a branch here.
 - Removing somebody, or signing out, ends that at once.
 - Agents reach `/mcp` and `/v1` of a preview with the key of a copy, as in the demo.
 - A preview has a processor and 640 MB, writes only to memory, and is in a network
-  with nothing but the others and Traefik. It can ask the internet for things.
+  with nothing but the others and Traefik. It can reach the internet, and what the
+  server itself listens on. So it is for branches of people who may push here.
 
 ## Setting it up
 
@@ -55,3 +56,7 @@ name after it, it is for somebody who lost their passkey. An update is
 whatever it likes on the server.
 
 `docker compose logs keep` says why one did not start.
+
+To take it all away, `docker compose down`, then remove the containers called
+`inkstone-pr-…`, the routes in `inkstone-previews.yml`, and the network
+`inkstone-previews`, which Traefik has to be disconnected from first.
