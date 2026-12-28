@@ -1001,10 +1001,13 @@ test('a block that is carried leaves no menu behind, is not held without a press
     const seen: { copy: number; block: number }[] = [];
     Object.assign(window, { seen });
     const look = () => {
-      const copy = document.querySelector('.ed-carried p');
-      const block = [...document.querySelectorAll('.ed-host [contenteditable] > p')].find((one) => one.textContent === 'Line 8');
-      if (copy && block) seen.push({ copy: copy.getBoundingClientRect().top, block: block.getBoundingClientRect().top });
-      if (copy) requestAnimationFrame(look);
+      // As the picture has it: before that the text has scrolled, and the copy has yet to follow.
+      setTimeout(() => {
+        const copy = document.querySelector('.ed-carried p');
+        const block = [...document.querySelectorAll('.ed-host [contenteditable] > p')].find((one) => one.textContent === 'Line 8');
+        if (copy && block) seen.push({ copy: copy.getBoundingClientRect().top, block: block.getBoundingClientRect().top });
+        if (copy) requestAnimationFrame(look);
+      });
     };
     requestAnimationFrame(look);
   });
