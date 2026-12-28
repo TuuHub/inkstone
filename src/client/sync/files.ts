@@ -248,7 +248,7 @@ export async function sendWaiting(): Promise<void> {
         await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));
         await settleFiles(body);
       } catch (error) {
-        if (error instanceof Refused && [400, 403, 413, 415].includes(error.status)) troubles.set(id, error.status === 413 ? t('File too large') : error.data.error === 'demo' ? NOT_HERE : t('Unsupported format'));
+        if (error instanceof Refused && [400, 403, 413, 415].includes(error.status)) troubles.set(id, error.data.error === 'full' ? t('Storage full') : error.status === 413 ? t('File too large') : error.data.error === 'demo' ? NOT_HERE : t('Unsupported format'));
         else again = true;
       }
       tell();

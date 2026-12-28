@@ -5,30 +5,18 @@
 //
 // Then it asks that runtime whether it still does what the mock of it in edge.ts was made after.
 
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 
-const root = join(import.meta.dir, '..');
-/** The same version as deploys it. */
-const version = /wrangler@([\d.]+)/u.exec((await Bun.file(join(root, 'package.json')).json() as { scripts: { deploy: string } }).scripts.deploy)![1]!;
+import { root, run, tools } from './edge-tools.ts';
+
 /** An object sleeps after ten seconds in which nobody says anything. */
 const REST_MS = 16_000;
 
-const run = (command: string[], cwd: string, env: Record<string, string> = {}) => {
-  const { exitCode } = Bun.spawnSync(command, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', 'inherit', 'inherit'] });
-  if (exitCode) throw new Error(`${command.slice(0, 3).join(' ')} failed`);
-};
 const free = () => new Promise<number>((resolve) => {
   const server = createServer().listen(0, '127.0.0.1', () => { const { port } = server.address() as { port: number }; server.close(() => resolve(port)); });
 });
-
-const tools = join(root, 'build/wrangler', version);
-mkdirSync(tools, { recursive: true });
-if (!await Bun.file(join(tools, 'node_modules/wrangler/package.json')).exists()) {
-  writeFileSync(join(tools, 'package.json'), JSON.stringify({ private: true, dependencies: { wrangler: version } }));
-  run(['bun', 'install'], tools);
-}
 
 // As whoever deploys it would have it, with a name and a bucket of their own.
 const edge = join(root, 'build/edge');

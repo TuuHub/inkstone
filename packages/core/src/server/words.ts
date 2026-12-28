@@ -8,6 +8,7 @@ import { plain, saidIn } from '../shared/find.ts';
 import { postOfBody } from '../shared/model.ts';
 import { linkedIn } from '../shared/text/posts.ts';
 import { BESIDE } from './db.ts';
+import { packedIn } from './packed.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -50,8 +51,11 @@ export class Words {
           db.query('UPDATE about SET words = ?').run(how);
         })();
       }
-      const all = db.query<{ body: string; rev: number }, []>('SELECT body, rev FROM words').all();
-      this.read = { turn: db.turn('words'), revs: new Map(all.map(({ body, rev }) => [body, rev])) };
+      const packed = packedIn(db);
+      const known = packed.get<[string, number][]>('words')?.it;
+      const revs = new Map(known ?? db.query<{ body: string; rev: number }, []>('SELECT body, rev FROM words').all().map(({ body, rev }) => [body, rev]));
+      if (!known) packed.put('words', 0, [...revs]);
+      this.read = { turn: db.turn('words'), revs };
     }
     return this.read.revs;
   }
@@ -96,6 +100,8 @@ export class Words {
         revs.set(body, rev);
       }
     })();
+    // Together with what was read, or it would all be read anew.
+    if (this.read.turn !== db.turn('words')) packedIn(db).put('words', 0, [...revs]);
     this.read = { turn: db.turn('words'), revs };
     return bodies.slice(at);
   }

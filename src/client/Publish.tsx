@@ -124,6 +124,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   };
   /** What was typed a moment ago has to be there before it is sent out. A page just opened sends nothing until the server greets it. */
   const sent = async () => {
+    if (sync.status === 'sending') await sync.handedOver(4_000);
     for (let tries = 0; ['starting', 'sending'].includes(sync.status) && tries < 40; tries += 1) await new Promise((resolve) => { window.setTimeout(resolve, 100); });
     if (sync.status === 'starting' || sync.status === 'offline') throw new Error('The server did not answer');
   };

@@ -89,3 +89,8 @@ test('what is missing comes to the app, which lets nobody keep that', () => {
   // A path after a "!" is only looked for among the files.
   expect(ours.assets.run_worker_first.filter((path: string) => path.startsWith('!') || path === '/*' || path.startsWith('/assets'))).toEqual([]);
 });
+
+test('only the page itself wakes the Worker, as each time it does counts', () => {
+  // All else that is built lies there for nothing. The page says what it says of a space, so it cannot.
+  expect(ours.assets.run_worker_first).toEqual(['/index.html']);
+});

@@ -99,6 +99,8 @@ export interface Storage {
   buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  /** How many there may be, where more would cost something. */
+  most?: number;
   kinds: Record<'image' | 'video' | 'audio' | 'other', number>;
   elsewhere: number;
   moving: { done: number; of: number } | null;
@@ -161,7 +163,12 @@ export async function patiently<T>(work: () => Promise<T>, giveUpMs = Infinity, 
   }
 }
 
+let first = () => undefined as void;
+/** Done before the server is asked for anything. */
+export const beforeAsking = (work: () => void): void => { first = work; };
+
 async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store', keepalive = false): Promise<T> {
+  first();
   const response = await fetch(`/api/${path}`, {
     method,
     signal,

@@ -153,6 +153,8 @@ class ServerSocket {
   private attachment: Buffer | unknown = null;
   closed = false;
   accepted = false;
+  /** When it was last answered for the object. */
+  answered: Date | null = null;
   client!: Client;
   serializeAttachment(value: unknown): void {
     const copy = structuredClone(value);
@@ -207,6 +209,8 @@ export class Client {
     await this.world.closedBy(this.server, code, reason);
   }
 }
+
+class AutoResponse { constructor(readonly request: string, readonly response: string) {} }
 
 class Pair {
   0: { socket: ServerSocket };
@@ -650,6 +654,7 @@ export class Edge {
   private others = new Map<string, Handler>();
   private assets: NonNullable<Options['assets']>;
   private last = now();
+  private auto: AutoResponse | null = null;
   /** How often an object was made. */
   lives = 0;
   /** What was thrown out of the object or the Worker, which on Cloudflare is only in the logs. */
@@ -780,6 +785,9 @@ export class Edge {
       // https://developers.cloudflare.com/durable-objects/api/state/#acceptwebsocket
       acceptWebSocket: (socket: ServerSocket) => { own(); socket.accepted = true; this.sockets.add(socket); },
       getWebSockets: () => [...this.sockets],
+      // https://developers.cloudflare.com/durable-objects/api/state/#setwebsocketautoresponse : outlasts a sleep, and wakes nobody.
+      setWebSocketAutoResponse: (pair?: AutoResponse) => { own(); this.auto = pair ?? null; },
+      getWebSocketAutoResponseTimestamp: (socket: ServerSocket) => socket.answered,
       waitUntil: () => undefined,
     };
   }
@@ -825,6 +833,7 @@ export class Edge {
   }
 
   async said(socket: ServerSocket, message: string | Uint8Array): Promise<void> {
+    if (message === this.auto?.request) { socket.answered = new Date(now()); socket.client.got(this.auto.response); return; }
     if (bytes(message) > LIMITS.messageBytes) { socket.close(1009, 'Message is too large'); return; }
     // Binary arrives as an ArrayBuffer (https://developers.cloudflare.com/workers/configuration/compatibility-flags/#websocket-standard-binary-type). workerd: the same.
     const data = typeof message === 'string' ? message : new Uint8Array(message).slice().buffer;
@@ -1102,7 +1111,7 @@ function clearer(real: typeof clearTimeout) {
   }) as typeof clearTimeout;
 }
 
-let had: { pair?: unknown; fixed?: unknown } = {};
+let had: { pair?: unknown; fixed?: unknown; auto?: unknown } = {};
 function install(world: Edge, beside: boolean): void {
   if (current && !beside) throw new Error('One edge at a time: close() the other one first.');
   open.add(world);
@@ -1112,9 +1121,9 @@ function install(world: Edge, beside: boolean): void {
   // A test may have put its own in front already.
   Real.fetch = globalThis.fetch;
   const g = globalThis as Record<string, unknown>;
-  had = { pair: g.WebSocketPair, fixed: g.FixedLengthStream };
+  had = { pair: g.WebSocketPair, fixed: g.FixedLengthStream, auto: g.WebSocketRequestResponsePair };
   Object.assign(globalThis, {
-    Date: MovedDate, Response: EdgeResponse, WebSocketPair: Pair, FixedLengthStream: Fixed,
+    Date: MovedDate, Response: EdgeResponse, WebSocketPair: Pair, FixedLengthStream: Fixed, WebSocketRequestResponsePair: AutoResponse,
     setTimeout: timer(Real.setTimeout, false), setInterval: timer(Real.setInterval as typeof setTimeout, true),
     clearTimeout: clearer(Real.clearTimeout), clearInterval: clearer(Real.clearInterval),
     fetch: (input: unknown, init?: RequestInit) => events.getStore()?.world.fetch(input, init) ?? Real.fetch(input as string, init),
@@ -1130,7 +1139,7 @@ function uninstall(world: Edge): void {
     Date: Real.Date, Response: Real.Response, setTimeout: Real.setTimeout, setInterval: Real.setInterval,
     clearTimeout: Real.clearTimeout, clearInterval: Real.clearInterval, fetch: Real.fetch,
   });
-  Object.assign(globalThis, { WebSocketPair: had.pair, FixedLengthStream: had.fixed });
+  Object.assign(globalThis, { WebSocketPair: had.pair, FixedLengthStream: had.fixed, WebSocketRequestResponsePair: had.auto });
 }
 
 export const edge = (options?: Options): Edge => new Edge(options);

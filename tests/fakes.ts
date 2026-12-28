@@ -177,7 +177,7 @@ export class Browser {
         const inside = sync as Any;
         inside.connect = () => undefined;
         inside.shut = true;
-        for (const timer of ['retry', 'sendTimer', 'watch', 'sweeper']) { clearTimeout(inside[timer]); clearInterval(inside[timer]); }
+        for (const timer of ['retry', 'sendTimer', 'restTimer', 'watch', 'sweeper']) { clearTimeout(inside[timer]); clearInterval(inside[timer]); }
         for (const text of (inside.texts as Map<string, Any>).values()) clearTimeout(text.timer as number);
         for (const channel of channels) channel.close();
         for (const socket of sockets) (socket as Any).terminate();

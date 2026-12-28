@@ -12,6 +12,7 @@ import { TRASH_DAYS } from '../shared/model.ts';
 import type { Kind } from '../shared/usage.ts';
 import type { Part } from '../shared/crop.ts';
 import { watch, type Database, type Watched } from './db.ts';
+import { packedIn } from './packed.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 
 const TYPES: Record<string, string> = {
@@ -77,6 +78,8 @@ export interface Coming {
 /** What Inkstone stands on: a disk, or a bucket bound to it at the edge. */
 export interface Ground {
   readonly kind: 'disk' | 'r2';
+  /** How many bytes may lie there, where more would cost something. */
+  readonly most?: number;
   /** Takes in a file of any size without holding it whole. Null when it is empty or larger than the limit. */
   take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null>;
   put(name: string, coming: Coming, type: string): Promise<void>;
@@ -126,6 +129,8 @@ export interface Storage {
   buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  /** How many there may be, where more would cost something. */
+  most?: number;
   /** How much of it is what. */
   kinds: Record<Kind, number>;
   /** How many lie somewhere other than where new ones go. */
@@ -254,7 +259,8 @@ export class Files {
 
   /** Looks again at pictures in a bucket that were being made smaller when the server stopped. `all`: at every one that may have been, as the list came out of a backup. */
   async mend(all = false): Promise<void> {
-    const unsure = this.all().filter(({ name, size, place, lean }) => place !== HERE && (lean === 'now' || (all && !lean && this.isHeavy(name, size))));
+    const those = all ? this.all() : this.db.query<FileRow, []>("SELECT name, size, place, at, lean FROM files WHERE lean = 'now'").all();
+    const unsure = those.filter(({ name, size, place, lean }) => place !== HERE && (lean === 'now' || (all && !lean && this.isHeavy(name, size))));
     for (const file of unsure) {
       const size = await this.at(file.place)?.size(file.name);
       if (typeof size === 'number') this.found(file, size);
@@ -312,31 +318,51 @@ export class Files {
 
   /** Something the server made, or read before it kept it. Gives its address. */
   async keepOwn(type: string, bytes: Uint8Array): Promise<string> {
-    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT);
+    // A few letters of code always find room.
+    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, type.startsWith('text/'));
     if ('error' in kept) throw new Error(kept.error);
     return kept.url;
   }
 
-  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
+  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
+    const full = (size: number) => !always && !this.used && this.ground.most !== undefined && this.lying() + size > this.ground.most;
+    // Before it is on its way, where it says how large it is.
+    if (full(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
     if (!coming) return { error: 'size', status: 413 };
     try {
       const name = `${coming.hash.slice(0, 32)}.${ending}`;
       await this.dropping;
-      if (!await this.find(name)) await this.place(name, coming, this.used?.id ?? HERE);
+      if (!await this.find(name)) {
+        if (full(coming.size)) return { error: 'full', status: 413 };
+        await this.place(name, coming, this.used?.id ?? HERE);
       // Whoever sends it once more means to use it.
-      else this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name);
+      } else this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name);
       return { url: `/media/${name}`, type, size: coming.size };
     } finally {
       await coming.drop();
     }
   }
 
+  /** How many bytes lie on the ground. Added up once, and again after any of it went. */
+  private lying(): number {
+    const packed = packedIn(this.db);
+    const known = packed.get<number>('lying');
+    if (known) return known.it;
+    const bytes = this.db.query<{ bytes: number | null }, [string]>('SELECT SUM(size) AS bytes FROM files WHERE place = ?').get(HERE)!.bytes ?? 0;
+    packed.put('lying', 0, bytes);
+    return bytes;
+  }
+
   private async place(name: string, coming: Coming, place: string, type = typeOf(name)!): Promise<void> {
     if (place === HERE) await this.ground.put(name, coming, type);
     else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
+    // Only one that is new: another may take the place of what lay there.
+    const isNew = !this.db.query('SELECT 1 FROM files WHERE name = ?').get(name);
+    const lay = isNew && place === HERE && this.ground.most !== undefined ? this.lying() : null;
     this.note(name, coming.size, place);
+    if (lay !== null) packedIn(this.db).put('lying', 0, lay + coming.size);
   }
 
   async serve(name: string, request: Request): Promise<Response> {
@@ -518,6 +544,7 @@ export class Files {
       buckets: this.known().map(({ id, address, prefix }) => ({ id, address, prefix, used: id === used?.id })),
       files: all.length,
       bytes: all.reduce((sum, { size }) => sum + size, 0),
+      ...(used || !this.ground.most ? {} : { most: this.ground.most }),
       kinds,
       elsewhere: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n,
       moving: this.moving && { ...this.moving },

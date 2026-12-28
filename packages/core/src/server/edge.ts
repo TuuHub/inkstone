@@ -11,6 +11,8 @@ import { changing, note, noted } from './bookmarks.ts';
 import { configFrom, LEAST_KEY, WrongSetting, type Config, type ConfigFile } from './config.ts';
 import { prepare, TooNew, type Database } from './db.ts';
 import { answerWith, typeOf, type Coming, type Ground } from './files.ts';
+import { AWAKE_MS as WATCHED_MS } from './reminders.ts';
+import { PING, PONG } from '../shared/protocol.ts';
 
 // --- The parts of the platform that are used here ------------------------------------
 
@@ -45,9 +47,12 @@ interface State {
   blockConcurrencyWhile(work: () => Promise<void>): unknown;
   abort?(reason: string): void;
   acceptWebSocket(socket: EdgeSocket): void;
+  setWebSocketAutoResponse?(pair: unknown): void;
+  getWebSocketAutoResponseTimestamp?(socket: EdgeSocket): Date | null;
   getWebSockets(): EdgeSocket[];
 }
 interface EdgeSocket { send(message: string | Uint8Array): void; close(code: number, reason?: string): void; serializeAttachment(value: unknown): void; deserializeAttachment(): unknown }
+declare const WebSocketRequestResponsePair: (new (request: string, response: string) => unknown) | undefined;
 declare const WebSocketPair: new () => { 0: EdgeSocket; 1: EdgeSocket };
 declare const FixedLengthStream: new (length: number) => TransformStream<Uint8Array, Uint8Array>;
 
@@ -57,6 +62,8 @@ interface Env extends Record<string, unknown> {
   ASSETS: Fetcher;
   /** What `config.json` holds on a machine. */
   CONFIG?: ConfigFile | string;
+  /** How many gigabytes of files are taken in, or `off`. */
+  MEDIA_GB?: unknown;
 }
 
 // --- The database ----------------------------------------------------------------------
@@ -71,6 +78,7 @@ function database(storage: State['storage']): Database {
   };
   return {
     most: ROW,
+    counted: true,
     query: <Row, Given extends unknown[]>(text: string) => {
       const ask = (given: Given) => storage.sql.exec(text, ...given);
       return {
@@ -92,13 +100,22 @@ const PASSING = 'coming/';
 /** What is older than this there was left by one that stopped. No request holds its own so long. */
 const DAY_MS = 24 * 60 * 60_000;
 
+/** What R2 keeps for nothing: https://developers.cloudflare.com/r2/pricing/ */
+const FREE_GB = 10;
+/** In all that is kept there. Whoever pays for more says how much. */
+function roomIn(said: unknown): number | undefined {
+  const gb = said === undefined || said === null || said === '' ? FREE_GB : /^(?:off|no)$/iu.test(String(said)) ? Infinity : Number(said);
+  if (!(gb > 0)) throw new WrongSetting('MEDIA_GB has to be a number of gigabytes, or off');
+  return gb === Infinity ? undefined : gb * 1e9;
+}
+
 /** Bytes whose number is known, which is what the bucket and others want to be told first. */
 const measured = (body: ReadableStream<Uint8Array>, size: number) => body.pipeThrough(new FixedLengthStream(size));
 
 class BoundBucket implements Ground {
   readonly kind = 'r2';
 
-  constructor(private r2: R2) {}
+  constructor(private r2: R2, readonly most?: number) {}
 
   async take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null> {
     if (length !== null && (length > limit || length < 1)) { await body.cancel(); return null; }
@@ -204,6 +221,12 @@ class BoundBucket implements Ground {
     return found && measured(found.body, part ? part[1] - part[0] + 1 : found.size);
   }
 
+  /** All of it, and how long it is, for one look instead of two. */
+  async whole(name: string): Promise<{ size: number; body: ReadableStream<Uint8Array> } | null> {
+    const found = await this.r2.get(name);
+    return found && { size: found.size, body: measured(found.body, found.size) };
+  }
+
   size(name: string): Promise<number | null> { return this.r2.head(name).then((found) => found?.size ?? null); }
   remove(name: string): Promise<void> { return this.r2.delete(name); }
 }
@@ -269,6 +292,8 @@ export class Inkstone {
 
   constructor(private state: State, private env: Env) {
     this.db = database(state.storage);
+    // Whether anybody is there is asked twice a minute by every page that somebody looks at. Nobody has to wake up for that.
+    if (state.setWebSocketAutoResponse && typeof WebSocketRequestResponsePair !== 'undefined') state.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     const change = state.storage.getCurrentBookmark && changing(this.db);
     if (!change) { this.start(); return; }
     // Nothing else is heard until this is done.
@@ -296,12 +321,13 @@ export class Inkstone {
   }
 
   private config(origin = ''): Config {
-    const { CONFIG = {} } = this.env;
+    const { CONFIG = {}, MEDIA_GB } = this.env;
+    roomIn(MEDIA_GB);
     return configFrom(typeof CONFIG === 'string' ? parsed(CONFIG) : CONFIG, { ...this.env as Record<string, string | undefined>, ORIGIN: origin });
   }
 
   private open(config: Config): void {
-    this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA), pages: pagesFrom(this.env.ASSETS) });
+    this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA, roomIn(this.env.MEDIA_GB)), pages: pagesFrom(this.env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
     for (const socket of this.state.getWebSockets()) {
       this.line(socket);
@@ -327,6 +353,7 @@ export class Inkstone {
     const there = this.known.get(socket);
     if (there) return there;
     const kept = () => socket.deserializeAttachment() as Pick<Line, 'session' | 'id' | 'ready' | 'many' | 'here' | 'awake'>;
+    const { state } = this;
     const line: Line = {
       session: kept().session,
       id: kept().id,
@@ -336,7 +363,11 @@ export class Inkstone {
       set many(many) { socket.serializeAttachment({ ...kept(), many }); },
       get here() { return kept().here; },
       set here(here) { socket.serializeAttachment({ ...kept(), here }); },
-      get awake() { return kept().awake; },
+      get awake() {
+        const until = kept().awake;
+        const asked = until ? state.getWebSocketAutoResponseTimestamp?.(socket)?.getTime() ?? 0 : 0;
+        return asked ? Math.max(until, asked + WATCHED_MS) : until;
+      },
       set awake(awake) { socket.serializeAttachment({ ...kept(), awake }); },
       // One that is on its way out has nothing to say to the others.
       send: (message) => { try { socket.send(message); } catch { this.app.leave(line); } },
@@ -485,21 +516,42 @@ export class Inkstone {
   }
 }
 
+/** What whoever looks for a way into some other program asks for, all day long. Nothing here is called that, so nobody is woken for it. */
+const ELSEWHERE = /^(?!\/(?:api|media)\/).*\.(?:php\d?|aspx?|jspx?|cgi|env|ini|sql|bak|ya?ml)$|^\/(?:wp-|cgi-bin\/|\.(?!well-known\/))/iu;
+
+/** Cloudflare gives so much a day, and begins anew at midnight UTC: https://developers.cloudflare.com/durable-objects/platform/limits/ */
+function spent(error: unknown): Response {
+  if (!/free tier|free plan/iu.test(String(error))) throw error;
+  console.error('spent', error);
+  const now = Date.now();
+  const answer = away('What Cloudflare gives for free in a day is used up. It goes on by itself at 00:00 UTC. Nothing you wrote is lost: what is not here yet waits in your browser.');
+  answer.headers.set('Retry-After', String(Math.ceil((DAY_MS - (now % DAY_MS)) / 1000)));
+  return answer;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
+    if (ELSEWHERE.test(pathname)) return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
     // Most of what readers ask for is a file in the bound bucket, and needs no more than that.
     const name = pathname.startsWith('/media/') ? pathname.slice(7) : '';
     const type = name && typeOf(name);
     if (type && /^(?:GET|HEAD)$/u.test(request.method)) {
       const ground = new BoundBucket(env.MEDIA);
-      const size = await ground.size(name);
+      const all = request.method === 'GET' && !request.headers.has('range');
+      const whole = all ? await ground.whole(name) : null;
+      if (whole) return answerWith(request, type, whole.size, async () => whole.body);
+      const size = all ? null : await ground.size(name);
       if (size !== null) {
         const answer = await answerWith(request, type, size, (part) => ground.read(name, part));
         // One taken away between the two looks is for the object, which says so as of any other that is not there.
         if (answer.status !== 404) return answer;
       }
     }
-    return env.INKSTONE.get(env.INKSTONE.idFromName('inkstone')).fetch(request);
+    try {
+      return await env.INKSTONE.get(env.INKSTONE.idFromName('inkstone')).fetch(request);
+    } catch (error) {
+      return spent(error);
+    }
   },
 };

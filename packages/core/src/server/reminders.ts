@@ -16,6 +16,7 @@ import { chatOf, isPlace, newSecret, sendTo, tellAt } from './letters.ts';
 import type { Line } from './lines.ts';
 import type { Member, People } from './people.ts';
 import { isSubscription, Push, type Subscription } from './push.ts';
+import { packedIn } from './packed.ts';
 import { Rounds } from './rounds.ts';
 import type { Store } from './store.ts';
 
@@ -27,7 +28,7 @@ const AGAIN_MS = 60_000;
 const SETTLES_MS = 60_000;
 const HOUR = '09:00';
 /** A page says that somebody is there every half a minute. */
-const AWAKE_MS = 75_000;
+export const AWAKE_MS = 75_000;
 const MOST = 10;
 /** Of what somebody wrote, as much as a phone shows. */
 const LONG = 240;
@@ -69,7 +70,16 @@ export function barkAt(address: string): { url: string; key: string } | null {
 
 export class Reminders {
   /** When there is something to look at, if ever. Whoever keeps the time looks here. */
-  next: number | null = null;
+  get next(): number | null { return this.due; }
+  /** Written down where it wakes up all the time, or it would have to look each time. */
+  set next(at: number | null) {
+    this.due = at;
+    if (this.kept === at) return;
+    this.kept = at;
+    packedIn(this.db).put('reminders', at ?? 0, null);
+  }
+  private due: number | null = null;
+  private kept: number | null = null;
   private rounds: Rounds;
   readonly push: Push;
 
@@ -98,9 +108,10 @@ export class Reminders {
   }
 
   resume(): void {
-    this.db.exec('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)');
+    this.db.query('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)').run();
     this.rounds.resume();
-    this.soon();
+    const kept = packedIn(this.db).get('reminders');
+    if (kept) this.due = this.kept = kept.upTo || null; else this.soon();
   }
 
   // --- Where to ------------------------------------------------------------------
@@ -235,13 +246,14 @@ export class Reminders {
   /** Costs nothing while there is nothing to look at. */
   run(now = Date.now()): void {
     if (this.next === null || now < this.next) return;
-    this.next = null;
+    // Or what waits would be forgotten until something else comes, if this goes wrong.
+    let next: number | null = now + AGAIN_MS;
     try {
+      this.due = null;
       for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
-    } catch (error) {
-      // Or what waits would be forgotten until something else comes.
-      this.next = now + AGAIN_MS;
-      throw error;
+      next = this.due;
+    } finally {
+      this.next = next;
     }
   }
 
@@ -265,8 +277,8 @@ export class Reminders {
       const word = JSON.stringify(all[0]!.say(all));
       for (const { id } of ways) this.rounds.add(id, word);
     }
-    this.db.query('UPDATE reminded SET known = ? WHERE person = ?').run(JSON.stringify(knows), person);
-    if (next !== Infinity) this.next = Math.min(this.next ?? Infinity, next);
+    if (JSON.stringify(knows) !== JSON.stringify(known)) this.db.query('UPDATE reminded SET known = ? WHERE person = ?').run(JSON.stringify(knows), person);
+    if (next !== Infinity) this.due = Math.min(this.due ?? Infinity, next);
   }
 
   /** All that waits for them, and the days that are still to come. */

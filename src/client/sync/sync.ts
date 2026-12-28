@@ -14,7 +14,7 @@ import type { BlockFields } from '#core/shared/blocks/define.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { bodyId, langsOf, NEW, NEW_SETTINGS, onlyMoves, postOfBody, readFields, SETTINGS, type Block, type ModelName, type Models, type Post, type PostFields, type Release, type Remark, type RemarkFields, type SettingsFields, type Space, type SpaceFields, type Tag, type TagFields, type Writable, isPerson } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
-import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
+import { BLOCKS, BODY, PING, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
@@ -51,6 +51,10 @@ export type Status = 'starting' | 'offline' | 'sending' | 'synced' | 'signed-out
 
 const SEND_AFTER_MS = 300;
 const TEXT_AFTER_MS = 120;
+/** The same where every message counts, while nobody else has the text open. */
+const TEXT_ALONE_MS = 1000;
+/** So long after the last letter its writer rests, and it goes to the disk. */
+const TEXT_RESTS_MS = 1000;
 const FOLD_AFTER = 80;
 /** How often to look for what a tab that crashed left behind, and to try again what the server would not take. */
 const SWEEP_MS = 30_000;
@@ -74,6 +78,8 @@ interface Text {
   loaded: Promise<void>;
   waiting: Uint8Array[];
   timer: number;
+  /** When it goes off. */
+  due: number;
   /** The number of the last change sent, and the last one known to be on disk there. */
   sent: number;
   acked: number;
@@ -283,6 +289,7 @@ export class Sync {
   /** Once the server has what was written here, for whoever asks it to do something with that. It goes on without after a while. */
   async handedOver(most = 5_000): Promise<void> {
     if (!this.owes()) return;
+    this.hurry();
     await new Promise<void>((then) => {
       const done = () => { window.clearTimeout(timer); leave(); then(); };
       const timer = window.setTimeout(done, most);
@@ -341,9 +348,34 @@ export class Sync {
 
   /** Whether somebody looks at this page. False when there is no line to say it by. */
   tellAwake(here: { is: boolean; zone: string; tongue: string }): boolean {
-    if (this.greeted) this.send(JSON.stringify({ type: 'awake', ...here }));
+    const said = JSON.stringify({ type: 'awake', ...here });
+    // Once it has been told, any sign of life says that it is still so.
+    if (this.greeted && here.is && said === this.awakeSaid) this.ping();
+    else if (this.greeted) { this.send(said); this.awakeSaid = said; }
     return this.greeted;
   }
+  /** What this line was told of that last. */
+  private awakeSaid = '';
+
+  /** Whoever waits for what was written should not wait for more of it. */
+  hurry(): void {
+    if (!this.greeted || ![...this.texts.values()].some((text) => text.waiting.length > 0 || text.acked < text.sent)) return;
+    for (const [body, text] of this.texts) if (!text.composing) this.sendText(body, text);
+    if (this.counted) this.send(JSON.stringify({ type: 'now' }));
+  }
+
+  private rests(): void {
+    if (!this.counted) return;
+    window.clearTimeout(this.restTimer);
+    this.restTimer = window.setTimeout(() => this.hurry(), TEXT_RESTS_MS);
+  }
+  private restTimer = 0;
+  /** What is sent to the server counts there, and what is written there more so. */
+  private counted = false;
+  /** The posts that other pages of this person have open, by their lines. */
+  private beside = new Map<string, string>();
+  /** Whether somebody else has it open and sees each letter as it is written. */
+  isSeen: (body: string) => boolean = () => false;
 
   private say(turned: Turned): void { for (const listener of this.news) listener(turned); }
 
@@ -650,7 +682,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, due: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -658,7 +690,14 @@ export class Sync {
       this.owe(body, update);
       this.tell({ body, data: update });
       text.waiting.push(update);
-      if (!text.timer) text.timer = window.setTimeout(() => { text.timer = 0; if (!text.composing) this.sendText(body, text); }, TEXT_AFTER_MS);
+      const after = this.counted && !this.isSeen(body) && ![...this.beside.values()].includes(postOfBody(body)) ? TEXT_ALONE_MS : TEXT_AFTER_MS;
+      // Whoever has just come to see it does not wait for as long as nobody would have.
+      if (text.timer && text.due > Date.now() + after) { window.clearTimeout(text.timer); text.timer = 0; }
+      if (!text.timer) {
+        text.due = Date.now() + after;
+        text.timer = window.setTimeout(() => { text.timer = 0; if (!text.composing) this.sendText(body, text); }, after);
+      }
+      this.rests();
       if (text.waiting.length === 1) this.changed();
       this.turned(body);
     });
@@ -910,6 +949,7 @@ export class Sync {
       text.composing = false;
       if (text.closed) return;
       if (text.waiting.length) this.sendText(body, text);
+      this.rests();
       for (const { run } of text.late.splice(0)) run();
       this.letGo(body);
     };
@@ -1230,7 +1270,7 @@ export class Sync {
   private ping(): void {
     if (!this.greeted || this.pinged) return;
     this.pinged = true;
-    this.send(JSON.stringify({ type: 'ping' }));
+    this.send(PING);
     this.expect();
   }
 
@@ -1259,6 +1299,8 @@ export class Sync {
     clearTimeout(this.watch);
     this.watch = undefined;
     this.pinged = false;
+    this.awakeSaid = '';
+    this.beside.clear();
     this.greeted = false;
     this.inFlight.clear();
     this.behind.clear();
@@ -1273,7 +1315,12 @@ export class Sync {
     }
     if (this.status === 'starting') this.status = 'offline';
     this.changed();
-    const wait = Math.min(30_000, 500 * 2 ** this.tries) * (0.7 + Math.random() * 0.6);
+    this.later();
+  }
+
+  /** Looks again after a while, and less often once that has gone on for some minutes. Whoever comes back to the page does not wait for it. */
+  private later(): void {
+    const wait = Math.min(this.tries < 14 ? 30_000 : 300_000, 500 * 2 ** this.tries) * (0.7 + Math.random() * 0.6);
     this.tries += 1;
     window.clearTimeout(this.retry);
     this.retry = window.setTimeout(() => void this.again(), wait);
@@ -1283,8 +1330,14 @@ export class Sync {
   private async again(): Promise<void> {
     // With the server gone, what stands in front of it may answer, and not in JSON.
     const answer = await fetch('/api/me', { cache: 'no-store' })
-      .then((response) => response.json() as Promise<{ in?: boolean }>)
+      // What is to be left alone for hours is not asked for a line as well.
+      .then((response) => (Number(response.headers.get('retry-after')) > 600 ? { rests: true } : response.json()) as Promise<{ in?: boolean; rests?: boolean }>)
       .catch(() => null);
+    if (answer?.rests) {
+      this.tries = Math.max(this.tries, 14);
+      this.later();
+      return;
+    }
     if (answer?.in === false) {
       this.status = 'signed-out';
       this.changed();
@@ -1296,6 +1349,7 @@ export class Sync {
   private hear(message: FromServer): void {
     switch (message.type) {
       case 'you':
+        this.counted = message.counted === true;
         this.meet(message.you);
         break;
       case 'barred':
@@ -1358,6 +1412,9 @@ export class Sync {
         break;
       case 'here':
         for (const listener of this.heres) listener(message);
+        break;
+      case 'beside':
+        if (message.body) this.beside.set(message.line, postOfBody(message.body)); else this.beside.delete(message.line);
         break;
       case 'agents':
         this.agents = message.agents;

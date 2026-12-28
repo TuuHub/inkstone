@@ -180,6 +180,7 @@ export const ja = {
   'Mono': '等幅',
   'just now': 'たった今',
   'File too large': 'ファイルが大きすぎます',
+  'Storage full': 'ストレージがいっぱいです',
   'Unsupported format': '対応していない形式です',
   'No picture': '画像なし',
   'Link': 'リンク',

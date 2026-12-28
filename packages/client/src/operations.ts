@@ -21,6 +21,7 @@ export interface Files {
   buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  most?: number;
   kinds: { audio: number; image: number; other: number; video: number };
   elsewhere: number;
   moving: { done: number; of: number } | null;

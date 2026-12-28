@@ -1,0 +1,74 @@
+// What is read whole each time this starts, put by in a few rows. At the edge
+// it starts again whenever it has slept, which is after ten quiet seconds, and
+// every row that it reads counts against what a day may cost: a library of a
+// thousand posts read for each letter somebody writes now and then would be
+// spent by noon. A row may be long and counts as one all the same.
+//
+// What is put by is only ever a copy, never the only one: without it, all is
+// read as it lies.
+
+import { watch, type Database } from './db.ts';
+
+/** So many letters stand in one row: three bytes each at most, and at the edge a row holds 8 MB. */
+const PIECE = 2_000_000;
+/** What came since is read row by row. With more than this, it is worth putting all of it by anew. */
+const FEW = 200;
+
+/** Those that are of no use once anything is written in one of these. */
+const MADE_OF: Record<string, readonly string[]> = { out: ['published', 'published_pieces'], addresses: ['addresses'], words: ['words'], lying: ['files'] };
+
+export interface Pack<Of> { upTo: number; it: Of }
+
+export class Packed {
+  /** Which of them are there, as far as this one knows. */
+  private there: Set<string> | null = null;
+
+  constructor(private db: Database) {
+    const watched = watch(db);
+    // Where something was undone, one that was let go may be there again.
+    watched.onUndone(() => { this.there = null; });
+    watched.onChange((table) => { for (const [what, tables] of Object.entries(MADE_OF)) if (tables.includes(table)) this.drop(what); });
+  }
+
+  private has(what: string): boolean {
+    this.there ??= new Set(this.db.query<{ what: string }, []>('SELECT DISTINCT what FROM packed').all().map((row) => row.what));
+    return this.there.has(what);
+  }
+
+  get<Of>(what: string): Pack<Of> | null {
+    if (!this.db.counted || !this.has(what)) return null;
+    const rows = this.db.query<{ upto: number; words: string }, [string]>('SELECT upto, words FROM packed WHERE what = ? ORDER BY n').all(what);
+    return { upTo: rows[0]!.upto, it: JSON.parse(rows.map(({ words }) => words).join('')) as Of };
+  }
+
+  /** `since`: how much came after what was put by before. */
+  put(what: string, upTo: number, it: unknown, since = Infinity): void {
+    if (!this.db.counted || since <= FEW) return;
+    this.drop(what);
+    const words = JSON.stringify(it);
+    const add = this.db.query<unknown, [string, number, number, string]>('INSERT INTO packed (what, n, upto, words) VALUES (?, ?, ?, ?)');
+    for (let n = 0, at = 0; n === 0 || at < words.length; n += 1) {
+      let to = Math.min(words.length, at + PIECE);
+      // The two halves of a letter stay together.
+      if (to < words.length && (words.charCodeAt(to - 1) & 0xfc00) === 0xd800) to -= 1;
+      add.run(what, n, upTo, words.slice(at, to));
+      at = to;
+    }
+    this.there!.add(what);
+  }
+
+  drop(what: string): void {
+    if (!this.db.counted || !this.has(what)) return;
+    this.db.query('DELETE FROM packed WHERE what = ?').run(what);
+    this.there!.delete(what);
+  }
+}
+
+const all = new WeakMap<Database, Packed>();
+/** The same for the same database. */
+export function packedIn(db: Database): Packed {
+  const watched = watch(db);
+  const known = all.get(watched) ?? new Packed(watched);
+  all.set(watched, known);
+  return known;
+}
