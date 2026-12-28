@@ -86,6 +86,18 @@ test('who may not publish gets nothing out by changing what waits', async () => 
   expect(isOut('post-held')).not.toBeNull();
 });
 
+test('restated text from a writer also waits for review', async () => {
+  const id = 'post-restated';
+  draft(id);
+  await schedule.set(id, soon(), 'owner');
+  const change = texts.difference(store.doc(id), texts.piece('Revised words.'))!;
+  expect(store.restate(id, change, store.revOf(id), 'Quill')).toBe(true);
+  expect(due(id)!.held).toEqual(['Quill']);
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut(id)).toBeNull();
+  expect(due(id)!.trouble).toBe('changed');
+});
+
 test('it stays in when something is in the way, and when whoever chose the time may not any more', async () => {
   draft('post-empty');
   await schedule.set('post-empty', soon(), 'owner');

@@ -15,7 +15,7 @@ import { prefer, setTextSize, usePrefs } from '../prefs.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { KIND } from '../screen.ts';
 import { canKeep, clearsSoon, setOffline, useOfflineMode } from '../sync/offline.ts';
-import { Button, Pic, Pics, Pop, Slide, SwitchRow } from '../ui/ui.tsx';
+import { Button, Pic, Pics, Pop, Slide, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { RestorePrefs } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
@@ -143,14 +143,16 @@ function OfflineMode() {
   return (
     <Group name={t('This device')}>
       <SwitchRow name={t('Offline mode')} icon="cloud-off" on={on} onChange={setOffline} />
-      {on && (
-        <div className="set-row" role="status">
-          <Icon name={state === 'ready' ? 'check' : state === 'full' ? 'warn' : 'cloud'} />
-          <span>{words}</span>
-          <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), ...(bytes ? [inMegabytes(bytes)] : [])]) : of ? `${done}/${of}` : ''}</span></div>
+      <Unfold open={on}>
+        <div className="set-fold">
+          <div className="set-row" role="status">
+            <Icon name={state === 'ready' ? 'check' : state === 'full' ? 'warn' : 'cloud'} />
+            <span>{words}</span>
+            <div><span className="set-aside">{state === 'ready' ? sentence([...(lost ? [t('{n} picture unavailable|{n} pictures unavailable', { n: lost })] : []), ...(bytes ? [inMegabytes(bytes)] : [])]) : of ? `${done}/${of}` : ''}</span></div>
+          </div>
+          {clearsSoon() && <Row name={t('Add to the home screen, or Safari may clear it')} icon="phone" />}
         </div>
-      )}
-      {on && clearsSoon() && <Row name={t('Add to the home screen, or Safari may clear it')} icon="phone" />}
+      </Unfold>
     </Group>
   );
 }

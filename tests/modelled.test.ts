@@ -28,7 +28,6 @@ const PLAIN: Record<string, string> = {
   'src/client/face/FacePicker.tsx': 'It puts there a face that it draws itself from a number. What a stranger gives is only ever the address of a picture.',
   'src/client/speech-anywhere.ts': 'It puts there words of its own that never change. What the page says goes in as text.',
   'packages/theme/src/scripts/sound.ts': 'It puts there an icon and some bars that never change. The title goes in as text.',
-  'packages/core/src/server/unread.ts': 'Its model comes with the boards, on which a person and an agent write at once: board-agent.tear.ts, further up this stack.',
 };
 
 const bare = (code: string) => code.replaceAll(/(?<=^|[\s{(,;])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');

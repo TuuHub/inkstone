@@ -765,6 +765,10 @@ form.set-row { scroll-margin: 24px; }
 .set-off:not(:hover) { color: var(--danger); }
 .set-off:hover { background: var(--danger-soft); color: var(--danger); }
 
+/* What a switch over a group opens. The gap between them is in it, so that it opens too, and so are the edges of the cards, which lie outside of them. */
+.set:has(> .set-under) { gap: 0; }
+.set-under { display: flow-root; margin: 0 calc(var(--space-half) * -1) calc(var(--space-half) * -1); padding: 0 var(--space-half) var(--space-half); }
+.set-under > div { margin-top: var(--space-2); }
 .pics + .set-box { margin-top: var(--space-4); }
 .pic .mark { width: 24px; height: 24px; background: none; font-size: 18px; }
 .pic .mark i { width: 20px; height: 20px; }
