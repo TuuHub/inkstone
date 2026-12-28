@@ -103,6 +103,8 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <button type="button" className="fill" data-go=""><span data-says="ready">{words.go}</span><svg className="by-hand" viewBox="-44 -70 840 350" aria-hidden="true" /><span data-says="going">{words.going}</span><small>{words.further}</small></button>
             {trouble}
           </section>
+          {/* For whoever has it read to them and cannot push it: the page itself does not scroll. */}
+          <button type="button" className="unseen next" data-next="">{app('Continue')}</button>
           <footer className="foot">
             <p className="maker"><MakerSign /><span>{made}</span></p>
             <nav><a href={privacy}>{words.privacy}</a></nav>

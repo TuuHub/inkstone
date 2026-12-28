@@ -364,8 +364,9 @@ span[data-links] { text-decoration: underline 1px transparent; text-underline-of
   .sheet > :is(strong, .about) { translate: 0 calc(-1 * var(--up, 0px)); transition: opacity 400ms, translate 700ms var(--ease); }
   .desk .sheet > p { translate: 0 calc(-1 * var(--up, 0px) - var(--more, 0px)); transition: opacity 500ms, translate 700ms var(--ease); }
   .advice { transform: translateY(calc(-1 * var(--up, 0px))); }
-  .far-screen { --phone: min(34vw, 18vh); left: auto; right: 16px; top: 288px; bottom: auto; }
-  :lang(en) .far-screen { top: 338px; }
+  /* Above the bar with the address, however large that is. */
+  .far-screen { --phone: min(34vw, 17vh); left: auto; right: 16px; bottom: calc(24px + var(--below) + 100lvh - 100svh + 20px); }
+  @supports (height: 1svh) { .far-screen { --phone: min(34vw, 17svh); } }
   .lend { top: 3.4em; right: 0.6em; width: min(22em, 100% - 1.2em); max-width: none; }
   .lend.find { top: 3.6em; width: calc(100% - 1.2em); }
   .desk input { font-size: 16px; }
