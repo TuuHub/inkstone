@@ -288,9 +288,9 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
           </div>
         )}
         <div className="hand-bar hand-zoom">
-          <Button aria-label={t('Smaller')} onClick={() => by(0.8)}>−</Button>
+          <Button icon="minus" label={t('Smaller')} onClick={() => by(0.8)} />
           <Button aria-label={t('Fit the window')} data-tip={t('Fit the window')} onClick={() => setMoved(null)}>{Math.round(view.s * 100)}%</Button>
-          <Button aria-label={t('Larger')} onClick={() => by(1.25)}>+</Button>
+          <Button icon="plus" label={t('Larger')} onClick={() => by(1.25)} />
         </div>
         {Boolean(state?.lost) && <p className="hand-bar hand-lost" role="status">{t('{count} changes no longer have anything to apply to', { count: state!.lost })}</p>}
       </div>
