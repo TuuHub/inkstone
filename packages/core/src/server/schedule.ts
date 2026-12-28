@@ -63,7 +63,7 @@ export class Schedule {
   }
 
   /** Null for what never goes out. */
-  async set(id: string, at: string, by: string): Promise<{ at: string } | { issues: Issue[] } | { past: true } | null> {
+  async set(id: string, at: string, by: string, still: (post: Post) => boolean = () => true): Promise<{ at: string } | { issues: Issue[] } | { past: true } | null> {
     const before = this.store.get('post', id);
     const time = Date.parse(at);
     if (!before) return null;
@@ -73,7 +73,7 @@ export class Schedule {
     this.choosing.add(meanwhile);
     try { await this.releases.ready(before); } finally { this.choosing.delete(meanwhile); }
     const post = this.store.get('post', id);
-    if (!post || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
+    if (!post || !still(post) || post.space !== before.space || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
     const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
     if (issues.length) return { issues };
     const due = { at: new Date(time).toISOString(), by, held: [...meanwhile.by].filter((one) => one !== 'server' && !this.lets(one, post.space)), trouble: null };

@@ -232,3 +232,22 @@ test('what an agent is told at first is never cut off, however many blocks there
   expect(many).toContain('a-place-to-go-to-');
   expect(many).toMatch(/ and \d+ more\.$/u);
 });
+
+test('a publisher whose permission changes during preparation cannot finish the release', async () => {
+  const { releases, auth, store } = at.up!.app as App;
+  const publisher = await script('Publisher in review', { may: 'publish' });
+  const { data: { id: post } } = await publisher.ask('/create_post', { title: 'Still private', slug: 'still-private', markdown: 'Waiting for review.' });
+  await publisher.ask('/set_post', { post, published_at: '2020-02-02T00:00:00.000Z' });
+  const ready = spyOn(releases, 'ready').mockImplementation(async () => {
+    auth.allowAgent(publisher.id, { may: 'write', spaces: null });
+  });
+  try {
+    for (const extra of [{}, { already_out: true }, { at: new Date(Date.now() + 60_000).toISOString() }]) {
+      auth.allowAgent(publisher.id, { may: 'publish', spaces: null });
+      const answer = await publisher.ask('/publish_post', { post, ...extra });
+      expect(answer.status).toBe(404);
+      expect(store.get('post', post)).toMatchObject({ live: null, due: null });
+    }
+    expect(ready).toHaveBeenCalledTimes(3);
+  } finally { ready.mockRestore(); }
+});
