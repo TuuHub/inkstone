@@ -171,18 +171,16 @@ export class GuestRoom {
       this.sending.add(id);
       void this.run(async () => {
         try {
-          try {
-            await api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text });
-          } catch (error) {
-            if (this.waiting.has(id)) throw error;
-          }
+          await api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text });
           // What was done to it while it was on its way.
           for (let now = this.waiting.get(id); now && now.text !== said; now = this.waiting.get(id)) {
             await api.changeOnNote(this.key, this.asked, id, now.text);
             said = now.text;
           }
-          if (!this.waiting.has(id)) void this.run(() => this.away(id, false));
+        } catch (error) {
+          if (this.waiting.has(id)) throw error;
         } finally { this.sending.delete(id); }
+        if (!this.waiting.has(id)) void this.run(() => this.away(id, false));
       }, send, () => { if (!this.sending.has(id)) { this.waiting.delete(id); this.sends.delete(id); } });
     };
     this.sends.set(id, send);
