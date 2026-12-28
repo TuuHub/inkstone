@@ -1196,6 +1196,55 @@ test('whatever somebody else does at once, a block in the hand or with its menu 
   await page.getByRole('menuitem', { name: 'Delete' }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
   expect(await kinds()).toBe('Three!, New?, Four');
+
+  // Done in a single step, it cannot be told which of them it was, and nothing is moved or taken away.
+  const inOne = (step: 'write in it and put one before it' | 'take it out and write in the next' | 'write in a film and put one before it') => theirs.evaluate((element, step) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    const { tr } = view.state;
+    const at = (words: string) => { let found = -1; tr.doc.forEach((node, pos) => { if (node.textContent === words) found = pos; }); return found; };
+    if (step === 'write in it and put one before it') {
+      tr.insertText('!', at('New?') + 5);
+      tr.insert(at('New?!'), schema.nodes.paragraph!.create(null, schema.text('Last')));
+    } else if (step === 'take it out and write in the next') {
+      tr.insertText('?', at('Four') + 5);
+      tr.delete(at('New?!'), at('New?!') + 7);
+    } else {
+      let film = -1;
+      tr.doc.forEach((node, pos) => { if (node.type.name === 'video') film = pos; });
+      tr.setNodeMarkup(film, null, { ...tr.doc.nodeAt(film)!.attrs, w: 640, h: 360 });
+      tr.insert(film, schema.nodes.video!.create({ src: '/media/other.mp4' }));
+    }
+    view.dispatch(tr);
+  }, step);
+  await carry('New\\?', 'Three!');
+  await inOne('write in it and put one before it');
+  await expect.poll(kinds).toBe('Three!, Last, New?!, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  await carry('New\\?!', 'Three!');
+  await inOne('take it out and write in the next');
+  await expect.poll(kinds).toBe('Three!, Last, Four?');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await kinds()).toBe('Three!, Last, Four?');
+  // The same with what has no words in it, from its menu.
+  await text.evaluate((element) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    view.dispatch(view.state.tr.insert(0, schema.nodes.video!.create({ src: '/media/one.mp4' })));
+  });
+  const films = () => text.evaluate((element) => {
+    const all: string[] = [];
+    (element as HTMLElement & { editor: Editor }).editor.state.doc.forEach((node) => { if (node.type.name === 'video') all.push(node.attrs.src as string); });
+    return all.join(', ');
+  });
+  await expect(theirs.locator('.ed-video')).toHaveCount(1);
+  await text.locator('.ed-video').hover({ position: { x: 20, y: 10 } });
+  await page.locator('.ed-grip').click();
+  await inOne('write in a film and put one before it');
+  await expect.poll(films).toBe('/media/other.mp4, /media/one.mp4');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await films()).toBe('/media/other.mp4, /media/one.mp4');
 });
 
 test('what is carried is as wide as it is in what holds it, and what plays in it is not fetched anew', async ({ inside: page }) => {
