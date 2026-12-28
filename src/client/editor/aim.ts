@@ -7,6 +7,7 @@ import type { EditorView } from '@tiptap/pm/view';
 
 /** A block, and what of the page is its own. One that is drawn has its source hidden above the drawing. */
 export interface Standing { node: ProseMirrorNode; pos: number; parts: HTMLElement[] }
+export interface Aim { pos: number; above?: Standing; below?: Standing }
 export interface Span { top: number; bottom: number; left: number; right: number }
 
 export function standingAt(view: EditorView, node: ProseMirrorNode, pos: number): Standing | null {
@@ -32,32 +33,11 @@ export function spanOf({ parts }: Pick<Standing, 'parts'>): Span | null {
 export const seenOf = (one: Standing): Span | null =>
   spanOf({ ...one, parts: one.parts.map((part) => (part.matches('.react-renderer') && part.firstElementChild instanceof HTMLElement ? part.firstElementChild : part)) });
 
-/** What it keeps free above or below itself. That of what is in it may stand out through it. */
-export function marginOf(element: Element, side: 'top' | 'bottom'): number {
-  let most = 0;
-  for (let one: Element | null = element; one; one = side === 'top' ? one.firstElementChild : one.lastElementChild) {
-    const style = getComputedStyle(one);
-    if (one !== element && (style.position === 'absolute' || style.float !== 'none')) break;
-    most = Math.max(most, Number.parseFloat(style.getPropertyValue(`margin-${side}`)) || 0);
-    if (style.display !== 'block' || style.overflow !== 'visible' || Number.parseFloat(style.getPropertyValue(`padding-${side}`)) || Number.parseFloat(style.getPropertyValue(`border-${side}-width`))) break;
-  }
-  return most;
-}
-
 /** How far it still is from where it belongs, with what holds it, while it goes there. */
 export function onItsWay(element: Element, within: Element): number {
   let off = 0;
   for (let one: Element | null = element; one && one !== within; one = one.parentElement) off += Number.parseFloat(getComputedStyle(one).translate.split(' ')[1] ?? '') || 0;
   return off;
-}
-
-/** Where what stood in one text stands in another, that came of it. Nothing where it was changed itself. */
-export function carriedOver(from: ProseMirrorNode, to: ProseMirrorNode): (pos: number) => number | null {
-  const start = from.content.findDiffStart(to.content);
-  const end = from.content.findDiffEnd(to.content);
-  if (start === null || !end) return (pos) => pos;
-  const over = Math.max(0, start - Math.min(end.a, end.b));
-  return (pos) => (pos <= start ? pos : pos >= end.a + over ? pos + end.b - end.a : null);
 }
 
 /** The blocks of a text and of what holds blocks in it, looked up once for as long as the text stays the same. */
@@ -82,7 +62,7 @@ export class Field {
     return all;
   }
 
-  /** They have moved. */
+  /** They have moved, or one has another size. */
   forget(): void { this.#spans.clear(); }
 
   /** Where it stands, or will once it is there. */
@@ -99,13 +79,20 @@ export class Field {
     return span;
   }
 
-  /** `y`: from the top of the text. `carried`: nothing goes into itself. `there`: whether it still stands where it did. */
-  aim(y: number, carried: Standing, there: boolean): number | null { return this.#aim(this.view.state.doc, 0, y, carried, there)?.pos ?? null; }
+  /** `y`: from the top of the text. `carried`: nothing goes into itself. */
+  aim(y: number, carried: Standing): Aim | null {
+    const { doc } = this.view.state;
+    const found = this.#aim(doc, 0, y, carried);
+    if (!found || found.pos === null) return null;
+    const $pos = doc.resolve(found.pos);
+    const beside = this.within($pos.parent, $pos.start());
+    return { pos: found.pos, above: beside.find(({ node, pos }) => pos + node.nodeSize === found.pos), below: beside.find(({ pos }) => pos === found.pos) };
+  }
 
-  #aim(parent: ProseMirrorNode, start: number, y: number, carried: Standing, there: boolean): { pos: number | null; first: boolean; last: boolean } | null {
+  #aim(parent: ProseMirrorNode, start: number, y: number, carried: Standing): { pos: number | null; first: boolean; last: boolean } | null {
     let near: { one: Standing; span: Span; far: number } | null = null;
     for (const one of this.within(parent, start)) {
-      const span = there || one.pos !== carried.pos ? this.span(one) : null;
+      const span = this.span(one);
       if (!span) continue;
       const far = Math.max(span.top - y, y - span.bottom, 0);
       if (!near || far < near.far) near = { one, span, far };
@@ -117,7 +104,7 @@ export class Field {
     const index = this.view.state.doc.resolve(pos).index();
     let above = y < (span.top + span.bottom) / 2;
     if (!far && pos !== carried.pos && !node.inlineContent && !node.isAtom && !node.type.spec.tableRole) {
-      const inside = this.#aim(node, pos + 1, y, carried, there);
+      const inside = this.#aim(node, pos + 1, y, carried);
       const isList = /List$/u.test(node.type.name);
       // At the upper or lower edge of a list it goes beside the list, and not into its item.
       if (inside && isList && (inside.first || inside.last)) above = inside.first;

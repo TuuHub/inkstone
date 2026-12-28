@@ -855,15 +855,14 @@ test('a block that is dragged lands on the half it is let go over, also from the
     expect(copy.height).toBeCloseTo(from.height, 0);
     expect(copy.x - from.x).toBeCloseTo(to.x + beside - (x + width / 2), 0);
     expect(copy.y + 6 - from.y).toBeCloseTo(to.y + to.height * part - (y + height / 2), 0);
-    // It is out of the text, and where it would go there is as much room as it needs.
-    await expect(line(words)).toBeHidden();
-    const room = (await page.locator('.ed-room').boundingBox())!;
-    expect(room.height).toBeCloseTo(from.height, 0);
-    if (stays) expect(room.y).toBeCloseTo(from.y, 0);
+    // Where it would go there is a line, but none where it stands. Nothing of the text gives way before it is let go.
+    await expect(page.locator('.ed-aim[data-on]')).toHaveCount(stays ? 0 : 1);
+    expect(await onto.boundingBox()).toEqual(to);
+    expect(await line(words).boundingBox()).toEqual(from);
     if (gives) await page.keyboard.press('Escape');
     else await page.mouse.up();
     await expect(page.locator('html')).not.toHaveAttribute('data-carried');
-    await expect(page.locator('.ed-carried, .ed-room, .ed-away')).toHaveCount(0);
+    await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
     if (gives) await page.mouse.up();
     // Letting go is no press on the handle.
     await expect(page.getByRole('menu')).toHaveCount(0);
@@ -915,16 +914,18 @@ test('a block can be carried while somebody else writes, and falls without a jum
   await page.mouse.down();
   const one = (await text.locator('p', { hasText: 'One' }).boundingBox())!;
   await page.mouse.move(three.x, one.y + 4, { steps: 8 });
-  const room = page.locator('.ed-room');
-  await expect.poll(async () => Math.round((await room.boundingBox())!.y - one.y)).toBe(0);
-  await room.evaluate((element) => { (element as HTMLElement).title = 'the same'; });
-
+  const aim = page.locator('.ed-aim[data-on]');
+  await expect.poll(async () => { const box = (await aim.boundingBox())!; return box.y < one.y && box.y > one.y - 20; }).toBe(true);
   await theirs.locator('p', { hasText: 'Two' }).click();
   await other.keyboard.press('End');
   await other.keyboard.type(' and more');
   await expect(text).toContainText('Two and more');
-  // The room stays where it is, and is not made anew at every letter.
-  await expect(room).toHaveAttribute('title', 'the same');
+  // The line stays with the place it is at when somebody writes above it.
+  await theirs.locator('p', { hasText: 'One' }).click({ position: { x: 1, y: 14 } });
+  await other.keyboard.press('Enter');
+  await expect.poll(() => text.locator('p', { hasText: 'One' }).boundingBox().then((box) => Math.round(box!.y - one.y))).toBeGreaterThan(20);
+  await expect(page.locator('.ed-carried')).toContainText('Three');
+  await expect(aim).toHaveCount(1);
 
   // Where the one below is from then on, picture by picture.
   await page.evaluate(() => {
@@ -939,7 +940,7 @@ test('a block can be carried while somebody else writes, and falls without a jum
   await expect.poll(() => page.evaluate(() => (window as unknown as { seen: number[] }).seen.length)).toBe(40);
   const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
   expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
-  await expect(page.locator('.ed-carried, .ed-room, .ed-away')).toHaveCount(0);
+  await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
 });
 
 test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {

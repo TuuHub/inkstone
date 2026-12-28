@@ -1441,17 +1441,16 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block.ed-figure[data-selected] > .ed-media:has(> img) { outline: 0; }
 .ed-figure[data-selected] > .ed-media > img { outline: var(--hair) solid var(--focus); outline-offset: 2px; }
 /* Where what is dragged would go: a thin line that begins with a ring, so that it is not taken for one of the text. */
-.ed-dropcursor { background: var(--focus); }
+.ed-dropcursor, .ed-aim { background: var(--focus); }
 .ed-dropcursor.prosemirror-dropcursor-block::before { content: ''; position: absolute; top: 50%; right: 100%; width: 6px; height: 6px; translate: 0 -50%; border: 1px solid var(--focus); border-radius: 50%; }
-/* A block that is carried is out of the text, and there is room for it where it would go. */
+/* A block has a line of its own, which glides from one place to the next. */
 :root[data-carried] .ed-dropcursor { display: none; }
-.ed-away, .ed-away + .ed-piece { position: absolute !important; inset: 0 0 auto; visibility: hidden; }
-.ed-room { border-radius: var(--radius-m); background: var(--hover); }
-/* Otherwise the browser scrolls by itself to where the text has gone. */
-:root[data-carried], :root[data-carried] .scroll { overflow-anchor: none; }
-/* The block under the pointer, as large as it is in the text, on paper that lets a little through. */
+.ed-aim { position: absolute; z-index: 4; top: -1px; left: 0; height: 2px; opacity: 0; pointer-events: none; transition: opacity var(--quick); }
+.ed-aim::before { content: ''; position: absolute; top: 50%; right: 100%; width: 8px; height: 8px; translate: 0 -50%; border: 2px solid var(--focus); border-radius: 50%; }
+.ed-aim[data-on] { opacity: 1; }
+/* The block under the pointer, as large as it is in the text, on paper through which the line is seen. Over it, the line would strike out its words. */
 .ed-carried { position: fixed; z-index: 5; top: 0; left: 0; pointer-events: none; will-change: translate; }
-.ed-carried > div { position: absolute; border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); opacity: 0.88; will-change: translate; }
+.ed-carried > div { position: absolute; border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); opacity: 0.8; will-change: translate; }
 .ed-carried > div > div { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 .ed-carried [data-more] { mask-image: linear-gradient(#000 calc(100% - var(--space-6)), transparent); }
 .ed-carried .prose { position: absolute; min-height: 0; padding: 0; }
@@ -1460,6 +1459,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* What is dragged leaves without a frame and without its buttons. */
 :root[data-carried] .ed-insert { opacity: 0; }
 :root[data-carried], :root[data-carried] * { cursor: grabbing; }
+:root[data-carried='copy'], :root[data-carried='copy'] * { cursor: copy; }
 :root[data-carried] iframe { pointer-events: none; }
 :root[data-carried] .prose :is(.ProseMirror-selectednode, [data-selected], [data-selected] *) { outline-color: transparent; }
 :root[data-carried] .ed-block .ed-tools { opacity: 0; visibility: hidden; transition: none; }

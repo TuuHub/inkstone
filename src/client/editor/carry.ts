@@ -1,20 +1,20 @@
 // A block on its way to another place. It is lifted as large as it is and goes
-// with the pointer. Where it would go there is room for it, which the others make
-// by moving aside, and once it is let go it falls into that. All of it hangs on
-// pointer events, for a mouse as for a finger: what the browser has for dragging
-// draws a picture of its own and says only now and then where the pointer is.
-// Before the block is let go nothing changes in the text. That it is away, and the
-// room for it, are only drawn, by ProseMirror, to which the text belongs.
+// with the pointer. A line shows where it would go, and is all that moves of the
+// text until then. Once it is let go it falls into its place, and the others make
+// room. All of it hangs on pointer events, for a mouse as for a finger: what the
+// browser has for dragging draws a picture of its own and says only now and then
+// where the pointer is. The text itself belongs to ProseMirror, so nothing is
+// written on it: what moves or pales in it is animated.
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
-import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
+import type { EditorView } from '@tiptap/pm/view';
 
 import { still } from '#ui/hooks.ts';
 import { isMac } from '#ui/keys.ts';
 import { Pace, spring, sprung } from '#ui/spring.ts';
 import { frameOf, scrollerOf } from '../scroll.ts';
-import { carriedOver, Field, marginOf, onItsWay, seenOf, standingAt, type Span, type Standing } from './aim.ts';
+import { Field, seenOf, standingAt, type Aim, type Span, type Standing } from './aim.ts';
 import { endStep } from './paste.ts';
 
 interface Point { x: number; y: number }
@@ -27,16 +27,21 @@ const EDGES = 8;
 const MEANT = 4;
 const STRAYED = 8;
 const HOLD_MS = 320;
-/** A thin one gets as much room as can be seen. */
-const LEAST_ROOM = 20;
+/** Where it was taken it stays behind so pale. */
+const PALE = 0.3;
+/** So far past the middle of another the line goes on, so that a hand that trembles does not send it to and fro. */
+const PAST = 3;
+/** So far from the only one that it is beside. */
+const BESIDE = 6;
 /** So near to an end of what is seen the text begins to scroll. */
 const EDGE = 72;
 const FASTEST = 1100;
 const RAMP_MS = 500;
-/** How it falls, how the others make way, and how it comes off the page. */
+/** How it falls, how the others make way, how it comes off the page, and how the line goes. */
 const FALL = { response: 0.36, damping: 0.78 };
 const ASIDE = { response: 0.34, damping: 0.92 };
 const LIFT = { response: 0.26, damping: 0.7 };
+const GLIDE = { response: 0.24, damping: 0.9 };
 /** So high it hangs over the page. */
 const HANGS = 6;
 /** No throw is harder than this, in whole ways per second. */
@@ -109,17 +114,13 @@ class Card {
     this.#sheet.animate([{ boxShadow: '0 0 0 0 transparent', opacity: 1 }, {}], { duration: 140, easing: 'ease-out' });
   }
 
-  /** Its upper and its lower edge. */
-  get top(): number { return this.#at.y + this.#hold.y + this.cut.top; }
-  get bottom(): number { return this.top + this.cut.high; }
-
   go(at: Point): void {
     this.#at = at;
     this.element.style.translate = `${at.x}px ${at.y}px`;
   }
 
-  /** Falls to where the block stands, on from as fast as the hand was, and becomes it. */
-  land(parts: HTMLElement[], span: Span | null, thrown: Point): void {
+  /** Falls to where the block stands, on from as fast as the hand was, and becomes it. `from`: how much is seen of that until then. */
+  land(parts: HTMLElement[], from: number, span: Span | null, thrown: Point): void {
     if (still() || !span) { this.element.remove(); return; }
     const end = { x: span.left - this.#hold.x, y: span.top - this.#hold.y };
     const way = { x: this.#at.x - end.x, y: this.#at.y - end.y };
@@ -144,159 +145,111 @@ class Card {
     const swap = how.duration * 0.72;
     // The paper goes first, and then the block is there in place of its copy.
     this.#sheet.animate({ backgroundColor: 'transparent', boxShadow: '0 0 0 0 transparent', opacity: 1 }, { duration: how.duration * 0.5, delay: how.duration * 0.15, easing: 'ease-in', fill: 'forwards' });
-    for (const part of parts) part.animate({ opacity: [0, 1] }, { duration: 60, delay: swap - 20, fill: 'backwards' });
+    for (const part of parts) part.animate({ opacity: [from, 1] }, { duration: 60, delay: swap - 20, fill: 'backwards' });
     void this.element.animate({ opacity: [1, 0] }, { duration: 90, delay: swap, fill: 'forwards' }).finished.finally(() => this.element.remove());
   }
 }
 
 type Before = Map<HTMLElement, { top: number; holder: HTMLElement | null }>;
 
-/** The others go from where they are to where they belong, also when they are called back on the way. */
-class Others {
-  #moving = new Map<HTMLElement, Animation>();
-
-  constructor(private field: Field) {}
-
-  /** Where those near what is seen are, and with what holds them: that one takes them along when it moves. `but`: the one that is away. */
-  now(but: number | null): Before {
-    const before: Before = new Map();
-    const add = (parent: ProseMirrorNode, start: number, holder: HTMLElement | null) => {
-      for (const { node, pos, parts } of this.field.within(parent, start)) {
-        if (pos === but) continue;
-        const near = parts.filter((part) => {
-          const { top, bottom } = part.getBoundingClientRect();
-          if (bottom < -window.innerHeight || top > window.innerHeight * 2) return false;
-          before.set(part, { top, holder });
-          return true;
-        });
-        if (near.length && !node.inlineContent && !node.isAtom && !node.type.spec.tableRole) add(node, pos + 1, parts[0]!);
-      }
-    };
-    add(this.field.view.state.doc, 0, null);
-    return before;
-  }
-
-  /** They stand where they belong, before anything is put elsewhere. */
-  stop(): void {
-    for (const one of this.#moving.values()) one.cancel();
-    this.#moving.clear();
-  }
-
-  /** They have been put elsewhere at once. What is seen of it is that they go there. */
-  go(before: Before): void {
-    this.field.forget();
-    const moved = new Map<HTMLElement, number>();
-    for (const [part, { top }] of before) if (part.isConnected) moved.set(part, top - part.getBoundingClientRect().top);
-    if (still()) return;
-    for (const [part, by] of moved) {
-      const { holder } = before.get(part)!;
-      const own = by - (holder ? moved.get(holder) ?? 0 : 0);
-      if (Math.abs(own) < 1) continue;
-      const going = part.animate(...sprung((left) => ({ translate: `0 ${own * left}px` }), ASIDE));
-      this.#moving.set(part, going);
-      going.addEventListener('finish', () => { if (this.#moving.get(part) === going) this.#moving.delete(part); });
+/** Where the others are, near what is seen, and with what holds them: that one takes them along when it moves. */
+function standsNow(field: Field, but: number | null): Before {
+  const before: Before = new Map();
+  const add = (parent: ProseMirrorNode, start: number, holder: HTMLElement | null) => {
+    for (const { node, pos, parts } of field.within(parent, start)) {
+      if (pos === but) continue;
+      const near = parts.filter((part) => {
+        const { top, bottom } = part.getBoundingClientRect();
+        if (bottom < -window.innerHeight || top > window.innerHeight * 2) return false;
+        before.set(part, { top, holder });
+        return true;
+      });
+      if (near.length && !node.inlineContent && !node.isAtom && !node.type.spec.tableRole) add(node, pos + 1, parts[0]!);
     }
+  };
+  add(field.view.state.doc, 0, null);
+  return before;
+}
+
+/** They have been put elsewhere at once. What is seen of it is that they go there. */
+function settle(before: Before): void {
+  if (still()) return;
+  const moved = new Map<HTMLElement, number>();
+  for (const [part, { top }] of before) if (part.isConnected) moved.set(part, top - part.getBoundingClientRect().top);
+  for (const [part, by] of moved) {
+    const { holder } = before.get(part)!;
+    const own = by - (holder ? moved.get(holder) ?? 0 : 0);
+    if (Math.abs(own) >= 1) part.animate(...sprung((left) => ({ translate: `0 ${own * left}px` }), ASIDE));
+  }
+}
+
+/** Where it would go. It glides from one place to the next, and can be called elsewhere on the way. */
+class Line {
+  readonly element = document.createElement('div');
+  #going: Animation | null = null;
+  #on = false;
+
+  constructor(host: HTMLElement) {
+    this.element.className = 'ed-aim';
+    host.append(this.element);
+  }
+
+  /** `left` and `top`: from the corner of what it lies in. */
+  show(to: { left: number; top: number; width: number } | null): void {
+    const { element } = this;
+    const was = this.#on;
+    this.#on = Boolean(to);
+    if (!to) { delete element.dataset.on; return; }
+    const { translate, width } = getComputedStyle(element);
+    const [x = 0, y = 0] = translate.split(' ').map((one) => Number.parseFloat(one) || 0);
+    const wide = Number.parseFloat(width) || 0;
+    this.#going?.cancel();
+    element.style.translate = `${to.left}px ${to.top}px`;
+    element.style.width = `${to.width}px`;
+    element.dataset.on = '';
+    if (still()) return;
+    this.#going = was
+      ? element.animate(...sprung((left) => ({ translate: `${to.left + (x - to.left) * left}px ${to.top + (y - to.top) * left}px`, width: `${Math.max(0, to.width + (wide - to.width) * left)}px` }), GLIDE))
+      // It comes where it is, and grows from its ring.
+      : element.animate(...sprung((left) => ({ width: `${to.width * (1 - left * 0.4)}px` }), GLIDE));
   }
 }
 
 /** One block from when it is taken until it is let go. */
 class Carrying {
   readonly #field: Field;
-  readonly #others: Others;
   readonly #card: Card;
-  readonly #margins: string;
-  readonly #room: number;
+  readonly #line: Line;
   readonly #pace = { x: new Pace(), y: new Pace() };
-  /** Where there is room for it. */
-  #aim: number | null;
+  readonly #watch: ResizeObserver;
+  #pale: Animation[] = [];
+  #aim: Aim | null = null;
   #at: Point;
-  /** Whether it goes down or up. */
-  #way = 0;
   #over = true;
   #copies = false;
   #frame = 0;
   #then = 0;
   #since = 0;
   #doc: ProseMirrorNode;
-  #seen: ProseMirrorNode;
-  #drawn = DecorationSet.empty;
-  /** Where that is, from the top of the text, until it is somewhere else. */
-  #stands: { top: number; bottom: number } | null = null;
 
-  constructor(private view: EditorView, host: HTMLElement, private source: Standing, span: Span, at: Point) {
+  constructor(private view: EditorView, private host: HTMLElement, private source: Standing, span: Span, at: Point) {
     this.#field = new Field(view);
-    this.#others = new Others(this.#field);
     this.#at = at;
     this.#doc = view.state.doc;
-    this.#seen = this.#doc;
-    this.#aim = source.pos;
-    const last = source.parts.at(-1)!;
-    const { left, right } = last.getBoundingClientRect();
-    // As wide as what is seen of it, which may stand out of the text.
-    this.#margins = `${marginOf(source.parts[0]!, 'top')}px ${right - span.right}px ${marginOf(last, 'bottom')}px ${span.left - left}px`;
     this.#card = new Card(view, source, span, at, host);
-    this.#room = Math.max(LEAST_ROOM, this.#card.cut.high);
+    this.#line = new Line(host);
+    this.#fade();
     document.documentElement.dataset.carried = '';
-    this.#arrange();
+    // A picture may only come now, and what is under it goes down.
+    this.#watch = new ResizeObserver(() => { this.#field.forget(); this.#look(true); });
+    this.#watch.observe(view.dom);
     this.#frame = requestAnimationFrame(this.#step);
   }
 
-  /** Draws that it is away, and the room for it. */
-  #draw(doc: ProseMirrorNode): void {
-    const { pos, node } = this.source;
-    const drawn: Decoration[] = [];
-    if (!this.#copies) drawn.push(Decoration.node(pos, pos + node.nodeSize, { class: 'ed-away' }));
-    if (this.#aim !== null) {
-      const style = `height: ${this.#room}px; margin: ${this.#margins}`;
-      // After whatever else is drawn there, such as the drawing of the block before.
-      drawn.push(Decoration.widget(this.#aim, () => Object.assign(document.createElement('div'), { className: 'ed-room', style }), { side: 1000, key: 'ed-room', ignoreSelection: true }));
-    }
-    this.#drawn = DecorationSet.create(doc, drawn);
-  }
-
-  /** Somebody else has written meanwhile. It is asked for while the text is drawn anew, so nothing jumps. */
-  #drawnIn(doc: ProseMirrorNode): DecorationSet | null {
-    if (doc === this.#doc) return this.#drawn;
-    const over = carriedOver(this.#doc, doc);
-    const { node } = this.source;
-    let pos = over(this.source.pos);
-    if (pos === null || doc.nodeAt(pos) !== node) {
-      pos = null;
-      // What did not change is the very same as before, wherever it is by now. The same may be there twice.
-      doc.descendants((one, at) => {
-        if (one === node && (pos === null || Math.abs(at - this.source.pos) < Math.abs(pos - this.source.pos))) pos = at;
-        return !one.inlineContent;
-      });
-    }
-    if (pos === null) return null;
-    const aim = this.#aim === null || this.#aim === this.source.pos ? null : over(this.#aim);
-    const fits = aim !== null && !doc.resolve(aim).parent.inlineContent;
-    this.#aim = fits ? aim : this.#copies ? null : pos;
-    this.#doc = doc;
-    this.source = { node, pos, parts: this.source.parts };
-    this.#stands = null;
-    this.#draw(doc);
-    return this.#drawn;
-  }
-
-  #arrange(first = true): void {
-    const { view } = this;
-    const room = () => view.dom.querySelector('.ed-room');
-    const was = room()?.getBoundingClientRect().top;
-    const before = this.#others.now(this.#copies ? null : this.source.pos);
-    this.#others.stop();
-    this.#draw(this.#doc);
-    view.setProps({ decorations: (state) => this.#drawnIn(state.doc) });
-    const there = room();
-    // Taken by its middle, a high one has the room under the hand, and not where it began.
-    if (first && there && this.#card.cut.top) scrollerOf(view.dom).scrollTop += there.getBoundingClientRect().top - this.#card.top;
-    this.#others.go(before);
-    this.#stands = null;
-    if (!there) return;
-    const { top } = there.getBoundingClientRect();
-    if (still()) return;
-    if (was === undefined) there.animate({ opacity: [0, 1] }, 160);
-    else there.animate(...sprung((left) => ({ translate: `0 ${(was - top) * left}px` }), ASIDE));
+  /** Where it was taken it is pale, but not when it stays there. */
+  #fade(): void {
+    for (const one of this.#pale) one.cancel();
+    this.#pale = this.#copies ? [] : this.source.parts.map((part) => part.animate({ opacity: PALE }, { duration: still() ? 0 : 120, fill: 'forwards' }));
   }
 
   /** `over`: whether the text is under it. */
@@ -304,60 +257,66 @@ class Carrying {
     const now = performance.now();
     this.#pace.x.add(at.x, now);
     this.#pace.y.add(at.y, now);
-    this.#way = Math.sign(at.y - this.#at.y) || this.#way;
     this.#at = at;
-    this.#card.go(at);
-    const other = copies !== this.#copies;
     this.#over = over;
-    this.#copies = copies;
-    this.#look(other);
+    this.#card.go(at);
+    if (copies !== this.#copies) {
+      this.#copies = copies;
+      this.#fade();
+      document.documentElement.dataset.carried = copies ? 'copy' : '';
+    }
+    this.#look();
   }
 
-  /** The text is another one: whether it is still in it. */
+  /** Somebody else has written meanwhile: whether it is still there. */
   changed(): boolean {
     const { doc } = this.view.state;
-    if (doc !== this.#doc) return false;
-    if (this.#seen === doc) return true;
-    this.#seen = doc;
-    const source = standingAt(this.view, this.source.node, this.source.pos);
+    if (doc === this.#doc) return true;
+    this.#doc = doc;
+    let found: number | null = null;
+    // What did not change is the very same as before, wherever it is by now. The same may be there twice.
+    doc.descendants((node, pos) => {
+      if (node === this.source.node && (found === null || Math.abs(pos - this.source.pos) < Math.abs(found - this.source.pos))) found = pos;
+      return !node.inlineContent;
+    });
+    const source = found === null ? null : standingAt(this.view, this.source.node, found);
     if (!source) return false;
+    const same = source.parts.every((part, at) => part === this.source.parts[at]);
     this.source = source;
-    this.#look();
+    if (!same) this.#fade();
+    this.#look(true);
     return true;
   }
 
   get at(): Point { return this.#at; }
 
-  /** Before it and behind it is the same place, as long as it is away. */
-  #meant(pos: number | null): number | null {
-    const { pos: home, node } = this.source;
-    if (this.#copies) return pos;
-    return pos === null || pos === home + node.nodeSize ? home : pos;
-  }
-
-  #look(other = false): void {
-    const aim = this.#meant(this.#over ? this.#found() : null);
-    if (aim === this.#aim && !other) return;
+  #look(anew = false): void {
+    const aim = this.#over ? this.#found() : null;
+    if (!anew && aim?.pos === this.#aim?.pos) return;
     this.#aim = aim;
-    this.#arrange(false);
+    this.#draw();
   }
 
-  /** The edge that goes ahead says where it would go, as soon as it is past the middle of another. */
-  #found(): number | null {
-    const { dom } = this.view;
-    const zero = dom.getBoundingClientRect().top;
-    // A little less than the edge, so that a hand that trembles does not send the others to and fro.
-    const less = Math.min(16, this.#card.cut.high / 3);
-    const y = (this.#way > 0 ? this.#card.bottom - less : this.#way < 0 ? this.#card.top + less : this.#at.y) - zero;
-    const there = this.#stands ? null : dom.querySelector('.ed-room');
-    if (there) {
-      const { top, bottom } = there.getBoundingClientRect();
-      const off = zero + onItsWay(there, dom);
-      this.#stands = { top: top - off, bottom: bottom - off };
-    }
-    const room = this.#stands;
-    if (room && this.#aim !== null && y >= room.top && y <= room.bottom) return this.#aim;
-    return this.#field.aim(y, this.source, this.#copies) ?? this.#aim;
+  #found(): Aim | null {
+    const { source } = this;
+    const y = this.#at.y - this.view.dom.getBoundingClientRect().top;
+    const at = (y: number) => {
+      const aim = this.#field.aim(y, source);
+      // Where it stands already there is nothing to show.
+      return aim && !this.#copies && (aim.pos === source.pos || aim.pos === source.pos + source.node.nodeSize) ? null : aim;
+    };
+    for (const near of [at(y - PAST), at(y + PAST)]) if (near?.pos === this.#aim?.pos) return near;
+    return at(y);
+  }
+
+  #draw(): void {
+    const aim = this.#aim;
+    const [above, below] = [aim?.above && this.#field.span(aim.above), aim?.below && this.#field.span(aim.below)];
+    const beside = above ?? below;
+    if (!beside) { this.#line.show(null); return; }
+    const [box, text] = [this.host.getBoundingClientRect(), this.view.dom.getBoundingClientRect()];
+    const y = above && below ? (above.bottom + below.top) / 2 : above ? above.bottom + BESIDE : below!.top - BESIDE;
+    this.#line.show({ left: Math.round(beside.left - box.left), top: Math.round(y + text.top - box.top), width: Math.round(beside.right - beside.left) });
   }
 
   /** At the upper and lower end of what is seen the text goes on, faster the nearer. */
@@ -375,9 +334,7 @@ class Carrying {
     const scroller = scrollerOf(this.view.dom);
     const was = scroller.scrollTop;
     scroller.scrollTop += Math.round((pace * past) / 1000);
-    if (scroller.scrollTop === was) return;
-    this.#way = Math.sign(deep);
-    this.#look();
+    if (scroller.scrollTop !== was) this.#look();
   };
 
   /** Let go: there, or back where it was. */
@@ -386,47 +343,43 @@ class Carrying {
     const aim = this.#aim;
     const now = performance.now();
     const thrown = { x: this.#pace.x.of(now), y: this.#pace.y.of(now) };
-    const before = this.#others.now(this.#copies ? null : source.pos);
-    this.#end();
-    if (aim === null || (!this.#copies && aim === source.pos)) {
-      this.#others.stop();
-      this.#undraw();
-      // What holds it may be about to go aside.
-      const span = seenOf(source);
-      this.#others.go(before);
-      this.#card.land(this.#copies ? [] : source.parts, span, thrown);
+    if (!aim) {
+      this.#end();
+      this.#card.land(source.parts, this.#copies ? 1 : PALE, seenOf(source), thrown);
       return;
     }
-    this.#others.stop();
+    const before = standsNow(this.#field, this.#copies ? null : source.pos);
     // A move is undone by itself, and not with what was typed before it.
     endStep(view);
     const { tr } = view.state;
     if (!this.#copies) NodeSelection.create(tr.doc, source.pos).replace(tr);
-    const at = tr.mapping.map(aim);
+    const at = tr.mapping.map(aim.pos);
     tr.insert(at, source.node);
     tr.setSelection(source.node.isAtom && NodeSelection.isSelectable(source.node) ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at + source.node.nodeSize), -1));
     view.dispatch(tr.setMeta('uiEvent', 'drop'));
-    this.#undraw();
     view.focus();
+    this.#end();
     const there = view.state.doc.nodeAt(at);
     // What React draws of it is only there in a moment, and nothing has been painted yet.
     requestAnimationFrame(() => {
       const placed = there && !view.isDestroyed && view.state.doc.nodeAt(at) === there ? standingAt(view, there, at) : null;
+      // What holds it may be about to go aside.
       const span = placed && seenOf(placed);
-      this.#others.go(before);
-      this.#card.land(placed?.parts ?? [], span, thrown);
+      settle(before);
+      this.#card.land(placed?.parts ?? [], 0, span, thrown);
     });
   }
 
-  #undraw(): void { if (!this.view.isDestroyed) this.view.setProps({ decorations: undefined }); }
-
   #end(): void {
     cancelAnimationFrame(this.#frame);
+    this.#watch.disconnect();
+    this.#line.element.remove();
+    for (const one of this.#pale) one.cancel();
     delete document.documentElement.dataset.carried;
   }
 
   /** The text is gone, or the block. */
-  leave(): void { this.#end(); this.#undraw(); this.#card.element.remove(); }
+  leave(): void { this.#end(); this.#card.element.remove(); }
 }
 
 const copies = ({ altKey, ctrlKey }: { altKey: boolean; ctrlKey: boolean }) => (isMac ? altKey : ctrlKey);
