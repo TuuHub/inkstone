@@ -1,3 +1,7 @@
 # `bun add` writes the exact version. The packages in packages/ keep ranges, for those who install them.
 [install]
 exact = true
+# A version with something bad in it is mostly found within days, so one has to have been out for three. What is in bun.lock stays.
+minimumReleaseAge = "3d"
+# These are ours.
+minimumReleaseAgeExcludes = ["@bunizao/blocks", "@bunizao/sign-in"]
