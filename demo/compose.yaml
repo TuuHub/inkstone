@@ -6,7 +6,8 @@ services:
     build:
       context: ..
       target: demo
-    restart: unless-stopped
+    # Not unless-stopped: those stay down when Docker itself crashes.
+    restart: always
     # The first process of a container cannot end itself (watch.ts), so it is not the first.
     init: true
     environment:
