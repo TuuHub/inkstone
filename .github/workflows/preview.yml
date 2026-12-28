@@ -1,0 +1,87 @@
+name: Preview
+
+# Each pull request, running. This builds the demo as the pull request has it and puts it in the registry;
+# the server fetches it from there by itself (`previews`), so there is no key to it here.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/tuuhub/inkstone-preview
+  DOOR: https://previews.tuuhub.com
+  ADDRESS: https://inkstone-pr-${{ github.event.number }}.tuuhub.com
+  PR: ${{ github.event.number }}
+  COMMIT: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  # What comes from a repository of somebody else is not run on ours. Whoever has read it can push it to a branch here.
+  up:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # As it will be on main.
+        with: { persist-credentials: false }
+      - name: Build
+        run: |
+          # One thing for each name, so that what has none belongs to nobody (`down`).
+          docker build --target demo --provenance=false --tag "$IMAGE:pr-$PR" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:pr-$PR"
+      - name: Wait until it runs
+        run: |
+          for (( tries = 0; tries < 48; tries++ )); do
+            now=$(curl -fsS --max-time 10 "$DOOR/status/$PR" || echo '{}')
+            if jq -e --arg commit "$COMMIT" '.commit == $commit and .state == "up"' <<< "$now" > /dev/null; then exit 0; fi
+            if jq -e '.state == "failed"' <<< "$now" > /dev/null; then echo '::error::It did not start. The log of the keeper says why.'; exit 1; fi
+            sleep 5
+          done
+          echo "::error::It is not there after four minutes: $now"
+          exit 1
+      # One, that is written over, so that nobody hears of it each time.
+      - name: Say where
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mark='<!-- preview -->'
+          body="$mark"$'\n'"**[Open the preview]($ADDRESS)** at ${COMMIT:0:7}"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[] | select(.user.type == \"Bot\" and (.body | startswith(\"$mark\"))) | .id][0] // empty")
+          if [[ $id ]]; then gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" --field body="$body" --silent
+          else gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --field body="$body" --silent; fi
+
+  # The server has stopped it already, as it is no longer open. This clears the registry.
+  down:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versions="orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${IMAGE##*/}/versions"
+          # Its own, and those of all others that a newer one took the name from.
+          gh api --paginate "$versions?per_page=100" --jq ".[] | select(.metadata.container.tags == [] or .metadata.container.tags == [\"pr-$PR\"]) | .id" | while read -r id; do
+            # The registry keeps the last one there is.
+            gh api --method DELETE "$versions/$id" --silent || echo "$id stays"
+          done

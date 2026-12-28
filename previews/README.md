@@ -1,0 +1,49 @@
+# Previews
+
+Every open pull request runs at an address of its own, as the demo has it: with
+content, a copy for each visitor, and nothing of anybody's in it. A new commit
+replaces it, and it is gone when the pull request is closed.
+
+1. `.github/workflows/preview.yml` builds the demo and pushes it to the registry
+   as `inkstone-preview:pr-<number>`.
+2. `keep.ts`, on the server, asks GitHub every minute and a half what is open and
+   the registry every 15 seconds what is new. It starts that, waits until it is
+   healthy, leads its address there, and then stops the one before.
+3. `door.ts` lets people in. Traefik asks it about every request to a preview.
+
+GitHub has no key to the server. What comes from a fork is not built: whoever has
+read it can push it to a branch here.
+
+## What is let in
+
+- A passkey at `DOOR` opens all previews. Each of them only gets a cookie of its
+  own, good for that one, and even that is taken out before a request goes on. So
+  the code in a preview never learns who opened it, and cannot use it elsewhere.
+- Removing somebody, or signing out, ends that at once.
+- Agents reach `/mcp` and `/v1` of a preview with the key of a copy, as in the demo.
+- A preview has a processor and 640 MB, writes only to memory, and is in a network
+  with nothing but the others and Traefik. It can ask the internet for things.
+
+## Setting it up
+
+It takes Docker, Traefik with a folder of its own for routes, and a wildcard record
+for the domain. Behind Cloudflare it also takes a certificate from there, since each
+address would otherwise need a new one.
+
+```sh
+cat > .env <<'END'
+DOOR=https://previews.example.com
+ADDRESS=https://inkstone-pr-*.example.com
+CERT=/etc/dokploy/traefik/dynamic/certificates/previews/cert.pem
+KEY=/etc/dokploy/traefik/dynamic/certificates/previews/key.pem
+END
+docker compose up -d --build
+docker compose exec door bun link.js
+```
+
+The last line prints a link for the first person, who can invite the others. With a
+name after it, it is for somebody who lost their passkey. An update is
+`git pull && docker compose up -d --build`: it is done by hand, since this can do
+whatever it likes on the server.
+
+`docker compose logs keep` says why one did not start.
