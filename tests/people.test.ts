@@ -252,6 +252,15 @@ test('over the socket a person hears, reads and changes only what is theirs', as
   theirs.send(bad);
   expect(await until(() => theirs.heard.find((message) => message.type === 'refused'))).toEqual({ type: 'refused', tx: bad.id, reason: 'gone' });
 
+  const invalid = tx('post', 'unknown' as Tx['op'], 'post-theirs', { title: 'x' });
+  const beforeInvalid = store.last();
+  expect(people.trouble(people.member(id)!, invalid)).toBe('op');
+  theirs.send(invalid);
+  expect(await until(() => theirs.heard.find((message) => message.type === 'refused' && message.tx === invalid.id))).toEqual({ type: 'refused', tx: invalid.id, reason: 'op' });
+  expect(store.apply(invalid)).toEqual({ refused: 'op' });
+  expect(store.get('post', 'post-theirs')!.title).toBe('光');
+  expect(store.last()).toBe(beforeInvalid);
+
   // Deleted things they never knew of are not spoken of either.
   store.apply(tx('post', 'create', 'post-passing', { space: 'space-secret' }));
   store.apply(tx('post', 'delete', 'post-passing'));
