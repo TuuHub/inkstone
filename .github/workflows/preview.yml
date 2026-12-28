@@ -1,0 +1,150 @@
+name: Preview
+
+# Each pull request, running. This builds the demo as the pull request has it and puts it in the registry;
+# the server fetches it from there by itself (`previews`), so there is no key to it here.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  # For those that nobody pushes to: GitHub runs nothing for them by itself.
+  workflow_dispatch:
+    inputs:
+      pr: { description: 'Numbers of pull requests, such as 12 34. Without any it is all whose newest commit does not run.' }
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/tuuhub/inkstone-preview
+  DOOR: https://inkstone.tuu.cat
+
+jobs:
+  which:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      all: ${{ steps.which.outputs.all }}
+    steps:
+      - id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.pr }}
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | .number]")
+          all='[]'
+          for pr in $(jq -r '.[]' <<< "$open"); do
+            # GitHub only begins to find out whether it goes together with main when it is asked.
+            for (( tries = 0; tries < 10; tries++ )); do
+              one=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '{pr: .number, commit: .head.sha, mergeable}')
+              if jq -e '.mergeable != null' <<< "$one" > /dev/null; then break; fi
+              sleep 2
+            done
+            if [[ $ASKED ]]; then [[ " $ASKED " == *" $pr "* ]] || continue
+            elif [[ $(curl -fsS --max-time 10 "$DOOR/status/$pr" | jq -r .commit) == "$(jq -r .commit <<< "$one")" ]]; then continue; fi
+            # As it will be on main, or as it is where the two do not go together.
+            all=$(jq -c --argjson one "$one" '. + [$one | {pr, commit, ref: (if .mergeable == false then .commit else "refs/pull/\(.pr)/merge" end)}]' <<< "$all")
+          done
+          echo "all=$all" | tee -a "$GITHUB_OUTPUT"
+
+  # What comes from a repository of somebody else is not run on ours. Whoever has read it can push it to a branch here.
+  up:
+    name: up
+    needs: which
+    if: >-
+      !cancelled() && (needs.which.outputs.all || '[]') != '[]' ||
+      !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        # The one that this is about, or each that `which` found.
+        one: ${{ fromJSON(needs.which.outputs.all || '[{}]') }}
+    concurrency:
+      group: preview-${{ matrix.one.pr || github.event.number }}
+      cancel-in-progress: true
+    env:
+      PR: ${{ matrix.one.pr || github.event.number }}
+      COMMIT: ${{ matrix.one.commit || github.event.pull_request.head.sha }}
+      CODE: ${{ matrix.one.ref && 'code' || '.' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # As it will be on main.
+        with: { persist-credentials: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.one.ref
+        with: { persist-credentials: false, ref: '${{ matrix.one.ref }}', path: code }
+      - name: Say that it is built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: previews/comment.sh building
+      - name: Build
+        run: |
+          # One thing for each name, so that what has none belongs to nobody (`down`).
+          docker build --target demo --provenance=false --tag "$IMAGE:pr-$PR" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CODE"
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:pr-$PR"
+      - name: Wait until it runs
+        run: |
+          for (( tries = 0; tries < 48; tries++ )); do
+            now=$(curl -fsS --max-time 10 "$DOOR/status/$PR" || echo '{}')
+            if jq -e --arg commit "$COMMIT" '.commit == $commit and .state == "up"' <<< "$now" > /dev/null; then exit 0; fi
+            if jq -e '.state == "failed"' <<< "$now" > /dev/null; then echo '::error::It did not start. The log of the keeper says why.'; exit 1; fi
+            sleep 5
+          done
+          echo "::error::It is not there after four minutes: $now"
+          exit 1
+      # A newer commit that stops this one speaks for itself.
+      - name: Say how it went
+        if: success() || failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOW: ${{ job.status == 'success' && 'ready' || 'failed' }}
+        run: previews/comment.sh "$HOW"
+
+  # The server has stopped it already, as it is no longer open. This clears the registry.
+  down:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    concurrency:
+      group: preview-${{ github.event.number }}
+      cancel-in-progress: true
+    env:
+      PR: ${{ github.event.number }}
+      COMMIT: ${{ github.event.pull_request.head.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # What it was merged into is always there.
+        with: { persist-credentials: false, ref: '${{ github.event.pull_request.base.ref }}' }
+      - name: Say that it is closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: previews/comment.sh closed
+      - name: Clear the registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versions="orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${IMAGE##*/}/versions"
+          # Its own, and those of all others that a newer one took the name from.
+          gh api --paginate "$versions?per_page=100" --jq ".[] | select(.metadata.container.tags == [] or .metadata.container.tags == [\"pr-$PR\"]) | .id" | while read -r id; do
+            # The registry keeps the last one there is.
+            gh api --method DELETE "$versions/$id" --silent || echo "$id stays"
+          done

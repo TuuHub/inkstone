@@ -205,6 +205,14 @@ test('markup kept from before turns into blocks, and only what cannot stays', ()
   expect(withoutMarkup(turned, schema, grammar)).toBeNull();
 });
 
+test('markup that holds nothing goes away, and a lot of it is read quickly', () => {
+  const kept = (html: string) => withoutMarkup(schema.nodeFromJSON({ type: 'doc', content: [{ type: 'paragraph' }, { type: 'htmlBlock', attrs: { html } }] }), schema, grammar);
+  expect(outline(kept('<!-- a --><div>\n<!-- b --></div>')!)).toEqual(['paragraph']);
+  const began = performance.now();
+  for (const piece of ['<!---->', '<!-- a -->', '<p>', '</div>', '<!-- a --> <p>']) for (const end of ['', '<svg></svg>']) kept(piece.repeat(60) + end);
+  expect(performance.now() - began).toBeLessThan(1000);
+});
+
 test('notes: the number and the way back make one, whoever made the page', () => {
   // Pandoc, kramdown with a note used twice, GitHub, Word, and what inkstone gives out itself.
   expect(outline(read('<p>x<a href="#fn1" class="footnote-ref" id="fnref1"><sup>1</sup></a>.</p><section class="footnotes"><hr><ol><li id="fn1"><p>One <a href="#fnref1" class="footnote-back">↩</a></p></li></ol></section>'))).toEqual(['paragraph x[^1].', 'paragraph [^1]: One']);
