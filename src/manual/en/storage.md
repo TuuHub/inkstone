@@ -4,7 +4,7 @@
 
 Pictures, sound, video and other files lie with Inkstone itself until you connect a bucket. Any service that speaks S3 will do. Your texts name files the same way in both cases, so you can change your mind later.
 
-On Cloudflare, Inkstone itself takes 10 GB of files unless you [set another limit](server.md#settings-from-outside), as that much [costs nothing](install.md#what-it-costs) there. **Settings, Data** shows how much of that is used.
+On Cloudflare, Inkstone itself takes 10 GB of files unless you [set another limit](server.md#settings-from-outside), as that much [costs nothing](install.md#what-it-costs) there. While all of them lie there, **Settings, Data** shows how much of that is used.
 
 ## Pictures
 

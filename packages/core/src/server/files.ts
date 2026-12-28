@@ -546,15 +546,17 @@ export class Files {
     const kinds: Storage['kinds'] = { image: 0, video: 0, audio: 0, other: 0 };
     for (const { name, size } of all) kinds[kindOf(name)] += size;
     const fixed = Boolean(used && this.fixed && !this.db.query('SELECT 1 FROM buckets WHERE used = 1').get());
+    const elsewhere = this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n;
     return {
       here: this.ground.kind,
       bucket: used && { address: used.address, region: used.region, prefix: used.prefix, key: used.key, public: used.public, fixed },
       buckets: this.known().map(({ id, address, prefix }) => ({ id, address, prefix, used: id === used?.id })),
       files: all.length,
       bytes: all.reduce((sum, { size }) => sum + size, 0),
-      ...(used || !this.ground.most ? {} : { most: this.ground.most }),
+      // Beside what lies elsewhere it would be held against more than counts for it.
+      ...(used || elsewhere || !this.ground.most ? {} : { most: this.ground.most }),
       kinds,
-      elsewhere: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n,
+      elsewhere,
       moving: this.moving && { ...this.moving },
       failed: this.failed,
       leaning: this.leaning && { ...this.leaning },

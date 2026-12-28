@@ -206,6 +206,9 @@ test('what comes back out of a bucket is given no more room than there is', asyn
   for (const n of [1, 2, 3]) address(await keep(bytes(1000 * n), 'image/png'));
   files.leave();
   Object.assign((files as unknown as { ground: object }).ground, { most: 3500 });
+  // All of them together are not held against what may lie here.
+  expect(files.storage()).toMatchObject({ bytes: 6000, elsewhere: 3 });
+  expect(files.storage().most).toBeUndefined();
   await new Promise<void>((resolve) => { files.move(resolve); });
   const { failed, elsewhere, bytes: all } = files.storage();
   expect([failed > 0, elsewhere, all]).toEqual([true, failed, 6000]);

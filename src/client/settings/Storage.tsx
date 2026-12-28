@@ -98,11 +98,11 @@ function Connect({ bucket, onDone, onLeave }: { bucket: Kept['bucket']; onDone: 
 /** By what they are, in colours of their own that are no more than told apart. */
 export const KINDS: [keyof Kept['kinds'], string, string][] = [['image', t('Pictures'), '#7d8f9c'], ['video', t('Videos'), '#b98a5e'], ['audio', t('Audio'), '#8a9a7b'], ['other', t('Other files'), 'var(--ink-3)']];
 
-function Room({ storage: { files, bytes, kinds, most, elsewhere } }: { storage: Kept }) {
+function Room({ storage: { files, bytes, kinds, most } }: { storage: Kept }) {
   const those = KINDS.filter(([kind]) => kinds[kind] > 0);
   return (
     <div className="space-used">
-      <p><b>{sizeOf(bytes)}{most && !elsewhere ? ` / ${sizeOf(most)}` : ''}</b>{t('{n} file|{n} files', { n: files })}</p>
+      <p><b>{sizeOf(bytes)}{most ? ` / ${sizeOf(most)}` : ''}</b>{t('{n} file|{n} files', { n: files })}</p>
       <div aria-hidden="true">{those.map(([kind, , colour]) => <i key={kind} style={{ flexGrow: kinds[kind], background: colour }} />)}</div>
       {those.length > 0 && <p>{those.map(([kind, name, colour]) => <span key={kind}><i style={{ background: colour }} />{name} {sizeOf(kinds[kind])}</span>)}</p>}
     </div>

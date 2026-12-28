@@ -2,6 +2,9 @@
 
 import { afterEach, expect, test } from 'bun:test';
 
+import { Events } from '#core/server/events.ts';
+import { packedIn } from '#core/server/packed.ts';
+
 import { Browser, Place, settled, until, words, write } from './fakes.ts';
 
 const places: Place[] = [];
@@ -82,10 +85,33 @@ test('what goes out is what is on the screen, also what somebody else is at and 
   const { revisions: before } = mine.sync.sight(id);
   write(text, 'last words');
   await until(() => words(here) === words(text), 'the letters', 500);
-  // They are not of the revision that this page had, and that is not said of them.
-  expect([mine.sync.sight(id).revisions[id], mine.sync.status]).toEqual([undefined, 'synced']);
-  await mine.sync.handedOver();
+  // They are not of the revision that this page had. While they cannot be put by, nothing goes out without them.
+  expect(mine.sync.status).toBe('synced');
+  const { write: puts } = at.store;
+  at.store.write = () => { throw new Error('disk I/O error'); };
+  await mine.sync.handedOver(300);
+  expect(() => mine.sync.sight(id)).toThrow('yet to put by');
+  at.store.write = puts;
+  // The writer's page tries again every half minute.
+  await (theirs.sync as unknown as { sweep(): Promise<void> }).sweep();
+  await until(() => { try { return mine.sync.sight(id); } catch { return false; } }, 'the writer to send it again');
   const { revisions } = mine.sync.sight(id);
   expect(revisions[id]).toBeGreaterThan(before[id]!);
   expect(words(at.store.docFrom(at.store.bodyAt(id, revisions[id])))).toBe(words(text));
+});
+
+test('an agent that went away while it waited is not taken for one that listens, also after a new start', async () => {
+  const { at } = await counted();
+  const { store, auth, people } = at.up!.app;
+  const starts = () => new Events(store, auth, people, at.origin, () => undefined);
+  const events = starts();
+  const { agent } = auth.addAgent('Waits', 'write');
+  const gone = new AbortController();
+  const waits = events.wait(agent, 60_000, () => false, gone.signal);
+  const listens = () => packedIn(store.db).get<[string, number][]>('listens')?.it.map(([id]) => id);
+  expect(listens()).toEqual([agent.id]);
+  gone.abort();
+  await waits;
+  expect(listens()).toEqual([]);
+  expect(starts().states().some(({ listens: does }) => does)).toBe(false);
 });

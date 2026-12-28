@@ -481,9 +481,13 @@ export class Sync {
     this.add(model, id, 'update', news, pick(record, Object.keys(news)));
   }
 
-  /** What of a post is on this screen, for what goes out to be just that. A text this page has yet to catch up with is not said. */
+  /**
+   * What of a post is on this screen, for what goes out to be just that. A text this page has yet to catch up with is not
+   * said. Where the server has not put by what is shown here, it would go out without that: then there is no answer.
+   */
   sight(post: string): { sync: number; revisions: Record<string, number> } {
-    const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && !this.early.has(meta.body) && meta.rev >= (this.revisions[meta.body] ?? 0));
+    if ([...this.early].some((body) => postOfBody(body) === post)) throw new Error('The server has yet to put by what is on this screen');
+    const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && meta.rev >= (this.revisions[meta.body] ?? 0));
     return { sync: this.lastSync, revisions: Object.fromEntries(texts.map(({ body, rev }) => [body, rev])) };
   }
 
