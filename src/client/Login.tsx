@@ -1,4 +1,3 @@
-import { startAuthentication } from '@simplewebauthn/browser';
 import * as React from 'react';
 
 import { newLook } from '#core/shared/face/address.ts';
@@ -6,7 +5,7 @@ import { chosenTongue, t, tongue } from '#core/shared/words.ts';
 import { api, Refused, type Me } from './api.ts';
 import { Door, Field, Host, Large, Mistake, NO_SECRET, Title, You } from './Door.tsx';
 import { Logo } from './Marks.tsx';
-import { addPasskey, hasPasskeys } from './passkey.ts';
+import { addPasskey, hasPasskeys, loginWithPasskey } from './passkey.ts';
 import { go, to } from './route.ts';
 import { callTab, markTab } from './tab.ts';
 import { FILLS } from './ui/Stone.tsx';
@@ -134,8 +133,6 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       await work();
     } catch (error) {
       setBusy(false);
-      // Closing the browser's own sheet is a change of mind, not a failure.
-      if (error instanceof Error && error.name === 'NotAllowedError') return;
       const said = error instanceof Refused ? error.data : {};
       const words = said.error === 'password' && step === 'in' ? t('Wrong email or password')
         : said.error === 'wait' ? t('Too many tries. Wait {n} second|Too many tries. Wait {n} seconds', { n: Number(said.seconds) })
@@ -183,9 +180,7 @@ export function Login({ me, open, onIn, onGone }: { me: Me; open: boolean; onIn:
       if (step === 'you') {
         await saveMe();
         if (!await addPasskey()) return setBusy(false);
-      } else {
-        await api.login(await startAuthentication({ optionsJSON: await api.loginOptions() }));
-      }
+      } else if (!await loginWithPasskey()) return setBusy(false);
       onIn();
     });
   };

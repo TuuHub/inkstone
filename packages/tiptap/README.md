@@ -20,8 +20,11 @@ new Editor({ element, extensions: [StarterKit, CjkTyping, SmartPunctuation] });
 | --- | --- |
 | [`CjkTyping`](#cjktyping) | Markdown, typed in Chinese or Japanese |
 | [`MarkdownHabits`](#markdownhabits) | What hands do that know Markdown from plain files |
+| [`MarkdownSigns`](#markdownsigns) | The stars of **bold** words come back where the caret is |
 | [`LinkTyping`](#linktyping) | An address becomes a link, also before a full stop |
 | [`SmartPunctuation`](#smartpunctuation) | Curly quotes, dashes and ellipses |
+| [`Around`](#around) | Quotes and brackets go around chosen words |
+| [`Sentences`](#sentences) | A click with ⌘ chooses a sentence, which can then be moved |
 | [`PlainCopy`](#plaincopy) | What is copied reads well where only words go |
 | [`FocusMode`](#focusmode) | The sentence that is written in stays in front |
 | [`Typewriter`](#typewriter) | The line that is written stays at one height |
@@ -38,10 +41,13 @@ keyboard sends works:
 | --- | --- |
 | `今天**很冷**` `*也许*` `~~三十~~` | Marks right after a character, also around full-width punctuation |
 | `》` `1、` `1。` `＃＃` `···ts` | A quote, a list, a heading, a code block |
+| `～～三十～～` `＊＊很冷＊＊` `＝＝字＝＝` `｀bun｀` | The same marks in full-width signs |
 | `[这里](https://example.com)` | A link |
 
 It has rules only for what your editor has. A heading gets the first level that is
-switched on, so where headings begin at two, `#` makes one of those.
+switched on, so where headings begin at two, `#` makes one of those. Full-width signs count unless
+`CjkTyping.configure({ wide: () => false })` says that they do not, and it is asked at each key.
+`MarkdownHabits` takes the same option.
 
 ## MarkdownHabits
 
@@ -55,8 +61,23 @@ what your editor has.
 | `#####` | The deepest heading that is switched on, where there is none that deep |
 | `| a | b |` and Enter | A table with these names over its columns |
 | three backticks on the last line of code, and Enter | The end of the code |
-| a backtick or `*` with words chosen | Code, italic or bold, where the words would have been replaced |
+| a backtick, `*` or `_` with words chosen | Code, italic or bold, where the words would have been replaced |
 | `Mod-a` in code | The code, and at the second time everything |
+
+## MarkdownSigns
+
+Once `**bold**` is bold, its stars are gone, and so is Markdown's way of taking it back. With
+this they are there again while the caret is in or beside the words, and they are letters:
+
+- Backspace behind `**bold**` leaves `**bold*`, which is not bold. A star more, and it is again.
+- `*so*` becomes `**so**` with one star more on each side, and the first of two signs may be written last.
+- An arrow stops on both sides of a sign, so it is plain whether the next letter is bold.
+- A link shows `(…)`, which is its address and a field at a click. `address` reads what is written there. One that has just been written stands there in full until the caret leaves it.
+- They glide in and out (`glideMs`, 130 to begin with), so the words beside them do not jump.
+- A heading has its `##` in the attribute `data-signs`; one more or fewer at its beginning is a level more or fewer.
+
+They are drawn, and never in the document: a caret that passes by changes nothing for others.
+`enabled` turns them off and on while somebody writes. When they are off, the first of two signs may still be written last. How they look is up to you: `.md-signs`, `.md-address`, `[data-signs]::after`.
 
 ## LinkTyping
 
@@ -84,6 +105,30 @@ SmartPunctuation.configure({
 ```
 
 `smarten(line)` does the same for one line without an editor.
+
+## Around
+
+A quote or a bracket typed over chosen words goes around them, where it would have replaced
+them. The words stay chosen, so that a second pair goes inside the first, and the same key once more takes its pair away.
+It knows `"` `'` `(` `[` `{`, and what Chinese, Japanese and French keyboards have: `“”` `「」` `『』`
+`《》` `（）` `【】` `«»` and others. Either of the two will do, since a Chinese keyboard sends them by turns.
+Inside a pair of its kind it takes the other: 〈〉 in 《》, ‘’ in “” and 『』 in 「」, and a pair in the chosen words changes likewise.
+
+```ts
+Around.configure({ curly: (before) => settings.quotes }); // “so” for ", asked at each key
+```
+
+## Sentences
+
+A click with `⌘`, or `Ctrl` elsewhere than on a Mac, chooses the sentence, as in Word. A second one
+chooses the block, as without this. `moveSentence` has a sentence that is chosen whole change places
+with the one before or after it. Blanks stay where they were, and so does the full stop when the
+last one has none. It gives `false` when no whole sentence is chosen.
+
+```ts
+Sentences.configure({ lang: 'en' }); // where sentences end is a matter of language
+editor.commands.command(moveSentence(-1, 'en')); // or 1
+```
 
 ## PlainCopy
 
@@ -176,3 +221,6 @@ Composing.configure({
   },
 });
 ```
+
+It also sees to it that Markdown counts for whoever types fast. Tiptap looks at a composed sign a moment
+after it, and not at all once the next word has begun.

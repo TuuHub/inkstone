@@ -32,7 +32,7 @@ WordPress and Ghost leave pictures and attached files out of their exports, so I
 
 With **Keep published status**, posts that were out are marked as published here too. Nothing is sent to your site. Without it they come in as drafts.
 
-Posts for members, private ones and ones with a password always come in as drafts.
+Posts for members come in with a [paywall](publish.md#paid-posts) where they had one, or at the very top. Private ones and ones with a password always come in as drafts.
 
 ## What does not come along
 
@@ -43,7 +43,7 @@ A post whose address is taken is skipped, so the same file can be brought in aga
 
 ## Take everything with you
 
-**Export**, under **Settings, Data**, gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in.
+**Export**, under **Settings, Data**, gives you a zip: a Markdown file for each text, the pictures and media, and a JSON file with what Markdown cannot say. Inkstone can read it back in. [Words hidden from readers](write.md) and the alternatives of a sentence are in it too, so keep it to yourself.
 
 A single post: `⇧E`, or **Export** in its menu.
 

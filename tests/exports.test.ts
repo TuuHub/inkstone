@@ -69,7 +69,7 @@ test.each(['ghost.json', 'wordpress.xml'])('%s: every text, block by block', asy
 function library(space: Partial<Space>) {
   const docs = new Map<string, Y.Doc>();
   const posts: Post[] = [];
-  const tags: { id: string; name: string; slug: string }[] = [];
+  const tags: { id: string; name: string; slug: string; image?: string }[] = [];
   const sync = {
     posts, tags, blocks: [], settings: { languages: ['en'], authors: [] as { name: string; url: string; avatar: string }[], translate: false },
     createPost: (fields: Partial<Post>, id: string = crypto.randomUUID()) => { posts.push({ ...NEW_POST, ...fields, id } as Post); return id; },
@@ -106,7 +106,7 @@ test('files of the old site come along, each once, and links lead to the posts t
       expect(asked.every((address) => address.startsWith(old))).toBe(true);
       expect(done.away).toBe(0);
       expect(asked.some((address) => address.endsWith('/notes.txt'))).toBe(true);
-      expect(done.closed).toBe(2);
+      expect(done.closed).toBe(name === 'ghost.json' ? 1 : 2);
       for (const post of sync.posts) {
         const own = text(post.slug);
         // The page every WordPress begins with leads to its settings.
@@ -118,8 +118,11 @@ test('files of the old site come along, each once, and links lead to the posts t
       // A page stays one, and is in no list.
       const pages = sync.posts.filter(({ visibility }) => visibility === 'page').map(({ slug }) => slug);
       expect(pages).toEqual(name === 'ghost.json' ? ['about', 'about-2'] : ['sample-page', 'about-us']);
-      // Nothing that was for some goes out to everybody.
-      expect(done.live.map((id) => sync.posts.find((post) => post.id === id)!.slug)).not.toContain('for-members');
+      // What was for some goes out to everybody only as far as its line.
+      if (name === 'ghost.json') {
+        expect(sync.posts.find(({ slug }) => slug === 'for-members')!.paywall).toBe('members');
+        expect(text('for-members')).toMatch(/Free part<\/paragraph><paywall.*Paid part/u);
+      }
     });
   }
 });
@@ -138,6 +141,20 @@ test('what a post said of itself answers the fields the site has', async () => {
   expect(own('about')).toEqual({});
   expect(sync.posts.find(({ slug }) => slug === 'about')!.visibility).toBe('page');
   expect(own('meta')).toEqual({ 'own:place': 'Oslo', 'own:mine': 'off' });
+});
+
+test('a post that was for some keeps its line, wherever it was written', async () => {
+  const item = (slug: string, level: string, content: string) => `<item><title>${slug}</title><link>https://old.example/${slug}/</link><content:encoded><![CDATA[${content}]]></content:encoded><excerpt:encoded></excerpt:encoded><wp:post_id>1</wp:post_id><wp:post_name>${slug}</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status><wp:post_date_gmt>2026-01-01 00:00:00</wp:post_date_gmt>${level && `<wp:postmeta><wp:meta_key>_jetpack_newsletter_access</wp:meta_key><wp:meta_value>${level}</wp:meta_value></wp:postmeta>`}</item>`;
+  const [free, line, paid] = ['<!-- wp:paragraph --><p>Free</p><!-- /wp:paragraph -->', '<!-- wp:jetpack/paywall /-->', '<!-- wp:paragraph --><p>Paid</p><!-- /wp:paragraph -->'];
+  const wordpress = new File([`<?xml version="1.0"?><rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:wp="http://wordpress.org/export/1.2/"><channel><title>x</title><link>https://old.example</link><wp:wxr_version>1.2</wp:wxr_version>${item('line', 'paid_subscribers', free + line + paid)}${item('nothing-set', '', free + line + paid)}${item('whole', 'subscribers', free + paid)}${item('everybody', 'everybody', free + paid)}</channel></rss>`], 'wordpress.xml');
+  const files = [new File(['---\ntitle: File\naccess: members\n---\nFree\n\n<!--members-only-->\n\nPaid'], 'file.md')];
+  const found: Record<string, string> = {};
+  for (const shelf of [await readShelf([wordpress]), await readShelf(files)]) {
+    const { world, sync, space, text } = library({});
+    await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+    for (const { slug, paywall } of sync.posts) found[slug] = `${paywall}: ${text(slug).replace(/<paywall[^>]*>(?:<\/paywall>)?/gu, '|').replace(/<[^>]+>/gu, ' ').replace(/\s+/gu, ' ').trim()}`;
+  }
+  expect(found).toEqual({ line: 'paid: Free | Paid', 'nothing-set': 'members: Free | Paid', whole: 'members: | Free Paid', everybody: 'paid: Free Paid', file: 'members: Free | Paid' });
 });
 
 test('a file linked in a line comes along under its own name, and a page does not', async () => {
@@ -254,6 +271,27 @@ test('files that were picked with the export are used before any are asked for',
     expect(asked.some((address) => address.endsWith('sea-3.jpg'))).toBe(true);
     expect(text('every-card')).toContain('https://ink.example/media/along.jpeg');
   });
+});
+
+test('a tag that is new here brings its picture, and one that was here keeps what it has', async () => {
+  await withServer(async (asked) => {
+    const { world, space, sync } = library({});
+    await bringIn(world, await shelfOf('ghost.json'), 'https://old.example', space, { fetchFiles: true, onStep: () => undefined });
+    expect(sync.tags.find(({ slug }) => slug === 'travel')).toMatchObject({ image: 'https://ink.example/media/sea-2.jpg' });
+    expect(sync.tags.filter(({ image }) => image).length).toBe(1);
+    // The same picture stands in a text too, and is asked for once.
+    expect(asked.filter((address) => address.endsWith('/sea-2.jpg')).length).toBe(1);
+  });
+  const { world, space, sync } = library({});
+  sync.createTag({ name: 'Travel', slug: 'travel' });
+  await bringIn(world, await shelfOf('ghost.json'), 'https://old.example', space, { fetchFiles: false, onStep: () => undefined });
+  expect(sync.tags.find(({ slug }) => slug === 'travel')).not.toHaveProperty('image');
+  // Readers would see it at once, which this one may not decide.
+  const { world: member, space: theirs, sync: here } = library({});
+  Object.assign(member.library, { may: 'write', spaces: [theirs.id] });
+  await bringIn(member, await shelfOf('ghost.json'), 'https://old.example', theirs, { fetchFiles: false, onStep: () => undefined });
+  expect(here.tags.length).toBeGreaterThan(1);
+  expect(here.tags.some((tag) => 'image' in tag)).toBe(false);
 });
 
 test('a wrong address for the old site is noticed before anything is written', async () => {

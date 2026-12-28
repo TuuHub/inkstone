@@ -83,7 +83,7 @@ const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenc
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('If a space has conventions: the one read, or find in spaces, gave you, to say you have read them.');
+const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -130,7 +130,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         post: [POST],
         lang: [...LANG],
         version: [{ type: 'integer', description: 'With post: an earlier text of it, by its number from find in versions.' }, 'read_version'],
-        as: [string('preview: an address that shows the post as readers will see it, good for 12 h. file: Markdown with the fields on top, or without a post everything here as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
+        as: [string('preview: an address that shows the post as readers see it, good for 12 h. file: Markdown with the fields on top, or without a post everything as one zip. word, pdf: an address for the owner to fetch it from. speech: how it is read out, and what the rest would cost.', { enum: ['text', 'preview', 'file', 'word', 'pdf', ...(has('read_speech') ? ['speech'] : [])] })],
         setup: [string('Instead of a post: how one of these stands, and in can_set what set_up takes.', { enum: Object.keys(SETUP).filter((what) => has(SETUP[what]!.look)) })],
         name: [string('With setup: which space, tag, site or block.')],
         widget: [string('Instead: the code of a widget, by its address in the text.'), 'read_widget'],
@@ -192,7 +192,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'comment',
       leads: ['add_comment', 'suggest_edits', 'resolve_comment', 'answer_suggestion'],
-      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see any of it.',
+      description: () => 'Says something in the margin and changes nothing, for a review. With instead, a note becomes a suggestion, to be taken or left. Also answers a comment and closes it. Readers never see it.',
       properties: {
         post: [POST],
         lang: [...LANG],
@@ -291,10 +291,10 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'attach',
       leads: ['add_file', 'make_link_card', 'make_widget', 'crop_picture'],
-      description: () => 'Gives the Markdown for something write can put in: a file kept here, a card for a link, a widget, or part of a picture.',
+      description: () => 'Gives Markdown for write to put in: a file kept here, a link card, a widget, or part of a picture.',
       properties: {
-        file: [string('Address of a picture, sound, film or paper to fetch and keep here.'), 'add_file'],
-        data: [string('Or the file itself in base64, with type.'), 'add_file'],
+        file: [string('Address of a picture, sound, film or paper to fetch and keep.'), 'add_file'],
+        data: [string('Or the file in base64, with type.'), 'add_file'],
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
@@ -318,11 +318,11 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how this is set up, leaving what you do not name. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Changes how this is set up, leaving the rest. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],
-        set: [{ type: 'object', description: 'What to change: each name with its value.' }],
+        set: [{ type: 'object', description: 'Each name with its value.' }],
       },
       required: ['what', 'set'],
       steps: (input) => {

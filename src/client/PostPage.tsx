@@ -10,7 +10,7 @@ import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } fr
 import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
 import { takeBegun, useSpeaksFor } from './conventions.tsx';
-import { Cover, CoverPicker } from './Cover.tsx';
+import { Cover, coverAt, CoverPicker } from './Cover.tsx';
 import { First } from './editor/First.tsx';
 import { comeTo } from './editor/remarks.ts';
 import { useWhole } from './editor/whole.ts';
@@ -27,7 +27,7 @@ import { History } from './History.tsx';
 import { AuthorPick, Panel } from './Panel.tsx';
 import { Facts } from './Facts.tsx';
 import { FindBar, isSought, useSought } from './FindBar.tsx';
-import { Head, Middled } from './Head.tsx';
+import { Head, Middled, Named } from './Head.tsx';
 import { KeptAt, toldOf } from './Kept.tsx';
 import { Area, lengthOf, Names, useSign } from './parts.tsx';
 import { usePrefs } from './prefs.ts';
@@ -96,7 +96,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const reading = useReading(post);
   const text = useText(bodyId(post, lang));
   const opens = useKnows(text?.doc);
-  const whole = useWhole(text?.doc, writes);
+  const whole = useWhole(text?.doc, writes, coverAt(post));
   /** The page still moves in, and its editor has yet to be built. Not where the text has to be at a certain place first. */
   const [comes, setComes] = React.useState(() => isPassing() && cameBy() === 'in' && !lastIn(bodyId(post, lang)));
   const [began] = React.useState(comes);
@@ -117,6 +117,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const [scrolled, setScrolled] = React.useState(false);
   const [desk, setDesk] = React.useState<HTMLDivElement | null>(null);
   const [editor, setEditor] = React.useState<Editor | null>(null);
+  /** The text that is written as Markdown just now, and the editor for that. */
+  const [asSource, setAsSource] = React.useState<string | null>(null);
+  const [source, setSource] = React.useState<Editor | null>(null);
+  const writing = source ?? editor;
   /** The text that editor holds. */
   const editing = React.useRef<string | null>(null);
   useTextHistory(editor, post.id);
@@ -169,6 +173,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** `entered`: with Enter, which asks for a line. Above code, a table or a picture there is no other way to get one. */
   const toText = (entered = false) => {
     if (!editor) return;
+    if (source) { source.commands.focus('start'); return; }
     const { doc: words, schema } = editor.state;
     if (entered && writes && !(words.firstChild?.isTextblock && !words.firstChild.type.spec.code)) editor.view.dispatch(editor.state.tr.insert(0, schema.nodes.paragraph!.create()));
     // At once: Tiptap's own focus waits a frame, and a fast typist does not.
@@ -241,9 +246,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const fits = useFits(narrow ? null : desk, ROOM_FOR_NOTES + (sideShown ? aside : 0));
   /** Level with their words beside the text. Where there is no room for that, one at a time right under them. */
   const notes = narrow || !(threads.length || draft) ? undefined : (fits || asked) && !split && !besideOpen ? 'beside' : 'over';
-  const showNotes = () => { if (view) setView(null); if (notes === 'over') { setSide('none'); setAsked(true); } };
+  const showNotes = () => { setAsSource(null); if (view) setView(null); if (notes === 'over') { setSide('none'); setAsked(true); } };
 
-  const here = { lang, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: view === null || view === 'beside' || (view === 'paper' && wide) ? () => setFinding((n) => n + 1) : undefined };
+  const inSource = writes && asSource === body && !looking;
+  /** What stands beside the words, or has to be looked at in them, is seen where they look as they will. */
+  React.useEffect(() => { if (looking || sought || draft || active) setAsSource(null); }, [looking, sought, draft, active]);
+  const inSight = view === null || view === 'beside' || (view === 'paper' && wide);
+
+  const here = { lang, inSource, onSource: writes && editor && inSight ? () => { setFinding(0); setAsSource(inSource ? null : body); } : undefined, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: inSight ? () => setFinding((n) => n + 1) : undefined };
   const showSide = (next: Side) => {
     if (narrow) { setSheet(next); return; }
     if (view) setView(null);
@@ -268,7 +278,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     { id: 'panel', label: t('Properties'), keys: KEYS.properties, run: openSide },
     ...(notes ? [{ id: 'comments', label: t('Comments@margin'), run: showNotes }] : []),
     ...(writes && !post.keptAs ? [{ id: 'speech', label: t('Speech'), run: () => showSide('speech') }] : []),
-    { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => editor?.view.focus() },
+    { id: 'write', label: t('Writing'), keys: KEYS.write, run: () => writing?.view.focus() },
     { id: 'leave', label: t('Back'), keys: KEYS.back, run: () => (view ? setView(null) : leaveTo(list)) },
   ]);
 
@@ -342,13 +352,14 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         middle={(
           <div className="head-post" data-named={scrolled || undefined}>
             <Middled name={titleOf(post, lang)} aria-hidden={!scrolled} />
-            <div>{writes && <KeptAt onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
+            <div>{writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}<Around post={post} narrow /></div>
           </div>
         )}
         end={(
           <>
             {!main && wide && <Button icon="split" label={beside ? t('Hide original') : t('Show original')} aria-pressed={beside} onClick={() => setBeside(!beside)} />}
             {over('find') && here.onFind && <Button icon="search" label={t('Find and replace')} shortcut={KEYS.find} onClick={here.onFind} />}
+            {inSource && <Button icon="code" label={t('Back to writing')} shortcut={KEYS.source} aria-pressed onMouseDown={(event) => event.preventDefault()} onClick={here.onSource} />}
             {/* On a phone the line has room for what is needed while writing. The rest is under More, and the way back from it here. */}
             {writes && (narrow ? view : over('preview')) && <Button icon="eye" label={view ? t('Back to writing') : t('Preview')} shortcut={KEYS.preview} aria-pressed={view !== null} onClick={() => setView(view ? null : usual)} />}
             {narrow && publish}
@@ -371,18 +382,18 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
           <>
             {(note || (post.under && isByHand(room))) && <Path post={post} />}
             {(!note || post.keptAs) && <Languages post={post} lang={lang} reading={reading} writes={writes} narrow={false} />}
-            {writes && <KeptAt onHistory={() => setHistory(true)} />}
-            <Middled name={titleOf(post, lang)} className="head-now" data-shown={scrolled || undefined} aria-hidden={!scrolled} />
+            {writes && <KeptAt post={post.id} onHistory={() => setHistory(true)} />}
+            <Named name={titleOf(post, lang)} shown={scrolled} />
             <Around post={post} narrow={false} />
           </>
         )}
       </Head>
       {writes && narrow && <Changes {...changes} />}
       {view && !narrow && <Views post={post} view={view} wide={wide} note={note} onView={(next) => { if (next && !note) setLast(next); setView(next); }} onOpen={() => openPreview(post, lang)} onTake={() => void takePdf(post, lang)} />}
-      <div className="desk" ref={setDesk} data-side={narrow ? undefined : split ? 'none' : side} data-notes={notes} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
+      <div className="desk" ref={setDesk} data-side={narrow ? undefined : split ? 'none' : side} data-notes={inSource ? undefined : notes} data-beside={(besideOpen && !split) || undefined} data-view={view === 'paper' ? (split ? 'beside' : 'page') : view ?? undefined}>
         {besideOpen && !split && <Original post={post} />}
         <div ref={setScroller} className="scroll spread">
-          <div className="page">{finding > 0 && editor && scroller && <FindBar key={body} asked={finding} editor={editor} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
+          <div className="page">{finding > 0 && writing && scroller && <FindBar key={body} asked={finding} editor={writing} scroller={scroller} onClose={() => setFinding(0)} />}<article className="column">
             <Cover post={post} fixed={!writes} onChange={() => setPicking(true)} onDown={() => title.current?.focus()} />
             {bare && !narrow && <Button icon="image" kind="quiet" className="cover-add" onClick={() => setPicking(true)}>{t('Add cover')}</Button>}
             <h1><Area
@@ -428,6 +439,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
                 starts={translating.starts}
                 goesOn={goesOn}
                 onEditor={(next) => { editing.current = next && bodyId(post, lang); setEditor(next); }}
+                source={inSource}
+                onSource={setSource}
                 onSave={() => say(sync.safety === 'saved' || sync.safety === 'saving' ? t('Saved as you type') : toldOf(sync.safety), { action: { label: t('Version history'), run: () => setHistory(true) } })}
                 onTop={() => {
                   title.current?.focus();
@@ -439,7 +452,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
               />
             )}
           </article></div>
-          {notes && <Margin {...margin} over={notes === 'over'} alone={Boolean(text) && !opens} />}
+          {notes && !inSource && <Margin {...margin} over={notes === 'over'} alone={Boolean(text) && !opens} />}
         </div>
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
         {!narrow && (panelOpen || speechOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}

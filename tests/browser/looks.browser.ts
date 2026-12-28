@@ -4,7 +4,7 @@
 import type { Page } from '@playwright/test';
 
 import { SECTIONS } from '../../src/client/route.ts';
-import { expect, test } from './page.ts';
+import { expect, quiet, test } from './page.ts';
 
 const SCREENS = ['/', '/waiting', '/drafts', '/deferred', '/published', '/pages', '/archived', '/s/demo-notes', '/spaces', '/tags', '/templates', '/trash', '/p/demo-start', '/p/demo-case', '/p/demo-build', '/p/demo-letter', '/docs/start', '/docs/write', '/settings', ...SECTIONS.map((section) => `/settings/${section}`)];
 
@@ -31,6 +31,47 @@ function wrongOn(): string[] {
   if (document.documentElement.scrollWidth > innerWidth) wrong.push(`wide: ${document.documentElement.scrollWidth} of ${innerWidth}`);
   const main = [...document.querySelectorAll('.button-main, [data-kind="main"]')].filter((one) => shown(one) && !one.matches('.skip'));
   if (main.length > 1) wrong.push(`main: ${main.map(nameOf).join(', ')}`);
+  // Of what can be done side by side one thing stands out and stands last, and no two look the same: whoever has to read them all has been told nothing.
+  const RANKS = ['quiet', 'plain', 'main', 'danger'];
+  const rankOf = (one: Element) => RANKS.findIndex((kind) => one.classList.contains(`button-${kind}`));
+  for (const row of new Set([...document.querySelectorAll('.button')].map((one) => one.parentElement!))) {
+    const worded = [...row.children].filter((one) => one.matches('.button:not(.button-icon)') && rankOf(one) >= 0 && shown(one) && /\p{L}/u.test((one as HTMLElement).innerText));
+    const most = Math.max(...worded.map(rankOf));
+    for (const [i, one] of worded.entries()) {
+      const next = worded[i + 1];
+      if (!next) continue;
+      const a = one.getBoundingClientRect(), b = next.getBoundingClientRect();
+      if (b.left < a.right - 1 || b.left - a.right > 24 || Math.abs(a.top + a.height / 2 - b.top - b.height / 2) > 4) continue;
+      // Several ways to begin may stand back together, as long as what stands out is apart from them.
+      const beside = worded.filter((other) => rankOf(other) === most).some((other) => { const box = other.getBoundingClientRect(); return box.left - b.right > 24 || a.left - box.right > 24; });
+      if (rankOf(one) === rankOf(next) && !(rankOf(one) === 0 && most > 0 && beside)) wrong.push(`alike: ${nameOf(one)}, ${nameOf(next)}`);
+      if (rankOf(one) >= 2 && rankOf(next) < rankOf(one)) wrong.push(`not last: ${nameOf(one)}, ${nameOf(next)}`);
+    }
+  }
+  // A size says what is what: in a row nothing that is pressed has larger letters than what it is about, and what stands under a name has smaller ones.
+  const ROW = 'li, .set-row, .agent-bar, .ed-broken, header';
+  const sizeOf = (one: Element) => parseFloat(getComputedStyle(one).fontSize), weightOf = (one: Element) => Number(getComputedStyle(one).fontWeight);
+  const said = new Map<Element, { one: Element; box: DOMRect; button: Element | null }[]>();
+  const runs = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (runs.nextNode()) {
+    const one = runs.currentNode.parentElement!, row = one.closest(ROW);
+    if (!row || !/\p{L}/u.test((runs.currentNode as Text).data) || !shown(one) || one.closest('.unseen, .mark, .ProseMirror, .manual, .chip, .pill, .segments, kbd, textarea')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(runs.currentNode);
+    said.set(row, [...said.get(row) ?? [], { one, box: range.getBoundingClientRect(), button: one.closest('.button') }]);
+  }
+  for (const all of said.values()) {
+    const words = all.filter(({ button }) => !button);
+    for (const { one, box, button } of all) {
+      if (button) {
+        const near = words.filter((other) => other.box.top < box.bottom + 20 && other.box.bottom > box.top - 20).sort((a, b) => sizeOf(b.one) - sizeOf(a.one))[0];
+        if (near && sizeOf(one) > sizeOf(near.one)) wrong.push(`larger than its row: ${nameOf(button)} ${sizeOf(one)} by ${nameOf(near.one)} ${sizeOf(near.one)}`);
+      } else if (weightOf(one) >= 500) {
+        const under = words.find((other) => Math.abs(other.box.left - box.left) < 4 && other.box.top >= box.bottom - 6 && other.box.top - box.bottom < 16 && weightOf(other.one) < weightOf(one));
+        if (under && sizeOf(under.one) >= sizeOf(one)) wrong.push(`as large as the name: ${nameOf(under.one)} ${sizeOf(under.one)} under ${nameOf(one)} ${sizeOf(one)}`);
+      }
+    }
+  }
   // Where the lines of each run of letters are.
   const lines = (one: Element) => { const range = document.createRange(); range.selectNodeContents(one); return [...new Set([...range.getClientRects()].filter(({ width }) => width > 1).map(({ top, height }) => Math.round((top + height / 2) / 6)))].sort((a, b) => a - b).filter((at, i, all) => !i || at - all[i - 1]! > 1); };
   for (const one of document.querySelectorAll('button, .button')) {
@@ -49,10 +90,10 @@ function wrongOn(): string[] {
       if (new Set([...range.getClientRects()].filter(({ width }) => width > 1).map(({ top }) => Math.round(top / 4))).size > 1) wrong.push(`broken number: “${said}” in ${nameOf(around)}`);
     }
     // Cut off without a sign of it.
-    const { overflowX, textOverflow } = getComputedStyle(around);
+    const { display, overflowX, textOverflow } = getComputedStyle(around);
     if (/hidden|clip/u.test(overflowX) && textOverflow !== 'ellipsis' && around.scrollWidth > around.clientWidth + 1 && around.clientWidth > 1) wrong.push(`cut off: ${nameOf(around)} ${around.scrollWidth} of ${around.clientWidth}`);
-    // A name with so little room that nobody can tell which it is.
-    if (textOverflow === 'ellipsis' && around.clientWidth < 72 && around.scrollWidth > around.clientWidth * 2 && text.data.trim().length > 5) wrong.push(`squeezed: ${nameOf(around)} ${around.scrollWidth} in ${around.clientWidth}`);
+    // A name with so little room that nobody can tell which it is. What stands in a line has no width of its own, and is not cut.
+    if (display !== 'inline' && textOverflow === 'ellipsis' && around.clientWidth < 72 && around.scrollWidth > around.clientWidth * 2 && text.data.trim().length > 5) wrong.push(`squeezed: ${nameOf(around)} ${around.scrollWidth} in ${around.clientWidth}`);
   }
   // Edges that all but meet: of whatever stands first in its row.
   const ends: { x: number; y: number; one: Element; now: () => number }[] = [];
@@ -100,11 +141,15 @@ test('what is wrong with a screen is found', async ({ page }) => {
     <button class="button button-icon" aria-label="Off" style="position: absolute; left: 400px; top: 0; width: 28px; height: 28px; line-height: 0; text-align: left"><i class="icon"></i></button>
     <span style="position: absolute; left: 400px; top: 60px"><i class="icon" style="position: relative; top: 5px"></i>Sign</span>
     <div style="position: absolute; left: 500px; top: 0; width: 200px; text-align: right"><a>Held from</a><br><a>the right</a></div>
+    <div style="position: absolute; left: 800px; top: 0; display: flex; gap: 8px">${['View quiet', 'Revert quiet', 'Keep plain'].map((said) => `<button class="button button-${said.split(' ')[1]}" style="margin: 0">${said.split(' ')[0]}</button>`).join('')}</div>
+    <div style="position: absolute; left: 800px; top: 60px; display: flex; gap: 8px"><button class="button button-danger" style="margin: 0">Delete</button><button class="button button-quiet" style="margin: 0">Cancel</button></div>
+    <div style="position: absolute; left: 800px; top: 120px; display: flex; gap: 8px"><button class="button button-quiet" style="margin: 0">Blank</button><button class="button button-quiet" style="margin: 0 90px 0 0">Import</button><button class="button button-plain" style="margin: 0">Make</button></div>
+    <ul style="position: absolute; left: 800px; top: 180px; list-style: none"><li style="font-size: 13px"><b>Rename the site</b><br><small style="font-size: 13px">Drizzle, just now</small> <button class="button button-plain" style="display: inline; margin: 0">Allow</button></li></ul>
     <div style="width: 2000px; height: 1px"></div>`);
-  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters']);
+  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'alike', 'not last', 'as large as the name', 'larger than its row', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters']);
 });
 
-const settled = async (page: Page) => { await page.waitForLoadState('networkidle').catch(() => undefined); await page.waitForTimeout(500); };
+const settled = async (page: Page) => { await quiet(page).catch(() => undefined); await page.waitForTimeout(500); };
 
 for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']] as const) for (const [on, width, height] of [['a computer', 1280, 800], ['a phone', 375, 700]] as const) {
   test.describe(`${lang}, on ${on}`, () => {

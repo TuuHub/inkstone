@@ -2,14 +2,14 @@
 
 import * as React from 'react';
 
-import type { Tag } from '#core/shared/model.ts';
+import type { Tag, TagFields } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { newPost } from './actions.ts';
-import { usePosts, type World } from './library.tsx';
+import { allows, usePosts, type World } from './library.tsx';
 import { go, leaveGone, to } from './route.ts';
 import { KEYS } from './shortcuts.ts';
-import { type MenuItem } from './ui/ui.tsx';
-import { bare, remove } from './undo.ts';
+import { say, type MenuItem } from './ui/ui.tsx';
+import { bare, remove, undoing } from './undo.ts';
 
 export function useTagCounts(): Map<string, number> {
   const posts = usePosts();
@@ -45,9 +45,28 @@ export const takeNaming = (tag: string): boolean => {
 };
 export const nameTag = (tag: string): void => { naming = tag; go(to.tag(tag)); };
 
-export const tagMenu = (world: World, tag: Tag): MenuItem[] => [
+/** Readers have it at once, so it takes the permission to publish. */
+export const mayPicture = (world: World): boolean => allows(world, 'publish', 'all') || world.library.spaces?.some((space) => allows(world, 'publish', space)) === true;
+
+const NONE: Pick<TagFields, 'image' | 'imageBy'> = { image: '', imageBy: null };
+/** Puts something else behind its name, or nothing. The first one needs no way back. */
+export function setPicture({ sync }: World, { id }: Tag, next = NONE): void {
+  // As it is by now: an upload may have taken a while.
+  const tag = sync.tags.find((entry) => entry.id === id);
+  if (!tag) return;
+  const was = { image: tag.image, imageBy: tag.imageBy };
+  sync.update('tag', id, next);
+  if (was.image && was.image !== next.image) say(t(next.image ? '{field} changed' : '{field} removed', { field: t('Background') }), { ...(next.image ? {} : { icon: 'trash' as const }), action: undoing(sync, () => sync.update('tag', id, was)) });
+}
+
+/** `choose`: opens what there is to choose from. */
+export const tagMenu = (world: World, tag: Tag, choose?: () => void): MenuItem[] => [
   { id: 'open', label: t('Open'), icon: 'tag', keys: KEYS.open, run: () => go(to.tag(tag.id)) },
   { id: 'name', label: t('Rename'), icon: 'pencil', keys: KEYS.name, run: () => nameTag(tag.id) },
+  ...(choose && mayPicture(world) ? [
+    { id: 'picture', label: t(tag.image ? 'Change background' : 'Choose a background'), icon: 'image' as const, run: choose },
+    ...(tag.image ? [{ id: 'bare', label: t('Remove background'), icon: 'close' as const, run: () => setPicture(world, tag) }] : []),
+  ] : []),
   { id: 'new', label: t('New post'), icon: 'compose', keys: KEYS.create, apart: true, run: () => newPost(world, { tags: [tag.id] }) },
   { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => removeTag(world, tag) },
 ];

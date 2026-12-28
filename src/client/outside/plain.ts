@@ -1,5 +1,6 @@
 // Text without any marks that is plainly something: rows out of a spreadsheet or
-// a database, a list out of a PDF or a chat, JSON, the tree of a folder.
+// a database, a list out of a PDF or a chat, JSON, the tree of a folder, and lines that a PDF
+// has broken.
 
 import type { JSONContent } from '@tiptap/core';
 
@@ -52,11 +53,58 @@ function listed(lines: string[]): JSONContent[] | null {
   return found ? made : null;
 }
 
+/** How wide a line is set: a Han character takes the room of two letters. */
+const widthOf = (line: string) => [...line].reduce((sum, letter) => sum + (/[\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uffef\u3000-\u303f]/u.test(letter) ? 2 : 1), 0);
+const WIDE = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef\u3000-\u303f\u2014\u2018-\u201d\u2026]/u;
+const STOPS = /[。．.!?！？…:：][”’"'」』）)\]]*$/u;
+
+/** Two lines of one paragraph. A word that was cut in two is one again. */
+function together(line: string, next: string): string {
+  if (/\p{Ll}[-\u00ad\u2010]$/u.test(line) && /^\p{Ll}/u.test(next)) return line.slice(0, -1) + next;
+  return WIDE.test(line.at(-1)!) || WIDE.test(next[0]!) ? line + next : `${line} ${next}`;
+}
+
+/**
+ * Lines that end where the page did, as they come out of a PDF, as the paragraphs they were. Verse, addresses and
+ * lists have lines that are meant: so most have to be about as long as the longest, and go on in the middle of a sentence.
+ */
+function unbroken(text: string): JSONContent[] | null {
+  const parts = text.split(/\n[^\S\n]*\n/u).map((part) => part.split('\n').map((line) => line.trim()).filter(Boolean)).filter((part) => part.length);
+  const lines = parts.flat();
+  const full = Math.max(...lines.map(widthOf));
+  if (full < 36 || full > 200 || lines.length < 3 || lines.some((line) => BULLET.test(line) || NUMBER.test(line))) return null;
+  const made: string[] = [];
+  let breaks = 0;
+  let going = 0;
+  for (const part of parts) {
+    let words = '';
+    for (const [at, line] of part.entries()) {
+      words = words ? together(words, line) : line;
+      const next = part[at + 1];
+      if (next === undefined) break;
+      const isShort = widthOf(line) < full * (WIDE.test(line) ? 0.86 : 0.7);
+      if (isShort) {
+        // The last line of a paragraph. Any other that is short was meant to be.
+        if (!STOPS.test(line)) return null;
+        made.push(words);
+        words = '';
+        continue;
+      }
+      breaks += 1;
+      if (!STOPS.test(line) && (/^\p{Ll}/u.test(next) || (WIDE.test(line.at(-1)!) && WIDE.test(next[0]!)))) going += 1;
+    }
+    made.push(words);
+  }
+  // Names of papers, one under the other, are as long as each other too, and have no stops.
+  const stops = text.match(/[，。；、！？,.;!?]/gu)?.length ?? 0;
+  return breaks > 1 && going * 2 >= breaks && stops * 2 >= breaks ? made.map(paragraph) : null;
+}
+
 /** What it is, or null for words like any others. `lists`: whether lines with bullets are looked for, which Markdown says better. */
 export function plainAs(given: string, lists = true): JSONContent[] | null {
   const text = given.replace(/\r\n?/gu, '\n').replace(/^(?:[^\S\n]*\n)+|\s+$/gu, '');
   if (!text.includes('\n') || text.length > 200_000) return null;
   const lines = text.split('\n').filter((line) => line.trim());
   const one = shaped(text, lines) ?? rows(given.replace(/\r\n?/gu, '\n').split('\n').filter((line) => line.trim()));
-  return one ? [one] : lists ? listed(lines) : null;
+  return one ? [one] : lists ? listed(lines) ?? unbroken(text) : null;
 }

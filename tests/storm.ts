@@ -4,20 +4,67 @@
 // the text, in the margin or among its versions, unless somebody who saw it
 // deleted it or wrote over it. The same goes for the words of a title, which
 // are in the title, once, or in the margin, and for tags.
+//
+// No two storms are alike: how many write, on what kind of line, how fast, and
+// what goes wrong most often is thrown anew for each.
 
 import * as Y from 'yjs';
 
-import { Browser, line, Place, plain, state, swap, until, words, write, type Tab } from './fakes.ts';
+import { changeIn } from '#merge/yjs.ts';
+import { Browser, joinUp, line, Place, plain, state, swap, turn, until, words, write, type Tab } from './fakes.ts';
 
 /** The same storm for the same seed, as far as the timing allows. */
 const dice = (seed: number) => () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
 
-export async function storm(seed: number, steps = 220): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number; thrown: number; trusted: number }> {
+/** What kind of storm it is. */
+export function weather(seed: number) {
+  // Thrown a few times first: seeds that lie side by side begin with much the same number.
+  const roll = dice(seed + 60607);
+  for (let warm = 0; warm < 5; warm += 1) roll();
+  const between = (least: number, most: number) => least + roll() * (most - least);
+  const often = (chance: number, least: number, most: number) => (roll() < chance ? between(least, most) : 0);
+  return {
+    steps: Math.round(between(200, 320)),
+    /** Devices at the beginning, and the most there may be. */
+    devices: Math.round(between(2, 5)),
+    tabs: Math.round(between(1, 4)),
+    /** All in one text, or each somewhere else. */
+    news: between(0.005, 0.06),
+    drops: between(0.02, 0.14),
+    /** How soon a line that is down comes up again. */
+    returns: between(0.04, 0.16),
+    cuts: between(0.01, 0.08),
+    kills: between(0.01, 0.08),
+    stops: often(0.7, 0.01, 0.05),
+    deletes: between(0.02, 0.1),
+    /** A post is deleted, or all that were come back. */
+    thrown: often(0.8, 0.01, 0.07),
+    /** Somebody leaves in the middle of a word. */
+    hurries: often(0.8, 0.02, 0.2),
+    /** Lines are made into headings or joined to the one above. */
+    reshapes: often(0.7, 0.02, 0.12),
+    /** An agent, or whoever else needs no browser, writes and takes out on the server itself. */
+    agents: often(0.6, 0.02, 0.12),
+    /** For how long at most a word is on its way, in ms. */
+    lag: often(0.5, 5, 120),
+    /** How long one waits between two steps at most, in ms. */
+    pause: between(5, 80),
+  };
+}
+
+export async function storm(seed: number, sky = weather(seed)): Promise<{ words: number; deleted: number; versions: number; restarts: number; beside: number; aside: number; thrown: number; trusted: number }> {
   const random = dice(seed);
   const pick = <T>(from: T[]): T => from[Math.floor(random() * from.length)]!;
   const place = await new Place().start();
-  const device = () => new Browser(place, undefined, true);
-  const browsers = [device(), device(), device()];
+  /** Its own for each line. */
+  const slow = dice(seed + 5151);
+  const device = () => {
+    const made = new Browser(place, undefined, true);
+    const most = slow() * sky.lag;
+    if (most > 1) made.lag = () => slow() * most;
+    return made;
+  };
+  const browsers = Array.from({ length: sky.devices }, device);
   for (const browser of browsers) await browser.open();
   const first = [...browsers[0]!.tabs][0]!;
   const posts = [first.sync.createPost({ title: 'A' })];
@@ -37,22 +84,35 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
   const fate = dice(seed + 7777);
   /** Whether a text is written in where somebody looks at it, or by a tab that shows another. */
   const eyes = dice(seed + 4242);
+  /** When somebody leaves in the middle of a word, faster than the disk. */
+  const leaves = dice(seed + 9191);
   /** When somebody comes with a new device. */
   const comers = dice(seed + 1313);
+  /** Who makes one kind of block into another, and what is done on the server itself. */
+  const others = dice(seed + 3737);
+  const word_ = (post: string) => {
+    // All as long as each other, so that none is found inside another.
+    const word = `w${String(count += 1).padStart(3, '0')}`;
+    written.set(word, post);
+    return word;
+  };
+  const goes = (word: string, how: string) => { deleted.add(word); if (process.env.SAY) console.log(how, word); };
   try {
-    for (let step = 0; step < steps; step += 1) {
+    for (let step = 0; step < sky.steps; step += 1) {
       const browser = pick(browsers);
       if (!browser.tabs.size) await browser.open();
       const tab: Tab = pick([...browser.tabs]);
       const known = [...homes].filter(([post, home]) => (!home || home === browser) && tab.sync.posts.some(({ id }) => id === post)).map(([post]) => post);
       const roll = random();
-      if (roll < 0.62 && known.length) {
+      // Whatever is over is for writing.
+      const [drops, returns, cuts, kills, opens, stops, news, deletes] = [sky.drops, sky.returns, sky.cuts, sky.kills, 0.03, sky.stops, sky.news, sky.deletes].map((_, at, all) => 1 - all.slice(0, at + 1).reduce((sum, one) => sum + one, 0)) as [number, number, number, number, number, number, number, number];
+      if (roll < deletes && known.length) {
         const post = pick(known);
         const doc = await tab.text(post, eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
-        // All as long as each other, so that none is found inside another.
-        const word = `w${String(count += 1).padStart(3, '0')}`;
-        written.set(word, post);
+        const word = word_(post);
+        const hurries = leaves() < sky.hurries;
+        if (hurries) tab.slow();
         const how = random();
         const at = Math.floor(random() * fragment.length);
         const over = how < 0.55 && fragment.length ? [...plain(line(doc, at)).matchAll(/w\d+(?: +w\d+)?/gu)] : [];
@@ -60,7 +120,7 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
         else if (over.length) {
           // Another word for one or two that are there.
           const was = pick(over);
-          for (const gone of was[0].match(/w\d+/gu)!) { deleted.add(gone); if (process.env.SAY) console.log('USER WRITES OVER', gone, word); }
+          for (const gone of was[0].match(/w\d+/gu)!) goes(gone, `USER WRITES ${word} OVER`);
           swap(was[0], word, at)(doc);
         } else {
           const text = line(doc, at);
@@ -80,23 +140,54 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
             });
           }
         }
-      } else if (roll < 0.68 && known.length) {
+        if (hurries) { tab.leave(); if (!browser.tabs.size) await browser.open(); }
+      } else if (roll < news && known.length) {
         const doc = await tab.text(pick(known), eyes() < 0.6);
         const fragment = doc.getXmlFragment('default');
         if (fragment.length > 1) {
           const at = Math.floor(random() * fragment.length);
-          for (const word of line(doc, at).toString().match(/w\d+/gu) ?? []) { deleted.add(word); if (process.env.SAY) console.log('USER DELETES', word); }
+          for (const word of line(doc, at).toString().match(/w\d+/gu) ?? []) goes(word, 'USER DELETES');
           fragment.delete(at, 1);
         }
-      } else if (roll < 0.71) {
+      } else if (roll < stops) {
         const post = tab.sync.createPost({ title: `P${step}` });
         homes.set(post, browser);
-      } else if (roll < 0.78) browser.goOffline();
-      else if (roll < 0.86) browser.goOnline();
-      else if (roll < 0.9) tab.cut();
-      else if (roll < 0.94) { tab.kill(); if (!browser.tabs.size) await browser.open(); }
-      else if (roll < 0.97 && browser.tabs.size < 3) await browser.open();
-      else if (place.up) { place.stop(); restarts += 1; } else await place.start();
+      } else if (roll < opens) { if (place.up) { place.stop(); restarts += 1; } else await place.start(); }
+      else if (roll < kills) { if (browser.tabs.size < sky.tabs) await browser.open(); }
+      else if (roll < cuts) { tab.kill(); if (!browser.tabs.size) await browser.open(); }
+      else if (roll < returns) tab.cut();
+      else if (roll < drops) browser.goOnline();
+      else browser.goOffline();
+      // Without anybody who stops it, it still has to come up again.
+      if (!place.up && others() < 0.06) await place.start();
+      if (others() < sky.reshapes && browser.tabs.size) {
+        const [by] = browser.tabs;
+        const there = [...homes].filter(([post, home]) => (!home || home === browser) && by!.sync.posts.some(({ id }) => id === post));
+        if (there.length) {
+          const doc = await by!.text(there[Math.floor(others() * there.length)]![0]);
+          const { length } = doc.getXmlFragment('default');
+          const at = Math.floor(others() * length);
+          if (at > 0 && others() < 0.4) joinUp(at)(doc);
+          else if (length) turn(others() < 0.5 ? 'heading' : 'paragraph', at)(doc);
+        }
+      }
+      if (place.up && others() < sky.agents) {
+        const there = [...homes.keys()].filter((post) => place.store.get('post', post));
+        if (there.length) {
+          const post = there[Math.floor(others() * there.length)]!;
+          const doc: Y.Doc = place.store.doc(post);
+          const { length } = doc.getXmlFragment('default');
+          const at = Math.floor(others() * length);
+          const change = changeIn(doc, () => {
+            if (length > 1 && others() < 0.4) {
+              for (const word of plain(line(doc, at)).match(/w\d+/gu) ?? []) goes(word, 'AGENT DELETES');
+              doc.getXmlFragment('default').delete(at, 1);
+            } else if (length && others() < 0.5) line(doc, at).insert(0, ` ${word_(post)} `);
+            else write(doc, ` ${word_(post)} `);
+          });
+          if (change) place.store.write(post, change, 'agent');
+        }
+      }
       // The fields of the one post that everybody has.
       const [post] = posts;
       const all = browsers.flatMap((one) => [...one.tabs]);
@@ -120,17 +211,17 @@ export async function storm(seed: number, steps = 220): Promise<{ words: number;
       }
       // Whole posts are deleted, by somebody who has not heard of all that was written in them, and come back.
       const end = fate();
-      if (end < 0.03 && all.length) {
+      if (end < sky.thrown / 2 && all.length) {
         const { sync } = all[Math.floor(fate() * all.length)]!;
         const there = sync.posts.filter(({ id }) => homes.has(id));
         if (there.length) { sync.remove('post', there[Math.floor(fate() * there.length)]!.id); thrown += 1; }
-      } else if (end < 0.06 && place.up) for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
-      if (comers() < 0.02 && browsers.length < 6) {
+      } else if (end < sky.thrown && place.up) for (const { id } of place.store.trash()) place.store.restore(id, 'owner');
+      if (comers() < 0.02 && browsers.length < sky.devices + 3) {
         const next = device();
         browsers.push(next);
         await next.open();
       }
-      if (random() < 0.5) await Bun.sleep(random() * 40);
+      if (random() < 0.5) await Bun.sleep(random() * sky.pause);
     }
     if (!place.up) await place.start();
     for (const browser of browsers) browser.goOnline();

@@ -14,6 +14,19 @@
 
 需要构建的网站，构建失败时可以告诉 Inkstone：`POST /api/site/releases/{release}`，内容是 `{ "state": "failed", "error": "…" }`。
 
+## 付费内容
+
+文章的 `access` 说明谁能读全文：`public` 是所有人，`members` 是注册过的读者，`paid` 是付费的读者。不是 `public` 时，正文的 `html`、`markdown`、`headings`、`parts` 和 `clean` 都只到[付费分隔线](publish.md#付费内容)为止，也没有 `audio`。网站不认得这些，显示的也只是免费部分。
+
+加上 `?paid`，取一篇或者取列表时，这样的正文会多出 `paid`，里面是全文的 `html`、`markdown`、`headings` 等等。只在服务器上这样请求，而且先确认读者有权限；结果不要放进别人也会读到的缓存。
+
+搜索引擎看到的比全文少，要按 [Google 的要求](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content)告诉它原因，用 `access` 就能判断：
+
+```json
+{ "@type": "BlogPosting", "isAccessibleForFree": false,
+  "hasPart": { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".paywall" } }
+```
+
 ## 放行 Inkstone
 
 Inkstone 也会打开你公开的网页：看文章有没有上线，把草稿放进去预览，还有做链接卡片。如果你的网站不让程序访问，可以靠三个请求头认出它：
@@ -57,6 +70,8 @@ parent.postMessage('inkstone:ready', editor);
 ## 图片
 
 `/media/` 下的图片有几种较小的尺寸。`html` 里已经写好 `srcset`，手机不会下载用不到的大图。自己排封面的话，在地址后加 `?w=480`、`?w=800` 或 `?w=1320`。得到的图片不会比原图宽，写别的数字时给的是原图。
+
+文章的 `tags` 里，每个标签都有 `image`，是它的背景图，没有时为空；`imageBy` 是图片的作者。给的总是标签现在的背景图，以前发布的文章也一样。换了背景图，部署钩子会被调用，带着 `"event": "tags"` 和用到这个标签的文章。
 
 同一个地址，浏览器支持 AVIF 就返回 AVIF，不支持就返回 WebP；不指定宽度时返回原文件。网页不用改。响应带有 `Vary: Accept`。Inkstone 前面如果有缓存，可能所有浏览器拿到的都是 WebP。要用上 AVIF，缓存得按 `Accept` 分开保存：Cloudflare 上可以为 `/media/` 建一条 Cache Rule，在里面设置 **Vary**。
 
@@ -192,13 +207,13 @@ body {
 
 ## 分享时的图片
 
-没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。这个服务会收到标题、摘要、作者、第一个标签、日期，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
+没有封面的文章，分享链接时也有图片，由 [OGIS](https://github.com/bunizao/ogis) 画。样式在设置的网站里选。打开**封面上显示标题**，有封面的文章也会画。这个服务会收到标题、摘要、作者、第一个标签、日期、要画在上面的封面，还有你的名字、标志和强调色；你查看草稿的分享卡片时也会。默认是 `https://og.tuuhub.com`，可以在**全部样式**的**绘制服务**里换成自己的，关掉**分享图**就不用图片。
 
-OGIS 的其他选项可以写在地址里：`https://og.example.com/api/og?pixelFont=zpix`。
+在**图上内容**里关掉的不会发送。这些都写在地址里，OGIS 的其他选项也可以：`https://og.example.com/api/og?pixelFont=zpix&date=` 指定字体，并去掉日期。
 
-别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`，以及每一版都会变的 `{ts}`。
+别的服务也行，只要地址里写明什么放在哪里：`https://img.example.com/{title}.png?by={author}`。可以用 `{title}`、`{excerpt}`、`{site}`、`{author}`、`{avatar}`、`{tag}`、`{date}`、`{icon}`、`{accent}`、`{lang}`、代表封面的 `{image}`，以及每一版都会变的 `{ts}`。
 
-网页的 `og:image` 用正文的 `seo.image`：有封面是封面，没有就是这张图，也可能是空的。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
+网页的 `og:image` 用正文的 `seo.image`：是封面或者这张图，也可能是空的。改了网站的分享图样式或图上内容，大约 20 秒后部署钩子会被调用，带着 `"event": "cards"` 和网站的文章。自己拿 `shareImage` 另做一张，就和属性里的分享卡片不一样了。`shareImage` 始终只是封面。写成文件的网站里它叫 `{share_image}`，Astro 的包里叫 `shareImage`。
 
 ## 网址里的日期
 
@@ -216,7 +231,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
+可以填的有：`{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{access}` `{list}` `{comments}` `{words}`，以及 `{former}`，也就是用过的旧网址，是一个列表。[自定义字段](sites.md#自定义字段)会以自己的名字自动写进去；想放到别的位置，就在那里写 `{fields.rating}`。
 
 不公开的文章，以及没有填**页面地址**时的页面，需要有一行带 `{unlisted}` 或 `{list}`，而且主题认得它。没有的话这些文章不会送过去。
 

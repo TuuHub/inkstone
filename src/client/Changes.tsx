@@ -5,18 +5,19 @@
 import type { Editor } from '@tiptap/core';
 import * as React from 'react';
 
-import { bodyId, type Part, type Post } from '#core/shared/model.ts';
-import { t } from '#core/shared/words.ts';
+import { bodyId, isPerson, type Part, type Post } from '#core/shared/model.ts';
+import { listed, t } from '#core/shared/words.ts';
 import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
 import { useTags } from './library.tsx';
 import { ByMark } from './Marks.tsx';
-import { countOf } from '#core/shared/needs.ts';
-import { FIELD_NAMES } from './parts.tsx';
+import { countOf, type Caller } from '#core/shared/needs.ts';
+import { FIELD_NAMES, Looks } from './parts.tsx';
 import { prefer, usePrefs } from './prefs.ts';
 import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
-import { Faces, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
+import { Faces, inFull, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 
 /** The text they are held against, and which of the changes is looked at. */
@@ -55,6 +56,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   /** Whether something was just kept or taken back here, and in which text they were looked at. */
   const decided = React.useRef(false);
   const looked = React.useRef(body);
+  /** The text as it was when they were counted. Null while there was no editor to have one. */
+  const counted = React.useRef<Editor['state']['doc'] | null>(null);
 
   const run = (work: Promise<unknown>, done?: string) => {
     setBusy(true);
@@ -69,6 +72,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     const parts = await api.parts(post.id);
     const held = async (part: Part, by?: string): Promise<One> => {
       const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
+      counted.current = editor?.state.doc ?? null;
       const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
       return { ...part, before, edits: editor ? (placesOf(editor.state.doc, edits).at(-1) ?? -1) + 1 : 0, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
     };
@@ -88,6 +92,17 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const show = () => run(read().then((all) => { looked.current = body; look(all, null, 0); }));
   React.useEffect(() => { if (called && unread && editor && !open) show(); }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = open !== null;
+  /** They are known of before the text that has them is here: then there is nothing to count until it comes. */
+  const early = open !== null && open.all.before !== null && open.all.edits === 0;
+  const [came, setCame] = React.useState(0);
+  React.useEffect(() => {
+    if (!early || !editor) return undefined;
+    const again = () => setCame((times) => times + 1);
+    editor.on('update', again);
+    // It came between the counting and this.
+    if (counted.current !== editor.state.doc) again();
+    return () => { editor.off('update', again); };
+  }, [early, editor]);
   // Somebody changed more, or something was decided: what is open goes along, and closes with the last of it.
   React.useEffect(() => {
     if (!looks) return undefined;
@@ -98,50 +113,58 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
       const by = now.parts.length > 1 && now.parts.some((part) => part.by === whose) ? whose : null;
       const { edits } = now.parts.find((part) => part.by === by) ?? now.all;
       // After one's own decision comes the first of what is left, and in another language the first there.
-      const goes = decided.current || looked.current !== body;
+      const goes = decided.current || early || looked.current !== body;
       decided.current = false;
       looked.current = body;
       look(now, by, goes ? 0 : Math.max(0, Math.min(edit, edits - 1)), !goes);
     }, () => { if (current) close(); });
     return () => { current = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unread?.at, unread?.by.join('\n'), body]);
+  }, [unread?.at, unread?.by.join('\n'), body, came]);
 
   if (here && !open && !unread?.bodies.includes(body)) return here;
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
   if (!now) return needs.some(({ kind }) => kind === 'back') ? <BackBar post={post} /> : null;
   const rest = needs.filter((need) => need !== now && need.kind !== 'back' && need.kind !== 'late');
-  // The faces say who, where there is no room for the names.
+  // What else waits is not more of the same: its sign says what it is, and it stands apart from what is done about this.
+  const others = rest.flatMap((need) => (need.kind === 'changes' ? [] : inFull(need)));
   const more = rest.length > 0 && (
-    <Pop label={t('For you')} placement="top-end" button={(props) => <button type="button" className="button button-quiet entry-rest" aria-label={t('{n} more', { n: countOf(rest) })} {...props}>+{countOf(rest)}</button>}>
+    <Pop label={t('For you')} placement="top-end" button={(props) => (
+      <button type="button" className="button button-quiet entry-rest" aria-label={listed(others)} data-tip={others.join('\n')} {...props}>
+        {rest.map((need) => <React.Fragment key={need.kind}><Icon name={need.kind === 'answer' ? 'comment' : 'upload'} />{need.kind === 'answer' && countOf([need])}</React.Fragment>)}
+      </button>
+    )}>
       {(shut) => <Menu items={needItems(post, rest, seeing)} onDone={shut} />}
     </Pop>
   );
   if (!unread) {
     return (
       <div className="agent-bar" role="region" aria-label={t('For you')}>
-        <Faces of={now.by} size={34} />
+        <Whose by={now.by} />
         <div className="agent-said"><p>{t('{by} asks to publish', { by: asked!.by })}</p>{asked!.note && <p data-whole>{asked!.note}</p>}</div>
-        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
-        <Button kind="plain" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
+        {narrow ? <Button icon="close" label={t('Dismiss')} disabled={busy} onClick={() => run(api.dismiss(post.id))} /> : <Button kind="plain" disabled={busy} onClick={() => run(api.dismiss(post.id))}>{t('Dismiss')}</Button>}
+        <Button kind="main" disabled={busy} onClick={seeing.publish}>{t('View')}</Button>
         {more}
       </div>
     );
   }
 
   const several = unread.by.length > 1;
+  const whys = (unread.jobs ?? []).flatMap(({ why }) => why || []);
+  const made = becameOf(post) || whys.join(' · ');
   const decide = (
     <>
-      <Button className="agent-decide" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
   if (!open) {
     return (
       <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
-        <Faces of={now.by} size={34} />
-        <div className="agent-said" data-tip={[...(unread.jobs ?? []).flatMap(({ why }) => why || []), ago(unread.at)].join(' · ')}><p>{narrow ? touched(unread) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })}</p></div>
-        <Button disabled={busy || (!editor && !comes)} aria-expanded={false} onClick={show}>{narrow ? t('View') : t('Show changes')}</Button>
+        <Looks
+          mark={<Whose by={now.by} />} words={narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })} made={made}
+          tip={[...whys, ago(unread.at)].join(' · ')} disabled={busy || (!editor && !comes)} onOpen={show}
+        />
         {decide}
         {more}
       </div>
@@ -179,6 +202,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
         ))}
       </ul>
       <div className="part-foot">
+        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
         {edits > 1 && (
           <span className="history-steps">
             <Button icon="down" className="history-back" label={t('Previous change')} onClick={() => step(-1)} />
@@ -187,11 +211,24 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
           </span>
         )}
         {edits > 0 && <Button icon="stacked" label={t('Paragraph by paragraph')} aria-pressed={stacked} onClick={() => prefer({ stacked: !stacked })} />}
-        {narrow ? <Button icon="close" label={t('Collapse')} onClick={close} /> : <Button onClick={close}>{t('Collapse')}</Button>}
+        <i className="part-apart" />
         {decide}
       </div>
     </div>
   );
+}
+
+/** Their faces, with the sign of an agent on them: a letter alone could be anybody's. */
+function Whose({ by }: { by: Caller[] }) {
+  return <span className="agent-whose"><Faces of={by} size={34} />{by.every((one) => !one.guest && !isPerson(one.by)) && <Icon name="bot" />}</span>;
+}
+
+/** What a field says now, where one of words is all that was changed. */
+function becameOf(post: Post): string {
+  const { bodies, fields } = post.unread!;
+  const [field] = fields;
+  const now = field && fields.length === 1 && !bodies.length && WORDS.has(field.split(':')[0]!) ? post[field as keyof Post] : '';
+  return typeof now === 'string' ? now : '';
 }
 
 /** What stood in the properties and what stands there now, as far as words can say it. */

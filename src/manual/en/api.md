@@ -14,6 +14,19 @@ The list comes with the latest first. In a space that is [in manual order](notes
 
 A site that builds itself can report a failed build to `POST /api/site/releases/{release}` with `{ "state": "failed", "error": "…" }`.
 
+## Paid posts
+
+A post says in `access` who may read all of it: `public`, `members` for whoever signed up, or `paid`. When it is not `public`, the `html`, `markdown`, `headings`, `parts` and `clean` of a text stop at its [paywall](publish.md#paid-posts), and `audio` is missing. A site that knows nothing of this shows only what is free.
+
+With `?paid`, for one post or the list, such a text also has `paid`, with `html`, `markdown`, `headings` and the others for all of it. Ask for that on your server alone, once you know that the reader has access, and keep the answer out of caches others are served from.
+
+`access` is what you need to tell search engines why there is less to see than they were promised, as [Google asks](https://developers.google.com/search/docs/appearance/structured-data/paywalled-content):
+
+```json
+{ "@type": "BlogPosting", "isAccessibleForFree": false,
+  "hasPart": { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".paywall" } }
+```
+
 ## Let Inkstone in
 
 Inkstone also opens your public pages: to see whether a post is live, to put a draft into one, and for link cards. If your site turns programs away, it can know these requests by three headers:
@@ -57,6 +70,8 @@ A link to another post has that post's public address in `html` and `markdown`, 
 ## Pictures
 
 A picture from `/media/` comes in smaller sizes. In `html` it has a `srcset` for them, so that a phone does not load more than it shows. For a cover you draw yourself, ask for them with `?w=480`, `?w=800` or `?w=1320`. None is wider than the picture was, and other widths give the whole one.
+
+Each of a post's `tags` has the `image` that stands behind its name, or an empty one, and says in `imageBy` whose it is. It is the one the tag has now, also in posts that went out before. When it changes, the hook is called with `"event": "tags"` and the posts that have the tag.
 
 At each of these addresses a browser that takes AVIF gets AVIF, and any other a WebP, or the file itself where no width is asked for. Nothing in your page has to change for that. The answers say `Vary: Accept`. A cache in front of Inkstone may give every browser the WebP. For AVIF it has to keep one answer for each `Accept`: on Cloudflare, with **Vary** in a Cache Rule for `/media/`.
 
@@ -192,13 +207,13 @@ Set them where the theme sets its own colours, or further in. One that is made o
 
 ## Pictures for shared links
 
-A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Sites. The service gets the title, description, author, first tag, date, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under All looks, Drawn by; turn Share images off to have none.
+A post without a cover still has a picture where its link is shared, drawn by [OGIS](https://github.com/bunizao/ogis). Pick a look under Settings, Sites. With **Title on cover** on, it also draws on the cover of a post that has one. The service gets the title, description, author, first tag, date, the cover it draws on, and your name, logo and accent colour, also of a draft while you look at its share card. It is `https://og.tuuhub.com` until you put the address of your own under All looks, Drawn by; turn Share images off to have none.
 
-Further options of OGIS can stand in the address: `https://og.example.com/api/og?pixelFont=zpix`.
+What is switched off under **On the image** is not sent. All of it stands in the address, as can any other option of OGIS: `https://og.example.com/api/og?pixelFont=zpix&date=` sets the font and leaves the date off.
 
-Any other service will do whose address says what goes where: `https://img.example.com/{title}.png?by={author}`. The marks are `{title}`, `{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`, `{accent}`, `{lang}` and `{ts}`, which changes with every version.
+Any other service will do whose address says what goes where: `https://img.example.com/{title}.png?by={author}`. The marks are `{title}`, `{excerpt}`, `{site}`, `{author}`, `{avatar}`, `{tag}`, `{date}`, `{icon}`, `{accent}`, `{lang}`, `{image}` for the cover, and `{ts}`, which changes with every version.
 
-For your page's `og:image`, use `seo.image` of the text: the cover, or else this picture, or empty. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
+For your page's `og:image`, use `seo.image` of the text: the cover, or this picture, or empty. When the look of these pictures or what is on them is changed for the site, the deploy hook is called some 20 seconds later with `"event": "cards"` and its posts. A picture you make from `shareImage` yourself is not the one the share card in the properties shows. `shareImage` stays the cover alone. In the files of a site it is `{share_image}`, and `shareImage` in the package for Astro.
 
 ## The day in an address
 
@@ -216,7 +231,7 @@ cover: { image: {cover}, alt: {cover_alt} }
 layout: essay
 ```
 
-Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
+Blanks: `{title}` `{slug}` `{lang}` `{date}` `{updated}` `{description}` `{excerpt}` `{tags}` `{authors}` `{cover}` `{cover_alt}` `{cover_caption}` `{share_image}` `{canonical}` `{featured}` `{noindex}` `{unlisted}` `{access}` `{list}` `{comments}` `{words}` `{former}`, which is a list of the slugs it had before. [A field of your own](sites.md#fields-of-your-own) goes in under its name by itself. To put it elsewhere, write `{fields.rating}` there.
 
 Unlisted posts, and pages without a **Page address**, need a line with `{unlisted}` or `{list}` that the theme goes by. Without one they are not sent.
 

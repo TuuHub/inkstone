@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": { "types": ["bun"], "noEmit": false, "emitDeclarationOnly": true, "declaration": true, "rootDir": "..", "outDir": "dist" },
-  "include": ["../ui/src", "../widgets/src", "../*/src/index.ts", "../markdown/src/page.ts", "../merge/src/yjs.ts", "../text/src", "../tiptap/src/diff.ts", "../typst/src"],
+  "include": ["../ui/src", "../widgets/src", "../*/src/index.ts", "../markdown/src/page.ts", "../merge/src/yjs.ts", "../translate/src/behind.ts", "../text/src", "../tiptap/src/diff.ts", "../typst/src"],
   "exclude": ["../core/src/index.ts", "../theme"]
 }

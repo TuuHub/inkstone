@@ -148,9 +148,10 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
   const label = canSend ? (post.live ? t('Update') : t('Publish')) : STATE_NAMES[standing];
   // Broken after a slash rather than in a word, where it has to be.
   const shown = decodeURIComponent(address).replace(/^https?:\/\//u, '').split(/(?<=\/)/u).map((part, at) => <React.Fragment key={at}>{at > 0 && <wbr />}{part}</React.Fragment>);
+  const who = post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it');
   const what = (
     <p className="publish-what">
-      {going.length > 1 && `${listed(going.map(languageName))} · `}{post.live ? t('Replaces what is live now') : post.visibility === 'unlisted' ? t('Anyone with the link can read it') : t('Everyone can read it')}
+      {going.length > 1 && `${listed(going.map(languageName))} · `}{post.live ? t('Replaces what is live now') : reading.texts[post.lang]?.gated ? t('{who}, up to the paywall', { who }) : who}
     </p>
   );
   return (
@@ -161,7 +162,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
       open={open}
       onOpen={onOpen}
       button={(props) => (
-        <Button {...props} kind={canSend ? 'main' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
+        <Button {...props} kind={canSend ? 'plain' : 'quiet'} icon={narrow && canSend ? 'up' : undefined} label={narrow ? label : undefined} className={`publish-button ${narrow ? 'button-icon' : ''}`} data-standing={standing} data-asked={post.asked ? '' : undefined}>
           {canSend ? (narrow ? undefined : label) : <><Dot state={standing} />{!narrow && label}</>}
         </Button>
       )}
@@ -197,7 +198,7 @@ export function Publish({ post, reading, narrow, open, seeing, onOpen, onIssue }
               <div className="publish-foot">
                 <Button disabled={busy || status === 'offline'} onClick={() => void act(() => api.unschedule(post.id))}>{t('Unschedule')}</Button>
                 <Button kind="plain" disabled={held} onClick={() => setAt(asLocal(due.trouble ? nextMorning() : new Date(due.at)))}>{t('Change time')}</Button>
-                <Button kind={due.trouble ? 'main' : 'plain'} disabled={held || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
+                <Button kind="main" disabled={held || status === 'offline'} onClick={() => void publish()}>{t('Publish now')}</Button>
               </div>
             </>
           ) : canSend ? (

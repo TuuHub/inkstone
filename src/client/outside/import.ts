@@ -8,6 +8,7 @@ import { endingOf, nameAt, PAPERS, withName } from '#core/shared/attachments.ts'
 import { api } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
+import { maySome } from '#core/shared/may.ts';
 import { bodyId, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
 import { builtIns } from '#core/shared/templates.ts';
 import { settle, teachMarkdown } from '#text/markdown.ts';
@@ -192,8 +193,10 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     return said;
   };
 
-  const tagId = (tag: { name: string; slug: string }) => sync.tags.find((known) => (tag.slug && known.slug === tag.slug) || known.name === tag.name)?.id
-    ?? sync.createTag({ name: tag.name.slice(0, 80), slug: SLUG.test(tag.slug) ? tag.slug : slugify(tag.name) });
+  type Named = Incoming['tags'][number];
+  const tagHere = (tag: Named) => sync.tags.find((known) => (tag.slug && known.slug === tag.slug) || known.name === tag.name);
+  const tagId = (tag: Named) => tagHere(tag)?.id
+    ?? sync.createTag({ name: tag.name.slice(0, 80), slug: SLUG.test(tag.slug) ? tag.slug : slugify(tag.name), ...(behind.has(tag.name) ? { image: behind.get(tag.name)! } : {}) });
   const authorIds = (names: string[]) => names.map((name) => {
     const known = sync.settings.authors.find((author) => author.name === name);
     if (known) return known.id;
@@ -205,7 +208,8 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   const tagIds = (post: Incoming) => [...new Set(post.tags.filter((tag) => tag.name).map(tagId))].slice(0, 30);
 
   /** One that began as a template that did not come along follows nothing. */
-  const rules = ({ sheet, numbering, facts, template }: Incoming): Partial<PostFields> => ({
+  const rules = ({ sheet, numbering, facts, template, paywall }: Incoming): Partial<PostFields> => ({
+    ...(paywall ? { paywall } : {}),
     ...(sheet ? { sheet } : {}), ...(numbering ? { numbering } : {}), ...(facts ? { facts } : {}),
     ...(template && (builtIns('en').some(({ id }) => id === template) || sync.posts.some(({ id, keptAs }) => id === template && keptAs === 'template')) ? { follows: template } : {}),
   });
@@ -214,6 +218,15 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   if (space.kind === 'site') for (const { name, avatar } of shelf.people ?? []) {
     const kept = avatar && !sync.settings.authors.some((author) => author.name === name) ? await place(settled(avatar)) : null;
     if (kept) faces.set(name, kept);
+  }
+
+  /** The pictures of the tags that are new here, by their names. Readers have one at once, so it takes the permission to publish. */
+  const behind = new Map<string, string>();
+  const { may = 'publish', without = [], spaces = null, places = {} } = world.library;
+  if (space.kind === 'site' && maySome({ may, without, spaces, places }, 'publish')) for (const tag of new Map(shelf.posts.flatMap(({ tags }) => tags).map((one) => [one.name, one])).values()) {
+    if (!tag.image || tagHere(tag)) continue;
+    const src = await place(settled(tag.image)) ?? settled(tag.image);
+    if (/^https?:\/\/\S+$/iu.test(src)) behind.set(tag.name, src);
   }
 
   // What was kept to be used again is so here too, in the same space and in no list of it.

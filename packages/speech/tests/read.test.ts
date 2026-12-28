@@ -60,26 +60,26 @@ test('no more than a few pieces are asked for at one time, and none after one th
 
 test('what goes wrong has a name, and never the key in it', async () => {
   mood.sour = { status: 403, body: { error: { message: `The key ${KEY} is not known` } } };
-  const refused = await wrong(speak(wish, KEY, REACH, []));
+  const refused = await wrong(speak(wish, KEY, REACH, { again: 0 }));
   expect([refused.kind, refused.again]).toEqual(['key', false]);
   expect(refused.message).not.toContain(KEY);
   mood.sour = { status: 429, body: { error: 'Slow down' } };
-  expect(await wrong(speak(wish, KEY, REACH, [1]))).toMatchObject({ kind: 'busy', said: 'Slow down', again: true });
+  expect(await wrong(speak(wish, KEY, REACH, { again: 1, wait: 1 }))).toMatchObject({ kind: 'busy', said: 'Slow down', again: true });
   mood.sour = null;
   mood.heard = 'Paris, of course, which is a lovely city on a river and well worth a visit in spring.';
-  expect((await wrong(speak({ ...wish, maker: 'openai' }, KEY, REACH, []))).kind).toBe('strayed');
-  expect((await wrong(speak({ ...wish, maker: 'openai' }, 'another', REACH, []))).kind).toBe('key');
+  expect((await wrong(speak({ ...wish, maker: 'openai' }, KEY, REACH, { again: 0 }))).kind).toBe('strayed');
+  expect((await wrong(speak({ ...wish, maker: 'openai' }, 'another', REACH, { again: 0 }))).kind).toBe('key');
   const custom = { ...wish, maker: 'custom', address: ADDRESS } as const;
-  expect((await wrong(speak(custom, '', { mayAsk: () => false }, []))).kind).toBe('inside');
+  expect((await wrong(speak(custom, '', { mayAsk: () => false }, { again: 0 }))).kind).toBe('inside');
   // Sent on, the key would go somewhere nobody said.
-  expect(await wrong(speak({ ...custom, address: AWAY }, KEY, {}, []))).toMatchObject({ kind: 'other', said: 'HTTP 307' });
-  expect((await wrong(speak({ ...custom, address: 'http://localhost:1/v1' }, '', {}, []))).kind).toBe('unreachable');
+  expect(await wrong(speak({ ...custom, address: AWAY }, KEY, {}, { again: 0 }))).toMatchObject({ kind: 'other', said: 'HTTP 307' });
+  expect((await wrong(speak({ ...custom, address: 'http://localhost:1/v1' }, '', {}, { again: 0 }))).kind).toBe('unreachable');
 });
 
 test('it is tried again where that may help', async () => {
   mood.sour = { status: 500, body: {} };
   setTimeout(() => { mood.sour = null; }, 30);
-  expect((await speak(wish, KEY, REACH, [100])).seconds).toBeGreaterThan(0.5);
+  expect((await speak(wish, KEY, REACH, { wait: 100 })).seconds).toBeGreaterThan(0.5);
 });
 
 test('what a maker has', async () => {

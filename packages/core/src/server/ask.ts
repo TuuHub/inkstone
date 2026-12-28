@@ -1,13 +1,12 @@
 // A question about how to write something, for a model to answer, and blocks
 // and widgets for it to make.
 
-import type { ModelMessage } from 'ai';
-
+import { say, type Turn } from '../../../models/src/ask.ts';
+import type { Model } from '../../../models/src/makers.ts';
 import { codeIn, kindOf } from '../../../widgets/src/code.ts';
 import { readBlock, writeBlock } from '../shared/blocks/file.ts';
 import { promptFor } from '../shared/blocks/guide.ts';
 import { widgetPrompt, type WidgetWish } from '../shared/text/widget-guide.ts';
-import { say, type Model } from './model.ts';
 import type { Texts } from './text.ts';
 
 /** Longer than an answer to a question takes. */
@@ -25,7 +24,7 @@ const TASK = `You help somebody who is writing in this editor and does not know 
 /** A block as somebody described it, as a file. What is wrong with the first try goes back once. */
 export async function designBlock({ wish, file }: { wish: string; file?: string }, { origin, ask }: Asks): Promise<string | null> {
   if (!ask) return null;
-  const messages: ModelMessage[] = [{ role: 'user', content: promptFor(origin, wish.slice(0, LIMIT), file?.slice(0, 100_000)) }];
+  const messages: Turn[] = [{ role: 'user', content: promptFor(origin, wish.slice(0, LIMIT), file?.slice(0, 100_000)) }];
   for (let left = 1; ; left -= 1) {
     const said = await say(ask, { messages, timeout: PATIENCE });
     const read = readBlock(said);
@@ -38,7 +37,7 @@ export async function designBlock({ wish, file }: { wish: string; file?: string 
 /** A widget as somebody described it. `make` says what is wrong with one, and that goes back once. */
 export async function designWidget<Made>({ wish, code, trouble, around }: WidgetWish, make: (code: string) => Promise<Made | { wrong: string }>, { origin, ask }: Asks): Promise<Made | null> {
   if (!ask) return null;
-  const messages: ModelMessage[] = [{ role: 'user', content: widgetPrompt(origin, { wish: wish.slice(0, LIMIT), code: code?.slice(0, 200_000), trouble: trouble?.slice(0, LIMIT), around: around?.slice(0, LIMIT) }) }];
+  const messages: Turn[] = [{ role: 'user', content: widgetPrompt(origin, { wish: wish.slice(0, LIMIT), code: code?.slice(0, 200_000), trouble: trouble?.slice(0, LIMIT), around: around?.slice(0, LIMIT) }) }];
   for (let left = 1; ; left -= 1) {
     const said = await say(ask, { messages, timeout: PATIENCE });
     const written = codeIn(said);

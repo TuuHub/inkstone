@@ -2,7 +2,7 @@
 // written to HTML and Markdown. The browser adds its views on top; the server
 // uses these as they are.
 
-import { Node, mergeAttributes, type Extensions, type JSONContent } from '@tiptap/core';
+import { Mark, Node, mergeAttributes, type Extensions, type JSONContent } from '@tiptap/core';
 import CodeBlock from '@tiptap/extension-code-block';
 import { HardBreak } from '@tiptap/extension-hard-break';
 import { Heading } from '@tiptap/extension-heading';
@@ -12,10 +12,12 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import { Markdown } from '@tiptap/markdown';
 import StarterKit, { type StarterKitOptions } from '@tiptap/starter-kit';
 
+import { AlternativesMark, HiddenMark } from './aside.ts';
 import { alignAttribute, alignContainers, alignOf, inCell } from './align.ts';
 import { captionOf, cardNodes, idOf, labelIn, labelled, own, sizeOf, widthOf, type FileOptions, type Width } from './cards.ts';
 import { codeInfo, withName } from './info.ts';
 import { paperNodes } from './paper.ts';
+import { PaywallNode } from './paywall.ts';
 import { HighlightMark, UnderlineMark } from './marks.ts';
 import { writePicture } from './containers.ts';
 import { kindOf, placed } from './maths.ts';
@@ -294,9 +296,16 @@ export interface WritingOptions {
 }
 
 /** What prose is made of: paragraphs, headings, lists, things to do, tables, code. */
+/** Code in a line takes no other look, but it can be hidden with the words around it. */
+const Starter = StarterKit.extend({
+  addExtensions() {
+    return this.parent!().map((one) => (one instanceof Mark && one.name === 'code' ? one.extend({ excludes: 'code bold italic strike link underline highlight' }) : one));
+  },
+});
+
 export function textNodes({ code = true, todo = 'To-do', isAddress, starter = {} }: WritingOptions = {}): Extensions {
   return [
-    StarterKit.configure({
+    Starter.configure({
       heading: false,
       hardBreak: false,
       paragraph: false,
@@ -313,6 +322,8 @@ export function textNodes({ code = true, todo = 'To-do', isAddress, starter = {}
     ...(code ? [CodeNode.configure(CODE)] : []),
     UnderlineMark,
     HighlightMark,
+    HiddenMark,
+    AlternativesMark,
     HeadingNode,
     HardBreakNode,
     ParagraphNode,
@@ -334,4 +345,4 @@ export interface PostOptions extends WritingOptions {
 
 /** All of it, without what only an editor in a browser needs. */
 export const postNodes = ({ songs = [], files = {}, more = [], ...writing }: PostOptions = {}): Extensions =>
-  [...textNodes(writing), MusicNode.configure({ sources: songs }), FigureNode, ...cardNodes(files), ...more, HtmlBlockNode, ...paperNodes()];
+  [...textNodes(writing), MusicNode.configure({ sources: songs }), FigureNode, ...cardNodes(files), ...more, HtmlBlockNode, PaywallNode, ...paperNodes()];

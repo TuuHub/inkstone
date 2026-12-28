@@ -2,19 +2,27 @@
 // shortest example of what a site has to do: show what is published, and carry
 // the release id so that Inkstone can see it arrived.
 
+import { createHash } from 'node:crypto';
+
 import { underCover } from '../shared/caption.ts';
 import { dayIn } from '../shared/card.ts';
+import { fitted } from '../shared/fitted.ts';
 import { dirOf, isLatin, type SettingsFields } from '../shared/model.ts';
 import { withFootnotes } from '../../../text/src/footnotes.ts';
+import { PAYWALL_SIGN } from '../../../text/src/paywall-sign.ts';
 import { coloured } from './coloured.ts';
 import type { Config } from './config.ts';
 import { WIDTHS } from './files.ts';
+import type { Access } from './paid.ts';
 import type { Published, PublishedText } from './release.ts';
 
 const escape = (text: string) => text.replace(/[&<>"]/gu, (letter) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[letter]!);
 
 /** Cloudflare's Rocket Loader puts itself before a page's scripts unless they say no, and the rules of our pages do not let it run. Goes before `src`. */
 export const AS_IT_IS = 'data-cfasync="false"';
+
+/** Lets a script run that stands in the page itself. */
+export const allowed = (script: string): string => `'sha256-${createHash('sha256').update(script).digest('base64')}'`;
 
 /** What a text brings to a page to be more than it is by itself. */
 export const scriptsFor = (html: string, origin: string): string => ([['data-widget=', 'widgets'], ['data-speech=', 'speech']] as const)
@@ -27,15 +35,17 @@ type Look = Pick<SettingsFields, 'accent' | 'font'>;
 // there looks the same here. `:where` lets whatever brings its own styles win.
 /** Japanese as it is set in the editor (tokens.css), and what only stands still: lines that break between phrases, and commas past their end. */
 const GOTHIC = ([[3, '300 499'], [5, '500 599'], [6, '600 900']] as const).map(([w, weights]) => `@font-face{font-family:'Japanese Gothic';src:local('HiraginoSans-W${w}'),local('Hiragino Sans W${w}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
+/** What is bold stays so where it is also in italics. */
+const BOLD = ':where(strong,h1,h2,h3,h4) *';
 const JAPANESE = `${GOTHIC}
 :root:lang(ja){line-break:strict;text-autospace:normal;font-synthesis-style:none}:is(pre,code,kbd):lang(ja){text-autospace:no-autospace;text-spacing-trim:space-all}
 :is(h1,h2,h3,h4):lang(ja){font-feature-settings:'palt';letter-spacing:0;word-break:auto-phrase;text-wrap:balance}p:lang(ja){hanging-punctuation:allow-end;text-wrap:pretty}@supports (hanging-punctuation:first){p:lang(ja){text-wrap:wrap}}
-em:lang(ja){font-style:normal;font-weight:500}:is(a,u):lang(ja){text-underline-offset:.3em}`;
+em:lang(ja):not(${BOLD}){font-weight:500}:root[data-font=kai] em:lang(ja){font-synthesis-style:auto}:is(a,u):lang(ja){text-underline-offset:.3em}`;
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
 const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
 const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
-:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}em:lang(zh){font-style:normal;font-weight:500}p:lang(zh){hanging-punctuation:allow-end}`;
+:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
  * on the last one alone. `text-wrap: pretty` would do it too, but Safari's own
@@ -56,13 +66,13 @@ const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
 :root${HANT}{--sans:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}:root[data-font=serif]${HANT}{--writing:'Source Serif 4 Variable','Songti TC','Noto Serif CJK TC','Noto Serif TC',PMingLiU,${SERIF_SCRIPTS},serif}:root[data-font=kai]${HANT}{--writing:'LXGW WenKai TC','Kaiti TC',BiauKai,DFKai-SB,serif}
 :root:lang(ko){--sans:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}:root:is([data-font=serif],[data-font=kai]):lang(ko){--writing:'Source Serif 4 Variable',AppleMyungjo,'Noto Serif CJK KR','Noto Serif KR',Batang,${SERIF_SCRIPTS},serif}
 :root${JOINED}{--sans:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}
-[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-style:normal;font-weight:500}em${JOINED}{font-style:normal;font-weight:600}
+[lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-synthesis-style:none}em:lang(ko):not(${BOLD}){font-weight:500}em${JOINED}{font-weight:600;font-synthesis-style:none}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
-ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
+ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
---sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace;--writing:var(--sans)}
+--sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace,'Chinese Fitted';--writing:var(--sans)}
 :root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -78,7 +88,7 @@ a{color:inherit;text-decoration:underline 1px color-mix(in oklab,var(--accent) 5
 :focus-visible{outline:1px solid var(--accent);outline-offset:2px;border-radius:3px}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:8px 0 28px;font:450 13px/20px var(--sans);color:var(--ink-3);font-variant-numeric:tabular-nums}h1+.prose{margin-top:28px}
 .meta a{text-decoration:none}.meta a:hover{color:var(--ink)}.by{display:inline-flex;align-items:center;gap:6px;color:var(--ink)}.face{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--fill);font-size:9px;font-style:normal;font-weight:600;line-height:1;color:var(--ink-2);object-fit:cover}
-.cover{margin:0 0 24px}.cover img{display:block;width:100%;aspect-ratio:2.35;border-radius:10px;background:var(--fill);object-fit:cover}
+.cover{--most:max(60vh,360px);margin:0 0 24px}.cover img{display:block;width:100%;height:auto;max-height:var(--most);margin-inline:auto;border-radius:10px;object-fit:contain}.cover img[style]{width:min(100%,var(--most)*var(--shape));aspect-ratio:var(--shape);background:var(--fill)}
 figcaption{margin:10px 0 0;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center;text-wrap:balance}figcaption a{text-decoration:underline 1px var(--line);text-underline-offset:3px}
 :where(.prose)>*{margin:0 0 .9em}
 :where(.prose) :is(h2,h3,h4){scroll-margin-top:24px;font-weight:600;line-height:1.45}
@@ -114,14 +124,18 @@ table{display:block;margin:1.5em 0;border-spacing:0;font-size:.94em;line-height:
 .kg-toggle-content>p{margin:0 0 .7em}
 .prose .kg-btn{min-width:88px;padding:7px 18px;border-radius:9px;background:var(--ink);color:var(--page);font:550 15px/22px var(--sans);text-align:center}
 audio::-webkit-media-controls-enclosure{background:none}.kg-audio-card{font-family:var(--sans)}
+.paywall{margin:2.4em 0;padding-top:1.4em;border-top:var(--hair) solid var(--line);font:450 14px/22px var(--sans);color:var(--ink-3);text-align:center}
 .notes{margin:3em 0 0;padding-top:1.5em;border-top:var(--hair) solid var(--line);font-size:14px;line-height:1.7;color:var(--ink-2)}sup{line-height:0;font-size:.72em;vertical-align:.42em}sup a{padding:0 .15em;color:var(--accent);text-decoration:none}
 caption{display:block;margin-bottom:6px;font:420 13.5px/21px var(--sans);color:var(--ink-3);text-align:center}:is(caption,figcaption) strong{color:var(--ink-2);font-weight:600}.cite a{color:var(--accent);text-decoration:none}.prose .references{font-size:.9em}:target{scroll-margin-top:24px}
 nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{margin:28px 0 0;padding:0;list-style:none}ul.posts li{display:flex;gap:16px;justify-content:space-between;padding:8px 0}ul.posts a{text-decoration:none}ul.posts a:hover{text-decoration:underline 1px}ul.laid.laid li{display:block;padding:4px 0}ul.laid ul{margin:4px 0;padding-inline-start:22px;list-style:none}ul.posts time{font:450 13px/28px var(--sans);color:var(--ink-3);white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:860px){main{padding:28px 20px 80px}}
+@media(max-width:860px){main{padding:28px 20px 80px}}@media(max-width:560px){.cover{--most:78vh}}
 `;
 
+/** The same in the page itself, before anything of it is drawn. */
+export const FITTED = `(${fitted.toString()})()`;
+
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
-const letters = (font: Look['font']) => [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
+const letters = (font: Look['font']) => `<script ${AS_IT_IS}>${FITTED}</script>` + [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
 <html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
@@ -145,8 +159,21 @@ export const FOLLOW = "{const wear=(look)=>{if(/^inkstone:(light|dark)$/.test(lo
 const smaller = (address: string, origin: string): string => (address.startsWith(`${origin}/media/`) && /\/[a-f0-9]{32}\.(?:webp|png|jpg)$/u.test(address)
   ? ` srcset="${WIDTHS.map((width) => `${escape(address)}?w=${width} ${width}w`).join(', ')}" sizes="(max-width: 760px) 100vw, 760px"` : '');
 
-export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; zone?: string; markdown?: string } = {}): string {
+/** What stands where the text ends for whoever may not read on. A site of one's own has something to press there. */
+function restOf(access: Exclude<Access, 'public'>, lang: string): string {
+  const paid = access === 'paid';
+  if (/^zh-(?:hant|tw|hk|mo)/iu.test(lang)) return `以下內容僅${paid ? '付費' : '註冊'}讀者可讀`;
+  if (/^zh/iu.test(lang)) return `以下内容仅${paid ? '付费' : '注册'}读者可读`;
+  if (/^ja/iu.test(lang)) return `この先は${paid ? '有料会員' : '登録した方'}のみ読めます`;
+  return `The rest is for ${paid ? 'paying readers' : 'readers who sign up'}`;
+}
+/** For search engines, which take a page that holds something back for a trick if it does not say so. */
+const gated = (title: string) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'BlogPosting', headline: title, isAccessibleForFree: false, hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywall' } }).replace(/</gu, '\\u003c')}</script>`;
+
+export function renderPost(post: Published, lang: string, text: PublishedText, config: Config, look: Look, { draft = false, sizes = false, shape = null, zone, markdown = '' }: { draft?: boolean; sizes?: boolean; shape?: number | null; zone?: string; markdown?: string } = {}): string {
   const hidden = draft || post.noindex || post.visibility === 'unlisted';
+  const { access = 'public' } = post;
+  const rest = access === 'public' ? '' : `<p class="paywall">${restOf(access, lang)}</p>`;
   const head = [
     `<title>${escape(text.seo.title)}</title>`,
     `<meta name="description" content="${escape(text.seo.description)}">`,
@@ -161,16 +188,18 @@ export function renderPost(post: Published, lang: string, text: PublishedText, c
     `<meta property="og:url" content="${escape(text.url ?? '')}">`,
     draft ? `<script ${AS_IT_IS}>${FOLLOW}</script>` : '',
     text.seo.image ? `<meta property="og:image" content="${escape(text.seo.image)}"><meta name="twitter:card" content="summary_large_image">` : '',
+    rest && !draft ? gated(text.seo.title) : '',
   ].join('');
   const others = Object.entries(post.texts).filter(([other]) => other !== lang)
     .map(([other, { url }]) => `<a hreflang="${escape(other)}" href="${escape(url ?? '')}">${escape(new Intl.DisplayNames([other], { type: 'language' }).of(other) ?? other)}</a>`).join('');
-  const html = heldEnds(coloured(withFootnotes(text.html)));
+  // Whoever writes it sees where it stops, and what comes after.
+  const html = heldEnds(coloured(withFootnotes(text.html))).replace(PAYWALL_SIGN, () => rest);
   const maths = html.includes('<math') ? '<link rel="stylesheet" href="/faces/face-maths.css">' : '';
   const caption = underCover(post, lang);
-  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
+  const cover = post.shareImage ? `<figure class="cover"><img${sizes ? smaller(post.shareImage, config.origin) : ''}${shape ? ` style="--shape:${Number(shape.toFixed(4))}"` : ''} src="${escape(post.shareImage)}" alt="${escape(post.shareImageAlt)}">${caption && `<figcaption>${caption}</figcaption>`}</figure>` : '';
   // Who wrote an About and when is no news.
   const meta = `${post.visibility === 'page' ? '' : `${byline(post)}<time datetime="${escape(post.publishedAt)}">${dayIn(post.publishedAt, lang, zone)}</time>`}${others}`;
-  return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}</div></article>${scriptsFor(html, config.origin)}`);
+  return page(lang, look, head + maths, `<article>${cover}<h1>${escape(text.title)}</h1>${meta && `<p class="meta">${meta}</p>`}<div class="prose">${html}${draft ? '' : rest}</div></article>${scriptsFor(html, config.origin)}`);
 }
 
 /** Said in figures, for a reader of any language, with the way back. */

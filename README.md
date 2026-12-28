@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-<p align="center"><b>Where writing begins</b></p>
+<p align="center"><b>A home for everything you write.</b></p>
 
-<p align="center">TuuHub Inkstone is where you write your notes and your blog. Friends and AI can join in, and it publishes straight to your own site. Open source, on Cloudflare or a server of your own.</p>
+<p align="center">An open-source writing workspace for humans and AI. Write privately, collaborate freely, and publish to your own website.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -36,6 +36,7 @@
 
 - **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, Ghost, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
+- **Grows into a knowledge base.** Pages inside pages, links that both ends know of, and a search through every title and every text.
 - **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back. [Offline mode](https://inkstone.tuuhub.com/docs/start) brings every picture along too.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.
@@ -74,4 +75,4 @@ curl -fsSL https://raw.githubusercontent.com/TuuHub/inkstone/main/install.sh | s
 
 Inkstone is open source under the [TuuHub License](LICENSE). Use it, change it and share it freely, also for your own site or that of your company. What it does not allow without permission is commercial use: selling it, hosting it for a fee, or putting it into a commercial product.
 
-What goes into other people's sites and scripts is [MIT](packages/kit/LICENSE), and in one package, [@tuuhub/inkstone](packages/kit): for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). So is what is useful without Inkstone: [reading](packages/import) what other places let you take away, [merging](packages/merge) what two people wrote apart, [writing a page as Markdown](packages/markdown) for agents, [reading a text out](packages/speech), [the text of a post](packages/text) in Markdown and HTML, [running](packages/widgets) what a model wrote, [extensions for Tiptap](packages/tiptap), [pages and PDF](packages/typst) by Typst, and [what Inkstone looks like](packages/ui). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+What goes into other people's sites and scripts is [MIT](packages/kit/LICENSE), and in one package, [@tuuhub/inkstone](packages/kit): for [sites](packages/site), for [Astro](packages/astro) and the [client](packages/client). So is what is useful without Inkstone: [reading](packages/import) what other places let you take away, [merging](packages/merge) what two people wrote apart, [writing a page as Markdown](packages/markdown) for agents, [reading a text out](packages/speech), [translating](packages/translate) it, [asking a model](packages/models) of any maker, [the text of a post](packages/text) in Markdown and HTML, [running](packages/widgets) what a model wrote, [extensions for Tiptap](packages/tiptap), [pages and PDF](packages/typst) by Typst, and [what Inkstone looks like](packages/ui). Work by others is listed in [THIRD_PARTY.md](THIRD_PARTY.md).

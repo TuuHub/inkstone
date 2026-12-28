@@ -4,6 +4,7 @@
 import type { JSONContent } from '@tiptap/core';
 
 import { besideMark, writeAlign } from './align.ts';
+import { writeAsides } from './aside.ts';
 import { CJK } from '../../tiptap/src/cjk.ts';
 import { keepDollars } from './paper.ts';
 
@@ -126,7 +127,7 @@ export function keepWords(manager: unknown): void {
     const markdown = renderNodeToMarkdown.call(writer, besideMark(node), ...more);
     return writeAlign(node, AFTER[node.type ?? '']?.(markdown) ?? markdown);
   };
-  writer.renderNodesWithMarkBoundaries = (nodes, ...more) => renderNodesWithMarkBoundaries.call(writer, tagged(nodes), ...more);
+  writer.renderNodesWithMarkBoundaries = (nodes, ...more) => writeAsides(nodes, (part) => renderNodesWithMarkBoundaries.call(writer, tagged(part), ...more));
   writer.getMarkOpening = (type, mark, ...more) => (mark?.attrs?.tag && TAGS[type] ? `<${TAGS[type]}>` : getMarkOpening.call(writer, type, mark, ...more));
   writer.getMarkClosing = (type, mark, ...more) => (mark?.attrs?.tag && TAGS[type] ? `</${TAGS[type]}>` : getMarkClosing.call(writer, type, mark, ...more));
 }

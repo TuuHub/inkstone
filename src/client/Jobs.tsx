@@ -8,6 +8,7 @@ import { api } from './api.ts';
 import { titleOf } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import type { Whole } from '#core/shared/needs.ts';
+import { Icon } from '#ui/icons.tsx';
 import { go, to } from './route.ts';
 import { ago, Button, Menu, moment, Pop, say } from './ui/ui.tsx';
 
@@ -48,11 +49,14 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
   return (
     <li className="want">
       <span className="want-mark"><ByMark by={by} size={34} /></span>
-      <div className="want-text">
-        <b>{why || t('{by} changed {n} post|{by} changed {n} posts', { by, n })}</b>
-        <small data-tip={moment(at)}>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
-      </div>
-      <Pop label={why || by} placement="bottom-end" button={(props) => <Button disabled={busy} {...props}>{t('View')}</Button>}>
+      {/* Which they are decides nothing, so it is no button beside those that do. */}
+      <Pop label={why || by} placement="bottom-start" button={(props) => (
+        <button type="button" className="want-text want-look" disabled={busy} {...props}>
+          <b><span>{why || t('{by} changed {n} post|{by} changed {n} posts', { by, n })}</span><Icon name="down" small /></b>
+          <small data-tip={moment(at)}>{sentence([why && t('{by} changed {n} post|{by} changed {n} posts', { by, n }), ago(at)])}</small>
+          <span className="unseen">{t('View')}</span>
+        </button>
+      )}>
         {(close) => <Menu items={posts.map((post) => ({ id: post.id, label: titleOf(post), run: () => go(to.post(post.id)) }))} onDone={close} />}
       </Pop>
       <Button disabled={busy} onClick={revert}>{t('Revert all')}</Button>

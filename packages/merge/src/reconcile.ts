@@ -12,7 +12,7 @@
 import * as Y from 'yjs';
 
 import { align } from './align.ts';
-import { namedIn } from './lost.ts';
+import { changeIn, namedIn } from './lost.ts';
 import { contains, LETTER } from './words.ts';
 
 type Side = 'mine' | 'theirs';
@@ -584,17 +584,14 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
   const carry = (all: Map<Line, Work>): Uint8Array | null => {
     const doc = docOf([theirs, came]);
     const texts = linesOf(doc, field);
-    // As it is made: put together afterwards it would say of all that is gone that it was taken out here, unseen or not.
-    let change: Uint8Array | null = null;
-    doc.on('update', (made: Uint8Array) => { change = made; });
-    doc.transact(() => {
+    const change = changeIn(doc, () => doc.transact(() => {
       for (const [name, line] of lines) {
         const work = line.text && all.get(line);
         if (!work) continue;
         carryOut(texts.get(name)!, line.units, work);
         if (!line.both && work.out.size && !texts.get(name)!.length) clear(texts.get(name)!);
       }
-    });
+    }));
     const whole = all === wished ? Y.encodeStateAsUpdate(doc) : change;
     doc.destroy();
     return whole;

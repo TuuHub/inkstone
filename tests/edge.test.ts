@@ -84,6 +84,10 @@ test('what is missing or wrong is said on the page', async () => {
   expect(await says({ LINK_KEY: 'short' })).toEqual([503, expect.stringContaining('LINK_KEY has to be 12 characters or more')]);
   expect(await says({ LINK_KEY, ORIGIN: 'write.example.com' })).toEqual([503, expect.stringContaining('ORIGIN has to be the whole address')]);
   expect((await says({ LINK_KEY }))[0]).toBe(200);
+  const marked = (mark: object) => says({ LINK_KEY, CONFIG: JSON.stringify({ directives: { title: mark } }) });
+  expect(await marked({ kind: 'meta' })).toEqual([503, expect.stringContaining('directives.title.kind has to be block or inline')]);
+  // It is taken out of every text, so nothing asks for its kind, and what ran before has to start again.
+  expect((await marked({ kind: 'meta', moves: { en: 'title:en' } }))[0]).toBe(200);
 });
 
 test('no smaller pictures are spoken of, as nothing makes them there', async () => {

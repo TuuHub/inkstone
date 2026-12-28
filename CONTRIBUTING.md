@@ -21,7 +21,7 @@ bun run build
 bun run test:browser   # the built demo in Chromium; `bunx playwright install chromium` once
 ```
 
-`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. Run it after a change to sync.
+`bun tests/storm.ts 1 100` lets lines drop, pages die and the server stop at random while several people write, and looks for every word afterwards. How many write, how slow their lines are and what goes wrong most often is another for each. Run it after a change to sync. `bun tests/storms.ts 600` takes that many nobody has seen yet, and says how to see one again that fails.
 
 `bun run build:edge && bun tests/edge-walk.ts` starts what goes to Cloudflare in its own runtime and walks through it. Run it after a change to what only the edge has.
 
@@ -29,7 +29,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun tests/api.ts main` says what would break for scripts and agents that others wrote. What is broken on purpose is told in `tests/api.broken.txt`, and in the release.
 
-Once a week CI also runs the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
+Once a week CI also runs 600 new storms and the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), goes through all the models again, of which it otherwise leaves out those that passed and are still made of the same, and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
 
 `bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
 
@@ -68,9 +68,11 @@ The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inks
 | `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
 | `packages/markdown` | [A page as Markdown for agents](packages/markdown/README.md), and what goes around it |
 | `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |
+| `packages/models` | [A model of any maker](packages/models/README.md), asked through the AI SDK. Whatever here asks one goes through it |
 | `packages/speech` | [A long text read out](packages/speech/README.md), by whoever has a voice, as one MP3 |
 | `packages/text` | [What a post is made of](packages/text/README.md): its blocks, and the same as Markdown, HTML and JSON |
 | `packages/tiptap` | [What any Tiptap editor can use](packages/tiptap/README.md) of ours |
+| `packages/translate` | [A text in another language](packages/translate/README.md) by a model, and whether it still says what the original says |
 | `packages/typst` | [A text on paper](packages/typst/README.md): as Typst, laid out in the browser, and Typst read as Markdown |
 | `packages/widgets` | [What a model wrote](packages/widgets/README.md), as a page that runs in a frame, with the libraries it may use |
 | `packages/astro`, `packages/site`, `packages/client` | What a site or a script reads the posts with, and does everything else |

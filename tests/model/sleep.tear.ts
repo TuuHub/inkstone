@@ -16,7 +16,7 @@ import { Database } from 'bun:sqlite';
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 
 import { Inkstone } from '#core/server/edge.ts';
-import { Authenticator } from '../authenticator.ts';
+import { Authenticator } from '@bunizao/sign-in/testing';
 
 type Act = { op: 'ask' | 'answer' | 'yes' | 'exchange' | 'guess' | 'sleep' | 'wait' };
 interface Seen { wrong: { rule: string; what: string }[] }

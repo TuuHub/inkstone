@@ -1,0 +1,145 @@
+@import '../packages/ui/src/tokens.css';
+@import '../packages/ui/src/base.css';
+@import '../packages/ui/src/parts.css';
+
+@font-face { font-family: 'Inter Variable'; src: url('/inter-latin-wght-normal.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+[hidden] { display: none !important; }
+body { display: flex; flex-direction: column; min-height: 100dvh; font: var(--font-row); }
+.logo { display: block; }
+.wrong { color: var(--danger); }
+.wrong:empty, .note-over:empty { display: none; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+label { font: var(--font-ui); color: var(--ink-2); }
+.field { --h: var(--size-finger); font: var(--font-field); }
+
+/* --- The door itself, and what stands in for a preview ------------------------------------- */
+
+.small { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; width: min(320px, 100% - 2 * var(--space-6)); margin: 0 auto; padding: var(--space-12) 0; text-align: center; }
+.small .logo { margin-bottom: var(--space-5); }
+.small h1 { font: var(--font-head); letter-spacing: var(--track-head); }
+.small p { margin-top: var(--space-1); color: var(--ink-2); text-wrap: balance; }
+.small .wrong { margin-top: var(--space-4); color: var(--danger); }
+.small .hint { margin-top: var(--space-5); font: var(--font-note); color: var(--ink-3); }
+.ways { display: grid; gap: var(--space-2); width: 100%; margin-top: var(--space-6); }
+.ways label { text-align: start; }
+.ways .field { --h: var(--size-touch); margin-bottom: var(--space-2); text-align: start; }
+.field[readonly] { color: var(--ink-2); }
+.button-end { --h: var(--size-end); width: 100%; }
+.links { display: flex; gap: var(--space-2); margin-top: var(--space-6); }
+.links .button { --h: var(--size-finger); }
+
+/* --- Once they are in ---------------------------------------------------------------------- */
+
+.bar > div, main:not(.small), footer > div { width: min(840px, 100% - 2 * var(--side)); margin: 0 auto; }
+body { --side: var(--space-6); }
+.bar > div { display: flex; align-items: center; gap: var(--space-3); height: calc(var(--size-l) + 2 * var(--space-3)); }
+.bar { box-shadow: 0 var(--hair) 0 var(--line); }
+.home { display: flex; border-radius: 50%; }
+.bar .button { --h: var(--size-l); }
+.bar nav { display: flex; flex: 1; gap: var(--space-half); }
+.bar nav [aria-current] { background: var(--hover); color: var(--ink); font-weight: var(--weight-strong); }
+/* The circle is as far from the end as from the edges above and under it. */
+.account { padding-left: var(--space-1); }
+.account .face { --face: var(--size-s); }
+.account > span:last-of-type { max-width: 10em; overflow: hidden; text-overflow: ellipsis; }
+#account { --round: var(--radius-m); position: fixed; inset: auto; margin: 0; border: 0; border-radius: var(--round); background: var(--raise); color: inherit; box-shadow: var(--shadow); }
+/* It has no more than fits. */
+#account::before, #account::after { display: none; }
+#account:popover-open { animation: rise var(--base) var(--ease); }
+
+main:not(.small) { flex: 1; padding: var(--space-8) 0 var(--space-12); }
+section + section { margin-top: var(--space-8); }
+/* Words begin where those in the card do. */
+.over { display: flex; align-items: center; gap: var(--space-3); min-height: var(--size-l); margin-bottom: var(--space-3); padding-left: var(--space-4); }
+.over h1 { flex: 1; font: var(--font-head); letter-spacing: var(--track-head); }
+.over h2 { font: var(--font-row); font-weight: var(--weight-strong); }
+.over p { font: var(--font-ui); color: var(--ink-3); }
+.over .button { --h: var(--size-l); }
+
+.card { border-radius: var(--radius-card); background: var(--raise); box-shadow: var(--shadow-edge); }
+.card li { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-4); }
+.card li + li::before { content: ''; position: absolute; top: 0; right: var(--space-4); left: calc(var(--space-4) + 32px + var(--space-3)); border-top: var(--hair) solid var(--line); }
+.card li:first-child { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.card li:last-child { border-radius: 0 0 var(--radius-card) var(--radius-card); }
+.card li:only-child { border-radius: var(--radius-card); }
+.face { --face: 32px; display: grid; flex: none; place-items: center; width: var(--face); height: var(--face); border-radius: 50%; background: var(--press); color: var(--ink-2); font: var(--weight-strong) calc(var(--face) * 0.4) / 1 var(--sans); }
+img.face { outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
+[data-off] .face { opacity: 0.6; }
+
+.what { flex: 1; min-width: 0; }
+.what h3 { overflow: hidden; font: var(--font-row); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+[data-off] h3 { color: var(--ink-2); }
+/* The name opens it, from anywhere in the row. */
+.whole::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.card li:has(.whole) { border-radius: inherit; }
+.whole:focus-visible { outline: 0; }
+.whole:focus-visible::after { outline: var(--ring); outline-offset: -3px; border-radius: calc(var(--radius-card) - 2px); }
+@media (hover: hover) { .card li:has(.whole):hover { background: var(--hover); } }
+.card li:has(.whole:active) { background: var(--press); }
+.draft { margin-left: var(--space-1); padding: 1px 6px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 var(--hair) var(--line-2); font: var(--font-note); color: var(--ink-3); }
+.what p { display: flex; align-items: center; gap: var(--space-3); font: var(--font-note); color: var(--ink-3); white-space: nowrap; }
+.what p > * { flex: none; }
+.what .branch { display: flex; flex: 0 1 auto; align-items: center; gap: var(--space-1); min-width: 0; }
+.branch span { overflow: hidden; text-overflow: ellipsis; }
+.what code { font: inherit; font-variant-numeric: tabular-nums; }
+
+.ends { position: relative; display: flex; flex: none; align-items: center; margin-right: calc(var(--space-2) * -1); }
+.ends .button { --h: var(--size-l); }
+.sign { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--sign); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.state { font-variant-numeric: tabular-nums; }
+span.state { pointer-events: none; }
+.state[data-is='passed'] { --sign: var(--green); }
+.state[data-is='failed'] { --sign: var(--red); }
+.state[data-is='running'] { --sign: var(--yellow); }
+.state[data-is='stopped'] { --sign: var(--ink-3); }
+.state:is([data-is='passed'], [data-is='failed']) circle { fill: var(--sign); stroke: none; }
+.state:is([data-is='passed'], [data-is='failed']) path { stroke: var(--raise); }
+.state[data-is='running'] circle { stroke: var(--line-2); }
+.state[data-is='running'] .sign { animation: turn 1.2s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .state .sign { animation: none !important; } }
+
+.none { padding: var(--space-16) 0; text-align: center; }
+.none h2 { font: var(--font-lead); font-weight: var(--weight-strong); }
+.none p { color: var(--ink-2); }
+
+footer > div { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-4) 0 max(var(--space-4), env(safe-area-inset-bottom)); border-top: var(--hair) solid var(--line); font: var(--font-note); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+footer .button { --h: var(--size-l); margin-right: calc(var(--space-2) * -1); }
+.maker { display: flex; align-items: center; gap: var(--space-2); margin-right: auto; border-radius: var(--radius-xs); color: var(--ink); font: var(--font-lead); font-weight: 650; letter-spacing: var(--track-name); }
+.wave { width: 28px; height: 28px; fill: currentColor; }
+.small + footer > div { justify-content: center; border: 0; padding-bottom: max(var(--space-8), env(safe-area-inset-bottom)); }
+.small + footer .maker { margin: 0; }
+
+/* --- What is asked ------------------------------------------------------------------------- */
+
+.dialog-sure label { margin-top: var(--space-4); }
+.dialog-sure .wrong { margin-top: var(--space-1); color: var(--danger); }
+.hand { display: flex; gap: var(--space-2); margin-top: var(--space-4); }
+.hand .field { flex: 1; font: var(--font-ui); text-overflow: ellipsis; }
+.hand .button { --h: var(--size-finger); }
+.hand .button:not([data-done]) .icon:nth-child(2), .hand .button[data-done] .icon:nth-child(1) { display: none; }
+.dialog-foot .button { --h: var(--size-l); }
+.note-over { position: fixed; z-index: var(--z-note); bottom: var(--space-6); left: 50%; translate: -50%; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--tip); color: var(--on-tip); box-shadow: var(--shadow); }
+
+@media (max-width: 640px) {
+  body { --side: var(--space-4); }
+  .account > span:last-of-type, .account > .icon { display: none; }
+  .account { padding-inline: var(--space-1); }
+  .bar > div, footer > div { width: calc(100% - 2 * var(--side)); }
+  main:not(.small) { padding-top: var(--space-4); }
+  .card li { align-items: flex-start; padding: var(--space-4); }
+  .card li:not(:has(.whole)) { align-items: center; }
+  .what h3 { white-space: normal; text-overflow: clip; }
+  .what code, .ends .button-icon:is(a) { display: none; }
+  /* The checks stand beside the name, and what is out of the ordinary under it. */
+  .card li:has(.whole) { flex-wrap: wrap; row-gap: 0; }
+  .card li:has(.whole) .ends { display: contents; }
+  .ends .state { position: relative; height: var(--space-5); padding: 0; gap: 6px; font: var(--font-note); }
+  .state[data-of='ci'] { order: 1; }
+  .state[data-of='preview'] { order: 2; justify-content: flex-start; width: calc(100% - 32px - var(--space-3)); margin: var(--space-1) 0 0 auto; }
+}
+@media (pointer: coarse) {
+  .bar .button, .over .button, .ends .button, .dialog-foot .button { --h: var(--size-finger); }
+  .hand .field, .hand .button { --h: var(--size-touch); }
+}

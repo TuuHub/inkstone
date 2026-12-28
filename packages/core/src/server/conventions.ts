@@ -5,6 +5,7 @@
 
 import { createHash } from 'node:crypto';
 
+import { forReaders } from '../../../text/src/aside.ts';
 import { bodyId, type Post } from '../shared/model.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
@@ -23,7 +24,7 @@ export interface Conventions {
 export function conventionsOf(store: Store, texts: Texts, space: string): Conventions | null {
   const page = store.get('space', space)?.conventions;
   const post = page ? store.get('post', page) : null;
-  const text = post ? texts.toMarkdown(texts.read(store.doc(bodyId(post, post.lang)))).trim() : '';
+  const text = post ? texts.toMarkdown(forReaders(texts.read(store.doc(bodyId(post, post.lang)))).node).trim() : '';
   if (!post || !text) return null;
   return {
     page: post.id,

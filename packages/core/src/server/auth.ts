@@ -5,18 +5,14 @@
 // people.ts. Agents have names, and get in with a key or by asking the owner on
 // a page (oauth.ts).
 
-import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 
-import {
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
-  type AuthenticationResponseJSON, type RegistrationResponseJSON,
-} from '@simplewebauthn/server';
+import { deviceOf, hashToken as hash, newToken, passkeys, sessionCookie, storedChallenges, type KeptPasskey, type Passkeys, type SessionCookie } from '@bunizao/sign-in';
 
 import { isLook, newLook } from '../shared/face/address.ts';
 import { ABILITIES, ASKABLE, LEVELS, may, type Ability, type Permission } from '../shared/may.ts';
 import { ID, isPerson, OWNER } from '../shared/model.ts';
 import type { Database } from './db.ts';
-import { deviceOf } from './device.ts';
 
 const DAY = 24 * 60 * 60_000;
 const SESSION_MS = 90 * DAY;
@@ -41,7 +37,7 @@ export interface Session { id: string; device: string; createdAt: string | null;
 export interface PasskeyInfo { id: string; device: string; createdAt: string }
 
 export const secret = (prefix = '') => prefix + Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString('base64url');
-export const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+export { hash };
 
 /** These are how the log names other hands. */
 export const cleanName = (name: string) => {
@@ -76,14 +72,19 @@ const KEY = 'key';
 const MOST_REMEMBERED = 100_000;
 
 interface Passkey { person: string; id: string; public_key: Uint8Array; counter: number; transports: string }
+const toKept = ({ person, id, public_key, counter, transports }: Passkey): KeptPasskey & { person: string } => ({ person, id, publicKey: public_key, counter, transports: JSON.parse(transports) as string[] });
 
 export class Auth {
   private checking = 0;
-  private rp: { id: string; origin: string; secure: boolean };
+  private origin: string;
+  private cookie: SessionCookie;
+  private ours: Passkeys;
 
   constructor(private db: Database, origin: string, private linkKey: string | null = null) {
     const url = new URL(origin);
-    this.rp = { id: url.hostname, origin: url.origin, secure: url.protocol === 'https:' };
+    this.origin = url.origin;
+    this.cookie = sessionCookie({ name: COOKIE, days: SESSION_MS / DAY, secure: url.protocol === 'https:' });
+    this.ours = passkeys({ origin, userVerification: 'preferred', challenges: storedChallenges({ keep: this.keep, take: this.takeChallenge }) });
   }
 
   // --- People ------------------------------------------------------------------
@@ -194,7 +195,7 @@ export class Auth {
     this.db.query('DELETE FROM links WHERE expires_at < ?').run(Date.now());
     this.db.query('INSERT INTO links (hash, expires_at, person) VALUES (?, ?, ?)').run(hash(code), Date.now() + minutes * 60_000, person);
     // After the #, so it stays out of every log on the way.
-    return `${this.rp.origin}/login#${code}`;
+    return `${this.origin}/login#${code}`;
   }
 
   /** Whom it lets in. */
@@ -202,22 +203,16 @@ export class Auth {
     return this.db.query<{ person: string }, [string, number]>('DELETE FROM links WHERE hash = ? AND expires_at > ? RETURNING person').get(hash(code), Date.now())?.person ?? null;
   }
 
-  private cookie(token: string, age = SESSION_MS / 1000): string {
-    return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${this.rp.secure ? '; Secure' : ''}`;
-  }
-
   startSession(request: Request, person: string): string {
-    const token = secret();
+    const token = newToken();
     const now = new Date();
     this.db.query('DELETE FROM sessions WHERE expires_at < ?').run(now.getTime());
     this.db.query('INSERT INTO sessions (hash, expires_at, device, created_at, seen_at, person) VALUES (?, ?, ?, ?, ?, ?)')
       .run(hash(token), now.getTime() + SESSION_MS, deviceOf(request.headers.get('user-agent')), now.toISOString(), now.toISOString(), person);
-    return this.cookie(token);
+    return this.cookie.set(token);
   }
 
-  private tokenOf(request: Request): string | null {
-    return request.headers.get('cookie')?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`, 'u'))?.[1] ?? null;
-  }
+  private tokenOf = (request: Request): string | null => this.cookie.read(request.headers);
 
   /** Whose browser this is, by a name that is no secret. */
   sessionOf(request: Request): string | null {
@@ -251,7 +246,7 @@ export class Auth {
 
   /** The same cookie again, so that the browser keeps it as long as the server does. */
   renewed(request: Request): string {
-    return this.cookie(this.tokenOf(request)!);
+    return this.cookie.set(this.tokenOf(request)!);
   }
 
   sessions(request: Request): Session[] {
@@ -268,13 +263,13 @@ export class Auth {
   leave(request: Request): string {
     const [session, person] = [this.sessionOf(request), this.personOf(request)];
     if (session && person) this.endSession(session, person);
-    return this.cookie('', 0);
+    return this.cookie.clear();
   }
 
   /** A page elsewhere must not be able to use the owner's cookie. */
   sameOrigin(request: Request): boolean {
     const origin = request.headers.get('origin');
-    return origin === null || origin === this.rp.origin || origin === new URL(request.url).origin;
+    return origin === null || origin === this.origin || origin === new URL(request.url).origin;
   }
 
   // --- Passkeys ------------------------------------------------------------------
@@ -293,64 +288,41 @@ export class Auth {
   }
 
   /** Anyone can ask, so there may be several. */
-  private keep(challenge: string): void {
+  private keep = (challenge: string, until: Date): void => {
     this.db.query('DELETE FROM challenges WHERE expires_at <= ?').run(Date.now());
-    this.db.query('INSERT OR REPLACE INTO challenges (challenge, expires_at) VALUES (?, ?)').run(challenge, Date.now() + 5 * 60_000);
+    this.db.query('INSERT OR REPLACE INTO challenges (challenge, expires_at) VALUES (?, ?)').run(challenge, until.getTime());
     this.db.query('DELETE FROM challenges WHERE rowid <= (SELECT MAX(rowid) FROM challenges) - ?').run(MOST_REMEMBERED);
-  }
+  };
 
   private takeChallenge = (challenge: string): boolean =>
     this.db.query('DELETE FROM challenges WHERE challenge = ? AND expires_at > ? RETURNING 1').get(challenge, Date.now()) !== null;
 
   /** `site` is what the browser says it is for, in its list of passkeys. */
-  async registerOptions(site: string, id: string) {
-    const keys = this.db.query<Passkey, [string]>('SELECT * FROM passkeys WHERE person = ?').all(id);
+  registerOptions(site: string, id: string) {
     const person = this.person(id);
-    const options = await generateRegistrationOptions({
-      rpName: site,
-      rpID: this.rp.id,
-      userName: person?.email || person?.name || site,
-      userDisplayName: person?.name ?? site,
-      userID: new TextEncoder().encode(id),
-      excludeCredentials: keys.map((key) => ({ id: key.id, transports: JSON.parse(key.transports) })),
-      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
-    });
-    this.keep(options.challenge);
-    return options;
+    const have = this.db.query<Passkey, [string]>('SELECT * FROM passkeys WHERE person = ?').all(id).map(toKept);
+    return this.ours.askToMake({ user: { id, name: person?.email || person?.name || site, displayName: person?.name ?? site }, site, have });
   }
 
-  async register(response: RegistrationResponseJSON, request: Request, person: string): Promise<boolean> {
-    const { verified, registrationInfo } = await verifyRegistrationResponse({
-      response, expectedChallenge: this.takeChallenge, expectedOrigin: this.rp.origin, expectedRPID: this.rp.id, requireUserVerification: false,
-    });
-    if (!verified || !registrationInfo) return false;
-    const { credential } = registrationInfo;
+  async register(answer: unknown, request: Request, person: string): Promise<boolean> {
+    const made = await this.ours.make(answer);
+    if (made === 'refused') return false;
     this.db.query('INSERT INTO passkeys (id, public_key, counter, transports, created_at, device, person) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(credential.id, credential.publicKey, credential.counter, JSON.stringify(credential.transports ?? []), new Date().toISOString(), deviceOf(request.headers.get('user-agent')), person);
+      .run(made.id, made.publicKey, made.counter, JSON.stringify(made.transports), new Date().toISOString(), deviceOf(request.headers.get('user-agent')), person);
     return true;
   }
 
-  async loginOptions() {
-    const options = await generateAuthenticationOptions({ rpID: this.rp.id, userVerification: 'preferred' });
-    this.keep(options.challenge);
-    return options;
-  }
+  loginOptions = () => this.ours.askToUse();
 
   /** Whose passkey it is. */
-  async login(response: AuthenticationResponseJSON): Promise<string | null> {
-    const key = this.db.query<Passkey, [string]>('SELECT * FROM passkeys WHERE id = ?').get(response.id);
-    if (!key) return null;
-    const { verified, authenticationInfo } = await verifyAuthenticationResponse({
-      response,
-      expectedChallenge: this.takeChallenge,
-      expectedOrigin: this.rp.origin,
-      expectedRPID: this.rp.id,
-      requireUserVerification: false,
-      credential: { id: key.id, publicKey: new Uint8Array(key.public_key), counter: key.counter, transports: JSON.parse(key.transports) },
+  async login(answer: unknown): Promise<string | null> {
+    const used = await this.ours.use(answer, (id) => {
+      const key = this.db.query<Passkey, [string]>('SELECT * FROM passkeys WHERE id = ?').get(id);
+      return key && toKept(key);
     });
-    if (!verified) return null;
-    this.db.query('UPDATE passkeys SET counter = ? WHERE id = ?').run(authenticationInfo.newCounter, key.id);
-    return key.person;
+    if (typeof used === 'string') return null;
+    this.db.query('UPDATE passkeys SET counter = ? WHERE id = ?').run(used.counter, used.passkey.id);
+    return used.passkey.person;
   }
 
   // --- Agents --------------------------------------------------------------------

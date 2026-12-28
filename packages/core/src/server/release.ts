@@ -8,7 +8,7 @@ import { htmlOf, piecesOf, plainOf } from '../shared/caption.ts';
 import { checkPost, type CheckedText, type Issue } from '../shared/checks.ts';
 import { fieldsFor, fieldsOf, type FieldValue } from '../shared/fields.ts';
 import { authorLook } from '../shared/face/address.ts';
-import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
+import { addressOf, authorsOf, bodyId, byPlace, BY_LANGUAGE, firstOf, hasNews, inLang, isByHand, isField, isKeptBack, langsOf, MAIN, outward, said, type Author, type PictureBy, type Post, type PostFields, type Release, type ReleaseState, type Tag } from '../shared/model.ts';
 import type { Audio } from '../shared/speech.ts';
 import { askSite } from './asking.ts';
 import type { Placed, Shelf } from './blocks.ts';
@@ -16,18 +16,18 @@ import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
 import { contentOf, inPieces, type Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
+import { accessOf, type Access } from './paid.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
 import type { Speech } from './speech/index.ts';
 import { withAudio } from './speech/player.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
+import { forReaders } from '../../../text/src/aside.ts';
+import { freePart } from '../../../text/src/paywall.ts';
 
-export interface PublishedText {
-  title: string;
-  excerpt: string;
-  /** What to put in <title> and the description, stand-ins filled in. */
-  seo: { title: string; description: string; /** For shared links, put in as it is read out: see cards.ts. */ image?: string };
+/** What a text says, in each of its forms. */
+export interface Words {
   html: string;
   /** Where the blocks are in it. Not for the site: see `Shelf.give`. */
   blocks?: Placed[];
@@ -36,10 +36,19 @@ export interface PublishedText {
   markdown: string;
   /** Put in as it is read out, for whoever asks for it: see `Shelf.clean`. */
   clean?: string;
-  words: number;
-  url: string | null;
   /** The text read out, when there is a reading of it as it stands. */
   audio?: Audio;
+}
+export interface PublishedText extends Words {
+  title: string;
+  excerpt: string;
+  /** What to put in <title> and the description, stand-ins filled in. */
+  seo: { title: string; description: string; /** For shared links, put in as it is read out: see cards.ts. */ image?: string };
+  /** Of all of it. */
+  words: number;
+  url: string | null;
+  /** All of it, where there is a paywall in it. What stands beside this is then only what everybody gets: see paid.ts. */
+  paid?: Words;
 }
 
 export interface Published {
@@ -49,9 +58,12 @@ export interface Published {
   /** The addresses it had before, which are to lead to this one. */
   former?: string[];
   visibility: Post['visibility'];
+  /** Who can read all of it. What went out before there were paywalls has none, and is for everybody. */
+  access?: Access;
   featured: boolean;
   authors: Omit<Author, 'id'>[];
-  tags: { slug: string; name: string; names: Record<string, string> }[];
+  /** `image`: what stands behind its name, put in as it is read out: see cards.ts. */
+  tags: { slug: string; name: string; names: Record<string, string>; image?: string; imageBy?: PictureBy | null }[];
   credits: Post['credits'];
   shareImage: string;
   shareImageAlt: string;
@@ -59,6 +71,8 @@ export interface Published {
   /** The same with its links. What went out before there were any has none. */
   shareImageCaptionHtml?: string;
   shareImageBy: PictureBy | null;
+  /** Whether its cover is drawn on, where the post says so itself. Not for the site: see cards.ts. */
+  cardOver?: boolean;
   canonical: string;
   noindex: boolean;
   comments: Post['comments'];
@@ -91,7 +105,7 @@ type Read = CheckedText & { rev: number; gone: boolean };
 
 const isListed = (post: Post | null) => Boolean(post?.live && (post.live.fields.visibility ?? 'public') === 'public');
 const newId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 16);
-const isBlank = (text: CheckedText) => text.node.textContent === '' && text.node.childCount <= 1 && !text.node.firstChild?.isAtom;
+const isBlank = ({ node }: CheckedText) => { const { textContent, childCount, firstChild } = forReaders(node).node; return textContent === '' && childCount <= 1 && !firstChild?.isAtom; };
 
 /** So long something that was taken down can be put back as it was. */
 const TAKEN_MS = 24 * 60 * 60_000;
@@ -102,13 +116,15 @@ export class Releases {
   private asked = 0;
   private done = new Map<string, number>();
   private over = false;
+  /** Spaces whose shared links show other pictures, and when their site is told. */
+  private carded = new Map<string, ReturnType<typeof setTimeout>>();
   /** Hears of each release that has reached readers. */
   onLive: (release: Release) => void = () => undefined;
   /** Hears of each that did, or did not, or not yet though it should have. */
   onSettled: (release: Release) => void = () => undefined;
   /** How the pages under `/read/` are asked for where the address cannot be fetched from here. Without it they are fetched like any other. */
   atHome: ((request: Request) => Promise<Response>) | null = null;
-  get busy(): boolean { return this.watching.size > 0 || this.under > 0; }
+  get busy(): boolean { return this.watching.size > 0 || this.under > 0 || this.carded.size > 0; }
   /** What `alone` has under way, such as telling a site of a post that looks different. */
   private under = 0;
 
@@ -137,6 +153,7 @@ export class Releases {
   stop(): void {
     this.over = true;
     for (const one of this.watching.values()) one.abort();
+    for (const timer of this.carded.values()) clearTimeout(timer);
   }
 
   /** Nobody waits for it. What goes wrong is said, and takes nothing else with it. */
@@ -182,7 +199,7 @@ export class Releases {
 
   /** Asks elsewhere for what the post needs to be composed whole. */
   ready = (post: Post, texts: CheckedText[] = this.read(post)): Promise<void> =>
-    Promise.all([this.shelf.ready(texts.map(({ node }) => node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
+    Promise.all([this.shelf.ready(texts.map(({ node }) => forReaders(node).node)), ...texts.map(({ lang, node }) => this.speech.gather(post, lang, node).catch((error: unknown) => console.error('speech', error)))]).then(() => undefined);
 
   private outgoing(id: string): Post | null {
     const post = this.store.get('post', id);
@@ -240,11 +257,13 @@ export class Releases {
     const tags = this.store.list('tag');
     const looks = looksIn(this.store.db);
     const absolute = (address: string) => (address.startsWith('/') ? new URL(address, this.config.origin).href : address);
+    const words = Object.fromEntries(written.map(({ lang, node, opening }) => [lang, this.composeText(post, lang, node, opening)]));
     return {
       release,
       id: post.id,
       slug: post.slug,
       visibility: post.visibility,
+      access: accessOf(post, words),
       featured: post.featured,
       tags: post.tags.flatMap((tag) => tags.filter((known) => known.id === tag)).map((tag) => ({ slug: tag.slug, name: tag.name, names: perLanguage(tag, 'name') })),
       authors: authorsOf(post, this.store.settings).map((author) => ({ name: author.name, url: author.url, avatar: absolute(authorLook(author, looks)), bio: author.bio })),
@@ -254,7 +273,8 @@ export class Releases {
       shareImageCaption: plainOf(piecesOf(post.shareImageCaption)),
       shareImageCaptionHtml: htmlOf(piecesOf(post.shareImageCaption)),
       shareImageBy: post.shareImageBy,
-      canonical: post.canonical,
+      ...(typeof post.cardOver === 'boolean' ? { cardOver: post.cardOver } : {}),
+      canonical: firstOf(post.canonical, this.url(post, post.lang)),
       noindex: post.noindex,
       comments: post.comments,
       fields: fieldsFor(post, this.fields(post)),
@@ -262,18 +282,24 @@ export class Releases {
       updatedAt: now,
       lang: post.lang,
       titles: Object.fromEntries(langsOf(post).map((lang) => [lang, inLang(post, 'title', lang)]).filter(([lang, title]) => title || lang === post.lang)),
-      texts: Object.fromEntries(written.map(({ lang, node, opening }) => {
-        const main = lang === post.lang;
-        return [lang, withAudio({
-          title: (main ? post.title : post[`title:${lang}`]) ?? '',
-          excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
-          seo: said(post, lang, opening),
-          ...this.shelf.finish(node, lang, post.numbering),
-          markdown: this.texts.toMarkdown(node),
-          words: this.texts.words(node),
-          url: this.url(post, lang),
-        } satisfies PublishedText as PublishedText, this.speech.audio(post, lang, node), lang, this.speech.choice.player === 'start')];
-      })),
+      texts: words,
+    };
+  }
+
+  private composeText(post: Post, lang: string, node: CheckedText['node'], opening: string): PublishedText {
+    const main = lang === post.lang;
+    const seen = forReaders(node).node;
+    const free = freePart(seen);
+    // A reading is of all of it, so it goes to those who may read that.
+    const all = withAudio<Words>({ ...this.shelf.finish(seen, lang, post.numbering), markdown: this.texts.toMarkdown(seen) }, this.speech.audio(post, lang, node), lang, this.speech.choice.player === 'start');
+    return {
+      title: (main ? post.title : post[`title:${lang}`]) ?? '',
+      excerpt: (main ? post.excerpt : post[`excerpt:${lang}`]) ?? '',
+      seo: said(post, lang, opening),
+      ...(free ? { ...this.shelf.finish(free, lang, post.numbering, seen), markdown: this.texts.toMarkdown(free) } : all),
+      words: this.texts.words(node),
+      url: this.url(post, lang),
+      ...(free ? { paid: all } : {}),
     };
   }
 
@@ -286,7 +312,8 @@ export class Releases {
     const had = (lang: string): PublishedText | undefined => (goes(lang) ? next.texts[lang] : was?.texts[lang] && { ...was.texts[lang], url: this.url(post, lang) });
     const called = (lang: string) => (goes(lang) ? next.titles : was?.texts[lang] ? was.titles : {})[lang];
     const both = <T>(one: (lang: string) => T | undefined) => Object.fromEntries(langsOf(post).flatMap((lang) => { const it = one(lang); return it === undefined ? [] : [[lang, it] as const]; }));
-    return { ...next, titles: both(called), texts: both(had) };
+    const words = both(had);
+    return { ...next, titles: both(called), texts: words, access: accessOf(post, words) };
   }
 
   /** What of the post is noted as being out. In a language that is kept back that is what was noted before. */
@@ -355,10 +382,28 @@ export class Releases {
   }
 
   /** Their sites hear that these look different, though nobody published them again. */
-  private tell(all: { post: string; space: string; slug: string }[]): void {
+  private tell(all: { post: string; space: string; slug: string }[], event = 'blocks'): void {
     for (const space of new Set(all.map((one) => one.space))) {
       const posts = all.filter((one) => one.space === space).map(({ post, slug }) => ({ id: post, slug }));
-      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event: 'blocks', posts }); }));
+      this.alone(this.outlets.send(space, posts.map(({ id }) => id), `Bring ${posts.length} posts up to date`).then((trouble) => { if (trouble) console.error('outlet', trouble); return this.call(space, { event, posts }); }));
+    }
+  }
+
+  /** A site hears that its shared links show other pictures, once whoever changes them has come to an end: each time may be a build. */
+  recarded(space: string): void {
+    clearTimeout(this.carded.get(space));
+    this.carded.set(space, setTimeout(() => {
+      this.carded.delete(space);
+      this.tell(this.out.in(space).map(({ id, slug }) => ({ post: id, space, slug })), 'cards');
+    }, this.times.every * 5));
+  }
+
+  /** Sites hear that these tags look different. What goes out as files has only their names in it. */
+  pictured(tags: string[]): void {
+    const slugs = new Set(tags.map((id) => this.store.get('tag', id)?.slug));
+    for (const { id: space, kind } of this.store.list('space')) {
+      const posts = kind === 'site' ? this.out.in(space).filter((post) => post.tags.some(({ slug }) => slugs.has(slug))).map(({ id, slug }) => ({ id, slug })) : [];
+      if (posts.length) this.alone(this.call(space, { event: 'tags', posts }).then((trouble) => { if (trouble) console.error('tags', trouble); }));
     }
   }
 
@@ -378,7 +423,7 @@ export class Releases {
     const body = bodyId(post, lang);
     if (!text || this.store.revOf(body) !== (post.live!.bodies[body] ?? 0) || inLang(post, 'title', lang) !== text.title) return null;
     const now = this.speech.audio(post, lang, this.texts.read(this.store.doc(body)));
-    return !now ? 'none' : now.url === text.audio?.url ? 'same' : 'other';
+    return !now ? 'none' : now.url === (text.paid ?? text).audio?.url ? 'same' : 'other';
   }
 
   /** Gives readers of what is out the reading there is by now. The words stay as they went out. */
@@ -396,7 +441,8 @@ export class Releases {
     const shown = this.speech.choice.player === 'start';
     const next = { ...content, texts: Object.fromEntries(Object.entries(content.texts).map(([lang, text]) => {
       const node = out.texts.find((one) => one.lang === lang)?.node;
-      return [lang, node ? withAudio(text, this.speech.audio(out.post, lang, node), lang, shown) : text];
+      const sounding = <One extends Words>(words: One): One => withAudio(words, this.speech.audio(out.post, lang, node!), lang, shown);
+      return [lang, !node ? text : text.paid ? { ...text, paid: sounding(text.paid) } : sounding(text)];
     })) };
     if (JSON.stringify(next) === was) return false;
     this.out.change(id, next);

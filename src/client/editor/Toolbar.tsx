@@ -11,6 +11,7 @@ import { pressed } from '#ui/keys.ts';
 import { KEYS } from '../shortcuts.ts';
 import { Menu, Pop, tip, type MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
+import { addAlternative, isHidden, toggleHidden } from './asides.ts';
 import { TO_WRITE_OVER, useFloating } from './floating.ts';
 import { isFromOthers } from './place.ts';
 import { find, type Targets } from './posts.ts';
@@ -224,6 +225,7 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
         strike: ed.isActive('strike'),
         code: ed.isActive('code'),
         link: ed.isActive('link'),
+        hidden: isHidden(ed.state),
         focused: ed.isFocused,
       };
     },
@@ -312,6 +314,10 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
     id: 'align', label: t('Align'), icon: side.icon, apart: true,
     more: SIDES.map(({ id, label, icon, align }) => ({ id, label, icon, checked: align === now.align, run: () => { setAlign(editor, align); editor.view.focus(); } })),
   }];
+  const asides: MenuItem[] = [
+    { id: 'alternative', label: t('Add alternative'), icon: 'alternatives', keys: KEYS.alternative, apart: true, run: () => { addAlternative(editor); } },
+    { id: 'hidden', label: now.hidden ? t('Show to readers') : t('Hide from readers'), icon: now.hidden ? 'eye' : 'hidden', run: () => { toggleHidden(editor); editor.view.focus(); } },
+  ];
   const turns = (name: 'text' | 'list', label: string, face: React.ReactNode, of: (typeof TEXTS)[], more: MenuItem[] = []) => (
     <Pop
       label={label}
@@ -351,7 +357,7 @@ export function Toolbar({ editor, handle, targets, quiet, onRemark, keep }: { ed
         <>
           {!now.caption && (
             <>
-              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES], sides)}
+              {turns('text', t('Text style'), <Glyph>Aa</Glyph>, [TEXTS, BOXES], [...sides, ...asides])}
               {turns('list', t('List'), <Icon name={now.kind === 'ordered' ? 'ordered' : now.kind === 'task' ? 'task' : 'bullet'} />, [LISTS])}
               <i className="ed-bar-line" />
             </>

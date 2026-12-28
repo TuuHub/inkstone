@@ -17,8 +17,8 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
-import { ahead, compact, lostIn, overruledBy, takesAway } from '#merge/yjs.ts';
-import { Disk, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type Whole } from './disk.ts';
+import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
+import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -63,8 +63,6 @@ const LACKS = 100;
 /** How long a new browser waits for the library as one piece. */
 const LIBRARY_MS = 60_000;
 const REMOTE = Symbol('remote');
-/** Of how many changes it is kept how far they are. */
-const MANY = 200;
 
 const MODELS = Object.keys(NEW) as ModelName[];
 
@@ -169,7 +167,7 @@ export class Sync {
   private mine = new Set<string>();
   private sentOnce = new Set<string>();
   /** How far those changes are with the server, by its last word: one of these tabs may have gone on with one that another sent. */
-  private there = new Map<string, { part: number; made: NonNullable<SyncAction['made']> }>();
+  private there: There = new Map();
   /** The server's life this page last spoke to. */
   private run = '';
   /** Put by, and not yet among the versions. */
@@ -211,9 +209,8 @@ export class Sync {
     await staysNew(sync.disk, () => { sync.old = true; sync.changed(); });
     // Before the texts that it speaks of, as those may only become more.
     const whole = await sync.disk.get<Whole | null>('whole');
-    const [records, pending, bodies, last, db, known, unseen] = await Promise.all([
-      sync.disk.records(), sync.disk.pending(), sync.disk.bodies(), sync.disk.get<number>('sync'), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'),
-      sync.disk.get<string[]>('unseen'),
+    const [{ records, pending, sync: last, there }, bodies, db, known, unseen] = await Promise.all([
+      sync.disk.records(), sync.disk.bodies(), sync.disk.get<string>('db'), sync.disk.get<{ by: string; you: You }>('known'), sync.disk.get<string[]>('unseen'),
     ]);
     // After the rest, as another tab writes it down before the rest: to know more than that life of the server did would
     // say that it was put back.
@@ -225,10 +222,11 @@ export class Sync {
     sync.you = known?.by === import.meta.url ? known.you : null;
     // A copy made by an earlier version lacks the fields that came since.
     for (const { model, record } of records) sync.base[model].set(record.id, { ...NEW[model], ...record });
-    sync.pending = pending;
+    sync.there = there;
+    sync.pending = sync.withoutThere(pending).map(sync.onward);
     sync.order = Math.max(0, ...pending.map((entry) => entry.order));
     for (const meta of bodies) { sync.meta.set(meta.body, meta); sync.disk.trust(meta); }
-    sync.lastSync = last ?? 0;
+    sync.lastSync = last;
     sync.unseen = new Set(unseen);
     sync.disk.onTrouble = () => sync.changed();
     // With a line it is the server's word that counts.
@@ -239,7 +237,7 @@ export class Sync {
     window.addEventListener('online', () => { if (sync.old) void renewSoon(); sync.drop(); sync.connect(true); });
     window.addEventListener('offline', () => sync.drop());
     // A phone puts the page to sleep and the socket dies quietly.
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { sync.connect(true); sync.ping(); } else sync.disk.leave(); });
     window.addEventListener('pagehide', () => sync.flush());
     window.addEventListener('beforeunload', (event) => { if (sync.disk.trouble) event.preventDefault(); });
     sync.sweeper = setInterval(() => void sync.sweep(), SWEEP_MS);
@@ -261,6 +259,20 @@ export class Sync {
     if (trouble === 'unkept' && !(this.greeted && !this.stuck.size)) return 'unkept';
     if (this.owes()) return line || this.disk.writing ? 'saving' : 'here';
     return line ? 'saved' : 'offline';
+  }
+
+  /** Whether all that was written here is on this browser's disk. */
+  get isHere(): boolean { return !this.disk.writing && !this.disk.trouble; }
+
+  /** By this browser's clock, for each post whose text the server took or told of since the page opened. */
+  private took = new Map<string, string>();
+  /** When what the server has of a post last changed. Empty while it has nothing of it. */
+  savedAt(post: string): string {
+    const record = this.base.post.get(post);
+    if (!record) return '';
+    // The post itself says it a minute late, as it is not written anew for every letter.
+    const texts = langsOf(record as unknown as Post).map((lang) => this.meta.get(bodyId(record as unknown as Post, lang))).map((meta) => (isDirty(meta) ? '' : meta?.at ?? ''));
+    return [String(record.updatedAt), this.took.get(post) ?? '', ...texts].sort().at(-1)!;
   }
 
   /** Whether the server has yet to confirm something this tab knows of. */
@@ -492,14 +504,18 @@ export class Sync {
     this.sendTimer = window.setTimeout(() => this.sendPending(), op === 'update' ? SEND_AFTER_MS : 0);
   }
 
+  /** Leaves out what the server has, though it still waits on the disk: a slow page may have put it there after it was sent. */
+  private withoutThere(pending: PendingTx[]): PendingTx[] {
+    for (const { tx } of pending) if (isThere(this.there, tx.id)) void this.disk.dropPending(tx.id);
+    return pending.filter(({ tx }) => !isThere(this.there, tx.id));
+  }
+
   /** Notes how far a change is with the server. */
   private gotThere({ tx, made }: SyncAction, over: string[]): void {
     if (!tx || !made) return;
     const [change, part] = [changeOf(tx), partOf(tx)];
     if (part < (this.there.get(change)?.part ?? 0)) return;
-    this.there.delete(change);
-    this.there.set(change, { part, made });
-    if (this.there.size > MANY) this.there.delete(this.there.keys().next().value!);
+    this.there = furthest(this.there, new Map([[change, { part, made }]]));
     const same = this.pending.filter((entry) => changeOf(entry.tx.id) === change);
     // Another tab went on with it, and that got there first.
     for (const { tx: { id } } of same) if (partOf(id) <= part) this.settle(id, over);
@@ -665,7 +681,7 @@ export class Sync {
       if (found.gone) keep.push(before);
       // Two tabs put it there and neither lived to see what the one did to the other.
       settled = open && (found.unborn || found.late.length > 0);
-      if (settled) keep.push(...lostIn(updates));
+      if (settled) keep.push(...lostOnArrival(text.doc, updates));
     } else work();
     if (unfit) keep.push(Y.encodeStateAsUpdate(text.doc));
     for (const state of keep) this.putBy(body, {}, state, true);
@@ -740,7 +756,7 @@ export class Sync {
       const unborn = found.unborn && rev !== null && (owes || text.near);
       if (found.own || ((owes || text.near) && found.gone) || unborn || unfit) before = state ?? Y.encodeStateAsUpdate(text.doc);
       // Written in another tab into what was thrown out in this one, or before this one had caught up with it. The disk has the rest, and perhaps not this yet.
-      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostIn([...updates, ...found.late, update])) this.putBy(body, {}, lost, true); }, () => undefined);
+      if (found.late.length || (rev === null && found.unborn && !before)) void this.disk.text(body).then(({ updates }) => { for (const lost of lostOnArrival(text.doc, [...found.late, update], updates)) this.putBy(body, {}, lost, true); }, () => undefined);
     } else work();
     // From a tab, it is on the disk already.
     const known = rev === null ? {} : { rev, update };
@@ -823,7 +839,7 @@ export class Sync {
     const known = new Set(this.pending.map(({ tx }) => tx.id));
     // One that is not there any more has gone out from another tab. It stays on this screen until the server
     // has told this tab too what came of it, or what is written next would take it back.
-    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...pending.filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id) && partOf(tx.id) > (this.there.get(changeOf(tx.id))?.part ?? -1))]
+    this.pending = [...this.pending.filter(({ tx }) => this.mine.has(tx.id) || (later.get(changeOf(tx.id)) ?? tx.id) === tx.id), ...this.withoutThere(pending).filter(({ tx }) => !known.has(tx.id) && !this.mine.has(tx.id))]
       .map(this.onward).sort(inTurn);
     this.order = Math.max(this.order, ...this.pending.map(({ order }) => order));
     // On the screen at once. What another tab wrote would count as seen by whoever writes next, and as taken out again.
@@ -837,6 +853,7 @@ export class Sync {
       this.sendPending();
       for (const body of this.stuck) if (this.meta.has(body)) this.want(body);
     }
+    await this.disk.takeLate().catch(() => undefined);
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
     if (!bodies || !pending) return;
     const left = new Map<string, string | null>();
@@ -988,7 +1005,8 @@ export class Sync {
         if (frame.rev || Object.keys(open).length) {
           this.meta.set(body, { ...rest, rev: Math.max(meta.rev, frame.rev), open, ...(before && !met ? { before } : {}) });
           void this.save(body, { rev: frame.rev, sent, ...(met ? { before: null } : {}) });
-        } else this.dropText(body, sent);
+        } else void this.letGoOfUnknown(body, sent);
+        if (frame.rev) this.took.set(postOfBody(body), new Date().toISOString());
         if (frame.by === 'left') this.say({ what: 'both', body });
         this.stuck.delete(body);
       }
@@ -1034,6 +1052,7 @@ export class Sync {
       const rev = whole ? frame.rev : meta.rev;
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
+      if (whole) this.took.set(postOfBody(body), new Date().toISOString());
       const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
@@ -1045,6 +1064,32 @@ export class Sync {
       this.changed();
       this.turned(body);
     }
+  }
+
+  /**
+   * The server has no post for this one, and neither has this page. A tab that is no more may have made it and not sent
+   * it: what was written in it was only ahead of its post. Otherwise that is deleted, and nobody wants it any more.
+   */
+  private async letGoOfUnknown(body: string, sent: Record<string, number>): Promise<void> {
+    await this.disk.takeLate().catch(() => undefined);
+    const pending = await this.disk.pending().catch(() => null);
+    // It stays as something the server has yet to take.
+    if (!pending) return;
+    if (pending.some(({ tx }) => tx.op === 'create' && tx.record === postOfBody(body))) {
+      await this.recall(true);
+      if (!this.greeted) return;
+      this.sendPending();
+      this.want(body);
+      return;
+    }
+    const meta = this.meta.get(body);
+    const open = strike(meta?.open ?? {}, sent);
+    if (meta && Object.keys(open).length) {
+      this.meta.set(body, { ...meta, open });
+      void this.save(body, { sent });
+    } else this.dropText(body, sent);
+    this.changed();
+    this.letGo(body);
   }
 
   /** Brings the texts nobody has open up to date, a few at a time, so that what is written meanwhile does not wait behind them all. */
@@ -1571,7 +1616,8 @@ export class Sync {
     this.lastSync = Math.max(this.lastSync, upTo);
     const put = [...touched.values()].filter((snapshot) => snapshot !== null);
     const gone = [...touched].filter(([, snapshot]) => snapshot === null).map(([key]) => key);
-    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(actions.some(({ made }) => made) && { onward: this.onward }) });
+    const there: There = new Map(actions.flatMap(({ tx }) => { const one = tx && this.there.get(changeOf(tx)); return one ? [[changeOf(tx), one]] : []; }));
+    void this.disk.saveRecords(this.lastSync, put, gone, { over, ...(there.size && { onward: this.onward, there }) });
     this.changed(...MODELS);
     if (!revived.length) return;
     // Before the greeting, it sees to these itself.
@@ -1696,6 +1742,7 @@ export class Sync {
     for (const hold of this.holds) this.takeHeld(hold);
     this.sendPending();
     for (const [body, text] of this.texts) this.sendText(body, text);
+    this.disk.leave();
   }
 
   async signOut(): Promise<void> {

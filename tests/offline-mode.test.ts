@@ -72,6 +72,15 @@ test('the worker shows what offline mode kept, and asks the network where there 
   expect(await (await near.ask('https://images.unsplash.com/photo-1?w=48', { destination: 'image' }))!.text()).toBe('from there');
 });
 
+test('without a line the list of the Chinese letters that were needed is still there', async () => {
+  let line = true;
+  const { ask } = worker({ fetch: async () => { if (!line) throw new Error('no line'); return new Response('@font-face'); } });
+  const LIST = 'https://here.example/faces/face-han.css';
+  expect(await (await ask(LIST))!.text()).toBe('@font-face');
+  line = false;
+  expect(await (await ask(LIST))!.text()).toBe('@font-face');
+});
+
 test('without a line a small picture is the whole one, where that is here', async () => {
   const kept = worker({ offline: { '/media/a.jpg': 'whole' } });
   expect(await (await kept.ask('https://here.example/media/a.jpg?w=480'))!.text()).toBe('whole');

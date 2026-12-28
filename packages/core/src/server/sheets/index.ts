@@ -9,11 +9,13 @@ import { langsOf, inLang, type Post } from '../../shared/model.ts';
 import { MEDIA_NAME } from '../files.ts';
 import type { Files } from '../files.ts';
 import type { Links } from '../links.ts';
+import { opened } from '../paid.ts';
 import type { Published, Releases } from '../release.ts';
 import type { Shelf } from '../blocks.ts';
 import type { Store } from '../store.ts';
 import { begin, fetchOut } from '../face.ts';
 import { withAudio } from '../speech/player.ts';
+import { measure } from './measure.ts';
 import { renderPages } from './print.ts';
 import { asWord, type Picture, type Sheet } from './word.ts';
 
@@ -25,23 +27,6 @@ export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessin
 
 const LIMIT = 40 * 1024 * 1024;
 const TIMEOUT = 15_000;
-
-/** How large a picture is, from the first of its bytes. Null for what Word does not show. */
-export function measure(bytes: Uint8Array): { w: number; h: number } | null {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const at = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
-  if (bytes.length < 24) return null;
-  if (at(1, 4) === 'PNG') return { w: view.getUint32(16), h: view.getUint32(20) };
-  if (at(0, 3) === 'GIF') return { w: view.getUint16(6, true), h: view.getUint16(8, true) };
-  if (view.getUint16(0) !== 0xFFD8) return null;
-  for (let from = 2; from + 9 < bytes.length;) {
-    if (bytes[from] !== 0xFF) return null;
-    const mark = bytes[from + 1]!;
-    if (mark >= 0xC0 && mark <= 0xCF && mark !== 0xC4 && mark !== 0xC8 && mark !== 0xCC) return { w: view.getUint16(from + 7), h: view.getUint16(from + 5) };
-    from += 2 + view.getUint16(from + 2);
-  }
-  return null;
-}
 
 /** What Typst can show, by its first bytes. */
 function kindOf(bytes: Uint8Array): string | null {
@@ -62,7 +47,7 @@ export class Sheets {
   private async sheet(post: Post, wanted: string, kind: Kind): Promise<Sheet> {
     const lang = langsOf(post).includes(wanted) ? wanted : post.lang;
     await this.releases.ready(post);
-    const composed = this.releases.compose(post, 'draft');
+    const composed = opened(this.releases.compose(post, 'draft'));
     // Nobody listens to paper.
     composed.texts = Object.fromEntries(Object.entries(composed.texts).map(([code, said]) => [code, withAudio(said, null, code, false)]));
     const given = this.shelf.give(composed, { draws: new Set(), plain: kind !== 'pdf' });

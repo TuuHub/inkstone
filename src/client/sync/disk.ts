@@ -1,14 +1,28 @@
 // The copy of everything that lives in this browser, so the app opens from it
 // and writing never waits for a network.
 
+import { fromBase64, toBase64 } from 'lib0/buffer';
+
 import type { Packed } from '#core/shared/packs.ts';
-import type { Snapshot, Tx } from '#core/shared/protocol.ts';
+import { changeOf, partOf, type Snapshot, type SyncAction, type Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
 export interface PendingTx { order: number; begun?: string; tx: Tx }
 const begunAt = ({ begun, tx }: PendingTx) => begun ?? tx.at;
 /** The order they were made in. Two tabs may have given two of them one number. */
 export const inTurn = (a: PendingTx, b: PendingTx): number => a.order - b.order || begunAt(a).localeCompare(begunAt(b));
+/** How far changes are with the server, by its last word, and what each was made of. */
+export type There = Map<string, { part: number; made: NonNullable<SyncAction['made']> }>;
+/** Whether the server has this one: these records then have it in them. */
+export const isThere = (there: There | undefined, id: string): boolean => partOf(id) <= (there?.get(changeOf(id))?.part ?? -1);
+/** So many of them are remembered. */
+const MANY = 200;
+/** Both together, with the later part of each change. */
+export function furthest(known: There = new Map(), news: There): There {
+  const all = new Map(known);
+  for (const [change, one] of news) if (one.part >= (all.get(change)?.part ?? 0)) { all.delete(change); all.set(change, one); }
+  return new Map([...all].slice(-MANY));
+}
 /**
  * How a text stands here. `open` holds what the server has not confirmed yet,
  * as the number of the last such change by each tab that made one. A tab only
@@ -31,10 +45,21 @@ const readMeta = ({ dirty, open, ...row }: Omit<BodyMeta, 'open'> & { dirty?: bo
 
 const NAME = 'inkstone';
 const KEEP = 'keep:';
+const LATE = 'late';
 const ASIDE = 'aside';
 const SHUT = 'shut';
 /** Writing in a text that was closed to its writer before it was sent. */
 export interface Shut { body: string; title: string; at: string; data: Uint8Array }
+/** A change to a text that was still on its way to the disk when its page was left. */
+interface LateText { body: string; open: Record<string, number>; at?: string; data: Uint8Array; /** Which life of the text it was made in, and all of it, for where the disk has another by then. */ born?: string; whole?: Uint8Array }
+/** The same of a change to anything else. */
+interface LateChange { entry: PendingTx }
+type Late = LateText | LateChange;
+const pack = (row: Late): string => JSON.stringify('entry' in row ? row : { ...row, data: toBase64(row.data), ...(row.whole ? { whole: toBase64(row.whole) } : {}) });
+function unpack(kept: string): Late {
+  const row = JSON.parse(kept) as LateChange | (Omit<LateText, 'data' | 'whole'> & { data: string; whole?: string });
+  return 'entry' in row ? row : { ...row, data: fromBase64(row.data), whole: row.whole === undefined ? undefined : fromBase64(row.whole) };
+}
 const AGAIN_MS = 2000;
 /** The writing is on its way to the disk at once, and sure to be on it this much later. */
 const SURE_MS = 1000;
@@ -54,6 +79,9 @@ const finished = (tx: IDBTransaction) => new Promise<void>((resolve, reject) => 
   tx.onabort = tx.onerror = () => reject(tx.error);
 });
 
+/** A browser told to keep nothing says so by throwing. */
+const shelfHere = (): Storage | null => { try { return localStorage; } catch { return null; } };
+
 export class Disk {
   /** Said when the browser stops taking things in, and when it does again. */
   onTrouble: () => void = () => undefined;
@@ -66,13 +94,26 @@ export class Disk {
   private stays = false;
   private sure: ReturnType<typeof setTimeout> | undefined;
 
-  private constructor(private db: IDBDatabase, private factory: IDBFactory, readonly name: string) { this.mind(); }
+  private constructor(private db: IDBDatabase, private factory: IDBFactory, private shelf: Storage | null, readonly name: string) { this.mind(); }
 
   /** `person`: whose copy. What one wrote must not go out under another's name. */
   static async open(person = 'owner'): Promise<Disk> {
     const factory = indexedDB;
+    const shelf = shelfHere();
     const name = person === 'owner' ? NAME : `${NAME}-${person}`;
-    return new Disk(await Disk.reach(factory, name), factory, name);
+    const disk = new Disk(await Disk.reach(factory, name), factory, shelf, name);
+    await disk.openDoor();
+    // Without room for them they stay where they are, and the app opens all the same.
+    await disk.takeLate().catch((error: unknown) => console.error('Left for the next time:', error));
+    return disk;
+  }
+
+  /** Without it all goes on as well, but for a page that is left with more than the shelf takes. */
+  private async openDoor(): Promise<void> {
+    const request = this.factory.open(`${this.name}-${LATE}`, 1);
+    request.onupgradeneeded = () => { request.result.createObjectStore(LATE); };
+    this.door = await done(request).catch(() => null);
+    if (this.door) this.door.onclose = () => void this.openDoor();
   }
 
   private static reach(factory: IDBFactory, name: string): Promise<IDBDatabase> {
@@ -165,12 +206,119 @@ export class Disk {
     }
   }
 
+  /**
+   * For what the shelf has no room for on the way out. A place of its own: what is asked for while something else is
+   * under way in the same one has to wait for that, and a page that goes takes all that waits along.
+   */
+  private door: IDBDatabase | null = null;
+  /** Typed or chosen, and not on the disk yet. */
+  private late = new Map<string, (LateText & { all?: () => Uint8Array }) | LateChange>();
+  private putLate = new Set<string>();
+  private lateCount = 0;
+  private readonly page = crypto.randomUUID();
+  /** They come back in the order of these. */
+  private lateKey = (): string => `${Date.now()} ${String(this.lateCount += 1).padStart(9, '0')} ${this.page}`;
+  /** Shown again, as a page can be after it was left, it has got through itself. */
+  private gotThrough(key: string): void {
+    this.late.delete(key);
+    if (this.putLate.delete(key)) void this.dropLate([key]).catch(() => undefined);
+  }
+  /**
+   * The page is about to go. A change to a text reads before it writes, any other waits for what is being written down
+   * of the library, and whoever is gone hears no answer. So what has not got through goes on the shelf, `localStorage`,
+   * where it lies before the next line of this runs. A database takes nothing more in from a page that is left: Safari
+   * never, Chrome now and then.
+   */
+  leave(): void {
+    const late = [...this.late].filter(([key]) => !this.putLate.has(key));
+    const said = new Set<string>();
+    const over: [string, Late][] = [];
+    for (const [key, one] of late) {
+      let row: Late;
+      if ('entry' in one) row = one;
+      else {
+        const { all, ...change } = one;
+        // All of it once, with the first change to it.
+        const whole = said.has(change.body) ? undefined : all?.();
+        said.add(change.body);
+        row = { ...change, born: this.born.get(change.body), ...(whole ? { whole } : {}) };
+      }
+      if (this.shelve(key, row)) this.putLate.add(key); else over.push([key, row]);
+    }
+    if (!over.length || !this.door) return;
+    try {
+      const tx = this.door.transaction(LATE, 'readwrite');
+      for (const [key, row] of over) { tx.objectStore(LATE).put(row, key); this.putLate.add(key); }
+      tx.commit();
+    } catch (error) { console.error('Not put by on the way out:', error); }
+  }
+  /** Whether it had room for it. */
+  private shelve(key: string, row: Late): boolean {
+    if (!this.shelf) return false;
+    try { this.shelf.setItem(`${this.name}-${LATE} ${key}`, pack(row)); return true; } catch { return false; }
+  }
+  private shelved(): [string, Late][] {
+    const start = `${this.name}-${LATE} `;
+    const names = Array.from({ length: this.shelf?.length ?? 0 }, (_, at) => this.shelf!.key(at) ?? '').filter((name) => name.startsWith(start));
+    return names.flatMap((name): [string, Late][] => {
+      const kept = this.shelf!.getItem(name);
+      try { return kept ? [[name.slice(start.length), unpack(kept)]] : []; } catch { return []; }
+    });
+  }
+  /** These, or all. */
+  private async dropLate(keys?: string[]): Promise<void> {
+    for (const key of keys ?? this.shelved().map(([one]) => one)) this.shelf?.removeItem(`${this.name}-${LATE} ${key}`);
+    if (!this.door) return;
+    const tx = this.door.transaction(LATE, 'readwrite');
+    if (keys) for (const key of keys) tx.objectStore(LATE).delete(key); else tx.objectStore(LATE).clear();
+    tx.commit();
+    await finished(tx);
+  }
+  /** Puts what a page left on its way out where it belongs. It may have got there after all: once more changes nothing. */
+  async takeLate(): Promise<void> {
+    const store = this.door?.transaction(LATE).objectStore(LATE);
+    const [names, big] = store ? await Promise.all([done(store.getAllKeys()) as Promise<string[]>, done(store.getAll()) as Promise<Late[]>]) : [[], []];
+    const all = [...this.shelved(), ...names.map((name, at): [string, Late] => [name, big[at]!])].sort(([a], [b]) => (a < b ? -1 : 1));
+    if (!all.length) return;
+    const [keys, rows] = [all.map(([key]) => key), all.map(([, row]) => row)];
+    const tx = this.db.transaction(['bodies', 'updates', 'pending', 'records', 'meta'], 'readwrite');
+    const [bodies, updates, pending] = [tx.objectStore('bodies'), tx.objectStore('updates'), tx.objectStore('pending')];
+    const [known, made, waits] = [tx.objectStore('meta').get('there'), tx.objectStore('records').getAllKeys(), pending.getAll()];
+    // The last to be asked, so the others have been answered.
+    waits.onsuccess = () => {
+      const last = new Map((waits.result as PendingTx[]).map((entry) => [changeOf(entry.tx.id), entry.tx.id]));
+      for (const { entry } of rows.filter((row) => 'entry' in row)) {
+        const { id, op, model, record } = entry.tx;
+        // It went out by the line after all, and is in the records.
+        if (isThere(known.result as There | undefined, id) || (op === 'create' && made.result.includes(`${model}/${record}`))) continue;
+        const change = changeOf(id);
+        const other = last.get(change);
+        // Its writer may have gone on with it since.
+        if (other !== undefined && partOf(other) >= partOf(id)) continue;
+        if (other !== undefined) pending.delete(other);
+        pending.put(entry);
+        last.set(change, id);
+      }
+    };
+    for (const { body, open, at, data, born, whole } of rows.filter((row) => 'body' in row)) {
+      const there = bodies.get(body);
+      there.onsuccess = () => {
+        const has: BodyMeta = there.result ? readMeta(there.result as BodyMeta) : { body, rev: 0, open: {}, born: crypto.randomUUID() };
+        const news = Object.entries(open).filter(([tab, number]) => number > (has.open[tab] ?? 0));
+        bodies.put({ ...has, open: { ...has.open, ...Object.fromEntries(news) }, ...(at && at > (has.at ?? '') ? { at } : {}) });
+        updates.add({ body, data: there.result && has.born === born ? data : whole ?? data });
+      };
+    }
+    await finished(tx);
+    await this.dropLate(keys);
+  }
+
   /** Browsers let a change rest in memory for a while. After a pause in the writing it goes to the disk itself. */
   private makeSure(): void {
     if (this.sure !== undefined) return;
     this.sure = setTimeout(() => {
       this.sure = undefined;
-      void this.write(['meta'], (tx) => { tx.objectStore('meta').put(Date.now(), 'sure'); }, 'strict');
+      void this.write(['meta'], (tx) => { tx.objectStore('meta').put(Date.now(), 'sure'); tx.commit(); }, 'strict');
     }, SURE_MS);
   }
 
@@ -179,7 +327,7 @@ export class Disk {
   }
 
   set(key: string, value: unknown): Promise<void> {
-    return this.write(['meta'], (tx) => { tx.objectStore('meta').put(value, key); });
+    return this.write(['meta'], (tx) => { tx.objectStore('meta').put(value, key); tx.commit(); });
   }
 
   /** Only said once all of it is there, if it `holds` then. */
@@ -188,16 +336,24 @@ export class Disk {
     if (holds()) await this.set('whole', whole);
   }
 
-  records(): Promise<Snapshot[]> {
-    return done(this.db.transaction('records').objectStore('records').getAll()) as Promise<Snapshot[]>;
+  /** The records, how far they are, and what waits to be sent: as they were at one moment, or a page that opens could take a change for one that its records have. */
+  async records(): Promise<{ records: Snapshot[]; pending: PendingTx[]; sync: number; there: There }> {
+    const tx = this.db.transaction(['records', 'pending', 'meta']);
+    const meta = tx.objectStore('meta');
+    const [records, pending, sync, there] = await Promise.all([
+      done(tx.objectStore('records').getAll()) as Promise<Snapshot[]>, done(tx.objectStore('pending').getAll()) as Promise<PendingTx[]>,
+      done(meta.get('sync')) as Promise<number | undefined>, done(meta.get('there')) as Promise<There | undefined>,
+    ]);
+    return { records, pending: pending.sort(inTurn), sync: sync ?? 0, there: there ?? new Map() };
   }
 
   /**
    * Records and the number they are true as of, together or not at all. `onward` fits what waits here to them, where
    * they have an earlier part of it. `over`: what waited here and is in them now. Dropped by itself, a page that closes
-   * just then would open again as if it had never been made.
+   * just then would open again as if it had never been made. `there`: how far that got, for a page that opens later. What
+   * its writer goes on with may be written here only after this, and these records have the first part of it already.
    */
-  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, over = [], onward }: { all?: boolean; over?: string[]; onward?: (entry: PendingTx) => PendingTx } = {}): Promise<void> {
+  saveRecords(sync: number, put: Snapshot[], gone: string[], { all = false, over = [], onward, there = new Map() }: { all?: boolean; over?: string[]; onward?: (entry: PendingTx) => PendingTx; there?: There } = {}): Promise<void> {
     return this.write(['records', 'meta', 'pending'], (tx) => {
       const records = tx.objectStore('records');
       if (all) records.clear();
@@ -206,6 +362,14 @@ export class Disk {
       tx.objectStore('meta').put(sync, 'sync');
       const pending = tx.objectStore('pending');
       for (const id of over) pending.delete(id);
+      if (there.size) {
+        const meta = tx.objectStore('meta');
+        const known = meta.get('there');
+        known.onsuccess = () => meta.put(furthest(known.result as There | undefined, there), 'there');
+        // Written by a tab that is gone, or has yet to hear of it: a page that opens would put it on top of itself.
+        const names = pending.getAllKeys();
+        names.onsuccess = () => { for (const id of names.result as string[]) if (isThere(there, id)) pending.delete(id); };
+      }
       if (!onward) return;
       const waits = pending.getAll();
       waits.onsuccess = () => {
@@ -225,13 +389,17 @@ export class Disk {
 
   savePending(entry: PendingTx, inPlaceOf?: string): Promise<void> {
     this.makeSure();
-    return this.counted(this.write(['pending'], (tx) => {
+    const late = this.lateKey();
+    this.late.set(late, { entry });
+    const written = this.write(['pending'], (tx) => {
       const pending = tx.objectStore('pending');
       if (inPlaceOf) pending.delete(inPlaceOf);
       pending.put(entry);
       // Not left to the browser, which waits for a word from this page first: a page that is left has none to say.
       tx.commit();
-    }));
+    });
+    void written.then(() => this.gotThrough(late));
+    return this.counted(written);
   }
 
   dropPending(id: string): Promise<void> {
@@ -257,7 +425,9 @@ export class Disk {
   saveBody(body: string, { rev = 0, open, at, before, sent, update, whole, keep }: { rev?: number; open?: Record<string, number>; at?: string; before?: Uint8Array | null; sent?: Record<string, number>; update?: Uint8Array; whole?: () => Uint8Array; keep?: Keep }): Promise<boolean> {
     if (update) this.makeSure();
     let has = true;
-    const written = this.write(['bodies', 'updates', 'meta'], (tx) => {
+    const late = open && update ? this.lateKey() : null;
+    if (late) this.late.set(late, { body, open: open!, at, data: update!, ...(whole ? { all: whole } : {}) });
+    const written = this.write(keep ? ['bodies', 'updates', 'meta'] : ['bodies', 'updates'], (tx) => {
       const bodies = tx.objectStore('bodies');
       const there = bodies.get(body);
       there.onsuccess = () => {
@@ -273,6 +443,7 @@ export class Disk {
       if (keep) tx.objectStore('meta').put(keep, `${KEEP}${keep.id}`);
       tx.addEventListener('abort', () => this.born.delete(body));
     });
+    if (late) void written.then(() => this.gotThrough(late));
     return (open ? this.counted(written) : written).then(() => has);
   }
 
@@ -442,6 +613,8 @@ export class Disk {
 
   /** Signing out leaves nothing behind. */
   async clear(): Promise<void> {
+    this.late.clear();
+    await this.dropLate().catch(() => undefined);
     await this.write([...STORES], (tx) => { for (const store of STORES) tx.objectStore(store).clear(); });
   }
 }

@@ -1,6 +1,6 @@
 // Markdown as everybody writes it out here: what GitHub reads, and formulas.
 
-import type { PhrasingContent, Root } from 'mdast';
+import type { Nodes, PhrasingContent, Root } from 'mdast';
 import { gfmFootnoteToMarkdown } from 'mdast-util-gfm-footnote';
 import { gfmStrikethroughToMarkdown } from 'mdast-util-gfm-strikethrough';
 import { gfmTableToMarkdown } from 'mdast-util-gfm-table';
@@ -8,7 +8,6 @@ import { gfmTaskListItemToMarkdown } from 'mdast-util-gfm-task-list-item';
 import { mathToMarkdown } from 'mdast-util-math';
 import { defaultHandlers, toMarkdown, type Options } from 'mdast-util-to-markdown';
 import { cjkFriendlyToMarkdown } from 'mdast-util-to-markdown-cjk-friendly';
-import { visit } from 'unist-util-visit';
 
 const cjk = cjkFriendlyToMarkdown();
 const maths = mathToMarkdown();
@@ -29,8 +28,14 @@ const ours: Options = {
 // Columns of the same width are for whoever looks at the source, and a hundred spaces are a hundred spaces to read.
 const extensions = [cjk, maths, ours, gfmFootnoteToMarkdown(), gfmStrikethroughToMarkdown(), gfmTableToMarkdown({ tablePipeAlign: false }), gfmTaskListItemToMarkdown()];
 
+/** What would end an address, or begin something else in it, is written by its number. */
+function addressed(node: Nodes): void {
+  if (node.type === 'link' || node.type === 'image') node.url = node.url.replace(/[()<>\s]/gu, (sign) => `%${sign.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()}`);
+  if ('children' in node) node.children.forEach(addressed);
+}
+
 export function write(root: Root): string {
-  visit(root, (node) => { if (node.type === 'link' || node.type === 'image') node.url = node.url.replace(/[()<>\s]/gu, (sign) => `%${sign.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()}`); });
+  addressed(root);
   return toMarkdown(root, { bullet: '-', rule: '-', listItemIndent: 'one', extensions }).trimEnd();
 }
 

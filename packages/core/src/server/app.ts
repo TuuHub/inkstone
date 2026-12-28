@@ -4,7 +4,7 @@
 import * as Y from 'yjs';
 
 import { mayIn } from '../shared/may.ts';
-import { MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
+import { AT_ONCE, MAIN, isBody, isByHand, isPerson, postOfBody } from '../shared/model.ts';
 import { BLOCKS, BODY, inPieces, partOfMany, readBody, writeBody, writeMany, type FromClient, type FromServer, type Presence, type Whereabouts } from '../shared/protocol.ts';
 import { Agents } from './agents.ts';
 import { Auth, OWNER } from './auth.ts';
@@ -19,6 +19,7 @@ import { Drafts } from './drafts.ts';
 import { shownBy } from './pages.ts';
 import { Events } from './events.ts';
 import { Exports } from './export.ts';
+import { Shapes } from './shapes.ts';
 import { Sheets } from './sheets/index.ts';
 import { Files, type Ground } from './files.ts';
 import { Ghosts } from './ghost.ts';
@@ -125,6 +126,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   const words = new Words(store, texts, config.origin);
   const links = new Links(store, texts, config.origin, out, words);
   /** For readers: with the addresses they can use. `lang`: of a part of a post. */
+  const shapes = new Shapes(files, config.origin);
   const outside = <Of>(content: Of, lang?: string, led?: Set<string>): Of => files.outside(links.outside(content, lang, led));
   const ghosts = new Ghosts(db, files, config.origin);
   const outlets = new Outlets(store, sites, shelf, outside, cards, ghosts);
@@ -138,7 +140,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   /** Another word whenever these posts of a space, or without any its lists, are not given to readers and sites as they were. */
   const given = (space: string, posts?: string[]): string => {
     const kept = posts ? null : store.get('space', space);
-    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}.${sites.zone(space)}`;
+    return `${db.turn('sites', 'songs', 'films', 'widgets')}.${files.changed()}.${store.changed('settings', 'space', 'block', 'tag')}.${out.changed(...posts ?? [])}.${kept && isByHand(kept) ? store.changed('place') : ''}.${sites.zone(space)}`;
   };
   const drafts = new Drafts(db, store, releases, sites, config, (post, lang) => {
     const whole = outside(cards.give(shelf.give(post, { draws: new Set() })));
@@ -295,6 +297,11 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       const end = actions.some(({ record }) => record === postOfBody(here.body!)) && endOf(line);
       if (end) hearHere(line, here, end);
     }
+  });
+  store.onActions((actions) => {
+    const tags = actions.filter(({ model, op, set }) => model === 'tag' && op === 'update' && AT_ONCE.some((field) => field in set)).map(({ record }) => record);
+    if (tags.length) releases.pictured(tags);
+    for (const { model, op, set, record } of actions) if (model === 'space' && op === 'update' && ['card', 'cardTheme', 'cardOver'].some((field) => field in set)) releases.recarded(record);
   });
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
@@ -482,7 +489,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   };
 
   return {
-    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
+    config, pages, store, texts, words, links, sites, cards, songs, shelf, files, shapes, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
     lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }

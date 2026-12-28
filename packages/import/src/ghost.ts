@@ -1,6 +1,7 @@
 // A Ghost export (Settings → Export). Ids and addresses stay, so comments and
 // links that point at a post can go on pointing at it.
 
+import { withPaywall } from './paywall.ts';
 import type { Incoming, PictureBy, Shelf } from './shelf.ts';
 
 interface GhostPost {
@@ -18,7 +19,7 @@ interface GhostPost {
   visibility?: string;
 }
 interface GhostUser { id: string; name: string; website?: string | null; profile_image?: string | null; bio?: string | null }
-interface GhostTag { id: string; name: string; slug: string; visibility?: string }
+interface GhostTag { id: string; name: string; slug: string; visibility?: string; feature_image?: string | null }
 interface GhostMeta { post_id: string; og_image?: string | null; feature_image_alt?: string | null; feature_image_caption?: string | null; meta_title?: string | null; meta_description?: string | null }
 interface GhostData { posts?: GhostPost[]; tags?: GhostTag[]; posts_tags?: { post_id: string; tag_id: string; sort_order?: number }[]; posts_meta?: GhostMeta[]; users?: GhostUser[]; posts_authors?: { post_id: string; author_id: string; sort_order?: number }[] }
 
@@ -60,7 +61,9 @@ export function readGhost(text: string): Shelf {
   const posts = data.posts.filter(({ type = 'post', html }) => type === 'post' || (type === 'page' && html)).map((post): Incoming => {
     const meta = metas.get(post.id);
     const mine = tagsOf.get(post.id) ?? [];
-    const closed = (post.visibility ?? 'public') !== 'public' || /<!--\s*kg-gated-block:begin[^>]*nonMember:false/u.test(post.html ?? '');
+    const { visibility = 'public' } = post;
+    const paywall = visibility === 'public' ? undefined : visibility === 'members' ? 'members' : 'paid';
+    const closed = /<!--\s*kg-gated-block:begin[^<>]*nonMember:false/u.test(post.html ?? '');
     const translation = mine.map((tag) => tag.name.match(/^#([a-z]{2,3}(?:-[a-z0-9]+)?):(\S+)$/iu)).find(Boolean);
     // What Ghost knows of a picture, it knows of the one on top of the page.
     const known = meta?.og_image && meta.og_image !== post.feature_image ? undefined : meta;
@@ -73,7 +76,8 @@ export function readGhost(text: string): Shelf {
       address: `${HOME}/${post.slug}/`,
       authors: byPost.get(post.id) ?? [],
       closed,
-      html: post.html ?? '',
+      ...(paywall ? { paywall } : {}),
+      html: withPaywall(post.html ?? '', Boolean(paywall)),
       excerpt: post.custom_excerpt ?? '',
       seoTitle: meta?.meta_title ?? '',
       seoDescription: meta?.meta_description ?? '',
@@ -81,7 +85,7 @@ export function readGhost(text: string): Shelf {
       page: post.type === 'page',
       featured: Boolean(post.featured),
       unlisted: mine.some((tag) => tag.name.toLowerCase() === '#unlisted'),
-      tags: mine.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(({ name, slug }) => ({ name, slug })),
+      tags: mine.filter((tag) => tag.visibility !== 'internal' && !tag.name.startsWith('#')).map(({ name, slug, feature_image: image }) => ({ name, slug, ...(image ? { image } : {}) })),
       cover: { src: meta?.og_image || post.feature_image || '', alt: known?.feature_image_alt ?? '', caption, by },
       publishedAt: post.published_at ?? null,
       live: post.status === 'published' && !closed,

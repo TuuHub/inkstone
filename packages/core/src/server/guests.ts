@@ -9,6 +9,7 @@ import { createHmac } from 'node:crypto';
 
 import { ID, byPlace, isByHand, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { Asks, GuestNote, GuestRemark } from '../shared/protocol.ts';
+import { forReaders } from '../../../text/src/aside.ts';
 import { findPlace, findWords, makePlace, type Quoted, type Range } from '../../../text/src/places.ts';
 import { readPostLink } from '../shared/text/posts.ts';
 import { hash, secret } from './auth.ts';
@@ -228,9 +229,11 @@ export class Guests {
     const { post, shared, space, pages } = lent;
     const doc = this.store.doc(post.id);
     const node = this.texts.read(doc);
+    const seen = forReaders(node);
     const place = (remark: Remark): GuestRemark['at'] => {
       if (!remark.start) return null;
-      const range = findPlace(this.texts.fragment(doc), node, remark);
+      const there = findPlace(this.texts.fragment(doc), node, remark);
+      const range = there && { from: seen.out(there.from), to: Math.max(seen.out(there.from), seen.out(there.to, -1)) };
       return range && (range.to > range.from || !remark.quote) ? range : 'lost';
     };
     const { name, logo, logoInk, accent, font } = this.store.settings;
@@ -240,8 +243,8 @@ export class Guests {
     return {
       of: { name, logo, logoInk, accent, font },
       note: { title: post.title, lang: post.lang, numbering: post.numbering, updatedAt: post.updatedAt },
-      // As it reads now, with nothing in it of how it was written or what was taken out.
-      text: this.linked(node.toJSON(), lent, led) as object,
+      // As it reads now, with nothing in it of how it was written, what was taken out or what is hidden.
+      text: this.linked(seen.node.toJSON(), lent, led) as object,
       space: space?.name ?? '',
       pages,
       page: post.id,
@@ -306,11 +309,12 @@ export class Guests {
   /** The text may have moved on since they saw it. Then the words themselves tell where. */
   private place(post: Post, { from, to }: { from?: unknown; to?: unknown }, quote: string): Required<Quoted> | null {
     const doc = this.store.doc(post.id);
-    const node = this.texts.read(doc);
+    const written = this.texts.read(doc);
+    const { node, back } = forReaders(written);
     const reads = (range: Range) => node.textBetween(range.from, range.to, '\n').slice(0, 2000);
     const given = Number.isInteger(from) && Number.isInteger(to) && Number(from) >= 0 && Number(to) > Number(from) && Number(to) <= node.content.size ? { from: Number(from), to: Number(to) } : null;
     const range = given && reads(given) === quote ? given : findWords(node, quote);
-    return range && { ...makePlace(this.texts.fragment(doc), node, range), quote: reads(range) };
+    return range && { ...makePlace(this.texts.fragment(doc), written, { from: back(range.from), to: back(range.to, -1) }), quote: reads(range) };
   }
 
   private own({ post, shared }: Lent, guest: Guest | null, id: string): Remark | null {

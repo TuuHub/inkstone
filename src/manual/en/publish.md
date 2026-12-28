@@ -17,7 +17,7 @@ Once a post is out, the word tells how it stands with your site, and nobody has 
 Inkstone looks the post over and lists what it finds. Press an entry to go to the place.
 
 - Some things stop a post: no title, a file that is still uploading, a block that is not filled in.
-- Others are only worth a look: a picture without alt text, a title too long for search results, a link to a post that is not published, an English version that still reads like Chinese.
+- Others are only worth a look: a `TK` that is still there, a picture without alt text, a title too long for search results, a link to a post that is not published, an English version that still reads like Chinese.
 - Below them is what still waits for you: comments without an answer, and agents' changes you have not looked at. They do not stop it either.
 
 The address is made from the title and shown above the button. To choose it yourself, fill it in beside the link sign in the properties first.
@@ -36,9 +36,9 @@ If Inkstone is switched off at that time, the post goes out as soon as it is bac
 
 ## The picture where it is shared
 
-The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**.
+The **share card** in the properties shows what a link to the post looks like in a chat or on social media. The post's cover is used. Without one, a picture with its title is drawn by the service under **Settings, Sites**, **Share images**. To have the title on a cover too, turn on **Title on cover**: there for the whole site, or below the share card for one post. What the picture says is chosen there under **On the image**.
 
-That service is sent the title, description, author, first tag and date, and the name, logo and accent colour of your site, also of a draft while you look at its share card. Empty the row to turn it off.
+That service is sent the title, description, author, first tag and date, the cover it draws on, and the name, logo and accent colour of your site, also of a draft while you look at its share card. Empty the row to turn it off.
 
 ## Until it is live
 
@@ -88,6 +88,18 @@ Inkstone's own pages have a feed at `/read/feed.xml`, and a map for search engin
 An About or a list of friends is no post. Press **Everyone can read** in the properties, choose **Page**, and it is in no list and no feed, while search engines may still find it. Inkstone's own front page links to it at the top.
 
 If your site has its pages elsewhere than its posts, say where under **Settings, Sites, Other addresses**, in **Page address**, such as `https://example.com/{slug}`. In Hugo and Hexo they then lie among the site's own pages: `content/about.md`, `source/about/index.md`. How to link to them is up to your theme.
+
+## Paid posts
+
+Type `/`, choose **Paywall**, and a line goes in: above it is for everybody, below it for **Paid readers** or **Signed-up readers**. Press the words on the line to change which. Put it at the very top and all of the post is behind it. Delete it, and the post is for everybody again.
+
+In Markdown it is a line of its own, `<!--members-only-->`, the sign Ghost has for it.
+
+Inkstone says where the line is. Signing readers up, taking money and letting them read on is what your site does: a [Ghost site](ghost.md) can already, and one of your own [asks for the rest](api.md#paid-posts).
+
+- Inkstone's own pages, the feed, what agents and search engines get, the description, and repositories for Hugo and Hexo have only what is above the line. A reading aloud goes with the paid part.
+- Each language needs the line. A post does not go out while one that has text is without it.
+- Pictures and files below the line are not locked away: whoever has the address of one can open it.
 
 ## Take a post back
 

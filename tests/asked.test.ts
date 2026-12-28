@@ -24,9 +24,9 @@ const CODE = ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}', 'packages/rea
 describe('settings', () => {
   const WHY = 'The right default is better than a choice. Ask first whether this is to be a setting. If it is, give it a default and a check, say it in the manual, and add it here.';
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
-  test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'fields'], WHY));
+  test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'cardOver', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'count', 'spell', 'quotes', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'markdown', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
@@ -45,7 +45,7 @@ describe('what the privacy policy has to say', () => {
   });
 
   test('cookies, and how long they last', async () => {
-    const made = (await read('src/**/*.ts', 'packages/core/src/**/*.ts', 'demo/**/*.ts')).flatMap(([file, code]) => [...bare(code).matchAll(/=\$\{[^}]+(?:\([^)]*\))?\}; Path=/gu)].map((_one, at) => `${file} ${at + 1}`));
+    const made = (await read('src/**/*.ts', 'packages/core/src/**/*.ts', 'demo/**/*.ts')).flatMap(([file, code]) => [...bare(code).matchAll(/=\$\{[^}]+(?:\([^)]*\))?\}; Path=|\bsessionCookie\(/gu)].map((_one, at) => `${file} ${at + 1}`));
     // Of who is signed in, of the demo's copy, and of a guest: the code they typed, and who they are.
     same(made, ['packages/core/src/server/auth.ts 1', 'demo/visitors.ts 1', 'packages/core/src/server/guests.ts 1', 'packages/core/src/server/guests.ts 2'], WHY);
     expect(await Bun.file('packages/core/src/server/auth.ts').text()).toContain('SESSION_MS = 90 * DAY');
@@ -64,7 +64,7 @@ describe('what the privacy policy has to say', () => {
     'packages/core/src/shared/words.ts localStorage', 'demo/landing/client.ts localStorage', 'src/client/theme.ts localStorage', 'src/client/screen.ts localStorage', 'src/client/ui/Edge.tsx localStorage', 'src/client/prefs.ts localStorage', 'src/client/keyboard.ts localStorage',
     'src/client/start.ts localStorage', 'src/client/places.ts localStorage', 'src/client/route.ts sessionStorage', 'src/client/Margin.tsx localStorage', 'src/client/Login.tsx sessionStorage', 'src/client/sync/renew.ts sessionStorage',
     // What was written, to go on without a network, and the pages that show it.
-    'src/client/main.tsx localStorage', 'src/client/main.tsx caches', 'src/client/copies.ts localStorage', 'src/client/api.ts localStorage', 'src/client/sync/offline.ts localStorage', 'src/client/sync/offline.ts caches', 'src/client/sync/files.ts indexedDB', 'src/client/sync/disk.ts indexedDB', 'src/client/sync/renew.ts caches', 'public/sw.js caches', 'src/client/editor/piece.ts caches',
+    'src/client/main.tsx localStorage', 'src/client/main.tsx caches', 'src/client/copies.ts localStorage', 'src/client/api.ts localStorage', 'src/client/sync/offline.ts localStorage', 'src/client/sync/offline.ts caches', 'src/client/sync/files.ts indexedDB', 'src/client/sync/disk.ts indexedDB', 'src/client/sync/disk.ts localStorage', 'src/client/sync/renew.ts caches', 'public/sw.js caches', 'src/client/editor/piece.ts caches',
     // What went wrong, for the owner to send if they like.
     'src/client/log.ts localStorage',
   ];
@@ -75,7 +75,7 @@ describe('what the privacy policy has to say', () => {
     'itunes.apple.com': 'Apple Music', 'music.apple.com': 'Apple Music', 'audio-ssl.itunes.apple.com': 'Apple Music', 'is1-ssl.mzstatic.com': 'Apple Music', 'www.youtube.com': 'YouTube', 'www.youtube-nocookie.com': 'YouTube',
   };
   /** Who only gets what a person connected or put into a text, which the policy says of all of them together. */
-  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
+  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
   /** Who is only linked to, or only named. */
   const NAMED = ['platform.openai.com', 'platform.claude.com', 'platform.deepseek.com', 'aistudio.google.com', 'github.com', 'gist.github.com', 'unsplash.com', 'tuuhub.com', 'inkstone.tuuhub.com', 'www.pexels.com', 'freesound.org', 'archive.org', 'creativecommons.org', 'twitter.com', 'vimeo.com', 'www.bilibili.com', 'www.instagram.com', 'purl.org', 'schema.org', 'wordpress.org', 'www.sitemaps.org', 'www.w3.org'];
   test('whoever is asked over the network', async () => {
@@ -93,7 +93,7 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(75);
+    expect(run.length).toBeLessThanOrEqual(78);
     expect(build.length).toBeLessThanOrEqual(32);
   });
 

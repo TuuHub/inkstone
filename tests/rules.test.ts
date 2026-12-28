@@ -124,6 +124,13 @@ const RULES: Record<string, Rule> = {
     bad: ['const page = await fetch(address)'],
     good: ['await fetchOut(address)', 'app.fetch(request)'],
   },
+  'a cover that is cut': {
+    in: ['{src,packages}/**/*.css', 'packages/core/src/server/**/*.ts'],
+    finds: /(?<![\w-])\.cover\b[^{}]*\bimg\b[^{}]*\{[^}]*(?:object-fit:\s*cover|aspect-ratio:\s*\d)/gu,
+    why: 'A cover is shown whole, as it was made. Whoever wants less of it presses Crop. A row in a list may show a part, under another name.',
+    bad: ['.cover img { width: 100%; aspect-ratio: 2.35; }', '.prose .cover img{display:block;object-fit:cover}'],
+    good: ['.cover img { aspect-ratio: var(--shape); object-fit: contain; }', '.entry-cover { object-fit: cover; }', '.hover-cover img { object-fit: cover; }'],
+  },
   'what a merge left behind': {
     in: ['{src,packages,demo,tests}/**/*.{ts,tsx,css,md,json}', '*.{md,json}'],
     not: ['**/node_modules/**'],
@@ -131,6 +138,15 @@ const RULES: Record<string, Rule> = {
     why: 'A sheet with these in it is read on without a word, and loses the rule after them.',
     bad: ['<<<<<<< HEAD\n'],
     good: ['a << 7'],
+  },
+  'a change put together after it was made': {
+    in: ['packages/*/src/**/*.{ts,tsx}', 'src/**/*.{ts,tsx}'],
+    // Where two are compared after they were apart. What was thrown out unseen is put by before.
+    not: ['src/client/sync/sync.ts'],
+    finds: /encodeStateAsUpdate\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))*,/gu,
+    why: 'It says of all that is gone from the text that it was taken out by this one, also of words nobody has read yet, and they are lost without a word. Use `changeIn` of packages/merge.',
+    bad: ['Y.encodeStateAsUpdate(doc, before)', 'write(body, Y.encodeStateAsUpdate(this.without(post, body)!, now), by)'],
+    good: ['listen({ data: Y.encodeStateAsUpdate(doc), all: true })', 'changeIn(doc, () => write(doc, next))'],
   },
 };
 

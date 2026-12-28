@@ -21,6 +21,7 @@ Press **Publish**, and the post is in Ghost with its tags, cover, excerpt and ti
 - A post you unpublish becomes a draft in Ghost. It is not deleted.
 - Each language is a post of its own. A translation has its language at the end of its address, such as `rain-en`, and a tag that readers do not see, `#en`.
 - A [page](publish.md#pages) becomes a page in Ghost.
+- A post with a [paywall](publish.md#paid-posts) goes over whole, for paid members or for all members, and Ghost shows everybody else what is above the line. A post you gave to certain tiers in Ghost stays with them.
 - Ghost cannot keep a post out of its lists, so unlisted posts are not sent.
 - Inkstone never has Ghost email your members.
 

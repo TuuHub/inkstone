@@ -6,6 +6,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { Fault } from '../../../speech/src/makers.ts';
 import { splitText } from '../../../speech/src/text.ts';
 import { LINES, MAKERS, VOICES, type Maker } from '../../../speech/src/voices.ts';
+import { forReaders } from '../../../text/src/aside.ts';
 
 /** What of a text is said, besides its paragraphs. */
 export const READS = ['title', 'captions', 'notes', 'tables', 'code'] as const;
@@ -109,8 +110,10 @@ function saidOf(node: ProseMirrorNode, reads: Reads): string {
 /** A text in the stretches it is read in. */
 export function partsOf(node: ProseMirrorNode, title: string, reads: Reads): Part[] {
   const parts: Part[] = reads.title && title.trim() ? [{ block: -1, source: clean(title) }] : [];
-  node.forEach((child, _, block) => {
+  const seen = forReaders(node);
+  seen.node.forEach((child, _, index) => {
     const said = clean(saidOf(child, reads));
+    const block = seen.block(index);
     // Marks alone are nothing to read.
     if (/[\p{L}\p{N}]/u.test(said)) for (const source of splitText(said)) parts.push({ block, source });
   });

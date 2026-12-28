@@ -4,7 +4,7 @@
 import * as React from 'react';
 
 import { hasSteps, isLent, type Font } from '#core/shared/model.ts';
-import { LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
+import { floats, LEADINGS, SIZES, textSize, type Prefs } from '#core/shared/prefs.ts';
 import { sentence, t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { PickLanguage } from '../Languages.tsx';
@@ -20,12 +20,12 @@ import { RestorePrefs } from './parts.tsx';
 
 // --- The text above --------------------------------------------------------------------
 
-/** Something to look at in the language it is written in here, each paragraph by its sentences. */
+/** Something to look at in the language it is written in here, each paragraph by its sentences. In Markdown mode there are signs around what is bold. */
 const SAMPLES: Record<'zh' | 'ja' | 'en', { title: string; text: string[][] }> = {
   zh: {
     title: '下雨之前',
     text: [
-      ['整条街会安静大约 10 分钟。', '卖伞的人最先知道，他把招牌收进来，再把写着 Umbrellas 的架子往外推一点。'],
+      ['整条街会安静大约 **10 分钟**。', '卖伞的人最先知道，他把招牌收进来，再把写着 Umbrellas 的架子往外推一点。'],
       ['我在屋檐下数过三次：第一次停下来的是猫，第二次是送外卖的，第三次才是风。'],
       ['然后第一滴落在铁皮上，声音像有人在楼上放下一枚硬币。', '所有人都抬头看了一眼，又装作没有看。', '等到第二枚、第三枚跟着落下来，街上的伞才一把一把撑开。'],
     ],
@@ -33,7 +33,7 @@ const SAMPLES: Record<'zh' | 'ja' | 'en', { title: string; text: string[][] }> =
   ja: {
     title: '雨が降る前に',
     text: [
-      ['通りは10分ほど静かになります。', '最初に気づくのは傘売りです。看板をしまい、傘の棚を少しだけ外へ押し出します。'],
+      ['通りは**10分ほど**静かになります。', '最初に気づくのは傘売りです。看板をしまい、傘の棚を少しだけ外へ押し出します。'],
       ['軒下で三度数えてみました。まず猫が足を止め、次に配達の人、風は最後でした。'],
       ['やがて最初の一滴がトタン屋根に落ち、二階で誰かが硬貨を置いたような音がします。', '誰もが空を見上げ、見なかったふりをします。', '二滴、三滴と続くころ、傘がひとつ、またひとつと開いていきます。'],
     ],
@@ -41,14 +41,17 @@ const SAMPLES: Record<'zh' | 'ja' | 'en', { title: string; text: string[][] }> =
   en: {
     title: 'Before the rain',
     text: [
-      ['The street goes quiet for about ten minutes.', 'The man who sells umbrellas knows first: he takes his sign in, and pushes the rack a little further out.'],
+      ['The street goes quiet for about **ten minutes**.', 'The man who sells umbrellas knows first: he takes his sign in, and pushes the rack a little further out.'],
       ['I have counted from under the eaves three times. The cat stops first, then the couriers, and the wind comes last.'],
       ['Then a drop lands on the tin roof, like somebody upstairs putting down a coin.', 'Everybody looks up, and pretends they did not.', 'By the second and the third the umbrellas are opening, one after another.'],
     ],
   },
 };
 
-function Sample({ focus }: { focus: Prefs['focus'] }) {
+/** Bold with the signs of it, as a caret there would show them, or like the words around it. */
+const signed = (sentence: string, markdown: boolean) => sentence.split('**').map((part, at) => (at % 2 && markdown ? <strong key={at}><span className="md-signs">**</span>{part}<span className="md-signs">**</span></strong> : part));
+
+function Sample({ focus, markdown }: Pick<Prefs, 'focus' | 'markdown'>) {
   const [main = ''] = useSettings().languages;
   const known = main.startsWith('zh') ? 'zh' : main.startsWith('ja') ? 'ja' : 'en';
   const { title, text } = SAMPLES[known];
@@ -60,7 +63,7 @@ function Sample({ focus }: { focus: Prefs['focus'] }) {
         <div className="prose" data-now={on}>
           {text.map((sentences, index) => (
             <p key={index} className={focus === 'paragraph' && index === 0 ? 'now' : undefined}>
-              {sentences.map((sentence, at) => <span key={at} className={focus === 'sentence' && index + at === 0 ? 'now' : undefined}>{sentence}{known === 'en' ? ' ' : ''}</span>)}
+              {sentences.map((sentence, at) => <span key={at} className={focus === 'sentence' && index + at === 0 ? 'now' : undefined}>{signed(sentence, markdown)}{known === 'en' ? ' ' : ''}</span>)}
             </p>
           ))}
         </div>
@@ -157,7 +160,7 @@ function OfflineMode() {
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
 const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
 const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
-const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks']] as const;
+const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks'], ['wide', t('Full-width signs'), 'wide-signs']] as const;
 
 const LAID = ['size', 'leading', 'width', 'indent', 'spaced'] as const;
 /** A phone has a text size of its own. */
@@ -171,7 +174,7 @@ export function Write() {
   React.useEffect(() => { for (const [id] of FONT_NAMES) void loadFace(id).catch(() => undefined); }, []);
   return (
     <>
-      <Sample focus={prefs.focus} />
+      <Sample focus={prefs.focus} markdown={prefs.markdown} />
       <Pics label={t('Writing font')} inRow={4} tall={70}>
         {FONT_NAMES.map(([id, name]) => <Pic key={id} name={name} on={font === id} onPick={() => prefer({ font: id })}><b className="pic-face" data-id={id}>{t('Aa')}</b></Pic>)}
       </Pics>
@@ -184,7 +187,8 @@ export function Write() {
       </Group>
       <Group name={t('Editing')}>
         <Row name={t('Focus mode')} icon="focus"><Choose label={t('Focus mode')} value={prefs.focus} options={FOCUS} onChange={(focus) => prefer({ focus })} /></Row>
-        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN} onChange={(id, on) => prefer({ [id]: on })} /></Row>
+        <SwitchRow name={t('Markdown mode')} icon="code" on={prefs.markdown} onChange={(markdown) => prefer({ markdown })} />
+        <Row name={t('Show@list')} icon="eye"><ChooseAny label={t('Show@list')} on={prefs} options={SHOWN.filter(([id]) => id !== 'tools' || floats({ ...prefs, tools: true }, KIND))} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Row name={t('Typing aids')} icon="keyboard"><ChooseAny label={t('Typing aids')} on={prefs} options={TYPED} onChange={(id, on) => prefer({ [id]: on })} /></Row>
         <Status />
       </Group>

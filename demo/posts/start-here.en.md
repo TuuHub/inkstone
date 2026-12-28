@@ -74,6 +74,7 @@ Posts go to Next.js, Astro, Hugo, Hexo or a site you built yourself. Without a s
 - **[Your site](../docs/sites.md)**: Next.js, Astro, Hugo, Hexo, or over the API
 - **Confirmed live**: it reads the public page, and says live once the new version is there
 - **Checks first**: a missing title, a picture without alt text, each one click away
+- **[Paid posts](../docs/publish.md)**: put in a line, and what is below it is for paying or signed-up readers
 - **Scheduling**, for updates to published posts as well
 - **Search and sharing**: see the title, description and share image before you publish
 - **[Read aloud](../docs/speech.md)**: a synthetic voice reads the post and marks where it is

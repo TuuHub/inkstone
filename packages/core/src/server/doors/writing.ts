@@ -14,7 +14,7 @@ import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';
 import { workAt } from '../works.ts';
 import { asNamed, PREVIEW_LIMIT } from '../files.ts';
-import { forLog } from '../model.ts';
+import { forLog } from '../../../../models/src/trouble.ts';
 import { allModels, providerMark, searchModels } from '../outside.ts';
 import { previewPiece } from '../preview.ts';
 import { done, json, no, owner, reads, runs, sent, writes, type Env } from './door.ts';

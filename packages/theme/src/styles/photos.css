@@ -30,7 +30,7 @@
   .strip .kg-image-card.kg-image-card img { width: 100%; max-height: none; }
   /* One that stands alone and upright is seen whole. */
   .strip > .narrow.narrow img { width: auto; max-width: 100%; max-height: calc(100dvh - 80px); margin: 0; }
-  .strip .cover img { aspect-ratio: auto; }
+  .strip .cover img { width: 100%; max-height: none; aspect-ratio: var(--shape, auto); }
   .strip figcaption, .strip .narrow figcaption { margin-block-start: 10px; text-align: start; }
   .strip > :not(.kg-image-card, .kg-gallery-card, .kg-video-card, .kg-embed-card, .cover, .two, p:has(> img:only-child)) { max-width: 640px; }
   .strip > p { margin-block: 20px; }

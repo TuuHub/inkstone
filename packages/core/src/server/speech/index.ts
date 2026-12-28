@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import pLimit from 'p-limit';
 
 import { follow, mergeText } from '../../../../merge/src/index.ts';
 import { offered, speak, SpeechError, type Wish as Said } from '../../../../speech/src/makers.ts';
@@ -55,8 +56,8 @@ const says = ({ own, style, skip }: Kept) => own !== undefined || Boolean(style)
 
 export class Speech {
   private going = new Map<string, Promise<unknown>>();
-  private waiting: (() => void)[] = [];
-  private busyNow = 0;
+  /** No more than a few at once: makers turn away whoever asks for all of it together. */
+  private inTurn = pLimit(AT_ONCE);
   private looking = new Map<Maker, Promise<void>>();
   /** Texts being made at a post's own wish once it went out. */
   private following = 0;
@@ -209,19 +210,6 @@ export class Speech {
   /** By the line and not by the model it had: a newer one must not make all that is there out of date, and be paid for again. */
   private keyOf = (wish: Wish): string => createHash('sha256').update(JSON.stringify([wish.maker, wish.model, wish.address, wish.voice, wish.style, wish.text])).digest('hex').slice(0, 32);
   private take = (key: string): Take | null => this.db.query<Take, [string]>('SELECT key, name, seconds FROM speech_takes WHERE key = ?').get(key);
-
-  /** No more than a few at once: makers turn away whoever asks for all of it together. */
-  private async inTurn<T>(work: () => Promise<T>): Promise<T> {
-    if (this.busyNow >= AT_ONCE) await new Promise<void>((resolve) => { this.waiting.push(resolve); });
-    else this.busyNow += 1;
-    try {
-      return await work();
-    } finally {
-      const next = this.waiting.shift();
-      if (next) next();
-      else this.busyNow -= 1;
-    }
-  }
 
   /** `again`: another reading of the same, in place of the one there is. */
   private async make(wish: Wish, by: string, body: string | null, again = false, stopped: () => boolean = () => false): Promise<Take | null> {

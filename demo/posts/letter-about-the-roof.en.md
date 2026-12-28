@@ -33,13 +33,13 @@ It turns out that a Mr N. practised a proposal up there in October, eight times.
 1. Somebody to repair it <u>by 31 December</u>.
 2. Ten per cent off every rent until then.
 3. The walls in [@sec:now] made good at your expense.
-4. No more buckets. The house has eleven. That is enough.
+4. No more buckets. The house has eleven. That is enough. <span hidden>602 would like a new television too. Not now.</span>
 
 ## If we do not hear from you
 
 Clause 7 of our agreements gives you seven days from notice. After that we will fill all eleven buckets and stand them in a neat row outside your door.
 
-We don't know yet where you live. We will find out.
+We don't know yet where you live. <span data-alternatives><span data-alternative hidden>Somebody in this house will.</span>We will find out.</span>
 
 ## Added after it was put up
 

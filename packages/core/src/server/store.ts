@@ -429,7 +429,7 @@ export class Store {
       this.hush = true;
       try { return make(); } finally {
         this.hush = false;
-        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had) SELECT tx, ?, fields, was, sent, had FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
+        this.db.query('INSERT OR REPLACE INTO late (tx, post, fields, was, sent, had, model, record, op, by) SELECT tx, ?, fields, was, sent, had, model, record, op, by FROM log WHERE sync > ? AND tx IS NOT NULL').run(id, last);
         this.db.query('DELETE FROM log WHERE sync > ?').run(last);
         this.lay(id, top, by, at);
         this.records.remove('remark', this.by('remark', 'post', id).map((remark) => remark.id));
@@ -507,7 +507,19 @@ export class Store {
     if (this.kindOf(post) === 'site') post.slug = this.freeSlug('post', row.id, post.slug, post.space);
     const said = this.db.query<Row, [string]>("SELECT * FROM trash WHERE model = 'remark' AND fields ->> 'post' = ? ORDER BY created_at").all(row.id);
     // Nobody says it now, so no agent is to hear of it as something new.
-    return [insert(row, post as unknown as Fields), ...said.map((remark) => insert(remark, JSON.parse(remark.fields) as Fields, 'server'))];
+    return [insert(row, post as unknown as Fields), ...said.map((remark) => insert(remark, JSON.parse(remark.fields) as Fields, 'server')), ...this.cameLate(row.id)];
+  }
+  /**
+   * What came to a post while it was deleted is in it, and is said now to have come. Another browser tab of its writer
+   * may still have it as not sent, and would lay it over the post once more.
+   */
+  private cameLate(id: string): SyncAction[] {
+    const came = this.db.query<LogRow, [string]>("SELECT 0 AS sync, tx, model, record, op, fields, by, was, sent, had FROM late WHERE post = ? AND op = 'update' AND by IS NOT NULL ORDER BY rowid").all(id);
+    return came.map((row) => {
+      this.db.query('DELETE FROM late WHERE tx = ?').run(row.tx);
+      const { set, was } = toAction(row).made!;
+      return this.log('update', row.model, row.record, {}, row.by, row.tx, {}, { sent: set, had: was });
+    });
   }
 
   /** Deletes for good: this one with what went with it, or whatever has been there too long. */
@@ -763,25 +775,46 @@ export class Store {
   private undone = 0;
 
   /**
+   * Which line took something out of a text, or that several did, since this began to run. Only what others took out can
+   * have been the place of what comes, so whoever writes alone never has the whole text read for a letter. What went before
+   * that, everybody has heard of by the time they write again.
+   */
+  private cutBy = new Map<string, number>();
+  private lines = new WeakMap<object, number>();
+  /** Nobody in particular, such as an agent, is never the same one twice. */
+  private lineNo(from: unknown): number {
+    if (typeof from !== 'object' || from === null) return 0;
+    if (!this.lines.has(from)) this.lines.set(from, this.lineCount += 1);
+    return this.lines.get(from)!;
+  }
+  private lineCount = 0;
+  private isCut(body: string, from: unknown): boolean {
+    const by = this.cutBy.get(body);
+    return by !== undefined && (by === 0 || by !== this.lineNo(from));
+  }
+  private noteCut(body: string, from: unknown): void { this.cutBy.set(body, this.isCut(body, from) ? 0 : this.lineNo(from)); }
+
+  /**
    * The text with a change in it, and whether that took away words its writer
    * cannot have known of, as when a paragraph is turned into a heading while
    * somebody else goes on in it. `lost`: how it stood with words in it whose
-   * place was gone before they came, if nobody else is going to notice.
+   * place was gone before they came. Their writer would notice, but may have closed the page and never come back.
    */
-  private bring(body: string, data: Uint8Array): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
+  private bring(body: string, data: Uint8Array, from: unknown): { doc: Y.Doc | null; unseen: boolean; lost: Uint8Array[] } {
     const rev = this.revOf(body);
     if (this.undone !== this.db.turn()) { this.undone = this.db.turn(); this.open.clear(); }
     const there = this.open.get(body);
     // Taken out first: a change that then does not reach the disk was never made.
     this.open.delete(body);
-    // Whoever writes in a text hears what others took out of it, and puts by what that cost them. Not so in the trash.
-    const takes = rev > 0 && (this.hush || takesAway(data));
+    const cuts = takesAway(data);
+    const takes = rev > 0 && (this.hush || cuts || this.isCut(body, from));
+    if (cuts) this.noteCut(body, from);
     const doc = there?.rev === rev ? there.doc : takes ? this.doc(body) : null;
     if (!doc) return { doc, unseen: false, lost: [] };
     const work = () => Y.applyUpdate(doc, data);
     if (takes) {
       const { gone, unborn, late } = overruledBy(doc, [data], work);
-      return { doc, unseen: gone, lost: this.hush && (unborn || late.length) ? lostIn([this.body(body).state, data]) : [] };
+      return { doc, unseen: gone, lost: unborn || late.length ? lostIn([this.body(body).state, data]) : [] };
     }
     work();
     return { doc, unseen: false, lost: [] };
@@ -816,7 +849,7 @@ export class Store {
     const { ds } = Y.decodeUpdate(data);
     const takesMuch = by !== 'server' && [...ds.clients.values()].flat().reduce((sum, { len }) => sum + len, 0) >= MUCH;
     let moved: SyncAction | null = null;
-    const { doc, unseen, lost } = this.bring(body, data);
+    const { doc, unseen, lost } = this.bring(body, data, from);
     const all = !this.revOf(body);
     const rev = this.heads.then(body, this.db.transaction(() => {
       const now = this.now();

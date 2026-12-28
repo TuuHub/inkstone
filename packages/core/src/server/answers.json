@@ -753,6 +753,9 @@
     "card_theme": {
      "type": "string"
     },
+    "card_over": {
+     "type": "boolean"
+    },
     "fields": {
      "type": "array",
      "items": {
@@ -1670,6 +1673,9 @@
        "slug": {
         "type": "string"
        },
+       "image": {
+        "type": "string"
+       },
        "posts": {
         "type": "number"
        }
@@ -1677,6 +1683,7 @@
       "required": [
        "name",
        "slug",
+       "image",
        "posts"
       ]
      }
@@ -2049,6 +2056,12 @@
       "canonical": {
        "type": "string"
       },
+      "card_over": {
+       "type": [
+        "boolean",
+        "null"
+       ]
+      },
       "comments": {
        "type": "string",
        "enum": [
@@ -2059,6 +2072,13 @@
       },
       "noindex": {
        "type": "boolean"
+      },
+      "paywall": {
+       "type": "string",
+       "enum": [
+        "members",
+        "paid"
+       ]
       },
       "share_image": {
        "type": "string"
@@ -2519,6 +2539,27 @@
     "name": {
      "type": "string"
     },
+    "image": {
+     "type": "string"
+    },
+    "imageBy": {
+     "type": [
+      "object",
+      "null"
+     ],
+     "properties": {
+      "name": {
+       "type": "string"
+      },
+      "url": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "url"
+     ]
+    },
     "id": {
      "type": "string"
     },
@@ -2533,6 +2574,8 @@
    "required": [
     "slug",
     "name",
+    "image",
+    "imageBy",
     "id"
    ]
   },
@@ -2837,6 +2880,9 @@
       "typewriter"
      ]
     },
+    "markdown_mode": {
+     "type": "boolean"
+    },
     "length": {
      "type": "boolean"
     },
@@ -2844,6 +2890,9 @@
      "type": "boolean"
     },
     "smart_punctuation": {
+     "type": "boolean"
+    },
+    "full_width_signs": {
      "type": "boolean"
     },
     "floating_tools": {
@@ -2864,6 +2913,12 @@
      "type": "object",
      "properties": {
       "all": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "alternative": {
        "type": [
         "string",
         "null"
@@ -3097,6 +3152,12 @@
         "null"
        ]
       },
+      "source": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
       "spaces": {
        "type": [
         "string",
@@ -3177,9 +3238,11 @@
     "indent",
     "space_between_scripts",
     "focus",
+    "markdown_mode",
     "length",
     "spelling",
     "smart_punctuation",
+    "full_width_signs",
     "floating_tools",
     "reminders",
     "shortcuts",

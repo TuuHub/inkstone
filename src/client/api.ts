@@ -170,8 +170,16 @@ async function ask<T>(method: string, path: string, body?: unknown, signal?: Abo
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
   });
-  const data = await response.json().catch(() => ({})) as Record<string, unknown>;
-  if (!response.ok) throw new Refused(response.status, data);
+  return answerOf<T>(response);
+}
+/** What was answered, or nothing where there is nothing to say. One that broke off on its way is no answer: whoever took it for an empty one would show that, and keep it. */
+export async function answerOf<T>(response: Response): Promise<T> {
+  let data: unknown = {};
+  try {
+    const said = await response.text();
+    if (said) data = JSON.parse(said);
+  } catch (error) { if (response.ok) throw error; }
+  if (!response.ok) throw new Refused(response.status, data as Record<string, unknown>);
   return data as T;
 }
 
@@ -193,12 +201,7 @@ export const api = {
   login: (answer: unknown) => post('login/passkey', answer),
   loginWith: (email: string, password: string) => post('login/password', { email, password }),
   saveAccount: (said: { name: string; email: string; avatar?: string; lang?: string }) => post<{ person: Person }>('account', said).then(({ person }) => person),
-  keepFace: async (picture: Blob): Promise<string> => {
-    const response = await fetch('/api/account/picture', { method: 'POST', headers: { 'Content-Type': picture.type }, body: picture });
-    const data = await response.json().catch(() => ({})) as { url: string };
-    if (!response.ok) throw new Refused(response.status, data);
-    return data.url;
-  },
+  keepFace: (picture: Blob) => post<{ url: string }>('account/picture', picture).then(({ url }) => url),
   prefs: () => ask<{ prefs: Prefs }>('GET', 'account/prefs').then(({ prefs }) => prefs),
   savePrefs: (set: Partial<Prefs>) => ask('PATCH', 'account/prefs', set),
   setPassword: (password: string) => post('account/password', { password }),

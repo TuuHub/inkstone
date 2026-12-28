@@ -19,8 +19,8 @@ export const RealSocket = globalThis.WebSocket;
 const RealChannel = globalThis.BroadcastChannel;
 
 export class Place {
-  /** Every library in one test file has a port of its own. */
-  private static next = Number(process.env.PORTS ?? 4801);
+  /** Every library in one test file has a port of its own, and so has every file of those that run beside it (`bun test --parallel`). */
+  private static next = Number(process.env.PORTS ?? 4801 + 1000 * Number(process.env.BUN_TEST_WORKER_ID ?? 0));
   readonly port = Place.next++;
   readonly origin = `http://localhost:${this.port}`;
   readonly folder = mkdtempSync(join(tmpdir(), 'inkstone-off-'));
@@ -79,7 +79,8 @@ const RealFetch = globalThis.fetch;
 
 export * from '../packages/merge/tests/hands.ts';
 
-const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket> }>();
+const lines = new Map<string, { reach: () => string; cookie: () => string; sockets: Set<WebSocket>; lag: () => number }>();
+interface Way { due: number; waits: (() => void)[] }
 class TabSocket extends RealSocket {
   constructor(address: string, options?: unknown) {
     // Tests that come after these in one run open real lines by this name.
@@ -87,7 +88,37 @@ class TabSocket extends RealSocket {
     super(line ? line.reach() : address, (line ? { headers: { cookie: line.cookie() } } : options) as never);
     line?.sockets.add(this);
     this.addEventListener('close', () => line?.sockets.delete(this));
+    this.lag = line?.lag ?? (() => 0);
   }
+  private readonly lag: () => number;
+  private readonly there: Way = { due: 0, waits: [] };
+  private readonly back: Way = { due: 0, waits: [] };
+  /** In the order they went, and never where the line went down before. */
+  private later(way: Way, work: () => void): void {
+    const now = performance.now();
+    way.due = Math.max(way.due, now + this.lag());
+    if (way.due <= now && !way.waits.length) { work(); return; }
+    way.waits.push(work);
+    // Timers may change places, so each takes whatever is first.
+    setTimeout(() => { const next = way.waits.shift()!; if (this.readyState === WebSocket.OPEN) next(); }, way.due - now);
+  }
+  override send(data: Parameters<WebSocket['send']>[0]): void { this.later(this.there, () => super.send(data)); }
+  override set onmessage(hear: ((event: MessageEvent) => void) | null) { super.onmessage = hear && ((event: MessageEvent) => this.later(this.back, () => hear(event))); }
+  override get onmessage() { return super.onmessage as ((event: MessageEvent) => void) | null; }
+}
+
+/** What a browser keeps by name, with room for so much. */
+class Shelf {
+  private kept = new Map<string, string>();
+  room = 5_000_000;
+  get length(): number { return this.kept.size; }
+  key(at: number): string | null { return [...this.kept.keys()][at] ?? null; }
+  getItem(name: string): string | null { return this.kept.get(name) ?? null; }
+  setItem(name: string, what: string): void {
+    if (name.length + what.length > this.room) throw new Error('No room');
+    this.kept.set(name, what);
+  }
+  removeItem(name: string): void { this.kept.delete(name); }
 }
 
 /** One browser on one device. Its tabs share what it keeps. */
@@ -95,8 +126,11 @@ export class Browser {
   private static count = 0;
   readonly name = `b${Browser.count++}`;
   readonly database = new IDBFactory();
+  readonly shelf = new Shelf();
   tabs = new Set<Tab>();
   online = true;
+  /** How long what it says and hears is on its way, in ms. */
+  lag = (): number => 0;
   /** `packs`: a new one gets its texts in packs, however few there are. */
   constructor(readonly place: Place, readonly person?: { id: string; cookie: string }, readonly packs = false) {}
 
@@ -107,13 +141,14 @@ export class Browser {
     const target = new EventTarget();
     const g = globalThis as Any;
     g.indexedDB = this.database;
+    g.localStorage = this.shelf;
     g.BroadcastChannel = class extends RealChannel {
       constructor(name: string) { super(`${browser.name}:${name}`); (this as Any).unref?.(); channels.add(this); }
     };
     const channels = new Set<BroadcastChannel>();
     // The name is looked up anew for each line, by whichever tab wants one: the address says which that is.
     const me = String(lines.size);
-    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.person?.cookie ?? browser.place.cookie, sockets });
+    lines.set(me, { reach: () => (browser.online && !dead ? `${browser.place.origin.replace('http', 'ws')}/sync` : 'ws://localhost:1/none'), cookie: () => browser.person?.cookie ?? browser.place.cookie, sockets, lag: () => browser.lag() });
     g.WebSocket = TabSocket;
     g.window = Object.assign(target, { setTimeout, clearTimeout, setInterval, clearInterval, location: { reload: () => undefined, pathname: '/' } });
     g.document = Object.assign(new EventTarget(), { visibilityState: 'visible' });
@@ -147,6 +182,8 @@ export class Browser {
         for (const channel of channels) channel.close();
         for (const socket of sockets) (socket as Any).terminate();
       },
+      slow: () => { (sync as Any).disk.put = () => new Promise(() => undefined); },
+      leave: () => { (sync as Any).flush(); tab.kill(); },
       text: async (body: string, looks = true) => { if (looks) others.open(body); const held = sync.open(body); await held.ready; return held.doc; },
     };
     this.tabs.add(tab);
@@ -164,6 +201,10 @@ export interface Tab {
   told: { type: string; whole?: number; bodies?: Record<string, number> }[];
   cut(): void;
   kill(): void;
+  /** Its page is so slow that nothing it writes from now on gets to the disk the usual way. */
+  slow(): void;
+  /** Left by its writer, which it hears of, and then no more. */
+  leave(): void;
   /** `looks`: as on a page that shows it. Without, only the copy of it is kept up. */
   text(body: string, looks?: boolean): Promise<Y.Doc>;
 }

@@ -92,7 +92,7 @@
 .app[data-side] { grid-template-columns: var(--side) minmax(0, 1fr); }
 /* An edge follows the hand, not a curve. */
 :root[data-sizing], :root[data-sizing] * { cursor: col-resize !important; user-select: none; }
-:root[data-sizing] :is(.app, .desk, .spread, .strip) { transition: none; }
+:root[data-sizing] :is(.app, .desk, .spread, .strip, .head-now, .agent-bar) { transition: none; }
 :root[data-sizing] iframe { pointer-events: none; }
 
 .side { position: relative; min-width: 0; overflow: hidden; }
@@ -271,8 +271,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 
 /* --- Head of a page ------------------------------------------------------------------ */
 
-.head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); container: head / inline-size; }
-.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); }
+.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font: var(--font-row); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .head-up { color: var(--ink-3); }
 .head-up:hover { color: var(--ink); }
 .head > .icon { flex: none; color: var(--ink-3); }
@@ -283,6 +283,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
   min-width: 0;
   padding: 0 8px;
   overflow: hidden;
+  font: var(--font-row);
   font-weight: 550;
   text-align: center;
   white-space: nowrap;
@@ -291,9 +292,18 @@ svg.logo { border-radius: 0; color: var(--ink); }
   transition: opacity var(--quick), translate var(--quick) var(--ease);
 }
 .head-now[data-shown] { opacity: 1; translate: 0; }
-/* Over the middle of the text, however much stands on either side of it. */
-@container head (min-width: 860px) {
-  .head:not(:has(.tabs > :nth-child(4))) > .head-now { position: absolute; left: 50%; max-width: calc(100% - 744px); transform: translateX(-50%); }
+/* Over the middle of the text (`--mid`), and as wide as it can be there without touching what stands on either side (`--from`, `--to`).
+   Only where that leaves too little for a name, it gives way to them. */
+.head-room { flex: 1; min-width: 0; height: 100%; }
+.head-room > .head-now {
+  --free: calc(100% - var(--from, 0px) - var(--to, 0px));
+  --wide: max(2 * min(var(--mid) - var(--from, 0px), 100% - var(--mid) - var(--to, 0px)), min(var(--free), 200px));
+  position: absolute;
+  top: 50%;
+  left: clamp(var(--from, 0px) + var(--wide) / 2, var(--mid), 100% - var(--to, 0px) - var(--wide) / 2);
+  width: var(--wide);
+  transform: translate(-50%, -50%);
+  transition: opacity var(--quick), translate var(--quick) var(--ease), left var(--slow) var(--ease), width var(--slow) var(--ease);
 }
 .head-end { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
 /* Around the page an icon stands without words, so it is larger than one beside them. */
@@ -310,13 +320,6 @@ svg.logo { border-radius: 0; color: var(--ink); }
   :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 22px; }
 }
 .head-end:empty { display: none; }
-/* Whoever else is here takes room beside it. */
-@container head (max-width: 1120px) {
-  .head:has(.around > *) > .head-now.head-now { position: static; max-width: none; transform: none; }
-}
-@container head (min-width: 1120.02px) {
-  .head:has(.around > *) > .head-now.head-now { max-width: calc(100% - 900px); }
-}
 /* Quiet while all is well, and plain when it is not. */
 .kept { --h: var(--size-s); gap: var(--space-1); padding: 0 var(--space-2); font: var(--font-note); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .kept > span { display: inline-flex; align-items: center; gap: var(--space-1); animation: kept-in var(--slow) var(--ease); }
@@ -328,7 +331,9 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .kept:is([data-at='offline'], [data-at='here']) { color: var(--warn); }
 .kept:is([data-at='stuck'], [data-at='unkept']), .kept:is([data-at='stuck'], [data-at='unkept']):hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); font-weight: 550; }
 .kept-told { width: 264px; padding: var(--space-2); }
-.kept-told p { padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; }
+.kept-told p { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: var(--space-3); padding: var(--space-1) var(--space-2) var(--space-2); color: var(--ink-2); line-height: 1.55; }
+.kept-told p:has(+ p) { padding-bottom: 0; }
+.kept-told :is(time, .kept-last) { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* Over whatever is open, and in nobody's way. */
 .alarm { display: grid; flex: none; grid-template-rows: 1fr; animation: alarm-in var(--slow) var(--ease); }
 @keyframes alarm-in { from { grid-template-rows: 0fr; opacity: 0; } }
@@ -492,7 +497,12 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-head h2 { flex: 1; font-weight: 600; }
 
 /* What just happened, and what waits for a word: the same card, a line of it or two. */
-:root:has(.agent-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 72px); }
+:root:has(.agent-bar) .said { --above: calc(var(--low) + max(20px, var(--foot))); bottom: calc(var(--above) + 72px); }
+/* However high that is, and over the middle of it. */
+.agent-bar { anchor-name: --waits; }
+@supports (top: anchor(top)) {
+  :root:has(.agent-bar) .said { position-anchor: --waits; bottom: max(var(--above), anchor(--waits top, 0px) + var(--space-2)); justify-self: anchor-center; }
+}
 
 /* --- Pictures: from here, from an address, from Unsplash ------------------------------------ */
 
@@ -600,7 +610,8 @@ svg.logo { border-radius: 0; color: var(--ink); }
 button.entry-need { position: relative; z-index: 1; margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-full); }
 button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .entry-words { overflow: hidden; text-overflow: ellipsis; }
-.entry-rest { flex: none; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.entry-rest { position: relative; flex: none; gap: var(--space-1); margin-inline-start: var(--space-3); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.entry-rest::before { content: ''; position: absolute; inset-block: var(--space-1); inset-inline-start: calc(var(--space-2) * -1); width: var(--hair); background: var(--line-2); }
 /* Several who belong together, each in front of the one before. The edge between
    two is cut out of the one behind, so it is clean on any ground. */
 .whose { --face: 18px; --over: 5px; --edge: 1.5px; display: inline-flex; flex: none; align-items: center; }
@@ -614,6 +625,9 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .whose > .mark:not(:last-child) { padding-inline-end: calc(var(--over) - 1px); }
 .agent-bar .whose { --face: 34px; --over: 10px; --edge: 2px; }
 .agent-bar .whose > .mark-letter { font-size: 15px; }
+.agent-whose { position: relative; flex: none; display: inline-flex; }
+/* On the edge of the last face, with as much cut out around it as there is between two. */
+.agent-whose > .icon { --icon: 14px; position: absolute; right: -4px; bottom: -4px; box-sizing: content-box; padding: 2px; border-radius: 50%; background: var(--raise); color: var(--ink); }
 .entry-cover { background: var(--hover); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
 .entry-more { position: absolute; z-index: 1; opacity: 0; transition: opacity 40ms; }
 .entry-more .button { background: var(--raise); box-shadow: var(--shadow-edge); }
@@ -683,6 +697,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-list li > a::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-s); }
 .tag-list li > a:focus-visible { outline: 0; }
 .tag-list li > a:focus-visible::after { outline: var(--ring); }
+.tag-picture { display: grid; flex: none; place-items: center; width: 54px; height: 36px; border-radius: var(--radius-xs); background: var(--hover); color: var(--ink-3); object-fit: cover; outline: var(--hair) solid var(--line); outline-offset: calc(var(--hair) * -1); }
 .tag-slug { flex: 1; min-width: 0; overflow: hidden; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .tag-count { flex: none; margin-left: auto; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .tag-list .button { z-index: 1; opacity: 0; }
@@ -699,6 +714,11 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .tag-fields { max-width: 420px; padding-bottom: 12px; }
 /* On a page there is so much room that an answer stays by its name. */
 .tag-fields .prop-name { width: 7em; }
+.tag-fields .tag-picture { width: 126px; height: 84px; border-radius: var(--radius-s); }
+.tag-fields .prop-value:has(> .tag-change) { gap: var(--space-2); }
+.tag-change { margin-block: var(--space-1); border-radius: var(--radius-s); }
+.tag-by { min-width: 0; overflow: hidden; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.tag-by[href]:hover { color: var(--ink); }
 .tag-none { padding: 28px 0; border-top: var(--hair) solid var(--line); color: var(--ink-3); }
 
 .sets { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-8); max-width: 688px; margin: 0 auto; padding: var(--space-3) var(--space-6) calc(var(--space-12) * 2); font: var(--font-row); }
@@ -798,13 +818,17 @@ form.set-row { scroll-margin: 24px; }
 .want-mark .mark { background: none; font-size: 15px; }
 .want-mark .mark i { width: 20px; height: 20px; }
 .want-text { display: grid; flex: 1; min-width: 0; gap: 1px; padding-right: var(--space-3); }
-.want-text b { font-weight: 550; overflow-wrap: anywhere; }
+.want-text b { font: var(--font-row); font-weight: 550; overflow-wrap: anywhere; }
 .want-text a:hover { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .want-text small { font: var(--font-ui); color: var(--ink-3); }
 .want-text dl { display: grid; gap: 1px; font: var(--font-ui); }
 .want-text dl > div { display: flex; gap: var(--space-2); min-width: 0; }
 .want-text dt { flex: none; color: var(--ink-3); }
 .want-text dd { overflow: hidden; margin: 0; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.want-look { padding: 0 var(--space-3) 0 0; text-align: start; }
+.want-look b { display: flex; align-items: center; gap: var(--space-1); }
+.want-look b > .icon { flex: none; color: var(--ink-3); transition: color var(--quick); }
+.want-look:is(:hover, [aria-expanded='true']) b > .icon { color: var(--ink); }
 .want > .button { --h: var(--size-l); }
 
 /* The list and the text as they come out with what is chosen under them. */
@@ -829,7 +853,8 @@ form.set-row { scroll-margin: 24px; }
 .site-on::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--added); }
 .site-new > input { width: 100%; height: 56px; padding: 0 var(--space-4); font: var(--font-lead); }
 .site-end { justify-content: flex-end; }
-.pic > span:has(> img) { height: auto; aspect-ratio: 1200 / 630; }
+.pic > span:has(> :is(img, .pic-rest)) { height: auto; aspect-ratio: 1200 / 630; }
+.pic-rest { font: var(--font-lead); font-weight: 500; }
 .pic > span > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 :is(.site-face, .site-letter, .site-emoji) { flex: none; width: 40px; height: 40px; border-radius: var(--radius-s); }
 .site-letter, .site-emoji { display: grid; place-items: center; background: var(--press); font-size: 18px; font-weight: 600; line-height: 1; color: var(--ink-2); }
@@ -1013,6 +1038,8 @@ a.use:hover { background: var(--hover); }
 .door-tongue button[aria-pressed='true'] { background: none; font-weight: 550; }
 .door-well { display: grid; place-items: center; }
 .stone-flat { display: grid; place-items: center; }
+.stone[data-lies] { animation: stone-lies 500ms ease-out; }
+@keyframes stone-lies { from { opacity: 0; } }
 .stone { display: block; width: max(0px, min(52vw, var(--tall) - 150px, 760px)); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .door-ask { --field: 40px; display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
@@ -1222,7 +1249,11 @@ textarea.title::placeholder { opacity: 0.45; }
 button[data-going] > .icon { animation: breathe 1.8s ease-in-out infinite alternate; }
 button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); }
 
-.cover { position: relative; margin-bottom: var(--space-6); }
+.cover { --most: max(60vh, 360px); position: relative; margin-bottom: var(--space-6); }
+/* As in the text: as wide as it is seen, and what lies on it stays on it. */
+.cover[style] { --seen: min(100%, var(--most) * var(--shape)); --beside: clamp(0px, (100% - var(--seen)) / 2, 100% - 380px); }
+/* For a moment nobody knows how high it is. Then all of it comes, and nothing is pushed away. */
+.cover[data-waits], .cover[data-waits] ~ * { opacity: 0; }
 /* In the room above the title, for who points there or writes the title. Where nothing hovers it stays. */
 .cover-add { --h: var(--size-s); position: absolute; top: var(--space-3); left: calc(56px - var(--sides)); }
 .cover-add + h1 { position: relative; }
@@ -1233,7 +1264,7 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 }
 /* In the corner, in the colour of the page for where the text comes close. */
 .length { position: absolute; z-index: 3; right: calc(var(--taken, 0px) + var(--space-3)); bottom: var(--space-3); padding: var(--space-half) var(--space-1); border-radius: var(--radius-xs); background: var(--page); color: var(--ink-3); font: var(--font-note); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease); }
-.cover img { --round: var(--radius-s); display: block; width: 100%; aspect-ratio: 2.35; border-radius: var(--round); background: var(--hover); object-fit: cover; }
+.cover img { --round: var(--radius-s); display: block; width: var(--seen, 100%); max-height: var(--most); aspect-ratio: var(--shape, auto); margin-inline: auto; border-radius: var(--round); object-fit: contain; }
 .cover-bad { padding: var(--space-5); border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); overflow-wrap: anywhere; }
 
 .ed { position: relative; }
@@ -1303,9 +1334,12 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .prose :is(p, h2, h3, h4) { unicode-bidi: plaintext; }
 .prose :is(pre, code) { direction: ltr; unicode-bidi: isolate; text-align: left; }
 .prose strong { font-weight: 640; }
-/* Nor have these an italic. Korean faces have a weight between; many of the others only regular and bold. */
-em:lang(ko) { font-style: normal; font-weight: 500; }
-em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-style: normal; font-weight: 600; }
+/* The Latin letters that come with Kai have no italic: there all of it slants. */
+:root[data-font='kai'] em:lang(ja) { font-synthesis-style: auto; }
+/* Nor are these slanted, only the Latin letters among them. Korean faces have a weight between; many of the others only regular and bold. */
+em:lang(ko) { font-synthesis-style: none; }
+em:lang(ko):not(:where(strong, h1, h2, h3, h4) *) { font-weight: 500; }
+em:is(:lang(ar), :lang(fa), :lang(he), :lang(hi), :lang(bn), :lang(ta), :lang(th)) { font-weight: 600; font-synthesis-style: none; }
 .prose a { text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--accent) 50%, transparent); text-decoration-thickness: 1px; text-underline-offset: 0.22em; }
 .prose a:hover { text-decoration-color: var(--accent); }
 .prose :is(ul, ol) { padding-inline-start: 1.6em; list-style: disc; }
@@ -1367,6 +1401,23 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ink-added { color: var(--added); background: var(--added-soft); }
 .ink-removed { color: var(--danger); background: var(--danger-soft); }
 .prose pre code { padding: 0; background: none; font: inherit; }
+/* All of it as Markdown: every line as it is written, in the same letters, with the signs stepped back. */
+.ed[data-source] > :not(.ed-source) { display: none; }
+.ed-source > .prose { padding-bottom: max(160px, 30vh); }
+.ed-source > .prose > div { margin: 0; }
+.src-heading, .src-strong { font-weight: 600; }
+.src-sign, .prose .src-heading > .src-sign { color: var(--ink-3); font-weight: 420; }
+.src-code, .src-fenced { font-family: var(--code); font-size: 0.875em; font-variant-ligatures: none; }
+/* The signs of Markdown, where the caret is: letters of the line, only fainter. */
+.prose .md-signs { color: var(--ink-3); font-weight: 420; font-style: normal; letter-spacing: inherit; white-space: normal; cursor: text; }
+.prose .md-address { color: var(--ink-3); }
+.prose span.md-address:hover { color: var(--ink); }
+.prose input.md-address { min-width: 4ch; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; outline: 0; color: var(--ink-2); font: inherit; field-sizing: content; }
+/* In the margin, so that the words of the heading stay where they are. Its number, or what an empty one says, stands before it. */
+.prose [data-signs] { position: relative; }
+.prose [data-signs]::after { content: attr(data-signs); position: absolute; top: 0; inset-inline-end: 100%; margin-inline-end: 0.4em; color: var(--ink-3); font-weight: 420; text-indent: 0; animation: appear var(--quick) var(--ease); }
+/* The buttons stand there too, for who points at it. */
+.ed:has(> .ed-insert[data-heading]) [data-signs]::after { visibility: hidden; }
 .prose hr { margin: 2em 0; border: 0; border-top: var(--hair) solid var(--line-2); cursor: pointer; }
 .prose img, .prose video { max-width: 100%; height: auto; }
 .prose .is-empty::before { content: attr(data-placeholder); float: inline-start; height: 0; color: var(--ink-3); opacity: 0.7; pointer-events: none; }
@@ -1378,7 +1429,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block[data-selected]:is(.ed-toggle, .ed-callout, :is(.ed-audio, .ed-paper):not(:has(.song-field))),
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)),
 .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card, .ed-press-text),
-.ed-html[data-selected] { outline: var(--hair) solid var(--focus); }
+.ed-html[data-selected],
+.ed-paywall[data-selected] > :is(button, span) { outline: var(--hair) solid var(--focus); }
 .prose hr.ProseMirror-selectednode { border-radius: var(--radius-xs); outline-offset: 5px; }
 :is(.ed-toggle, .ed-html)[data-selected] { border-radius: var(--radius-s); outline-offset: 6px; }
 .ed-block[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: var(--radius-s); outline-offset: 2px; }
@@ -1405,13 +1457,22 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-lint-text { text-decoration: underline wavy color-mix(in oklab, var(--danger) 70%, transparent) 1px; text-underline-offset: 0.3em; }
 /* Hangs in the gap under the paragraph, so coming and going moves nothing. */
 .ed-lint::after { content: attr(data-issue); position: absolute; top: calc(100% - 2px); left: 0; max-width: 100%; overflow: hidden; font: 450 12px/18px var(--sans); color: var(--danger); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+/* What is still to be written: TK. */
+.ed-owed { border-radius: 2px; background: color-mix(in oklab, var(--yellow) 24%, transparent); }
+/* Readers do not get it. */
+.prose [data-hidden] { opacity: 0.4; }
+.prose [data-hidden] [data-hidden] { opacity: 1; }
+/* Which way to say the sentence is shown, of how many. */
+.ed-nth { margin-inline: var(--space-half); font: var(--font-note); font-variant-numeric: tabular-nums; color: var(--ink-3); vertical-align: 0.4em; line-height: 0; white-space: nowrap; cursor: default; user-select: none; }
+.ed-nth:hover { color: var(--ink); }
 .ed-note { font-size: 14px; line-height: 1.7; color: var(--ink-2); }
 .ed-note-label { color: var(--ink-3); }
 .ed-note-label[data-number] { font-size: 0; }
 .ed-note-label[data-number]::after { content: attr(data-number); font-size: 14px; font-variant-numeric: tabular-nums; }
 .ed-reference { font-size: 0.72em; vertical-align: 0.42em; line-height: 0; color: var(--accent); }
 .ed-reference[data-number] { font-size: 0; vertical-align: baseline; }
-.ed-reference[data-number]::after { content: attr(data-number); padding-inline: 1px; font-size: 12.5px; vertical-align: 6px; }
+/* The room around it, which moves nothing, is for the pointer. */
+.ed-reference[data-number]::after { content: attr(data-number); margin-inline: -3px; padding: 6px var(--space-1); font-size: 12.5px; vertical-align: 6px; }
 .ed-cite { color: var(--accent); cursor: default; }
 .ed-cite::before { content: attr(data-said); }
 .ed-cite[data-bad] { color: var(--danger); }
@@ -1499,6 +1560,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 68px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }
 .ed-broken p { margin: 0; }
+.ed-broken > span { display: flex; flex: none; gap: var(--space-1); margin-inline-start: auto; }
+.ed-broken:has(> span) { flex-wrap: wrap; }
+.ed-broken:has(> span) > p { flex: 1 0 140px; }
 .ed-broken[data-quiet] { background: var(--hover); }
 .ed-broken[data-quiet] strong { color: inherit; }
 
@@ -1695,6 +1759,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-toggle-in > * > :first-child { margin-top: 0; }
 .ed-toggle-in p { margin: 0 0 0.7em; }
 
+.ed-paywall { display: flex; align-items: center; gap: var(--space-2); margin-block: 1.6em; font: var(--font-ui); color: var(--ink-3); cursor: default; }
+.ed-paywall::before, .ed-paywall::after { content: ''; flex: 1; border-top: var(--hair) solid var(--line-2); }
+.ed-paywall > :is(button, span) { display: flex; align-items: center; gap: var(--space-1); height: var(--size-s); padding: 0 var(--space-2); border-radius: calc(var(--size-s) / 4); }
+.ed-paywall > button:is(:hover, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .ed-press { display: flex; font-family: var(--sans); }
 .ed-press[data-align='center'] { justify-content: center; }
 .ed-press-text { min-width: 88px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--ink); font-size: 15px; font-weight: 550; line-height: 22px; color: var(--page); text-align: center; caret-color: var(--page); }
@@ -1810,6 +1878,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-bar .ed-bar-kind { gap: var(--space-1); }
 .ed-bar-kind .icon:last-child { color: var(--ink-3); }
 /* Where a link leads. The room between the two belongs to it, so that the pointer can go over. */
+.alternatives { max-width: min(400px, calc(100vw - 16px)); }
+.alternatives [role='menuitemradio'] { align-items: flex-start; }
+.alternatives [role='menuitemradio'] > .row-label { white-space: normal; }
 .lead { --round: var(--radius-m); --pad: var(--space-1); padding: var(--pad); }
 .lead::before { content: ''; position: absolute; z-index: -1; inset: calc(var(--space-2) * -1) 0; }
 .lead > a { display: block; border-radius: calc(var(--round) - var(--pad)); font: var(--font-ui); }
@@ -1820,6 +1891,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .lead-post > img { --round: var(--radius-xs); display: block; width: calc(100% + 2 * var(--space-1)); max-width: none; height: 120px; margin: calc(var(--space-1) * -1) calc(var(--space-1) * -1) var(--space-2); border-radius: var(--round); object-fit: cover; }
 .lead-post > b { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-strong); }
 .lead-post > p { display: -webkit-box; overflow: hidden; margin-top: var(--space-1); color: var(--ink-3); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.lead > .lead-note { max-width: 360px; max-height: min(320px, 50vh); padding: var(--space-2) var(--space-3); overflow: hidden auto; font: var(--font-row); line-height: 1.7; }
+.lead-note > p { margin: 0; }
 .ed-bar-line { align-self: center; width: var(--hair); height: 18px; margin: 0 var(--space-1); background: var(--line-2); }
 .ed-bar-menu .menu { min-width: 208px; }
 .ed-link-row { display: flex; align-items: center; }
@@ -1833,7 +1906,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Outline ---------------------------------------------------------------------------------------- */
 
-.outline { position: absolute; top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--line-long) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
+.outline { position: absolute; z-index: var(--z-over); top: 0; bottom: 0; left: calc((100cqi - min(100cqi, var(--line-long) + 112px)) / -2 - 48px); display: none; width: 0; pointer-events: none; }
 @container page (min-width: 900px) { .outline { display: block; } }
 .outline-in { position: sticky; top: 50dvh; display: grid; align-items: center; width: max-content; translate: 0 -50%; }
 .outline-in > * { grid-area: 1 / 1; }
@@ -1878,7 +1951,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(button.trait-is:not(:disabled), .trait-is:has(> .line)):hover, .trait-is[aria-expanded='true'] { background: var(--hover); }
 .trait-is:has(> .line):focus-within { box-shadow: var(--shadow-focus); background: none; }
 :is(.trait-is, .speech-top > span) > .line { flex: 0 1 auto; }
-:is(.trait-is, .speech-top > span) > .line input { field-sizing: content; max-width: 100%; }
+:is(.trait-is, .speech-top > span) > .line input { field-sizing: content; width: auto; min-width: 0; max-width: 100%; }
 .trait-is[data-blank] { color: var(--ink-3); }
 /* What opens a menu, and what is written in, say so before anybody points at them. The signs are `down` and `pencil` of the icons. */
 .trait-is[aria-haspopup] { --hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E"); }
@@ -1902,9 +1975,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .prop-note { width: 100%; padding: var(--space-half) 0 var(--space-1); font: var(--font-note); color: var(--ink-3); }
 /* The note has the next line to itself, and does not press the field to nothing. */
 .prop-value:has(> .prop-note) > .line { flex-basis: 100%; }
-.prop-tall { display: grid; gap: 0; }
+.prop-tall { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .prop-tall .prop-name { width: auto; }
-.prop-tall .prop-name > .room { order: 1; margin-left: auto; }
+.prop-tall .prop-name > :is(.room, .button) { order: 1; margin-left: auto; }
+.prop-tall .prop-name > .button { margin-right: calc(var(--space-3) * -1); }
 /* It reads like the text it is, and is a field once somebody comes near. */
 .panel-in .prop-tall > .field { width: calc(100% + 2 * var(--space-2)); min-height: var(--size-m); margin-inline: calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); background: none; }
 .panel-in .prop-tall > .field:hover:not(:focus-within) { background: var(--hover); }
@@ -1996,9 +2070,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* --- Publishing ---------------------------------------------------------------------------------------------------- */
 
 /* In the line above a text it is a word among signs, and only what it opens has the strong button. */
+/* Always at hand, so it is never the main thing on the page: that is what waits for an answer, or its own panel. */
 :is(.head .publish-button, .head-end > .button-plain:last-child) { margin: 0 var(--space-1); }
-.head .publish-button.button-main, .head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); color: var(--accent); }
-.head .publish-button.button-main:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
+.head .publish-button.button-plain, .head .publish-button.button-plain:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 11%, transparent); font-weight: 550; color: var(--accent); }
+.head .publish-button.button-plain:is(:hover, [aria-expanded='true']):not(:disabled) { background: color-mix(in oklab, var(--accent) 17%, transparent); }
 .publish-button[data-standing='trouble'] { color: var(--danger); }
 .publish-button[data-asked]::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border: 2px solid var(--page); border-radius: 50%; background: var(--accent); box-sizing: content-box; }
 .publish { width: min(320px, calc(100vw - 16px)); max-height: var(--room, 80vh); padding: var(--space-4) var(--space-4) var(--space-3); overflow-y: auto; overscroll-behavior: none; }
@@ -2028,9 +2103,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .step-mark i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-2); }
 [data-state='now'] .step-mark i { width: 12px; height: 12px; border: 1.5px solid var(--line-2); border-top-color: var(--accent); background: none; animation: turn 800ms linear infinite; }
 
-/* Under the text, not under what is open beside it or stands there. `--mid` is the middle of the text. */
+/* `--mid` is the middle of the text, not of what is open beside it or stands there. */
+.sheet { --mid: calc((100% - var(--taken, 0px)) / 2); }
 .sheet:has(> .desk[data-notes='beside']) { --room: calc(100% - var(--taken, 0px)); --mid: max((var(--room) - var(--notes)) / 2, min(var(--room) / 2, var(--room) - var(--notes) - var(--column) / 2)); }
-.sheet:has(> .desk[data-notes='beside']) > .agent-bar { left: var(--mid); }
 /* What is said beside the text fades out above the count, unless there is room for that beside it. */
 .desk[data-notes='beside']:has(> .length)::after {
   --corner: calc(var(--taken, 0px) + var(--space-3));
@@ -2047,10 +2122,22 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
   transition: right var(--slow) var(--ease), opacity var(--quick) var(--ease);
 }
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
-.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); left: calc((100% - var(--taken, 0px)) / 2); display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); translate: -50%; animation: rise var(--base) var(--ease); transition: left var(--slow) var(--ease), max-width var(--slow) var(--ease); }
+/* In the middle by its margins: what is moved there by `translate` is for an anchor in Firefox where it was before. */
+.agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); right: calc(100% - 2 * var(--mid)); left: 0; display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); margin-inline: auto; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); transition: right var(--slow) var(--ease), max-width var(--slow) var(--ease); }
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
+/* What came of it, in one line that never makes the notice wider than it has to be. */
+.agent-made { display: block; overflow: hidden; width: 0; min-width: 100%; font: var(--font-note); font-weight: 450; color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.agent-said:has(> .agent-made)::after { content: ''; display: block; width: 280px; max-width: 100%; }
+/* All of what it says opens it. Its ground is seen when it is pointed at, as far from the edge as the buttons. */
+.agent-look { display: flex; flex: 1; align-items: center; min-width: 0; margin: calc(var(--space-1) * -1) var(--space-3) calc(var(--space-1) * -1) calc(var(--space-2) * -1); padding: var(--space-1) var(--space-2); border-radius: var(--radius-s); text-align: start; transition: background-color var(--quick); }
+.agent-look:hover:not(:disabled) { background: var(--hover); }
+.agent-look:hover:not(:disabled) .agent-line .icon { color: var(--ink); }
+.agent-look > .agent-said { margin-inline-end: 0; }
+.agent-line { display: flex; align-items: center; gap: var(--space-1); line-height: 20px; font-weight: 550; }
+.agent-line > span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.agent-line > .icon { color: var(--ink-3); transition: color var(--quick); }
 /* Open, it is the list of who changed what, with what is done about it below. */
 .agent-open { display: block; width: min(560px, calc(100% - var(--taken, 0px) - 24px)); padding: var(--space-2); }
 /* The change that is looked at is never below it. */
@@ -2071,8 +2158,12 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .part-field > span { margin-right: var(--space-2); color: var(--ink-3); }
 .part-field button { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
 .part-foot { display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
-.part-foot .history-steps { margin: 0 auto 0 0; }
-.agent-bar > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
+.part-foot .history-steps { margin: 0; }
+/* What is only for looking stands at one end, what decides at the other. */
+.part-apart { flex: 1; }
+/* Two grounds side by side need more between them than two words do. */
+.agent-decide + .agent-decide { margin-inline-start: var(--space-1); }
+:is(.agent-bar, .agent-look) > .icon { flex: none; margin-left: var(--space-1); color: var(--ink-2); }
 .translate-said { padding: var(--space-1) var(--space-2) var(--space-2); font-weight: 550; }
 .translate-changed { display: grid; gap: var(--space-2); padding: 0 var(--space-2) var(--space-3); color: var(--ink-2); }
 .translate-changed li { padding-inline-start: var(--space-3); border-inline-start: var(--hair) solid var(--line-2); border-radius: 0; overflow-wrap: anywhere; }
@@ -2100,7 +2191,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* The cards end where the button over them does. */
 .margin { --card: calc(var(--notes) - var(--space-4)); position: relative; z-index: 2; width: var(--notes); margin-left: min(100%, 50% + var(--column) / 2); animation: appear var(--slow) var(--ease); }
 /* Where there is no room beside the text, over it and under the words it is about. */
-.desk[data-notes='over'] .margin { width: 100%; margin-left: 0; pointer-events: none; }
+.desk[data-notes='over'] .margin { z-index: var(--z-over); width: 100%; margin-left: 0; pointer-events: none; }
 .desk[data-notes='over'] .margin-in > .remark { width: 320px; box-shadow: var(--shadow); background: var(--raise); pointer-events: auto; }
 .desk[data-notes='over'] :is(.margin-top, .margin-in > .remark:not([data-active])) { display: none; }
 .margin-top { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; gap: var(--space-1); width: var(--card); padding: var(--space-2) 0; background: var(--page); color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -2334,7 +2425,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
      What an agent says in one line stands in the text's way instead, and stays: without it the text would move under the finger. */
   :root[data-keys] .agent-open, :root[data-keys]:has(.page :focus) .dock:not([data-draft]) { display: none; }
 
-  .head { gap: var(--space-2); height: var(--head); padding: 0 var(--space-5) var(--space-half); container-type: normal; }
+  .head { gap: var(--space-2); height: var(--head); padding: 0 var(--space-5) var(--space-half); }
   /* The page goes under it, and thins out on the way. Nothing does before it is moved. */
   .head::before, :root[data-tabs] .side-foot::before { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(var(--paper, var(--page)) 68%, color-mix(in srgb, var(--paper, var(--page)) 72%, transparent) 82%, transparent); pointer-events: none; }
   @supports (animation-timeline: scroll(root)) {
@@ -2485,8 +2576,8 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .dialog-pictures { width: 100vw; max-width: none; height: calc(var(--tall) - 40px); max-height: none; margin: auto 0 0; border-radius: var(--round) var(--round) 0 0; }
   .dialog-pictures[open] { animation: up 260ms var(--ease); }
   .wall { --row: 118px; gap: 6px; }
-  .cover { margin: -20px -20px 20px; }
-  .cover img { --round: 0px; aspect-ratio: 1.9; border-radius: 0; }
+  .cover { --most: 78vh; margin: -20px -20px 20px; }
+  .cover img { --round: 0px; border-radius: 0; }
   .cover figcaption { padding: 0 20px; }
   .ed-toggle-top { margin-inline-start: -4px; }
   .ed-link-image { width: 96px; }
@@ -2557,9 +2648,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .set-fold > .set-row:not(:lang(zh)) > div:has(> .segments) { grid-column: 1 / -1; }
   .set-fold > .set-row:not(:lang(zh)) .segments { width: 100%; }
   /* Between the line at the top and the text, where it lies over nothing. Only while the changes are gone through does it stay at hand. */
-  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); translate: none; }
+  .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
-  :root:has(.agent-bar:not(.agent-open)) .said { bottom: calc(var(--low) + max(20px, var(--foot))); }
+  :root:has(.agent-bar:not(.agent-open)) .said { bottom: var(--above); justify-self: auto; }
   .dock { position: fixed; bottom: var(--low); }
   /* Under it, for as long as it is on its way with the keyboard. */
   .dock::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 100vh; background: inherit; }
@@ -2574,16 +2665,25 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) .whose { --face: 24px; --over: 8px; }
   .agent-bar:not(.agent-open) .whose > .mark-letter { font-size: 11px; }
   .agent-bar .whose > :nth-child(n + 3) { display: none; }
+  /* Further out and smaller, or nothing would be left of the letter. */
+  .agent-whose > .icon { --icon: 11px; right: -5px; bottom: -5px; padding: 1.5px; background: linear-gradient(var(--hover), var(--hover)), var(--page); }
+  .agent-bar:not(.agent-open) .agent-whose + .agent-said { margin-inline-start: 10px; }
+  /* That it is to go out stands on the button for that already. */
+  .entry-rest > .icon:not(:last-child) { display: none; }
+  .agent-bar .entry-rest.entry-rest:not(.button-icon) { --sides: var(--space-2); margin-inline-start: var(--space-1); }
+  .entry-rest::before { inset-inline-start: calc(var(--space-half) * -1); }
   .agent-bar:not(.agent-open) .agent-said { margin: 0 4px 0 6px; }
   .agent-bar:not(.agent-open) .agent-said p { -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; }
-  .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-decide) { display: none; }
+  .agent-bar:not(.agent-open) :is(.agent-said p + p, .agent-made, .agent-decide) { display: none; }
+  .agent-bar:not(.agent-open) .agent-line { font: var(--font-touch-second); }
+  .agent-look { min-height: var(--size-finger); margin-inline: calc(var(--space-2) * -1) 0; }
   .agent-bar .button:not(.button-icon) { --sides: var(--space-3); flex: none; }
   .agent-bar .button-plain:not(.button-icon) { --sides: calc(var(--h) / 2); }
   /* One size for the whole line. What changed is darker, and nothing in it is heavier. */
   .agent-bar:not(.agent-open) .agent-said p { font: var(--font-touch-second); }
-  .agent-bar .entry-rest { color: var(--ink-2); }
   .part-who time { font: var(--font-touch-note); }
   .part-foot { gap: 0; }
+  .agent-decide + .agent-decide { margin-inline-start: var(--space-2); }
   .part-foot .button-icon { width: 30px; }
 }
 
@@ -2670,6 +2770,10 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   /* No gutter to stand in, and nothing to hover with: at the end of the empty line. */
   .ed-insert, .ed-insert[data-fold] { right: -8px; left: auto; margin: 0; padding: 0; }
   .ed-grip { display: none; }
+  .prose :is(h2, h3, h4) { transition: text-indent var(--quick) var(--ease); }
+  .prose [data-signs] { text-indent: calc(var(--signs) * 0.65em + 0.3em); }
+  .prose [data-signs]::after { inset-inline: 0 auto; margin: 0; }
+  .ed:has(> .ed-insert[data-heading]) [data-signs]::after { visibility: visible; }
   .ed-insert .button { width: var(--h); }
   .side-space > .button { top: calc(50% - 18px); }
   .side-space:not(:has(.side-naming)) > .side-row { padding-right: calc(36px + var(--space-1)); }
@@ -2724,7 +2828,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .lend-found button:is(:hover, :focus-visible) { background: var(--hover); }
 .lend-people { max-height: min(320px, 45vh); margin-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
-.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; }
+.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; font: var(--font-row); }
 .lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lend-name > span:not(.ask) { margin-left: var(--space-2); color: var(--ink-3); }
 .lend-what { display: flex; align-items: center; gap: var(--space-half); }
@@ -2748,7 +2852,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-knocks { margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--hair) solid var(--line); }
 .lend-knocks .lend-one { gap: var(--space-2); }
 .lend-knocks .lend-name { padding-left: var(--space-1); }
-.lend-knocks .button:last-child { margin-right: calc(var(--space-1) * -1); }
 .lend-asked { min-width: 18px; margin-left: var(--space-half); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 550 11px/18px var(--sans); text-align: center; }
 .head-told { flex: none; color: var(--ink-3); }
 

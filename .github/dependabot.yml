@@ -18,6 +18,8 @@ updates:
     ignore:
       # @tiptap/markdown reads with marked 17, and there should be one of it.
       - { dependency-name: marked, versions: ['>=18'] }
+      # 1.0 to 3.0 are of 2019 and another program, which had the name before. Take this away once ours comes to 1.
+      - { dependency-name: tla, versions: ['>=1'] }
 
   - package-ecosystem: bun
     directory: /packages/astro

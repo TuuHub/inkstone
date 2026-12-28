@@ -4,11 +4,14 @@
 import type { JSONContent } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
+import { ASIDES, forReaders } from './aside.ts';
 import type { CalloutColor } from './cards.ts';
 import { CJK } from '../../tiptap/src/cjk.ts';
 import { placed, saidMaths } from './maths.ts';
 import { parseMusicDirective, type SongSource } from './songs.ts';
 import { REFERENCES } from './paper.ts';
+import { liftPaywall, PAYWALL, paywallIn } from './paywall.ts';
+import { isPaywallSign } from './paywall-sign.ts';
 
 const wide = new RegExp(`[${CJK}]`, 'u');
 const LETTER = /[^\s\p{P}\p{S}]/u;
@@ -173,12 +176,13 @@ export function teachMarkdown(marked: unknown): void {
         const thing = readThing(src);
         const token = thing ? { raw: thing, text: thing } : usual(this).html.call(this, src);
         if (!token) return undefined;
+        if (isPaywallSign(token.raw)) return { type: PAYWALL, raw: token.raw };
         if (/^\s*<!--[\s\S]*-->\s*$/u.test(token.raw)) return { type: 'space', raw: token.raw };
         return TAG.test(token.text.trimStart()) ? { type: 'code', codeBlockStyle: 'indented', raw: token.raw, lang: 'html raw', text: token.text.trim() } : false;
       },
       tag(this: Tokenizer, src: string) {
         const token = usual(this).tag.call(this, src);
-        if (!token || !TAG.test(token.raw)) return token?.raw.startsWith('<!--') ? { type: 'nothing', raw: token.raw } : false;
+        if (!token || !TAG.test(token.raw)) return token?.raw.startsWith('<!--') ? { type: isPaywallSign(token.raw) ? PAYWALL : 'nothing', raw: token.raw } : false;
         if (/^<br\b/iu.test(token.raw)) return { type: 'br', raw: token.raw };
         if (/^<img\b/iu.test(token.raw) && attribute(token.raw, 'src')) return { type: 'image', raw: token.raw, href: attribute(token.raw, 'src'), title: null, text: attribute(token.raw, 'alt') };
         if (THING.test(token.raw)) return { type: 'text', raw: token.raw, text: token.raw };
@@ -337,7 +341,7 @@ function parted(node: JSONContent): JSONContent {
   if (marks && marks.length < node.marks!.length) return parted({ ...node, marks });
   if (!marks || marks.length < 2 || !marks.some(({ type }) => type === 'code')) return node;
   const link = marks.some(({ type }) => type === 'link');
-  return { ...node, marks: marks.filter(({ type }) => (type === 'code') !== link) };
+  return { ...node, marks: marks.filter(({ type }) => ASIDES.has(type) || (type === 'code') !== link) };
 }
 
 /** The line under a table that begins with a colon is what stands over it. */
@@ -354,7 +358,7 @@ function captioned(content: JSONContent[]): JSONContent[] {
 
 /** Parsed Markdown brought to what a post allows, songs and pictures in their places. */
 export function settle(content: JSONContent[], sources: SongSource[]): JSONContent[] {
-  return captioned(content).map(parted).flatMap((node): JSONContent[] => {
+  return captioned(content).map(parted).flatMap(liftPaywall).flatMap((node): JSONContent[] => {
     if (node.type === 'paragraph') {
       const music = parseMusicDirective(plainText(node), sources);
       return music ? [{ type: 'music', attrs: { ...music } }] : liftFigures(node).flatMap((part) => (part.type === 'paragraph' ? splitNotes(part) : [part]));
@@ -383,8 +387,10 @@ const withMaths = (node: JSONContent): JSONContent => (node.type === 'math' ? { 
 /** The first lines a reader gets, for lists and search results. */
 export function openingOf(node: ProseMirrorNode, length = 120): string {
   let text = '';
-  node.forEach((block) => {
-    if (text.length >= length) return;
+  const { node: seen } = forReaders(node);
+  const end = paywallIn(seen);
+  seen.forEach((block, _, index) => {
+    if (text.length >= length || (end >= 0 && index >= end)) return;
     // Between two lines that are said, the formula they speak of.
     if (block.type.name === 'equation' && text) text += `${saidMaths(String(block.attrs.tex))} `;
     if (block.type.name !== 'paragraph') return;
@@ -397,4 +403,5 @@ export function openingOf(node: ProseMirrorNode, length = 120): string {
   return text.length > length ? `${text.slice(0, length).trimEnd()}…` : text;
 }
 
-export const wordsIn = (node: ProseMirrorNode) => countWords(node.textBetween(0, node.content.size, '\n', '').replace(/^\s*\[![^\n]*\]\s*$/gmu, ''));
+const saidIn = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, '\n', '');
+export const wordsIn = (node: ProseMirrorNode) => countWords(saidIn(forReaders(node).node).replace(/^\s*\[![^\n]*\]\s*$/gmu, ''));

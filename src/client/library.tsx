@@ -19,6 +19,7 @@ import type { AgentState } from '#core/shared/protocol.ts';
 import { markupOf } from '#text/html.ts';
 import { openingOf, settle, teachMarkdown, wordsIn } from '#text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
+import { paywallIn } from '#text/paywall.ts';
 import { keepWords } from '#text/spell.ts';
 import { calledIn } from '#core/shared/templates.ts';
 import { locale, t } from '#core/shared/words.ts';
@@ -274,7 +275,7 @@ export function useText(body: string): { doc: Y.Doc } | null {
 export interface Reading {
   issues: Issue[];
   /** `behind`: what the original says that this one does not yet. */
-  texts: Record<string, { words: number; opening: string; empty: boolean; behind: Behind | null }>;
+  texts: Record<string, { words: number; opening: string; empty: boolean; /** Whether it stops being for everybody somewhere. */ gated: boolean; behind: Behind | null }>;
   /** What the original is now, to keep beside a translation of it. */
   marks: string;
   /** Whether nothing of it is still on its way here. */
@@ -299,8 +300,10 @@ export function useReading(post: Post): Reading {
     const open = langs.split(',').map((lang) => ({ lang, held: sync.open(bodyId(latest.current, lang)) }));
     let timer = 0;
     let gone = false;
+    // Until they are read from the disk they look as if nobody had written them, and would be offered to be translated.
+    let isRead = false;
     const look = () => {
-      if (gone) return;
+      if (gone || !isRead) return;
       const here = open.filter(({ lang }) => !sync.awaits(bodyId(latest.current, lang)));
       const texts: CheckedText[] = here.map(({ lang, held }) => {
         const node = read(held.doc);
@@ -311,7 +314,7 @@ export function useReading(post: Post): Reading {
       setReading({
         issues: checkPost(latest.current, texts, host.grammar, fields.current, { origin, languages: sync.settings.languages, posts: (id) => sync.posts.find((other) => other.id === id) }),
         texts: Object.fromEntries(texts.map(({ lang, node, opening }) => [lang, {
-          words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom,
+          words: wordsIn(node), opening, empty: node.textContent === '' && node.childCount <= 1 && !node.firstChild?.isAtom, gated: paywallIn(node) >= 0,
           behind: many && behindOf(madeFrom(latest.current, lang), latest.current.title, many),
         }])),
         marks: many ? marksOf(latest.current.title, many) : '',
@@ -324,7 +327,7 @@ export function useReading(post: Post): Reading {
     };
     again.current = soon;
     for (const { held } of open) held.doc.on('update', soon);
-    void Promise.all(open.map(({ held }) => held.ready)).then(look);
+    void Promise.allSettled(open.map(({ held }) => held.ready)).then(() => { isRead = true; look(); });
     return () => {
       gone = true;
       window.clearTimeout(timer);

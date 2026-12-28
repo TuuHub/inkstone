@@ -4,13 +4,13 @@ The page shows what you write: the text, its title, its cover and its authors. T
 
 ## Put something in
 
-Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text.
+Press `/` on an empty line, or the + beside it: pictures, galleries, video, audio, files, tables, formulas, callouts, link cards, footnotes and more. What most texts need is there at once, and the rest under **More**. Type after the slash to find any of it by name. The three you used last come first. A footnote is written at the end, and Enter goes back to its number in the text. Rest the pointer on the number to read the whole note there.
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
 Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
 
-Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
+Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. Lines that a PDF has broken are paragraphs again. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
 
 A PDF, a Word or Excel file, an EPUB or a zip becomes a card that readers download it from. The title on the card can be changed; the file keeps its own name.
 
@@ -23,6 +23,8 @@ The panel for pictures begins with those your posts already show, the last used 
 Pictures in a gallery can each have a caption: point at one and press the **T**. The caption under the gallery is for all of them.
 
 The line under a cover is one text, the photographer included: change it, or paste an address over some words to link them. A picture from Unsplash brings its credit along.
+
+On an empty line, a link to words on a page (**Copy Link with Highlight** in Safari, **Copy link to highlight** in Chrome) becomes a quote of them with the page under it. So does an excerpt copied from Apple Books, with its title and author. A link to a long passage only knows its first and last words, and stays a link.
 
 To cut a picture down, point at it and press **Crop**: drag the frame, or take a shape such as 1:1 or 16:9. Works for galleries and covers too. `⌘Z` brings the whole picture back, for a cover the **Undo** in the notice. Pictures that move and drawings (GIF, SVG) stay as they are.
 
@@ -43,13 +45,19 @@ To cut a picture down, point at it and press **Crop**: drag the frame, or take a
 
 A code block shows its language in the corner: click it to choose another, and the colours follow. ```` ```js ```` starts one that knows from the beginning, and one from the menu begins as you last chose. The page icon beside the language puts the name of a file above the code, which goes to your site as `title="…"`.
 
-`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text. With words selected, a backtick makes them code, `*` italic and `**` bold.
+`| Day | Weather |` and Enter makes a table with these two columns. Three backticks on a line of their own end the code again, and `⌘A` in it selects the code, a second time the whole text.
+
+With words selected, a backtick makes them code, `*` or `_` italic and `**` bold. A quote or a bracket goes around them, such as `"`, `(` or `《`, also in the title. The same key again takes it away. Inside a pair of the same kind they take turns: `〈〉` in `《》`, single quotes in double ones.
+
+On a Chinese keyboard, full-width signs work like the usual ones: `～～word～～` is struck through, `＝＝word＝＝` a highlight, `￥x^2￥` a formula and `【……1】` a footnote's number. An amount such as ￥30 stays as it is. You can turn this off under **Settings, Writing**.
 
 A web address you type becomes a link, also before a full stop. The name of a file such as `README.md` does not.
 
 Where a post begins with code, a table or a picture, Enter in the title makes a line above it.
 
 Markdown you paste turns into the real thing. `⌘/` lists everything the editor understands.
+
+`⌘'` shows the whole text as Markdown to write in, and once more brings it back. It is under `⋯` too, also on a phone.
 
 What you copy keeps its look where that is possible. A chat or a terminal takes words alone: there, lists come with `-` and `1.`, and tables with tabs between their cells.
 
@@ -107,9 +115,27 @@ To put it in, press `/` and type its name. What was put in is a copy: changing i
 
 Templates and snippets are never published and are in no list of posts. An agent can use and make them too.
 
+## Leave something for later
+
+Write `TK` where a number or a name is still missing, and write on. It is marked in the text, and before you publish you are told how many are left. 待补 does the same in Chinese.
+
 ## Move things around
 
 Drag a block by the handle at its left, or use `⌥↑` and `⌥↓`. A click on the handle turns it into something else, copies it or deletes it.
+
+Hold `⌘` and click to select a whole sentence. `⌥↑` and `⌥↓` then move that sentence within its paragraph. A second click selects the paragraph.
+
+## Several ways to say it
+
+Not sure how to put a sentence? With the caret in it, press `⌘⇧↵`, or select some words and choose **Add alternative** under **Aa**. What was there is kept, and you write the new one in its place.
+
+The number after it, such as `2/3`, says which one you are looking at. A click goes to the next, and resting on it lists them all. Once you have decided, choose **Keep only this one**. Readers get only the one that shows.
+
+## Hide words from readers
+
+To keep words out of a post without deleting them, select them and choose **Hide from readers** under **Aa**. They fade and stay where they are. **Show to readers**, in the same place, brings them back.
+
+Hidden words are not counted, and are not on the page, behind a shared link, read out, translated or in the export of a post. Those who write with you and your agents do see them. Only words can be hidden, not a block such as a picture.
 
 ## In the middle or at the right
 
@@ -134,9 +160,17 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 
 Add languages to a post under `⋯`, **Add translation**, as many as you like, and write a translation beside its original. The ones you use often come first there, and any other is under **Other languages…**. In a translation that is still empty, press `/` to have it translated, or to begin with a copy of the original. Which ones you use often, and whether new posts start with them, is under **Settings, Writing**. The button with the language, over the text, leads from one to the other. It says how far each one is, and can have all of them translated or updated at once.
 
-Change the original later, and that button has a dot. The translation then says at its foot in how many places the original has changed, and **Show changes** shows which. Ask an agent to update it, which changes only what no longer matches, or press **Mark as up to date** once you have seen to it yourself. With no agent, the [model you connected](ai.md) does both: it writes an empty translation, and puts its changes to one that is there beside the text as suggestions. The post goes to that service then. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
+Change the original later, and that button has a dot. The translation then says at its foot in how many places the original has changed. Press that line to see which. Ask an agent to update it, which changes only what no longer matches, or press **Mark as up to date** once you have seen to it yourself. With no agent, the [model you connected](ai.md) does both: it writes an empty translation, and puts its changes to one that is there beside the text as suggestions. The post goes to that service then. For a translation that was there before, choose **Tell me when the original changes** behind the same button.
 
 A translation that is not ready can stay in while the rest goes out: turn off **Publish … as well** where you publish. If readers have an older one, they keep it. To take a language away from them, take it off the post.
+
+## Write as in plain Markdown
+
+Turn on **Markdown mode** under **Settings, Writing**, or press `⌘K` and look for `Markdown`. It is off to begin with, and is for your own editor: the text stays the same.
+
+The signs then come back wherever the caret is: `**` on both sides of bold words, `(…)` for the address of a link, `##` beside a heading. They are letters like any others. Take one `*` away and the words are no longer bold, write it again and they are. Click the `…` to see the address and change it. At the beginning of a heading, `#` makes it one level smaller and `⌫` one larger.
+
+On a computer the floating tools are away too, as the shortcuts and `/` do the same. To hide words from readers or keep a snippet you need the bar, so turn the mode off first. A phone has no shortcuts, and keeps the bar.
 
 ## The way you like it
 
@@ -144,7 +178,7 @@ Under **Settings, Writing** you choose the font, size, line height and width of 
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
 - **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
-- **Typing aids**: spell check, and smart punctuation. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. `⌘Z` right after brings back what you typed.
+- **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
 
@@ -178,7 +212,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. **Show changes** marks them in the text and lists them by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
+A post an agent has changed says so at its foot until you have looked. Press what it says, and the changes are marked in the text and listed by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 

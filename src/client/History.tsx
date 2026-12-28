@@ -7,10 +7,10 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import * as Y from 'yjs';
 
 import { Caption } from './CaptionField.tsx';
+import { coverAt, CoverFigure } from './Cover.tsx';
 import { lineOf } from '#core/shared/caption.ts';
 import { bodyId, inLang, type Credit, type Fact, type PictureBy, type Post, type PostFields } from '#core/shared/model.ts';
 import type { Past } from '#core/shared/past.ts';
-import { atWidth } from '#core/shared/pictures.ts';
 import { spellsOf, timesOf } from '#core/shared/spells.ts';
 import { listed, locale, t } from '#core/shared/words.ts';
 import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
@@ -20,6 +20,7 @@ import { Writing } from './editor/Writing.tsx';
 import { allows, isMe, languageName, nameOf, titleOf, useWorld, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { FIELD_NAMES } from './parts.tsx';
+import { LEVEL_NAMES } from './names.ts';
 import { Img } from './ui/Img.tsx';
 import { ago, Button, day, Dialog, moment, say, Switch } from './ui/ui.tsx';
 import { undoing } from './undo.ts';
@@ -282,6 +283,7 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     if (typeof value === 'boolean') return t(value === (field !== 'noindex') ? 'On' : 'Off');
     if (field === 'visibility') return value === 'unlisted' ? t('Unlisted') : value === 'page' ? t('Page') : t('Everyone');
     if (field === 'comments') return value === 'closed' ? t('Close') : value === 'verified' ? t('Verified people') : t('Everyone');
+    if (field === 'paywall') return LEVEL_NAMES[value as keyof typeof LEVEL_NAMES] ?? '';
     if (field === 'publishedAt' && value) return moment(String(value));
     if (!Array.isArray(value)) return String(value ?? '');
     if (field === 'langs' || field === 'keptBack') return listed((value as string[]).map(languageName));
@@ -295,10 +297,10 @@ function Stood({ past, world, lang }: { past: Past; world: World; lang: string }
     <article className="column version">
       {field === 'shareImage' && was.shareImage
         ? (
-          <figure className="cover">
-            <Img key={String(was.shareImage)} src={atWidth(String(was.shareImage), 1600)} alt={String(was.shareImageAlt ?? '')} referrerPolicy="no-referrer" />
+          <CoverFigure src={coverAt({ shareImage: String(was.shareImage) })}>
+            <Img key={String(was.shareImage)} src={coverAt({ shareImage: String(was.shareImage) })} alt={String(was.shareImageAlt ?? '')} referrerPolicy="no-referrer" />
             {caption.length > 0 && <figcaption className="ed-caption"><Caption line={caption} /></figcaption>}
-          </figure>
+          </CoverFigure>
         )
         : <><p className="past-name">{fieldName(past)}</p><p className="past-text" lang={lang}>{!isBlank(now[field]) && <ins className="ed-put">{words(now[field])}</ins>}<del className="ed-cut">{words(was[field])}</del></p></>}
     </article>

@@ -113,6 +113,7 @@ export interface Space {
   draws?: string[];
   card?: string;
   card_theme?: string;
+  card_over?: boolean;
   fields?: Field[];
   says_itself?: {
     address?: string;
@@ -249,7 +250,7 @@ export interface Operations {
     generator?: 'hugo' | 'hexo' | 'other';
     /** Where a post goes, such as content/posts/{slug}.{lang}.md. The site's usual language does without the {lang} part. */
     place?: string;
-    /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
+    /** The lines on top of a page, in YAML, as the site's theme wants them. Blanks: {title} {slug} {lang} {date} {updated} {description} {excerpt} {tags} {authors} {cover} {cover_alt} {cover_caption} {share_image} {canonical} {featured} {noindex} {unlisted} {access} {list} {comments} {words} {former}, and {fields.rating} for a field of the site's own, which goes in under its name when it is not placed. A line with nothing to say is left out. */
     front?: string;
     /** Writes every published post there. For after connecting it or changing how pages are written. */
     send_all?: boolean;
@@ -301,19 +302,19 @@ export interface Operations {
     seo_title?: string;
     /** Only when search results should not say the excerpt. */
     seo_description?: string;
-    /** The last part of the address, one for all languages. Words joined by hyphens. */
+    /** Last part of the address, for all languages. Words joined by hyphens. */
     slug?: string;
     /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
     /** At the top of lists. */
     featured?: boolean;
-    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: such as an About, in no list. unlisted: anyone with the address can read it, in no list or search. */
     visibility?: 'public' | 'page' | 'unlisted';
-    /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
+    /** How far along a draft is, in a space that says so. ready: only publishing is left, or nothing in a space for notes. It asks nobody; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
+    /** Puts a draft away until a day such as 2026-05-01, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -328,18 +329,22 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
+    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
+    /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: the lowest first. */
+    /** Where sorted by hand: the lowest first. */
     order?: number;
+    /** Title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
-    /** Ask search engines to leave it out. */
+    /** Keeps it out of search engines. */
     noindex?: boolean;
+    /** Who reads on below a line <!--members-only-->. */
+    paywall?: 'paid' | 'members';
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
     /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
@@ -558,7 +563,7 @@ export interface Operations {
   list_spaces(input?: Record<string, never>, how?: How): Promise<{ spaces: Space[] }>;
 
   /** The tags in use, with how many posts carry each. */
-  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; posts: number }[] }>;
+  list_tags(input?: Record<string, never>, how?: How): Promise<{ tags: { name: string; slug: string; image: string; posts: number }[] }>;
 
   /** The posts and notes that were deleted in the last 30 days, the latest first. After that they are gone for good. */
   list_trash(input?: Record<string, never>, how?: How): Promise<{
@@ -671,8 +676,10 @@ export interface Operations {
     linked_from: { id: string; title: string }[];
     release?: Release | null;
     canonical?: string;
+    card_over?: boolean | null;
     comments?: 'closed' | 'open' | 'verified';
     noindex?: boolean;
+    paywall?: 'members' | 'paid';
     share_image?: string;
     share_image_alt?: string;
     share_image_caption?: string;
@@ -831,10 +838,12 @@ export interface Operations {
     draws?: string[];
     /** The lowest stands first. */
     order?: number;
-    /** For a site: the service that draws the picture shared links show for a post without a cover. The address of an OGIS, or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang} or {ts} where wanted. https://og.tuuhub.com when never set. Empty for none. */
+    /** For a site: what draws the picture of shared links where there is no cover: an OGIS (?date= leaves the date off), or any address with {title} in it, and {excerpt}, {site}, {author}, {tag}, {date}, {lang}, {image} or {ts}. https://og.tuuhub.com when never set. Empty for none. */
     card?: string;
     /** For a site with an OGIS: the look, one of pixel, modern, editorial, swiss, terminal, gallery, postcard, bauhaus, blueprint, oil, minimal. */
     card_theme?: string;
+    /** Also over covers. */
+    card_over?: boolean;
     /** For a site: what it asks of each post besides, such as a rating. The site gets the answers by their keys. Replaces the list: read it before and keep the rest. A key that changes leaves the answers given so far behind. */
     fields?: {
       /** What the site knows it by: small latin letters, digits and -. */
@@ -866,7 +875,24 @@ export interface Operations {
     lang?: string;
     /** The last part of its address. */
     slug?: string;
-  }, how?: How): Promise<{ slug: string; name: string; id: string; stands_now?: Record<string, unknown>; note?: string }>;
+    /** The picture a site puts behind its name, by its address. Empty for none. It takes the permission to publish. */
+    image?: string;
+    /** Comes by itself from find_photos. */
+    image_by?: {
+      /** Whose picture it is. */
+      name?: string;
+      /** Where they are found. */
+      url?: string;
+    } | null;
+  }, how?: How): Promise<{
+    slug: string;
+    name: string;
+    image: string;
+    imageBy: { name: string; url: string } | null;
+    id: string;
+    stands_now?: Record<string, unknown>;
+    note?: string;
+  }>;
 
   /** How often all of this is copied, and how many copies stay. Says how it stands and which copies there are: beside the library, and in a drive elsewhere when the owner has connected one. Only the owner can connect a drive, take a copy away or go back to one. */
   set_backups(input?: {
@@ -906,19 +932,19 @@ export interface Operations {
     seo_title?: string;
     /** Only when search results should not say the excerpt. */
     seo_description?: string;
-    /** The last part of the address, one for all languages. Words joined by hyphens. */
+    /** Last part of the address, for all languages. Words joined by hyphens. */
     slug?: string;
     /** Tag names, the main one first. New names become new tags; look at list_tags first. */
     tags?: string[];
     /** At the top of lists. */
     featured?: boolean;
-    /** page: no post, such as an About, so in no list. unlisted: anyone with the address can read it, no list or search shows it. */
+    /** page: such as an About, in no list. unlisted: anyone with the address can read it, in no list or search. */
     visibility?: 'public' | 'page' | 'unlisted';
-    /** How far along a draft is, in a space that says so. ready: only its publishing is left, or in a space for notes nothing. It asks nobody for anything; publish_post does. */
+    /** How far along a draft is, in a space that says so. ready: only publishing is left, or nothing in a space for notes. It asks nobody; publish_post does. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Puts a draft out of the way: a day such as 2026-05-01 on which it comes back, or "someday". Empty brings it back now. */
+    /** Puts a draft away until a day such as 2026-05-01, or "someday". Empty brings it back now. */
     deferred?: string;
-    /** The cover: address of the picture for lists, link previews and the top of the page. */
+    /** The cover, by its address. */
     share_image?: string;
     /** What it shows. */
     share_image_alt?: string;
@@ -933,18 +959,22 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. The day it goes out when left alone. */
+    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
     published_at?: string;
-    /** Where it is kept: id or name. Moved into a site's space a note becomes a draft. What lies under it comes along to a space sorted by hand, not by date. */
+    /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
     /** In a space sorted by hand: the id of its parent. Empty for the top. */
     under?: string;
-    /** In a space sorted by hand: the lowest first. */
+    /** Where sorted by hand: the lowest first. */
     order?: number;
+    /** Title over the cover on shared links. */
+    card_over?: boolean;
     /** Where it first appeared, if elsewhere. */
     canonical?: string;
-    /** Ask search engines to leave it out. */
+    /** Keeps it out of search engines. */
     noindex?: boolean;
+    /** Who reads on below a line <!--members-only-->. */
+    paywall?: 'paid' | 'members';
     /** The languages it comes in besides its own. Writing in one adds it; one taken out keeps its text, unpublished. */
     translations?: string[];
     /** Its look on paper, facts under the title such as the course, how headings are numbered. {} tells all it takes. */
@@ -1006,17 +1036,21 @@ export interface Operations {
     space_between_scripts?: boolean;
     /** Keeps the line that is written at one height. With sentence or paragraph, all but that steps back. */
     focus?: 'off' | 'typewriter' | 'sentence' | 'paragraph';
+    /** Its signs show at the caret, with no floating tools on a computer. */
+    markdown_mode?: boolean;
     /** How long the text is, over it. */
     length?: boolean;
     /** Marks words the browser does not know. */
     spelling?: boolean;
     /** Straight quotes, -- and ... become what they stand for as they are typed. */
     smart_punctuation?: boolean;
+    /** Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $. */
+    full_width_signs?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
     /** What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
     reminders?: ('due' | 'comments' | 'agents')[];
-    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓. */
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, source ⌘', create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
@@ -1037,13 +1071,16 @@ export interface Operations {
     indent: boolean;
     space_between_scripts: boolean;
     focus: 'off' | 'paragraph' | 'sentence' | 'typewriter';
+    markdown_mode: boolean;
     length: boolean;
     spelling: boolean;
     smart_punctuation: boolean;
+    full_width_signs: boolean;
     floating_tools: boolean;
     reminders: ('agents' | 'comments' | 'due')[];
     shortcuts: {
       all?: string | null;
+      alternative?: string | null;
       archive?: string | null;
       block?: string | null;
       bold?: string | null;
@@ -1082,6 +1119,7 @@ export interface Operations {
       search?: string | null;
       settings?: string | null;
       side?: string | null;
+      source?: string | null;
       spaces?: string | null;
       status?: string | null;
       strike?: string | null;

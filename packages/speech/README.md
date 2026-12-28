@@ -69,7 +69,7 @@ const { mp3, seconds, times } = await joinMp3(sounds);
 
 ## When it goes wrong
 
-A piece is tried again where that may help. After that, a `SpeechError` says what it was in
+A piece is tried again where that may help: `speak` takes how often, and after how long, as its last argument, `{ again: 2, wait: 1500 }`. After that, a `SpeechError` says what it was in
 `kind`:
 
 | `kind` | |
@@ -94,6 +94,7 @@ keep them out of your own network there.
 | `toMp3(bytes)` | A WAV of any kind, or an MP3 with covers and tags, as a plain MP3 |
 | `splitText`, `pronounced`, `withCues` | What `readAloud` does to a text before it is read |
 
-MP3 is made by [lamejs](https://github.com/shijinyu/lamejs), a port of LAME under the LGPL,
+Gemini, OpenAI and services like it are asked through the [AI SDK](https://ai-sdk.dev), which
+is built in. MP3 is made by [lamejs](https://github.com/shijinyu/lamejs), a port of LAME under the LGPL,
 which is installed beside this and only loaded where a maker sends a WAV. Everything else here
 is MIT. It comes from [Inkstone](https://github.com/TuuHub/inkstone).

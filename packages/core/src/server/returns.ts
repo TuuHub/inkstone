@@ -7,11 +7,11 @@ import type { JSONContent } from '@tiptap/core';
 import { align } from '../../../merge/src/index.ts';
 import { bodyId, inLang, langField, type ByLanguage, type Post, type PostFields } from '../shared/model.ts';
 import { linkTo } from '../shared/text/posts.ts';
+import { together } from '../shared/together.ts';
 import type { Published } from './release.ts';
 import type { Remarks } from './remarks.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
-import { together } from './together.ts';
 import type { UnreadEdits } from './unread.ts';
 import { contentOf } from './out.ts';
 
@@ -114,6 +114,7 @@ export function blockOf(node: Lexical, home: Home): JSONContent | null {
       }
       case 'image': return { type: 'figure', attrs: { src: home(said('src')), alt: said('alt'), href: said('href') && home(said('href')), w: Number(node.width) || null, h: Number(node.height) || null, ...(['wide', 'full'].includes(said('cardWidth')) ? { width: said('cardWidth') } : {}) }, content: lineOf(said('caption'), home) };
       case 'callout': return { type: 'callout', attrs: { emoji: said('calloutEmoji'), color: said('backgroundColor') }, content: lineOf(said('calloutText'), home) };
+      case 'paywall': return { type: 'paywall' };
       case 'html': return { type: 'htmlBlock', attrs: { html: said('html') } };
       default: return null;
     }

@@ -1,5 +1,6 @@
 // The text of a post: what it may hold, and the same as Markdown, HTML and JSON.
 
+export { forReaders, type ForReaders } from './aside.ts';
 export type { FileOptions, Picture, Width } from './cards.ts';
 export { checkDirective, songRule, writeMark, type AttributeRule, type DirectiveCheck, type Rule, type Rules } from './directives.ts';
 export { withFootnotes } from './footnotes.ts';
@@ -9,6 +10,8 @@ export { postNodes, textNodes, type PostOptions, type WritingOptions } from './n
 export { told, type Note, type Saying } from './notes.ts';
 export type { Numbering } from './numbering.ts';
 export { readPaper, type Paper } from './paper.ts';
+export { freePart } from './paywall.ts';
+export { PAYWALL_SIGN } from './paywall-sign.ts';
 export { findProblems, type Finding } from './problems.ts';
 export type { SongRef, SongSource } from './songs.ts';
 export { cardStyles } from './styles.ts';

@@ -101,7 +101,7 @@ describe('short and plain', () => {
   test('two sentences are the most', () => expect(wrong(OURS, (said) => (said.match(/[.!?] \p{Lu}/gu)?.length ?? 0) > 1)).toEqual([]));
   test('one ends without a full stop, and nothing is shouted', () => expect(wrong(OURS, (said) => /\.$|!/u.test(said))).toEqual([]));
   test('only the first word has a capital, and what is a name', () => {
-    const CALLED = new Set('English LINK_KEY Monday Apple Music HTTPS Safari AI Home Screen Unsplash Access Key HEIC JPEG I Inkstone PDF TuuHub MB HTML Ghost GitHub Gitea Forgejo Admin API Settings ID JSON QR LaTeX Typst DOI BibTeX Edit'.split(' '));
+    const CALLED = new Set('English LINK_KEY Monday Apple Music HTTPS Safari AI Home Screen Unsplash Access Key HEIC JPEG I Inkstone PDF TuuHub MB HTML Ghost GitHub Gitea Forgejo Admin API Settings ID JSON QR LaTeX Typst DOI BibTeX Markdown Edit'.split(' '));
     expect(wrong(OURS, (said) => [...said.matchAll(/(?<=[^.?!…:“] )\p{Lu}[\p{L}\p{N}_-]*/gu)].some(([word]) => !CALLED.has(word)))).toEqual([]);
   });
   test('a button has a few words', async () => {
@@ -121,7 +121,7 @@ describe('the manual', () => {
     'Add custom integration', 'API URL', 'Admin API key', 'Ghost', 'Hugo', 'Any chat', 'AI', 'Translate', 'Have AI translate it', 'Answer', 'Make blocks and widgets', 'A connected agent', 'A coding agent', 'In Inkstone itself', 'Paste its code', 'Say what you want',
     'Reads the posts', 'Says which version it shows', 'Checks who calls', 'Vary', 'Only select repositories', 'Contents', 'Read and write', 'Something keeps programs out', 'The page is only made in the browser', 'Slack, Discord, Feishu, Lark',
     'Add to Home Screen', 'Bark', 'Webhook', 'PDF', 'Word', 'Typst', 'Markdown', 'Dropbox and OneDrive', 'Google Drive', 'Desktop app', 'WebDAV', 'S3', 'Claude', 'ChatGPT', 'Claude Code',
-    'Aa', 'Watch, Custom, Releases', 'Settings, Builds, Deploy Hooks', 'Settings, Integrations',
+    'Aa', 'Watch, Custom, Releases', 'Settings, Builds, Deploy Hooks', 'Settings, Integrations', 'Copy Link with Highlight', 'Copy link to highlight',
   ]);
   /** `Publish … as well` in a page is `Publish {language} as well` in the interface. */
   const open = (said: string) => said.replaceAll(/ ?\{\w+\} ?/gu, '…');

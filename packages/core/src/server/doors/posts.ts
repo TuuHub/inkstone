@@ -206,7 +206,7 @@ export const posts = (house: House) => {
       if (isKind(as)) return asSheet(sheets, post, req.query('lang') ?? post.lang, as, config.origin);
       const name = exports.name(post, post.lang);
       if (langsOf(post).length === 1) return new Response(exports.markdown(post, post.lang), asFile(name, 'text/markdown; charset=utf-8'));
-      return new Response(zip(await exports.entries([post], req.query('media') !== '0', c.get('sight'))), asFile(`${name.replace(/\.md$/u, '')}.zip`, 'application/zip'));
+      return new Response(zip(await exports.entries([post], req.query('media') !== '0', c.get('sight'), false)), asFile(`${name.replace(/\.md$/u, '')}.zip`, 'application/zip'));
     });
 };
 

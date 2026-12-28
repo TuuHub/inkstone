@@ -1,6 +1,7 @@
 // A text in another language than its own: how it begins, and how it keeps up with its original.
 
 import type { Editor } from '@tiptap/core';
+import pLimit from 'p-limit';
 import * as React from 'react';
 
 import type { ModelTrouble } from '#core/shared/models.ts';
@@ -13,6 +14,7 @@ import { modelTrouble, needsOwner } from './settings/Ai.tsx';
 import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { offers, take, useThreads, type Thread } from './Margin.tsx';
+import { Looks } from './parts.tsx';
 import { go, to } from './route.ts';
 import type { SlashItem } from './editor/Slash.tsx';
 import { Button, Icon, NARROW, say, useLatest, useMedia } from './ui/ui.tsx';
@@ -82,8 +84,7 @@ async function translate(world: World, post: Post, langs: string[]): Promise<voi
   setGoing([...going, ...langs.map((lang) => bodyId(post, lang))]);
   // Also that the letter is gone that opened the menu this was chosen in: with that in it, the text is not an empty one.
   await sync.handedOver();
-  const queue = [...langs];
-  await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let next = queue.shift(); next; next = queue.shift()) await one(next); }));
+  await pLimit(AT_ONCE).map(langs, one);
   const several = langs.length > 1;
   const named = (all: string[]) => listed(all.map(languageName));
   if (several && written.length) say(t('Translated: {languages}', { languages: named(written) }));
@@ -210,16 +211,16 @@ function Bar({ post, lang, editor, behind, marks, translator }: { post: Post; la
   const late = places ? 'agent-decide' : undefined;
   const decide = (
     <>
-      <Button className={late} onClick={() => world.sync.update('post', post.id, catchUp(lang, marks))}>{t('Mark as up to date')}</Button>
-      {translator && !translator.busy && <Button className={late} kind="plain" onClick={() => { setOpen(false); translator.ask(); }}>{t('Have {name} update it', { name: translator.name })}</Button>}
+      <Button className={late} kind={translator && !translator.busy ? 'plain' : 'main'} onClick={() => world.sync.update('post', post.id, catchUp(lang, marks))}>{t('Mark as up to date')}</Button>
+      {translator && !translator.busy && <Button className={late} kind="main" onClick={() => { setOpen(false); translator.ask(); }}>{t('Have {name} update it', { name: translator.name })}</Button>}
     </>
   );
   const waits = translator?.busy ? t('Waiting for {name}', { name: translator.name }) : null;
   if (!open) return bar(
     <>
-      <Icon name="tongue" />
-      <div className="agent-said"><p>{said}</p>{waits && <p data-whole>{waits}</p>}</div>
-      {places > 0 && <Button aria-expanded={false} onClick={() => setOpen(true)}>{narrow ? t('View') : t('Show changes')}</Button>}
+      {places > 0
+        ? <Looks mark={<Icon name="tongue" />} words={said} made={waits} onOpen={() => setOpen(true)} />
+        : <><Icon name="tongue" /><div className="agent-said"><p>{said}</p>{waits && <p data-whole>{waits}</p>}</div></>}
       {decide}
     </>,
   );
@@ -227,7 +228,7 @@ function Bar({ post, lang, editor, behind, marks, translator }: { post: Post; la
     <div className="agent-bar agent-open" role="region" aria-label={t('Translation')}>
       <p className="translate-said">{said}</p>
       <Changed post={post} behind={behind} />
-      <div className="part-foot"><Button onClick={() => setOpen(false)}>{t('Collapse')}</Button>{decide}</div>
+      <div className="part-foot"><Button onClick={() => setOpen(false)}>{t('Collapse')}</Button><i className="part-apart" />{decide}</div>
     </div>
   );
 }

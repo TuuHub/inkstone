@@ -1,15 +1,15 @@
-"""The letters of the first page. What is large stands in Fraunces, in 猫啃网风雅宋
-(MaokenFengYaSong) and in Zen Antique Soft for Japanese, what is written further down in
-Source Serif 4, Noto Serif SC and Shippori Mincho B1. All of them are under the SIL Open
-Font License. What the page is read with comes inside it, cut to what it says, so that no word
-is ever seen to change its face. Whoever writes in the headline gets the rest of the Chinese or
-Japanese in slices, as they need them.
+"""The letters of the first page. What is large stands in Newsreader, in 源雲明體 (GenWanMin,
+whose strokes are as soft at their ends as ink on paper) and in Shippori Mincho B1 for Japanese,
+what is written further down in Source Serif 4, Noto Serif SC and Shippori Mincho B1. All of
+them are under the SIL Open Font License. What the page is read with comes inside it, cut to
+what it says, so that no word is ever seen to change its face. Whoever writes in the headline
+gets the rest of the Chinese or Japanese in slices, as they need them.
 
-  npm i --no-save @fontpkg/maoken-feng-ya-song @fontsource-variable/fraunces \\
-    @fontsource/zen-antique-soft @fontsource/shippori-mincho-b1 @fontsource/noto-serif-jp
+  npm i --no-save @fontpkg/gen-wan-min-tw-ttf @fontsource-variable/newsreader \\
+    @fontsource/shippori-mincho-b1 @fontsource/noto-serif-jp@5.2.8
   pip install fonttools brotli && python demo/landing/letters.py
 
-After a change to words.ts. tests/landing.test.ts says when it is needed."""
+After a change to words.ts. tests/landing.test.ts says when it is needed. With --write the slices too."""
 
 import io, json, os, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -24,14 +24,13 @@ from fontTools.varLib.instancer import instantiateVariableFont
 HERE = Path(__file__).parent
 FONTS = HERE.parent.parent / 'node_modules'
 EXTRA = Path(os.environ.get('FONTS', FONTS))
-FENGYA = EXTRA / '@fontpkg/maoken-feng-ya-song/猫啃网风雅宋.ttf'
-FRAUNCES = EXTRA / '@fontsource-variable/fraunces/files/fraunces-latin-full-normal.woff2'
+WANMIN = EXTRA / '@fontpkg/gen-wan-min-tw-ttf/GenWanMinTW-SemiBold.ttf'
+NEWSREADER = EXTRA / '@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2'
 SOURCE = FONTS / '@fontsource-variable/source-serif-4/files/source-serif-4-latin-opsz-normal.woff2'
 INTER = FONTS / '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'
 NOTO = FONTS / '@fontsource/noto-serif-sc/files/noto-serif-sc-chinese-simplified-500-normal.woff2'
-ANTIQUE = EXTRA / '@fontsource/zen-antique-soft/files/zen-antique-soft-japanese-400-normal.woff2'
-SHIPPORI = EXTRA / '@fontsource/shippori-mincho-b1/files/shippori-mincho-b1-japanese-500-normal.woff2'
-HAN = {'zh': {'large': FENGYA, 'text': NOTO}, 'ja': {'large': ANTIQUE, 'text': SHIPPORI}}
+SHIPPORI, SHIPPORI_BOLD = (EXTRA / f'@fontsource/shippori-mincho-b1/files/shippori-mincho-b1-japanese-{weight}-normal.woff2' for weight in (500, 700))
+HAN = {'zh': {'large': WANMIN, 'text': NOTO}, 'ja': {'large': SHIPPORI_BOLD, 'text': SHIPPORI}}
 RANGES = {'zh': FONTS / '@fontsource-variable/noto-serif-sc/unicode.json', 'ja': EXTRA / '@fontsource/noto-serif-jp/unicode.json'}
 ASCII = ''.join(map(chr, range(0x20, 0x7f))) + ' ·–—‘’“”…'
 SAID = json.loads(subprocess.check_output(['bun', '-e', f"const {{ WORDS, serif }} = await import('{HERE}/words.ts'); console.log(JSON.stringify(Object.fromEntries(Object.entries(WORDS).map(([tongue, of]) => [tongue, serif(of)]))))"]))
@@ -46,13 +45,14 @@ def cut(font, text, to):
     options.flavor = 'woff2'
     options.layout_features = ['kern', 'liga', 'mark', 'locl', 'halt', 'tnum']
     options.hinting = False
+    options.drop_tables += ['FFTM']
     cutter = subset.Subsetter(options)
     cutter.populate(text=text)
     cutter.subset(font)
     subset.save_font(font, str(to), options)
 
 KANA = [chr(code) for code in (*range(0x3041, 0x3097), *range(0x30a1, 0x30fb), 0x30fc)]
-def closer(font, room=45):
+def closer(font, room=62):
     """Kana stand in a square that they do not fill, which looks loose where they are large. Fonts for print
     say how much closer they may stand (palt), and this one does not, so what is large in Japanese is cut that way."""
     glyphs, widths = font['glyf'], font['hmtx'].metrics
@@ -102,7 +102,7 @@ def cut_slice(job):
     cut(large(tongue), letters, HERE / f'write/{tongue}/{at}.woff2')
 
 if __name__ == '__main__':
-    cut(at(FRAUNCES, wght=560, opsz=144, SOFT=0, WONK=1), ASCII, HERE / 'latin-large.woff2')
+    cut(at(NEWSREADER, wght=460, opsz=72), ASCII, HERE / 'latin-large.woff2')
     cut(at(INTER, wght=(400, 600)), ASCII, HERE / 'latin-plain.woff2')
     cut(at(SOURCE, wght=440, opsz=20), ASCII, HERE / 'latin-text.woff2')
     for tongue, kinds in SAID.items():

@@ -80,6 +80,8 @@ test('chosen words are marked and not replaced', () => {
   expect(typed('word⇤**')).toBe('<p><strong>word</strong></p>');
   expect(typed('word⇤***')).toBe('<p><strong><em>word</em></strong></p>');
   expect(typed('word⇤****')).toBe('<p>word</p>');
+  expect(typed('word⇤_')).toBe('<p><em>word</em></p>');
+  expect(typed('word⇤__')).toBe('<p><strong>word</strong></p>');
   // A sign alone is meant to be replaced.
   expect(typed('-⇤*')).toBe('<p>*</p>');
   expect(typed('word⇤x')).toBe('<p>x</p>');

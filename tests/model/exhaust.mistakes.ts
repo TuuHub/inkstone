@@ -11,6 +11,6 @@ export default {
     { model: 'settle.exhaust.ts', file: GET, right: 'config.vars = { ...yours.vars, ...its.vars,', wrong: 'config.vars = { ...its.vars,', finds: 'a-variable-of-yours-is-lost' },
     { model: 'settle.exhaust.ts', file: GET, right: 'bindings: [...bound, ...more]', wrong: 'bindings: [...bound]', finds: 'a-binding-of-yours-is-lost' },
     // What is no regular expression gets through, and throws where nobody expects it.
-    { model: 'settings.fuzz.ts', file: CONFIG, right: "try { new RegExp(value as string, flags); } catch {", wrong: "try { void flags; } catch {", finds: 'throws at' },
+    { model: 'settings.fuzz.ts', file: CONFIG, right: "try { new RegExp(said, flags); } catch {", wrong: "try { void flags; } catch {", finds: 'throws at' },
   ],
 } satisfies Mistakes;
