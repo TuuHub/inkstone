@@ -1038,6 +1038,8 @@ a.use:hover { background: var(--hover); }
 .door-tongue button[aria-pressed='true'] { background: none; font-weight: 550; }
 .door-well { display: grid; place-items: center; }
 .stone-flat { display: grid; place-items: center; }
+.stone[data-lies] { animation: stone-lies 500ms ease-out; }
+@keyframes stone-lies { from { opacity: 0; } }
 .stone { display: block; width: max(0px, min(52vw, var(--tall) - 150px, 760px)); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .door-ask { --field: 40px; display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }

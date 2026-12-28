@@ -3081,7 +3081,9 @@ test.describe('in Japanese', () => {
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('lang', 'ja');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(/思うまま書く\s+そのまま届く/u);
+    await page.locator('.top').getByRole('button', { name: '言語' }).click();
     for (const [name, to] of [['English', '/en'], ['中文', '/zh']]) await expect(page.locator('.top').getByRole('link', { name, exact: true })).toHaveAttribute('href', to!);
+    await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '試してみる' }).first().click();
     await expect(page.getByRole('textbox', { name: '本文', exact: true })).toContainText('日野山の奥に庵をむすぶ', FRONT);
     await expect(page).toHaveURL(/\/p\/demo-lake$/u);

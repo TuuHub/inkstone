@@ -61,16 +61,17 @@ first text and the case, and Wren in the paper, are played by `demo/colleague.ts
 and say so.
 
 Before that they see what Inkstone is: the page in `demo/landing`, at `/` until they
-have a copy, and always at `/en` and `/zh`. It is one answer of about 50 KB with the
+have a copy, and always at `/en`, `/zh` and `/ja`. It is one answer of about 50 KB with the
 styles and the first letters inside, so it can be read at once and nothing jumps. All of it
-is one screen: scrolling goes down into the water of the stone, turns what is on it, and at
-the end fills the stone with ink, which is the way in. The stone is `ui/water.ts` in `src`,
-as on the sign-in; the water all around is `pool.ts`, and who comes flying in is `hands.ts`.
-`stone-day.webp` and `stone-night.webp` are pictures of the first, for the moment before it is
-drawn: take them anew after a change to the stone. The panel that shares a text is drawn after
-`Share.tsx`: when that changes, so should this. Its headline can be written over, and that is then the post they go on with;
-a line can be put under its text, and stands there in theirs (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change to one that is set in
-a serif, run `letters.py`. Only the demo has
+is one screen: scrolling goes down into the water of the stone, and what is said takes turns.
+Each screen makes one claim, has three facts for it, and shows each of them in a window that
+looks as the app does, so when `Share.tsx` or the top of a post changes, this
+should too. At the end the stone fills with ink, which is the way in. The stone is
+`ui/water.ts` in `src`, as on the sign-in, over a picture that `ui/stone/stone.ts` makes; the
+water all around is `pool.ts`, and who comes flying in is `hands.ts`. The headline can be
+written over, and that is then the post they go on with; a line can be put under its text, and
+stands there in theirs (`begin` in `visitors.ts`). Its words are in `words.ts`; after a change
+to one that is set in a serif, run `letters.py`. Only the demo has
 this page. Whoever runs Inkstone comes to their own sign-in.
 
 ```sh

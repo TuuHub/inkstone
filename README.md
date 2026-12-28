@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-<p align="center"><b>Where writing begins</b></p>
+<p align="center"><b>A home for everything you write.</b></p>
 
-<p align="center">TuuHub Inkstone is where you write your notes and your blog. Friends and AI can join in, and it publishes straight to your own site. Open source, on Cloudflare or a server of your own.</p>
+<p align="center">An open-source writing workspace for humans and AI. Write privately, collaborate freely, and publish to your own website.</p>
 
 <p align="center">
   <a href="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml"><img alt="Tests" src="https://github.com/TuuHub/inkstone/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -36,6 +36,7 @@
 
 - **Publishes to the site you have.** Next.js, Astro, Hugo, Hexo, Ghost, or anything that can read JSON. It watches the page until the post is really live. No site yet? Use the pages that come with it.
 - **Shows what readers get.** Pictures, galleries, tables, footnotes and blocks of your own look on the page as they will on your site.
+- **Grows into a knowledge base.** Pages inside pages, links that both ends know of, and a search through every title and every text.
 - **Works offline.** Your whole library is in the browser too. Without a network you can open any post and keep writing, and it syncs once you are back. [Offline mode](https://inkstone.tuuhub.com/docs/start) brings every picture along too.
 - **Works with others.** Write in the same text with people, or let Claude and ChatGPT in over MCP. What an agent changes is marked, and can be taken back.
 - **Keeps your notes.** Notes live beside your posts and never go out by accident.

@@ -24,18 +24,18 @@ const NAME = 'Inkstone';
 const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.com' };
 const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
   en: {
-    title: 'Inkstone - Writing app for notes and blogs',
-    about: 'Inkstone is where you write your notes and your blog. Friends and AI can join in, and it publishes straight to your own site. Works offline too.',
+    title: 'Inkstone - A writing workspace for humans and AI',
+    about: 'A home for everything you write. An open-source writing workspace for humans and AI: write privately, collaborate freely, and publish to your own website.',
     docs: 'Inkstone docs',
   },
   zh: {
-    title: 'Inkstone - 笔记与博客写作工具',
-    about: 'Inkstone 是写笔记和博客的工具。朋友和 AI 能进来一起改，写完直接发到你自己的网站，断网也能写。',
+    title: 'Inkstone - 笔记、知识库和博客',
+    about: '面向人与 AI 的开源写作空间。记录笔记，构建知识库，与好友和 AI 实时协作，一键发布到你自己的网站。支持离线。',
     docs: 'Inkstone 文档',
   },
   ja: {
-    title: 'Inkstone - ノートとブログのための執筆アプリ',
-    about: 'Inkstoneは、ノートとブログを書くためのツール。仲間やAIも一緒に書けて、書き終えたらそのまま自分のサイトに公開できます。オフラインでも使えます。',
+    title: 'Inkstone - ノート、ナレッジベース、ブログ',
+    about: '人とAIのための、オープンソースの執筆スペース。ノートを書き、ナレッジベースを築き、仲間やAIとリアルタイムで編集し、自分のサイトに公開。オフライン対応。',
     docs: 'Inkstoneドキュメント',
   },
 };
