@@ -3,16 +3,14 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
-import { DOMParser as Reader, Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMParser as Reader } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import { updateYFragment } from '@tiptap/y-tiptap';
 import * as React from 'react';
-import * as Y from 'yjs';
 
 import { NEW_SETTINGS } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { answers } from './answers.ts';
-import { copyOf, keepCopy, turnOf } from './copies.ts';
+import { keeper, takenUp } from './desk-kept.ts';
 import { toldIn, type Doc } from './docs.ts';
 import type { Spot } from './Docs.tsx';
 import { Writing } from './editor/Writing.tsx';
@@ -22,8 +20,6 @@ import type { Sync } from './sync/sync.ts';
 import { say, useLatest } from './ui/ui.tsx';
 
 export { fetchGrammars } from './editor/Code.tsx';
-
-const KEEP_AFTER_MS = 300;
 
 const NOTHING: never[] = [];
 const reader = makeReader({ songSources: [], directives: {}, code: {}, previews: false });
@@ -66,16 +62,8 @@ function firstSeen(view: Editor['view'], scroller: HTMLElement | null): number {
 export function Desk({ id, original, spot, begun, drawn, onDrawn, scroller }: { id: string; original: Doc; spot?: Spot; begun: boolean; drawn: boolean; onDrawn: () => void; scroller: HTMLElement | null }) {
   const [{ doc, first, plain }] = React.useState(() => {
     const plain = { title: original.title, text: textOf(original) };
-    const kept = copyOf(id);
-    const doc = new Y.Doc();
-    const fill = (text: object) => {
-      const node = ProseMirrorNode.fromJSON(reader.schema, text);
-      node.check();
-      doc.transact(() => updateYFragment(doc, doc.getXmlFragment('default'), node, { mapping: new Map(), isOMark: new Map() } as never));
-    };
-    // One from an earlier version may hold what there is no more.
-    try { fill((kept ?? plain).text); } catch { fill(plain.text); }
-    return { doc, plain, first: kept?.title ?? plain.title };
+    const { doc, title } = takenUp(reader.schema, id, plain);
+    return { doc, plain, first: title };
   });
   const [title, setTitle] = React.useState(first);
   const [editor, setEditor] = React.useState<Editor | null>(null);
@@ -83,32 +71,18 @@ export function Desk({ id, original, spot, begun, drawn, onDrawn, scroller }: { 
 
   // --- Kept as it is written ---
   const now = React.useRef(title);
-  const keep = React.useRef({ timer: 0, run: () => undefined as void });
+  const [keeping] = React.useState(() => keeper(id, plain, () => say(t('This browser cannot save. Keep this page open'), { bad: true })));
   React.useEffect(() => {
     if (!editor) return undefined;
-    const same = JSON.stringify(plain);
-    const turn = turnOf(id);
-    let told = false;
-    keep.current.run = () => {
-      window.clearTimeout(keep.current.timer);
-      keep.current.timer = 0;
-      if (turnOf(id) !== turn) return;
-      const copy = { title: now.current, text: editor.getJSON() };
-      // As it was again, it is the original.
-      const kept = keepCopy(id, JSON.stringify(copy) === same ? null : copy);
-      if (!kept && !told) { told = true; say(t('This browser cannot save. Keep this page open'), { bad: true }); }
-    };
-    const soon = () => { window.clearTimeout(keep.current.timer); keep.current.timer = window.setTimeout(keep.current.run, KEEP_AFTER_MS); };
-    const last = () => { if (keep.current.timer) keep.current.run(); };
-    editor.on('update', soon);
+    const { last } = keeping.read(() => ({ title: now.current, text: editor.getJSON() }));
+    editor.on('update', keeping.soon);
     window.addEventListener('pagehide', last);
-    return () => { editor.off('update', soon); window.removeEventListener('pagehide', last); last(); };
-  }, [editor, id, plain]);
+    return () => { editor.off('update', keeping.soon); window.removeEventListener('pagehide', last); last(); };
+  }, [editor, keeping]);
   const rename = (next: string) => {
     now.current = next;
     setTitle(next);
-    window.clearTimeout(keep.current.timer);
-    keep.current.timer = window.setTimeout(() => keep.current.run(), KEEP_AFTER_MS);
+    keeping.soon();
   };
 
   const tell = useLatest(onDrawn);

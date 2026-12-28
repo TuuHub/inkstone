@@ -194,14 +194,20 @@ test('markup and bare addresses in Markdown become what they show', () => {
   ]);
 });
 
+test('a link left open around a heading with a picture in it does not stop the reading', () => {
+  expect(outline(read('<a href="https://a.b/"><h2><img src="https://a.b/1.png">'))).toEqual(['figure https://a.b/1.png']);
+});
+
 test('markup kept from before turns into blocks, and only what cannot stays', () => {
   const doc = schema.nodeFromJSON({ type: 'doc', content: [
     { type: 'paragraph', content: [{ type: 'text', text: 'Before' }] },
     { type: 'htmlBlock', attrs: { html: '<figure class="kg-card kg-gallery-card"><img src="https://a.b/1.jpg"><img src="https://a.b/2.jpg"></figure>' } },
     { type: 'htmlBlock', attrs: { html: '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg>' } },
+    { type: 'htmlBlock', attrs: { html: '<!-- wp:html --><svg viewBox="0 0 1 1"><path d="M0 0"/></svg><!-- /wp:html -->' } },
+    { type: 'htmlBlock', attrs: { html: '<!-- wp:group --><div>' } },
   ] });
   const turned = withoutMarkup(doc, schema, grammar)!;
-  expect(outline(turned)).toEqual(['paragraph Before', 'gallery 1.jpg+2.jpg', 'htmlBlock']);
+  expect(outline(turned)).toEqual(['paragraph Before', 'gallery 1.jpg+2.jpg', 'htmlBlock', 'htmlBlock']);
   expect(withoutMarkup(turned, schema, grammar)).toBeNull();
 });
 
@@ -250,3 +256,12 @@ test('in a gallery every picture keeps its own caption', () => {
   expect((own.attrs.pictures as { said?: string }[]).map(({ said }) => said)).toEqual(['Before', undefined]);
 });
 
+
+test('words beside a picture are what is said of it', () => {
+  const said = (html: string) => read(html).children.map((node) => [node.type.name, node.textContent]);
+  expect(said('<figure><div>By the sea <img src="https://a.b/1.jpg"></div> in May</figure>')).toEqual([['figure', 'By the sea in May']]);
+  expect(said('<figure><img src="https://a.b/1.jpg"><span>Photo: Wren</span><figcaption>The sea</figcaption></figure>')).toEqual([['figure', 'The sea'], ['paragraph', 'Photo: Wren']]);
+  // A second caption is one line more, and a table that stands in one is not its own title.
+  expect(read('<figure><figcaption>One</figcaption><img src="https://a.b/1.jpg"><img src="https://a.b/2.jpg"><figcaption>Two</figcaption></figure>').textContent).toBe('OneTwo');
+  expect(read('<figure><figcaption>By month<table><tbody><tr><td>12 mm</td></tr></tbody></table></figcaption></figure>').textContent).toContain('12 mm');
+});

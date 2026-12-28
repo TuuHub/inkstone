@@ -82,6 +82,19 @@ export function rulesFor(css: string, pages: readonly string[]): string {
   return some(rulesOf(css.replaceAll(/\/\*[\s\S]*?\*\//gu, '')));
 }
 
+/**
+ * The words are in the page, and there before the face they are set in, which is asked for with it. Drawn in
+ * another one meanwhile, their lines would break elsewhere, and all that is under them would jump. So they are
+ * seen once it is there, and without it where it takes long. Whoever has hidden the page already shows it again.
+ */
+const FACED = `(() => {
+  const page = document.documentElement;
+  if (page.style.visibility) return;
+  page.style.visibility = 'hidden';
+  const show = () => { page.style.visibility = ''; };
+  Promise.race([document.fonts.load("450 1em 'Inter Variable'"), new Promise((done) => { setTimeout(done, 1000); })]).then(show, show);
+})();`;
+
 export interface First {
   /** The page with all of that in it. The sheet of the app comes after the text, and the app after both. */
   into: (page: string) => string;
@@ -104,9 +117,9 @@ export async function openFirst(pages: Pages, drawn: () => string[]): Promise<Fi
   for (const part of parts) for (const [, next] of (await read(part)).matchAll(/(?:from|import)\s*"\.\/([\w.-]+\.js)"/gu)) parts.add(`/assets/${next}`);
   const ahead = [...parts].map((part) => `<link rel="modulepreload" crossorigin href="${part}">`).join('');
   return {
-    allowed: `'sha256-${new Bun.CryptoHasher('sha256').update(early).digest('base64')}'`,
+    allowed: [early, FACED].map((script) => `'sha256-${new Bun.CryptoHasher('sha256').update(script).digest('base64')}'`).join(' '),
     into: (page) => page
-      .replace(/<script([^>]*) src="\/theme\.js"><\/script>/u, (_, how: string) => `<script${how}>${early}</script><style>${style}</style>`)
+      .replace(/<script([^>]*) src="\/theme\.js"><\/script>/u, (_, how: string) => `<script${how}>${early}</script><style>${style}</style><script${how}>${FACED}</script>`)
       .replace(link, '')
       .replace('</head>', () => `${ahead}</head>`)
       .replace('</body>', () => `${link}</body>`),

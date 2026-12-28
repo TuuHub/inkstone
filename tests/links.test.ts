@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { moveIn } from '#core/server/home.ts';
+import { contentOf, inPieces, PIECE } from '#core/server/out.ts';
 import { openDatabase, readConfig, start } from '#core/server/machine.ts';
 import type { Published } from '#core/server/release.ts';
 import { readPostLink } from '#core/shared/text/posts.ts';
@@ -125,10 +126,15 @@ test('and so does everything else that has an address here', () => {
   expect(before).toContain(old);
   app.store.db.query('INSERT INTO versions (body, title, at, state, before) VALUES (?, ?, ?, ?, ?)').run('post-cat', 'Cat', new Date().toISOString(), app.store.body('post-cat').state, 'owner');
   app.store.db.query('INSERT INTO published (post, release, slug, content, at) VALUES (?, ?, ?, ?, ?)').run('post-cat', 'release-cat', 'cat', JSON.stringify({ url: `${old}/read/cat`, authors: [{ avatar: `${old}/face/12.svg` }] }), new Date().toISOString());
+  // Taken down a moment ago, and longer than one row holds.
+  const long = 'word '.repeat(PIECE / 4);
+  app.store.db.query('INSERT INTO taken (post, space, content, live, at) VALUES (?, ?, ?, ?, ?)').run('post-dog', 'space', inPieces(app.store.db, 'post-dog', JSON.stringify({ url: `${old}/read/dog`, text: long }), 'taken_pieces'), '{}', new Date().toISOString());
   moveIn(app.store, now);
   expect(app.auth.looks()).toContain(`${now}${picture}`);
   expect(app.texts.html(app.texts.read(app.store.doc('post-cat')))).toBe(before.replaceAll(old, now));
   const { state } = app.store.version(app.store.versions('post-cat')[0]!.id)!;
   expect(app.texts.html(app.texts.read(app.store.docFrom(state)))).toBe(before.replaceAll(old, now));
   expect(app.store.db.query<{ content: string }, []>("SELECT content FROM published WHERE post = 'post-cat'").get()!.content).not.toContain(old);
+  const { content } = app.store.db.query<{ content: string }, []>("SELECT content FROM taken WHERE post = 'post-dog'").get()!;
+  expect(JSON.parse(contentOf(app.store.db, 'post-dog', content, 'taken_pieces'))).toEqual({ url: `${now}/read/dog`, text: long });
 });
