@@ -3240,6 +3240,78 @@ test('addresses that follow from that of the posts, and a key few need, wait unt
   await expect(page.locator('[data-name="Draft preview"]')).toHaveAttribute('data-found', '');
 });
 
+test('a switch that asks for an address is turned off by one press, and says on until the address is there', async ({ inside: page }) => {
+  await page.goto('/settings/site');
+  const turn = page.getByRole('switch', { name: 'Deploy after publishing' });
+  const field = page.getByRole('textbox', { name: 'Deploy hook' });
+  await turn.click();
+  await expect(field).toBeFocused();
+  // Pressed and not let go yet, nothing has happened.
+  await turn.hover();
+  await page.mouse.down();
+  await expect(field).toBeFocused();
+  await expect(turn).toBeChecked();
+  await page.mouse.up();
+  await expect(turn).not.toBeChecked();
+  await expect(field).toHaveCount(0);
+  // Turned off, it does not send what was typed before.
+  const sent: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'PATCH') sent.push(request.url()); });
+  await turn.click();
+  await field.fill('https://example.com/first');
+  await turn.click();
+  await expect(field).toHaveCount(0);
+  await expect(turn).not.toBeChecked();
+  expect(sent).toEqual([]);
+  // Whoever fetches the address in another window finds the field as it was, though it hears that it was left.
+  await turn.click();
+  await field.evaluate((element) => element.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  await expect(field).toBeFocused();
+  // Left without an address, it is off.
+  await page.getByRole('heading', { name: 'Share images' }).click();
+  await expect(turn).not.toBeChecked();
+  await expect(field).toHaveCount(0);
+  await turn.click();
+  await field.fill('https://example.com/hook');
+  await turn.evaluate((element) => {
+    const said: (string | null)[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => said.push(element.getAttribute('aria-checked'))).observe(element, { attributes: true, attributeFilter: ['aria-checked'] });
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-name="Deploy after publishing"]')).toContainText('example.com');
+  await expect(turn).toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([]);
+  expect(sent).toHaveLength(1);
+});
+
+test('what a switch in the settings opens comes and goes little by little', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  /** How far what is under it moves at most from one frame to the next, of the whole way. */
+  const leap = (name: string, below: string) => page.evaluate(async ([name, below]) => {
+    const turn = document.querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)!;
+    const under = document.querySelector(below!)!;
+    const at = () => under.getBoundingClientRect().top - turn.getBoundingClientRect().top;
+    const tops = [at()];
+    turn.click();
+    for (const until = performance.now() + 600; performance.now() < until;) { await new Promise(requestAnimationFrame); tops.push(at()); }
+    const way = Math.abs(tops.at(-1)! - tops[0]!);
+    const moves = tops.slice(1).map((top, n) => Math.abs(top - tops[n]!)).filter(Boolean);
+    // It slows down, so the last step is a small one.
+    return { way, last: moves.at(-1)!, leap: Math.max(...tops.slice(1).map((top, n) => Math.abs(top - tops[n]!))) / way };
+  }, [name, below]);
+  await page.goto('/settings/site');
+  for (const [name, below] of [['Deploy after publishing', '[data-name="Share images"]'], ['Share images', '[data-name="Share images"] + *']] as const) {
+    await expect(page.getByRole('switch', { name })).toBeVisible();
+    for (const _ of ['one way', 'and back']) {
+      const seen = await leap(name, below);
+      expect(seen.way, name).toBeGreaterThan(40);
+      expect(seen.leap, name).toBeLessThan(0.7);
+      expect(seen.last, name).toBeLessThan(4);
+    }
+  }
+});
+
 /** As if the owner had set one up. The demo keeps nobody's key. */
 const withModel = async (page: Page) => {
   await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, asks: true } }); });

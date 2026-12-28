@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto';
 import { isFace } from '@bunizao/blocks/face';
 
 import { AT_ONCE, authorsOf, ID, isPerson, LENT, MAIN, NEW_SPACE, OWNER, SETTINGS, newPerson, postOfBody, type Author, type Post, type Remark, type Settings, type Tag, type Writable } from '../shared/model.ts';
-import type { AgentState, Snapshot, SyncAction, Thrown, Tx } from '../shared/protocol.ts';
+import { isOp, type AgentState, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { drawnAt, drawnIn, isLook, newLook } from '../shared/face/address.ts';
 import { ABILITIES, LENDS, mayAt, mayIn, maySome, seesPost, seesSpace, type Lent, type Reach, type There } from '../shared/may.ts';
 import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Leave, type Permission } from './auth.ts';
@@ -263,6 +263,7 @@ export class People {
   /** Why they may not send this change, or null when they may. The store then looks at the change itself. */
   trouble(member: Member, tx: Tx): string | null {
     const { model, op, record, set } = tx;
+    if (!isOp(op)) return 'op';
     if (member.id === OWNER) return null;
     const says = (yes: boolean) => (yes ? null : 'may');
     // One that is not there is refused by the store, in the same words as one they do not see.
