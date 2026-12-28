@@ -349,7 +349,7 @@ function theServer(before: Shown[] = []) {
       await keeper.look();
     }
   };
-  return { world, did, look: () => keeper.look(), wake: () => keeper.wake(), minutes, stands };
+  return { world, there, did, look: () => keeper.look(), wake: () => keeper.wake(), minutes, stands };
 }
 const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, branch: `ada/${number}`, author: 'ada', face: null, head: `head-${number}`, draft: false });
 
@@ -417,6 +417,21 @@ test('one that nobody uses is stopped, and starts again as it was when somebody 
   await look();
   expect(did.slice(4)).toEqual(['stop sha256:a', 'run sha256:c', 'remove sha256:a']);
   expect(stands()[1]).toEqual(['up', 'of sha256:c']);
+});
+
+test('one that was left over beside the newest is taken away', async () => {
+  const { world, there, did, look } = theServer();
+  world.open = [pr(1)];
+  world.built = { 1: 'sha256:a' };
+  await look();
+  const old = [...there.values()][0]!;
+  world.built = { 1: 'sha256:b' };
+  await look();
+  there.set(old.name, { ...old, running: false, asleep: true, healthy: null });
+  await look();
+  expect(did.slice(2)).toEqual(['remove sha256:a', 'remove sha256:a']);
+  expect(world.led.map(({ name }) => name)).toEqual([[...there.keys()][0]!]);
+  expect(there.size).toBe(1);
 });
 
 test('one that does not wake is made anew', async () => {

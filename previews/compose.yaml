@@ -7,7 +7,8 @@ services:
     build: &build { context: .., dockerfile: previews/Dockerfile }
     image: inkstone-previews
     container_name: inkstone-previews-door
-    restart: unless-stopped
+    # `unless-stopped` stays down when Docker itself falls over: it takes that for somebody who stopped it.
+    restart: always
     init: true
     user: bun
     environment:
@@ -39,7 +40,8 @@ services:
   keep:
     build: *build
     image: inkstone-previews
-    restart: unless-stopped
+    # `unless-stopped` stays down when Docker itself falls over: it takes that for somebody who stopped it.
+    restart: always
     init: true
     user: root
     command: [bun, keep.js]

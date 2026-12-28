@@ -82,6 +82,13 @@ export class Keeper {
     // First what is no longer needed, so that there is room.
     for (const { name, pr } of there) if (!kept.includes(pr)) await docker.remove(name);
     there = there.filter(({ pr }) => kept.includes(pr));
+    // And one that was left over, when this was stopped between the two of them.
+    for (const { name, pr, digest } of there) {
+      if (digest === digests.get(pr) || !there.some((one) => one.pr === pr && one.digest === digests.get(pr) && one.healthy !== false && (one.running || one.asleep))) continue;
+      there = there.filter((one) => one.name !== name);
+      await this.lead(there);
+      await docker.remove(name);
+    }
     const starting = new Set(kept.filter((pr) => !there.some((one) => one.pr === pr)));
     await this.say(open, digests, kept, there, starting);
 
