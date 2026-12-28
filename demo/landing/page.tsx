@@ -55,7 +55,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
   return renderToStaticMarkup(
     <div className="landing" data-tongue={tongue}>
       <main className="story" data-story="">
-        <div className="stage" data-step="hello">
+        <div className="whole"><div className="stage" data-step="hello">
           {(['hello', 'last'] as const).map((id) => (
             <div key={id} className="stone" data-stone={id}><picture>
               {STONES.map(([name, media]) => <source key={name} media={media} srcSet={asset(name)} />)}
@@ -107,7 +107,7 @@ export function drawLanding({ tongue, words, asset, docs, privacy }: { tongue: T
             <p className="maker"><MakerSign /><span>{made}</span></p>
             <nav><a href={privacy}>{words.privacy}</a></nav>
           </footer>
-        </div>
+        </div></div>
       </main>
     </div>,
   );

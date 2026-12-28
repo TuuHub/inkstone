@@ -15,27 +15,40 @@ import { zh } from '#core/shared/words/zh.ts';
 import { firstOf, tellIn, TONGUES, type Tongue, type Words } from '#core/shared/words.ts';
 import { openFirst } from './first.ts';
 import { openFront } from './landing/front.ts';
+import { WORDS } from './landing/words.ts';
 import { drawDoc, drawPolicy } from './page.tsx';
 
 /** Where the app draws itself. */
 const ROOT = '<div id="root"></div>';
-const PICTURE = '/share.png';
+/** Drawn by landing/card.ts. The one before stood at an address of its own, and is still asked for. */
+const [PICTURE, BEFORE] = ['/card.jpg', '/share.png'] as const;
 const NAME = 'Inkstone';
-const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.com' };
-const SAYS: Record<Tongue, { title: string; about: string; docs: string }> = {
+const SOURCE = 'https://github.com/TuuHub/inkstone';
+const MAKER = { '@type': 'Organization', name: 'TuuHub', url: 'https://tuuhub.com', sameAs: ['https://github.com/TuuHub'] };
+/** `title` and `about` are what is found: what it is, in the words that people look for. `card` is what stands under the picture where somebody passes it on: a line to read, and one on what it is. `picture`: what is on that. */
+const SAYS: Record<Tongue, { title: string; about: string; card: readonly [title: string, about: string]; picture: string; locale: string; docs: string }> = {
   en: {
-    title: 'Inkstone - A writing workspace for humans and AI',
-    about: 'A home for everything you write. An open-source writing workspace for humans and AI: write privately, collaborate freely, and publish to your own website.',
+    title: 'Inkstone - Open-source writing workspace for humans and AI',
+    about: 'Notes, a knowledge base and a blog in one open-source workspace. Write offline, collaborate live with people and AI agents, and publish to your own website.',
+    card: ['A home for everything you write', 'An open-source writing workspace for humans and AI. Write privately, collaborate freely, and publish to your own website.'],
+    picture: 'Where writing begins: a round inkstone mended with gold, ink spreading in its water',
+    locale: 'en_US',
     docs: 'Inkstone docs',
   },
   zh: {
-    title: 'Inkstone - 笔记、知识库和博客',
-    about: '面向人与 AI 的开源写作空间。记录笔记，构建知识库，与好友和 AI 实时协作，一键发布到你自己的网站。支持离线。',
+    title: 'Inkstone - 开源的笔记、知识库与博客写作空间',
+    about: '笔记、知识库、博客，合而为一的开源写作空间。离线写作，与好友和 AI 实时共创，一键发布到你自己的网站。支持私有部署，随时导出。',
+    card: ['写下的一切，归你所有', '面向人与 AI 的开源写作空间。独自落笔，与好友和 AI 共创，一键发布到你自己的网站。'],
+    picture: '一方金缮的圆砚，墨在水中散开',
+    locale: 'zh_CN',
     docs: 'Inkstone 文档',
   },
   ja: {
-    title: 'Inkstone - ノート、ナレッジベース、ブログ',
-    about: '人とAIのための、オープンソースの執筆スペース。ノートを書き、ナレッジベースを築き、仲間やAIとリアルタイムで編集し、自分のサイトに公開。オフライン対応。',
+    title: 'Inkstone - 人とAIのためのオープンソース執筆スペース',
+    about: 'ノート、ナレッジベース、ブログをひとつに。オフラインで書き、仲間やAIとリアルタイムに編集し、自分のサイトにワンクリックで公開。オープンソース、セルフホスト対応。',
+    card: ['書いたものすべてが、あなたのもの', '人とAIのための、オープンソースの執筆スペース。ひとりで書き、仲間やAIと編集し、自分のサイトに公開。'],
+    picture: '金継ぎの丸い硯と、水に広がる墨',
+    locale: 'ja_JP',
     docs: 'Inkstoneドキュメント',
   },
 };
@@ -75,7 +88,7 @@ const ABOUT_POLICY: Record<Tongue, string> = {
 
 // --- What each page says ----------------------------------------------------------------
 
-interface Told { tongue: Tongue; /** The address does not say the language, so it is the one the browser asked for. */ guessed?: boolean; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
+interface Told { tongue: Tongue; /** What stands under its picture, where that is not the title and what it is about. */ card?: readonly [title: string, about: string]; /** The address does not say the language, so it is the one the browser asked for. */ guessed?: boolean; title: string; about: string; /** Where it is found, null where it is not to be. */ at: string | null; more: string; body: string }
 
 function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) => Told {
   const read = new Map<string, Doc>();
@@ -86,7 +99,7 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
     return doc;
   };
   const facts = (...all: object[]) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': all }).replaceAll('<', '\\u003c')}</script>`;
-  const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, url: `${origin}/`, inLanguage: TONGUES.map(([id]) => id), publisher: MAKER };
+  const site = { '@type': 'WebSite', '@id': `${origin}/#site`, name: NAME, alternateName: `TuuHub ${NAME}`, url: `${origin}/`, inLanguage: TONGUES.map(([id]) => id), publisher: MAKER };
 
   return (path, usual, mac) => {
     const policy = POLICY.exec(path);
@@ -123,32 +136,40 @@ function teller(origin: string): (path: string, tongue: Tongue, mac?: boolean) =
     }
     const own = FRONT.exec(path)?.[1] as Tongue | undefined;
     if (own || path === '/') {
-      const { title, about } = SAYS[own ?? usual];
+      const front = own ?? usual;
+      const { title, about, card } = SAYS[front];
+      const { acts } = WORDS[front];
       return {
-        tongue: own ?? usual, title, about, at: `${origin}${path}`, body: ROOT,
+        tongue: front, title, about, card, at: `${origin}${path}`, body: ROOT,
         more: `${TONGUES.map(([one]) => `<link rel="alternate" hreflang="${one}" href="${origin}/${one}" />`).join('')}<link rel="alternate" hreflang="x-default" href="${origin}/" />${facts(site, {
-          '@type': 'WebApplication', name: NAME, url: `${origin}/`, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'Writing app', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+          '@type': 'WebApplication', name: NAME, url: `${origin}/`, inLanguage: front, description: about, image: `${origin}${PICTURE}`, applicationCategory: 'BusinessApplication', operatingSystem: 'Any', browserRequirements: 'JavaScript',
+          featureList: Object.values(acts).flatMap(({ facts: all }) => all.map(([fact]) => fact)), softwareHelp: `${origin}/docs`, sameAs: [SOURCE], license: `${SOURCE}/blob/main/LICENSE`,
           offers: { '@type': 'Offer', price: 0, priceCurrency: 'USD' }, publisher: MAKER,
         })}`,
       };
     }
-    const { title, about } = SAYS[tongue];
-    return { tongue, title, about, at: null, more: '', body: ROOT };
+    const { title, about, card } = SAYS[tongue];
+    return { tongue, title, about, card, at: null, more: '', body: ROOT };
   };
 }
 
-const headOf = ({ title, about, at, more }: Told, origin: string) => [
+const headOf = ({ tongue, title, about, card = [title, about], at, more }: Told, origin: string) => [
   ['name', 'description', about],
+  ['name', 'application-name', NAME],
   ['property', 'og:type', 'website'],
   ['property', 'og:site_name', NAME],
-  ['property', 'og:title', title],
-  ['property', 'og:description', about],
+  ['property', 'og:locale', SAYS[tongue].locale],
+  ...TONGUES.filter(([one]) => one !== tongue).map(([one]) => ['property', 'og:locale:alternate', SAYS[one].locale]),
+  ['property', 'og:title', card[0]],
+  ['property', 'og:description', card[1]],
   ['property', 'og:url', at ?? `${origin}/`],
   ['property', 'og:image', `${origin}${PICTURE}`],
+  ['property', 'og:image:type', 'image/jpeg'],
   ['property', 'og:image:width', '2400'],
   ['property', 'og:image:height', '1260'],
-  ['property', 'og:image:alt', 'The word Inkstone, its o a round inkstone with ink spreading in the water'],
+  ['property', 'og:image:alt', SAYS[tongue].picture],
   ['name', 'twitter:card', 'summary_large_image'],
+  ['name', 'twitter:image:alt', SAYS[tongue].picture],
 ].map(([kind, name, content]) => `<meta ${kind}="${name}" content="${quote(content!)}" />`).join('') + (at ? `<link rel="canonical" href="${at}" />` : '') + more;
 
 /** The language somebody reads, English where they do not say. */
@@ -160,14 +181,19 @@ const keptTongue = (request: Request): Tongue | undefined => TONGUES.find(([id])
 const robots = (origin: string) => `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 const sitemap = (origin: string) => {
   const page = (id: string, tongue: Tongue) => `<url><loc>${origin}${pathOf(id, tongue)}</loc>${(['en', 'zh'] as const).map((one) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${pathOf(id, one)}"/>`).join('')}</url>`;
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${origin}/</loc></url>${TONGUES.map(([one]) => `<url><loc>${origin}/${one}</loc></url><url><loc>${origin}${policyOf(one)}</loc></url>`).join('')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
+  /** The first page and the policy, in every language, each of which names all of them. */
+  const everywhere = (of: (tongue: string) => string, usual: string) => {
+    const others = `${TONGUES.map(([one]) => `<xhtml:link rel="alternate" hreflang="${one}" href="${origin}${of(one)}"/>`).join('')}<xhtml:link rel="alternate" hreflang="x-default" href="${origin}${usual}"/>`;
+    return [...(usual === '/' ? [usual] : []), ...TONGUES.map(([one]) => of(one))].map((path) => `<url><loc>${origin}${path}</loc>${others}</url>`).join('');
+  };
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${everywhere((one) => `/${one}`, '/')}${everywhere(policyOf, '/privacy')}${IDS.flatMap((id) => [page(id, 'en'), page(id, 'zh')]).join('')}</urlset>\n`;
 };
 /** The manual takes a small part of the app, which is asked for at once. The rest is not, and is none of a reader's business. */
 const forReading = (page: string) => page.replace(/<link rel="(?:prefetch|later)"[^>]*>\s*/gu, '');
 /** The policy runs nothing but what tells dark from light. */
 const forLooking = (page: string) => page.replace(/<script type="module"[^>]*><\/script>\s*|<link rel="(?:prefetch|later|modulepreload|manifest)"[^>]*>\s*/gu, '');
 /** For language models, which rather read a list than a page. */
-const llms = (origin: string, tell: (path: string, tongue: Tongue) => Told) => `# ${NAME}\n\n> ${SAYS.en.about}\n\n## Docs\n\n${IDS.map((id) => { const { title, about } = tell(pathOf(id, 'en'), 'en'); return `- [${title.replace(` - ${SAYS.en.docs}`, '')}](${origin}${pathOf(id, 'en')}): ${about}`; }).join('\n')}\n`;
+const llms = (origin: string, tell: (path: string, tongue: Tongue) => Told) => `# ${NAME}\n\n> ${SAYS.en.card.join('. ')}\n\n${Object.values(WORDS.en.acts).map(({ title, facts }) => `- ${title.join(' ')}: ${facts.map(([fact, more]) => `${fact} (${more})`).join('; ')}`).join('\n')}\n- Source: ${SOURCE}\n\n## Docs\n\n${IDS.map((id) => { const { title, about } = tell(pathOf(id, 'en'), 'en'); return `- [${title.replace(` - ${SAYS.en.docs}`, '')}](${origin}${pathOf(id, 'en')}): ${about}`; }).join('\n')}\n`;
 
 /** `/` is in the language of whoever asks, and these are in one. */
 const FRONT = /^\/(en|zh|ja)\/?$/u;
@@ -198,7 +224,8 @@ export function shared(pages: Pages, origin: string): Shared {
       return (await front).page(told.tongue, `<title>${quote(told.title)}</title><meta name="robots" content="${mayBeFound ? 'index, follow, max-image-preview:large' : 'noindex'}" />${headOf(told, origin)}`);
     },
     async file(path, request, headers) {
-      if (path === PICTURE) return new Response(Bun.file(join(import.meta.dir, 'share.png')), { headers: { ...headers, 'Cache-Control': 'public, max-age=86400' } });
+      if (path === BEFORE) return new Response(null, { status: 301, headers: { ...headers, Location: PICTURE } });
+      if (path === PICTURE) return new Response(Bun.file(join(import.meta.dir, 'landing/card.jpg')), { headers: { ...headers, 'Cache-Control': 'public, max-age=86400' } });
       const file = plain[path];
       if (file) return new Response(file[1](), { headers: { ...headers, 'Content-Type': `${file[0]}; charset=utf-8`, 'Cache-Control': 'public, max-age=3600' } });
       const policy = POLICY.test(path);

@@ -41,17 +41,29 @@ const later = (does: () => void) => { if ('requestIdleCallback' in window) reque
 // --- The scenes ------------------------------------------------------------------------------
 
 /** Where each begins, in heights of the window, and how many seconds it plays. As high as all of it is, landing.css says. */
-const SCENES = [['write', 0.8, 7.2], ['library', 1.65, 7], ['friends', 2.5, 6.6], ['agents', 3.35, 7], ['publish', 4.2, 4.6], ['site', 4.9, 1.5], ['yours', 5.55, 1], ['last', 6.25, 2.6]] as const;
-type Name = typeof SCENES[number][0];
-const BEGINS = Object.fromEntries(SCENES.map(([name], at) => [name, SCENES.slice(0, at).reduce((sum, [, , plays]) => sum + plays, 0)])) as Record<Name, number>;
+const PLAYS = [['write', 0.8, 7.2], ['library', 1.65, 7], ['friends', 2.5, 6.6], ['agents', 3.35, 7], ['publish', 4.2, 4.6], ['site', 4.9, 1.5], ['yours', 5.55, 1], ['last', 6.25, 2.6]] as const;
+type Name = typeof PLAYS[number][0];
+const BEGINS = Object.fromEntries(PLAYS.map(([name], at) => [name, PLAYS.slice(0, at).reduce((sum, [, , plays]) => sum + plays, 0)])) as Record<Name, number>;
 /** When each of the three facts is shown, in seconds from where its scene begins. Whoever goes on is shown the next one at these parts of the way. */
 const FACTS: Partial<Record<Name, readonly [number, number, number]>> = { write: [0, 2.6, 4.7], library: [0, 2.3, 4.6], friends: [0, 1.9, 3.5], agents: [0, 1.5, 3.2], publish: [0, 1.3, 2.9] };
 const NEXT = [0, 0.45, 0.75] as const;
+/** A finger pushes further than anybody means to. So for a finger each thing that is shown has a place of its own where every push stops, all of them one screen apart: the first is at 1. */
+const TOUCHED = matchMedia('(pointer: coarse)').matches;
+const STOPS = PLAYS.flatMap(([name]) => (FACTS[name] ?? [0]).map((_, fact) => ({ name, fact })));
+const stopOf = (name: Name, fact = 0) => 1 + STOPS.findIndex((stop) => stop.name === name && stop.fact === fact);
+/** So much of a screen what is shown gives way before the next is there, either way. Whoever turns back turns it back, once they have gone so far that they mean it. */
+const [GIVES, MEANT] = [0.16, 0.03] as const;
+/** So far the words go along with a finger, in pixels, as something does that is held: about half as fast as it goes at first, and then less and less. */
+const bends = (far: number) => 40 * (1 - Math.exp(-far / 0.1)) + 36 * far;
+/** Above them something else stands, so there they go less far, and are gone before they would be over it. */
+const RISES = 0.4;
+/** Of that so much the window does, and it swings back in this time. */
+const [WINDOW_GIVES, SWINGS] = [0.45, 0.3] as const;
 /** Down to the water, and into it. */
 const DIVE = [0, 0.8] as const;
 const IN = [0.6, 0.94] as const;
 /** Ink rises between the two. At the second the page ends. */
-const FILL = [6.65, 7.37] as const;
+const FILL = TOUCHED ? [stopOf('last') + 0.2, stopOf('last') + 0.97] as const : [6.65, 7.37] as const;
 /** In seconds from where the scene begins. */
 const WRITES = { you: ['write', 0.1, 4.2], guest: ['friends', 3.7, 4.4], mate: ['friends', 4.4, 5.8] } as const;
 /** At first the net is gone for a while. */
@@ -86,10 +98,12 @@ const LETTERS = [['mate', [0], 1.15], ['guest', [1], 1.5], ['claude', [2], 1.4],
 const LETTERS_FROM = 0.8;
 /** So long ink takes from the sheet to the other device. */
 const RUNS = 0.45;
-/** What was passed over is made up for in this time. */
-const CATCHES_UP = 0.35;
-/** What a wheel does in jumps is followed in this time. */
-const FOLLOWS = 0.07;
+/** What was passed over is made up for in this time, and at least so many times as fast. */
+const [CATCHES_UP, HURRIES] = TOUCHED ? [0.14, 14] as const : [0.35, 6] as const;
+/** What a wheel does in jumps is followed in this time. A finger does not jump, and feels when something lags behind it. */
+const FOLLOWS = TOUCHED ? 0.02 : 0.07;
+/** So many times a second somebody can go into the water, or out of it. */
+const DIVES = 4.5;
 /** As many points as the water is drawn with: a phone has a finer screen than anybody can see on smoke. */
 const FINEST = matchMedia('(pointer: coarse)').matches ? 1_600_000 : 2_600_000;
 /** In seconds a frame. */
@@ -146,13 +160,15 @@ function plan(group: SVGGElement[], from: number, to: number) {
 }
 
 function tell(story: HTMLElement): void {
-  const stage = one('.stage', story);
+  const [whole, stage] = [one('.whole', story), one('.stage', story)];
   document.head.append(Object.assign(document.createElement('style'), { textContent: DESK.css }));
   one('.desk', stage).outerHTML = DESK.html;
   const [paper, canvas, mends, desk, sheet, publish, stoneAtEnd, share, yours, address, device, cloud, state] = [one('.paper', stage), one<HTMLCanvasElement>('.water', stage), one('.mends', stage), one('.desk', stage), one('.sheet', stage), one('.publish', stage), one('[data-stone="last"]', stage), one('[data-share]', stage), one('[data-yours]', stage), one('.address', stage), one('.far-screen', stage), one('.cloud', stage), one('.state', stage)];
   const [board, side, peek, count] = [one('.board', stage), one('.side', stage), one('.peek', stage), one('.count', stage)];
   const [stones, fill, hill] = [all('[data-stone]', stage), one('.fill', stage), one<HTMLImageElement>('.hill img', stage)];
   const pond = one<HTMLCanvasElement>('.pool', stage);
+  const acts = new Map(PLAYS.flatMap(([name]) => { const act = stage.querySelector<HTMLElement>(name === 'site' || name === 'last' ? `.${name}` : `[data-act="${name}"]`); return act ? [[name, act] as const] : []; }));
+  const facts = new Map([...acts].flatMap(([name, act]) => all('[data-fact]', act).map((fact) => [`${name} ${fact.dataset.fact}`, fact.firstElementChild as HTMLElement] as const)));
   const hands = gather(stage);
 
   // Who writes what, and when each of it begins and ends.
@@ -175,9 +191,12 @@ function tell(story: HTMLElement): void {
   const letters = new Map(LETTERS.map(([who, which, until]) => [who as string, plan(which.map((at) => one(`[data-letter="${at}"]`, stage) as unknown as SVGGElement), BEGINS.last + LETTERS_FROM, BEGINS.last + LETTERS_FROM + until)]));
 
   let [wide, high] = [0, 0];
+  /** How far the water goes on above the window: what stays in one place is larger than that (landing.css). */
+  let over = 0;
   let lies = stones.map(() => ({ x: 0, y: 0, reach: 1 }));
   const measure = () => {
     [wide, high] = [stage.clientWidth, stage.clientHeight];
+    over = -paper.offsetTop;
     lies = stones.map((stone) => ({ x: stone.offsetLeft, y: stone.offsetTop, reach: stone.offsetWidth / 2 * FILLS }));
   };
 
@@ -212,7 +231,12 @@ function tell(story: HTMLElement): void {
   };
   let pool: Pool | null = null;
 
-  const scene = () => SCENES.findLast(([, from]) => to >= from);
+  /** How far the window hangs from where it belongs, and how fast it goes. */
+  const swing = { y: 0, speed: 0 };
+  /** For a finger: the place of what is shown now, which way they went last, and how far they got that way. */
+  let [shown, heads, furthest] = [0, 1, 0];
+  const stop = () => STOPS[Math.min(shown, STOPS.length) - 1];
+  const scene = () => (TOUCHED ? PLAYS.find(([name]) => name === stop()?.name) : PLAYS.findLast(([, from]) => to >= from));
   const ends = () => { const now = scene(); return now ? BEGINS[now[0]] + (now[0] === 'agents' && !choice ? WAITS : now[2]) : 0; };
   /** The water that covers all hides which of the two stones is under it. */
   const atEnd = () => is.told > BEGINS.yours;
@@ -225,9 +249,9 @@ function tell(story: HTMLElement): void {
     const from = { x: first.x + (end_.x - first.x) * way, y: first.y + (end_.y - first.y) * way, reach: first.reach * (end_.reach / first.reach) ** way };
     const near = Math.max(atEnd() ? 0 : 1 - (1 - is.far) ** 1.7, is.sunk ** 2 * (3 - 2 * is.sunk));
     const comes = atEnd() ? 0.96 + 0.04 * (1 - (1 - within(is.told, BEGINS.yours, BEGINS.yours + 1)) ** 3) : 1;
-    const reach = Math.hypot(wide, high) / 2 / WELL.wide * 1.04;
-    const end = { x: wide / 2 - WELL.x * reach, y: high / 2 + WELL.y * reach };
-    return { x: from.x + (end.x - from.x) * near, y: from.y + (end.y - from.y) * near, reach: from.reach * comes * (reach / from.reach) ** near };
+    const reach = Math.hypot(wide, whole.clientHeight) / 2 / WELL.wide * 1.04;
+    const end = { x: wide / 2 - WELL.x * reach, y: whole.clientHeight / 2 - over + WELL.y * reach };
+    return { x: from.x + (end.x - from.x) * near, y: over + from.y + (end.y - from.y) * near + (atEnd() ? swing.y : 0), reach: from.reach * comes * (reach / from.reach) ** near };
   };
 
   /** How many letters they have written themselves. */
@@ -316,10 +340,21 @@ function tell(story: HTMLElement): void {
     list.style.top = `${(below ? bottom + 4 : top - 4 - list.offsetHeight) - around.top}px`;
   };
 
+  /** What is around the page, and the bars of a browser, are of the colour that the page has there. */
+  let tinted: string | null = null;
+  const tint = (white: boolean) => {
+    const now = `${white} ${night.matches}`;
+    if (now === tinted) return;
+    tinted = now;
+    mark(page, 'paper', white);
+    const { backgroundColor } = getComputedStyle(page);
+    for (const each of all<HTMLMetaElement>('meta[name="theme-color"]')) each.content = backgroundColor;
+  };
   const draw = () => {
     const now = scene();
     stage.dataset.step = is.far < IN[1] || !now ? (is.far > 0.03 ? 'dive' : 'hello') : now[0];
     paper.style.opacity = String(Math.max(covered(), is.gone));
+    tint(covered() > 0.5 && !is.gone);
     const sent = Math.round(is.sent);
     const [old, most] = [back(), Math.round(total * WAS)];
     mark(desk, 'old', old);
@@ -377,11 +412,17 @@ function tell(story: HTMLElement): void {
     const facts = now && FACTS[now[0]];
     if (now && facts) {
       const t = is.told - BEGINS[now[0]];
-      const at = facts.findLastIndex((from) => t >= from);
+      // Under a finger it is there at once, and what is played for it catches up.
+      const at = Math.max(TOUCHED ? stop()!.fact : -1, facts.findLastIndex((from) => t >= from));
       for (const fact of all(`[data-act="${now[0]}"] [data-fact]`, stage)) {
-        mark(fact, 'now', Number(fact.dataset.fact) === at);
+        const its = Number(fact.dataset.fact);
+        mark(fact, 'now', its === at);
+        mark(fact, 'past', its < at);
       }
     }
+    // What has been told went up, and what is to come waits below.
+    const told = PLAYS.findIndex(([name]) => name === now?.[0]);
+    for (const [name, act] of acts) { mark(act, 'now', name === stage.dataset.step); mark(act, 'past', PLAYS.findIndex(([its]) => its === name) < told); }
     mark(yours, 'on', is.told >= BEGINS.friends + YOURS);
     mark(stage, 'live', is.told >= BEGINS.site + LIVE);
     const [on, kept] = [joined(), written() - sent];
@@ -419,9 +460,9 @@ function tell(story: HTMLElement): void {
     const t = is.told - BEGINS[now[0]];
     const small = wide <= 760;
     // The sheet, without what the pages beside it take of it.
-    const whole = board.getBoundingClientRect();
+    const all_ = board.getBoundingClientRect();
     const beside = 'lists' in desk.dataset && wide > BESIDE ? side.offsetWidth - board.offsetLeft : 0;
-    const page = new DOMRect(whole.left + beside, whole.top, whole.width - beside, whole.height);
+    const page = new DOMRect(all_.left + beside, all_.top, all_.width - beside, all_.height);
     const out: Partial<Record<string, Aim>> = {};
     if (now[0] === 'friends') {
       for (const who of ['mate', 'guest'] as const) {
@@ -508,14 +549,14 @@ function tell(story: HTMLElement): void {
     const now = scene()?.[0];
     const shown = now === 'site' || t < SHOWS ? within(t, 0, SHOWS) : 1 - within(t, SHOWS, SHOWS + 0.45);
     if (shown <= 0) return undefined;
-    const box = { left: hill.offsetLeft, top: hill.offsetTop, wide: hill.offsetWidth, high: hill.offsetHeight };
+    const box = { left: hill.offsetLeft, top: hill.offsetTop - over, wide: hill.offsetWidth, high: hill.offsetHeight };
     // Among photographs it comes closer.
     near += ((stage.dataset.look === 'photos' ? 1.2 : 1) - near) * 0.06;
     const large = Math.max(box.wide / hill.naturalWidth, box.high / hill.naturalHeight) * (wide <= 760 ? 1 : 1.05) * near;
     const [w, h] = [hill.naturalWidth * large, hill.naturalHeight * large];
     const [x, y] = mine.there ? [mine.x / wide - 0.5, mine.y / high - 0.5] : [0, 0];
     lean.x += (x - lean.x) * 0.05; lean.y += (y - lean.y) * 0.05;
-    return { shown: 1 - (1 - shown) ** 1.6, from: seed, left: box.left + (box.wide - w) * 0.62 - lean.x * 26, top: box.top + (box.high - h) * 0.42 - lean.y * 16, wide: w, high: h };
+    return { shown: 1 - (1 - shown) ** 1.6, from: seed, left: box.left + (box.wide - w) * 0.62 - lean.x * 26, top: box.top + (box.high - h) * 0.42 - lean.y * 16 + swing.y, wide: w, high: h };
   };
   const lean = { x: 0, y: 0 };
   let near = 1;
@@ -552,21 +593,71 @@ function tell(story: HTMLElement): void {
     if (drags > GIVES_UP) { pool = null; delete stage.dataset.pools; mark(stage, 'coarse', false); }
   };
 
+  /** Where somebody with a finger was. */
+  let stood: { in: Name; at: number } | null = null;
+  let [fingers, slid] = [0, -Infinity];
+  const moved = () => fingers > 0 || performance.now() - slid < 300;
+  const goTo = (at: number) => { scrollTo({ top: story.offsetTop + at * high, behavior: 'instant' }); scrolled(); };
+  /** What is told by itself is where they are from then on, so that their next push leads to what comes after it. Nothing is seen of that: the page stays in its place. */
+  const keepsUp = () => {
+    const now = scene();
+    const facts = now && FACTS[now[0]];
+    if (!facts || moved()) return;
+    const told = facts.findLastIndex((from) => is.told - BEGINS[now[0]] >= from);
+    if (told > stop()!.fact) goTo(stopOf(now[0], told));
+  };
+
+  /** What is shown goes along with a finger, less and less the further it is pushed, and so does what comes after it, until it is where it belongs. So the page is felt to be held, although it stays in its place. The window is there before and after: it only swings. */
+  const put = (element: HTMLElement | null | undefined, y: number, there = 1) => {
+    if (!element) return;
+    const [moves, shows] = [Math.abs(y) < 0.05 ? '' : `translateY(${y.toFixed(1)}px)`, there === 1 ? '' : there.toFixed(3)];
+    if (element.style.transform !== moves) element.style.transform = moves;
+    if (element.style.opacity !== shows) element.style.opacity = shows;
+  };
+  const gives = (took: number) => {
+    const now = stop();
+    const away = now && shown <= STOPS.length ? to - shown : 0;
+    const bent = -Math.sign(away) * bends(Math.abs(away));
+    const says: readonly [number, number] = [away > 0 ? bent * RISES : bent, 1 - within(away, GIVES * 0.2, GIVES)];
+    const stays: readonly [number, number] = [0, 1];
+    const next = away ? STOPS[shown - 1 + Math.sign(away)] : undefined;
+    // Into the first of them and into the site they come in their own way.
+    const own = !next || ['publish site', 'site publish'].includes(`${now!.name} ${next.name}`);
+    // Where there is room for all three facts at once they stay where they are.
+    const alone = Boolean(next) && next!.name === now!.name;
+    put(now && acts.get(now.name), ...(own || alone ? stays : says));
+    put(now && facts.get(`${now.name} ${now.fact}`), ...(alone && wide <= 760 ? says : stays));
+    // As a spring that stops where it hangs.
+    const [wanted, stiff] = [away * heads > 0 ? bent * WINDOW_GIVES : 0, 2 * Math.PI / SWINGS];
+    const [off, left] = [swing.y - wanted, Math.exp(-stiff * took)];
+    const pulled = (swing.speed + stiff * off) * took;
+    swing.speed = (swing.speed - stiff * pulled) * left;
+    swing.y = wanted + (off + pulled) * left;
+    if (Math.abs(swing.y - wanted) < 0.05 && Math.abs(swing.speed) < 1) { swing.y = wanted; swing.speed = 0; }
+    put(desk, swing.y);
+  };
+
   /** One step of all of them, each at its own pace and in its own turn. */
   const step = (took: number) => {
     const towards = (now: number, wanted: number, up: number, down = up) => (wanted > now ? Math.min(wanted, now + took * up) : Math.max(wanted, now - took * down));
     const eased = (now: number, wanted: number) => { const next = now + (wanted - now) * (1 - Math.exp(-took / FOLLOWS)); return Math.abs(wanted - next) < 0.001 ? wanted : next; };
     // Down before a scene begins, and up once none is left.
-    is.far = eased(is.far, is.told > 0 ? 1 : within(to, ...DIVE));
+    is.far = towards(is.far, eased(is.far, is.told > 0 ? 1 : within(to, ...DIVE)), DIVES);
     if (is.far >= IN[1] || is.told > 0) {
-      const [end, now] = [ends(), scene()];
+      const now = scene();
+      // While somebody holds it, or it still moves, it is not taken from them: the next thing waits.
+      const waits = TOUCHED && now && moved() ? BEGINS[now[0]] + (FACTS[now[0]]?.[stop()!.fact + 1] ?? Infinity) - 0.01 : Infinity;
+      const end = Math.min(ends(), waits);
       if (held && held !== now?.[0]) held = null;
       // Whoever goes on before a fact is through is shown the next one.
       const facts = now && !held && FACTS[now[0]];
-      const way = now ? within(to, now[1], SCENES[SCENES.indexOf(now) + 1]?.[1] ?? Infinity) : 0;
-      const begins = Math.min(end, (now ? BEGINS[now[0]] : 0) + (facts ? facts[NEXT.findLastIndex((from) => way >= from) as 0] : 0));
+      const way = now ? within(to, now[1], PLAYS[PLAYS.indexOf(now) + 1]?.[1] ?? Infinity) : 0;
+      const fact = facts ? (TOUCHED ? stop()!.fact : NEXT.findLastIndex((from) => way >= from)) as 0 : 0;
+      const begins = Math.min(end, (now ? BEGINS[now[0]] : 0) + (facts ? facts[fact] : 0));
+      // Whoever goes back to a fact is told it again.
+      if (TOUCHED && now && facts) { if (stood?.in === now[0] && fact < stood.at) { is.told = begins; is.sent = Math.min(is.sent, written()); } stood = { in: now[0], at: fact }; }
       const behind = is.told < begins ? begins - is.told : is.told > end ? is.told - end : 0;
-      is.told = behind ? towards(is.told, is.told < begins ? begins : end, Math.max(behind / CATCHES_UP, 6)) : towards(is.told, end, 1);
+      is.told = behind ? towards(is.told, is.told < begins ? begins : end, Math.max(behind / CATCHES_UP, HURRIES)) : towards(is.told, end, 1);
     }
     // Nothing is changed without a yes. Whoever goes back is asked again.
     if (is.told >= BEGINS.publish) choice ??= 'left';
@@ -591,7 +682,8 @@ function tell(story: HTMLElement): void {
     const before = JSON.stringify(is);
     step(took);
     draw();
-    const moving = live(Math.min(took, 0.3));
+    if (TOUCHED) { gives(Math.min(took, 0.05)); keepsUp(); }
+    const moving = live(Math.min(took, 0.3)) || swing.speed !== 0;
     flows(took);
     mine.was = mine.there ? { x: mine.x, y: mine.y } : null;
     const lives = (moving || again.size > 0 || (pool !== null && covered() > 0)) && clock - touched < RESTS_AFTER;
@@ -603,6 +695,11 @@ function tell(story: HTMLElement): void {
   const go = () => { touched = clock; stirred = performance.now(); if (!frame) { last = performance.now(); frame = requestAnimationFrame(follow); } };
   const scrolled = () => {
     to = Math.max(0, -story.getBoundingClientRect().top / Math.max(1, high));
+    if (TOUCHED) {
+      if ((to - furthest) * heads < -MEANT) heads = -heads;
+      if ((to - furthest) * heads > 0) furthest = to;
+      shown = Math.min(STOPS.length + 1, Math.max(0, heads > 0 ? Math.ceil(to - GIVES) : Math.floor(to + GIVES)));
+    }
     if (to < FILL[0]) spent = false;
     go();
   };
@@ -611,13 +708,18 @@ function tell(story: HTMLElement): void {
   measure();
   seed = { x: wide * 0.6, y: high * 0.7 };
   to = Math.min(CAME, scrollY) / Math.max(1, high);
+  [shown, furthest] = [Math.round(to), to];
   spent = to >= FILL[0];
   is.far = within(to, ...DIVE);
   is.told = is.far === 1 ? ends() : 0;
   is.sent = written();
   draw();
   scrolled();
-  addEventListener('scroll', scrolled, { passive: true });
+  addEventListener('scroll', () => { slid = performance.now(); scrolled(); }, { passive: true });
+  if (TOUCHED) {
+    for (const name of ['touchstart', 'touchend', 'touchcancel'] as const) stage.addEventListener(name, ({ touches }) => { fingers = touches.length; }, { passive: true });
+    story.append(...Array.from({ length: STOPS.length + 2 }, (_, at) => { const place = Object.assign(document.createElement('i'), { className: 'stop' }); place.style.setProperty('--at', String(at)); return place; }));
+  }
   new ResizeObserver(() => { measure(); scrolled(); draw(); }).observe(stage);
   went = {
     into: () => new Promise((resolve) => { going = true; if (covered() === 1) resolve(); else { arrived.push(resolve); go(); } }),
@@ -638,9 +740,10 @@ function tell(story: HTMLElement): void {
     go();
   });
   for (const act of all('[data-act]', stage)) for (const fact of all('[data-fact] button', act)) fact.addEventListener('click', () => {
-    const name = act.dataset.act as Name;
-    held = name; opened = null; net = null;
-    is.told = BEGINS[name] + FACTS[name]![Number(fact.parentElement!.dataset.fact) as 0];
+    const [name, which] = [act.dataset.act as Name, Number(fact.parentElement!.dataset.fact) as 0];
+    opened = null; net = null;
+    if (TOUCHED) { goTo(stopOf(name, which)); stood = null; } else held = name;
+    is.told = BEGINS[name] + FACTS[name]![which];
     is.sent = Math.min(is.sent, written());
     go();
   });
@@ -693,7 +796,7 @@ function tell(story: HTMLElement): void {
     mark(stage, 'turns', true);
     void rest(TURNS).then(() => { if (button.ariaPressed !== 'true') return; stage.dataset.look = button.dataset.look; mark(stage, 'turns', false); go(); });
   });
-  for (const button of all('[data-publish]', stage)) button.addEventListener('click', () => { seed = middle(button.getBoundingClientRect()); const [, from] = SCENES.find(([name]) => name === 'site')!; scrollTo({ top: story.offsetTop + (from + 0.12) * high, behavior: 'instant' }); });
+  for (const button of all('[data-publish]', stage)) button.addEventListener('click', () => { seed = middle(button.getBoundingClientRect()); goTo(TOUCHED ? stopOf('site') : PLAYS.find(([name]) => name === 'site')![1] + 0.12); });
 
   // Whoever moves or presses anywhere moves the water there.
   const moves = (x: number, y: number, mouse: boolean) => { if (!mine.there) mine.was = { x, y }; Object.assign(mine, { x, y, there: true, mouse }); go(); };
@@ -722,7 +825,7 @@ function tell(story: HTMLElement): void {
     stage.addEventListener('input', () => go());
     // By itself, or the page would stand still for both at once.
     later(() => {
-      pool = pondOf(pond, FINEST);
+      pool = pondOf(pond, FINEST, () => over);
       if (!pool) return;
       stage.dataset.pools = '';
       void hill.decode().then(() => { pool?.look(hill); go(); }, () => { delete stage.dataset.pools; });

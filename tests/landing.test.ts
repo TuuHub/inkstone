@@ -63,6 +63,14 @@ test('every file it names is there', async () => {
   for (const name of named) expect((await front.file(`/welcome/${name}`)!.bytes()).byteLength, name).toBeLessThan(120_000);
 });
 
+test('what is passed on with its address shows the headline that it has', async () => {
+  // Run `bun demo/landing/card.ts` when this fails.
+  const bytes = readFileSync(join(HERE, 'card.jpg'));
+  expect(bytes.subarray(6, 6 + bytes.readUInt16BE(4) - 2).toString('utf8')).toBe(`${WORDS.en.title.join(' ')} © TuuHub`);
+  // WhatsApp shows nothing larger.
+  expect(bytes.byteLength).toBeLessThan(300_000);
+});
+
 test('no graphics card draws dots where the shadow of the stone ends', async () => {
   // Past a branch it is not said how fast anything changes from one point to the next, and some cards then take the picture at its smallest.
   const drawn = (await Bun.file(join(import.meta.dir, '../src/client/ui/water.ts')).text()).match(/void main\(\)\{\n[^`]+/u)![0];
