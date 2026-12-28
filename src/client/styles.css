@@ -104,18 +104,17 @@
   width: var(--side);
   color: var(--ink-2);
 }
-/* Put away, it looks in from the edge and lies over the page. */
-.peek { position: fixed; z-index: 54; inset: 0 auto 0 0; width: 8px; }
-.app[data-peek] .side {
-  position: fixed;
-  z-index: 55;
-  inset: 8px auto 8px 8px;
-  width: var(--side);
-  border-radius: 12px;
-  background: var(--raise);
-  box-shadow: var(--shadow);
-  animation: peek 180ms var(--ease);
-}
+/* Put away, it comes out over the page, where it also is when it stands beside it: opened for good from there, only the page moves. */
+.side::before { content: ''; position: absolute; inset: var(--space-2); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); opacity: 0; transition: opacity var(--base); }
+.app[data-peek] .side { z-index: var(--z-side); width: var(--side); overflow: visible; animation: peek var(--base) var(--ease); }
+.app[data-peek] .side::before { opacity: 1; transition: none; }
+.app[data-peek] .side nav { clip-path: inset(var(--space-2) round var(--radius-m)); }
+/* Its button stays above it, under the pointer that is on it, and has the room at the left of its first line. */
+.app[data-peek] .head { z-index: auto; }
+.app[data-peek] .head::after { z-index: 1; }
+.app[data-peek] .head-side { position: relative; z-index: calc(var(--z-side) + 1); }
+.app[data-peek]:not([data-side]) .side-top { padding-left: var(--space-16); transition: none; }
+.app[data-peek]:not([data-side]) .side-top > .button:last-child { visibility: hidden; }
 @keyframes peek { from { opacity: 0; translate: -12px 0; } }
 
 .edge { position: relative; z-index: 12; grid-row: 1; width: 9px; margin: 0 -4px; outline: 0; cursor: col-resize; touch-action: none; }
@@ -155,7 +154,7 @@
   .head::after { content: ''; position: absolute; inset: 100% 0 auto; height: var(--space-4); background: linear-gradient(var(--page), transparent); pointer-events: none; }
 }
 
-.side-top { display: flex; flex: none; align-items: center; gap: var(--space-half); height: 52px; padding: var(--space-2) var(--space-3) 0 var(--space-5); }
+.side-top { display: flex; flex: none; align-items: center; gap: var(--space-half); height: 52px; padding: var(--space-2) var(--space-3) 0 var(--space-5); transition: padding-left var(--base) var(--ease); }
 .side-name { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; color: var(--ink); font-weight: 550; }
 .side-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-back { display: flex; flex: 1; align-items: center; gap: var(--space-1); height: var(--size-l); margin-left: calc(var(--space-2) * -1); padding: 0 var(--space-2) 0 var(--space-1); border-radius: var(--radius-s); color: var(--ink); font-weight: 550; }

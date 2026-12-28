@@ -2714,6 +2714,127 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await expect(room('Recipes')).toBeVisible();
 });
 
+test.describe('the sidebar that was put away', () => {
+  // Things move here as they do for most people: at the edge of the window it once came and went for as long as the pointer lay there.
+  test.beforeEach(({ inside: page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
+  const button = (page: Page) => page.locator('.head').getByRole('button', { name: 'Open sidebar' });
+  const search = (page: Page) => page.locator('.side .side-search');
+  const away = async (page: Page) => {
+    await page.locator('.side').getByRole('button', { name: 'Hide sidebar' }).click();
+    await page.mouse.move(700, 500);
+    await expect(button(page)).toBeVisible();
+    await settled(page);
+  };
+  const settled = (page: Page) => page.evaluate(() => Promise.all(document.querySelector('.app')!.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished.catch(() => undefined))));
+  /** How often it comes out or goes while something is done. */
+  const turns = async (page: Page, run: () => Promise<unknown>) => {
+    const seen = await page.evaluateHandle(() => {
+      const watch = new MutationObserver((all) => { counted.turns += all.length; });
+      const counted = { turns: 0 };
+      watch.observe(document.querySelector('.app')!, { attributes: true, attributeFilter: ['data-peek'] });
+      return counted;
+    });
+    await run();
+    return seen.evaluate(({ turns: all }) => all);
+  };
+
+  test('comes out while the mouse is on its button, stays while it is used, and goes after that', async ({ inside: page }) => {
+    await away(page);
+    // The edge of the window does nothing, and neither does coming across the button.
+    expect(await turns(page, async () => {
+      for (const x of [1, 6]) { await page.mouse.move(x, 400); await page.waitForTimeout(600); }
+      const { x, y } = (await button(page).boundingBox())!;
+      await page.mouse.move(x + 10, y + 10);
+      await page.mouse.move(700, 500);
+      await page.waitForTimeout(400);
+    })).toBe(0);
+    expect(await turns(page, async () => {
+      await button(page).hover();
+      await expect(search(page)).toBeInViewport();
+      await page.waitForTimeout(1200);
+      // On the way into it, at the edge of the window beside it, and back.
+      await page.locator('.side').getByRole('link', { name: 'Drafts' }).first().hover();
+      await page.waitForTimeout(500);
+      await page.mouse.move(2, 400);
+      await page.waitForTimeout(500);
+      await button(page).hover();
+      await page.waitForTimeout(500);
+    })).toBe(1);
+    await page.mouse.move(700, 500);
+    await expect(search(page)).not.toBeInViewport();
+    // With the keys nothing comes out by itself.
+    await button(page).focus();
+    await page.waitForTimeout(400);
+    await expect(search(page)).not.toBeInViewport();
+  });
+
+  test('stays while a menu hangs from it or something is written in it, and goes with Escape', async ({ inside: page }) => {
+    await away(page);
+    await button(page).hover();
+    await page.locator('.side').getByRole('button', { name: 'Help' }).click();
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hang')).toHaveCount(0);
+    await expect(search(page)).toBeInViewport();
+    await page.mouse.move(710, 310);
+    await expect(search(page)).not.toBeInViewport();
+    // Not again until the pointer comes anew.
+    await button(page).hover();
+    await expect(search(page)).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(search(page)).not.toBeInViewport();
+    await button(page).hover({ position: { x: 5, y: 5 } });
+    await page.waitForTimeout(400);
+    await expect(search(page)).not.toBeInViewport();
+
+    await page.goto('/settings/look');
+    await button(page).hover();
+    await search(page).getByRole('textbox').click();
+    await page.keyboard.type('date');
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    // First what is written, then the sidebar, and the settings are still open.
+    await page.keyboard.press('Escape');
+    await expect(search(page).getByRole('textbox')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(search(page)).not.toBeInViewport();
+    await expect(button(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/settings\/look$/u);
+  });
+
+  test('is opened for good from there without moving, and by a click that waits for nothing', async ({ inside: page }) => {
+    await away(page);
+    const row = page.locator('.side').getByRole('link', { name: 'Drafts' }).first();
+    await button(page).hover();
+    await expect(search(page)).toBeInViewport();
+    await settled(page);
+    const at = (await row.boundingBox())!;
+    // Where the button is, though the sidebar lies there by now.
+    const places = row.evaluate(async (element) => {
+      const seen = new Set<string>();
+      for (const until = performance.now() + 700; performance.now() < until; await new Promise(requestAnimationFrame)) { const { x, y } = element.getBoundingClientRect(); seen.add(`${x} ${y}`); }
+      return [...seen];
+    });
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await places).toEqual([`${at.x} ${at.y}`]);
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    await expect(button(page)).toHaveCount(0);
+    expect((await page.getByRole('main').boundingBox())!.x).toBeGreaterThan(at.x + at.width);
+
+    await away(page);
+    await button(page).click();
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+  });
+});
+
 test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
   const side = page.locator('.side');
   const drafts = side.getByRole('link', { name: 'Drafts' });

@@ -13,6 +13,7 @@ import { Alarm } from './Kept.tsx';
 import { nameOf, useSettings, useWorld, type World } from './library.tsx';
 import { useLook } from './look.ts';
 import { KnockCalls } from './Knocks.tsx';
+import { usePeek } from './peek.ts';
 import { PostPage } from './PostPage.tsx';
 import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
@@ -50,8 +51,6 @@ const REFUSED: Record<string, string> = {
 };
 
 const SIDE = { start: 248, least: 200, most: 400 };
-/** How far from the edge a sidebar that was put away looks in. */
-const PEEK_AFTER_MS = 80;
 
 export function App() {
   const world = useWorld();
@@ -84,7 +83,8 @@ export function App() {
   /** The sidebar is unfolded to the whole window, and not there beside it. */
   const laid = !narrow && route.page === 'spaces';
   const [width, setWidth] = useWidth('side', SIDE);
-  const [peek, setPeek] = React.useState(false);
+  const app = React.useRef<HTMLDivElement>(null);
+  const [peek, peeks] = usePeek(!narrow && !side && !laid, app);
   const [command, setCommand] = React.useState(false);
   const [help, setHelp] = React.useState(false);
 
@@ -163,7 +163,6 @@ export function App() {
     if (came.current !== route) void onWay().then(() => { if (document.activeElement === document.body) sheet.current?.focus({ preventScroll: true }); });
     came.current = route;
   }, [route]);
-  React.useEffect(() => { if (side || narrow) setPeek(false); }, [side, narrow]);
   // An agent may have made a widget while nobody was here to see how tall it is.
   React.useEffect(() => {
     const look = () => { if (!document.hidden && navigator.onLine) void lookAtNew().catch(() => undefined); };
@@ -177,6 +176,7 @@ export function App() {
     sideOpen,
     tabs,
     back: under ? () => router.history.back() : undefined,
+    peeks: narrow ? undefined : peeks,
     openSide: () => { if (narrow) setDrawer(true); else { setSide(true); if (laid) leaveTo(to.shelf()); } },
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
@@ -187,15 +187,13 @@ export function App() {
       <Tab />
       <KnockCalls />
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
-      <div className="app" data-side={sideOpen || undefined} data-laid={laid || undefined} data-peek={peek || undefined}>
+      <div ref={app} className="app" data-side={sideOpen || undefined} data-laid={laid || undefined} data-peek={(peek && !narrow && !laid) || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
-        {!narrow && !side && !peek && !laid && <Peek onPeek={() => setPeek(true)} />}
         <div
           className="side"
           inert={!sideOpen && !peek}
           // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was. It is gone with the page that comes.
           onClickCapture={({ target }) => { if (narrow && (target as Element).closest('a')?.href === window.location.href) { if (tabs) pass('in', () => setDrawer(false)); else setDrawer(false); } }}
-          onPointerLeave={(event) => { if (peek && !(event.relatedTarget instanceof Element && event.relatedTarget.closest('.hang'))) setPeek(false); }}
         >
           <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
         </div>
@@ -282,17 +280,4 @@ export async function keepUnsent({ sync, library, asMarkdown }: World): Promise<
 function saveTexts(texts: { title: string; doc: Y.Doc }[], asMarkdown: World['asMarkdown']): void {
   const whole = texts.map(({ title, doc }) => `# ${title.trim() || t('Untitled')}\n\n${asMarkdown(doc)}\n`).join('\n---\n\n');
   save(new Blob([whole], { type: 'text/markdown' }), `${((texts.length === 1 && texts[0]!.title.trim()) || 'inkstone').replace(/[\\/:*?"<>|]/gu, '-')}.md`);
-}
-
-/** The strip at the edge that brings the sidebar out for a look. */
-function Peek({ onPeek }: { onPeek: () => void }) {
-  const timer = React.useRef(0);
-  React.useEffect(() => () => window.clearTimeout(timer.current), []);
-  return (
-    <div
-      className="peek"
-      onPointerEnter={(event) => { if (event.pointerType === 'mouse') timer.current = window.setTimeout(onPeek, PEEK_AFTER_MS); }}
-      onPointerLeave={() => window.clearTimeout(timer.current)}
-    />
-  );
 }
