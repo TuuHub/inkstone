@@ -1165,8 +1165,9 @@ export class Agents {
         properties: { version: { type: 'integer', description: 'From list_versions.' }, post: string('Whose it is, to be sure of it.') },
         required: ['version'],
         run: (input) => {
-          this.owns(this.store.get('post', postOfBody(this.versionFor(input, agent).body))!);
-          return { changed: this.restore(Number(input.version), agent.name) !== null };
+          const { id, post } = this.versionFor(input, agent);
+          this.owns(post);
+          return { changed: this.restore(id, agent.name) !== null };
         },
       },
       {
@@ -1185,8 +1186,7 @@ export class Agents {
             id = this.store.putBy(bodyId(post, this.lang(input, post)), agent.name);
             if (id === null) throw new Mistake('There is no text in it yet.');
           } else {
-            this.versionFor(input, agent);
-            id = Number(input.version);
+            id = this.versionFor(input, agent).id;
           }
           const called = this.store.version(id)!.name;
           if (called && called !== name) throw new Mistake(`Version ${id} is called "${called}" already. The owner can change that.`);
@@ -1286,11 +1286,15 @@ export class Agents {
   }
 
   private versionFor(input: Input, agent: Agent) {
-    const version = this.store.version(Number(input.version));
-    if (!version) throw missing('There is no such version. list_versions shows them.');
-    const { id, title } = this.post({ post: postOfBody(version.body) }, agent);
-    if (input.post !== undefined && this.post(input, agent).id !== id) throw new Mistake(`Version ${String(input.version)} is of "${title}". list_versions shows those of "${String(input.post)}"${this.numbersOf(this.post(input, agent))}.`);
-    return version;
+    const id = Number(input.version);
+    const version = this.store.version(id);
+    const post = version && this.store.get('post', postOfBody(version.body));
+    if (!version || !post || !sees(agent, post.space)) throw missing('There is no such version. list_versions shows them.');
+    if (input.post !== undefined) {
+      const asserted = this.post(input, agent);
+      if (asserted.id !== post.id) throw new Mistake(`Version ${id} is of "${post.title}". list_versions shows those of "${String(input.post)}"${this.numbersOf(asserted)}.`);
+    }
+    return { ...version, id, post };
   }
 
   /** Gives the version that has what stood there until now, or null when nothing changed. */
