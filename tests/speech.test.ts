@@ -273,6 +273,17 @@ test('a service of one\'s own, inside only where that is allowed', async () => {
   await ask('PATCH', 'speech', { maker: 'gemini' });
 });
 
+test('what is chosen while an address is looked up is not undone by it', async () => {
+  const { openDatabase } = await import('#core/server/machine.ts');
+  let answer = (_: boolean) => {};
+  const speech = new Speech(openDatabase(':memory:'), {} as never, {} as never, {} as never, { speech: { mayAsk: () => new Promise<boolean>((done) => { answer = done; }) } } as never);
+  const looked = speech.choose({ address: 'https://one.example/v1' }, true);
+  expect(await speech.choose({ style: 'slow' }, true)).toBeNull();
+  answer(true);
+  expect(await looked).toBeNull();
+  expect(speech.choice).toMatchObject({ address: 'https://one.example/v1', style: 'slow' });
+});
+
 test('readers get it with the text, and never one of other words', async () => {
   const id = await post('rain-four', 'Read me out.\n\nAnd me.');
   const out = () => at.up!.app.releases.publishedAs(id) as Any;
