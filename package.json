@@ -29,6 +29,7 @@
     "demo": "bun demo/run.ts",
     "gallery": "vite packages/ui/gallery",
     "build:demo": "bun build demo/landing/client.ts --target=browser --minify --outdir=demo/landing && bun build demo/serve.ts --target=bun --outdir=demo --asset-naming='beside/[name]-[hash].[ext]'",
+    "build:previews": "bun build previews/door.ts previews/keep.ts --target=bun --outdir=build/previews --splitting && bun build previews/client.ts previews/style.css --target=browser --minify --external='*.woff2' --outdir=build/previews/page && cp public/icon.svg node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2 build/previews/page",
     "parts": "bun src/parts/build.ts && bun src/parts/letters.ts && bun src/parts/fitted.ts && bun src/parts/licences.ts",
     "build": "vite build && bun run parts && bun build src/server/main.ts src/server/link.ts src/server/back.ts --target=bun --outdir=build/server --splitting --minify-whitespace --minify-syntax",
     "build:edge": "bun src/parts/edge.ts",
