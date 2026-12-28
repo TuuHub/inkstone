@@ -45,8 +45,8 @@ function Row({ knock }: { knock: Knock }) {
         <b>{post ? <Link to={to.post(post.id)}>{said}</Link> : said}</b>
         <small data-tip={moment(knock.at)}>{ago(knock.at)}</small>
       </div>
-      <Button kind="plain" disabled={busy} onClick={() => answer(null)}>{t('Refuse')}</Button>
-      <Button kind="main" disabled={busy} onClick={() => answer('write')}>{t('Approve')}</Button>
+      <Button disabled={busy} onClick={() => answer(null)}>{t('Refuse')}</Button>
+      <Button kind="plain" disabled={busy} onClick={() => answer('write')}>{t('Approve')}</Button>
     </li>
   );
 }

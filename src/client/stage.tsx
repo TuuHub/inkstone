@@ -83,10 +83,10 @@ export function BackBar({ post }: { post: Post }) {
     <div className="agent-bar" role="region" aria-label={t('Status')}>
       <Dot state="back" />
       <div className="agent-said"><p>{untilWords(post.deferred)}</p></div>
-      <Pop label={t('Defer again')} placement="top-end" button={(props) => <Button {...props}>{t('Defer again')}</Button>}>
+      <Pop label={t('Defer again')} placement="top-end" button={(props) => <Button kind="plain" {...props}>{t('Defer again')}</Button>}>
         {(close) => <Menu items={deferItems(world, post).filter(({ id }) => id !== 'resume')} onDone={close} />}
       </Pop>
-      <Button kind="plain" onClick={() => world.sync.update('post', post.id, { deferred: '' })}>{t('Resume')}</Button>
+      <Button kind="main" onClick={() => world.sync.update('post', post.id, { deferred: '' })}>{t('Resume')}</Button>
     </div>
   );
 }

@@ -272,7 +272,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* --- Head of a page ------------------------------------------------------------------ */
 
 .head { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 48px; padding: 0 var(--space-3) 0 var(--space-4); }
-.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.head-title { flex: 0 1 auto; min-width: 0; overflow: hidden; font: var(--font-row); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .head-up { color: var(--ink-3); }
 .head-up:hover { color: var(--ink); }
 .head > .icon { flex: none; color: var(--ink-3); }
@@ -283,6 +283,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
   min-width: 0;
   padding: 0 8px;
   overflow: hidden;
+  font: var(--font-row);
   font-weight: 550;
   text-align: center;
   white-space: nowrap;
@@ -840,13 +841,17 @@ form.set-row { scroll-margin: 24px; }
 .want-mark .mark { background: none; font-size: 15px; }
 .want-mark .mark i { width: 20px; height: 20px; }
 .want-text { display: grid; flex: 1; min-width: 0; gap: 1px; padding-right: var(--space-3); }
-.want-text b { font-weight: 550; overflow-wrap: anywhere; }
+.want-text b { font: var(--font-row); font-weight: 550; overflow-wrap: anywhere; }
 .want-text a:hover { text-decoration: underline; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
 .want-text small { font: var(--font-ui); color: var(--ink-3); }
 .want-text dl { display: grid; gap: 1px; font: var(--font-ui); }
 .want-text dl > div { display: flex; gap: var(--space-2); min-width: 0; }
 .want-text dt { flex: none; color: var(--ink-3); }
 .want-text dd { overflow: hidden; margin: 0; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
+.want-look { padding: 0 var(--space-3) 0 0; text-align: start; }
+.want-look b { display: flex; align-items: center; gap: var(--space-1); }
+.want-look b > .icon { flex: none; color: var(--ink-3); transition: color var(--quick); }
+.want-look:is(:hover, [aria-expanded='true']) b > .icon { color: var(--ink); }
 .want > .button { --h: var(--size-l); }
 
 /* The list and the text as they come out with what is chosen under them. */
@@ -1056,6 +1061,8 @@ a.use:hover { background: var(--hover); }
 .door-tongue button[aria-pressed='true'] { background: none; font-weight: 550; }
 .door-well { display: grid; place-items: center; }
 .stone-flat { display: grid; place-items: center; }
+.stone[data-lies] { animation: stone-lies 500ms ease-out; }
+@keyframes stone-lies { from { opacity: 0; } }
 .stone { display: block; width: max(0px, min(52vw, var(--tall) - 150px, 760px)); aspect-ratio: 1; color: var(--ink); touch-action: pan-y; }
 .door-ask { --field: 40px; display: grid; gap: 16px; width: min(304px, 100% - 48px); margin-left: clamp(0px, 4vw, 72px); font-size: 14px; line-height: 20px; animation: door-ask 500ms var(--ease) backwards; }
 @keyframes door-ask { from { opacity: 0; translate: 0 8px; } }
@@ -1576,6 +1583,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-broken { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; min-height: 68px; padding: var(--space-2) var(--space-4); border-radius: var(--radius-s); background: var(--danger-soft); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
 .ed-broken strong { font-weight: 550; color: var(--danger); }
 .ed-broken p { margin: 0; }
+.ed-broken > span { display: flex; flex: none; gap: var(--space-1); margin-inline-start: auto; }
+.ed-broken:has(> span) { flex-wrap: wrap; }
+.ed-broken:has(> span) > p { flex: 1 0 140px; }
 .ed-broken[data-quiet] { background: var(--hover); }
 .ed-broken[data-quiet] strong { color: inherit; }
 
@@ -2839,7 +2849,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .lend-found button:is(:hover, :focus-visible) { background: var(--hover); }
 .lend-people { max-height: min(320px, 45vh); margin-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
-.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; }
+.lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; font: var(--font-row); }
 .lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lend-name > span:not(.ask) { margin-left: var(--space-2); color: var(--ink-3); }
 .lend-what { display: flex; align-items: center; gap: var(--space-half); }
@@ -2863,7 +2873,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-knocks { margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--hair) solid var(--line); }
 .lend-knocks .lend-one { gap: var(--space-2); }
 .lend-knocks .lend-name { padding-left: var(--space-1); }
-.lend-knocks .button:last-child { margin-right: calc(var(--space-1) * -1); }
 .lend-asked { min-width: 18px; margin-left: var(--space-half); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 550 11px/18px var(--sans); text-align: center; }
 .head-told { flex: none; color: var(--ink-3); }
 

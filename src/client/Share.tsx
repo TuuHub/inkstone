@@ -63,8 +63,8 @@ function Asks({ knock }: { knock: Knock }) {
       <Portrait look={knock.avatar} size={24} />
       <span className="lend-name">{knock.name}</span>
       <LentLevel value={level} label={knock.name} onChange={setLevel} />
-      <Button kind="main" disabled={busy} onClick={() => answer(level)}>{t('Approve')}</Button>
       <Button icon="close" label={t('Refuse')} disabled={busy} onClick={() => answer(null)} />
+      <Button kind="plain" disabled={busy} onClick={() => answer(level)}>{t('Approve')}</Button>
     </li>
   );
 }

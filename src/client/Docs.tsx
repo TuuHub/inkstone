@@ -308,7 +308,7 @@ export function DocsPage({ doc, sideOpen, alone }: { doc: string; sideOpen: bool
         end={(changed || !writes || waits) && (
           <>
             {changed && <Button icon="again" onClick={restore}>{t('Restore original')}</Button>}
-            {(!writes || waits) && <Button icon="pencil" disabled={!title} aria-busy={waits || undefined} onPointerEnter={() => void bringDesk().catch(() => undefined)} onClick={() => setBegun({ doc })}>{t('Edit@text')}</Button>}
+            {(!writes || waits) && <Button kind="plain" icon="pencil" disabled={!title} aria-busy={waits || undefined} onPointerEnter={() => void bringDesk().catch(() => undefined)} onClick={() => setBegun({ doc })}>{t('Edit@text')}</Button>}
           </>
         )}
       >

@@ -153,7 +153,7 @@ export function Crop({ src, keep, onCut, onClose }: {
         />
         <Button icon="turn" label={tall ? t('Landscape') : t('Portrait')} disabled={shape === 'free' || shape === '1:1'} aria-pressed={tall} onClick={() => choose(shape, !tall)} />
         <span className="crop-size">{pixels ? `${pixels.w} × ${pixels.h}` : ''}</span>
-        <Button kind="plain" onClick={onClose}>{t('Cancel')}</Button>
+        <Button onClick={onClose}>{t('Cancel')}</Button>
         <Button kind="main" disabled={!size || busy} aria-busy={busy || undefined} onClick={() => void done()}>{t('Crop')}</Button>
       </div>
     </Dialog>
