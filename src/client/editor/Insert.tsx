@@ -12,7 +12,8 @@ import { carryBlocks } from './carry.ts';
 import { blockMenu, isTexty } from './menu.ts';
 import type { SlashItem } from './Slash.tsx';
 
-interface Place { pos: number; top: number }
+/** `blank`: an empty line. */
+interface Place { pos: number; top: number; blank: boolean }
 
 /** The block of the text that a height falls in, and where its first line stands. */
 function placeOf(editor: Editor, pos: number, host: HTMLElement): Place | null {
@@ -21,8 +22,9 @@ function placeOf(editor: Editor, pos: number, host: HTMLElement): Place | null {
   const box = dom.getBoundingClientRect();
   const { lineHeight, paddingTop } = getComputedStyle(dom);
   // The middle of the first line; of a picture, its upper edge.
-  const line = editor.state.doc.nodeAt(pos)?.isTextblock && dom.tagName !== 'FIGURE' ? Number.parseFloat(lineHeight) || 28 : 28;
-  return { pos, top: Math.round(box.top - host.getBoundingClientRect().top + Number.parseFloat(paddingTop) + line / 2) };
+  const node = editor.state.doc.nodeAt(pos);
+  const line = node?.isTextblock && dom.tagName !== 'FIGURE' ? Number.parseFloat(lineHeight) || 28 : 28;
+  return { pos, blank: node?.type.name === 'paragraph' && !node.content.size, top: Math.round(box.top - host.getBoundingClientRect().top + Number.parseFloat(paddingTop) + line / 2) };
 }
 
 function blockAt(editor: Editor, y: number): number | null {
@@ -54,8 +56,14 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     const pos = blank && editor.isFocused ? $from.before() : pointed.current ?? written;
     setPlace((before) => {
       const next = pos === null || pos >= editor.state.doc.content.size ? null : placeOf(editor, pos, host.current!);
-      return before?.pos === next?.pos && before?.top === next?.top ? before : next;
+      return before?.pos === next?.pos && before?.top === next?.top && before?.blank === next?.blank ? before : next;
     });
+  });
+
+  /** Text keeps the browser's own menu, with its spelling and its paste. */
+  const ask = useLatest((event: Pick<MouseEvent, 'clientX' | 'clientY' | 'preventDefault'>, pos: number | null) => {
+    const node = pos === null ? null : editor.state.doc.nodeAt(pos);
+    if (node && !isTexty(node) && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!, onKeep));
   });
 
   // What is taken by the handle goes where the pointer is, also when that is beside the text.
@@ -66,11 +74,11 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
       // What a menu says is about the block at that place, and another will be there.
       if (on) { setHeld(null); setOpen(false); }
       look();
-    });
+    }, ({ x, y }, pos) => ask({ clientX: x, clientY: y, preventDefault: () => undefined }, pos));
     setCarry(carry);
     editor.on('transaction', carry.changed);
     return () => { editor.off('transaction', carry.changed); carry.stop(); };
-  }, [editor, host, scroller, look]);
+  }, [editor, host, scroller, look, ask]);
   const at = useLatest(() => place?.pos ?? null);
   React.useLayoutEffect(() => setGrip(host.current?.querySelector<HTMLElement>('.ed-grip') ?? null));
   React.useEffect(() => (grip && carry ? carry.grip(grip, at) : undefined), [grip, carry, at]);
@@ -91,12 +99,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     // The whole width of the page: the buttons stand outside the text.
     const field = scroller ?? element;
     field.addEventListener('pointermove', over);
-    /** Text keeps the browser's own menu, with its spelling and its paste. */
-    const menu = (event: MouseEvent) => {
-      const pos = blockAt(editor, event.clientY);
-      const node = pos === null ? null : editor.state.doc.nodeAt(pos);
-      if (node && !isTexty(node) && !(event.target as Element).closest('input, textarea, a[href]') && (editor.state.selection.empty || editor.state.selection instanceof NodeSelection)) openMenu(event, blockMenu(editor, pos!, onKeep));
-    };
+    const menu = (event: MouseEvent) => { if (!(event.target as Element).closest('input, textarea, a[href]')) ask(event, blockAt(editor, event.clientY)); };
     element.addEventListener('contextmenu', menu);
     field.addEventListener('pointerleave', away);
     editor.on('transaction', look);
@@ -114,7 +117,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
       editor.off('blur', look);
       watch.disconnect();
     };
-  }, [editor, host, scroller, look]);
+  }, [editor, host, scroller, look, ask]);
 
   const run = (item: SlashItem) => {
     const node = place && editor.state.doc.nodeAt(place.pos);
@@ -137,7 +140,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
   const here = place && editor.state.doc.nodeAt(place.pos);
   const beside = here?.type.name;
   return (
-    <div className="ed-insert" data-fold={beside === 'toggle' || undefined} data-heading={beside === 'heading' || undefined} data-blank={here?.type.name === 'paragraph' && !here.content.size ? '' : undefined} style={{ top: place?.top }}>
+    <div className="ed-insert" data-fold={beside === 'toggle' || undefined} data-heading={beside === 'heading' || undefined} data-blank={place?.blank ? '' : undefined} style={{ top: place?.top }}>
       <Pop
         label={t('Insert')}
         open={open}

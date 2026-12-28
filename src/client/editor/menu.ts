@@ -12,7 +12,7 @@ import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
 import type { MenuItem } from '../ui/ui.tsx';
 import { alignAt, setAlign, SIDES } from './align.ts';
-import { moveBlock } from './blocks.ts';
+import { HOLDERS, moveBlock, twinOf } from './blocks.ts';
 
 export const Glyph = ({ children }: { children: string }) => React.createElement('span', { className: 'glyph', 'aria-hidden': true }, children);
 const glyph = (text: string) => React.createElement(Glyph, null, text);
@@ -74,10 +74,13 @@ export function blockMenu(editor: Editor, pos: number, onKeep?: () => void): Men
   const { doc } = editor.state;
   const node = doc.nodeAt(pos);
   if (!node) return [];
-  const index = doc.resolve(pos).index();
+  const $pos = doc.resolve(pos);
+  const [index, { parent }] = [$pos.index(), $pos];
   const act = (work: () => void) => () => { work(); editor.view.focus(); };
   const kind = ((): Kind => { pickBlock(editor, pos); return kindAt(editor); })();
-  const last = index >= doc.childCount - 1 || (index === doc.childCount - 2 && doc.lastChild!.isTextblock && !doc.lastChild!.content.size);
+  // Anywhere else it would be what holds it that moves.
+  const moves = HOLDERS.has(parent.type.name);
+  const last = index >= parent.childCount - 1 || (parent === doc && index === doc.childCount - 2 && doc.lastChild!.isTextblock && !doc.lastChild!.content.size);
   return [
     ...(isTexty(node) ? [{
       id: 'turn', label: t('Turn into'), icon: 'swap' as const,
@@ -90,10 +93,10 @@ export function blockMenu(editor: Editor, pos: number, onKeep?: () => void): Men
       id: 'align', label: t('Align'), icon: SIDES.find(({ align }) => align === alignAt(editor.state))!.icon,
       more: SIDES.map(({ id, label, icon: name, align }): MenuItem => ({ id, label, icon: name, checked: align === alignAt(editor.state), run: act(() => setAlign(editor, align)) })),
     }] : []),
-    { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, node))) },
+    { id: 'twice', label: t('Duplicate'), icon: 'copy', run: act(() => editor.view.dispatch(editor.state.tr.insert(pos + node.nodeSize, twinOf(node)))) },
     ...(onKeep ? [{ id: 'keep', label: t('Save as snippet'), icon: 'snippet' as const, run: () => { pickBlock(editor, pos); onKeep(); } }] : []),
-    { id: 'up', label: t('Move up'), icon: 'up', hint: KEYS.raise, apart: true, disabled: index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
-    { id: 'down', label: t('Move down'), icon: 'lower', hint: KEYS.lower, disabled: last, run: act(() => editor.commands.command(moveBlock(1))) },
+    { id: 'up', label: t('Move up'), icon: 'up', hint: KEYS.raise, apart: true, disabled: !moves || index === 0, run: act(() => editor.commands.command(moveBlock(-1))) },
+    { id: 'down', label: t('Move down'), icon: 'lower', hint: KEYS.lower, disabled: !moves || last, run: act(() => editor.commands.command(moveBlock(1))) },
     { id: 'delete', label: t('Delete'), icon: 'trash', danger: true, apart: true, run: act(() => editor.view.dispatch(editor.state.tr.delete(pos, pos + node.nodeSize).scrollIntoView())) },
   ];
 }

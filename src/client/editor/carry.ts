@@ -15,6 +15,7 @@ import { isMac } from '#ui/keys.ts';
 import { Pace, spring, sprung } from '#ui/spring.ts';
 import { frameOf, onScroll, scrollerOf } from '../scroll.ts';
 import { Field, onItsWay, seenOf, standingAt, type Aim, type Span, type Standing } from './aim.ts';
+import { twinOf } from './blocks.ts';
 import { endStep } from './paste.ts';
 
 interface Point { x: number; y: number }
@@ -65,6 +66,18 @@ function copyOf(from: Element): Element {
       root.append(...[...one.shadowRoot.children].map(copyOf));
     }
     if (one instanceof HTMLCanvasElement && one.width && one.height) (other as HTMLCanvasElement).getContext('2d')?.drawImage(one, 0, 0);
+    // What plays would be fetched once more, so only the picture that is seen of it goes along.
+    if (one instanceof HTMLMediaElement) {
+      other.removeAttribute('src');
+      for (const source of other.querySelectorAll('source')) source.removeAttribute('src');
+    }
+    if (one instanceof HTMLVideoElement && one.readyState >= one.HAVE_CURRENT_DATA && one.videoWidth) {
+      const still = document.createElement('canvas');
+      [still.width, still.height] = [one.videoWidth, one.videoHeight];
+      still.style.cssText = `display: block; width: ${one.offsetWidth}px; height: ${one.offsetHeight}px; border-radius: ${getComputedStyle(one).borderRadius}`;
+      still.getContext('2d')?.drawImage(one, 0, 0);
+      if (at) other.replaceWith(still); else return still;
+    }
     for (const name of ['id', 'contenteditable', 'data-selected', 'autoplay']) other.removeAttribute(name);
     other.classList.remove('ProseMirror-selectednode');
     // A page in a frame would begin anew, so only its name goes along.
@@ -107,7 +120,11 @@ class Card {
     const text = view.dom.cloneNode(false) as HTMLElement;
     for (const name of ['id', 'contenteditable', 'role', 'aria-label', 'aria-multiline', 'tabindex']) text.removeAttribute(name);
     text.append(...parts.map(copyOf));
-    const { left, width } = view.dom.getBoundingClientRect();
+    // As wide as what holds it, which is not always the text itself.
+    const holder = parts[0]!.parentElement!;
+    const { paddingLeft, paddingRight } = getComputedStyle(holder);
+    const left = holder.getBoundingClientRect().left + holder.clientLeft + Number.parseFloat(paddingLeft);
+    const width = holder.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
     text.style.cssText = `left: ${left - span.left + EDGES}px; width: ${width}px; top: ${EDGES - this.cut.top}px`;
     this.#text = text;
     const pane = document.createElement('div');
@@ -310,18 +327,22 @@ class Carrying {
     this.#look();
   }
 
+  /** Where it stands by now. */
+  get pos(): number { return this.source.pos; }
+
   /** Somebody else has written meanwhile: whether it is still there. */
   changed(): boolean {
     const { doc } = this.view.state;
-    if (doc === this.#doc) return true;
+    const before = this.#doc;
+    if (doc === before) return true;
     this.#doc = doc;
     let found: number | null = null;
-    // What did not change is the very same as before, wherever it is by now. The same may be there twice.
+    // What did not change is the very same as before, wherever it is by now.
     doc.descendants((node, pos) => {
-      if (node === this.source.node && (found === null || Math.abs(pos - this.source.pos) < Math.abs(found - this.source.pos))) found = pos;
-      return !node.inlineContent;
+      if (node === this.source.node) found = pos;
+      return found === null && !node.inlineContent;
     });
-    const source = found === null ? this.#written(doc) : standingAt(this.view, this.source.node, found);
+    const source = found === null ? this.#written(before, doc) : standingAt(this.view, this.source.node, found);
     if (!source) return false;
     const same = source.parts.every((part, at) => part === this.source.parts[at]);
     this.source = source;
@@ -330,13 +351,15 @@ class Carrying {
     return true;
   }
 
-  /** Somebody wrote in it: what stands for it on the page is still the same. */
-  #written(doc: ProseMirrorNode): Standing | null {
+  /** Somebody wrote in it: what stands for it on the page is still the same. That may have gone to another as well, but not to one that was there before. */
+  #written(before: ProseMirrorNode, doc: ProseMirrorNode): Standing | null {
     const { node: { type }, parts: [first] } = this.source;
+    const others = new Set<ProseMirrorNode>();
+    before.descendants((node) => { others.add(node); return !node.inlineContent; });
     let source: Standing | null = null;
     doc.descendants((node, pos) => {
       if (source) return false;
-      if (node.type === type) {
+      if (node.type === type && !others.has(node)) {
         const one = standingAt(this.view, node, pos);
         if (one?.parts[0] === first) source = one;
       }
@@ -414,7 +437,7 @@ class Carrying {
     const { tr } = view.state;
     if (!this.#copies) NodeSelection.create(tr.doc, source.pos).replace(tr);
     const at = tr.mapping.map(aim.pos);
-    tr.insert(at, source.node);
+    tr.insert(at, this.#copies ? twinOf(source.node) : source.node);
     tr.setSelection(source.node.isAtom && NodeSelection.isSelectable(source.node) ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at + source.node.nodeSize), -1));
     view.dispatch(tr.setMeta('uiEvent', 'drop'));
     view.focus();
@@ -481,8 +504,8 @@ function blockOf(view: EditorView, path: EventTarget[], byMouse: boolean): numbe
   }
 }
 
-/** Lets the blocks of a text be carried about. `field`: how far around the text it is still meant. */
-export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElement, onCarry: (on: boolean) => void): { grip: (grip: HTMLElement, pos: () => number | null) => () => void; changed: () => void; stop: () => void } {
+/** Lets the blocks of a text be carried about. `field`: how far around the text it is still meant. `onHeld`: a finger stayed on one, and let it go again. */
+export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElement, onCarry: (on: boolean) => void, onHeld: (at: Point, pos: number) => void): { grip: (grip: HTMLElement, pos: () => number | null) => () => void; changed: () => void; stop: () => void } {
   let now: Carrying | null = null;
   /** Ends what is heard of the pointer that is down. */
   let quit: (() => void) | null = null;
@@ -509,7 +532,7 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
     // That asks for a menu, and nobody is told when it is let go.
     if (isMac && event.ctrlKey) return;
     quit?.();
-    const { pointerId, target } = event;
+    const { pointerId } = event;
     const from = { x: event.clientX, y: event.clientY };
     let at = from;
     const far = () => Math.hypot(at.x - from.x, at.y - from.y);
@@ -550,11 +573,11 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
     all('pointerup', (next) => {
       if (next.pointerId !== pointerId) return;
       at = { x: next.clientX, y: next.clientY };
-      const stayed = Boolean(now) && held && !moved;
-      if (!stayed) now?.move(at, over(at), copies(next));
-      end(stayed ? 'back' : 'drop');
+      const stayed = now && held && !moved ? now.pos : null;
+      if (stayed === null) now?.move(at, over(at), copies(next));
+      end(stayed === null ? 'drop' : 'back');
       // Held and let go again, it is asked what can be done with it.
-      if (stayed) target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
+      if (stayed !== null) onHeld(at, stayed);
     });
     all('pointercancel', (next) => { if (next.pointerId === pointerId) end('back'); });
     all('blur', (next) => { if (next.target === window) end('back'); });

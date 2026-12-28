@@ -1,7 +1,7 @@
 // What people do most: write, find it again, put it out, look around.
 
 import type { Locator, Page, Route } from '@playwright/test';
-import type { Editor } from '@tiptap/core';
+import type { Editor, JSONContent } from '@tiptap/core';
 
 import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
@@ -1081,6 +1081,93 @@ test('a block can be carried while somebody else writes, and falls without a jum
   await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
 });
 
+test('of two that are the same, the one in the hand is what is moved, also when somebody writes in it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Three');
+  await expect(page).toHaveURL(/\/p\//u);
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim()).filter(Boolean).join(', '));
+  const take = async () => {
+    const one = (await text.locator('p').first().boundingBox())!;
+    await page.mouse.move(one.x + 10, one.y + 10);
+    await expect.poll(async () => { const box = await page.locator('.ed-grip').boundingBox(); return box && Math.abs(box.y + box.height / 2 - one.y - one.height / 2); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+  };
+  await take();
+  await page.locator('.ed-grip').click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect.poll(kinds).toBe('One, One, Two, Three');
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs.locator('p', { hasText: 'One' })).toHaveCount(2);
+  await page.bringToFront();
+  await take();
+  await page.mouse.down();
+  const three = (await text.locator('p', { hasText: 'Three' }).boundingBox())!;
+  await page.mouse.move(three.x, three.y + three.height - 4, { steps: 8 });
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  await theirs.locator('p').first().click();
+  await other.keyboard.press('End');
+  await other.keyboard.type('!');
+  await expect.poll(kinds).toBe('One!, One, Two, Three');
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('One, Two, Three, One!');
+  // One that is left there and put elsewhere as well is another too.
+  await take();
+  await page.keyboard.down('Control');
+  await page.mouse.down();
+  await page.mouse.move(three.x, three.y + three.height - 4, { steps: 8 });
+  await expect(page.locator('.ed-hand')).toHaveAttribute('data-copies');
+  await page.mouse.up();
+  await page.keyboard.up('Control');
+  await expect.poll(kinds).toBe('One, Two, Three, One!, One');
+  expect(await text.evaluate((element) => { const { doc } = (element as HTMLElement & { editor: Editor }).editor.state; return new Set(doc.children).size === doc.childCount; })).toBe(true);
+});
+
+test('what is carried is as wide as it is in what holds it, and what plays in it is not fetched anew', async ({ inside: page }) => {
+  await readBefore(page, 'demo-trip');
+  await page.goto('/p/demo-trip');
+  const text = textOf(page);
+  const carried = page.locator('.ed-carried');
+  await text.locator('.ed-figure').first().waitFor();
+  await text.evaluate((element) => {
+    const { editor } = element as HTMLElement & { editor: Editor };
+    let picture: JSONContent = {};
+    editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+    editor.commands.insertContentAt(0, { type: 'blockquote', content: [picture, { type: 'paragraph', content: [{ type: 'text', text: 'Under it' }] }] });
+  });
+  const picture = text.locator('blockquote .ed-figure img');
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
+  const at = (await picture.boundingBox())!;
+  const [x, y] = [at.x + at.width / 2, at.y + 60];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 20, { steps: 4 });
+  // It is drawn a little ahead of a hand that is on its way. What stands above the text goes when the title is left, and the text with it.
+  await expect.poll(async () => { const [now, was] = [(await carried.locator('img').boundingBox())!, (await picture.boundingBox())!]; return [now.x - was.x, now.y - was.y, now.width - was.width].map(Math.round); }).toEqual([20, 17, 0]);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(carried).toHaveCount(0);
+
+  const sound = text.locator('.ed-audio').first();
+  await sound.scrollIntoViewIfNeeded();
+  await expect(sound.locator('audio')).toHaveAttribute('src', /./u);
+  const box = (await sound.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 14);
+  await expect.poll(async () => { const at = await page.locator('.ed-grip').boundingBox(); return at && at.y + at.height > box.y && at.y < box.y + box.height; }).toBe(true);
+  await page.locator('.ed-grip').hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 40, { steps: 4 });
+  await expect(carried.locator('.ed-audio')).toHaveCount(1);
+  await expect(carried.locator('[src]:is(audio, video)')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+});
+
 test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await textOf(page).waitFor();
@@ -1894,6 +1981,72 @@ test.describe('on a phone', () => {
     await touch('touchEnd');
     await expect(lifted).toHaveCount(0);
     expect(await place('.ed-figure')).toBeLessThan(was);
+  });
+
+  test('a picture that is held says what can be done with it, and not with what holds it or has come in its place', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium lends its finger');
+    await readBefore(page, 'demo-trip');
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    await text.locator('.ed-figure').first().waitFor();
+    const put = (within: string) => text.evaluate((element, within) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      let picture: JSONContent = {};
+      editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+      editor.commands.insertContentAt(0, { type: within, content: [picture, { type: 'paragraph', content: [{ type: 'text', text: 'Under it' }] }] });
+    }, within);
+    const finger = await page.context().newCDPSession(page);
+    const hold = async (picture: Locator, meanwhile?: () => Promise<void>) => {
+      await picture.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 300));
+      const box = (await picture.boundingBox())!;
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + 60 }] });
+      await expect(page.locator('.ed-carried')).toHaveCount(1);
+      await meanwhile?.();
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(page.locator('.ed-carried')).toHaveCount(0);
+      // There is one below it to trade places with, and none above.
+      await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+      await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeEnabled();
+      await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await expect(picture).toHaveCount(0);
+    };
+    await put('blockquote');
+    await hold(text.locator('> blockquote').first().locator('.ed-figure'));
+    await expect(text.locator('> blockquote').first()).toContainText('Under it');
+
+    await put('toggle');
+    const fold = text.locator('.ed-toggle').first();
+    if (await fold.getAttribute('data-open') === null) await fold.getByRole('button').first().tap();
+    // Somebody writes above it, and another picture is at the height of the finger.
+    await hold(fold.locator('.ed-figure'), () => text.evaluate((element) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      let picture: JSONContent = {};
+      editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+      editor.commands.insertContentAt(0, [picture, picture]);
+    }));
+    await expect(fold).toContainText('Under it');
+    await expect(text.locator('> *').nth(1).locator('img')).toHaveCount(1);
+  });
+
+  test('the handle is there from the first letter in an empty line', async ({ inside: page }) => {
+    const line = textOf(page).locator('p').last();
+    await textOf(page).evaluate((element) => { const { editor } = element as HTMLElement & { editor: Editor }; editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await expect(line).toHaveText('');
+    await expect(page.locator('.ed-insert').getByRole('button', { name: 'Insert here' })).toBeVisible();
+    await expect(page.locator('.ed-grip')).toBeHidden();
+    // Whatever else may draw it anew: that the text is saved comes later, and not with each letter.
+    expect(await textOf(page).evaluate(async (element) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      const seen: boolean[] = [];
+      for (let turn = 0; turn < 6; turn++) {
+        const end = editor.state.selection.from;
+        editor.view.dispatch(turn % 2 ? editor.state.tr.delete(end - 1, end) : editor.state.tr.insertText('a'));
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        seen.push(document.querySelector('.ed-grip')!.checkVisibility());
+      }
+      return seen;
+    })).toEqual([true, false, true, false, true, false]);
   });
 
   test('a name that is too long is cut so that what is left stands in the middle of the screen', async ({ inside: page }) => {
