@@ -91,8 +91,8 @@ function Connect({ kind, folder = '', again, onDone, onLeave }: { kind: DriveKin
       {more && !again ? <>{field(['folder', t('Folder'), { placeholder: 'Inkstone' }])}{field(['key', t('Recovery key'), { placeholder: t('Only for backups that are there already') }])}</>
         : !again && <div><Button type="button" icon="down" onClick={() => setMore(true)}>{t('More options')}</Button></div>}
       <div>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : waits ? t('Sign in to {name}@drive', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
+        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : waits ? t('Sign in to {name}@drive', { name: DRIVES[kind] }) : t('Connect@bucket')}</Button>
       </div>
     </form>
   );
@@ -110,8 +110,8 @@ function RecoveryKey({ of, drive, onSafe }: { of: string; drive: NonNullable<Dri
     <div className="set-key drive-key" ref={showWhole}>
       <Copied name={t('Recovery key')} text={of} />
       <div>
-        <Button kind="main" onClick={onSafe}>{t('Saved it')}</Button>
         <Button kind="plain" icon="lower" onClick={file}>{t('Download')}</Button>
+        <Button kind="main" onClick={onSafe}>{t('Saved it')}</Button>
       </div>
     </div>
   );
@@ -191,7 +191,7 @@ export function Backups() {
       {drive?.drive && (
         <>
           <Row name={t('Cloud drive')} icon="cloud">
-            <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{DRIVES[drive.drive!.kind]}{drive.drive!.at && ` · ${drive.drive!.at}`}</span><Icon name="down" small /></Button>}>
+            <Pop label={t('Cloud drive')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{DRIVES[drive.drive!.kind]}{drive.drive!.at && ` · ${drive.drive!.at}`}</span><Icon name="down" small /></Button>}>
               {(close) => (
                 <Menu
                   onDone={close}
