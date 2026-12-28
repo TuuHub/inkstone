@@ -52,12 +52,12 @@ const NEXT = [0, 0.45, 0.75] as const;
 const TOUCHED = matchMedia('(pointer: coarse)').matches;
 const STOPS = PLAYS.flatMap(([name]) => (FACTS[name] ?? [0]).map((_, fact) => ({ name, fact })));
 const stopOf = (name: Name, fact = 0) => 1 + STOPS.findIndex((stop) => stop.name === name && stop.fact === fact);
-/** Whoever pushes before all of it is there has pushed, and is led on once it is. */
-let pushed = false;
-if (TOUCHED && !still) {
-  let from = 0;
-  document.addEventListener('touchstart', ({ touches }) => { from = touches[0]!.clientY; }, { passive: true });
-  document.addEventListener('touchend', ({ changedTouches }) => { if (from - changedTouches[0]!.clientY > 24) pushed = true; }, { passive: true });
+/** Whoever pushes before all of it is there has pushed, and is led on once it is. The finger may still lie on it by then. */
+const early = { pushed: false, hears: TOUCHED && !still, leads: () => { early.pushed = true; } };
+if (early.hears) {
+  let from: number | null = null;
+  document.addEventListener('touchstart', ({ touches }) => { from = early.hears ? touches[0]!.clientY : null; }, { passive: true });
+  document.addEventListener('touchend', ({ changedTouches }) => { if (from !== null && from - changedTouches[0]!.clientY > 24) early.leads(); from = null; }, { passive: true });
 }
 /** From one to the next is so much of the screen. So far on, the next one is there; whoever turns back has it back, once they have gone so far that they mean it. */
 const [ONE, GIVES, MEANT] = [0.38, 0.34, 0.03] as const;
@@ -737,7 +737,8 @@ function tell(story: HTMLElement): void {
     addEventListener('scroll', rests, { passive: true });
     addEventListener('focusout', () => setTimeout(rests, 120));
     rests();
-    if (pushed) goTo(1);
+    Object.assign(early, { hears: false, leads: () => goTo(1) });
+    if (early.pushed) goTo(1);
   };
 
   /** One step of all of them, each at its own pace and in its own turn. */

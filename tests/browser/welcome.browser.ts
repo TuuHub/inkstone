@@ -328,15 +328,21 @@ test.describe('with a finger', () => {
     }
   });
 
-  test('whoever pushes the first page before all of it is there is led on once it is', async ({ page }) => {
+  for (const lifted of ['before', 'after']) test(`whoever pushes the first page before all of it is there is led on once it is, and lifts the finger ${lifted}`, async ({ page }) => {
     let there = () => {};
     const waits = new Promise<void>((resolve) => { there = resolve; });
     await page.route('**/*.avif', async (route) => { await waits; await route.continue(); });
     await page.goto('/zh', { waitUntil: 'commit' });
     // From then on it is heard.
     await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('contenteditable', /./u, FRONT);
-    await (await pushes(page))(300);
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+    await touch('touchStart', 700);
+    for (const y of [600, 500]) await touch('touchMove', y);
+    if (lifted === 'before') await touch('touchEnd');
     there();
+    await moves(page);
+    if (lifted === 'after') await touch('touchEnd');
     await expect(page.locator('.stage')).toHaveAttribute('data-step', 'write', FRONT);
   });
 
