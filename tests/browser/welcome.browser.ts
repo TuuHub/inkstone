@@ -329,12 +329,14 @@ test.describe('with a finger', () => {
   });
 
   for (const lifted of ['before', 'after']) test(`whoever pushes the first page before all of it is there is led on once it is, and lifts the finger ${lifted}`, async ({ page }) => {
-    let there = () => {};
+    let [there, held] = [() => {}, 0];
     const waits = new Promise<void>((resolve) => { there = resolve; });
-    await page.route('**/*.avif', async (route) => { await waits; await route.continue(); });
+    await page.route(/\.avif(?:\?|$)/u, async (route) => { held += 1; await waits; await route.continue(); });
     await page.goto('/zh', { waitUntil: 'commit' });
-    // From then on it is heard.
+    // From then on it is heard. Until the first frame has come, Chromium counts a touch that a test sends at the scale of the empty page before: 700 is heard as 314, and the push up as one down. Nobody pushes what they do not see yet.
     await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('contenteditable', /./u, FRONT);
+    await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length, undefined, FRONT);
+    expect(held, 'the picture of the stone is held back').toBeGreaterThan(0);
     const finger = await page.context().newCDPSession(page);
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
     await touch('touchStart', 700);

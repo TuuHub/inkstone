@@ -148,6 +148,13 @@ const RULES: Record<string, Rule> = {
     bad: ['Y.encodeStateAsUpdate(doc, before)', 'write(body, Y.encodeStateAsUpdate(this.without(post, body)!, now), by)'],
     good: ['listen({ data: Y.encodeStateAsUpdate(doc), all: true })', 'changeIn(doc, () => write(doc, next))'],
   },
+  'an image that takes something from beside node_modules': {
+    in: ['Dockerfile', '*/Dockerfile'],
+    finds: /^COPY --from=build (?:--\S+ )*\/(?:app\/)?[^/\s]+ /gmu,
+    why: 'Docker reads the whole folder that a thing stands in and keeps the list in memory: beside node_modules that was 50 MB for each build on a server. Move it to /made first.',
+    bad: ['COPY --from=build /app/dist dist', 'COPY --from=build --chown=bun:bun /data /data'],
+    good: ['COPY --from=build /made/dist dist', 'COPY --from=build /app/build/previews .', 'COPY --from=drives / /usr/local/'],
+  },
 };
 
 /** Comments say what not to do, and are none of it. The lines stay where they are. */
