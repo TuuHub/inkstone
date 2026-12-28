@@ -8,14 +8,18 @@ import { Authenticator } from '@bunizao/sign-in/testing';
 
 import { inside, openDoor } from '../previews/door.ts';
 import type { Container, Making } from '../previews/docker.ts';
-import { Keeper, routes, type Open } from '../previews/keep.ts';
-import { prAt, type Settings, type Shown } from '../previews/settings.ts';
+import { placeFor } from '../previews/names.ts';
+import { Keeper, routes, type Led, type Open } from '../previews/keep.ts';
+import { addressIn, placeAt, type Settings, type Shown } from '../previews/settings.ts';
 
-const set: Settings = { door: 'https://previews.example.com', address: 'https://inkstone-pr-*.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2 };
+const set: Settings = { door: 'https://previews.example.com', address: 'https://*-inkstone.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2 };
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
 
-function theDoor(shown: Shown[] = []) {
+const up = (number: number, place: string, title = place): Shown => ({ pr: number, place, title, author: 'ada', commit: 'abcdef1234', at: null, state: 'up' });
+const PLACES: Record<number, string> = { 7: 'draw-by-hand', 8: 'mend-a-word' };
+
+function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
   const folder = mkdtempSync(join(tmpdir(), 'previews-'));
   folders.push(folder);
   let now = Date.now();
@@ -26,7 +30,7 @@ function theDoor(shown: Shown[] = []) {
     return { status: answer.status, body: await answer.json() as any, cookie: answer.headers.get('set-cookie')?.split(';')[0] ?? '' };
   };
   /** As Traefik asks. */
-  const guard = (pr: number, path: string, { cookie = '', method = 'GET', accept = 'text/html' } = {}) => ask('/guard', { 'x-forwarded-host': `inkstone-pr-${pr}.example.com`, 'x-forwarded-uri': path, 'x-forwarded-method': method, accept, cookie });
+  const guard = (pr: number, path: string, { cookie = '', method = 'GET', accept = 'text/html' } = {}) => ask('/guard', { 'x-forwarded-host': `${PLACES[pr]}-inkstone.example.com`, 'x-forwarded-uri': path, 'x-forwarded-method': method, accept, cookie });
   async function join_(name: string, code = door.members.makeLink()) {
     const key = new Authenticator(set.door);
     const asked = await post('join-ask', { code, name });
@@ -37,7 +41,7 @@ function theDoor(shown: Shown[] = []) {
   async function enter(cookie: string, pr: number, path = '/') {
     const sent = (await ask(`/open?pr=${pr}&to=${encodeURIComponent(path)}`, { cookie })).headers.get('location')!;
     const { host, pathname, search } = new URL(sent);
-    expect(host).toBe(`inkstone-pr-${pr}.example.com`);
+    expect(host).toBe(`${PLACES[pr]}-inkstone.example.com`);
     const let_ = await guard(pr, pathname + search);
     return { sent: pathname + search, to: let_.headers.get('location'), pass: let_.headers.get('set-cookie')?.split(';')[0] ?? '', all: let_.headers.get('set-cookie') };
   }
@@ -55,7 +59,8 @@ test('a passkey lets somebody into every preview, and the preview never hears of
   expect(cookie).toStartWith('__Host-session=');
 
   const { to, pass, all } = await enter(cookie, 7, '/posts?at=1');
-  expect(to).toBe('/posts?at=1');
+  // Whole: Traefik takes a mere path for one at the door.
+  expect(to).toBe('https://draw-by-hand-inkstone.example.com/posts?at=1');
   expect(all).toMatch(/^__Host-door=.+HttpOnly/u);
   const goes = await guard(7, '/', { cookie: `a=1; ${pass}; inkstone_demo=xyz` });
   expect([goes.status, goes.headers.get('cookie')]).toEqual([200, 'a=1; inkstone_demo=xyz']);
@@ -114,17 +119,19 @@ test('a link is good once, for a week, and from here', async () => {
   const old = members.makeLink();
   later(8 * 24 * 3600_000);
   expect((await post('link', { code: old })).status).toBe(404);
-  expect((await post('ask', {}, '', 'https://inkstone-pr-7.example.com')).status).toBe(403);
+  expect((await post('ask', {}, '', 'https://draw-by-hand-inkstone.example.com')).status).toBe(403);
 });
 
 test('it leads nowhere else', async () => {
   for (const path of ['//evil.example', '/\\evil.example', 'https://evil.example', '/a\nb', '', null]) expect([path, inside(path)]).toEqual([path, '/']);
   expect(inside('/n/abc?x=1&y=/z')).toBe('/n/abc?x=1&y=/z');
-  expect(['inkstone-pr-12.example.com', 'inkstone-pr-0.example.com', 'inkstone-pr-1.x.example.com', 'inkstone-pr-.example.com', 'previews.example.com'].map((host) => prAt(set, host))).toEqual([12, null, null, null, null]);
+  expect(['a-b-inkstone.example.com', '-inkstone.example.com', 'x.a-inkstone.example.com', 'a`-inkstone.example.com', 'previews.example.com'].map((host) => placeAt(set, host))).toEqual(['a-b', null, null, null, null]);
+  // One that is not open, or no more.
+  expect((await theDoor().ask('/guard', { 'x-forwarded-host': 'closed-inkstone.example.com', 'x-forwarded-uri': '/assets/app.js' })).status).toBe(404);
 });
 
 test('what a pull request is called is words, and not a page', async () => {
-  const { ask, join } = theDoor([{ pr: 7, title: '<script>alert(1)</script>', author: '"><b>', commit: 'abcdef1234', at: null, state: 'up' }]);
+  const { ask, join } = theDoor([{ ...up(7, 'script-alert-1-script', '<script>alert(1)</script>'), author: '"><b>' }]);
   const { cookie } = await join('Ada');
   const html = await (await ask('/', { cookie })).text();
   expect(html).not.toContain('<script>alert');
@@ -134,17 +141,18 @@ test('what a pull request is called is words, and not a page', async () => {
 
 // --- What is kept running ---------------------------------------------------------------------
 
-function theServer() {
+function theServer(before: Shown[] = []) {
   const there = new Map<string, Container>();
   const did: string[] = [];
-  const world = { open: [] as Open[], built: {} as Record<number, string>, broken: new Set<string>(), led: [] as { pr: number; name: string }[], shown: [] as Shown[] };
+  const world = { open: [] as Open[], built: {} as Record<number, string>, broken: new Set<string>(), led: [] as Led[], origins: [] as string[], shown: [] as Shown[] };
   const keeper = new Keeper(set, {
     open: async () => world.open,
     digest: async (pr) => world.built[pr] ?? null,
     docker: {
       list: async () => [...there.values()].map((one) => ({ ...one })),
       pull: async () => undefined,
-      run: async ({ name, labels, image }: Making) => {
+      run: async ({ name, labels, image, env }: Making) => {
+        world.origins.push(env.ORIGIN!);
         const digest = image.split('@')[1]!;
         did.push(`run ${digest}`);
         there.set(name, { name, running: true, healthy: !world.broken.has(digest), pr: Number(labels['inkstone.preview']), digest, commit: `of ${digest}`, builtAt: null });
@@ -160,18 +168,18 @@ function theServer() {
     lead: async (all) => { world.led = all; },
     show: async (all) => { world.shown = all; },
     wait: async () => undefined,
-  });
+  }, before);
   const stands = () => Object.fromEntries(world.shown.map(({ pr, state, commit }) => [pr, [state, commit]]));
   return { world, did, look: () => keeper.look(), stands };
 }
-const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, author: 'ada' });
+const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, branch: `ada/${number}`, author: 'ada' });
 
 test('each open one runs as it was built last, and is gone when it is closed', async () => {
   const { world, did, look, stands } = theServer();
   world.open = [pr(2), pr(1)];
   world.built = { 1: 'sha256:a' };
   await look();
-  expect(stands()).toEqual({ 1: ['up', 'of sha256:a'], 2: ['building', null] });
+  expect(stands()).toEqual({ 1: ['up', 'of sha256:a'], 2: ['waiting', null] });
   await look();
   world.built = { 1: 'sha256:b' };
   await look();
@@ -207,10 +215,37 @@ test('there are only as many as there is room for, and the newest go first', asy
   expect(stands()).toEqual({ 1: ['resting', null], 2: ['up', 'of sha256:b'], 3: ['up', 'of sha256:c'] });
 });
 
+test('an address is called after the title, and stays', async () => {
+  const called = (title: string, branch = 'ada/new-thing', taken: string[] = []) => placeFor({ pr: 7, title, branch }, new Set(taken));
+  expect(called('Draw on a board by hand, several at once')).toBe('draw-on-a-board-by-hand-several-at-once');
+  expect(called('Set Chinese in the letters that come with the site, on every computer')).toBe('set-chinese-in-the-letters-that-come');
+  expect(called('Don’t lose “é”: `a`) || Host(`mail')).toBe('dont-lose-e-a-host-mail');
+  expect(called('修复上传')).toBe('new-thing');
+  expect(called('修复上传', '修复')).toBe('7');
+  expect(called('x'.repeat(90))).toHaveLength(40);
+  expect(called('Mend it', '', ['mend-it', 'mend-it-2'])).toBe('mend-it-3');
+  // The title alone would be able to spell the name of something real.
+  for (const address of ['https://*.example.com', 'https://a.example.com', 'https://a.*.example.com', 'https://a-*.*.example.com']) expect(() => addressIn(address)).toThrow();
+
+  const { world, look } = theServer();
+  world.open = [{ ...pr(2), title: 'Mend it' }, { ...pr(1), title: 'Mend it' }];
+  world.built = { 1: 'sha256:a', 2: 'sha256:b' };
+  await look();
+  world.open = [{ ...pr(2), title: 'Mend that' }, { ...pr(1), title: 'Mend all' }];
+  await look();
+  expect(world.led.map(({ place }) => place)).toEqual(['mend-it', 'mend-it-2']);
+  expect(world.origins.toSorted()).toEqual(['https://mend-it-2-inkstone.example.com', 'https://mend-it-inkstone.example.com']);
+  // Also when the server starts again.
+  const again = theServer(world.shown);
+  again.world.open = world.open;
+  await again.look();
+  expect(again.world.shown.map(({ place }) => place)).toEqual(['mend-it-2', 'mend-it']);
+});
+
 test('nothing leads to a preview but past the door', () => {
-  const { http, tls } = JSON.parse(routes(set, 'http://door', { certFile: '/c', keyFile: '/k' }, [{ pr: 7, name: 'x' }])) as any;
+  const { http, tls } = JSON.parse(routes(set, 'http://door', { certFile: '/c', keyFile: '/k' }, [{ pr: 7, place: 'draw-by-hand', name: 'x' }])) as any;
   for (const [name, { service, middlewares = [] }] of Object.entries<any>(http.routers)) if (service !== 'previews-door') expect([name, middlewares[0]]).toEqual([name, 'previews-guard']);
-  expect(http.routers['preview-7'].rule).toBe('Host(`inkstone-pr-7.example.com`)');
-  expect(http.routers['previews-none']).toMatchObject({ priority: 1, rule: String.raw`HostRegexp(${'`'}^inkstone-pr-[1-9]\d*\.example\.com$${'`'})` });
+  expect(http.routers['preview-7'].rule).toBe('Host(`draw-by-hand-inkstone.example.com`)');
+  expect(http.routers['previews-none']).toMatchObject({ priority: 1, rule: String.raw`HostRegexp(${'`'}^[a-z0-9-]+-inkstone\.example\.com$${'`'})` });
   expect(tls.certificates).toEqual([{ certFile: '/c', keyFile: '/k' }]);
 });

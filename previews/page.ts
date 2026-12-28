@@ -17,7 +17,8 @@ const en = {
   join: 'Create a passkey',
   linkOver: 'This link has been used or is out of date. Ask for a new one.',
   none: 'No open pull requests.',
-  building: 'Building',
+  waiting: 'Not built yet',
+  starting: 'Starting',
   failed: 'Did not start',
   resting: 'Paused',
   stale: 'Update failed',
@@ -32,8 +33,8 @@ const en = {
   copy: 'Send this link. It works once, within 7 days:',
   gone: 'This preview is closed',
   goneLead: 'Its pull request was merged or closed.',
-  soon: 'Building this preview',
-  soonLead: 'It opens by itself, usually within two minutes.',
+  soon: 'This preview is not ready yet',
+  soonLead: 'It opens by itself once it is built.',
   bad: 'This preview did not start',
   badLead: 'Push a fix, and it is tried again.',
   rests: 'This preview is paused',
@@ -57,7 +58,8 @@ const zh: Words = {
   join: '创建通行密钥',
   linkOver: '链接已使用或已过期，请重新索取。',
   none: '没有打开的 PR。',
-  building: '构建中',
+  waiting: '尚未构建',
+  starting: '启动中',
   failed: '启动失败',
   resting: '已暂停',
   stale: '更新失败',
@@ -72,8 +74,8 @@ const zh: Words = {
   copy: '发送此链接，7 天内有效，仅可使用一次：',
   gone: '预览已关闭',
   goneLead: '对应的 PR 已合并或关闭。',
-  soon: '正在构建预览',
-  soonLead: '完成后自动打开，通常不超过两分钟。',
+  soon: '预览尚未就绪',
+  soonLead: '构建完成后自动打开。',
   bad: '预览启动失败',
   badLead: '推送修复后会自动重试。',
   rests: '预览已暂停',
@@ -130,7 +132,7 @@ export const drawJoin = (words: Words) => draw(words, words.joinTitle, 'join', s
 <p class="wrong" role="alert"></p>`), { again: words.againLead, over: words.linkOver });
 
 /** In place of a preview that is not there. */
-export function drawNone(words: Words, pr: number, one: Shown | null, set: Settings): string {
+export function drawNone(words: Words, one: Shown | null, set: Settings): string {
   const [title, lead] = one === null ? [words.gone, words.goneLead]
     : one.state === 'failed' ? [words.bad, words.badLead]
       : one.state === 'resting' ? [words.rests, words.restsLead] : [words.soon, words.soonLead];
@@ -139,7 +141,7 @@ export function drawNone(words: Words, pr: number, one: Shown | null, set: Setti
   return draw(words, title, 'none', small(`
 <h1>${title}</h1>
 <p>${lead}</p>
-<p class="links"><a href="${quote(set.door)}/">${words.all}</a><a href="https://github.com/${quote(set.repo)}/pull/${pr}">${words.source}</a></p>`)).replace('<title>', `${again}<title>`);
+<p class="links"><a href="${quote(set.door)}/">${words.all}</a>${one ? `<a href="https://github.com/${quote(set.repo)}/pull/${one.pr}">${words.source}</a>` : ''}</p>`)).replace('<title>', `${again}<title>`);
 }
 
 export function drawList(words: Words, me: Member, people: Member[], shown: Shown[], set: Settings, now: number): string {

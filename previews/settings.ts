@@ -6,24 +6,32 @@ const said = (name: string, otherwise?: string): string => {
   return value;
 };
 
-export interface Settings { /** Where people sign in. */ door: string; /** The address of a preview, with * for the number. */ address: string; repo: string; image: string; most: number }
+export interface Settings { /** Where people sign in. */ door: string; /** The address of a preview, with * for what it is called. */ address: string; repo: string; image: string; most: number }
+
+/** The title of a pull request must not be able to spell the name of something else there, such as `mail`. */
+export function addressIn(text: string): string {
+  const { origin, host } = new URL(text);
+  if (!/^(?:[a-z0-9-]+-\*|\*-[a-z0-9-]+)\.[^*]+$/u.test(host)) throw new Error(`${text}: * stands for the title, and needs a word of its own beside it, such as https://*-preview.example.com.`);
+  return origin;
+}
 
 export const settings = (): Settings => ({
   door: new URL(said('DOOR')).origin,
-  address: new URL(said('ADDRESS')).origin,
+  address: addressIn(said('ADDRESS')),
   repo: said('REPO', 'TuuHub/inkstone'),
   image: said('IMAGE', 'ghcr.io/tuuhub/inkstone-preview'),
   most: Number(said('MOST', '12')),
 });
 
-export const addressOf = ({ address }: Settings, pr: number): string => address.replace('*', String(pr));
-/** Which one is asked for by this name, or null when it is none of them. */
-export const prAt = ({ address }: Settings, host: string): number | null => {
+export const addressOf = ({ address }: Settings, place: string): string => address.replaceAll('*', place);
+/** What the preview under this host would be called, or null when it is no address of one. */
+export const placeAt = ({ address, door }: Settings, host: string): string | null => {
   const [before, after] = new URL(address).host.split('*') as [string, string];
-  const number = host.startsWith(before) && host.endsWith(after) ? host.slice(before.length, host.length - after.length) : '';
-  return /^[1-9]\d{0,8}$/u.test(number) ? Number(number) : null;
+  if (host === new URL(door).host || !host.startsWith(before) || !host.endsWith(after)) return null;
+  const place = host.slice(before.length, host.length - after.length);
+  return /^[a-z0-9-]+$/u.test(place) ? place : null;
 };
 
 /** What `keep.ts` writes down and `door.ts` shows. */
-export interface Shown { pr: number; title: string; author: string; /** What is running, or null while nothing is. */ commit: string | null; /** When that was built. */ at: string | null; /** `building`: there is no image yet. `failed`: the newest did not start, and the one before runs on if there was one. `resting`: there are newer ones than fit. */ state: 'up' | 'building' | 'failed' | 'resting' }
+export interface Shown { pr: number; /** What it is called in its address, for as long as it is open. */ place: string; title: string; author: string; /** What is running, or null while nothing is. */ commit: string | null; /** When that was built. */ at: string | null; /** `waiting`: there is no image yet. `starting`: there is one. `failed`: the newest did not start, and the one before runs on if there was one. `resting`: there are newer ones than fit. */ state: 'up' | 'waiting' | 'starting' | 'failed' | 'resting' }
 export const STATE = 'previews.json';

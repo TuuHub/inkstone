@@ -15,8 +15,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/tuuhub/inkstone-preview
-  DOOR: https://previews.tuuhub.com
-  ADDRESS: https://inkstone-pr-${{ github.event.number }}.tuuhub.com
+  DOOR: https://previews.tuu.cat
   PR: ${{ github.event.number }}
   COMMIT: ${{ github.event.pull_request.head.sha }}
 
@@ -34,6 +33,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # As it will be on main.
         with: { persist-credentials: false }
+      - name: Say that it is built
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: previews/comment.sh building
       - name: Build
         run: |
           # One thing for each name, so that what has none belongs to nobody (`down`).
@@ -57,16 +60,13 @@ jobs:
           done
           echo "::error::It is not there after four minutes: $now"
           exit 1
-      # One, that is written over, so that nobody hears of it each time.
-      - name: Say where
+      # A newer commit that stops this one speaks for itself.
+      - name: Say how it went
+        if: success() || failure()
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          mark='<!-- preview -->'
-          body="$mark"$'\n'"**[Open the preview]($ADDRESS)** at ${COMMIT:0:7}"
-          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[] | select(.user.type == \"Bot\" and (.body | startswith(\"$mark\"))) | .id][0] // empty")
-          if [[ $id ]]; then gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" --field body="$body" --silent
-          else gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --field body="$body" --silent; fi
+          HOW: ${{ job.status == 'success' && 'ready' || 'failed' }}
+        run: previews/comment.sh "$HOW"
 
   # The server has stopped it already, as it is no longer open. This clears the registry.
   down:
@@ -74,9 +74,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      contents: read
       packages: write
+      pull-requests: write
     steps:
-      - env:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # What it was merged into is always there.
+        with: { persist-credentials: false, ref: '${{ github.event.pull_request.base.ref }}' }
+      - name: Say that it is closed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: previews/comment.sh closed
+      - name: Clear the registry
+        env:
           GH_TOKEN: ${{ github.token }}
         run: |
           versions="orgs/$GITHUB_REPOSITORY_OWNER/packages/container/${IMAGE##*/}/versions"

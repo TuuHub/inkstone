@@ -9,7 +9,7 @@ import { hashToken, passkeys, sessionCookie } from '@bunizao/sign-in';
 import { Members, SESSION_DAYS, type Member } from './members.ts';
 import { drawJoin, drawList, drawNone, drawSignIn, wordsFor, type Words } from './page.ts';
 import { readPass, writePass } from './pass.ts';
-import { addressOf, prAt, STATE, type Settings, type Shown } from './settings.ts';
+import { addressOf, placeAt, STATE, type Settings, type Shown } from './settings.ts';
 
 /** In a preview. It is taken out of what the preview is sent. */
 const PASS = '__Host-door';
@@ -44,10 +44,11 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
   const memberOf = (request: Request): Member | null => { const hash = hashOf(request); return hash ? members.session(hash) : null; };
 
   /** Whether a request may go on to a preview, as Traefik asks for each. */
-  function guard({ headers }: Request): Response {
-    const pr = prAt(set, headers.get('x-forwarded-host') ?? '');
-    if (pr === null) return new Response(null, { status: 404 });
-    const asked = new URL(headers.get('x-forwarded-uri') ?? '/', addressOf(set, pr));
+  async function guard({ headers }: Request): Promise<Response> {
+    const place = placeAt(set, headers.get('x-forwarded-host') ?? '');
+    const pr = place && (await shown()).find((one) => one.place === place)?.pr;
+    if (!place || !pr) return new Response(null, { status: 404 });
+    const asked = new URL(headers.get('x-forwarded-uri') ?? '/', addressOf(set, place));
     const goes = () => {
       const rest = (headers.get('cookie') ?? '').split(/;\s*/u).filter((one) => one && !one.startsWith(`${PASS}=`)).join('; ');
       // Traefik puts this in the place of what came, or leaves none.
@@ -57,7 +58,8 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
       const given = readPass(members.secret, 'enter', asked.searchParams.get('pass'), pr, now());
       const back = inside(asked.searchParams.get('to'));
       if (!given || !members.session(given.session)) return to(`${set.door}/open?pr=${pr}&to=${encodeURIComponent(back)}`);
-      return to(back, { 'Set-Cookie': pass.set(writePass(members.secret, 'pass', { ...given, until: now() + PASS_DAYS * DAY })) });
+      // Whole, since Traefik would otherwise take it for a place at the door.
+      return to(addressOf(set, place) + back, { 'Set-Cookie': pass.set(writePass(members.secret, 'pass', { ...given, until: now() + PASS_DAYS * DAY })) });
     }
     const has = readPass(members.secret, 'pass', pass.read(headers), pr, now());
     if (has && members.session(has.session)) return goes();
@@ -108,28 +110,28 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
 
   async function fetch(request: Request): Promise<Response> {
     const { pathname, searchParams, host } = new URL(request.url);
-    if (pathname === '/guard') return guard(request);
+    if (pathname === '/guard') return await guard(request);
     const words: Words = wordsFor(request.headers.get('accept-language'));
     const type = files[pathname];
     if (type) return new Response(Bun.file(join(import.meta.dir, 'page', pathname)), { headers: { 'Content-Type': type, 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
     // A preview that is not running has no other place to go.
-    const pr = prAt(set, request.headers.get('host') ?? host);
-    if (pr !== null) return page(drawNone(words, pr, (await shown()).find((one) => one.pr === pr) ?? null, set), 503);
+    const place = placeAt(set, request.headers.get('host') ?? host);
+    if (place !== null) return page(drawNone(words, (await shown()).find((one) => one.place === place) ?? null, set), 503);
     if (request.method === 'POST' && pathname.startsWith('/api/')) return await act(pathname.slice('/api/'.length), request);
     if (request.method !== 'GET' && request.method !== 'HEAD') return no('method', 405);
     if (pathname === '/health') return new Response('ok');
     // For the workflow, which says in the pull request when it is there.
     const status = /^\/status\/(\d{1,9})$/u.exec(pathname);
-    if (status) { const one = (await shown()).find((each) => each.pr === Number(status[1])); return json({ commit: one?.commit ?? null, state: one?.state ?? null }); }
+    if (status) { const one = (await shown()).find((each) => each.pr === Number(status[1])); return json({ commit: one?.commit ?? null, state: one?.state ?? null, address: one ? addressOf(set, one.place) : null }); }
     if (pathname === '/join') return page(drawJoin(words));
     if (pathname !== '/' && pathname !== '/open') return new Response(null, { status: 404 });
     const me = memberOf(request);
     if (!me) return page(drawSignIn(words));
     if (pathname === '/') return page(drawList(words, me, members.list(), await shown(), set, now()));
-    const wanted = Number(searchParams.get('pr'));
-    if (!Number.isSafeInteger(wanted) || wanted < 1) return to('/');
-    const enter = writePass(members.secret, 'enter', { pr: wanted, session: hashOf(request)!, until: now() + ENTER_MS });
-    return to(`${addressOf(set, wanted)}${ENTER}?pass=${enter}&to=${encodeURIComponent(inside(searchParams.get('to')))}`);
+    const wanted = (await shown()).find((one) => one.pr === Number(searchParams.get('pr')));
+    if (!wanted) return to('/');
+    const enter = writePass(members.secret, 'enter', { pr: wanted.pr, session: hashOf(request)!, until: now() + ENTER_MS });
+    return to(`${addressOf(set, wanted.place)}${ENTER}?pass=${enter}&to=${encodeURIComponent(inside(searchParams.get('to')))}`);
   }
 
   return { fetch, members };

@@ -5,11 +5,19 @@ content, a copy for each visitor, and nothing of anybody's in it. A new commit
 replaces it, and it is gone when the pull request is closed.
 
 1. `.github/workflows/preview.yml` builds the demo and pushes it to the registry
-   as `inkstone-preview:pr-<number>`.
+   as `inkstone-preview:pr-<number>`. A comment in the pull request says how far
+   it is and where to open it (`comment.sh`).
 2. `keep.ts`, on the server, asks GitHub every minute and a half what is open and
    the registry every 15 seconds what is new. It starts that, waits until it is
    healthy, leads its address there, and then stops the one before.
 3. `door.ts` lets people in. Traefik asks it about every request to a preview.
+
+An address is called after the title, as in `draw-on-a-board-by-hand-inkstone`, and
+after the branch where the title has no Latin letters. It stays as it was first,
+also when the title is changed.
+
+One that has conflicts with main is built once they are solved, as GitHub runs
+nothing for it before.
 
 GitHub has no key to the server. What comes from a fork is not built: whoever has
 read it can push it to a branch here.
@@ -33,7 +41,7 @@ address would otherwise need a new one.
 ```sh
 cat > .env <<'END'
 DOOR=https://previews.example.com
-ADDRESS=https://inkstone-pr-*.example.com
+ADDRESS=https://*-inkstone.example.com
 CERT=/etc/dokploy/traefik/dynamic/certificates/previews/cert.pem
 KEY=/etc/dokploy/traefik/dynamic/certificates/previews/key.pem
 END

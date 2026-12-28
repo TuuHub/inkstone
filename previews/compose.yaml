@@ -13,8 +13,8 @@ services:
     environment: &where
       # Where people sign in. Passkeys are made for this name, so it stays.
       DOOR: ${DOOR:?Where people sign in, such as https://previews.example.com}
-      # Of one name in front of the domain, since a certificate for *.example.com goes no deeper.
-      ADDRESS: ${ADDRESS:?The address of a preview, such as https://inkstone-pr-*.example.com}
+      # * is the title of the pull request. One name in front of the domain, since a certificate for *.example.com goes no deeper.
+      ADDRESS: ${ADDRESS:?The address of a preview, such as https://*-inkstone.example.com}
       REPO: ${REPO:-TuuHub/inkstone}
       IMAGE: ${IMAGE:-ghcr.io/tuuhub/inkstone-preview}
       MOST: ${MOST:-12}
