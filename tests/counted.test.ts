@@ -4,6 +4,7 @@ import { afterEach, expect, test } from 'bun:test';
 
 import { Events } from '#core/server/events.ts';
 import { packedIn } from '#core/server/packed.ts';
+import { Reminders } from '#core/server/reminders.ts';
 
 import { Browser, Place, settled, until, words, write } from './fakes.ts';
 
@@ -114,4 +115,19 @@ test('an agent that went away while it waited is not taken for one that listens,
   await waits;
   expect(listens()).toEqual([]);
   expect(starts().states().some(({ listens: does }) => does)).toBe(false);
+});
+
+test('when to look for reminders is written down the next time, where it could not be at first', async () => {
+  const { at } = await counted();
+  const { store, auth, people } = at.up!.app;
+  const { db } = store;
+  const reminders = new Reminders(db, store, auth, people, at.origin, () => ({}) as never, () => [], () => [], []);
+  const kept = () => packedIn(db).get('reminders')?.upTo;
+  reminders.next = 5;
+  db.exec("CREATE TRIGGER full BEFORE INSERT ON packed BEGIN SELECT RAISE(ABORT, 'full'); END");
+  reminders.next = 9;
+  expect([reminders.next, kept()]).toEqual([9, 5]);
+  db.exec('DROP TRIGGER full');
+  reminders.next = 9;
+  expect(kept()).toBe(9);
 });
