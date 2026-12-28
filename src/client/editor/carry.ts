@@ -328,6 +328,12 @@ class Carrying {
 
 const copies = ({ altKey, ctrlKey }: { altKey: boolean; ctrlKey: boolean }) => (isMac ? altKey : ctrlKey);
 
+/** Hears of something until what it gives back is called. */
+function hear<Name extends keyof HTMLElementEventMap>(of: HTMLElement | Window, name: Name, then: (event: HTMLElementEventMap[Name]) => void, how: AddEventListenerOptions = {}): () => void {
+  of.addEventListener(name, then as EventListener, how);
+  return () => of.removeEventListener(name, then as EventListener, how);
+}
+
 /** What a press means something else on. The pictures of a gallery change places among themselves. */
 const OWN = 'button, input, textarea, select, a[href], label, summary, audio, video, iframe, [role="button"], [role="slider"], [role="tab"]';
 const OWN_BY_MOUSE = '.ed-gallery .ed-media';
@@ -379,11 +385,11 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
     let at = from;
     const far = () => Math.hypot(at.x - from.x, at.y - from.y);
     let moved = false;
-    const heard = new AbortController();
+    const heard: (() => void)[] = [];
     const end = (how: 'drop' | 'leave' | 'back') => {
       quit = null;
       clearTimeout(timer);
-      heard.abort();
+      for (const stop of heard) stop();
       const one = now;
       now = null;
       if (!one) return;
@@ -391,9 +397,7 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
       one[how === 'leave' ? 'leave' : 'drop']();
       onCarry(false);
       // Letting go of it is no press on what lies there.
-      const none = (click: Event) => { click.preventDefault(); click.stopPropagation(); };
-      window.addEventListener('click', none, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', none, { capture: true }), 60);
+      setTimeout(hear(window, 'click', (click) => { click.preventDefault(); click.stopPropagation(); }, { capture: true, once: true }), 60);
     };
     const begin = () => {
       if (!lift(pos(), from)) { end('leave'); return; }
@@ -402,8 +406,8 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
       if (held && 'vibrate' in navigator) navigator.vibrate(10);
     };
     const timer = held ? setTimeout(begin, HOLD_MS) : undefined;
-    const hear = <Name extends keyof WindowEventMap>(name: Name, then: (event: WindowEventMap[Name]) => void) => window.addEventListener(name, then, { capture: true, signal: heard.signal });
-    hear('pointermove', (next) => {
+    const all = <Name extends keyof HTMLElementEventMap>(name: Name, then: (event: HTMLElementEventMap[Name]) => void) => { heard.push(hear(window, name, then, { capture: true })); };
+    all('pointermove', (next) => {
       if (next.pointerId !== pointerId) return;
       at = { x: next.clientX, y: next.clientY };
       if (!now && held) { if (far() > STRAYED) end('leave'); return; }
@@ -412,7 +416,7 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
       moved ||= far() >= MEANT;
       now?.move(at, over(at), copies(next));
     });
-    hear('pointerup', (next) => {
+    all('pointerup', (next) => {
       if (next.pointerId !== pointerId) return;
       at = { x: next.clientX, y: next.clientY };
       const stayed = Boolean(now) && held && !moved;
@@ -421,42 +425,38 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
       // Held and let go again, it is asked what can be done with it.
       if (stayed) target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
     });
-    hear('pointercancel', (next) => { if (next.pointerId === pointerId) end('back'); });
-    hear('blur', (next) => { if (next.target === window) end('back'); });
-    hear('keydown', (next) => {
+    all('pointercancel', (next) => { if (next.pointerId === pointerId) end('back'); });
+    all('blur', (next) => { if (next.target === window) end('back'); });
+    all('keydown', (next) => {
       if (!now) return;
       if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); end('back'); } else now.move(at, over(at), copies(next));
     });
-    hear('keyup', (next) => now?.move(at, over(at), copies(next)));
-    hear('contextmenu', (next) => { if (now) { next.preventDefault(); next.stopPropagation(); } });
-    hear('selectstart' as 'select', (next) => { if (now || !held) next.preventDefault(); });
+    all('keyup', (next) => now?.move(at, over(at), copies(next)));
+    all('contextmenu', (next) => { if (now) { next.preventDefault(); next.stopPropagation(); } });
+    all('selectstart', (next) => { if (now || !held) next.preventDefault(); });
     quit = () => end('leave');
   };
 
-  const heard = new AbortController();
-  const { signal } = heard;
-  view.dom.addEventListener('pointerdown', (event) => {
-    const path = event.composedPath();
-    const pos = () => blockOf(view, path, event.pointerType === 'mouse');
-    if (view.editable && pos() !== null) press(event, pos, event.pointerType === 'touch');
-  }, { signal });
-  // Said from the start, or Safari scrolls all the same.
-  view.dom.addEventListener('touchmove', (event) => { if (now && event.cancelable) event.preventDefault(); }, { signal, passive: false });
-  // The browser drags no block. ProseMirror has said by now whether it is one, or words of the text.
-  view.dom.addEventListener('dragstart', (event) => {
-    const dragging = view.dragging as { node?: NodeSelection } | null;
-    if (!now && !quit && !(dragging?.node && !dragging.node.node.isInline)) return;
-    event.preventDefault();
-    view.dragging = null;
-  }, { signal });
+  const stops = [
+    hear(view.dom, 'pointerdown', (event) => {
+      const path = event.composedPath();
+      const pos = () => blockOf(view, path, event.pointerType === 'mouse');
+      if (view.editable && pos() !== null) press(event, pos, event.pointerType === 'touch');
+    }),
+    // Said from the start, or Safari scrolls all the same.
+    hear(view.dom, 'touchmove', (event) => { if (now && event.cancelable) event.preventDefault(); }, { passive: false }),
+    // The browser drags no block. ProseMirror has said by now whether it is one, or words of the text.
+    hear(view.dom, 'dragstart', (event) => {
+      const dragging = view.dragging as { node?: NodeSelection } | null;
+      if (!now && !quit && !(dragging?.node && !dragging.node.node.isInline)) return;
+      event.preventDefault();
+      view.dragging = null;
+    }),
+  ];
 
   return {
-    grip: (grip, pos) => {
-      const down = (event: PointerEvent) => press(event, pos, false);
-      grip.addEventListener('pointerdown', down);
-      return () => grip.removeEventListener('pointerdown', down);
-    },
+    grip: (grip, pos) => hear(grip, 'pointerdown', (event) => press(event, pos, false)),
     changed: () => { if (now && !now.changed()) quit?.(); },
-    stop: () => { quit?.(); heard.abort(); },
+    stop: () => { quit?.(); for (const stop of stops) stop(); },
   };
 }
