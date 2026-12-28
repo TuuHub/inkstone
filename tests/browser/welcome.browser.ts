@@ -365,6 +365,27 @@ test.describe('with a finger', () => {
     await expect(fact).toHaveText(['全文搜索']);
   });
 
+  test('nothing on the first page goes on by itself under a finger, and a push at that moment is not counted twice', async ({ page }) => {
+    await page.goto('/zh');
+    await goTo(page, 4);
+    const fact = page.locator('[data-act="library"] [data-now] b');
+    await expect(fact).toHaveText(['无限层级'], FRONT);
+    const finger = await page.context().newCDPSession(page);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 500 }] });
+    // By itself it would be gone after 2.3 seconds.
+    await page.waitForTimeout(4000);
+    await expect(fact).toHaveText(['无限层级']);
+    await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForTimeout(500);
+    await expect(fact).toHaveText(['无限层级']);
+    // Now it goes on. Whoever pushes while it does has pushed what was there before.
+    await expect(fact).toHaveCount(2, FRONT);
+    await (await pushes(page))(300);
+    await page.waitForTimeout(900);
+    await expect(fact).toHaveText(['双向链接']);
+    await expect(fact).toHaveText(['全文搜索'], FRONT);
+  });
+
   test('what is shown on the first page goes along with a finger, turns under it, and turns back with it', async ({ page }) => {
     await page.goto('/zh');
     const stage = page.locator('.stage');

@@ -65,6 +65,8 @@ const [ONE, GIVES, MEANT] = [0.38, 0.34, 0.03] as const;
 const [STILL, THROWN] = [8, 260] as const;
 /** In seconds: how long it takes to where it belongs, into the water, by itself, and how long the window swings. */
 const [GLIDES, SINKS, GOES_ON, SWINGS] = [0.42, 0.7, 0.62, 0.32] as const;
+/** In seconds: so long nothing goes on by itself once a finger is gone, and whoever pushes so soon after it did has pushed what was there before. */
+const [CALM, SEEN] = [1.4, 0.6] as const;
 /** As far as all of it can be pulled up and down, in pixels: above it is the bar. */
 const SLACK = [28, 64] as const;
 /** Over so much of it, in pixels, what turns fades at its edges. */
@@ -259,8 +261,12 @@ function tell(story: HTMLElement): void {
   /** For a finger: where they are, how fast that changes, in places a second, and where it goes once nobody holds it. */
   const where = { at: 0, speed: 0 };
   let [goes, takes, byItself] = [0, GLIDES as number, false];
-  /** The finger that holds it: from where, how far it was then, and what is under it. */
-  let grip: { y: number; from: number; pulled: number; pace: Pace } | null = null;
+  /** The finger that lies on it: where, and at which of the places. Once it has moved it holds it. */
+  let began: { x: number; y: number; at: number; from: number } | null = null;
+  let grip: { y: number; pulled: number; pace: Pace } | null = null;
+  /** Until when it stays as it is, and when it last went on by itself, from where. */
+  let calm = 0;
+  let turned = { from: 0, when: -Infinity };
   /** The place of what is shown now, which way they went last, and how far they got that way. */
   let [shown, heads, furthest] = [0, 1, 0];
   const stop = () => STOPS[Math.min(shown, STOPS.length) - 1];
@@ -621,14 +627,16 @@ function tell(story: HTMLElement): void {
   let stood: { in: Name; at: number } | null = null;
   /** The last of the places is the way in. */
   const LAST = STOPS.length + 1;
-  const goTo = (at: number, how = GLIDES as number) => { [goes, takes, byItself] = [Math.min(LAST, Math.max(0, at)), Math.min(where.at, at) < 1 ? SINKS : how, false]; came(); };
+  const goTo = (at: number, how = GLIDES as number) => { [goes, takes, byItself] = [Math.min(LAST, Math.max(0, at)), Math.min(where.at, at) < 1 ? SINKS : how, false]; turned.when = -Infinity; came(); };
+  /** What they have before them, as far as they have had the time to see it. */
+  const stands = () => (clock - turned.when < SEEN ? turned.from : goes);
   /** What is told by itself is where they are from then on, so that their next push leads to what comes after it. */
   const keepsUp = () => {
     const now = scene();
     const facts = now && FACTS[now[0]];
-    if (!facts || grip || where.at !== goes) return;
+    if (!facts || began || where.at !== goes) return;
     const told = facts.findLastIndex((from) => is.told - BEGINS[now[0]] >= from);
-    if (told > stop()!.fact) { goTo(stopOf(now[0], told), GOES_ON); byItself = true; }
+    if (told > stop()!.fact) { const from = goes; goTo(stopOf(now[0], told), GOES_ON); [byItself, turned] = [true, { from, when: clock }]; }
   };
   /** Where nobody holds it, it goes to where it belongs. The window hangs from the finger, less and less the further that is, and swings back. */
   const glides = (took: number) => {
@@ -670,39 +678,42 @@ function tell(story: HTMLElement): void {
 
   /** What a finger does with it, and on a tablet a wheel and the keys. */
   const held_ = () => {
-    one('[data-next]', stage).addEventListener('click', () => goTo(goes + 1));
+    one('[data-next]', stage).addEventListener('click', () => goTo(stands() + 1));
     const lets = (throws: number) => {
-      const { from, pulled } = grip!;
-      grip = null;
+      const [held, from] = [grip, began?.from ?? goes];
+      [grip, began, calm] = [null, null, clock + CALM];
+      go();
+      if (!held) return;
       // One push leads to the next, however hard it was. A finger that only touched it stops nothing.
-      const far = -pulled / (high * ONE);
-      const on = Math.abs(far) > GIVES || Math.abs(throws) > THROWN && Math.sign(throws) === Math.sign(pulled) ? Math.sign(far) : 0;
+      const far = -held.pulled / (high * ONE);
+      const on = Math.abs(far) > GIVES || Math.abs(throws) > THROWN && Math.sign(throws) === Math.sign(held.pulled) ? Math.sign(far) : 0;
       goTo(from + on);
       where.speed = Math.min(Math.abs(throws) / (high * ONE), Math.abs(goes - where.at) * 2 * Math.PI / takes) * Math.sign(goes - where.at) * Number(on !== 0);
     };
     /** Whoever has come closer to it with two fingers looks around in it with one. */
     const nearer = () => (visualViewport?.scale ?? 1) > 1.01;
     visualViewport?.addEventListener('resize', () => { story.style.setProperty('--fingers', nearer() ? 'manipulation' : 'pinch-zoom'); });
-    let began: { x: number; y: number; at: number } | null = null;
-    story.addEventListener('touchstart', ({ touches }) => { began = touches.length === 1 ? { x: touches[0]!.clientX, y: touches[0]!.clientY, at: where.at } : null; if (grip) lets(0); }, { passive: true });
+    story.addEventListener('touchstart', ({ touches }) => {
+      if (began) lets(0);
+      if (touches.length === 1 && !nearer()) began = { x: touches[0]!.clientX, y: touches[0]!.clientY, at: where.at, from: stands() };
+    }, { passive: true });
     story.addEventListener('touchmove', (event) => {
       const [touch] = event.touches;
-      if (!began || !touch || nearer()) return;
+      if (!began || !touch) return;
       if (event.cancelable) event.preventDefault();
       if (!grip) {
         const [x, y] = [touch.clientX - began.x, touch.clientY - began.y];
         if (Math.abs(y) < STILL || Math.abs(y) < Math.abs(x)) return;
-        began.y += Math.sign(y) * STILL;
-        grip = { y: began.y, from: goes, pulled: 0, pace: new Pace() };
+        grip = { y: began.y + Math.sign(y) * STILL, pulled: 0, pace: new Pace() };
         began.at = where.at;
         where.speed = 0;
       }
       grip.pulled = touch.clientY - grip.y;
       grip.pace.add(touch.clientY, event.timeStamp);
-      where.at = Math.min(grip.from + 1, Math.max(grip.from - 1, began.at - grip.pulled / (high * ONE)));
+      where.at = Math.min(began.from + 1, Math.max(began.from - 1, began.at - grip.pulled / (high * ONE)));
       came();
     }, { passive: false });
-    for (const name of ['touchend', 'touchcancel'] as const) story.addEventListener(name, (event) => { began = null; if (grip) lets(name === 'touchend' ? grip.pace.of(event.timeStamp) : 0); }, { passive: true });
+    for (const name of ['touchend', 'touchcancel'] as const) story.addEventListener(name, (event) => { if (began) lets(name === 'touchend' ? grip?.pace.of(event.timeStamp) ?? 0 : 0); }, { passive: true });
     // A wheel runs on after the hand has left it: that is still the same push.
     let [last_, fastest, spun] = [0, 0, false];
     document.addEventListener('wheel', (event) => {
@@ -713,13 +724,13 @@ function tell(story: HTMLElement): void {
       [last_, fastest] = [event.timeStamp, spun ? speed : 0];
       if (spun || speed < 4) return;
       [spun, fastest] = [true, speed];
-      goTo(goes + Math.sign(event.deltaY));
+      goTo(stands() + Math.sign(event.deltaY));
     }, { passive: false });
     document.addEventListener('keydown', (event) => {
       const on = ({ ArrowDown: 1, PageDown: 1, ' ': 1, ArrowUp: -1, PageUp: -1, Home: -LAST, End: LAST } as Record<string, number>)[event.key];
       if (!on || event.metaKey || event.ctrlKey || event.altKey || (event.target as HTMLElement).closest('[contenteditable], input, [popover]') || event.key === ' ' && (event.target as HTMLElement).closest('button, a')) return;
       event.preventDefault();
-      goTo(Math.min(LAST - Number(event.key === 'End'), goes + (event.shiftKey ? -on : on)));
+      goTo(Math.min(LAST - Number(event.key === 'End'), stands() + (event.shiftKey ? -on : on)));
     });
     // Safari moves the page up for the keyboard, and leaves it there.
     const rests = () => { if (!nearer() && !document.activeElement?.closest('[contenteditable], input') && scrollY !== over) scrollTo({ top: over, behavior: 'instant' }); };
@@ -738,7 +749,7 @@ function tell(story: HTMLElement): void {
     if (is.far >= IN[1] || is.told > 0) {
       const now = scene();
       // While somebody holds it, or it still moves, it is not taken from them: the next thing waits.
-      const waits = TOUCHED && now && (grip || where.at !== goes && !byItself) ? BEGINS[now[0]] + (FACTS[now[0]]?.[stop()!.fact + 1] ?? Infinity) - 0.01 : Infinity;
+      const waits = TOUCHED && now && (began || clock < calm || where.at !== goes && !byItself) ? BEGINS[now[0]] + (FACTS[now[0]]?.[stop()!.fact + 1] ?? Infinity) - 0.01 : Infinity;
       const end = Math.min(ends(), waits);
       if (held && held !== now?.[0]) held = null;
       // Whoever goes on before a fact is through is shown the next one.
@@ -776,7 +787,7 @@ function tell(story: HTMLElement): void {
     step(took);
     draw();
     if (TOUCHED) keepsUp();
-    const moving = live(Math.min(took, 0.3)) || Boolean(grip) || where.at !== goes || swing.at !== 0;
+    const moving = live(Math.min(took, 0.3)) || Boolean(began) || clock < calm || where.at !== goes || swing.at !== 0;
     flows(took);
     mine.was = mine.there ? { x: mine.x, y: mine.y } : null;
     const lives = (moving || again.size > 0 || (pool !== null && covered() > 0)) && clock - touched < RESTS_AFTER;
@@ -810,7 +821,10 @@ function tell(story: HTMLElement): void {
   draw();
   came();
   if (TOUCHED) held_(); else addEventListener('scroll', came, { passive: true });
-  new ResizeObserver(() => { measure(); came(); draw(); }).observe(stage);
+  const fits = () => { measure(); came(); draw(); };
+  new ResizeObserver(fits).observe(stage);
+  // What Safari lays above the page moves the stone in it, and leaves the stage as large as it was.
+  addEventListener('resize', fits);
   went = {
     into: () => new Promise((resolve) => { going = true; if (covered() === 1) resolve(); else { arrived.push(resolve); go(); } }),
     out: () => { pond.hidden = true; paper.style.transition = 'opacity 180ms'; paper.style.background = 'var(--ground)'; is.gone = 1; draw(); },
