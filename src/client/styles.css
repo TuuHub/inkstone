@@ -1458,10 +1458,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-carried-frame { display: grid; place-items: center; border-radius: var(--radius-s); background: var(--hover); color: var(--ink-3); font: var(--font-title); }
 /* What is dragged leaves without a frame and without its buttons. */
 :root[data-carried] .ed-insert { opacity: 0; }
-:root[data-carried], :root[data-carried] * { cursor: grabbing; }
-:root[data-carried='copy'], :root[data-carried='copy'] * { cursor: copy; }
-:root[data-carried] iframe { pointer-events: none; }
-:root[data-carried] .prose :is(.ProseMirror-selectednode, [data-selected], [data-selected] *) { outline-color: transparent; }
+.ed-hand { position: fixed; z-index: 7; inset: 0; cursor: grabbing; }
+.ed-hand[data-copies] { cursor: copy; }
+:root[data-carried] .prose :is(.ProseMirror-selectednode, [data-selected], [data-selected] :is(.ed-media, .ed-press-text, .ed-link-card, .song, .song-empty, img, button, span)) { outline-color: transparent; }
 :root[data-carried] .ed-block .ed-tools { opacity: 0; visibility: hidden; transition: none; }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */

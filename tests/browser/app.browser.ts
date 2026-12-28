@@ -854,7 +854,7 @@ test('a block that is dragged lands on the half it is let go over, also from the
     expect(copy.width).toBeCloseTo(from.width, 0);
     expect(copy.height).toBeCloseTo(from.height, 0);
     expect(copy.x - from.x).toBeCloseTo(to.x + beside - (x + width / 2), 0);
-    expect(copy.y + 6 - from.y).toBeCloseTo(to.y + to.height * part - (y + height / 2), 0);
+    expect(copy.y + 3 - from.y).toBeCloseTo(to.y + to.height * part - (y + height / 2), 0);
     // Where it would go there is a line, but none where it stands. Nothing of the text gives way before it is let go.
     await expect(page.locator('.ed-aim[data-on]')).toHaveCount(stays ? 0 : 1);
     expect(await onto.boundingBox()).toEqual(to);
@@ -892,6 +892,48 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await expect(page.locator('html')).not.toHaveAttribute('data-native');
 });
 
+test('a block that is carried past the end of what is seen goes on to the end of the text, and back to its beginning', async ({ inside: page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (let line = 1; line < 40; line++) { await page.keyboard.type(`Line ${line}`); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Line 40');
+  const line = (which: number) => text.locator('p', { hasText: new RegExp(`^Line ${which}$`, 'u') });
+  const order = () => text.locator('p').allInnerTexts();
+  const take = async (which: number) => {
+    await line(which).scrollIntoViewIfNeeded();
+    const box = (await line(which).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 14);
+    await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && Math.abs(grip.y + grip.height / 2 - box.y - 14); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+    await page.mouse.down();
+  };
+  await take(38);
+  // Out of the window, as a hand does that wants to go on.
+  await page.mouse.move(600, -40, { steps: 8 });
+  await expect(line(1)).toBeInViewport();
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  await expect.poll(() => text.evaluate((element) => element.closest('.scroll')!.scrollTop)).toBe(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).indexOf('Line 38')).toBeLessThan(3);
+  await take(2);
+  await page.mouse.move(600, 640, { steps: 8 });
+  await expect(line(40)).toBeInViewport();
+  await expect.poll(() => text.evaluate((element) => { const box = element.closest('.scroll')!; return box.scrollHeight - box.clientHeight - box.scrollTop; })).toBeLessThan(2);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).indexOf('Line 2')).toBeGreaterThan(36);
+  // Beside the text it is given up.
+  await take(39);
+  await page.mouse.move(600, 300, { steps: 4 });
+  await page.mouse.move(60, 300, { steps: 4 });
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(0);
+  const before = await order();
+  await page.mouse.up();
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  expect(await order()).toEqual(before);
+});
+
 test('a block can be carried while somebody else writes, and falls without a jump', async ({ inside: page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'New post' }).first().click();
@@ -914,6 +956,10 @@ test('a block can be carried while somebody else writes, and falls without a jum
   await page.mouse.down();
   const one = (await text.locator('p', { hasText: 'One' }).boundingBox())!;
   await page.mouse.move(three.x, one.y + 4, { steps: 8 });
+  // On its way it is drawn a little ahead of the hand. Where that stops it is just there.
+  const held = await page.locator('.ed-carried').evaluate((element) => { const { x, y } = element.getBoundingClientRect(); return { x, y }; });
+  await expect.poll(() => page.locator('.ed-carried').evaluate((element) => { const { x, y } = element.getBoundingClientRect(); return [x, y].map(Math.round); })).toEqual([three.x, one.y + 4].map(Math.round));
+  expect(Math.hypot(held.x - three.x, held.y - one.y - 4)).toBeLessThan(41);
   const aim = page.locator('.ed-aim[data-on]');
   await expect.poll(async () => { const box = (await aim.boundingBox())!; return box.y < one.y && box.y > one.y - 20; }).toBe(true);
   await theirs.locator('p', { hasText: 'Two' }).click();

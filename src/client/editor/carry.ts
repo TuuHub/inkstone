@@ -24,26 +24,31 @@ const MOST_HIGH = 200;
 /** Its paper goes past it by so much. */
 const EDGES = 8;
 /** A mouse that moved so far means to drag, and a finger that moved so far before its time to scroll. */
-const MEANT = 4;
+const MEANT = 3;
 const STRAYED = 8;
-const HOLD_MS = 320;
+const HOLD_MS = 260;
 /** Where it was taken it stays behind so pale. */
 const PALE = 0.3;
 /** So far past the middle of another the line goes on, so that a hand that trembles does not send it to and fro. */
-const PAST = 3;
+const PAST = 2;
 /** So far from the only one that it is beside. */
 const BESIDE = 6;
 /** So near to an end of what is seen the text begins to scroll. */
-const EDGE = 72;
+const EDGE = 96;
 const FASTEST = 1100;
+/** Past the end it goes faster still, up to so many times as deep. */
+const DEEPEST = 1.6;
 const RAMP_MS = 500;
 /** How it falls, how the others make way, how it comes off the page, and how the line goes. */
-const FALL = { response: 0.36, damping: 0.78 };
-const ASIDE = { response: 0.34, damping: 0.92 };
-const LIFT = { response: 0.26, damping: 0.7 };
-const GLIDE = { response: 0.24, damping: 0.9 };
+const FALL = { response: 0.3, damping: 0.82 };
+const ASIDE = { response: 0.3, damping: 0.95 };
+const LIFT = { response: 0.18, damping: 0.75 };
+const GLIDE = { response: 0.15, damping: 1 };
 /** So high it hangs over the page. */
-const HANGS = 6;
+const HANGS = 3;
+/** A picture is seen about so long after it was drawn: by then the hand is further on. No guess goes further than so many pixels. */
+const AHEAD_MS = 17;
+const MOST_AHEAD = 40;
 /** No throw is harder than this, in whole ways per second. */
 const HARDEST = 14;
 
@@ -114,9 +119,10 @@ class Card {
     this.#sheet.animate([{ boxShadow: '0 0 0 0 transparent', opacity: 1 }, {}], { duration: 140, easing: 'ease-out' });
   }
 
-  go(at: Point): void {
-    this.#at = at;
-    this.element.style.translate = `${at.x}px ${at.y}px`;
+  /** `soon`: where the hand will be when this is seen. */
+  go(at: Point, soon = at): void {
+    this.#at = soon;
+    this.element.style.translate = `${soon.x}px ${soon.y}px`;
   }
 
   /** Falls to where the block stands, on from as fast as the hand was, and becomes it. `from`: how much is seen of that until then. */
@@ -222,11 +228,15 @@ class Carrying {
   readonly #line: Line;
   readonly #pace = { x: new Pace(), y: new Pace() };
   readonly #watch: ResizeObserver;
+  /** Lies over the page, so that the hand looks the same everywhere and nothing under it stirs. To say so of all that is on the page takes longer than a picture. */
+  readonly #hand = document.createElement('div');
   #pale: Animation[] = [];
   #aim: Aim | null = null;
   #at: Point;
   #over = true;
   #copies = false;
+  /** Whether what is carried is drawn ahead of the hand, since when. */
+  #ahead = 0;
   #frame = 0;
   #then = 0;
   #since = 0;
@@ -240,6 +250,10 @@ class Carrying {
     this.#line = new Line(host);
     this.#fade();
     document.documentElement.dataset.carried = '';
+    this.#hand.className = 'ed-hand';
+    // What lies over all of it is no part of what scrolls.
+    this.#hand.addEventListener('wheel', ({ deltaY, deltaMode }) => { scrollerOf(view.dom).scrollTop += deltaY * (deltaMode ? 20 : 1); this.#look(); }, { passive: true });
+    host.append(this.#hand);
     // A picture may only come now, and what is under it goes down.
     this.#watch = new ResizeObserver(() => { this.#field.forget(); this.#look(true); });
     this.#watch.observe(view.dom);
@@ -252,18 +266,19 @@ class Carrying {
     this.#pale = this.#copies ? [] : this.source.parts.map((part) => part.animate({ opacity: PALE }, { duration: still() ? 0 : 120, fill: 'forwards' }));
   }
 
-  /** `over`: whether the text is under it. */
-  move(at: Point, over: boolean, copies: boolean): void {
+  /** `over`: whether the text is under it. `soon`: where the hand is on its way to. */
+  move(at: Point, over: boolean, copies: boolean, soon = at): void {
     const now = performance.now();
     this.#pace.x.add(at.x, now);
     this.#pace.y.add(at.y, now);
     this.#at = at;
     this.#over = over;
-    this.#card.go(at);
+    this.#card.go(at, soon);
+    this.#ahead = soon === at ? 0 : now;
     if (copies !== this.#copies) {
       this.#copies = copies;
       this.#fade();
-      document.documentElement.dataset.carried = copies ? 'copy' : '';
+      this.#hand.toggleAttribute('data-copies', copies);
     }
     this.#look();
   }
@@ -299,7 +314,9 @@ class Carrying {
 
   #found(): Aim | null {
     const { source } = this;
-    const y = this.#at.y - this.view.dom.getBoundingClientRect().top;
+    const { top, bottom } = frameOf(this.view.dom);
+    // Past the upper or lower end of what is seen, the last that is seen there is meant.
+    const y = Math.max(top, Math.min(bottom, this.#at.y)) - this.view.dom.getBoundingClientRect().top;
     const at = (y: number) => {
       const aim = this.#field.aim(y, source);
       // Where it stands already there is nothing to show.
@@ -324,13 +341,15 @@ class Carrying {
     this.#frame = requestAnimationFrame(this.#step);
     const past = Math.min(64, now - (this.#then || now));
     this.#then = now;
+    // The hand has stopped: there it is.
+    if (this.#ahead && performance.now() - this.#ahead > AHEAD_MS) { this.#ahead = 0; this.#card.go(this.#at); }
     const { top, bottom } = frameOf(this.view.dom);
     const { y } = this.#at;
     const deep = !this.#over ? 0 : y < top + EDGE ? (y - top - EDGE) / EDGE : y > bottom - EDGE ? (y - bottom + EDGE) / EDGE : 0;
     if (!deep) { this.#since = 0; return; }
     // Taken there, it may only be on its way out.
     this.#since ||= now;
-    const pace = Math.sign(deep) * Math.min(1, Math.abs(deep)) ** 2 * FASTEST * Math.min(1, (now - this.#since) / RAMP_MS);
+    const pace = Math.sign(deep) * Math.min(DEEPEST, Math.abs(deep)) ** 2 * FASTEST * Math.min(1, (now - this.#since) / RAMP_MS);
     const scroller = scrollerOf(this.view.dom);
     const was = scroller.scrollTop;
     scroller.scrollTop += Math.round((pace * past) / 1000);
@@ -374,12 +393,22 @@ class Carrying {
     cancelAnimationFrame(this.#frame);
     this.#watch.disconnect();
     this.#line.element.remove();
+    this.#hand.remove();
     for (const one of this.#pale) one.cancel();
     delete document.documentElement.dataset.carried;
   }
 
   /** The text is gone, or the block. */
   leave(): void { this.#end(); this.#card.element.remove(); }
+}
+
+/** Where the hand will be in a moment. The browser guesses that from how it went so far. */
+function soonAt(event: PointerEvent, at: Point): Point {
+  const next = event.getPredictedEvents?.().findLast((one) => one.timeStamp - event.timeStamp <= AHEAD_MS);
+  if (!next || still()) return at;
+  const [x, y] = [next.clientX - at.x, next.clientY - at.y];
+  const less = Math.min(1, MOST_AHEAD / Math.max(1, Math.hypot(x, y)));
+  return { x: at.x + x * less, y: at.y + y * less };
 }
 
 const copies = ({ altKey, ctrlKey }: { altKey: boolean; ctrlKey: boolean }) => (isMac ? altKey : ctrlKey);
@@ -417,9 +446,10 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
   /** Ends what is heard of the pointer that is down. */
   let quit: (() => void) | null = null;
 
-  const over = ({ x, y }: Point) => {
-    const { left, right, top, bottom } = field.getBoundingClientRect();
-    return x >= left && x <= right && y >= top && y <= bottom;
+  /** Up and down there is no way out of it: whoever goes past its end wants to go on. */
+  const over = ({ x }: Point) => {
+    const { left, right } = field.getBoundingClientRect();
+    return x >= left && x <= right;
   };
 
   const lift = (pos: number | null, from: Point): boolean => {
@@ -470,7 +500,7 @@ export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElem
       if (!now && far() < MEANT) return;
       if (!now) begin();
       moved ||= far() >= MEANT;
-      now?.move(at, over(at), copies(next));
+      now?.move(at, over(at), copies(next), soonAt(next, at));
     });
     all('pointerup', (next) => {
       if (next.pointerId !== pointerId) return;
