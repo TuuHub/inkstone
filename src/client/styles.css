@@ -1441,12 +1441,24 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block.ed-figure[data-selected] > .ed-media:has(> img) { outline: 0; }
 .ed-figure[data-selected] > .ed-media > img { outline: var(--hair) solid var(--focus); outline-offset: 2px; }
 /* Where what is dragged would go: a thin line that begins with a ring, so that it is not taken for one of the text. */
-.ed-dropcursor { background: var(--focus); }
-.ed-dropcursor.prosemirror-dropcursor-block::before { content: ''; position: absolute; top: 50%; right: 100%; width: 6px; height: 6px; translate: 0 -50%; border: 1px solid var(--focus); border-radius: 50%; }
-/* What is dragged leaves without a frame and without its buttons, and stays behind as a shadow of itself. */
+.ed-dropcursor, .ed-aim { background: var(--focus); }
+:is(.ed-dropcursor.prosemirror-dropcursor-block, .ed-aim)::before { content: ''; position: absolute; top: 50%; right: 100%; width: 6px; height: 6px; translate: 0 -50%; border: 1px solid var(--focus); border-radius: 50%; }
+/* A block has a line of its own, which glides from one place to the next. */
+:root[data-carried] .ed-dropcursor { display: none; }
+.ed-aim { position: absolute; z-index: 6; top: -0.5px; left: 0; height: 1px; opacity: 0; pointer-events: none; transition: translate var(--quick) var(--ease), width var(--quick) var(--ease), opacity var(--quick); }
+.ed-aim[data-on] { opacity: 1; }
+/* The block under the pointer: small, on paper of its own. */
+.ed-carried { position: fixed; z-index: var(--z-float); top: 0; left: 0; pointer-events: none; }
+.ed-carried > div { position: absolute; }
+.ed-carried > div::before { content: ''; position: absolute; inset: calc(var(--space-3) * -1); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); }
+.ed-carried .prose { position: relative; min-height: 0; padding: 0; }
+.ed-carried .prose > *, .ed-carried .react-renderer > * { margin-block: 0; }
+.ed-carried-frame { display: grid; place-items: center; border-radius: var(--radius-s); background: var(--hover); color: var(--ink-3); font: var(--font-title); }
+/* What is dragged leaves without a frame and without its buttons. */
+:root[data-carried] .ed-insert { opacity: 0; }
+:root[data-carried] iframe { pointer-events: none; }
 :root[data-carried] .prose :is(.ProseMirror-selectednode, [data-selected], [data-selected] *) { outline-color: transparent; }
 :root[data-carried] .ed-block .ed-tools { opacity: 0; visibility: hidden; transition: none; }
-:root[data-carried='away'] .prose .ProseMirror-selectednode { opacity: 0.35; }
 .ed-rest { min-height: max(160px, 30vh); cursor: text; }
 /* The last line has to come up to where the others stand. */
 :root[data-focus]:not([data-focus='off']) .ed-rest { min-height: 56vh; }

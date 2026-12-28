@@ -836,7 +836,7 @@ test('a block that is dragged lands on the half it is let go over, also from the
   const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
   const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim().replace(/\s+/gu, ' ') || '—').join(', '));
   await expect.poll(kinds).toBe('One, Two, Three, —, a b');
-  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number) => {
+  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number, { stays = false, gives = false } = {}) => {
     const from = (await line(words).boundingBox())!;
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     const grip = page.locator('.ed-grip');
@@ -855,11 +855,22 @@ test('a block that is dragged lands on the half it is let go over, also from the
     }).toPass();
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
-    // A thin line where it would go, and what is dragged pales behind it without a frame.
-    await expect(page.locator('html')).toHaveAttribute('data-carried', 'away');
-    expect(await page.locator('.ed-dropcursor').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
+    // The browser keeps the last move to itself until there is another.
+    await page.mouse.move(to.x + beside + 1, to.y + to.height * part);
+    // Without the handle on the page nobody would hear that it was given up.
+    await expect(grip).toBeAttached();
+    // A small copy goes with the pointer. Where it would go there is a thin line, but none where it stands.
+    await expect(page.locator('.ed-carried')).toContainText(words);
+    await expect(page.locator('.ed-aim[data-on]')).toHaveCount(stays ? 0 : 1);
+    expect(await page.locator('.ed-aim').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
+    if (gives) {
+      await page.keyboard.press('Escape');
+      // Any browser says so by itself, but not to one that is led from outside.
+      if (await grip.count()) await grip.dispatchEvent('dragend');
+    }
     await page.mouse.up();
     await expect(page.locator('html')).not.toHaveAttribute('data-carried');
+    await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
   };
   // Straight up from the handle, which stands in the margin.
   await drag('Three', line('One'), 0.2, -30);
@@ -872,11 +883,16 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await expect.poll(kinds).toBe('Three, —, One, a b, Two');
   // Put back where it was, it has not moved: what is undone is the move before.
   await page.waitForTimeout(600);
-  await drag('One', line('One'), 0.8, -30);
-  await page.waitForTimeout(100);
-  await expect(page.locator('.ed-dropcursor')).toHaveCount(0);
+  await drag('One', line('One'), 0.8, -30, { stays: true });
+  await drag('One', line('Three'), 0.2, 2, { gives: true });
+  await expect.poll(kinds).toBe('Three, —, One, a b, Two');
+  await text.focus();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(kinds).toBe('Two, Three, —, One, a b');
+  // What is written next goes on in it, and not in its place.
+  await drag('Three', line('Two'), 0.2, 2);
+  await page.keyboard.type('!');
+  await expect.poll(kinds).toBe('Three!, Two, —, One, a b');
 });
 
 test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {

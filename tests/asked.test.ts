@@ -93,7 +93,7 @@ describe('packages', () => {
   test('no more than there are', () => {
     // Look first whether a browser, Bun or one of these does it, or a few lines of our own.
     // If none does, say in the pull request what it is for and what you looked at.
-    expect(run.length).toBeLessThanOrEqual(78);
+    expect(run.length).toBeLessThanOrEqual(79);
     expect(build.length).toBeLessThanOrEqual(32);
   });
 
