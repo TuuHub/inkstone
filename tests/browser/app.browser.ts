@@ -1019,6 +1019,35 @@ test('every page of the settings opens', async ({ inside: page }) => {
   }
 });
 
+test.describe('with a site that draws a block in a frame', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('the frame is as high as the page in it says, in a text that was opened again too', async ({ inside: page }) => {
+    await page.route('**/api/me', async (route) => {
+      const answer = await route.fetch();
+      const library = await answer.json() as object;
+      await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
+    });
+    await page.route('**/api/piece', (route) => route.fulfill({ json: { frame: 'https://site.example/entry' } }));
+    await page.route('https://site.example/entry', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>One entry</p><script>parent.postMessage({ height: 128 }, "*")</script>' }));
+    // The app goes on with the library it has kept, and asks for the new one beside that.
+    await page.evaluate(() => localStorage.removeItem('library'));
+    await page.goto('/p/demo-letter');
+    await expect(textOf(page)).toContainText('Flat 402');
+    await textOf(page).evaluate((text) => {
+      const { view, schema } = (text as unknown as { editor: Editor }).editor;
+      view.dispatch(view.state.tr.insert(0, schema.nodes.paragraph!.create(null, schema.text('[!entry id=1]'))));
+    });
+    const frame = page.locator('.ed-piece iframe');
+    await expect(frame).toHaveCSS('height', '128px');
+    await expect(page.locator('.head')).toContainText('Saved');
+    // Without the height this browser has kept by now.
+    await page.evaluate(() => caches.delete('pieces'));
+    await page.reload();
+    await expect(frame).toHaveCSS('height', '128px');
+  });
+});
+
 test.describe('with a picture that is answered here', () => {
   // In WebKit what a page asks for while a service worker is there never comes by the `route` of a test.
   test.use({ serviceWorkers: 'block' });
