@@ -64,8 +64,8 @@ export function KeyRow({ name, there, fixed = false, folds = false, placeholder,
         <form className="set-token" onSubmit={(event) => { event.preventDefault(); if (key.trim()) save(key.trim()); }}>
           {!key && !there && children}
           <input className="field" type="password" autoComplete="off" autoFocus={open} aria-label={name} placeholder={placeholder} value={key} onChange={(event) => setKey(event.target.value)} />
-          {(key || !there) && <Button kind={key.trim() ? 'main' : 'plain'} type="submit" disabled={busy || !key.trim()}>{t('Save')}</Button>}
           {(there || folds) && !key && <Button onClick={() => setOpen(false)}>{t('Cancel')}</Button>}
+          {(key || !there) && <Button kind={key.trim() ? 'main' : 'plain'} type="submit" disabled={busy || !key.trim()}>{t('Save')}</Button>}
         </form>
       )}
     </SetRow>

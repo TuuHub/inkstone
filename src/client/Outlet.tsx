@@ -92,8 +92,8 @@ export function OutletRow({ space, links: { outlet, ghost }, onLinks }: { space:
     <>
       <Row name={ghost ? 'Ghost' : outlet ? t('Repository') : t('Repository or Ghost')} icon="code">
         {address && <span className="set-aside" data-tip={address}>{address.replace(/^https?:\/\/(?:github\.com\/)?/u, '')}</span>}
-        {!open && address && <Button disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
-        {!open && <Button kind={address ? undefined : 'plain'} onClick={() => setOpen(true)}>{address ? t('Change@bucket') : t('Connect@bucket')}</Button>}
+        {!open && <Button kind={address ? 'quiet' : 'plain'} onClick={() => setOpen(true)}>{address ? t('Change@bucket') : t('Connect@bucket')}</Button>}
+        {!open && address && <Button kind="plain" disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
         {!open && address && <Button icon="trash" label={drop} onClick={() => void leave()} />}
       </Row>
       <Unfold open={open}><Connect space={space} outlet={outlet} ghost={ghost} onDone={() => { setOpen(false); onLinks(); }} onLeave={() => setOpen(false)} /></Unfold>

@@ -1,0 +1,66 @@
+# A preview of each open pull request, on a server where Traefik stands in front. README.md says how to set it up.
+name: inkstone-previews
+
+services:
+  # What everybody can reach. It knows who gets in, and cannot start anything.
+  door:
+    build: &build { context: .., dockerfile: previews/Dockerfile }
+    image: inkstone-previews
+    container_name: inkstone-previews-door
+    restart: unless-stopped
+    init: true
+    user: bun
+    environment:
+      <<: &where
+        # Where people sign in. Passkeys are made for this name, so it stays.
+        DOOR: ${DOOR:?Where people sign in, such as https://inkstone.example.com}
+        # Where the owner signs in: the authorization endpoint of their own site (IndieAuth).
+        OWNER: ${OWNER:?Where the owner signs in, such as https://example.com/oauth/authorize}
+        # * is the title of the pull request. One name in front of the domain, since a certificate for *.example.com goes no deeper.
+        ADDRESS: ${ADDRESS:?The address of a preview, such as https://*-inkstone.example.com}
+        REPO: ${REPO:-TuuHub/inkstone}
+        IMAGE: ${IMAGE:-ghcr.io/tuuhub/inkstone-preview}
+        MOST: ${MOST:-12}
+      # What the webhook of the repository is signed with.
+      HOOK_SECRET: ${HOOK_SECRET:-}
+    volumes: ['data:/data', 'state:/state:ro']
+    networks: [traefik]
+    mem_limit: 192m
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    healthcheck: { test: 'wget -qO- http://127.0.0.1:4690/health', interval: 30s, start_period: 20s, start_interval: 1s }
+    logging: &logging { driver: json-file, options: { max-size: 5m, max-file: '2' } }
+
+  # What starts and stops the previews. Nobody can reach it: it holds Docker's socket, which is as good as the whole server.
+  keep:
+    build: *build
+    image: inkstone-previews
+    restart: unless-stopped
+    init: true
+    user: root
+    command: [bun, keep.js]
+    environment:
+      <<: *where
+      # The container of Traefik, and the certificate it should show for these names, as Traefik sees it.
+      TRAEFIK: ${TRAEFIK:-dokploy-traefik}
+      CERT: ${CERT:-}
+      KEY: ${KEY:-}
+    volumes:
+      - state:/state
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${ROUTES_DIR:-/etc/dokploy/traefik/dynamic}:/routes
+    mem_limit: 192m
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    logging: *logging
+
+networks:
+  traefik: { name: '${TRAEFIK_NETWORK:-dokploy-network}', external: true }
+
+volumes:
+  data:
+  state:

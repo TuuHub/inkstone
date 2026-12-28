@@ -136,7 +136,8 @@ const SLOW_MS = 26;
 const WAVE_MS = 1000 / 100;
 const FALLS = 1.2;
 
-export function fill(element: HTMLCanvasElement, most: number): Pool | null {
+/** `above`: how far it goes on above the place that all others are measured from. */
+export function fill(element: HTMLCanvasElement, most: number, above: () => number): Pool | null {
   const gl = element.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   if (!gl || !(gl.getExtension('EXT_color_buffer_float') ?? gl.getExtension('EXT_color_buffer_half_float'))) return null;
   const make = (kind: number, source: string) => { const shader = gl.createShader(kind)!; gl.shaderSource(shader, source); gl.compileShader(shader); return shader; };
@@ -222,7 +223,7 @@ export function fill(element: HTMLCanvasElement, most: number): Pool | null {
   let [pushes, tints, taps]: [Way[], Way[], Way[]] = [[], [], []];
   const falling: { at: Spot; ink: Ink; large: number; much: number; age: number }[] = [];
   /** From CSS pixels, down from the top, to heights of the window, up from the bottom. */
-  const here = ({ x, y }: Spot): Spot => ({ x: x / high, y: 1 - y / high });
+  const here = ({ x, y }: Spot): Spot => ({ x: x / high, y: 1 - (y + above()) / high });
 
   return {
     stir: (from, to, ink, much, reach = 0.006) => {
@@ -291,7 +292,7 @@ export function fill(element: HTMLCanvasElement, most: number): Pool | null {
       for (; waited >= WAVE_MS; waited -= WAVE_MS) { run('wave', waves.next, { it: waves.now }, taps); turn(waves); taps = []; }
       [pushes, tints] = [[], []];
       const at = view && picture ? view : { shown: 0, from: { x: 0, y: 0 }, left: 0, top: 0, wide: 1, high: 1 };
-      run('show', coarse, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, night: Number(night), deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - at.from.y / high], lies: [at.left / wide, 1 - (at.top + at.high) / high, at.wide / wide, at.high / high] });
+      run('show', coarse, { ink: ink.now, waves: waves.now, ...(picture && { view: picture }), page, night: Number(night), deep, much: read.much, read: [(read.left + read.wide / 2) / wide, 1 - (above() + read.top + read.high / 2) / high, read.wide / 2 / wide, read.high / 2 / high], shown: at.shown, from: [at.from.x / wide, 1 - (above() + at.from.y) / high], lies: [at.left / wide, 1 - (above() + at.top + at.high) / high, at.wide / wide, at.high / high] });
       if (coarse) {
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, coarse.frame);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
