@@ -298,6 +298,7 @@ test('what was written in a new post is not taken for deleted by a tab that send
   const at = await place();
   const mine = browser(at);
   const [first, other] = [await mine.open(), await mine.open()];
+  await until(() => other.sync.status === 'synced');
   // Its line is down while that of the other is up, and it is closed before it comes back.
   const inside = first.sync as unknown as { connect(): void };
   inside.connect = () => undefined;
