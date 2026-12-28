@@ -2,6 +2,7 @@
 // has not signed in is sent here. That opens all of them, but each is only given a pass of its own:
 // what runs in a preview is not on main yet, and never gets to see who somebody is.
 
+import { rename } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { hashToken, passkeys, sessionCookie } from '@bunizao/sign-in';
@@ -11,7 +12,7 @@ import { Members, SESSION_DAYS, type Member } from './members.ts';
 import { askOwner, ownerBack } from './owner.ts';
 import { drawJoin, drawList, drawNone, drawPeople, drawSignIn, wordsFor, type Words } from './page.ts';
 import { readPass, writePass } from './pass.ts';
-import { addressOf, placeAt, STATE, type Settings, type Shown } from './settings.ts';
+import { addressOf, ASKED, placeAt, STATE, type Asked, type Settings, type Shown } from './settings.ts';
 
 /** In a preview. It is taken out of what the preview is sent. */
 const PASS = '__Host-door';
@@ -28,6 +29,8 @@ const AWAY_DAYS = 1 / 96;
 /** GitHub is asked for what it did not say by itself. */
 const ASK_GITHUB_MS = 10 * 60_000;
 const LARGEST = 512 * 1024;
+/** Whoever waits for one that is asleep comes back every few seconds. It is written down less often. */
+const ASKED_MS = 5000;
 
 const KEPT_OUT = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const json = (body: unknown, status = 200, more: Record<string, string> = {}) => Response.json(body, { status, headers: { ...KEPT_OUT, ...more } });
@@ -64,17 +67,8 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
 
   const listed = async () => (await shown()).map((one) => ({ ...one, checks: checks.of(one.head) }));
 
-  /** Whether a request may go on to a preview, as Traefik asks for each. */
-  async function guard({ headers }: Request): Promise<Response> {
-    const place = placeAt(set, headers.get('x-forwarded-host') ?? '');
-    const pr = place && (await shown()).find((one) => one.place === place)?.pr;
-    if (!place || !pr) return new Response(null, { status: 404 });
-    const asked = new URL(headers.get('x-forwarded-uri') ?? '/', addressOf(set, place));
-    const goes = () => {
-      const rest = (headers.get('cookie') ?? '').split(/;\s*/u).filter((one) => one && !one.startsWith(`${PASS}=`)).join('; ');
-      // Traefik puts this in the place of what came, or leaves none.
-      return new Response(null, { headers: rest ? { Cookie: rest } : {} });
-    };
+  /** What somebody who asks for something in a preview gets instead of it, or null when they have a pass. */
+  function stopped({ pr, place }: Shown, asked: URL, headers: Headers, looks: boolean): Response | null {
     if (asked.pathname === ENTER) {
       const given = readPass(members.secret, 'enter', asked.searchParams.get('pass'), pr, now());
       const back = inside(asked.searchParams.get('to'));
@@ -83,10 +77,42 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
       return to(addressOf(set, place) + back, [pass.set(writePass(members.secret, 'pass', { ...given, until: now() + PASS_DAYS * DAY }))]);
     }
     const has = readPass(members.secret, 'pass', pass.read(headers), pr, now());
-    if (has && members.session(has.session)) return goes();
-    if (OPEN.test(asked.pathname)) return goes();
-    const looks = headers.get('x-forwarded-method') === 'GET' && (headers.get('accept') ?? '').includes('text/html');
+    if (has && members.session(has.session)) return null;
     return looks ? to(`${set.door}/open?pr=${pr}&to=${encodeURIComponent(asked.pathname + asked.search)}`) : json({ error: 'door' }, 401);
+  }
+  const isPage = (method: string | null, headers: Headers) => method === 'GET' && (headers.get('accept') ?? '').includes('text/html');
+
+  /** Whether a request may go on to a preview, as Traefik asks for each. */
+  async function guard({ headers }: Request): Promise<Response> {
+    const place = placeAt(set, headers.get('x-forwarded-host') ?? '');
+    const one = place && (await shown()).find((each) => each.place === place);
+    if (!one) return new Response(null, { status: 404 });
+    const asked = new URL(headers.get('x-forwarded-uri') ?? '/', addressOf(set, one.place));
+    const no = OPEN.test(asked.pathname) ? null : stopped(one, asked, headers, isPage(headers.get('x-forwarded-method'), headers));
+    if (no) return no;
+    const rest = (headers.get('cookie') ?? '').split(/;\s*/u).filter((each) => each && !each.startsWith(`${PASS}=`)).join('; ');
+    // Traefik puts this in the place of what came, or leaves none.
+    return new Response(null, { headers: rest ? { Cookie: rest } : {} });
+  }
+
+  const came: Asked = {};
+  /** In the place of a preview that is not running. Only a page that somebody opens wakes one: a tab that lies open somewhere asks for ever. */
+  async function instead(request: Request, place: string, words: Words): Promise<Response> {
+    const one = (await listed()).find((each) => each.place === place) ?? null;
+    const { pathname, search } = new URL(request.url);
+    if (one?.asleep) {
+      const looks = isPage(request.method, request.headers);
+      const no = stopped(one, new URL(pathname + search, addressOf(set, place)), request.headers, looks);
+      if (no) return no;
+      if (!looks) return json({ error: 'asleep' }, 503);
+      if (now() - (came[place] ?? 0) >= ASKED_MS) {
+        came[place] = now();
+        const file = join(folder, ASKED);
+        await Bun.write(`${file}.new`, JSON.stringify(came));
+        await rename(`${file}.new`, file);
+      }
+    }
+    return page(drawNone(words, one, set), 503);
   }
 
   function signIn(request: Request, person: string): Response {
@@ -166,7 +192,7 @@ export function openDoor(set: Settings, folder: string, shown: () => Promise<Sho
     if (type) return new Response(Bun.file(join(import.meta.dir, 'page', pathname)), { headers: { 'Content-Type': type, 'Cache-Control': type.startsWith('font/') ? 'public, max-age=31536000' : 'no-cache', 'X-Content-Type-Options': 'nosniff' } });
     // A preview that is not running has no other place to go.
     const place = placeAt(set, request.headers.get('host') ?? host);
-    if (place !== null) return page(drawNone(words, (await listed()).find((one) => one.place === place) ?? null, set), 503);
+    if (place !== null) return await instead(request, place, words);
     if (request.method === 'POST' && pathname === '/hook') return checks.hear(hook, request.headers.get('x-hub-signature-256'), await request.text()) ? json({ ok: true }) : no('signature', 401);
     if (request.method === 'POST' && pathname.startsWith('/api/')) return await act(pathname.slice('/api/'.length), request);
     if (request.method !== 'GET' && request.method !== 'HEAD') return no('method', 405);

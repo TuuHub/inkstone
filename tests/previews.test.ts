@@ -11,14 +11,14 @@ import { inside, openDoor } from '../previews/door.ts';
 import type { Container, Making } from '../previews/docker.ts';
 import { placeFor } from '../previews/names.ts';
 import { Keeper, routes, type Led, type Open } from '../previews/keep.ts';
-import { addressIn, placeAt, type Settings, type Shown } from '../previews/settings.ts';
+import { addressIn, ASKED, placeAt, type Asked, type Settings, type Shown } from '../previews/settings.ts';
 
-const set: Settings = { door: 'https://previews.example.com', owner: 'https://ada.example.com/oauth/authorize', address: 'https://*-inkstone.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2 };
+const set: Settings = { door: 'https://previews.example.com', owner: 'https://ada.example.com/oauth/authorize', address: 'https://*-inkstone.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2, sleep: 30 };
 const HOOK = 'what GitHub signs with';
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
 
-const up = (number: number, place: string, title = place): Shown => ({ pr: number, place, title, author: 'ada', face: null, branch: `ada/${place}`, head: `head-${number}`, draft: false, commit: 'abcdef1234', at: null, state: 'up' });
+const up = (number: number, place: string, title = place): Shown => ({ pr: number, place, title, author: 'ada', face: null, branch: `ada/${place}`, head: `head-${number}`, draft: false, commit: 'abcdef1234', at: null, asleep: false, state: 'up' });
 const PLACES: Record<number, string> = { 7: 'draw-by-hand', 8: 'mend-a-word' };
 
 function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
@@ -52,7 +52,10 @@ function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
     const token = door.members.startSession(door.members.letOwnerIn(name), null);
     return `__Host-session=${token}`;
   }
-  return { ...door, ask, post, guard, join: join_, enter, own, later: (ms: number) => { now += ms; } };
+  /** As Traefik hands on what leads nowhere yet. */
+  const instead = (pr: number, path: string, { cookie = '', accept = 'text/html' } = {}) => door.fetch(new Request(`https://${PLACES[pr]}-inkstone.example.com${path}`, { headers: { host: `${PLACES[pr]}-inkstone.example.com`, accept, cookie } }));
+  const asked = async () => await Bun.file(join(folder, ASKED)).json().catch(() => ({})) as Asked;
+  return { ...door, ask, post, guard, instead, asked, join: join_, enter, own, later: (ms: number) => { now += ms; } };
 }
 
 test('a passkey lets somebody into every preview, and the preview never hears of it', async () => {
@@ -98,6 +101,30 @@ test('whoever is not in gets no answer, but for what needs no name', async () =>
   for (const path of ['/assets/app.js', '/widget/abc', '/media/abc', '/mcp', '/v1/find']) expect([path, (await guard(7, path, { method: path === '/mcp' ? 'POST' : 'GET', accept: '*/*' })).status]).toEqual([path, 200]);
   for (const path of ['/mcpx', '/v1', '/assets', '/x/assets/a.js']) expect([path, (await guard(7, path, { accept: '*/*' })).status]).toEqual([path, 401]);
   expect((await ask('/guard', { 'x-forwarded-host': 'elsewhere.example.com', 'x-forwarded-uri': '/' })).status).toBe(404);
+});
+
+test('whoever may see it wakes one that is asleep, by opening a page', async () => {
+  const { own, enter, instead, asked, ask, later } = theDoor([{ ...up(7, PLACES[7]!), asleep: true }, up(8, PLACES[8]!)]);
+  // A stranger is sent to the door, and wakes nobody.
+  expect((await instead(7, '/n?x=1')).headers.get('location')).toBe(`${set.door}/open?pr=7&to=${encodeURIComponent('/n?x=1')}`);
+  const cookie = own();
+  const sent = new URL((await ask('/open?pr=7&to=%2Fn', { cookie })).headers.get('location')!);
+  const in_ = await instead(7, sent.pathname + sent.search);
+  expect(in_.headers.get('location')).toBe('https://draw-by-hand-inkstone.example.com/n');
+  const pass = in_.headers.get('set-cookie')!.split(';')[0]!;
+  // Nor does a tab that lies open somewhere, nor what needs no pass.
+  for (const path of ['/api/me', '/assets/app.js', '/v1/find']) expect([path, (await instead(7, path, { cookie: pass, accept: '*/*' })).status]).toEqual([path, 503]);
+  expect((await instead(7, '/assets/app.js')).status).toBe(302);
+  // Nor the pass of another.
+  expect((await instead(7, '/', { cookie: (await enter(cookie, 8)).pass })).status).toBe(302);
+  expect(await asked()).toEqual({});
+  const waits = await instead(7, '/n', { cookie: pass });
+  expect([waits.status, await waits.text()]).toEqual([503, expect.stringContaining('Waking this preview')]);
+  const first = (await asked())[PLACES[7]!]!;
+  later(6000);
+  await instead(7, '/n', { cookie: pass });
+  expect((await asked())[PLACES[7]!]).toBe(first + 6000);
+  expect(await (await ask('/', { cookie })).text()).toContain('1 running, 1 asleep');
 });
 
 test('it ends for whoever signs out or is removed', async () => {
@@ -278,7 +305,7 @@ test('what GitHub did not say is asked for, each commit once', async () => {
 function theServer(before: Shown[] = []) {
   const there = new Map<string, Container>();
   const did: string[] = [];
-  const world = { open: [] as Open[], built: {} as Record<number, string>, broken: new Set<string>(), led: [] as Led[], origins: [] as string[], shown: [] as Shown[] };
+  const world = { open: [] as Open[], built: {} as Record<number, string>, broken: new Set<string>(), led: [] as Led[], origins: [] as string[], shown: [] as Shown[], asked: {} as Asked, now: 1_000_000_000, heard: new Map<string, number>(), written: new Map<string, number>() };
   const keeper = new Keeper(set, {
     open: async () => world.open,
     digest: async (pr) => world.built[pr] ?? null,
@@ -289,7 +316,7 @@ function theServer(before: Shown[] = []) {
         world.origins.push(env.ORIGIN!);
         const digest = image.split('@')[1]!;
         did.push(`run ${digest}`);
-        there.set(name, { name, running: true, healthy: !world.broken.has(digest), pr: Number(labels['inkstone.preview']), digest, commit: `of ${digest}`, builtAt: null });
+        there.set(name, { name, running: true, asleep: false, healthy: !world.broken.has(digest), pr: Number(labels['inkstone.preview']), digest, commit: `of ${digest}`, builtAt: null });
       },
       remove: async (name) => {
         // Nobody is led to what is not there.
@@ -297,14 +324,32 @@ function theServer(before: Shown[] = []) {
         if (there.has(name)) did.push(`remove ${there.get(name)!.digest}`);
         there.delete(name);
       },
+      start: async (name) => { did.push(`start ${there.get(name)!.digest}`); there.set(name, { ...there.get(name)!, running: true, asleep: false, healthy: !world.broken.has(there.get(name)!.digest) }); },
+      stop: async (name) => {
+        expect(world.led.map((one) => one.name)).not.toContain(name);
+        did.push(`stop ${there.get(name)!.digest}`);
+        there.set(name, { ...there.get(name)!, running: false, asleep: true, healthy: null });
+      },
+      heard: async (name) => world.heard.get(there.get(name)!.digest) ?? 0,
+      written: async () => new Map([...there.values()].map(({ name, digest }) => [name, world.written.get(digest) ?? 0])),
       said: async () => 'no',
     },
+    asked: async () => world.asked,
+    now: () => world.now,
     lead: async (all) => { world.led = all; },
     show: async (all) => { world.shown = all; },
     wait: async () => undefined,
   }, before);
   const stands = () => Object.fromEntries(world.shown.map(({ pr, state, commit }) => [pr, [state, commit]]));
-  return { world, did, look: () => keeper.look(), stands };
+  /** So many minutes, looking each time, while each is sent so much. */
+  const minutes = async (count: number, bytes: Record<string, number> = {}) => {
+    for (let at = 0; at < count; at++) {
+      world.now += 60_000;
+      for (const [digest, more] of Object.entries(bytes)) world.heard.set(digest, (world.heard.get(digest) ?? 0) + more);
+      await keeper.look();
+    }
+  };
+  return { world, there, did, look: () => keeper.look(), wake: () => keeper.wake(), minutes, stands };
 }
 const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, branch: `ada/${number}`, author: 'ada', face: null, head: `head-${number}`, draft: false });
 
@@ -339,6 +384,81 @@ test('what does not start leaves the one before, and is not tried again', async 
   world.built = { 1: 'sha256:c' };
   await look();
   expect(stands()).toEqual({ 1: ['up', 'of sha256:c'] });
+});
+
+test('one that nobody uses is stopped, and starts again as it was when somebody comes', async () => {
+  const { world, did, look, wake, minutes, stands } = theServer();
+  world.open = [pr(2), pr(1)];
+  world.built = { 1: 'sha256:a', 2: 'sha256:b' };
+  await look();
+  // A tab in the background keeps nothing awake, and somebody who writes does, though they open no page.
+  await minutes(31, { 'sha256:a': 900, 'sha256:b': 9000 });
+  expect(did).toEqual(['run sha256:b', 'run sha256:a', 'stop sha256:a']);
+  expect(world.led.map((one) => one.pr)).toEqual([2]);
+  expect(world.shown.map(({ pr: one, asleep, state, commit }) => [one, asleep, state, commit])).toEqual([[2, false, 'up', 'of sha256:b'], [1, true, 'up', 'of sha256:a']]);
+
+  // Asked for once, long ago, and by nobody who waits.
+  world.asked = { 'no-1': world.now - 60_000 };
+  await wake();
+  await minutes(3, { 'sha256:b': 9000 });
+  expect(did).toHaveLength(3);
+  world.asked = { 'no-1': world.now };
+  world.heard.set('sha256:a', 0);
+  await wake();
+  expect(did.slice(3)).toEqual(['start sha256:a']);
+  expect(world.led.map((one) => one.pr)).toEqual([1, 2]);
+  expect(world.shown.map(({ asleep }) => asleep)).toEqual([false, false]);
+  await minutes(29, { 'sha256:b': 9000 });
+  expect(did).toHaveLength(4);
+
+  // A new commit comes up awake, in the place of one that sleeps.
+  await minutes(2, { 'sha256:b': 9000 });
+  world.built = { 1: 'sha256:c', 2: 'sha256:b' };
+  await look();
+  expect(did.slice(4)).toEqual(['stop sha256:a', 'run sha256:c', 'remove sha256:a']);
+  expect(stands()[1]).toEqual(['up', 'of sha256:c']);
+});
+
+test('one that was left over beside the newest is taken away', async () => {
+  const { world, there, did, look } = theServer();
+  world.open = [pr(1)];
+  world.built = { 1: 'sha256:a' };
+  await look();
+  const old = [...there.values()][0]!;
+  world.built = { 1: 'sha256:b' };
+  await look();
+  there.set(old.name, { ...old, running: false, asleep: true, healthy: null });
+  await look();
+  expect(did.slice(2)).toEqual(['remove sha256:a', 'remove sha256:a']);
+  expect(world.led.map(({ name }) => name)).toEqual([[...there.keys()][0]!]);
+  expect(there.size).toBe(1);
+});
+
+test('one that does not wake is made anew', async () => {
+  const { world, did, look, wake, minutes } = theServer();
+  world.open = [pr(1)];
+  world.built = { 1: 'sha256:a' };
+  await look();
+  await minutes(31);
+  world.broken.add('sha256:a');
+  world.asked = { 'no-1': world.now };
+  await wake();
+  world.broken.clear();
+  await look();
+  expect(did.slice(1)).toEqual(['stop sha256:a', 'start sha256:a', 'remove sha256:a', 'run sha256:a']);
+  expect(world.led).toHaveLength(1);
+});
+
+test('one that fills the disk is made anew', async () => {
+  const { world, did, look, minutes } = theServer();
+  world.open = [pr(1)];
+  world.built = { 1: 'sha256:a' };
+  await look();
+  world.written.set('sha256:a', 600 * 1024 ** 2);
+  await minutes(10);
+  world.written.clear();
+  await look();
+  expect(did).toEqual(['run sha256:a', 'remove sha256:a', 'run sha256:a']);
 });
 
 test('there are only as many as there is room for, and the newest go first', async () => {
