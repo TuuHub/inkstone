@@ -27,6 +27,7 @@ export const BLOCKS = 13;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
+export const isOp = (op: unknown): op is Op => op === 'create' || op === 'update' || op === 'delete';
 
 export interface Tx {
   /**

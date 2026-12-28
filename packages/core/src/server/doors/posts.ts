@@ -19,7 +19,7 @@ const VERSION = '/versions/:version{[0-9]+}';
 const one = (by: unknown): string | undefined => (by === undefined || by === null ? undefined : String(by));
 
 export const posts = (house: House) => {
-  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator } = house;
+  const { config, store, texts, releases, drafts, exports, sheets, guests, unread, agents, people, schedule, links, wants, models, translator, whoIs } = house;
   /** One they may not see is answered as one that is not there. */
   const where = (need: Permission): MiddlewareHandler<Env, '/:id'> => async (c, next) => {
     const id = c.req.param('id');
@@ -51,13 +51,21 @@ export const posts = (house: House) => {
     const key = guests.keyTo(model, c.req.param('id'), anew === true, c.get('me').id);
     return key === undefined ? no(404) : json({ key });
   };
+  const canPublish = (c: Context<Env>) => (post: Post) => {
+    const me = whoIs(c.req.raw);
+    return me?.id === c.get('me').id && mayAt(me, 'publish', post);
+  };
   const thrown = (c: Context<Env>, need: 'write' | 'delete') => people.trash(c.get('me'), need).map(({ id }) => id);
 
   return new Hono<Env>()
     .post('/posts/:id/publish', publishes, out, async (c) => {
       const id = c.req.param('id');
       const { seen: saw } = await sent<{ seen: Pick<Sighting, 'sync' | 'revisions'> }>(c);
-      const went = await releases.publish(id, c.get('me').id, { sync: Number.isInteger(saw?.sync) ? saw!.sync : undefined, revisions: saw?.revisions ?? {} });
+      const by = c.get('me').id;
+      const allowed = canPublish(c);
+      const here = store.get('post', id);
+      if (!here || !allowed(here)) return no(404);
+      const went = await releases.publish(id, by, { sync: Number.isInteger(saw?.sync) ? saw!.sync : undefined, revisions: saw?.revisions ?? {} }, allowed);
       if (went && 'release' in went) unread.keep(id);
       return went ? json(went, 'issues' in went ? 422 : 'behind' in went ? 409 : 200) : no(404);
     })
@@ -65,17 +73,19 @@ export const posts = (house: House) => {
       const id = c.req.param('id');
       const { at } = await sent<{ at: string }>(c);
       const post = store.get('post', id);
-      const went = await schedule.set(id, String(at ?? ''), c.get('me').id);
+      const allowed = canPublish(c);
+      if (!post || !allowed(post)) return no(404);
+      const went = await schedule.set(id, String(at ?? ''), c.get('me').id, allowed);
       if (went && 'at' in went) {
         unread.keep(id);
-        if (post?.asked) wants.settled(post.asked.by, 'publish_post', post, 'done', JSON.stringify({ published: false, scheduled: went.at }));
+        if (post.asked) wants.settled(post.asked.by, 'publish_post', post, 'done', JSON.stringify({ published: false, scheduled: went.at }));
       }
       return went ? json(went, 'issues' in went ? 422 : 'past' in went ? 400 : 200) : no(404);
     })
     .post('/posts/:id/unschedule', publishes, out, (c) => { schedule.cancel(c.req.param('id'), c.get('me').id); return done(); })
     .post('/posts/:id/unpublish', publishes, out, (c) => json(releases.unpublish(c.req.param('id'), c.get('me').id) ?? {}))
     .post('/posts/:id/put-back', publishes, out, (c) => { const back = releases.putBack(c.req.param('id'), c.get('me').id); return back ? json(back) : no(409, 'gone'); })
-    .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id) }))
+    .post('/posts/:id/adopt', publishes, out, async (c) => json({ ok: await releases.adopt(c.req.param('id'), c.get('me').id, canPublish(c)) }))
     .post('/posts/:id/translate', writes, written, async (c) => {
       const post = store.get('post', c.req.param('id'))!;
       const lang = String((await sent<{ lang: string }>(c)).lang ?? '');
@@ -172,7 +182,7 @@ export const posts = (house: House) => {
       if (!isBody(body)) return no(400);
       if (!c.get('sight').post(postOfBody(body))) return no(404);
       if (!people.writes(c.get('me'), body)) return no(403, 'may');
-      return store.restate(body, new Uint8Array(await c.req.raw.arrayBuffer()), Number(c.req.query('rev'))) ? done() : no(409, 'moved');
+      return store.restate(body, new Uint8Array(await c.req.raw.arrayBuffer()), Number(c.req.query('rev')), c.get('me').id) ? done() : no(409, 'moved');
     })
 
     // --- What was deleted ---

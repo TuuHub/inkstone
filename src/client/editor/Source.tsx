@@ -9,16 +9,14 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { UndoRedo } from '@tiptap/extensions';
-import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
+import { yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
 import { dirOf } from '#core/shared/model.ts';
 import { own } from '#core/shared/text/nodes.ts';
 import { t } from '#core/shared/words.ts';
-import { mergeText } from '#merge/index.ts';
 import { Texts } from '#text/texts.ts';
-import { readShared, textIn, writeShared } from '#text/yjs.ts';
 import { Composing } from '#tiptap/index.ts';
 import { KIND } from '../screen.ts';
 import { frameOf, scrollerOf } from '../scroll.ts';
@@ -27,8 +25,9 @@ import { Find } from './find.ts';
 import { inHand } from './hand.ts';
 import { useHost } from './host.ts';
 import { Leave } from './keys.ts';
-import { isCode, Letters, Line, Lines, linesOf, Looks, markdownOf, offsetOf, posOf, replaceWords, SourceKeys } from './source-lines.ts';
-import { both, closed, piecesOf, samePlace, saidAside, steps, toSource, toText } from './source.ts';
+import { isCode, Letters, Line, Lines, linesOf, Looks, markdownOf, offsetOf, posOf, SourceKeys } from './source-lines.ts';
+import { linkSource } from './source-shared.ts';
+import { piecesOf, samePlace, toSource, toText } from './source.ts';
 import { followTaps } from './tap.ts';
 
 /** After the last letter, and at the latest while somebody types on. */
@@ -80,7 +79,6 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
     const element = place.current!;
     const host = element.parentElement!;
     const texts = new Texts(own(songSources));
-    const fragment = textIn(doc);
     const known = new WeakMap<ProseMirrorNode, string>();
     const write = (block: ProseMirrorNode) => {
       let said = known.get(block);
@@ -91,14 +89,11 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
 
     // --- Into the shared text and out of it ---
 
-    /** How the shared text reads, and what stood here when it was made to. */
-    let base = there().markdown;
-    let said = base;
-    let isWriting = false;
+    const link = linkSource(doc, texts, () => there().markdown);
 
     const editor: Editor = new Editor({
       element,
-      content: linesOf(base),
+      content: linesOf(link.start),
       extensions: [
         Lines, Line, Letters, UndoRedo, Looks, Find, Leave,
         ...inHand(lang, (before) => isCode(editor, before)),
@@ -109,35 +104,6 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
     });
     const { view } = editor;
 
-    /** What others wrote, put in around what is typed here. */
-    const hear = () => {
-      const theirs = there().markdown;
-      if (theirs === base) return;
-      const mine = markdownOf(view.state.doc);
-      const isSaid = mine === said;
-      const now = isSaid ? mergeText(base, mine, theirs, { lines: true }) ?? theirs : both(base, mine, theirs);
-      base = theirs;
-      if (isSaid) said = now;
-      const { tr } = view.state;
-      for (const { from, to, put } of steps(mine, now)) replaceWords(tr, from, to, put);
-      if (tr.docChanged) view.dispatch(tr.setMeta('addToHistory', false));
-    };
-    /** `done`: nobody types here any more. */
-    const settle = (done = false) => {
-      hear();
-      const mine = markdownOf(view.state.doc);
-      if (mine === said) return;
-      const now = readShared(fragment, texts.schema);
-      const made = texts.fromMarkdown(saidAside(closed(base, mine, done)), now);
-      isWriting = true;
-      try {
-        // By the name of the editor, so that it can be taken back there.
-        doc.transact(() => { writeShared(fragment, withEnds(made, now)); }, ySyncPluginKey);
-      } finally { isWriting = false; }
-      base = there().markdown;
-      said = mine;
-    };
-
     let timer = 0;
     let since = 0;
     const soon = (wait: number) => {
@@ -147,12 +113,12 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
       timer = window.setTimeout(() => {
         if (view.composing) { soon(HEAR_MS); return; }
         since = 0;
-        settle();
+        link.settle(view);
       }, Math.max(0, Math.min(wait, since + MOST_MS - now)));
     };
-    editor.on('update', () => { if (markdownOf(view.state.doc) !== said) soon(REST_MS); });
-    const heard = () => { if (!isWriting) soon(HEAR_MS); };
-    const left = () => { if (!view.composing) settle(); };
+    editor.on('update', () => { if (link.says(view)) soon(REST_MS); });
+    const heard = () => { if (!link.writing) soon(HEAR_MS); };
+    const left = () => { if (!view.composing) link.settle(view); };
     usual.on('update', heard);
     window.addEventListener('pagehide', left);
     document.addEventListener('visibilitychange', left);
@@ -181,7 +147,7 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
       usual.off('update', heard);
       window.removeEventListener('pagehide', left);
       document.removeEventListener('visibilitychange', left);
-      settle(true);
+      link.settle(view, true);
       tell(null);
       if (!usual.isDestroyed && host.isConnected) {
         const { pieces: now, markdown } = there();
@@ -203,12 +169,4 @@ export default function Source({ editor: usual, doc, lang, spell, hold, take, on
   }, [usual, doc, lang]);
 
   return <div ref={place} className="ed-source" />;
-}
-
-/** Empty lines at the ends are not in the Markdown, and stay as they were: somebody else may be about to write on one. */
-function withEnds(made: ProseMirrorNode, was: ProseMirrorNode): ProseMirrorNode {
-  const isSaid = (node: ProseMirrorNode) => node.type.name !== 'paragraph' || node.content.size > 0;
-  const [now, before] = [made.children, was.children];
-  if (!now.some(isSaid) || !before.some(isSaid)) return made;
-  return made.type.create(null, [...before.slice(0, before.findIndex(isSaid)), ...now.slice(now.findIndex(isSaid), now.findLastIndex(isSaid) + 1), ...before.slice(before.findLastIndex(isSaid) + 1)]);
 }

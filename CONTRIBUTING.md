@@ -25,7 +25,7 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun run build:edge && bun tests/edge-walk.ts` starts what goes to Cloudflare in its own runtime and walks through it. Run it after a change to what only the edge has. `bun tests/edge-cost.ts` measures there what each thing takes of Cloudflare's free tier, and fails when a full day would take more than half of it.
 
-`bun run test:models` goes through what may never happen, in every order that things can happen in: a post that goes out twice, a word that gets lost. `bun run test:models schedule` takes those with that in their name. When it says that a mistake is not there once, the line it plants that mistake in has changed: write it anew in the `*.mistakes.ts` beside it. What proves the rest is brought by `tests/model/tools.sh`.
+`bun run test:models` goes through what may never happen, in every order that things can happen in: a post that goes out twice, a word that gets lost. `bun run test:models schedule` takes those with that in their name, `--changed` those of what is other than on main, and `--list` says what each is about. Code whose order of things matters has to have one: `tests/modelled.test.ts` finds such code and says which kind to write. When it says that a mistake is not there once, the line it plants that mistake in has changed: write it anew in the `*.mistakes.ts` beside it. What proves the rest is brought by `tests/model/tools.sh`.
 
 `bun tests/api.ts main` says what would break for scripts and agents that others wrote. What is broken on purpose is told in `tests/api.broken.txt`, and in the release.
 

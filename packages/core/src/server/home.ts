@@ -82,7 +82,7 @@ export function moveIn(store: Store, origin: string): void {
     if (!mayHold(state)) continue;
     const doc = store.docFrom(state);
     const change = changeIn(doc, () => { move(doc); });
-    if (change) store.whereItLies(postOfBody(body), () => store.restate(body, change, rev));
+    if (change) store.whereItLies(postOfBody(body), () => store.restate(body, change, rev, 'server'));
     doc.destroy();
   }
   // Somebody may go back to one of these.
@@ -102,6 +102,12 @@ export function moveIn(store: Store, origin: string): void {
     const was = contentOf(db, post, content);
     const next = here(was);
     if (next !== was) db.transaction(() => { db.query('UPDATE published SET content = ? WHERE post = ?').run(inPieces(db, post, next), post); })();
+  }
+  // And what was taken down a moment ago may go out again as it was.
+  for (const { post, content } of db.query<{ post: string; content: string }, []>('SELECT post, content FROM taken').all()) {
+    const was = contentOf(db, post, content, 'taken_pieces');
+    const next = here(was);
+    if (next !== was) db.transaction(() => { db.query('UPDATE taken SET content = ? WHERE post = ?').run(inPieces(db, post, next, 'taken_pieces'), post); })();
   }
   db.query('UPDATE about SET home = ?').run(origin);
 }

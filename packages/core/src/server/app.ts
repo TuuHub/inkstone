@@ -346,7 +346,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       tellTrash(line, said);
     }
   });
-  const agents = new Agents(store, texts, releases, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, words, {
+  const agents = new Agents(store, texts, releases, auth.agent, config, unread, present, photos, remarks, (by) => { const voice = people.voice(by); return 'name' in voice ? voice.name : by; }, drafts, exports, guests, sites, files, events, shelf, outlets, schedule, widgets, speech, notices, wants, links, words, {
     wear: (avatar) => { const taken = auth.setLook(OWNER, avatar); if (taken) introduce(); return taken; },
     likes: () => prefs.of(OWNER),
     prefer: (set) => prefer(OWNER, set),

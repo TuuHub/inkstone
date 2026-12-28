@@ -3704,10 +3704,14 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   const number = line.locator('.ed-nth');
   // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
   const still = () => page.waitForTimeout(100);
+  // Home has been heard of once the caret is at the start for the editor too: on a busy machine the next key can be there first.
+  const home = async () => {
+    await page.keyboard.press('Home');
+    await expect.poll(() => text.evaluate((element) => (element as unknown as { editor: Editor }).editor.state.selection.$head.parentOffset)).toBe(0);
+  };
   const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await expect(number).toContainText('2/2');
   await page.keyboard.type('Water fell.');
@@ -3721,14 +3725,13 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
 
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await page.keyboard.type('The sky leaked.');
   await expect(number).toContainText('3/3');
   await still();
   await page.keyboard.press('Shift+Home');
-  await still();
+  await expect.poll(() => text.evaluate((element) => { const { $from, empty } = (element as unknown as { editor: Editor }).editor.state.selection; return [$from.parentOffset, empty]; })).toEqual([0, false]);
   // Deleted, by whichever key, it is only this one that goes.
   await page.keyboard.press('Alt+Backspace');
   await expect(number).toContainText('2/2');
@@ -4033,4 +4036,29 @@ test('a word is composed in it too', async ({ inside: page, browserName }) => {
   await expect.poll(() => linesIn(page)).toEqual(['- a雨天']);
   await page.keyboard.press("ControlOrMeta+'");
   await expect(textOf(page).locator('li')).toHaveText('a雨天');
+});
+
+test('keeping published status can be tried again just for the posts that were refused', async ({ inside: page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/posts/*/adopt', async (route) => {
+    asked.push(route.request().url());
+    if (asked.length === 2) await route.fulfill({ json: { ok: false } });
+    else await route.continue();
+  });
+  const posts = ['birch', 'white-willow'].map((name) => ({
+    id: name, slug: name, title: name, type: 'post', html: '<p>By the river.</p>', status: 'published', visibility: 'public', published_at: '2020-02-02T00:00:00.000Z',
+  }));
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Ghost' }).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'posts.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ db: [{ data: { posts } }] })) });
+  await page.getByRole('button', { name: /^Import/u }).last().click();
+  await expect(page.getByText('Could not keep published status')).toBeVisible();
+  await expect(page.getByText('Imported 2 posts')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Imported 2 posts')).toBeVisible();
+  expect(asked).toHaveLength(3);
+  expect(asked[2]).toBe(asked[1]);
+  expect(asked[2]).not.toBe(asked[0]);
+  expect(asked.some((url) => url.endsWith('/birch/adopt'))).toBe(false);
+  expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
 });

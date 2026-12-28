@@ -11,7 +11,7 @@ import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
-import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
+import { changeOf, isOp, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { BESIDE, watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
@@ -288,7 +288,7 @@ export class Store {
    */
   apply(tx: Tx, by = OWNER, all = by === OWNER): SyncAction | { refused: string } {
     if (!TX.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
-    if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
+    if (!isOp(tx.op) || (tx.model === 'settings' && tx.op !== 'update')) return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE tx = ?`).get(tx.id);
     if (known) return toAction(known);
     const before = this.earlier(tx.id);
@@ -886,16 +886,15 @@ export class Store {
   }
 
   /**
-   * The same text said another way, as when markup from an import becomes
-   * blocks. Only if nobody wrote in the meantime, and readers who had what was
-   * there have what is there now.
+   * Takes a change only if nobody wrote in the meantime. Only a restatement
+   * made by the server can stand in for a revision already out.
    */
-  restate(body: string, data: Uint8Array, rev: number): boolean {
+  restate(body: string, data: Uint8Array, rev: number, by: string): boolean {
     const post = this.get('post', postOfBody(body));
     if (!post || this.revOf(body) !== rev) return false;
-    const next = this.write(body, data, 'server');
+    const next = this.write(body, data, by);
     if (next === null) return false;
-    if (post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
+    if (by === 'server' && post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
     return true;
   }
 

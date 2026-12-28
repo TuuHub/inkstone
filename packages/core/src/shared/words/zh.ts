@@ -348,6 +348,7 @@ export const zh = {
   '{n} page|{n} pages': '{n} 个页面',
   '{n} empty page|{n} empty pages': '{n} 个空页面',
   '{n} comment|{n} comments': '{n} 条评论',
+  'Could not keep published status': '未能保留已发布状态',
   'Keep published status': '保留已发布状态',
   'Sign in on another device': '登录新设备',
   'New device': '新设备',
