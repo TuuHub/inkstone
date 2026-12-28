@@ -841,37 +841,32 @@ test('a block that is dragged lands on the half it is let go over, also from the
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     const grip = page.locator('.ed-grip');
     await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
-    // WebKit without a window now and then takes a press for one that carries nothing.
-    await expect(async () => {
-      await grip.hover();
-      const { x, y, width, height } = (await grip.boundingBox())!;
-      await page.mouse.down();
-      await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
-      try { await expect(page.locator('html')).toHaveAttribute('data-carried', { timeout: 1000 }); } catch (error) {
-        await page.mouse.up();
-        if (await page.getByRole('menu').or(page.locator('.hang')).count()) await page.keyboard.press('Escape');
-        throw error;
-      }
-    }).toPass();
+    await grip.hover();
+    const { x, y, width, height } = (await grip.boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
+    await expect(page.locator('html')).toHaveAttribute('data-carried');
     const to = (await onto.boundingBox())!;
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
-    // The browser keeps the last move to itself until there is another.
-    await page.mouse.move(to.x + beside + 1, to.y + to.height * part);
-    // Without the handle on the page nobody would hear that it was given up.
-    await expect(grip).toBeAttached();
-    // A small copy goes with the pointer. Where it would go there is a thin line, but none where it stands.
+    // It goes with the pointer at once, by where it was taken and as large as it is. The browser draws nothing.
+    const copy = (await page.locator('.ed-carried p').boundingBox())!;
+    expect(copy.width).toBeCloseTo(from.width, 0);
+    expect(copy.height).toBeCloseTo(from.height, 0);
+    expect(copy.x - from.x).toBeCloseTo(to.x + beside - (x + width / 2), 0);
+    expect(copy.y - from.y).toBeCloseTo(to.y + to.height * part - (y + height / 2), 0);
+    // Where it would go there is a thin line, but none where it stands.
     await expect(page.locator('.ed-carried')).toContainText(words);
     await expect(page.locator('.ed-aim[data-on]')).toHaveCount(stays ? 0 : 1);
     expect(await page.locator('.ed-aim').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
-    if (gives) {
-      await page.keyboard.press('Escape');
-      // Any browser says so by itself, but not to one that is led from outside.
-      if (await grip.count()) await grip.dispatchEvent('dragend');
-    }
-    await page.mouse.up();
+    if (gives) await page.keyboard.press('Escape');
+    else await page.mouse.up();
     await expect(page.locator('html')).not.toHaveAttribute('data-carried');
     await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
+    if (gives) await page.mouse.up();
+    // Letting go is no press on the handle.
+    await expect(page.getByRole('menu')).toHaveCount(0);
   };
+  await page.evaluate(() => window.addEventListener('dragstart', () => { document.documentElement.dataset.native = ''; }));
   // Straight up from the handle, which stands in the margin.
   await drag('Three', line('One'), 0.2, -30);
   await expect.poll(kinds).toBe('Three, One, Two, —, a b');
@@ -893,6 +888,7 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await drag('Three', line('Two'), 0.2, 2);
   await page.keyboard.type('!');
   await expect.poll(kinds).toBe('Three!, Two, —, One, a b');
+  await expect(page.locator('html')).not.toHaveAttribute('data-native');
 });
 
 test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {
@@ -1610,6 +1606,61 @@ test.describe('on a phone', () => {
     await textOf(page).locator('p').first().tap();
     await page.keyboard.type('Hello. ');
     await expect(textOf(page)).toContainText('Hello.');
+  });
+
+  test('a finger drags a block by its handle, and a picture by staying on it', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium lends its finger');
+    await readBefore(page, 'demo-trip');
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const go = async (x: number, from: number, to: number) => { for (let step = 1; step <= 8; step++) await touch('touchMove', x, from + (to - from) * step / 8); };
+    const place = (block: string) => text.evaluate((element, block) => [...element.children].indexOf(element.querySelector(block)!.closest('.ProseMirror > *')!), block);
+    const lifted = page.locator('.ed-carried');
+
+    // The handle stands beside what is written in, and not over it.
+    const words = text.locator('> p').first();
+    await words.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 200));
+    await words.tap();
+    const grip = page.locator('.ed-grip');
+    await expect(grip).toBeVisible();
+    const [box, handle] = [(await words.boundingBox())!, (await grip.boundingBox())!];
+    expect(handle.x).toBeGreaterThanOrEqual(box.x + box.width);
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    await touch('touchStart', x, y);
+    await go(x, y, y + box.height + 60);
+    expect((await lifted.locator('p').boundingBox())!.width).toBeCloseTo(box.width, 0);
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    expect(await text.locator('> *').first().evaluate((element) => element.tagName)).toBe('H2');
+
+    const picture = text.locator('.ed-figure').first();
+    const look = async () => { await picture.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 300)); return (await picture.boundingBox())!.y + 60; };
+    const was = await place('.ed-figure');
+    // Whoever only goes by takes nothing along.
+    let at = await look();
+    const before = await page.evaluate(() => scrollY);
+    await touch('touchStart', 150, at);
+    await go(150, at, at - 120);
+    await expect(lifted).toHaveCount(0);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+    // It runs on for a while after the finger is gone.
+    await page.evaluate(() => new Promise<void>((done) => {
+      let [last, since] = [scrollY, performance.now()];
+      const rest = () => { if (scrollY !== last) [last, since] = [scrollY, performance.now()]; if (performance.now() - since > 200) done(); else requestAnimationFrame(rest); };
+      rest();
+    }));
+    at = await look();
+    const stood = await page.evaluate(() => scrollY);
+    await touch('touchStart', 150, at);
+    await expect(lifted).toHaveCount(1);
+    await go(150, at, at - 130);
+    expect(await page.evaluate(() => scrollY)).toBe(stood);
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    expect(await place('.ed-figure')).toBeLessThan(was);
   });
 
   test('a name that is too long is cut so that what is left stands in the middle of the screen', async ({ inside: page }) => {

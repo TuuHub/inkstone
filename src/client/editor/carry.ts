@@ -1,12 +1,11 @@
-// A block on its way to another place. A small copy of it goes with the
-// pointer, a line glides to where it would go, and once it is let go it flies
-// there while the others make room. The browser tells where the pointer is,
-// through pragmatic-drag-and-drop, and draws nothing. Nothing here touches the
-// text itself, which belongs to ProseMirror, before the block is let go.
+// A block on its way to another place. It is lifted as large as it is and goes
+// with the pointer, a line glides to where it would go, and once it is let go it
+// flies there while the others make room. All of it hangs on pointer events, for
+// a mouse as for a finger: what the browser has for dragging draws a picture of
+// its own, grows it on a phone and says only now and then where the pointer is.
+// Nothing here touches the text itself, which belongs to ProseMirror, before the
+// block is let go.
 
-import { disableNativeDragPreview } from '@atlaskit/pragmatic-drag-and-drop/element/disable-native-drag-preview';
-import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
-import { preventUnhandled } from '@atlaskit/pragmatic-drag-and-drop/prevent-unhandled';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -20,10 +19,14 @@ import { endStep } from './paste.ts';
 
 interface Point { x: number; y: number }
 
-/** The copy is no larger than this, and no smaller than can be told from others. */
-const MOST = { wide: 420, high: 180 };
-const LEAST_SCALE = 0.3;
-const MOST_SCALE = 0.8;
+/** Of a block that is higher only so much goes along, around where it was taken. Nothing is made smaller. */
+const MOST_HIGH = 200;
+/** Its paper goes past it by so much. */
+const EDGES = 8;
+/** A mouse that moved so far means to drag, and a finger that moved so far before its time to scroll. */
+const MEANT = 4;
+const STRAYED = 8;
+const HOLD_MS = 320;
 /** How far the two draw back that it would go between. */
 const ROOM = 5;
 const ROOM_MS = 160;
@@ -67,31 +70,37 @@ function copyOf(from: Element): Element {
 class Card {
   readonly element = document.createElement('div');
   readonly #sheet = document.createElement('div');
+  readonly #text: HTMLElement;
   readonly #hold: Point;
-  readonly #scale: number;
+  readonly #high: number;
+  /** What of it is seen: from where, and how much. */
+  readonly #cut: { top: number; high: number };
   #at: Point;
 
   constructor(view: EditorView, { parts }: Standing, span: Span, at: Point, host: HTMLElement) {
     this.#at = at;
     this.#hold = { x: span.left - at.x, y: span.top - at.y };
-    const [wide, high] = [span.right - span.left, span.bottom - span.top];
-    this.#scale = Math.max(LEAST_SCALE, Math.min(MOST_SCALE, MOST.wide / wide, MOST.high / high));
+    this.#high = span.bottom - span.top;
+    const high = Math.min(MOST_HIGH, this.#high);
+    this.#cut = { high, top: Math.max(0, Math.min(this.#high - high, -this.#hold.y - high / 2)) };
     const text = view.dom.cloneNode(false) as HTMLElement;
     for (const name of ['id', 'contenteditable', 'role', 'aria-label', 'aria-multiline', 'tabindex']) text.removeAttribute(name);
     text.append(...parts.map(copyOf));
     const { left, width } = view.dom.getBoundingClientRect();
-    text.style.cssText = `width: ${width}px; margin-left: ${left - span.left}px`;
-    this.#sheet.append(text);
-    this.#sheet.style.cssText = `left: ${this.#hold.x}px; top: ${this.#hold.y}px; width: ${wide}px; height: ${high}px; transform-origin: ${-this.#hold.x}px ${-this.#hold.y}px; scale: ${this.#scale}`;
+    text.style.cssText = `left: ${left - span.left + EDGES}px; width: ${width}px; top: ${EDGES - this.#cut.top}px`;
+    this.#text = text;
+    const window = document.createElement('div');
+    window.append(text);
+    if (this.#cut.top + high < this.#high) window.dataset.more = '';
+    this.#sheet.append(window);
+    this.#sheet.style.cssText = `left: ${this.#hold.x - EDGES}px; top: ${this.#hold.y + this.#cut.top - EDGES}px; width: ${span.right - span.left + 2 * EDGES}px; height: ${high + 2 * EDGES}px`;
     this.element.className = 'ed-carried';
     this.element.inert = true;
     this.element.ariaHidden = 'true';
     this.element.append(this.#sheet);
     this.go(at);
     host.append(this.element);
-    if (still()) return;
-    this.#sheet.animate(...sprung((left) => ({ scale: String(this.#scale + (1 - this.#scale) * left) }), { response: 0.28, damping: 0.8 }));
-    this.#sheet.animate({ opacity: [0, 1] }, { duration: 120, pseudoElement: '::before' });
+    if (!still()) this.#sheet.animate({ opacity: [0, 1] }, { duration: 100 });
   }
 
   go(at: Point): void {
@@ -106,8 +115,15 @@ class Card {
     const [x, y] = [this.#at.x - end.x, this.#at.y - end.y];
     const [frames, how] = sprung((left) => ({ translate: `${end.x + x * left}px ${end.y + y * left}px` }), FLIGHT);
     this.element.animate(frames, { ...how, fill: 'forwards' });
-    const [sizes] = sprung((left) => ({ scale: String(1 + (this.#scale - 1) * left) }), FLIGHT);
-    this.#sheet.animate(sizes, { ...how, fill: 'forwards' });
+    const { top, high } = this.#cut;
+    const rest = this.#high - high;
+    if (rest > 0) {
+      // What was cut off comes back on the way.
+      const [sheet] = sprung((left) => ({ top: `${this.#hold.y + top * left - EDGES}px`, height: `${this.#high - rest * left + 2 * EDGES}px` }), FLIGHT);
+      this.#sheet.animate(sheet, { ...how, fill: 'forwards' });
+      const [text] = sprung((left) => ({ top: `${EDGES - top * left}px` }), FLIGHT);
+      this.#text.animate(text, { ...how, fill: 'forwards' });
+    }
     const late = how.duration * 0.35;
     const fade = { duration: how.duration * 0.4, delay: late, fill: 'both' } as const;
     for (const part of parts) part.animate({ opacity: [from, 1] }, { ...fade, fill: 'backwards' });
@@ -312,68 +328,135 @@ class Carrying {
 
 const copies = ({ altKey, ctrlKey }: { altKey: boolean; ctrlKey: boolean }) => (isMac ? altKey : ctrlKey);
 
+/** What a press means something else on. The pictures of a gallery change places among themselves. */
+const OWN = 'button, input, textarea, select, a[href], label, summary, audio, video, iframe, [role="button"], [role="slider"], [role="tab"]';
+const OWN_BY_MOUSE = '.ed-gallery .ed-media';
+
+/** Which block is taken by what was pressed: one that is no text, and by a part of it in which nobody writes. */
+function blockOf(view: EditorView, path: EventTarget[], byMouse: boolean): number | null {
+  for (const one of path.slice(0, path.indexOf(view.dom))) if (one instanceof Element && (one.matches(OWN) || (byMouse && one.matches(OWN_BY_MOUSE)))) return null;
+  const target = path.find((one) => one instanceof HTMLElement && one.getRootNode() === document) as HTMLElement | undefined;
+  if (!target || target === view.dom || target.isContentEditable) return null;
+  const field = new Field(view);
+  let found: number | null = null;
+  let [parent, start] = [view.state.doc, 0];
+  for (;;) {
+    const one = field.within(parent, start).find(({ parts }) => parts.some((part) => part.contains(target)));
+    if (!one) return found;
+    if (one.node.isAtom || one.node.type.spec.draggable) found = one.pos;
+    if (one.node.isAtom || one.node.inlineContent) return found;
+    [parent, start] = [one.node, one.pos + 1];
+  }
+}
+
 /** Lets the blocks of a text be carried about. `field`: how far around the text it is still meant. */
 export function carryBlocks(view: EditorView, host: HTMLElement, field: HTMLElement, onCarry: (on: boolean) => void): { grip: (grip: HTMLElement, pos: () => number | null) => () => void; changed: () => void; stop: () => void } {
   let now: Carrying | null = null;
-  let picture: (() => void) | null = null;
-  const end = (how: 'drop' | 'leave') => { const one = now; now = null; picture?.(); picture = null; one?.[how](); onCarry(false); };
-  const take = (element: HTMLElement, pos: () => number | null) => draggable({
-    element,
-    canDrag: () => view.editable && pos() !== null,
-    getInitialData: () => ({ text: view, pos: pos() }),
-    getInitialDataForExternal: () => {
-      const { dom, text } = view.serializeForClipboard(NodeSelection.create(view.state.doc, pos()!).content());
-      return { 'text/html': dom.innerHTML, 'text/plain': text };
-    },
-    onGenerateDragPreview: disableNativeDragPreview,
-  });
+  /** Ends what is heard of the pointer that is down. */
+  let quit: (() => void) | null = null;
 
-  // A picture is dragged by itself, without the handle. ProseMirror has said by now which it is.
-  const begin = ({ target }: DragEvent) => {
-    const dragging = view.dragging as { node?: NodeSelection } | null;
-    const selection = dragging?.node ?? (dragging && view.state.selection);
-    if (!(selection instanceof NodeSelection) || selection.node.isInline || !(target instanceof HTMLElement)) return;
-    view.dragging = null;
-    picture?.();
-    picture = take(target, () => selection.from);
+  const over = ({ x, y }: Point) => {
+    const { left, right, top, bottom } = field.getBoundingClientRect();
+    return x >= left && x <= right && y >= top && y <= bottom;
   };
-  view.dom.addEventListener('dragstart', begin);
 
-  const stops = [
-    dropTargetForElements({
-      element: field,
-      canDrop: ({ source }) => source.data.text === view,
-      getDropEffect: ({ input }) => (copies(input) ? 'copy' : 'move'),
-    }),
-    monitorForElements({
-      canMonitor: ({ source }) => source.data.text === view,
-      // At once: what a drag began on has to stay on the page, or nobody is told when it is given up.
-      onGenerateDragPreview: () => onCarry(true),
-      onDragStart: ({ source: { data }, location: { initial, current } }) => {
-        const node = view.state.doc.nodeAt(data.pos as number);
-        const source = node && standingAt(view, node, data.pos as number);
-        const span = source && seenOf(source);
-        if (!span) return;
-        // Otherwise the browser takes its time to show that nothing came of it.
-        preventUnhandled.start();
-        now = new Carrying(view, host, source, span, { x: initial.input.clientX, y: initial.input.clientY });
-        now.move({ x: current.input.clientX, y: current.input.clientY }, true, copies(current.input));
-      },
-      onDrag: ({ location: { current: { input, dropTargets } } }) => now?.move({ x: input.clientX, y: input.clientY }, dropTargets.length > 0, copies(input)),
-      // Out of the window nothing more is heard of the pointer.
-      onDropTargetChange: ({ location: { current: { input, dropTargets } } }) => now?.move(now.at, dropTargets.length > 0, copies(input)),
-      onDrop: ({ location: { current: { input, dropTargets } } }) => {
-        preventUnhandled.stop();
-        // Where it was let go counts, and not where it was last drawn. Given up, no place is said.
-        if (dropTargets.length) now?.move({ x: input.clientX, y: input.clientY }, true, copies(input));
-        else now?.move(now.at, false, false);
-        end('drop');
-      },
-    }),
-  ];
+  const lift = (pos: number | null, from: Point): boolean => {
+    const node = pos === null || !view.editable ? null : view.state.doc.nodeAt(pos);
+    const source = node && standingAt(view, node, pos!);
+    const span = source && seenOf(source);
+    if (!span) return false;
+    now = new Carrying(view, host, source, span, from);
+    onCarry(true);
+    return true;
+  };
+
+  /** `held`: it is lifted by staying on it, as moving scrolls. */
+  const press = (event: PointerEvent, pos: () => number | null, held: boolean): void => {
+    if (!event.isPrimary || event.button !== 0 || now) return;
+    quit?.();
+    const { pointerId, target } = event;
+    const from = { x: event.clientX, y: event.clientY };
+    let at = from;
+    const far = () => Math.hypot(at.x - from.x, at.y - from.y);
+    let moved = false;
+    const heard = new AbortController();
+    const end = (how: 'drop' | 'leave' | 'back') => {
+      quit = null;
+      clearTimeout(timer);
+      heard.abort();
+      const one = now;
+      now = null;
+      if (!one) return;
+      if (how === 'back') one.move(at, false, false);
+      one[how === 'leave' ? 'leave' : 'drop']();
+      onCarry(false);
+      // Letting go of it is no press on what lies there.
+      const none = (click: Event) => { click.preventDefault(); click.stopPropagation(); };
+      window.addEventListener('click', none, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', none, { capture: true }), 60);
+    };
+    const begin = () => {
+      if (!lift(pos(), from)) { end('leave'); return; }
+      // The page itself holds on to the pointer: what was pressed may be gone before it is let go.
+      try { document.documentElement.setPointerCapture(pointerId); } catch { /* It is up already. */ }
+      if (held && 'vibrate' in navigator) navigator.vibrate(10);
+    };
+    const timer = held ? setTimeout(begin, HOLD_MS) : undefined;
+    const hear = <Name extends keyof WindowEventMap>(name: Name, then: (event: WindowEventMap[Name]) => void) => window.addEventListener(name, then, { capture: true, signal: heard.signal });
+    hear('pointermove', (next) => {
+      if (next.pointerId !== pointerId) return;
+      at = { x: next.clientX, y: next.clientY };
+      if (!now && held) { if (far() > STRAYED) end('leave'); return; }
+      if (!now && far() < MEANT) return;
+      if (!now) begin();
+      moved ||= far() >= MEANT;
+      now?.move(at, over(at), copies(next));
+    });
+    hear('pointerup', (next) => {
+      if (next.pointerId !== pointerId) return;
+      at = { x: next.clientX, y: next.clientY };
+      const stayed = Boolean(now) && held && !moved;
+      if (!stayed) now?.move(at, over(at), copies(next));
+      end(stayed ? 'back' : 'drop');
+      // Held and let go again, it is asked what can be done with it.
+      if (stayed) target?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
+    });
+    hear('pointercancel', (next) => { if (next.pointerId === pointerId) end('back'); });
+    hear('blur', (next) => { if (next.target === window) end('back'); });
+    hear('keydown', (next) => {
+      if (!now) return;
+      if (next.key === 'Escape') { next.preventDefault(); next.stopPropagation(); end('back'); } else now.move(at, over(at), copies(next));
+    });
+    hear('keyup', (next) => now?.move(at, over(at), copies(next)));
+    hear('contextmenu', (next) => { if (now) { next.preventDefault(); next.stopPropagation(); } });
+    hear('selectstart' as 'select', (next) => { if (now || !held) next.preventDefault(); });
+    quit = () => end('leave');
+  };
+
+  const heard = new AbortController();
+  const { signal } = heard;
+  view.dom.addEventListener('pointerdown', (event) => {
+    const path = event.composedPath();
+    const pos = () => blockOf(view, path, event.pointerType === 'mouse');
+    if (view.editable && pos() !== null) press(event, pos, event.pointerType === 'touch');
+  }, { signal });
+  // Said from the start, or Safari scrolls all the same.
+  view.dom.addEventListener('touchmove', (event) => { if (now && event.cancelable) event.preventDefault(); }, { signal, passive: false });
+  // The browser drags no block. ProseMirror has said by now whether it is one, or words of the text.
+  view.dom.addEventListener('dragstart', (event) => {
+    const dragging = view.dragging as { node?: NodeSelection } | null;
+    if (!now && !quit && !(dragging?.node && !dragging.node.node.isInline)) return;
+    event.preventDefault();
+    view.dragging = null;
+  }, { signal });
+
   return {
-    grip: take,
-    changed: () => { if (now && !now.changed()) end('leave'); },
-    stop: () => { if (now) end('leave'); view.dom.removeEventListener('dragstart', begin); for (const stop of stops) stop(); },
+    grip: (grip, pos) => {
+      const down = (event: PointerEvent) => press(event, pos, false);
+      grip.addEventListener('pointerdown', down);
+      return () => grip.removeEventListener('pointerdown', down);
+    },
+    changed: () => { if (now && !now.changed()) quit?.(); },
+    stop: () => { quit?.(); heard.abort(); },
   };
 }

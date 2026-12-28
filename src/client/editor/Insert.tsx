@@ -49,7 +49,9 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     const { $from, empty } = editor.state.selection;
     const blank = empty && $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0;
     // The empty line being written on, before whatever the pointer rests on.
-    const pos = blank && editor.isFocused ? $from.before() : pointed.current;
+    // Nothing rests on it where there are only fingers, so there the block being written in has the handle.
+    const written = editor.isFocused && $from.depth && window.matchMedia('(pointer: coarse)').matches ? $from.before(1) : null;
+    const pos = blank && editor.isFocused ? $from.before() : pointed.current ?? written;
     setPlace((before) => {
       const next = pos === null || pos >= editor.state.doc.content.size ? null : placeOf(editor, pos, host.current!);
       return before?.pos === next?.pos && before?.top === next?.top ? before : next;
@@ -126,9 +128,10 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
   };
 
   if (bare || (!place && !open && !held)) return null;
-  const beside = place && editor.state.doc.nodeAt(place.pos)?.type.name;
+  const here = place && editor.state.doc.nodeAt(place.pos);
+  const beside = here?.type.name;
   return (
-    <div className="ed-insert" data-fold={beside === 'toggle' || undefined} data-heading={beside === 'heading' || undefined} style={{ top: place?.top }}>
+    <div className="ed-insert" data-fold={beside === 'toggle' || undefined} data-heading={beside === 'heading' || undefined} data-blank={here?.type.name === 'paragraph' && !here.content.size ? '' : undefined} style={{ top: place?.top }}>
       <Pop
         label={t('Insert')}
         open={open}

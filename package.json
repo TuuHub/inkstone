@@ -50,7 +50,6 @@
     "@ai-sdk/openai": "4.0.144",
     "@ai-sdk/openai-compatible": "3.0.112",
     "@ai-sdk/provider-utils": "5.0.99",
-    "@atlaskit/pragmatic-drag-and-drop": "4.0.2",
     "@breezystack/lamejs": "1.2.7",
     "@bunizao/blocks": "0.4.0",
     "@bunizao/sign-in": "0.1.0",
