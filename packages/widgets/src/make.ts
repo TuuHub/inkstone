@@ -165,7 +165,7 @@ async function htmlPage(code: string, kind: Kind, title: string, { keep, ask }: 
   const aware = AWARE.test(code);
   if (kind === 'page') {
     // Before all of it, so before any script of its own, and nothing moves down a line.
-    const [doctype = ''] = body.match(/^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/iu) ?? [];
+    const [doctype = ''] = body.match(/^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<!doctype[^>]*>/iu) ?? [];
     return `${doctype || '<!doctype html>'}<meta charset="utf-8">${prelude(aware, 0)}<style>${GIVEN}</style>${styles}${body.slice(doctype.length)}`;
   }
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${prelude(aware || /\bclass\s*=\s*["'][^"']*\b(?:c-\w+|ts?|th|box)\b/u.test(code), 0)}<style>${CHAT.replaceAll('\n', '')}</style>${styles}</head><body>${body}</body></html>`;
