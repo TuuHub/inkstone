@@ -35,7 +35,12 @@ jobs:
           open=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq "[.[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | .number]")
           all='[]'
           for pr in $(jq -r '.[]' <<< "$open"); do
-            one=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '{pr: .number, commit: .head.sha, mergeable}')
+            # GitHub only begins to find out whether it goes together with main when it is asked.
+            for (( tries = 0; tries < 10; tries++ )); do
+              one=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq '{pr: .number, commit: .head.sha, mergeable}')
+              if jq -e '.mergeable != null' <<< "$one" > /dev/null; then break; fi
+              sleep 2
+            done
             if [[ $ASKED ]]; then [[ " $ASKED " == *" $pr "* ]] || continue
             elif [[ $(curl -fsS --max-time 10 "$DOOR/status/$pr" | jq -r .commit) == "$(jq -r .commit <<< "$one")" ]]; then continue; fi
             # As it will be on main, or as it is where the two do not go together.
