@@ -17,8 +17,9 @@ An address is called after the title, as in `draw-on-a-board-by-hand-inkstone`, 
 after the branch where the title has no Latin letters. It stays as it was first,
 also when the title is changed.
 
-One that has conflicts with main is built once they are solved, as GitHub runs
-nothing for it before.
+GitHub runs nothing for one that has conflicts with main, or that nobody pushes to.
+Under Actions, Preview, *Run workflow* builds all whose newest commit does not run,
+or those whose numbers are given.
 
 GitHub has no key to the server. What comes from a fork is not built: whoever has
 read it can push it to a branch here.
