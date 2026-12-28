@@ -875,16 +875,15 @@ export class Store {
   }
 
   /**
-   * The same text said another way, as when markup from an import becomes
-   * blocks. Only if nobody wrote in the meantime, and readers who had what was
-   * there have what is there now.
+   * Takes a change only if nobody wrote in the meantime. Only a restatement
+   * made by the server can stand in for a revision already out.
    */
-  restate(body: string, data: Uint8Array, rev: number): boolean {
+  restate(body: string, data: Uint8Array, rev: number, by: string): boolean {
     const post = this.get('post', postOfBody(body));
     if (!post || this.revOf(body) !== rev) return false;
-    const next = this.write(body, data, 'server');
+    const next = this.write(body, data, by);
     if (next === null) return false;
-    if (post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
+    if (by === 'server' && post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
     return true;
   }
 
