@@ -238,6 +238,18 @@ test('the limit of the month, and what else can go wrong', async () => {
   expect((await made(id)).trouble).toBeNull();
 });
 
+test('where there is no room for it, nobody is paid to read it', async () => {
+  const id = await post('rain-full', 'Something that there is no room for.');
+  const { spent } = (await ask<SpeechSettings>('GET', 'speech')).data;
+  const { ground } = at.up!.app.files as unknown as { ground: { most?: number } };
+  ground.most = 1;
+  expect((await made(id)).trouble).toEqual({ kind: 'full' });
+  expect(mood.asked).toHaveLength(0);
+  expect((await ask<SpeechSettings>('GET', 'speech')).data.spent).toEqual(spent);
+  delete ground.most;
+  expect((await made(id)).trouble).toBeNull();
+});
+
 test('OpenAI reads over a line, and one that talks instead is not taken', async () => {
   await ask('PATCH', 'speech', { maker: 'openai' });
   await ask('PUT', 'speech/key/openai', { key: 'wrong' });

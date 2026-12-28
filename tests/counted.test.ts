@@ -131,6 +131,30 @@ test('when to look for reminders is written down the next time, where it could n
   expect(kept()).toBe(9);
 });
 
+test('what came while that could not be written down is looked at after a new start', async () => {
+  const { at } = await counted();
+  const { store, auth, people } = at.up!.app;
+  const { db } = store;
+  let asks: { id: string }[] = [];
+  const starts = () => { const made = new Reminders(db, store, auth, people, at.origin, () => ({}) as never, () => asks as never, () => [], []); made.resume(); return made; };
+  db.exec("INSERT INTO ways (id, person, kind, name, url, secret) VALUES ('w', 'owner', 'hook', '', 'https://hook.example', '')");
+  const rests = () => { starts().next = 5; starts().next = null; };
+  const post = (id: string, set: object, op = 'update') => { expect(store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op, set, at: new Date().toISOString() } as never, 'owner')).not.toHaveProperty('refused'); };
+  post('post-rain', { title: 'Rain', slug: 'rain', lang: 'en' }, 'create');
+  rests();
+  expect(starts().next).toBeNull();
+  // Nothing that anybody is to hear of.
+  post('post-rain', { title: 'More rain' });
+  expect(starts().next).toBeNull();
+  const full = (work: () => void) => { db.exec("CREATE TRIGGER full BEFORE INSERT ON packed BEGIN SELECT RAISE(ABORT, 'full'); END"); work(); db.exec('DROP TRIGGER full'); };
+  full(() => post('post-rain', { deferred: '2030-01-01' }));
+  expect(starts().next).toBeGreaterThan(Date.now());
+  rests();
+  expect(starts().next).toBeNull();
+  asks = [{ id: 'one' }];
+  expect(starts().next).toBeGreaterThan(Date.now());
+});
+
 test('of two who write at once, what goes out has the letters of both, also where only those of one could be put by', async () => {
   const { at } = await counted();
   const [mine, one, two] = [await browser(at).open(), await browser(at).open(), await browser(at).open()];

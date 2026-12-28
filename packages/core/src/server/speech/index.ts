@@ -27,6 +27,9 @@ import type { Texts } from '../text.ts';
 type Wish = Required<Said>;
 
 /** What stops a reading here, besides whoever reads. */
+/** So many bytes of sound at most. */
+const A_SECOND = 20_000;
+
 class SpeechTrouble extends Error {
   constructor(readonly kind: Trouble['kind'], readonly said?: string) { super(said ?? kind); }
 }
@@ -226,6 +229,8 @@ export class Speech {
       if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble('limit');
       const secret = this.key(wish.maker);
       if (!secret && wish.maker !== 'custom') throw new SpeechTrouble('missing');
+      // Before it is paid for.
+      if (!this.files.hasRoom(secondsOf(wish.text) * A_SECOND)) throw new SpeechTrouble('full');
       const { mp3, seconds } = await this.speak(wish, secret);
       const cost = priceOf(wish.maker, wish.model, seconds);
       const at = new Date().toISOString();
@@ -240,7 +245,7 @@ export class Speech {
   }
 
   private async keep(mp3: Uint8Array): Promise<string> {
-    const url = await this.files.keepOwn('audio/mpeg', mp3).catch(() => { throw new SpeechTrouble('other', 'The sound could not be kept'); });
+    const url = await this.files.keepOwn('audio/mpeg', mp3).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
     return url.slice('/media/'.length);
   }
 

@@ -559,6 +559,32 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
+test('a version is not named while the server lacks some of what is on the screen', async ({ inside: page }) => {
+  // The line stands, and what is written does not come through.
+  let isHeld = false;
+  await page.routeWebSocket('**/sync', (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => { if (!isHeld || typeof said === 'string') server.send(said); });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('We left at seven.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  isHeld = true;
+  await page.keyboard.type(' It rained.');
+  const named: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'PUT' && request.url().includes('/api/versions/')) named.push(request.url()); });
+  await page.locator('.head').getByRole('button', { name: /^More/u }).click();
+  await page.getByRole('menuitem', { name: 'Version history' }).click();
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  await history.getByRole('button', { name: 'Name this version' }).click();
+  await history.getByRole('textbox', { name: 'Name this version' }).fill('With the rain');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Failed, try again')).toBeVisible({ timeout: 10_000 });
+  expect(named).toEqual([]);
+});
+
 /** An agent changes two words in one line of the first post. */
 const letAgentChange = (page: Page) => page.evaluate(async () => {
   const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();

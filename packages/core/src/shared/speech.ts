@@ -123,7 +123,7 @@ export function partsOf(node: ProseMirrorNode, title: string, reads: Reads): Par
 // --- Between the server and the page -------------------------------------------------
 
 /** What went wrong. `said`: in the words of whoever was asked. */
-export interface Trouble { kind: Fault | 'missing' | 'limit' | 'demo'; said?: string }
+export interface Trouble { kind: Fault | 'missing' | 'limit' | 'full' | 'demo'; said?: string }
 
 /** `made`: it can be heard as it is now. `old`: something about it changed since. */
 export type Stand = 'made' | 'old' | 'none' | 'making';

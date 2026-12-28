@@ -28,6 +28,7 @@ const TROUBLE: Record<Trouble['kind'], string> = {
   key: 'The service turned the key down. The owner can put in another under Settings, Speech.',
   missing: 'No service is set up. The owner can do that under Settings, Speech.',
   limit: 'The limit for this month is reached. The owner can raise it under Settings, Speech.',
+  full: 'There is no room for more files here. Whoever runs the server can make some.',
   busy: 'The service takes no more right now. Try again later.',
   inside: 'The address is inside this network. Whoever runs the server can allow it.',
   unreachable: 'The service does not answer.',

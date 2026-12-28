@@ -211,8 +211,27 @@ test('what comes back out of a bucket is given no more room than there is', asyn
   expect(files.storage().most).toBeUndefined();
   await new Promise<void>((resolve) => { files.move(resolve); });
   const { failed, elsewhere, bytes: all } = files.storage();
-  expect([failed > 0, elsewhere, all]).toEqual([true, failed, 6000]);
+  expect([failed > 0 && failed < 3, elsewhere, all]).toEqual([true, failed, 6000]);
   expect(files.all().filter(({ place }) => place === 'here').reduce((sum, { size }) => sum + size, 0)).toBeLessThanOrEqual(3500);
+});
+
+test('what comes back out of a bucket and what is put there meanwhile are not both given the last of the room', async () => {
+  const { files, keep } = room();
+  await files.connect({ ...good, prefix: 'late' });
+  address(await keep(bytes(3000), 'image/png'));
+  files.leave();
+  const { ground } = files as unknown as { ground: { most?: number; take: (...given: unknown[]) => Promise<unknown> } };
+  ground.most = 3500;
+  const take = ground.take.bind(ground);
+  let first = true;
+  ground.take = async (...given) => {
+    const coming = await take(...given);
+    if (first) { first = false; address(await keep(bytes(2000), 'image/png')); }
+    return coming;
+  };
+  await new Promise<void>((resolve) => { files.move(resolve); });
+  expect(files.storage()).toMatchObject({ failed: 1, elsewhere: 1, bytes: 5000 });
+  expect(files.all().filter(({ place }) => place === 'here').map(({ size }) => size)).toEqual([2000]);
 });
 
 test('one looks at what takes the room, and goes back to a bucket from before', async () => {

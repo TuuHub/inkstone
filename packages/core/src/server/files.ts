@@ -326,7 +326,7 @@ export class Files {
 
   private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
-    const full = (size: number) => !always && !this.used && !this.fits(size);
+    const full = (size: number) => !always && !this.hasRoom(size);
     // Before it is on its way, where it says how large it is. One of just that size may be the same once more.
     if (full(Number(length) || 0) && !this.db.query('SELECT 1 FROM files WHERE size = ? LIMIT 1').get(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
@@ -350,6 +350,8 @@ export class Files {
     return this.ground.most === undefined || this.lying() + this.onTheWay + size <= this.ground.most;
   }
   private onTheWay = 0;
+  /** Whether so many bytes more would be kept. A bucket of one's own takes what it is given. */
+  hasRoom(size: number): boolean { return Boolean(this.used) || this.fits(size); }
 
   /** How many bytes lie on the ground. Added up once, and again after any of it went. */
   private lying(): number {
@@ -652,6 +654,8 @@ export class Files {
     try {
       // One that was made smaller is no longer what its name was made of.
       if (file.lean === 'yes' ? coming.size !== file.size : coming.hash.slice(0, 32) !== name.slice(0, 32)) throw new Error('is not what it was');
+      // Something else may have come while it was on its way.
+      if (to === HERE && !this.fits(coming.size)) throw new Error('has no room here');
       await this.place(name, coming, to, typeIn(file));
     } finally {
       await coming.drop();

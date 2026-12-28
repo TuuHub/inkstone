@@ -7,7 +7,7 @@ import { mayAt, seesPost } from '../shared/may.ts';
 import { isPerson, isZone, OWNER, type Post } from '../shared/model.ts';
 import { gather, type Need } from '../shared/needs.ts';
 import type { Prefs } from '../shared/prefs.ts';
-import type { Knock, Want } from '../shared/protocol.ts';
+import type { Knock, SyncAction, Want } from '../shared/protocol.ts';
 import { tellIn, TONGUES, type Tongue } from '../shared/words.ts';
 import { hash, type Auth } from './auth.ts';
 import type { Database } from './db.ts';
@@ -22,6 +22,8 @@ import type { Store } from './store.ts';
 
 /** Several things that change at once are looked at once. */
 const SOON_MS = 5_000;
+/** With more than this since the last look, looking is less than going through it. */
+const FEW = 200;
 /** What could not be looked at is looked at again after so long. */
 const AGAIN_MS = 60_000;
 /** Somebody who writes one comment often writes another. */
@@ -43,6 +45,10 @@ interface Word { kind: 'due' | 'comment' | 'agent' | 'late' | 'person' | 'test';
 /** One thing there is to hear of. `ripe`: from when on. */
 interface Matter { key: string; ripe: number; wanted: boolean; group: string; say: (all: Matter[]) => Word; need?: Need }
 export interface Whence { zone: string; tongue: string }
+/** How long the log was, and who waited for the owner's word. */
+interface Seen { sync: number; asks: string }
+
+const isHeardOf = ({ model, op, set }: SyncAction): boolean => model === 'remark' || (model === 'post' && (op === 'delete' || ['asked', 'due', 'deferred', 'archivedAt', 'space'].some((field) => field in set)));
 
 const inZone = (zone: string, at: number) => {
   const part = Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at).map(({ type, value }) => [type, value]));
@@ -75,8 +81,10 @@ export class Reminders {
   set next(at: number | null) {
     this.due = at;
     if (this.kept === at) return;
-    if (packedIn(this.db).put('reminders', at ?? 0, null)) this.kept = at;
+    if (packedIn(this.db).put('reminders', at ?? 0, this.seen())) this.kept = at;
   }
+  /** What there was by then. What came later and is not in what was put by has yet to be looked at. */
+  private seen = (): Seen => ({ sync: this.store.last(), asks: [...this.wants(), ...this.knocks()].map(({ id }) => id).join() });
   private due: number | null = null;
   private kept: number | null = null;
   private rounds: Rounds;
@@ -94,9 +102,7 @@ export class Reminders {
       if (trouble === undefined) this.drop(way); else this.note(way, trouble);
       return trouble;
     }, reach.waits);
-    store.onActions((actions) => {
-      if (actions.some(({ model, op, set }) => model === 'remark' || (model === 'post' && (op === 'delete' || ['asked', 'due', 'deferred', 'archivedAt', 'space'].some((field) => field in set))))) this.soon();
-    });
+    store.onActions((actions) => { if (actions.some(isHeardOf)) this.soon(); });
   }
 
   get busy(): boolean { return this.rounds.busy; }
@@ -109,8 +115,14 @@ export class Reminders {
   resume(): void {
     this.db.query('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)').run();
     this.rounds.resume();
-    const kept = packedIn(this.db).get('reminders');
-    if (kept) this.due = this.kept = kept.upTo || null; else this.soon();
+    const kept = packedIn(this.db).get<Seen | null>('reminders');
+    if (kept) this.due = this.kept = kept.upTo || null;
+    if (!kept?.it || this.isBehind(kept.it)) this.soon();
+  }
+  /** Something came, and that it is to be looked at could not be put by. */
+  private isBehind({ sync, asks }: Seen): boolean {
+    const since = this.store.fewSince(sync, FEW);
+    return since === null || since.some(isHeardOf) || asks !== this.seen().asks;
   }
 
   // --- Where to ------------------------------------------------------------------

@@ -196,6 +196,11 @@ export class Store {
   since(sync: number): SyncAction[] {
     return this.db.query<LogRow, [number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync`).all(sync).map(toAction);
   }
+  /** The same where it is not more than so many, or null. */
+  fewSince(sync: number, most: number): SyncAction[] | null {
+    const rows = this.db.query<LogRow, [number, number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync LIMIT ?`).all(sync, most + 1);
+    return rows.length > most ? null : rows.map(toAction);
+  }
   /** What came of all that happened since, for whoever was away. */
   missed(sync: number): Missed { return this.away.since(sync); }
   /** Some of what happened, by its numbers. */
