@@ -139,7 +139,7 @@ export function FindBar({ editor, scroller, asked, onClose }: { editor: Editor; 
           <div className="find-fold" inert={!more}>
             <div className="find-line">
               <Words label={t('Replace with')} value={to} onWords={setTo} onEnter={swap} />
-              <Button disabled={none} onClick={swap}>{t('Replace@find')}</Button>
+              <Button kind="plain" disabled={none} onClick={swap}>{t('Replace@find')}</Button>
               <Button disabled={none} onClick={swapAll}>{t('All@find')}</Button>
             </div>
           </div>

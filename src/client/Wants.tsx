@@ -121,8 +121,8 @@ function Row({ want }: { want: Want }) {
         {rest.length > 0 && <dl>{rest.map(([name, value]) => <div key={name}><dt>{GIVEN_NAMES[name] ?? name}</dt><dd data-whole>{shown(value)}</dd></div>)}</dl>}
         <small data-tip={moment(want.at)}>{sentence([want.agent, ago(want.at)])}</small>
       </div>
-      <Button kind="plain" disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>
-      <Button kind={danger ? 'danger' : 'main'} disabled={busy !== null} onClick={() => void answer(true)}>{danger ? t('Delete') : t('Allow')}</Button>
+      <Button disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>
+      <Button kind={danger ? 'danger' : 'plain'} disabled={busy !== null} onClick={() => void answer(true)}>{danger ? t('Delete') : t('Allow')}</Button>
     </li>
   );
 }
