@@ -196,6 +196,7 @@ export class Agents {
     private store: Store,
     private texts: Texts,
     private releases: Releases,
+    private currentAgent: (id: string) => Agent | null,
     private config: Config,
     private unread: UnreadEdits,
     private present: (presence: Presence) => void,
@@ -1043,21 +1044,27 @@ export class Agents {
         },
         run: async (input) => {
           const post = this.outgoing(input, agent);
+          const allowed = (here: Post) => {
+            const current = this.currentAgent(agent.id);
+            if (!current || !may(current, 'publish') || !sees(current, here.space)) throw missing('There is no such post to publish.');
+            return true;
+          };
+          allowed(post);
           if (input.already_out === true) {
-            if (!await this.releases.adopt(post.id, agent.name)) throw new Mistake(post.live ? 'It counts as published already.' : 'It needs its slug and its published_at for that: set_post gives them.');
+            if (!await this.releases.adopt(post.id, agent.name, allowed)) throw new Mistake(post.live ? 'It counts as published already.' : 'It needs its slug and its published_at for that: set_post gives them.');
             return { published: true, url: this.store.get('post', post.id)!.live?.url ?? null };
           }
           if (input.at !== undefined) {
             if (!input.at) { this.schedule.cancel(post.id, agent.name); return { published: false, scheduled: null }; }
             const at = String(input.at);
             if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/u.test(at) || Number.isNaN(Date.parse(at))) throw new Mistake('Not a time. Give it with its offset, such as 2026-05-01T09:00:00+08:00.');
-            const set = await this.schedule.set(post.id, at, agent.name);
+            const set = await this.schedule.set(post.id, at, agent.name, allowed);
             if (!set) throw new Mistake('It is not in the space of a site any more.');
             if ('past' in set) throw new Mistake('That time is over. Leave it out to publish now.');
             return 'issues' in set ? { published: false, issues: set.issues } : { published: false, scheduled: set.at, message: 'It goes out by itself then, as it stands by then.' };
           }
           const seen = this.sight(post, agent);
-          const done = seen !== 'unread' && await this.releases.publish(post.id, agent.name, seen ?? {});
+          const done = seen !== 'unread' && await this.releases.publish(post.id, agent.name, seen ?? {}, allowed);
           if (done === false || (done && 'behind' in done)) return { published: false, message: 'Somebody is writing in it right now. Read it with read_post, every language of it, and publish again: what you read is what goes out.' };
           if (!done) throw new Mistake('It is not in the space of a site any more.');
           if ('issues' in done) return { published: false, issues: done.issues };

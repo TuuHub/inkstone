@@ -4037,3 +4037,28 @@ test('a word is composed in it too', async ({ inside: page, browserName }) => {
   await page.keyboard.press("ControlOrMeta+'");
   await expect(textOf(page).locator('li')).toHaveText('a雨天');
 });
+
+test('keeping published status can be tried again just for the posts that were refused', async ({ inside: page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/posts/*/adopt', async (route) => {
+    asked.push(route.request().url());
+    if (asked.length === 2) await route.fulfill({ json: { ok: false } });
+    else await route.continue();
+  });
+  const posts = ['birch', 'white-willow'].map((name) => ({
+    id: name, slug: name, title: name, type: 'post', html: '<p>By the river.</p>', status: 'published', visibility: 'public', published_at: '2020-02-02T00:00:00.000Z',
+  }));
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Ghost' }).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'posts.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ db: [{ data: { posts } }] })) });
+  await page.getByRole('button', { name: /^Import/u }).last().click();
+  await expect(page.getByText('Could not keep published status')).toBeVisible();
+  await expect(page.getByText('Imported 2 posts')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Imported 2 posts')).toBeVisible();
+  expect(asked).toHaveLength(3);
+  expect(asked[2]).toBe(asked[1]);
+  expect(asked[2]).not.toBe(asked[0]);
+  expect(asked.some((url) => url.endsWith('/birch/adopt'))).toBe(false);
+  expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
+});
