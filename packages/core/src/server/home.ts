@@ -82,7 +82,7 @@ export function moveIn(store: Store, origin: string): void {
     if (!mayHold(state)) continue;
     const doc = store.docFrom(state);
     const change = changeIn(doc, () => { move(doc); });
-    if (change) store.whereItLies(postOfBody(body), () => store.restate(body, change, rev));
+    if (change) store.whereItLies(postOfBody(body), () => store.restate(body, change, rev, 'server'));
     doc.destroy();
   }
   // Somebody may go back to one of these.

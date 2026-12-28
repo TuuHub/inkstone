@@ -539,7 +539,7 @@ test('a film can be asked for in parts, and one that is no film is not kept', as
   expect((await call('/api/media', { method: 'POST', body: new Blob(['x'], { type: 'text/html' }) })).status).toBe(415);
 });
 
-test('the same text in other blocks is not news to readers, unless somebody wrote meanwhile', async () => {
+test('a restatement from the browser is an edit and leaves the published revision in place', async () => {
   const { store } = app;
   const made = connect();
   await made.hello();
@@ -557,14 +557,13 @@ test('the same text in other blocks is not news to readers, unless somebody wrot
   made.socket.send(writeBody({ kind: BODY.update, body: id, data: write('one') }));
   await until(() => store.revisions()[id]);
   expect((await post(`/api/posts/${id}/publish`)).status).toBe(200);
-  const changed = store.get('post', id)!.updatedAt;
   const rev = store.revisions()[id]!;
   const restate = (at: number, update: Uint8Array) => call(`/api/restate/${id}?rev=${at}`, { method: 'POST', body: update as Uint8Array<ArrayBuffer> });
 
   expect((await restate(rev, write('two'))).status).toBe(200);
   const live = store.get('post', id)!;
-  expect(live.live!.bodies[id]).toBe(store.revisions()[id]!);
-  expect(live.updatedAt).toBe(changed);
+  expect(live.live!.bodies[id]).toBe(rev);
+  expect(hasNews(live, store.revisions())).toBe(true);
   // That one was made from a text that is no longer there.
   expect((await restate(rev, write('three'))).status).toBe(409);
   made.socket.close();

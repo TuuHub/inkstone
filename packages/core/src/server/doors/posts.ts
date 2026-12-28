@@ -172,7 +172,7 @@ export const posts = (house: House) => {
       if (!isBody(body)) return no(400);
       if (!c.get('sight').post(postOfBody(body))) return no(404);
       if (!people.writes(c.get('me'), body)) return no(403, 'may');
-      return store.restate(body, new Uint8Array(await c.req.raw.arrayBuffer()), Number(c.req.query('rev'))) ? done() : no(409, 'moved');
+      return store.restate(body, new Uint8Array(await c.req.raw.arrayBuffer()), Number(c.req.query('rev')), c.get('me').id) ? done() : no(409, 'moved');
     })
 
     // --- What was deleted ---
