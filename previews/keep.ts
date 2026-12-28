@@ -15,7 +15,7 @@ const ASK_GITHUB_MS = 90_000;
 const STARTS_MS = 90_000;
 const PORT = 4680;
 
-export interface Open extends Named { author: string }
+export interface Open extends Named { author: string; face: string | null; head: string; draft: boolean }
 /** Which container is reached under which address. */
 export interface Led { pr: number; place: string; name: string }
 /** What it needs of the world. */
@@ -110,11 +110,11 @@ export class Keeper {
   private lead = (all: Container[]) => this.world.lead(all.filter(({ running }) => running).map(({ pr, name }) => ({ pr, place: this.places.get(pr)!, name })).toSorted((a, b) => a.pr - b.pr));
 
   private say(open: Open[], digests: Map<number, string | null>, kept: number[], there: Container[], starting: Set<number>): Promise<void> {
-    return this.world.show(open.map(({ pr, title, author }) => {
+    return this.world.show(open.map(({ pr, title, author, face, branch, head, draft }) => {
       const runs = there.find((one) => one.pr === pr && one.running);
       const digest = digests.get(pr);
       const state = !digest ? 'waiting' : starting.has(pr) ? 'starting' : !kept.includes(pr) ? 'resting' : this.failed.has(digest) ? 'failed' : 'up';
-      return { pr, place: this.places.get(pr)!, title, author, commit: runs?.commit ?? null, at: runs?.builtAt ?? null, state };
+      return { pr, place: this.places.get(pr)!, title, author, face, branch, head, draft, commit: runs?.commit ?? null, at: runs?.builtAt ?? null, state };
     }));
   }
 }
@@ -165,8 +165,8 @@ async function put(file: string, text: string): Promise<void> {
 async function openIn(repo: string): Promise<Open[]> {
   const answer = await fetch(`https://api.github.com/repos/${repo}/pulls?state=open&sort=updated&direction=desc&per_page=100`, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'inkstone-previews' }, signal: AbortSignal.timeout(30_000) });
   if (!answer.ok) throw new Error(`GitHub: ${answer.status}`);
-  const all = await answer.json() as { number: number; title: string; user: { login: string } | null; head: { ref: string; repo: { full_name: string } | null } }[];
-  return all.filter(({ head }) => head.repo?.full_name.toLowerCase() === repo.toLowerCase()).map(({ number, title, user, head }) => ({ pr: number, title, branch: head.ref, author: user?.login ?? '' }));
+  const all = await answer.json() as { number: number; title: string; draft?: boolean; user: { login: string; avatar_url: string } | null; head: { ref: string; sha: string; repo: { full_name: string } | null } }[];
+  return all.filter(({ head }) => head.repo?.full_name.toLowerCase() === repo.toLowerCase()).map(({ number, title, draft, user, head }) => ({ pr: number, title, branch: head.ref, head: head.sha, draft: draft ?? false, author: user?.login ?? '', face: user?.avatar_url ?? null }));
 }
 
 const KINDS = ['application/vnd.oci.image.index.v1+json', 'application/vnd.oci.image.manifest.v1+json', 'application/vnd.docker.distribution.manifest.list.v2+json', 'application/vnd.docker.distribution.manifest.v2+json'].join(', ');

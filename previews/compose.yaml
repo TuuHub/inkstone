@@ -10,14 +10,19 @@ services:
     restart: unless-stopped
     init: true
     user: bun
-    environment: &where
-      # Where people sign in. Passkeys are made for this name, so it stays.
-      DOOR: ${DOOR:?Where people sign in, such as https://previews.example.com}
-      # * is the title of the pull request. One name in front of the domain, since a certificate for *.example.com goes no deeper.
-      ADDRESS: ${ADDRESS:?The address of a preview, such as https://*-inkstone.example.com}
-      REPO: ${REPO:-TuuHub/inkstone}
-      IMAGE: ${IMAGE:-ghcr.io/tuuhub/inkstone-preview}
-      MOST: ${MOST:-12}
+    environment:
+      <<: &where
+        # Where people sign in. Passkeys are made for this name, so it stays.
+        DOOR: ${DOOR:?Where people sign in, such as https://inkstone.example.com}
+        # Where the owner signs in: the authorization endpoint of their own site (IndieAuth).
+        OWNER: ${OWNER:?Where the owner signs in, such as https://example.com/oauth/authorize}
+        # * is the title of the pull request. One name in front of the domain, since a certificate for *.example.com goes no deeper.
+        ADDRESS: ${ADDRESS:?The address of a preview, such as https://*-inkstone.example.com}
+        REPO: ${REPO:-TuuHub/inkstone}
+        IMAGE: ${IMAGE:-ghcr.io/tuuhub/inkstone-preview}
+        MOST: ${MOST:-12}
+      # What the webhook of the repository is signed with.
+      HOOK_SECRET: ${HOOK_SECRET:-}
     volumes: ['data:/data', 'state:/state:ro']
     networks: [traefik]
     mem_limit: 192m

@@ -15,7 +15,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/tuuhub/inkstone-preview
-  DOOR: https://previews.tuu.cat
+  DOOR: https://inkstone.tuu.cat
   PR: ${{ github.event.number }}
   COMMIT: ${{ github.event.pull_request.head.sha }}
 

@@ -6,24 +6,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Authenticator } from '@bunizao/sign-in/testing';
 
+import type { Run } from '../previews/checks.ts';
 import { inside, openDoor } from '../previews/door.ts';
 import type { Container, Making } from '../previews/docker.ts';
 import { placeFor } from '../previews/names.ts';
 import { Keeper, routes, type Led, type Open } from '../previews/keep.ts';
 import { addressIn, placeAt, type Settings, type Shown } from '../previews/settings.ts';
 
-const set: Settings = { door: 'https://previews.example.com', address: 'https://*-inkstone.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2 };
+const set: Settings = { door: 'https://previews.example.com', owner: 'https://ada.example.com/oauth/authorize', address: 'https://*-inkstone.example.com', repo: 'TuuHub/inkstone', image: 'ghcr.io/tuuhub/inkstone-preview', most: 2 };
+const HOOK = 'what GitHub signs with';
 const folders: string[] = [];
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }); });
 
-const up = (number: number, place: string, title = place): Shown => ({ pr: number, place, title, author: 'ada', commit: 'abcdef1234', at: null, state: 'up' });
+const up = (number: number, place: string, title = place): Shown => ({ pr: number, place, title, author: 'ada', face: null, branch: `ada/${place}`, head: `head-${number}`, draft: false, commit: 'abcdef1234', at: null, state: 'up' });
 const PLACES: Record<number, string> = { 7: 'draw-by-hand', 8: 'mend-a-word' };
 
 function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
   const folder = mkdtempSync(join(tmpdir(), 'previews-'));
   folders.push(folder);
   let now = Date.now();
-  const door = openDoor(set, folder, async () => shown, () => now);
+  const door = openDoor(set, folder, async () => shown, { now: () => now, hook: HOOK });
   const ask = (path: string, headers: Record<string, string> = {}) => door.fetch(new Request(`${set.door}${path}`, { headers: { host: 'previews.example.com', ...headers } }));
   const post = async (what: string, said: object = {}, cookie = '', origin = set.door) => {
     const answer = await door.fetch(new Request(`${set.door}/api/${what}`, { method: 'POST', headers: { origin, cookie, host: 'previews.example.com' }, body: JSON.stringify(said) }));
@@ -31,7 +33,7 @@ function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
   };
   /** As Traefik asks. */
   const guard = (pr: number, path: string, { cookie = '', method = 'GET', accept = 'text/html' } = {}) => ask('/guard', { 'x-forwarded-host': `${PLACES[pr]}-inkstone.example.com`, 'x-forwarded-uri': path, 'x-forwarded-method': method, accept, cookie });
-  async function join_(name: string, code = door.members.makeLink()) {
+  async function join_(name: string, code = door.members.makeLink({ name })) {
     const key = new Authenticator(set.door);
     const asked = await post('join-ask', { code, name });
     const { cookie, status } = await post('join', { code, name, answer: key.register(asked.body) });
@@ -45,7 +47,12 @@ function theDoor(shown: Shown[] = [up(7, PLACES[7]!), up(8, PLACES[8]!)]) {
     const let_ = await guard(pr, pathname + search);
     return { sent: pathname + search, to: let_.headers.get('location'), pass: let_.headers.get('set-cookie')?.split(';')[0] ?? '', all: let_.headers.get('set-cookie') };
   }
-  return { ...door, ask, post, guard, join: join_, enter, later: (ms: number) => { now += ms; } };
+  /** The owner, as their own site says. */
+  function own(name = 'Ada') {
+    const token = door.members.startSession(door.members.letOwnerIn(name), null);
+    return `__Host-session=${token}`;
+  }
+  return { ...door, ask, post, guard, join: join_, enter, own, later: (ms: number) => { now += ms; } };
 }
 
 test('a passkey lets somebody into every preview, and the preview never hears of it', async () => {
@@ -94,29 +101,27 @@ test('whoever is not in gets no answer, but for what needs no name', async () =>
 });
 
 test('it ends for whoever signs out or is removed', async () => {
-  const { join, post, guard, enter, members } = theDoor();
-  const [ada, bob] = [await join('Ada'), await join('Bob')];
-  const [hers, his] = [await enter(ada.cookie, 7), await enter(bob.cookie, 7)];
-  // Only the first says who gets in.
-  expect((await post('invite', {}, bob.cookie)).status).toBe(403);
+  const { join, post, guard, enter, members, own } = theDoor();
+  const [bob, ada] = [await join('Bob'), own()];
+  const [hers, his] = [await enter(ada, 7), await enter(bob.cookie, 7)];
   const [first, second] = members.list();
-  expect([first!.first, second!.first]).toEqual([true, false]);
-  expect((await post('remove', { id: first!.id }, ada.cookie)).status).toBe(404);
-  expect((await post('remove', { id: second!.id }, ada.cookie)).status).toBe(200);
+  expect([first!.owner, second!.owner]).toEqual([true, false]);
+  expect((await post('remove', { id: first!.id }, ada)).status).toBe(404);
+  expect((await post('remove', { id: second!.id }, ada)).status).toBe(200);
   expect((await guard(7, '/', { cookie: his.pass })).status).toBe(302);
   expect((await guard(7, '/', { cookie: hers.pass })).status).toBe(200);
   expect((await post('in', { answer: bob.key.login((await post('ask')).body) })).status).toBe(401);
-  await post('out', {}, ada.cookie);
+  await post('out', {}, ada);
   expect((await guard(7, '/', { cookie: hers.pass })).status).toBe(302);
 });
 
 test('a link is good once, for a week, and from here', async () => {
   const { join, post, members, later } = theDoor();
-  const code = members.makeLink();
+  const code = members.makeLink({ name: 'Ada' });
   expect((await join('Ada', code)).status).toBe(200);
   expect((await post('link', { code })).status).toBe(404);
-  expect((await post('join-ask', { code: members.makeLink(), name: 'Ada' })).body).toEqual({ error: 'taken' });
-  const old = members.makeLink();
+  expect((await post('join-ask', { code: members.makeLink({ name: '' }), name: 'Ada' })).body).toEqual({ error: 'taken' });
+  const old = members.makeLink({ name: 'Bob' });
   later(8 * 24 * 3600_000);
   expect((await post('link', { code: old })).status).toBe(404);
   expect((await post('ask', {}, '', 'https://draw-by-hand-inkstone.example.com')).status).toBe(403);
@@ -137,6 +142,135 @@ test('what a pull request is called is words, and not a page', async () => {
   expect(html).not.toContain('<script>alert');
   expect(html).not.toContain('"><b>"');
   expect(html).toContain('href="/open?pr=7"');
+});
+
+test('whoever is invited is one here and nothing more, however early they came', async () => {
+  const { join, post, ask, members, own } = theDoor();
+  // Before the owner was ever here.
+  const bob = await join('Bob');
+  expect(members.list().map(({ owner }) => owner)).toEqual([false]);
+  for (const what of ['invite', 'remove', 'revoke']) expect([what, (await post(what, { name: 'Eve', id: members.list()[0]!.id }, bob.cookie)).status]).toEqual([what, 403]);
+  const his = await (await ask('/people', { cookie: bob.cookie })).text();
+  for (const what of ['ask-invite', 'sure', 'revoke']) expect(his).not.toContain(`data-do="${what}"`);
+
+  const ada = own();
+  expect((await post('invite', { name: ' ' }, ada)).body).toEqual({ error: 'name' });
+  expect((await post('invite', { name: 'Bob' }, ada)).body).toEqual({ error: 'taken' });
+  const { link } = (await post('invite', { name: 'Eve' }, ada)).body;
+  const code = new URL(link).hash.slice(1);
+  expect((await post('link', { code })).body).toEqual({ name: 'Eve', known: false, from: 'Ada' });
+  // It is known by what it is called, and never what it leads to.
+  const hers = await (await ask('/people', { cookie: ada })).text();
+  expect(hers).toContain('Eve');
+  expect(hers).not.toContain(code);
+  expect((await post('revoke', { id: members.invited()[0]!.id }, ada)).status).toBe(200);
+  expect((await post('link', { code })).status).toBe(404);
+  // The owner has no passkey here to be added to.
+  expect((await post('device', {}, ada)).status).toBe(400);
+  expect((await post('device', {}, bob.cookie)).status).toBe(200);
+});
+
+/** The site of the owner: it gives a code, and trades it once for who that was. */
+function theirSite(says: object = { me: 'https://ada.example.com/', profile: { name: 'Ada' } }, status = 200) {
+  const asked: URLSearchParams[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_: string, { body }: { body: URLSearchParams }) => { asked.push(body); return Response.json(says, { status }); }) as unknown as typeof fetch;
+  return { asked, [Symbol.dispose]: () => { globalThis.fetch = real; } };
+}
+
+test('the owner comes in by their own site, and goes where they were going', async () => {
+  using site = theirSite();
+  const { ask, members, guard } = theDoor();
+  const gone = await ask('/owner?to=%2Fopen%3Fpr%3D7');
+  const there = new URL(gone.headers.get('location')!);
+  expect(there.origin + there.pathname).toBe(set.owner);
+  const { state, code_challenge, client_id, redirect_uri, code_challenge_method } = Object.fromEntries(there.searchParams);
+  expect([client_id, redirect_uri, code_challenge_method]).toEqual([`${set.door}/`, `${set.door}/owner/back`, 'S256']);
+
+  const away = gone.headers.get('set-cookie')!.split(';')[0]!;
+  const back = await ask(`/owner/back?code=xyz&state=${state}`, { cookie: away });
+  expect([back.status, back.headers.get('location')]).toEqual([302, '/open?pr=7']);
+  expect(new Bun.CryptoHasher('sha256').update(site.asked[0]!.get('code_verifier')!).digest('base64url')).toBe(code_challenge!);
+  expect(members.list()).toMatchObject([{ name: 'Ada', owner: true }]);
+  const cookies = back.headers.getSetCookie().map((one) => one.split(';')[0]!);
+  expect((await ask('/people', { cookie: cookies.join('; ') })).status).toBe(200);
+  // And from then on without being asked which way is theirs.
+  const again = await ask('/open?pr=7&to=%2Fn', { cookie: '__Host-way=owner' });
+  expect(again.headers.get('location')).toBe(`/owner?to=${encodeURIComponent('/open?pr=7&to=%2Fn')}`);
+  // Even so, the site of the owner is no key to a preview by itself.
+  expect((await guard(7, '/', { cookie: cookies.join('; ') })).status).toBe(302);
+});
+
+test('nobody is the owner but who that site says, to the browser that asked', async () => {
+  for (const [says, status] of [[{ me: 'https://eve.example.com/' }, 200], [{}, 200], [{ error: 'invalid_grant' }, 400]] as const) {
+    using _ = theirSite(says, status);
+    const { ask, members } = theDoor();
+    const gone = await ask('/owner');
+    const state = new URL(gone.headers.get('location')!).searchParams.get('state');
+    const back = await ask(`/owner/back?code=xyz&state=${state}`, { cookie: gone.headers.get('set-cookie')!.split(';')[0]! });
+    expect([back.status, members.list()]).toEqual([401, []]);
+  }
+  using site = theirSite();
+  const { ask, members, later } = theDoor();
+  const gone = await ask('/owner?to=https://evil.example');
+  const state = new URL(gone.headers.get('location')!).searchParams.get('state');
+  const cookie = gone.headers.get('set-cookie')!.split(';')[0]!;
+  expect((await ask(`/owner/back?code=xyz&state=${state}`)).status).toBe(401);
+  expect((await ask('/owner/back?code=xyz&state=other', { cookie })).status).toBe(401);
+  expect((await ask(`/owner/back?error=access_denied&state=${state}`, { cookie })).status).toBe(401);
+  later(11 * 60_000);
+  expect((await ask(`/owner/back?code=xyz&state=${state}`, { cookie })).status).toBe(401);
+  expect([site.asked, members.list()]).toEqual([[], []]);
+});
+
+// --- How the workflows stand --------------------------------------------------------------------
+
+const run = (name: string, status: string, conclusion: string | null = null, more: Partial<Run> = {}): Run => ({ id: 1, run_attempt: 1, name, head_sha: 'head-7', status, conclusion, html_url: `https://github.com/TuuHub/inkstone/actions/runs/${name}`, ...more });
+
+test('a commit stands as its worst workflow does, and the preview is no check', () => {
+  const { checks } = theDoor();
+  expect(checks.of('head-7')).toEqual({ all: null, url: null, failed: [], preview: null, previewUrl: null });
+  checks.note(run('CI', 'completed', 'success'));
+  checks.note(run('CodeQL', 'in_progress'));
+  checks.note(run('Preview', 'completed', 'failure'));
+  expect(checks.of('head-7')).toMatchObject({ all: 'running', failed: [], preview: 'failed' });
+  checks.note(run('CodeQL', 'completed', 'failure'));
+  expect(checks.of('head-7')).toMatchObject({ all: 'failed', failed: ['CodeQL'], url: 'https://github.com/TuuHub/inkstone/actions/runs/CodeQL' });
+  // What is said late is not taken for what is new.
+  checks.note(run('CodeQL', 'in_progress'));
+  expect(checks.of('head-7').all).toBe('failed');
+  checks.note(run('CodeQL', 'queued', null, { run_attempt: 2 }));
+  expect(checks.of('head-7').all).toBe('running');
+  checks.note(run('CodeQL', 'completed', 'success', { run_attempt: 2 }));
+  checks.note(run('CI', 'completed', 'cancelled', { id: 0 }));
+  expect(checks.of('head-7').all).toBe('passed');
+  checks.note(run('CI', 'completed', 'success', { id: 2, html_url: 'javascript:alert(1)' }));
+  expect(checks.of('head-7').url).toBe(null);
+});
+
+test('GitHub is believed when it signs, and the list says what it said', async () => {
+  const { fetch, ask, own } = theDoor();
+  const send = async (body: string, signature: string) => (await fetch(new Request(`${set.door}/hook`, { method: 'POST', headers: { host: 'previews.example.com', 'x-hub-signature-256': signature }, body }))).status;
+  const body = JSON.stringify({ workflow_run: run('CI', 'completed', 'failure') });
+  const sign = (by: string) => `sha256=${new Bun.CryptoHasher('sha256', by).update(body).digest('hex')}`;
+  expect([await send(body, ''), await send(body, sign('a guess')), await send(`${body} `, sign(HOOK))]).toEqual([401, 401, 401]);
+  const cookie = own();
+  expect(await (await ask('/', { cookie })).text()).not.toContain('CI failed');
+  expect(await send(body, sign(HOOK))).toBe(200);
+  expect(await (await ask('/', { cookie })).text()).toContain('title="CI failed: CI"');
+  // Where there is no secret, nobody has it.
+  const { hear } = { hear: theDoor().checks };
+  expect(hear.hear('', `sha256=${new Bun.CryptoHasher('sha256', '').update(body).digest('hex')}`, body)).toBe(false);
+});
+
+test('what GitHub did not say is asked for, each commit once', async () => {
+  const { checks } = theDoor();
+  const asked: string[] = [];
+  const get = (async (address: string) => { asked.push(new URL(address).searchParams.get('head_sha') ?? 'all'); return Response.json({ workflow_runs: asked.at(-1) === 'all' ? [run('CI', 'completed', 'success')] : [] }); }) as unknown as typeof globalThis.fetch;
+  await checks.ask('TuuHub/inkstone', ['head-7', 'head-8'], get);
+  await checks.ask('TuuHub/inkstone', ['head-7', 'head-8'], get);
+  expect(asked).toEqual(['all', 'head-8', 'all']);
+  expect(checks.of('head-7').all).toBe('passed');
 });
 
 // --- What is kept running ---------------------------------------------------------------------
@@ -172,7 +306,7 @@ function theServer(before: Shown[] = []) {
   const stands = () => Object.fromEntries(world.shown.map(({ pr, state, commit }) => [pr, [state, commit]]));
   return { world, did, look: () => keeper.look(), stands };
 }
-const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, branch: `ada/${number}`, author: 'ada' });
+const pr = (number: number): Open => ({ pr: number, title: `No. ${number}`, branch: `ada/${number}`, author: 'ada', face: null, head: `head-${number}`, draft: false });
 
 test('each open one runs as it was built last, and is gone when it is closed', async () => {
   const { world, did, look, stands } = theServer();
