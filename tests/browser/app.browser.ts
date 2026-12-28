@@ -2891,7 +2891,8 @@ test.describe('the sidebar that was put away', () => {
       await page.waitForTimeout(500);
       await page.mouse.move(2, 400);
       await page.waitForTimeout(500);
-      await button(page).hover();
+      const { x, y } = (await button(page).boundingBox())!;
+      await page.mouse.move(x + 10, y + 10);
       await page.waitForTimeout(500);
     })).toBe(1);
     await page.mouse.move(700, 500);
@@ -2946,12 +2947,6 @@ test.describe('the sidebar that was put away', () => {
     await expect(search(page)).toBeInViewport();
     await settled(page);
     const at = (await row.boundingBox())!;
-    // The button stands where the logo will, before the name, and the last thing in that line ends where a row does.
-    const name = page.locator('.side-name > span');
-    const [called, sign] = [(await name.boundingBox())!, (await button(page).locator('.icon').boundingBox())!];
-    expect(Math.abs(called.x - sign.x - sign.width - 8)).toBeLessThan(3);
-    const [spaces, keys] = [(await page.locator('.side-top').getByRole('button', { name: 'All spaces' }).locator('.icon').boundingBox())!, (await search(page).locator('.caps').boundingBox())!];
-    expect(Math.abs(spaces.x + spaces.width - keys.x - keys.width)).toBeLessThan(8);
     // Where the button is, though the sidebar lies there by now.
     const places = row.evaluate(async (element) => {
       const seen = new Set<string>();
@@ -2966,24 +2961,35 @@ test.describe('the sidebar that was put away', () => {
     await expect(search(page)).toBeInViewport();
     await expect(button(page)).toHaveCount(0);
     expect((await page.getByRole('main').boundingBox())!.x).toBeGreaterThan(at.x + at.width);
-    expect(await name.boundingBox()).toEqual(called);
-
-    // It goes a little to the side on coming out, but not from under a pointer at its end.
-    await away(page);
-    const { x, y, width } = (await button(page).boundingBox())!;
-    await page.mouse.move(x + width - 2, y + 12);
-    await page.mouse.move(x + width - 2, y + 14);
-    await expect(search(page)).toBeInViewport();
-    await settled(page);
-    await page.mouse.down();
-    await page.mouse.up();
-    await expect(button(page)).toHaveCount(0);
-
     await away(page);
     await button(page).click();
     await page.mouse.move(700, 500);
     await page.waitForTimeout(600);
     await expect(search(page)).toBeInViewport();
+  });
+
+  test('looks the same while it is only out for a look as when it is open, and is kept by its own button', async ({ inside: page }) => {
+    // Every word and sign of it that is seen, and where.
+    const looks = () => page.locator('.side').evaluate((side) => [...side.querySelectorAll('.icon, .logo, span, kbd')]
+      .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((one) => { const { x, y, width, height } = one.getBoundingClientRect(); return [one.textContent, x, y, width, height].join(' '); }));
+    for (const where of ['', '/settings']) {
+      if (where) { await page.goto(where); await page.locator('.side').getByRole('button', { name: 'Settings' }).waitFor(); }
+      await page.mouse.move(700, 500);
+      await settled(page);
+      const open = await looks();
+      expect(open.length).toBeGreaterThan(5);
+      await away(page);
+      await button(page).hover();
+      await expect.poll(looks).toEqual(open);
+      // Its own button is not seen as well.
+      await expect(button(page)).toHaveCSS('opacity', '0');
+      await page.locator('.side').getByRole('button', { name: 'Open sidebar' }).click();
+      await page.mouse.move(700, 500);
+      await page.waitForTimeout(600);
+      await expect(button(page)).toHaveCount(0);
+      expect(await looks()).toEqual(open);
+    }
   });
 });
 

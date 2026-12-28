@@ -96,11 +96,12 @@ export function useLarge(name: string): [middle: React.ReactNode, large: (node: 
   return [<Middled name={name} className="head-now" data-shown={past || undefined} aria-hidden="true" />, setNode];
 }
 
-/** What closes the sidebar. Beside the page it is put away. On a phone it covers the page, and is closed. */
+/** What closes the sidebar. Beside the page it is put away, or kept there while it is only out for a look. On a phone it covers the page, and is closed. */
 export function Hide({ onHide }: { onHide: () => void }) {
   const narrow = useMedia(NARROW);
-  if (useShell().tabs) return null;
+  const { tabs, sideOpen } = useShell();
+  if (tabs) return null;
   return narrow
     ? <Button icon="close" label={t('Close')} onClick={onHide} />
-    : <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />;
+    : <Button icon="sidebar" label={sideOpen ? t('Hide sidebar') : t('Open sidebar')} shortcut={KEYS.side} onClick={onHide} />;
 }
