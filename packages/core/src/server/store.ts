@@ -11,7 +11,7 @@ import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
-import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
+import { changeOf, isOp, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { BESIDE, watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
@@ -284,7 +284,7 @@ export class Store {
    */
   apply(tx: Tx, by = OWNER, all = by === OWNER): SyncAction | { refused: string } {
     if (!TX.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
-    if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
+    if (!isOp(tx.op) || (tx.model === 'settings' && tx.op !== 'update')) return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE tx = ?`).get(tx.id);
     if (known) return toAction(known);
     const before = this.earlier(tx.id);
