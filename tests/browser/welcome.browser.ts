@@ -282,9 +282,11 @@ test.describe('with a finger', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Only Chromium can be told to push as a finger does');
   test.use({ viewport: { width: 440, height: 836 }, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: 'no-preference' } });
 
+  /** What moves comes once the stone is seen. */
+  const moves = (page: Page) => expect(page.locator('.by-hand path').first()).toBeAttached(FRONT);
   /** To one of the places, by the keys: before the first is the headline. */
   const goTo = async (page: Page, at: number) => {
-    await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('contenteditable', /./u, FRONT);
+    await moves(page);
     await page.keyboard.press('Home');
     for (let step = 0; step < at; step++) await page.keyboard.press('PageDown');
   };
@@ -305,7 +307,7 @@ test.describe('with a finger', () => {
     const stage = page.locator('.stage');
     const push = await pushes(page);
     const fact = (of: string) => stage.locator(`[data-act="${of}"] [data-now] b`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('contenteditable', /./u, FRONT);
+    await moves(page);
     await push(140, 90);
     await expect(stage).toHaveAttribute('data-step', 'write', FRONT);
     await goTo(page, 3);
@@ -324,6 +326,18 @@ test.describe('with a finger', () => {
       await page.waitForTimeout(700);
       await expect(stage).toHaveAttribute('data-step', step);
     }
+  });
+
+  test('whoever pushes the first page before all of it is there is led on once it is', async ({ page }) => {
+    let there = () => {};
+    const waits = new Promise<void>((resolve) => { there = resolve; });
+    await page.route('**/*.avif', async (route) => { await waits; await route.continue(); });
+    await page.goto('/zh', { waitUntil: 'commit' });
+    // From then on it is heard.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveAttribute('contenteditable', /./u, FRONT);
+    await (await pushes(page))(300);
+    there();
+    await expect(page.locator('.stage')).toHaveAttribute('data-step', 'write', FRONT);
   });
 
   test('what goes on by itself on the first page never leaves it empty, and scrolls nothing', async ({ page }) => {
