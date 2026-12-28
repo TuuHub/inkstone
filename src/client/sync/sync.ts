@@ -290,7 +290,8 @@ export class Sync {
   async handedOver(most = 5_000): Promise<void> {
     const waits = () => this.early.size > 0 || this.owes();
     if (!waits()) return;
-    if (this.early.size && this.greeted) this.send(JSON.stringify({ type: 'now' }));
+    // Asked how far one is, the server first puts by all it was sent. What is not there even then goes from here.
+    if (this.greeted) for (const body of new Set([...this.early, ...this.stuck])) if (this.meta.has(body)) this.want(body);
     this.hurry();
     await new Promise<void>((then) => {
       const done = () => { window.clearTimeout(timer); leave(); then(); };
@@ -374,7 +375,7 @@ export class Sync {
   private restTimer = 0;
   /** What is sent to the server counts there, and what is written there more so. */
   private counted = false;
-  /** Texts with something in them that somebody else wrote and the server has yet to put by. */
+  /** Texts that somebody else's letters were shown in before they were put by. Several may be at one, so it stays here until the server was asked. */
   private early = new Set<string>();
   /** The posts that other pages of this person have open, by their lines. */
   private beside = new Map<string, string>();
@@ -486,7 +487,8 @@ export class Sync {
    * said. Where the server has not put by what is shown here, it would go out without that: then there is no answer.
    */
   sight(post: string): { sync: number; revisions: Record<string, number> } {
-    if ([...this.early].some((body) => postOfBody(body) === post)) throw new Error('The server has yet to put by what is on this screen');
+    const owed = [...this.texts].filter(([, text]) => text.waiting.length > 0 || text.acked < text.sent).map(([body]) => body);
+    if ([...this.early, ...this.stuck, ...owed].some((body) => postOfBody(body) === post)) throw new Error('The server has yet to put by what is on this screen');
     const texts = [...this.meta.values()].filter((meta) => postOfBody(meta.body) === post && !isDirty(meta) && meta.rev >= (this.revisions[meta.body] ?? 0));
     return { sync: this.lastSync, revisions: Object.fromEntries(texts.map(({ body, rev }) => [body, rev])) };
   }
@@ -973,6 +975,7 @@ export class Sync {
     if (this.greeted && !text.level) return;
     if (this.behind.has(body) && this.greeted) return;
     this.texts.delete(body);
+    this.early.delete(body);
     text.doc.destroy();
   }
 
@@ -1099,7 +1102,7 @@ export class Sync {
       // Not a claim to have what came before it, while that is still on its way.
       const whole = !this.behind.has(body) && (!text || text.level);
       const rev = whole && frame.rev ? frame.rev : meta.rev;
-      if (frame.rev) this.early.delete(body); else this.early.add(body);
+      if (!frame.rev && text) this.early.add(body);
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
       if (whole) this.took.set(postOfBody(body), new Date().toISOString());
@@ -1749,6 +1752,7 @@ export class Sync {
       this.meta.delete(body);
       delete this.revisions[body];
       this.stuck.delete(body);
+      this.early.delete(body);
       const text = this.texts.get(body);
       if (!text) continue;
       window.clearTimeout(text.timer);

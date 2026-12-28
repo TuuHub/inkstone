@@ -93,9 +93,8 @@ test('what goes out is what is on the screen, also what somebody else is at and 
   await mine.sync.handedOver(300);
   expect(() => mine.sync.sight(id)).toThrow('yet to put by');
   at.store.write = puts;
-  // The writer's page tries again every half minute.
-  await (theirs.sync as unknown as { sweep(): Promise<void> }).sweep();
-  await until(() => { try { return mine.sync.sight(id); } catch { return false; } }, 'the writer to send it again');
+  // Asked for once more.
+  await mine.sync.handedOver();
   const { revisions } = mine.sync.sight(id);
   expect(revisions[id]).toBeGreaterThan(before[id]!);
   expect(words(at.store.docFrom(at.store.bodyAt(id, revisions[id])))).toBe(words(text));
@@ -130,4 +129,29 @@ test('when to look for reminders is written down the next time, where it could n
   db.exec('DROP TRIGGER full');
   reminders.next = 9;
   expect(kept()).toBe(9);
+});
+
+test('of two who write at once, what goes out has the letters of both, also where only those of one could be put by', async () => {
+  const { at } = await counted();
+  const [mine, one, two] = [await browser(at).open(), await browser(at).open(), await browser(at).open()];
+  await until(() => [mine, one, two].every(({ sync }) => sync.status === 'synced'));
+  const id = one.sync.createPost({ title: 'One' });
+  const text = await one.text(id);
+  write(text, 'first');
+  await settled(mine, one, two);
+  const [here, other] = [await mine.text(id), await two.text(id)];
+  await until(() => one.told.some(({ type }) => type === 'beside') && two.told.some(({ type }) => type === 'beside'), 'them to know of one another');
+  for (const breaks of [false, true]) {
+    const { write: puts } = at.store;
+    let tried = 0;
+    at.store.write = (...given: unknown[]) => { tried += 1; if (breaks && tried === 2) throw new Error('disk I/O error'); return puts(...given); };
+    write(text, ` one ${breaks}`);
+    write(other, ` two ${breaks}`);
+    await until(() => [`one ${breaks}`, `two ${breaks}`].every((said) => words(here).includes(said)), 'the letters', 500);
+    await mine.sync.handedOver();
+    const { revisions } = mine.sync.sight(id);
+    const out = words(at.store.docFrom(at.store.bodyAt(id, revisions[id])));
+    expect([`one ${breaks}`, `two ${breaks}`].filter((said) => !out.includes(said))).toEqual([]);
+    at.store.write = puts;
+  }
 });
