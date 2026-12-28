@@ -138,7 +138,7 @@ export function Storage() {
               onChange={use}
               more={bucket ? [{ id: 'change', label: t('Edit bucket'), icon: 'pencil', apart: true, run: () => setForm('same') }] : []}
             />
-            <Button kind="plain" onClick={() => setForm('new')}>{t('Add bucket')}</Button>
+            <Button onClick={() => setForm('new')}>{t('Add bucket')}</Button>
           </>
         )}
       </Row>

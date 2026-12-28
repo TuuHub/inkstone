@@ -124,9 +124,9 @@ export const AGENT_DOES: { by?: string; spoken?: Tongue; name: string; arguments
   ] } },
   { spoken: 'zh', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: '老周百分之一百二十出轨了。', replace: '老周有事瞒着小雅。', why: '现有证据只能证明他说谎，还不能证明出轨' }] } },
   { spoken: 'en', name: 'suggest_edits', arguments: { post: CASE, edits: [{ find: 'Neil is a hundred and twenty per cent cheating.', replace: 'Neil is hiding something from Emma.', why: 'So far the evidence shows that he lies, not that he cheats' }] } },
-  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '独往湖心亭', replace: '同往湖心亭', why: '舟中人有两三粒，不止他一个' }] } },
-  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'I lived alone', replace: 'I lived near Mom', why: 'His washing was done out of the house, so somebody did it' }] } },
-  { spoken: 'ja', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'ひとり日野山', replace: 'ふたり日野山', why: '小童が毎日来ているので、ひとりではありません' }] } },
+  { spoken: 'zh', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: '独往湖心亭', replace: '同往湖心亭', why: '下文“舟中人两三粒”，并非独往' }] } },
+  { spoken: 'en', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'I lived alone', replace: 'I lived near Mom', why: 'The last line has somebody else doing his washing' }] } },
+  { spoken: 'ja', name: 'suggest_edits', arguments: { post: FIRST, edits: [{ find: 'ひとり日野山', replace: 'ふたり日野山', why: '小童が毎日訪れており、「ひとり」と矛盾します' }] } },
   { spoken: 'zh', name: 'publish_post', arguments: { post: 'demo-build', note: '有两处小建议，看过就可以发。' } },
   { spoken: 'en', name: 'publish_post', arguments: { post: 'demo-build', note: 'Two small suggestions. Otherwise ready.' } },
 ];

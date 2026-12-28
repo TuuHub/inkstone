@@ -66,7 +66,7 @@ test.each(['zh', 'ja'] as const)('the first text goes on as it does on the page 
   const { text: { lines }, advice } = WORDS[lang];
   await until(() => lines.every((line) => said(FIRST).includes(line.map((part) => (Array.isArray(part) ? part[1] : part.wrong)).join(''))));
   // And the mistake in it is found by the same reckoning.
-  expect(app.store.list('remark').filter(({ post }) => post === FIRST).map(({ text }) => text)).toContain(advice.why);
+  expect(app.store.list('remark').filter(({ post }) => post === FIRST).map(({ text }) => text)).toContain(advice);
 });
 
 test('they come with the visitor, write once, and leave with them', async () => {

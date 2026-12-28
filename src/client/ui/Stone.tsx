@@ -5,6 +5,8 @@
 import * as React from 'react';
 
 import { Logo } from '../Marks.tsx';
+import day from './stone/day-1280.avif';
+import night from './stone/night-1280.avif';
 import { pour, wants } from './water.ts';
 
 export { FILLS } from './water.ts';
@@ -17,7 +19,7 @@ export function Stone({ ink, mark }: { ink: number; mark: boolean }) {
   React.useEffect(() => { wanted.current.ink = ink; wanted.current.fell = wanted.current.clock(); }, [ink]);
   React.useEffect(() => { wanted.current.mark = mark; if (mark) wanted.current.turned = performance.now(); }, [mark]);
   React.useEffect(() => {
-    const poured = pour(canvas.current!, wanted.current);
+    const poured = pour(canvas.current!, wanted.current, { stone: (dark) => (dark ? night : day), begins: () => { canvas.current?.setAttribute('data-lies', ''); } });
     if (!poured) return setNone(true);
     return poured.stop;
   }, []);

@@ -148,6 +148,8 @@ export const Pieces = Extension.create<PieceOptions>({
   addProseMirrorPlugins() {
     const { options: { lang, host }, editor } = this;
     const mine = new Map<number, PieceView>();
+    // Nodes never change, so one that is still there needs no drawing again.
+    const shown = new WeakMap<PieceView, { node: ProseMirrorNode; host: PieceHost; asks: boolean }>();
     const isOpen = ({ focused, asking: at }: PiecesState, { selection }: EditorState, piece: Piece) =>
       focused && at !== piece.from && editor.isEditable && selection.from < piece.to && selection.to > piece.from;
 
@@ -201,8 +203,6 @@ export const Pieces = Extension.create<PieceOptions>({
         },
         view: (view) => {
           views.set(view, mine);
-          // Nodes never change, so one that is still there needs no drawing again.
-          const shown = new WeakMap<PieceView, { node: ProseMirrorNode; host: PieceHost; asks: boolean }>();
           const settle = () => {
             const pieces = changesShown(view.state) ? [] : key.getState(view.state)?.pieces ?? [];
             const now = host();
@@ -218,7 +218,8 @@ export const Pieces = Extension.create<PieceOptions>({
           settle();
           return {
             update: (_, before) => { if (key.getState(before)?.pieces !== key.getState(view.state)?.pieces || changesShown(before) !== changesShown(view.state)) settle(); },
-            destroy: () => { for (const piece of mine.values()) piece.destroy(); mine.clear(); },
+            // Also when another plugin joins, and then what is drawn stays in the text and has to go on listening.
+            destroy: () => queueMicrotask(() => { if (!view.isDestroyed) return; for (const piece of mine.values()) piece.destroy(); mine.clear(); }),
           };
         },
         props: {
