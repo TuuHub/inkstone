@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import { Docker, labelsOf, type Container } from './docker.ts';
 import { placeFor, type Named } from './names.ts';
-import { addressOf, settings, STATE, type Settings, type Shown } from './settings.ts';
+import { addressOf, ASKED, settings, STATE, type Asked, type Settings, type Shown } from './settings.ts';
 
 /** How often it looks whether there is something new. */
 const EVERY_MS = 15_000;
@@ -14,6 +14,14 @@ const EVERY_MS = 15_000;
 const ASK_GITHUB_MS = 90_000;
 const STARTS_MS = 90_000;
 const PORT = 4680;
+const MINUTE = 60_000;
+/** A page that lies open in the background says less than this in a minute, only to hear whether the line still stands. */
+const QUIET = 2048;
+/** Whoever waits asks again every few seconds, unless their browser shows the app as it kept it. */
+const WAITS_MS = MINUTE;
+/** What one may write, as often as it is looked. The demo itself stops far sooner. */
+const MOST_WRITTEN = 512 * 1024 ** 2;
+const WEIGH_MS = 10 * MINUTE;
 
 export interface Open extends Named { author: string; face: string | null; head: string; draft: boolean }
 /** Which container is reached under which address. */
@@ -24,10 +32,13 @@ export interface World {
   open(): Promise<Open[]>;
   /** What the newest image of it is, or null while there is none. */
   digest(pr: number): Promise<string | null>;
-  docker: Pick<Docker, 'list' | 'pull' | 'run' | 'remove' | 'said'>;
+  docker: Pick<Docker, 'list' | 'pull' | 'run' | 'start' | 'stop' | 'remove' | 'said' | 'heard' | 'written'>;
   /** Has them reached under their addresses. */
   lead(to: Led[]): Promise<void>;
   show(all: Shown[]): Promise<void>;
+  /** When somebody last came to one that is asleep. */
+  asked(): Promise<Asked>;
+  now(): number;
   wait(ms: number): Promise<unknown>;
 }
 
@@ -37,6 +48,10 @@ export class Keeper {
   /** Those that did not start. The same one is not tried again. */
   private failed = new Set<string>();
   private places: Map<number, string>;
+  private shown: Shown[] = [];
+  /** When each was used last, and how much it had heard by then. */
+  private used = new Map<string, { at: number; heard: number; looked: number }>();
+  private weighed = 0;
 
   /** `before` is what was shown last, so that no address changes when this starts again. */
   constructor(private set: Settings, private world: World, before: Pick<Shown, 'pr' | 'place'>[] = []) {
@@ -73,6 +88,7 @@ export class Keeper {
     for (const pr of kept) {
       const digest = digests.get(pr)!;
       if (this.failed.has(digest) || there.some((one) => one.pr === pr && one.digest === digest && one.healthy !== false)) continue;
+      await this.wake();
       const before = there.filter((one) => one.pr === pr);
       try {
         for (const { name } of before.filter((one) => one.digest === digest)) await docker.remove(name);
@@ -91,6 +107,65 @@ export class Keeper {
       await this.say(open, digests, kept, there, starting);
     }
     await this.lead(there);
+    await this.rest(there);
+  }
+
+  /** Stops those that nobody uses. What was written in them stays. */
+  private async rest(there: Container[]): Promise<void> {
+    const { docker } = this.world;
+    const now = this.world.now();
+    for (const name of this.used.keys()) if (!there.some((one) => one.name === name && one.running)) this.used.delete(name);
+    if (now - this.weighed >= WEIGH_MS) {
+      this.weighed = now;
+      for (const [name, bytes] of await docker.written()) {
+        if (bytes <= MOST_WRITTEN) continue;
+        console.warn(`${name} wrote ${bytes} bytes, and is made anew`);
+        there = there.filter((one) => one.name !== name);
+        await this.lead(there);
+        await docker.remove(name);
+      }
+    }
+    if (!this.set.sleep) return;
+    for (const { name, pr } of there.filter(({ running }) => running)) {
+      const last = this.used.get(name);
+      if (last && now - last.looked < MINUTE) continue;
+      const heard = await docker.heard(name);
+      const used = !last || heard < last.heard || (heard - last.heard) / (now - last.looked) > QUIET / MINUTE;
+      const at = used ? now : last.at;
+      this.used.set(name, { at, heard, looked: now });
+      if (now - at < this.set.sleep * MINUTE) continue;
+      // First the door knows, then nobody is led there any more, and then it stops.
+      await this.sleeps(pr, true);
+      there = there.map((one) => (one.name === name ? { ...one, running: false, asleep: true } : one));
+      await this.lead(there);
+      await docker.stop(name);
+      console.log(`#${pr} sleeps`);
+    }
+  }
+
+  /** Starts those that somebody is waiting for. */
+  async wake(): Promise<void> {
+    const { docker } = this.world;
+    const asked = await this.world.asked();
+    const wanted = this.shown.filter(({ asleep, place }) => asleep && (asked[place] ?? 0) > this.world.now() - WAITS_MS);
+    for (const { pr } of wanted) {
+      const one = (await docker.list()).find((each) => each.pr === pr && each.asleep);
+      if (!one) continue;
+      try {
+        await docker.start(one.name);
+        await this.ready(pr, one.name);
+      } catch (error) {
+        console.error(`#${pr} did not wake:`, error);
+        // As if it had never been there.
+        await docker.remove(one.name);
+      }
+      await this.lead(await docker.list());
+      await this.sleeps(pr, false);
+    }
+  }
+  private async sleeps(pr: number, asleep: boolean): Promise<void> {
+    this.shown = this.shown.map((one) => (one.pr === pr ? { ...one, asleep } : one));
+    await this.world.show(this.shown);
   }
 
   private async start(pr: number, digest: string): Promise<void> {
@@ -98,10 +173,15 @@ export class Keeper {
     const [name, image] = [nameOf(pr, digest), `${this.set.image}@${digest}`];
     await docker.pull(image);
     await docker.run({ name, image, labels: labelsOf(pr, digest), network: NETWORK, env: { ORIGIN: addressOf(this.set, this.places.get(pr)!), ADDRESS_HEADER: 'CF-Connecting-IP' } });
+    await this.ready(pr, name);
+  }
+
+  private async ready(pr: number, name: string): Promise<void> {
+    const { docker } = this.world;
     for (let waited = 0; waited < STARTS_MS; waited += 1000) {
       await this.world.wait(1000);
       const one = (await docker.list()).find((each) => each.name === name);
-      if (one?.healthy) { console.log(`#${pr} runs ${one.commit ?? digest}`); return; }
+      if (one?.healthy) { console.log(`#${pr} runs ${one.commit ?? one.digest}`); return; }
       if (!one?.running || one.healthy === false) break;
     }
     throw new Error(await docker.said(name));
@@ -110,12 +190,13 @@ export class Keeper {
   private lead = (all: Container[]) => this.world.lead(all.filter(({ running }) => running).map(({ pr, name }) => ({ pr, place: this.places.get(pr)!, name })).toSorted((a, b) => a.pr - b.pr));
 
   private say(open: Open[], digests: Map<number, string | null>, kept: number[], there: Container[], starting: Set<number>): Promise<void> {
-    return this.world.show(open.map(({ pr, title, author, face, branch, head, draft }) => {
-      const runs = there.find((one) => one.pr === pr && one.running);
+    this.shown = open.map(({ pr, title, author, face, branch, head, draft }) => {
+      const runs = there.find((one) => one.pr === pr && (one.running || one.asleep));
       const digest = digests.get(pr);
       const state = !digest ? 'waiting' : starting.has(pr) ? 'starting' : !kept.includes(pr) ? 'resting' : this.failed.has(digest) ? 'failed' : 'up';
-      return { pr, place: this.places.get(pr)!, title, author, face, branch, head, draft, commit: runs?.commit ?? null, at: runs?.builtAt ?? null, state };
-    }));
+      return { pr, place: this.places.get(pr)!, title, author, face, branch, head, draft, commit: runs?.commit ?? null, at: runs?.builtAt ?? null, asleep: runs?.asleep ?? false, state };
+    });
+    return this.world.show(this.shown);
   }
 }
 
@@ -186,7 +267,7 @@ async function digestOf(image: string, tag: string): Promise<string | null> {
 
 if (import.meta.main) {
   const set = settings();
-  const { TRAEFIK = 'dokploy-traefik', ROUTES = '/routes/inkstone-previews.yml', DOOR_INSIDE = 'http://inkstone-previews-door:4690', CERT, KEY, STATE_DIR = '/state' } = process.env;
+  const { TRAEFIK = 'dokploy-traefik', ROUTES = '/routes/inkstone-previews.yml', DOOR_INSIDE = 'http://inkstone-previews-door:4690', CERT, KEY, STATE_DIR = '/state', ASKED_DIR = '/asked' } = process.env;
   const docker = new Docker();
   let [last, askedAt]: [Open[] | null, number] = [null, 0];
   const keeper = new Keeper(set, {
@@ -202,6 +283,8 @@ if (import.meta.main) {
     digest: (pr) => digestOf(set.image, `pr-${pr}`),
     lead: (all) => put(ROUTES, routes(set, DOOR_INSIDE, CERT && KEY ? { certFile: CERT, keyFile: KEY } : null, all)),
     show: (all) => put(join(STATE_DIR, STATE), JSON.stringify(all)),
+    asked: async () => await Bun.file(join(ASKED_DIR, ASKED)).json().catch(() => ({})) as Asked,
+    now: Date.now,
     wait: (ms) => Bun.sleep(ms),
   }, await Bun.file(join(STATE_DIR, STATE)).json().catch(() => []) as Shown[]);
   for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => process.exit(0));
@@ -209,7 +292,8 @@ if (import.meta.main) {
     try {
       await docker.network(NETWORK, TRAEFIK);
       await keeper.look();
-    } catch (error) { console.error(error); }
-    await Bun.sleep(EVERY_MS);
+      // Whoever waits for one does not wait for all the others as well.
+      for (let waited = 0; waited < EVERY_MS; waited += 1000) { await Bun.sleep(1000); await keeper.wake(); }
+    } catch (error) { console.error(error); await Bun.sleep(EVERY_MS); }
   }
 }

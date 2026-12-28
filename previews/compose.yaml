@@ -21,6 +21,8 @@ services:
         REPO: ${REPO:-TuuHub/inkstone}
         IMAGE: ${IMAGE:-ghcr.io/tuuhub/inkstone-preview}
         MOST: ${MOST:-12}
+        # After so many minutes without anybody a preview is stopped until it is opened again. 0 is never.
+        SLEEP: ${SLEEP:-30}
       # What the webhook of the repository is signed with.
       HOOK_SECRET: ${HOOK_SECRET:-}
     volumes: ['data:/data', 'state:/state:ro']
@@ -49,6 +51,8 @@ services:
       KEY: ${KEY:-}
     volumes:
       - state:/state
+      # Which one the door says somebody is waiting for.
+      - data:/asked:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - ${ROUTES_DIR:-/etc/dokploy/traefik/dynamic}:/routes
     mem_limit: 192m
