@@ -2852,12 +2852,13 @@ test('all spaces lie side by side, are worked in there, and are the first page f
 test.describe('the sidebar that was put away', () => {
   // Things move here as they do for most people: at the edge of the window it once came and went for as long as the pointer lay there.
   test.beforeEach(({ inside: page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
-  const button = (page: Page) => page.locator('.head').getByRole('button', { name: 'Open sidebar' });
+  // There is one, whatever is under it.
+  const button = (page: Page) => page.getByRole('button', { name: /^(?:Open|Hide) sidebar$/u });
   const search = (page: Page) => page.locator('.side .side-search');
   const away = async (page: Page) => {
-    await page.locator('.side').getByRole('button', { name: 'Hide sidebar' }).click();
+    await button(page).click();
     await page.mouse.move(700, 500);
-    await expect(button(page)).toBeVisible();
+    await expect(button(page)).toHaveAccessibleName('Open sidebar');
     await settled(page);
   };
   const settled = (page: Page) => page.evaluate(() => Promise.all(document.querySelector('.app')!.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished.catch(() => undefined))));
@@ -2894,8 +2895,7 @@ test.describe('the sidebar that was put away', () => {
       await page.waitForTimeout(500);
       await page.mouse.move(2, 400);
       await page.waitForTimeout(500);
-      const { x, y } = (await button(page).boundingBox())!;
-      await page.mouse.move(x + 10, y + 10);
+      await button(page).hover();
       await page.waitForTimeout(500);
     })).toBe(1);
     await page.mouse.move(700, 500);
@@ -2962,7 +2962,7 @@ test.describe('the sidebar that was put away', () => {
     await page.mouse.move(700, 500);
     await page.waitForTimeout(600);
     await expect(search(page)).toBeInViewport();
-    await expect(button(page)).toHaveCount(0);
+    await expect(button(page)).toHaveAccessibleName('Hide sidebar');
     expect((await page.getByRole('main').boundingBox())!.x).toBeGreaterThan(at.x + at.width);
     await away(page);
     await button(page).click();
@@ -2971,28 +2971,57 @@ test.describe('the sidebar that was put away', () => {
     await expect(search(page)).toBeInViewport();
   });
 
-  test('looks the same while it is only out for a look as when it is open, and is kept by its own button', async ({ inside: page }) => {
+  test('has one button, which stays under the pointer whatever it does, and looks the same out for a look as open', async ({ inside: page }) => {
     // Every word and sign of it that is seen, and where.
     const looks = () => page.locator('.side').evaluate((side) => [...side.querySelectorAll('.icon, .logo, span, kbd')]
       .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
       .map((one) => { const { x, y, width, height } = one.getBoundingClientRect(); return [one.textContent, x, y, width, height].join(' '); }));
+    const place = (await button(page).boundingBox())!;
+    /** It is there, seen, on top and in use. */
+    const under = async (name: string) => {
+      await expect(button(page)).toHaveAccessibleName(name);
+      expect(await button(page).boundingBox()).toEqual(place);
+      await expect(button(page)).toBeFocused();
+      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds.
+      await expect.poll(() => button(page).evaluate((element) => element.matches(':hover') && element.checkVisibility({ opacityProperty: true }))).toBe(true);
+    };
+    const press = async () => { await page.mouse.down(); await page.mouse.up(); await settled(page); };
     for (const where of ['', '/settings']) {
       if (where) { await page.goto(where); await page.locator('.side').getByRole('button', { name: 'Settings' }).waitFor(); }
       await page.mouse.move(700, 500);
       await settled(page);
       const open = await looks();
       expect(open.length).toBeGreaterThan(5);
-      await away(page);
       await button(page).hover();
-      await expect.poll(looks).toEqual(open);
-      // Its own button is not seen as well.
-      await expect(button(page)).toHaveCSS('opacity', '0');
-      await page.locator('.side').getByRole('button', { name: 'Open sidebar' }).click();
+      await press();
+      await under('Open sidebar');
+      // Whoever has just put it away does not call it by staying there.
+      await page.mouse.move(place.x + 20, place.y + 20);
+      await page.waitForTimeout(400);
+      await expect(page.locator('.app')).not.toHaveAttribute('data-peek');
+      // What the page begins with is beside it, and not under it.
+      const first = await page.locator('.sheet > .head > *').first().boundingBox();
+      if (first) expect(first.x).toBeGreaterThanOrEqual(place.x + place.width);
       await page.mouse.move(700, 500);
-      await page.waitForTimeout(600);
-      await expect(button(page)).toHaveCount(0);
+      await button(page).hover();
+      await expect(page.locator('.app')).toHaveAttribute('data-peek');
+      await expect.poll(looks).toEqual(open);
+      await under('Open sidebar');
+      await press();
+      await under('Hide sidebar');
       expect(await looks()).toEqual(open);
+      await press();
+      await under('Open sidebar');
+      await press();
+      await under('Hide sidebar');
     }
+    // Over all the spaces it is the same one.
+    await page.goto('/spaces');
+    await expect(button(page)).toHaveCount(1);
+    expect(await button(page).boundingBox()).toEqual(place);
+    await button(page).click();
+    await expect(search(page)).toBeInViewport();
+    await under('Hide sidebar');
   });
 });
 

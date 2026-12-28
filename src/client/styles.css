@@ -95,7 +95,12 @@
 :root[data-sizing] :is(.app, .desk, .spread, .strip, .head-now, .agent-bar) { transition: none; }
 :root[data-sizing] iframe { pointer-events: none; }
 
-.side { position: relative; min-width: 0; overflow: hidden; }
+.side { position: relative; grid-area: 1 / 1; min-width: 0; overflow: hidden; }
+/* One button, that stays where it is under the pointer, whatever comes and goes below it. The first line of the sidebar and that of the page begin after it. */
+.side-switch { z-index: calc(var(--z-side) + 1); display: flex; grid-area: 1 / 1; align-items: center; align-self: start; justify-self: start; margin-left: var(--space-3); pointer-events: none; }
+.side-switch > .button { pointer-events: auto; }
+.side-switch ~ .side .side-top { padding-left: var(--switch); }
+.app:not([data-side], [data-laid]) > .side-switch ~ .sheet > :is(.head, .alarm) { padding-left: calc(var(--switch) - var(--space-2)); }
 .side nav {
   position: absolute;
   inset: 0 0 0 auto;
@@ -109,10 +114,6 @@
 .app[data-peek] .side { z-index: var(--z-side); width: var(--side); overflow: visible; animation: peek var(--base) var(--ease); }
 .app[data-peek] .side::before { opacity: 1; transition: none; }
 .app[data-peek] .side nav { clip-path: inset(var(--space-2) round var(--radius-m)); }
-/* It looks as it does when it is open. Its button is not seen over it, but is still there for the pointer that called it, until that goes elsewhere. */
-.app[data-peek] .head { z-index: auto; }
-.app[data-peek] .head::after { z-index: 1; }
-.app[data-peek] .head-side:hover { position: relative; z-index: calc(var(--z-side) + 1); opacity: 0; }
 @keyframes peek { from { opacity: 0; translate: -12px 0; } }
 
 .edge { position: relative; z-index: 12; grid-row: 1; width: 9px; margin: 0 -4px; outline: 0; cursor: col-resize; touch-action: none; }
@@ -305,16 +306,19 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .head-end { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
 /* Around the page an icon stands without words, so it is larger than one beside them. */
 @media (min-width: 861px) {
-  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-l); }
-  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 20px; }
-  :is(.head, .side-top, .side-keys) .icon:not([data-of='more']) { stroke-width: 1.2; }
+  :is(.head, .side-top, .side-switch, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-l); }
+  :is(.head, .side-top, .side-switch, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 20px; }
+  :is(.head, .side-top, .side-switch, .side-keys) .icon:not([data-of='more']) { stroke-width: 1.2; }
   .head > .button-icon + .kept { margin-left: calc(var(--space-1) * -1); }
   /* On one line with the head of the page beside it. */
-  .side-top { height: 50px; padding-top: var(--space-4); }
+  :is(.side-top, .side-switch) { height: 50px; padding-top: var(--space-4); }
+  .app { --switch: calc(var(--space-3) + var(--size-l) + var(--space-2)); }
+  .app > .side-switch ~ .sheet > .head { transition: padding 220ms var(--ease), opacity var(--quick) var(--ease); }
 }
 @media (min-width: 861px) and (pointer: coarse) {
-  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-finger); }
-  :is(.head, .side-top, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 22px; }
+  .app { --switch: calc(var(--space-3) + var(--size-finger) + var(--space-2)); }
+  :is(.head, .side-top, .side-switch, .side-keys) .button-icon, .head-end > .button, .head .kept { --h: var(--size-finger); }
+  :is(.head, .side-top, .side-switch, .side-keys) .button-icon, .head-end > .button[aria-pressed], .head .kept { --icon: 22px; }
 }
 .head-end:empty { display: none; }
 /* Quiet while all is well, and plain when it is not. */
@@ -1324,8 +1328,8 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .prose[data-now] .now, .prose[data-now] .now * { color: var(--ink); }
 .prose[data-now].ProseMirror-focused > :not(p, h2, h3, h4, ul, ol, blockquote, .now, :has(.now)) { opacity: 0.4; }
 /* What is around the text is not to be seen while somebody types, see quiet.ts. What is not saved is told all the same. */
-:root:not([data-focus='off']) :is(.side > nav, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
-:root[data-quiet] :is(.side > nav, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
+:root:not([data-focus='off']) :is(.side > nav, .side-switch, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
+:root[data-quiet] :is(.side > nav, .side-switch, .side-switch > .button, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
 .prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); line-height: var(--h2); letter-spacing: var(--h2-track); }
 .prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); line-height: var(--h3); letter-spacing: var(--h3-track); }

@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { moved } from '#ui/hooks.ts';
+import { moved, useLatest } from '#ui/hooks.ts';
 import { isOver } from './shortcuts.ts';
 
 /** Whoever only comes across the button does not mean it. */
@@ -12,27 +12,27 @@ const OUT_AFTER_MS = 150;
 const IN_AFTER_MS = 300;
 
 /** Where the pointer keeps it out: on it, on its button, and in what opened from it. */
-const HERE = '.side, .head-side, .hang, dialog';
+const HERE = '.side, .side-switch, .hang, dialog';
 /** What in it keeps it out wherever the pointer is: a menu that hangs there, and a field somebody writes in. */
 const HOLDS = '[data-opened], [aria-haspopup][aria-expanded="true"], dialog[open], input:focus';
 
 /** What goes on the button. */
-export type Peeks = Required<Pick<React.DOMAttributes<HTMLElement>, 'onPointerMove' | 'onPointerLeave' | 'onPointerDown'>> & { 'data-tip': undefined };
+export type Peeks = Required<Pick<React.DOMAttributes<HTMLElement>, 'onPointerMove' | 'onPointerLeave' | 'onPointerDown'>>;
 
 /** Whether it is out, and what brings it out. `away`: it is put away, and there is a button for it. */
 export function usePeek(away: boolean, app: React.RefObject<HTMLElement | null>): [peek: boolean, peeks: Peeks] {
   const [peek, setPeek] = React.useState(false);
   const timer = React.useRef(0);
+  const isAway = useLatest(() => away);
   const peeks = React.useMemo<Peeks>(() => {
     let met: HTMLElement | null = null;
     return {
-      // What it does is seen, and words would lie over that.
-      'data-tip': undefined,
       // Not on entering: the button also comes to stand under a pointer that rests, once the sidebar is put away with the keys.
       onPointerMove: (event) => {
         if (event.pointerType !== 'mouse' || event.buttons || met === event.currentTarget || !moved(event)) return;
         met = event.currentTarget;
-        timer.current = window.setTimeout(() => setPeek(true), OUT_AFTER_MS);
+        // Whoever has just put it away with this button is still on it, and has to come anew.
+        if (isAway()) timer.current = window.setTimeout(() => setPeek(true), OUT_AFTER_MS);
       },
       onPointerLeave: () => { met = null; window.clearTimeout(timer.current); },
       onPointerDown: () => window.clearTimeout(timer.current),
@@ -51,7 +51,7 @@ export function usePeek(away: boolean, app: React.RefObject<HTMLElement | null>)
   React.useEffect(() => {
     if (!peek || !away) return;
     const side = app.current!.querySelector('.side')!;
-    let [at, going]: [Element | null, number] = [app.current!.querySelector('.head-side'), 0];
+    let [at, going]: [Element | null, number] = [app.current!.querySelector('.side-switch'), 0];
     const stays = () => Boolean(at?.closest(HERE) ?? side.querySelector(HOLDS));
     const look = () => {
       if (stays()) { window.clearTimeout(going); going = 0; }
@@ -65,7 +65,7 @@ export function usePeek(away: boolean, app: React.RefObject<HTMLElement | null>)
       if (event.key !== 'Escape' || event.isComposing || isOver() || (side.contains(event.target as Node) && (event.target as HTMLInputElement).value)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (side.contains(document.activeElement)) app.current!.querySelector<HTMLElement>('.head-side')?.focus();
+      if (side.contains(document.activeElement)) app.current!.querySelector<HTMLElement>('.side-switch > button')?.focus();
       setPeek(false);
     };
     const listening = new AbortController();

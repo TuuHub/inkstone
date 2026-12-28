@@ -84,6 +84,8 @@ export function App() {
   const laid = !narrow && route.page === 'spaces';
   const [width, setWidth] = useWidth('side', SIDE);
   const app = React.useRef<HTMLDivElement>(null);
+  /** From over all the spaces it folds back to beside a page. */
+  const turnSide = () => { setSide(laid || !side); if (laid) leaveTo(to.shelf()); };
   const [peek, peeks] = usePeek(!narrow && !side && !laid, app);
   const [command, setCommand] = React.useState(false);
   const [help, setHelp] = React.useState(false);
@@ -139,7 +141,7 @@ export function App() {
     { keys: KEYS.guide, run: turnShortcuts },
     { keys: KEYS.search, run: () => setCommand(true) },
     { keys: KEYS.help, always: true, run: () => setHelp((open) => !open) },
-    { keys: KEYS.side, run: () => { if (narrow) setDrawer(!drawer); else if (laid) shell.openSide(); else setSide(!side); } },
+    { keys: KEYS.side, run: () => { if (narrow) setDrawer(!drawer); else turnSide(); } },
     { keys: KEYS.spaces, run: () => go(to.spaces()) },
     { keys: KEYS.create, run: () => { const rooms = openTo(world); const room = rooms.find(({ id }) => id === at) ?? rooms[0]; if (room) newPost(world, { space: room.id }); } },
     { keys: KEYS.all, run: () => go(to.shelf()) },
@@ -148,7 +150,7 @@ export function App() {
     { keys: KEYS.published, run: () => go(to.shelf('published')) },
     { keys: KEYS.tags, run: () => go(to.tags()) },
     { keys: KEYS.settings, run: () => go(to.settings()) },
-    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); else if (laid) shell.openSide(); } },
+    { keys: KEYS.back, run: () => { if (route.page === 'settings') leaveSettings(); else if (route.page === 'docs') leaveDocs(); else if (route.page === 'tag') go(to.tags()); else if (laid) turnSide(); } },
   ];
   useUndoKeys();
   useShortcuts(does, ({ element, label }, items) => {
@@ -176,11 +178,10 @@ export function App() {
     sideOpen,
     tabs,
     back: under ? () => router.history.back() : undefined,
-    peeks: narrow ? undefined : peeks,
-    openSide: () => { if (narrow) setDrawer(true); else { setSide(true); if (laid) leaveTo(to.shelf()); } },
+    openSide: () => setDrawer(true),
     openCommand: () => setCommand(true),
     openHelp: () => setHelp(true),
-  }), [narrow, laid, sideOpen, setSide, tabs, under, here]);
+  }), [sideOpen, tabs, under, here]);
 
   return (
     <ShellContext.Provider value={shell}>
@@ -189,13 +190,19 @@ export function App() {
       <button type="button" className="button button-main skip" onClick={() => (sheet.current!.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]') ?? sheet.current!).focus()}>{t('Skip to content')}</button>
       <div ref={app} className="app" data-side={sideOpen || undefined} data-laid={laid || undefined} data-peek={(peek && !narrow && !laid) || undefined}>
         {narrow && <div className="veil" onClick={() => setDrawer(false)} aria-hidden="true">{(drawer || tinted) && <Tint />}</div>}
+        {!narrow && (
+          <div className="side-switch">
+            {/* Put away, the sidebar itself comes out to say what it does, and words would lie over that. */}
+            <Button icon="sidebar" label={sideOpen ? t('Hide sidebar') : t('Open sidebar')} shortcut={KEYS.side} onClick={turnSide} {...peeks} {...(!side && !laid && { 'data-tip': undefined })} />
+          </div>
+        )}
         <div
           className="side"
           inert={!sideOpen && !peek}
           // On a phone it covers the page: whatever leads somewhere shows it, also when that is where one was. It is gone with the page that comes.
           onClickCapture={({ target }) => { if (narrow && (target as Element).closest('a')?.href === window.location.href) { if (tabs) pass('in', () => setDrawer(false)); else setDrawer(false); } }}
         >
-          <Sidebar onHide={() => (narrow ? setDrawer(false) : setSide(!side))} />
+          <Sidebar onHide={() => setDrawer(false)} />
         </div>
         {!narrow && side && !laid && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
         <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>

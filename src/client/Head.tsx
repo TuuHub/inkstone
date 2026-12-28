@@ -11,12 +11,12 @@ import { Button, NARROW, useMedia } from './ui/ui.tsx';
 /** The line above a page. `back`: what this was opened from. `middle`: there it stands in the middle of the
     screen, under the camera, whatever is at its sides. `end`: what can be done, at the right. */
 export function Head({ sideOpen, back: before, middle, end, children }: { sideOpen: boolean; back?: Place | (() => void); middle?: React.ReactNode; end?: React.ReactNode; children?: React.ReactNode }) {
-  const { openSide, peeks, tabs, back = before } = useShell();
+  const { openSide, tabs, back = before } = useShell();
   const narrow = useMedia(NARROW);
   return (
     <header className="head">
       {/* On a phone there is room for one of them. */}
-      {!(narrow && back) && !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass head-side" onClick={openSide} {...peeks} />}
+      {narrow && !back && !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass" onClick={openSide} />}
       {back && <Button icon="left" label={t('Back')} shortcut={KEYS.back} className="glass" onClick={() => (typeof back === 'function' ? back() : leaveTo(back))} />}
       {children}
       {narrow && middle && <div className="head-middle">{middle}</div>}
@@ -96,12 +96,9 @@ export function useLarge(name: string): [middle: React.ReactNode, large: (node: 
   return [<Middled name={name} className="head-now" data-shown={past || undefined} aria-hidden="true" />, setNode];
 }
 
-/** What closes the sidebar. Beside the page it is put away, or kept there while it is only out for a look. On a phone it covers the page, and is closed. */
+/** What closes the sidebar on a phone, where it covers the page. Beside one, the button for that stands still over both. */
 export function Hide({ onHide }: { onHide: () => void }) {
   const narrow = useMedia(NARROW);
-  const { tabs, sideOpen } = useShell();
-  if (tabs) return null;
-  return narrow
-    ? <Button icon="close" label={t('Close')} onClick={onHide} />
-    : <Button icon="sidebar" label={sideOpen ? t('Hide sidebar') : t('Open sidebar')} shortcut={KEYS.side} onClick={onHide} />;
+  const { tabs } = useShell();
+  return narrow && !tabs && <Button icon="close" label={t('Close')} onClick={onHide} />;
 }
