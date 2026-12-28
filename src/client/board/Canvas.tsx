@@ -1008,9 +1008,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {/* Kept or taken back here too: the line at the foot of the page lies under the canvas. */}
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
-          <AstryxButton variant="ghost" size="sm" label={t('Smaller')} onClick={() => near(0.8)}>−</AstryxButton>
+          <BarTool icon="minus" label={t('Smaller')} onClick={() => near(0.8)} />
           <AstryxButton variant="ghost" size="sm" label={t('Fit the window')} tooltip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</AstryxButton>
-          <AstryxButton variant="ghost" size="sm" label={t('Larger')} onClick={() => near(1.25)}>+</AstryxButton>
+          <BarTool icon="plus" label={t('Larger')} onClick={() => near(1.25)} />
         </div>
       </div>
       {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} onDrag={carry} />}
