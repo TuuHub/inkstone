@@ -1117,14 +1117,85 @@ test('of two that are the same, the one in the hand is what is moved, also when 
   await expect.poll(kinds).toBe('One, Two, Three, One!');
   // One that is left there and put elsewhere as well is another too.
   await take();
-  await page.keyboard.down('Control');
+  const copies = await page.evaluate(() => /Mac/u.test(navigator.platform)) ? 'Alt' : 'Control';
+  await page.keyboard.down(copies);
   await page.mouse.down();
   await page.mouse.move(three.x, three.y + three.height - 4, { steps: 8 });
   await expect(page.locator('.ed-hand')).toHaveAttribute('data-copies');
   await page.mouse.up();
-  await page.keyboard.up('Control');
+  await page.keyboard.up(copies);
   await expect.poll(kinds).toBe('One, Two, Three, One!, One');
   expect(await text.evaluate((element) => { const { doc } = (element as HTMLElement & { editor: Editor }).editor.state; return new Set(doc.children).size === doc.childCount; })).toBe(true);
+});
+
+test('whatever somebody else does at once, a block in the hand or with its menu open is never taken for another', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two', 'Three']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Four');
+  await expect(page).toHaveURL(/\/p\//u);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs).toContainText('Four');
+  await page.bringToFront();
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim()).filter(Boolean).join(', '));
+  const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
+  /** One after the other, but they come here together, as after a while without a connection. */
+  const they = (words: string, { before, more, gone, next }: { before?: string; more?: string; gone?: boolean; next?: string }) => theirs.evaluate((element, { words, before, more, gone, next }) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    const { doc: shared } = (view.state as unknown as Record<string, { doc: { transact: (work: () => void) => void } }>)['y-sync$']!;
+    const at = (words: string) => { let found = -1; view.state.doc.forEach((node, pos) => { if (node.textContent === words) found = pos; }); return found; };
+    const write = (words: string, more: string) => view.dispatch(view.state.tr.insertText(more, at(words) + 1 + words.length));
+    shared.transact(() => {
+      if (more) write(words, more);
+      if (before) view.dispatch(view.state.tr.insert(at(words + (more ?? '')), schema.nodes.paragraph!.create(null, schema.text(before))));
+      if (gone) { const pos = at(words); view.dispatch(view.state.tr.delete(pos, pos + view.state.doc.nodeAt(pos)!.nodeSize)); }
+      if (next) write(next, '?');
+    });
+  }, { words, before, more, gone, next });
+  const take = async (words: string) => {
+    const box = (await line(words).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && Math.abs(grip.y + grip.height / 2 - box.y - box.height / 2); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+  };
+  const carry = async (words: string, onto: string) => {
+    await take(words);
+    await page.mouse.down();
+    const to = (await line(onto).boundingBox())!;
+    await page.mouse.move(to.x, to.y + 4, { steps: 8 });
+    await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  };
+  // One like it comes before it while it is written in.
+  await carry('Three', 'One');
+  await they('Three', { more: '!', before: 'New' });
+  await expect.poll(kinds).toBe('One, Two, New, Three!, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('Three!, One, Two, New, Four');
+  // It goes while the one after it is written in: nothing is left in the hand.
+  await carry('Two', 'One');
+  await they('Two', { gone: true, next: 'New' });
+  await expect.poll(kinds).toBe('Three!, One, New?, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('Three!, One, New?, Four');
+  // What the menu says is done to the block it was asked of.
+  await take('One');
+  await page.locator('.ed-grip').click();
+  await they('One', { more: '!', before: 'Newer' });
+  await expect.poll(kinds).toBe('Three!, Newer, One!, New?, Four');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect.poll(kinds).toBe('Three!, Newer, New?, Four');
+  await take('Newer');
+  await page.locator('.ed-grip').click();
+  await they('Newer', { gone: true });
+  await expect.poll(kinds).toBe('Three!, New?, Four');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await kinds()).toBe('Three!, New?, Four');
 });
 
 test('what is carried is as wide as it is in what holds it, and what plays in it is not fetched anew', async ({ inside: page }) => {
@@ -1164,6 +1235,28 @@ test('what is carried is as wide as it is in what holds it, and what plays in it
   await page.mouse.move(box.x + 40, box.y + 40, { steps: 4 });
   await expect(carried.locator('.ed-audio')).toHaveCount(1);
   await expect(carried.locator('[src]:is(audio, video)')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(carried).toHaveCount(0);
+
+  // A film held upright stands in the middle of the line, also while it is carried.
+  await text.evaluate((element) => {
+    const { editor } = element as HTMLElement & { editor: Editor };
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'video') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, null, { ...node.attrs, w: 360, h: 640 })); });
+  });
+  const film = text.locator('.ed-video video').first();
+  await expect(film).toHaveAttribute('data-tall');
+  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect.poll(() => film.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(1);
+  const tall = (await film.boundingBox())!;
+  await page.mouse.move(tall.x + 20, Math.max(tall.y + 14, 120));
+  await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && grip.y + grip.height > tall.y && grip.y < tall.y + 60; }).toBe(true);
+  await page.locator('.ed-grip').hover();
+  const from = (await page.locator('.ed-grip').boundingBox())!;
+  const [left, top] = [from.x + from.width / 2, from.y + from.height / 2];
+  await page.mouse.down();
+  await page.mouse.move(left + 30, top + 10, { steps: 4 });
+  await expect.poll(async () => { const [now, was] = [(await carried.locator('canvas').boundingBox())!, (await film.boundingBox())!]; return [now.x - was.x, now.width - was.width].map(Math.round); }).toEqual([30, 0]);
   await page.keyboard.press('Escape');
   await page.mouse.up();
 });

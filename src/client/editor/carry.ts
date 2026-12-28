@@ -17,6 +17,7 @@ import { frameOf, onScroll, scrollerOf } from '../scroll.ts';
 import { Field, onItsWay, seenOf, standingAt, type Aim, type Span, type Standing } from './aim.ts';
 import { twinOf } from './blocks.ts';
 import { endStep } from './paste.ts';
+import { whereabouts } from './whereabouts.ts';
 
 interface Point { x: number; y: number }
 
@@ -75,6 +76,8 @@ function copyOf(from: Element): Element {
       const still = document.createElement('canvas');
       [still.width, still.height] = [one.videoWidth, one.videoHeight];
       still.style.cssText = `display: block; width: ${one.offsetWidth}px; height: ${one.offsetHeight}px; border-radius: ${getComputedStyle(one).borderRadius}`;
+      // By that it stands in the middle.
+      still.toggleAttribute('data-tall', one.hasAttribute('data-tall'));
       still.getContext('2d')?.drawImage(one, 0, 0);
       if (at) other.replaceWith(still); else return still;
     }
@@ -279,11 +282,13 @@ class Carrying {
   #then = 0;
   #since = 0;
   #doc: ProseMirrorNode;
+  readonly #where: () => number | null;
 
   constructor(private view: EditorView, private host: HTMLElement, private source: Standing, span: Span, at: Point) {
     this.#field = new Field(view);
     this.#at = at;
     this.#doc = view.state.doc;
+    this.#where = whereabouts(view, source.pos);
     this.#card = new Card(view, source, span, at, host);
     this.#line = new Line(host);
     this.#fade();
@@ -333,39 +338,16 @@ class Carrying {
   /** Somebody else has written meanwhile: whether it is still there. */
   changed(): boolean {
     const { doc } = this.view.state;
-    const before = this.#doc;
-    if (doc === before) return true;
+    if (doc === this.#doc) return true;
     this.#doc = doc;
-    let found: number | null = null;
-    // What did not change is the very same as before, wherever it is by now.
-    doc.descendants((node, pos) => {
-      if (node === this.source.node) found = pos;
-      return found === null && !node.inlineContent;
-    });
-    const source = found === null ? this.#written(before, doc) : standingAt(this.view, this.source.node, found);
+    const pos = this.#where();
+    const source = pos === null ? null : standingAt(this.view, doc.nodeAt(pos)!, pos);
     if (!source) return false;
     const same = source.parts.every((part, at) => part === this.source.parts[at]);
     this.source = source;
     if (!same) this.#fade();
     this.#look(true);
     return true;
-  }
-
-  /** Somebody wrote in it: what stands for it on the page is still the same. That may have gone to another as well, but not to one that was there before. */
-  #written(before: ProseMirrorNode, doc: ProseMirrorNode): Standing | null {
-    const { node: { type }, parts: [first] } = this.source;
-    const others = new Set<ProseMirrorNode>();
-    before.descendants((node) => { others.add(node); return !node.inlineContent; });
-    let source: Standing | null = null;
-    doc.descendants((node, pos) => {
-      if (source) return false;
-      if (node.type === type && !others.has(node)) {
-        const one = standingAt(this.view, node, pos);
-        if (one?.parts[0] === first) source = one;
-      }
-      return !node.inlineContent;
-    });
-    return source;
   }
 
   #look(anew = false): void {
