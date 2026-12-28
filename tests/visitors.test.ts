@@ -289,19 +289,59 @@ test('what they write has an end', async () => {
 });
 
 test('its address, passed on, brings a picture and a line', async () => {
-  const crawler = browser((await place()).at);
+  const { at } = await place();
+  const crawler = browser(at);
   for (const [path, encoding] of [['/', 'gzip'], ['/', 'identity'], ['/p/any', 'gzip']] as const) {
     const answer = await crawler.ask('GET', path, undefined, { 'accept-encoding': encoding });
     expect(answer.headers.get('content-type')).toStartWith('text/html');
     const page = await answer.text();
     expect(page.match(/og:image"/gu)).toHaveLength(1);
-    expect(page).toContain('content="http://localhost:4798/share.png"');
+    expect(page).toContain('content="http://localhost:4798/card.jpg"');
   }
-  const picture = await crawler.ask('GET', '/share.png');
-  const bytes = new DataView(await picture.arrayBuffer());
-  expect([picture.status, picture.headers.get('content-type'), bytes.getUint32(16), bytes.getUint32(20)]).toEqual([200, 'image/png', 2400, 1260]);
+  const picture = await crawler.ask('GET', '/card.jpg');
+  const bytes = Buffer.from(await picture.arrayBuffer());
+  // How large it is stands where its lines begin.
+  const lines = bytes.indexOf(Buffer.from([0xFF, 0xC0]));
+  expect([picture.status, picture.headers.get('content-type'), bytes.readUInt16BE(lines + 7), bytes.readUInt16BE(lines + 5)]).toEqual([200, 'image/jpeg', 2400, 1260]);
+  // Whoever passed it on before asks for the picture that there was then.
+  const before = await real(`${at}/share.png`, { redirect: 'manual' });
+  expect([before.status, before.headers.get('location')]).toEqual([301, '/card.jpg']);
   // A post read there has a card of its own.
-  expect(await (await crawler.ask('GET', '/read/')).text()).not.toContain('/share.png');
+  expect(await (await crawler.ask('GET', '/read/')).text()).not.toContain('/card.jpg');
+});
+
+test('in each language the first page says what it is to whoever looks for it, and a line worth reading to whoever is sent it', async () => {
+  const site = 'http://localhost:4798';
+  const crawler = browser((await place()).at);
+  /** How wide it is in a list of results: letters of Chinese and Japanese are twice as wide. */
+  const wide = (text: string) => [...text].reduce((sum, letter) => sum + (letter.codePointAt(0)! > 0x2E7F ? 2 : 1), 0);
+  const seen = new Set<string>();
+  for (const [tongue, locale, says] of [['en', 'en_US', /open-source.*notes|notes.*open-source/iu], ['zh', 'zh_CN', /开源.*笔记|笔记.*开源/u], ['ja', 'ja_JP', /オープンソース.*ノート|ノート.*オープンソース/u]] as const) {
+    const page = await (await crawler.ask('GET', `/${tongue}`)).text();
+    const meta = (name: string) => new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`, 'u').exec(page)?.[1] ?? '';
+    const title = /<title>([^<]*)</u.exec(page)![1]!;
+    const about = meta('description');
+    expect(title).toStartWith('Inkstone - ');
+    expect(`${title} ${about}`).toMatch(says);
+    // As much as a result has room for, and not half of it.
+    expect(wide(title)).toBeLessThanOrEqual(62);
+    expect(wide(about)).toBeGreaterThan(100);
+    expect(wide(about)).toBeLessThanOrEqual(166);
+    // Under the picture the name of the site stands already, and there is room for two lines.
+    expect(meta('og:title')).not.toContain('Inkstone');
+    expect(wide(meta('og:title'))).toBeLessThanOrEqual(40);
+    expect(wide(meta('og:description'))).toBeLessThanOrEqual(125);
+    expect([meta('og:locale'), meta('og:image'), meta('og:url')]).toEqual([locale, `${site}/card.jpg`, `${site}/${tongue}`]);
+    expect(meta('og:image:alt').length).toBeGreaterThan(8);
+    for (const text of [title, about, meta('og:title'), meta('og:description'), meta('og:image:alt')]) { expect(seen.has(text), text).toBe(false); seen.add(text); }
+    const [, app] = (JSON.parse(/ld\+json">(.*?)<\/script>/u.exec(page)![1]!) as { '@graph': { featureList: string[]; inLanguage: string }[] })['@graph'];
+    expect(app!.inLanguage).toBe(tongue);
+    expect(app!.featureList.length).toBeGreaterThan(12);
+    for (const feature of app!.featureList) expect(page).toContain(feature);
+  }
+  // Each address of it names the same page in the others.
+  const map = await (await crawler.ask('GET', '/sitemap.xml')).text();
+  for (const path of ['/', '/en', '/zh', '/ja', '/privacy/ja']) expect(new RegExp(`<loc>${site}${path}</loc>(?:<xhtml:link [^>]*/>){4}</url>`, 'u').test(map), path).toBe(true);
 });
 
 test('a search engine finds the first page and the manual in both languages, and nothing else', async () => {
@@ -313,7 +353,7 @@ test('a search engine finds the first page and the manual in both languages, and
     const one = (pattern: RegExp) => pattern.exec(page)?.[1];
     return { page, left: /name="robots" content="noindex"/u.test(page) || answer.headers.get('x-robots-tag') === 'noindex', lang: one(/<html lang="(\w+)"/u), title: one(/<title>([^<]*)</u), at: one(/rel="canonical" href="([^"]*)"/u), facts: one(/ld\+json">(.*?)<\/script>/u) };
   };
-  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - A writing workspace for humans and AI', at: `${site}/` });
+  expect(await read('/')).toMatchObject({ left: false, lang: 'en', title: 'Inkstone - Open-source writing workspace for humans and AI', at: `${site}/` });
   expect(await read('/', { 'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8' })).toMatchObject({ lang: 'zh', at: `${site}/` });
   const astro = await read('/docs/astro');
   expect(astro).toMatchObject({ left: false, lang: 'en', title: 'Publish to Astro - Inkstone docs', at: `${site}/docs/astro` });

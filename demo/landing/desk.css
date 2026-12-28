@@ -283,10 +283,10 @@ span[data-links] { text-decoration: underline 1px transparent; text-underline-of
 .bar i { display: flex; align-items: center; justify-content: center; gap: 2.4em; min-width: 4.4em; height: 4.4em; border-radius: 2.2em; background: var(--raise); box-shadow: 0 0 0 0.5px var(--edge-line), 0 0.6em 1.6em -0.6em var(--falls); }
 .bar i + i { min-width: 8.8em; }
 .bar .icon { width: 1.9em; height: 1.9em; }
-.glass .cover { height: 15em; clip-path: inset(0 round 1.2em); }
-.glass strong { display: block; margin: 0.5em 0 0; font: 650 2.9em/1.35 var(--sans); }
-.glass .about { margin: 0.6em 0 1.1em; font-size: 1.4em; }
-.glass p { font: 400 1.95em/1.75 var(--sans); }
+.glass .cover { height: 20em; clip-path: inset(0 round 1.2em); }
+.glass strong { display: block; margin: 0.5em 0 0; font: 650 3.3em/1.35 var(--sans); }
+.glass .about { margin: 0.6em 0 0.9em; font-size: 1.6em; }
+.glass p { font: 400 2.25em/1.7 var(--sans); }
 .glass p + p { margin-top: 0.4em; }
 :lang(en) .glass p { line-height: 1.5; }
 .glass > :is(strong, p) { transition: opacity 500ms; }
@@ -330,16 +330,24 @@ span[data-links] { text-decoration: underline 1px transparent; text-underline-of
   /* The other device lies beside the text, not on it. */
   .far-screen { left: calc(-0.88 * var(--phone)); }
 }
+/* For a finger the app has its buttons as round as they are high (packages/ui). */
+@media (max-width: 760px), (pointer: coarse) {
+  .desk-does, .choice button, .lend-may, .lend-foot button { padding-inline: 1em; border-radius: 1em; }
+  .lend .publish, .lend-ask { border-radius: 1.2em; }
+  .lend-ask { padding-left: 1em; }
+  .lend-ask button { border-radius: 0.9em; }
+  .lend-may { padding-inline: 0.8em 0.6em; }
+}
 /* --- On a phone it is the app as it is there: the sheet alone, from the claim down past the edge of the screen --- */
 @media (max-width: 760px) {
-  .desk { --pad: 18px; --side: 17em; --rest: 28.4em; --col: calc(100vw - 24px - 2 * var(--pad)); --fits: min(var(--col) / 2.5, 100svh - var(--desk-y) - var(--rest)); font-size: 15px; border-radius: 18px; }
-  :lang(en) .desk { --rest: 30em; }
-  .pinned .desk { left: 12px; right: 12px; bottom: -24px; }
+  .desk { --pad: 18px; --side: 17em; --rest: 31.4em; --col: calc(100vw - 24px - 2 * var(--pad)); --fits: min(var(--col) / 2.5, 100svh - var(--desk-y) - var(--rest)); font-size: 15px; border-radius: 18px; }
+  :lang(en) .desk { --rest: 33em; }
+  .pinned .desk { left: 12px; right: 12px; bottom: calc(-24px - var(--below)); }
   .board { inset: 0; border-radius: inherit; }
   .desk[data-lists] .board { translate: var(--side); }
   .desk-top { padding: 0 0.5em; }
   .desk-top .desk-does ~ i { display: none; }
-  .side { padding-bottom: calc(24px + 100lvh - 100svh); }
+  .side { padding-bottom: calc(24px + var(--below) + 100lvh - 100svh); }
   .sheet { margin-top: 0; }
   .sheet > p { font-size: min(16.5px, calc(var(--col) / 20.05)); line-height: 1.75; }
   :lang(en) .sheet > p { font-size: 16px; line-height: 1.5; }
@@ -356,8 +364,9 @@ span[data-links] { text-decoration: underline 1px transparent; text-underline-of
   .sheet > :is(strong, .about) { translate: 0 calc(-1 * var(--up, 0px)); transition: opacity 400ms, translate 700ms var(--ease); }
   .desk .sheet > p { translate: 0 calc(-1 * var(--up, 0px) - var(--more, 0px)); transition: opacity 500ms, translate 700ms var(--ease); }
   .advice { transform: translateY(calc(-1 * var(--up, 0px))); }
-  .far-screen { --phone: min(34vw, 18vh); left: auto; right: 16px; top: 288px; bottom: auto; }
-  :lang(en) .far-screen { top: 338px; }
+  /* Above the bar with the address, however large that is. */
+  .far-screen { --phone: min(34vw, 17vh); left: auto; right: 16px; bottom: calc(24px + var(--below) + 100lvh - 100svh + 20px); }
+  @supports (height: 1svh) { .far-screen { --phone: min(34vw, 17svh); } }
   .lend { top: 3.4em; right: 0.6em; width: min(22em, 100% - 1.2em); max-width: none; }
   .lend.find { top: 3.6em; width: calc(100% - 1.2em); }
   .desk input { font-size: 16px; }
