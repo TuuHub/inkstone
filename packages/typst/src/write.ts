@@ -44,8 +44,10 @@ const plain = (text: string) => text.replace(/[\\#$*_`@<>[\]~"']/gu, '\\$&').rep
 const label = (name: string) => (/^[\p{L}\p{N}_:.-]*[\p{L}\p{N}_-]$/u.test(name) ? `<${name}>` : `label(${quoted(name)})`);
 const indented = (text: string, by = '  ') => text.replace(/\n(?=[^\n])/gu, `\n${by}`);
 const letters = (text: string) => /[\p{L}\p{N}]/u.test(text);
+/** Whether it ends in brackets that belong to code. What is between the first of them and the last can be anything. */
+const isCode = (text: string) => /[)\]]$/u.test(text) && /(?:^|[^\\])#[\w.]+(?:\(.*(?:\)|\)\[.*\])|\[.*(?:\]|\]\(.*\)))$/su.test(text);
 /** After code, what would be read as more of it. */
-const joined = (parts: string[]) => parts.reduce((all, next) => `${all}${/^[([.;]/u.test(next) && /(?:^|[^\\])#[\w.]+(?:\(.*\)|\[.*\])+$/su.test(all) ? ';' : ''}${next}`, '');
+const joined = (parts: string[]) => parts.reduce((all, next) => `${all}${/^[([.;]/u.test(next) && isCode(all) ? ';' : ''}${next}`, '');
 const fence = (text: string, least: number) => '`'.repeat(Math.max(least, ...[...text.matchAll(/`+/gu)].map(([run]) => run.length + 1)));
 
 const PX = 0.75;

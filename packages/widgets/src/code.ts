@@ -3,7 +3,7 @@
 /** A component, a whole page of HTML, or a part of one. */
 export type Kind = 'jsx' | 'page' | 'piece';
 
-const PAGE = /^\s*(?:<!--[\s\S]*?-->\s*)*<(?:!doctype\s+html|html|head|body)\b/iu;
+const PAGE = /^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<(?:!doctype\s+html|html|head|body)\b/iu;
 const MODULE = /^\s*(?:import\b[\s\S]*?\bfrom\s*['"]|import\s*['"]|export\s+(?:default|const|function)\b)/mu;
 const DRAWS = /return\s*\(?\s*<|=>\s*\(?\s*<|createElement\(|createRoot\(/u;
 const COMPONENT = /(?:^|\n)\s*(?:export\s+default\s+)?(?:function\s+[A-Z]\w*\s*\(|(?:const|let|var)\s+[A-Z]\w*\s*(?::[^=]+)?=\s*(?:\([^)]*\)|\w+|React\.memo\(|memo\()[^\n]*=>|class\s+[A-Z]\w*\s+extends)/u;
@@ -17,7 +17,7 @@ export function codeIn(text: string): string {
 /** Null when it is nothing that would run or draw. */
 export function kindOf(code: string): Kind | null {
   if (PAGE.test(code)) return 'page';
-  if (/^\s*(?:<!--[\s\S]*?-->\s*)*<(?:svg|style|script|div|section|main|article|canvas|figure|h[1-6]|p|button|link|table|ul)\b/iu.test(code)) return 'piece';
+  if (/^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<(?:svg|style|script|div|section|main|article|canvas|figure|h[1-6]|p|button|link|table|ul)\b/iu.test(code)) return 'piece';
   if ((MODULE.test(code) || COMPONENT.test(code)) && DRAWS.test(code)) return 'jsx';
   return null;
 }
