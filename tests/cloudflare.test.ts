@@ -11,6 +11,7 @@ import its from '../cloudflare/wrangler.jsonc';
 import app from '../package.json';
 import ours from '../wrangler.jsonc';
 import { ELSEWHERE } from '#core/server/edge.ts';
+import { typeOf } from '#core/server/files.ts';
 import { isNewer } from '#core/shared/version.ts';
 
 const trials = ['1.0.0-beta.4', '1.0.0-beta.10', '1.0.0-beta.9'];
@@ -92,6 +93,9 @@ test('what is missing comes to the app, which lets nobody keep that', () => {
   expect(never.filter((glob: string) => !['', 'a', 'a/b.txt'].every((some) => ELSEWHERE.test(glob.replaceAll('*', some))))).toEqual([]);
   // And nothing that would be told to keep it.
   expect(never.filter((glob: string) => /^\/(?:assets|faces|parts|media|api|\*$)/u.test(glob))).toEqual([]);
+  // One with a star at its front is about ours as well, so nothing that is kept, or made here, ends like that.
+  expect(never.filter((glob: string) => glob.startsWith('/*') && !/^\/\*\.\w+$/u.test(glob))).toEqual([]);
+  expect(never.filter((glob: string) => glob.startsWith('/*') && (typeOf('a'.repeat(32) + glob.slice(2)) || /\.(?:js|css|woff2?|svg|png|webp|html|json|xml|txt|md|db|jsx|zip|webmanifest)$/u.test(glob)))).toEqual([]);
   expect(ours.assets.run_worker_first.filter((path: string) => path === '/*' || path.startsWith('/assets'))).toEqual([]);
 });
 

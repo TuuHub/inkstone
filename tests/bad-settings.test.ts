@@ -67,5 +67,5 @@ test('how much of the bucket it may fill is a number, or no end', async () => {
 
 test('the address of the bucket is one that readers can open', async () => {
   for (const MEDIA_URL of ['media.example.com', 'http://media.example.com', 'https://media.example.com/?a=b']) expect([MEDIA_URL, ...await says({ MEDIA_URL })]).toEqual([MEDIA_URL, 503, expect.stringContaining('MEDIA_URL')]);
-  for (const MEDIA_URL of ['', 'https://media.example.com', 'https://media.example.com/']) expect((await says({ MEDIA_URL }))[0]).toBe(200);
+  for (const MEDIA_URL of ['', 'https://media.example.com', 'https://media.example.com/', 'https://media.example.com/?', 'https://media.example.com/#']) expect((await says({ MEDIA_URL }))[0]).toBe(200);
 });

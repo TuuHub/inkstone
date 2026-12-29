@@ -63,7 +63,7 @@ Do this before you add passkeys: they belong to one address. In the Cloudflare d
 
 ### Pictures from an address of their own
 
-Only worth it for a site with many readers: each picture they look at is a request, and this takes all of those off the day's share. In the Cloudflare dashboard, open the bucket under R2, then **Settings**, and connect a custom domain such as `media.example.com`. Then add a variable named `MEDIA_URL` with `https://media.example.com` to your Worker. Published posts load their files from there from then on.
+Only worth it for a site with many readers: each picture they look at is a request, and this takes all of those off the day's share. In the Cloudflare dashboard, open the bucket under R2, then **Settings**, and connect a custom domain such as `media.example.com`. Then add a variable named `MEDIA_URL` with `https://media.example.com` to your Worker. Published posts load their pictures, films and sound from there from then on. PDFs and SVGs still come through Inkstone.
 
 A file you throw out may still open at that address for a while, as Cloudflare keeps copies near your readers.
 

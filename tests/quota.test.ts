@@ -80,6 +80,7 @@ test('an agent that waits for news asks seldom while nobody is there, and often 
   quiet(world);
 });
 
+const pollBy = async (world: Awaited<ReturnType<typeof first>>['world'], key: string, params: object) => await (await world.request('/mcp', { method: 'POST', headers: { origin: world.origin, authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'events/poll', params }) })).json() as { result: { events: unknown[]; truncated: boolean } };
 /** An agent that asks for news as the answers tell it to, and somebody who has a page open. */
 async function asking() {
   const { world, me } = await first();
@@ -95,7 +96,7 @@ async function asking() {
   const say = (text: string) => line.tx(crypto.randomUUID(), { post, body: post, text, asks: 'Waits', parent: null }, 'create', 'remark');
   /** Null while it stays open. */
   const soon = <Of>(coming: Promise<Of>) => Promise.race([coming, Bun.sleep(50).then(() => null)]);
-  return { world, me, agent, line, awake, poll, say, soon };
+  return { world, me, agent, key, post, line, awake, poll, say, soon };
 }
 
 test('while somebody is there an agent that goes on asking is kept waiting, and told the moment there is something', async () => {
@@ -137,6 +138,29 @@ test('an agent is not kept waiting that asks for several things in turn, or look
   await world.advance(10 * 60_000);
   await awake();
   expect(await soon(poll(cursor, { all: true }))).not.toBeNull();
+  quiet(world);
+});
+
+test('nothing is kept waiting with others behind it', async () => {
+  const { world, me, poll, soon } = await asking();
+  const { result: { cursor } } = await poll();
+  const one = { jsonrpc: '2.0', method: 'events/poll', params: { name: 'comment.created', cursor } };
+  const { key } = (await me.ask('POST', '/api/agents', { name: 'Many', may: 'write' })).data as { key: string };
+  const batch = await soon(me.ask('POST', '/mcp', [{ ...one, id: 1 }, { ...one, id: 2 }, { ...one, id: 3 }], { authorization: `Bearer ${key}` }));
+  expect(batch?.data).toHaveLength(3);
+  quiet(world);
+});
+
+test('one that is kept waiting is not told what is older than it wants', async () => {
+  const { world, key, line, post, poll, soon } = await asking();
+  const { result: { cursor } } = await poll();
+  const coming = pollBy(world, key, { name: 'comment.created', cursor, arguments: {}, maxAgeMs: 1000 });
+  expect(await soon(coming)).toBeNull();
+  // Said a minute ago, where there was no line.
+  await line.send({ type: 'tx', tx: { id: crypto.randomUUID(), model: 'remark', record: crypto.randomUUID(), op: 'create', set: { post, body: post, text: 'Long ago', asks: 'Waits', parent: null }, at: new Date(Date.now() - 60_000).toISOString() } });
+  expect(await soon(coming)).toBeNull();
+  await world.advance(25_000);
+  expect((await coming).result).toMatchObject({ events: [], truncated: true });
   quiet(world);
 });
 
@@ -462,6 +486,18 @@ test('no more files are taken in than cost nothing, unless whoever runs it wants
   expect((await me.ask('GET', '/api/me')).text).toContain('MEDIA_GB');
   world.deploy({ LINK_KEY: 'rain on the roof' });
   expect((await person(world).ask('GET', '/health')).status).toBe(200);
+});
+
+test('what the Worker has more to say of than the bucket is still taken from it', async () => {
+  const { world } = await first({ env: { MEDIA_URL: 'https://media.example.com/?' } });
+  const { app } = world.make().it as unknown as { app: { files: { outside(of: string): string } } };
+  const outside = (ending: string) => {
+    const name = `${'a'.repeat(32)}.${ending}`;
+    world.db.query("INSERT OR IGNORE INTO files (name, size, place) VALUES (?, 1, 'here')").run(name);
+    return app.files.outside(`${world.origin}/media/${name}`) === `https://media.example.com/${name}`;
+  };
+  expect(['png', 'webp', 'jpg', 'mp4', 'mp3'].map(outside)).toEqual([true, true, true, true, true]);
+  expect(['svg', 'pdf', 'mov', 'html'].map(outside)).toEqual([false, false, false, false]);
 });
 
 test('where the bucket has an address of its own, readers take pictures from there and the Worker is not asked', async () => {

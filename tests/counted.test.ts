@@ -119,6 +119,10 @@ test('an agent that went away while it waited is not taken for one that listens,
   await waits;
   expect(listens()).toEqual([]);
   expect(starts().states().some(({ listens: does }) => does)).toBe(false);
+  // Nor is one waited for that was gone before it began.
+  const over = events.wait(agent, 60_000, () => false, gone.signal).then(() => 'over');
+  expect(await Promise.race([over, Bun.sleep(500).then(() => 'waits')])).toBe('over');
+  expect(listens()).toEqual([]);
 });
 
 test('when to look for reminders is written down the next time, where it could not be at first', async () => {

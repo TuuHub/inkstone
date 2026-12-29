@@ -194,8 +194,16 @@ try {
   await cost('what else a post says of itself', [130, 8], () => get(`/api/posts/${post}/links`, { headers: owner }), { more: ASKED });
 
   // --- Whoever works for them, and what goes by itself ---------------------------------------------
-  await cost('an agent asking for news', [90, 4], () => tool('events/poll', { name: 'comment.created' }), { more: ASKED });
-  await cost('an agent asking again', [8, 1], () => tool('events/poll', { name: 'comment.created' }), { asleep: false, more: ASKED });
+  let cursor = '';
+  await cost('an agent asking for news', [90, 4], async () => { ({ cursor } = JSON.parse(await tool('events/poll', { name: 'comment.created' })).result); }, { more: ASKED });
+  // Somebody is there, so it is kept waiting, and that is how it asks all day.
+  mine.say({ type: 'awake', is: true, zone: 'UTC', tongue: 'en' });
+  await Bun.sleep(300);
+  const HELD_S = 25;
+  const asked = Date.now();
+  await cost('an agent asking again', [15, 1], () => tool('events/poll', { name: 'comment.created', cursor }), { asleep: false, more: ASKED });
+  const held = (Date.now() - asked) / 1000;
+  check(`it was kept waiting for ${Math.round(held)} seconds`, held >= HELD_S);
   await cost('an agent reading a post', [150, 8], () => tool('tools/call', { name: 'read_post', arguments: { post } }), { more: ASKED });
   // Each text is one row. The words are in there and nowhere else.
   await cost('an agent looking for a word', [1200, 8], () => tool('tools/call', { name: 'find', arguments: { words: 'number rain in the town' } }), { more: ASKED });
@@ -215,7 +223,7 @@ try {
     ['another reader', 10_000], ['a reader, first of all', 1000], ['a post that is read', 4000], ['a file that is looked at', 15_000], ['somebody looking for a way in', 5000], ['and where few look', 500], ['waking up', 1500],
     ['the page of the app', 206], ['who it is', 206], ['the app, opened anew', 6], ['the app, opened again', 200], ['somebody who looks at the page', 300], ['and still does', 5000], ['a post that is opened', 300],
     ['the first words', 500], ['ten seconds of typing', 3 * 3 * 360], ['ten seconds of typing beside others', 3 * 360], ['what else a post says of itself', 300], ['who else is at a post', 300],
-    ['an agent asking for news', 1000], ['an agent asking again', 8000 * 5 / 25], ['an agent reading a post', 500], ['an agent looking for a word', 300], ['an alarm', 600], ['a file that comes in', 50],
+    ['an agent asking for news', 1000], ['an agent asking again', 8000 * 5 / HELD_S], ['an agent reading a post', 500], ['an agent looking for a word', 300], ['an alarm', 600], ['a file that comes in', 50],
   ];
   const all = { worker: 0, object: 0, read: 0, written: 0, a: 0, b: 0 };
   for (const [what, times] of day) {

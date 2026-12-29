@@ -51,6 +51,8 @@ const isWorth = (size: number, before: number) => size <= before * (1 - GAIN);
 /** A file nobody names may still be on its way into a text: a browser that was offline remembers it for so long. */
 const REST_MS = TRASH_DAYS * 24 * 60 * 60_000;
 export const HERE = 'here';
+/** What needs no more than the bucket says of it. A paper is taken away under its name, an SVG may run nothing, and a MOV is called an MP4: that is said in `mediaHeaders`. */
+const PLAIN = /\.(?:webp|png|jpg|gif|avif|mp3|m4a|wav|ogg|mp4|webm)$/u;
 
 export const typeOf = (name: string): string | null => {
   const ending = name.match(MEDIA_NAME)?.[1];
@@ -540,7 +542,10 @@ export class Files {
     const open = new Map<string, string>(this.ground.openAt ? [[HERE, `${this.ground.openAt}/`]] : []);
     for (const { id, public: address, prefix } of [...this.db.query<BucketRow, []>('SELECT * FROM buckets').all(), ...(this.fixed ? [{ ...this.fixed, id: idOf(this.fixed) }] : [])]) if (address) open.set(id, `${address}/${prefix}`);
     const place = this.db.query<{ place: string }, [string]>('SELECT place FROM files WHERE name = ?');
-    const baseOf = (name: string) => (open.size ? open.get(place.get(name)?.place ?? '') : undefined);
+    const baseOf = (name: string) => {
+      const at = open.size ? place.get(name)?.place : undefined;
+      return at === undefined || (at === HERE && !PLAIN.test(name)) ? undefined : open.get(at);
+    };
     const media = `${origin.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/media/([a-f0-9]{32}\\.\\w+)`;
     // In JSON, where every quote has a stroke before it.
     const whole = !this.ground.small ? said : said.replaceAll(new RegExp(`<img (?:[^<>]*? )?src=\\\\"${media}\\\\"[^<>]*>`, 'gu'), (image, name: string) => {

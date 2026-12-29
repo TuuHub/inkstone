@@ -63,7 +63,7 @@ LISTEN=4680
 
 ### 让图片走自己的网址
 
-读者很多时才需要。读者每看一张图都算一次请求，这样设置后就不再占用每天的额度。在 Cloudflare 后台的 R2 里打开存储桶，进入 **Settings**，绑定一个自定义域，比如 `media.example.com`。再给 Worker 加一个名为 `MEDIA_URL` 的变量，填 `https://media.example.com`。之后，发布出去的文章会直接从那里读文件。
+读者很多时才需要。读者每看一张图都算一次请求，这样设置后就不再占用每天的额度。在 Cloudflare 后台的 R2 里打开存储桶，进入 **Settings**，绑定一个自定义域，比如 `media.example.com`。再给 Worker 加一个名为 `MEDIA_URL` 的变量，填 `https://media.example.com`。之后，发布出去的文章会直接从那里读图片、视频和音频。PDF 和 SVG 仍经由 Inkstone。
 
 删掉的文件在那个网址上可能还能打开一阵子，因为 Cloudflare 会在离读者近的地方留副本。
 

@@ -116,7 +116,8 @@ function openAt(said: unknown): string | undefined {
   if (said === undefined || said === null || said === '') return undefined;
   const url = URL.parse(String(said).trim());
   if (url?.protocol !== 'https:' || url.search || url.hash || url.username) throw new WrongSetting('MEDIA_URL has to be the https address of the bucket, such as https://media.example.com');
-  return url.href.replace(/\/+$/u, '');
+  // Not all of it: a "?" with nothing after it would stay, and what comes after that is no path.
+  return `${url.origin}${url.pathname}`.replace(/\/+$/u, '');
 }
 
 /** Bytes whose number is known, which is what the bucket and others want to be told first. */

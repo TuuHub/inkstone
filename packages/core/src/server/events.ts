@@ -283,7 +283,7 @@ export class Events {
 
   private since = (params: Input) => (Number.isFinite(params.maxAgeMs) && params.cursor ? new Date(Date.now() - Number(params.maxAgeMs)).toISOString() : '');
 
-  /** Null for a method that is none of these. */
+  /** Null for a method that is none of these. Without a signal nothing is kept waiting: others may stand behind it. */
   async answer(method: string | undefined, params: Input, agent: Agent, signal?: AbortSignal): Promise<EventAnswer | null> {
     if (method === 'events/list') return { result: { events: [EVENT] } };
     if (method !== 'events/poll' && method !== 'events/subscribe' && method !== 'events/unsubscribe') return null;
@@ -300,10 +300,11 @@ export class Events {
     const begin = this.begin(params.cursor);
     if (method === 'events/subscribe') return this.subscribe(params, agent, begin);
     const most = Math.min(100, Math.max(1, Math.floor(Number(params.maxEvents)) || 50));
-    let found = this.after(begin.at, wanted, agent, most, this.since(params));
-    const isHeld = this.holds(agent, params) && !begin.lost && !found.events.length && !found.skipped;
+    const since = this.since(params);
+    let found = this.after(begin.at, wanted, agent, most, since);
+    const isHeld = this.holds(agent, params) && signal !== undefined && !begin.lost && !found.events.length && !found.skipped;
     if (isHeld) {
-      const all = () => { const now = this.auth.agent(agent.id); return now && this.after(begin.at, this.wanted(params.arguments, now), now, most); };
+      const all = () => { const now = this.auth.agent(agent.id); return now && this.after(begin.at, this.wanted(params.arguments, now), now, most, since); };
       const isThere = () => { try { return all()?.events.length !== 0; } catch { return true; } };
       this.held.add(agent.id);
       try { await this.wait(agent, HELD_MS, isThere, signal); } finally { this.held.delete(agent.id); }
@@ -447,7 +448,9 @@ export class Events {
       const look = () => { if (isThere()) done(); };
       const timer = setTimeout(done, ms);
       // Nobody is there to be given anything.
-      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); if (this.store.db.counted) this.keep(); done(); this.changed(); }, { once: true });
+      const left = () => { this.lately.delete(agent.id); if (this.store.db.counted) this.keep(); done(); this.changed(); };
+      if (signal?.aborted) { left(); return; }
+      signal?.addEventListener('abort', left, { once: true });
       this.waiting.add(look);
       look();
     });

@@ -31,7 +31,7 @@ const ABLE = { tools: {}, prompts: {}, resources: {}, events: {}, extensions: { 
 const NAMED = ['tools/call', 'prompts/get', 'resources/read', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'];
 
 export async function answerMcp(request: Request, agent: Agent, agents: Agents, events: Events): Promise<Response> {
-  const answer = async (message: Message) => await events.answer(message.method, message.params ?? {}, agent, request.signal) ?? agents.answer(message, agent, request.signal);
+  const answer = async (message: Message, isAlone = true) => await events.answer(message.method, message.params ?? {}, agent, isAlone ? request.signal : undefined) ?? agents.answer(message, agent, request.signal);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   const body = (await request.json().catch(() => null)) as Message | Message[] | null;
   if (!body || typeof body !== 'object') return failed(null, 400, -32700, 'Not JSON');
@@ -48,7 +48,7 @@ export async function answerMcp(request: Request, agent: Agent, agents: Agents, 
     for (const one of Array.isArray(body) ? body : [body]) {
       const said = one.method === 'initialize'
         ? { result: { protocolVersion: BEFORE.includes(String(one.params?.protocolVersion)) ? one.params!.protocolVersion : BEFORE[0], capabilities: { tools: {}, prompts: {}, resources: {}, events: {} }, serverInfo: agents.about(), instructions: agents.instructions(agent) } }
-        : one.method === 'ping' ? { result: {} } : await answer(one);
+        : one.method === 'ping' ? { result: {} } : await answer(one, !Array.isArray(body));
       if (one.id !== undefined && one.id !== null) answers.push({ jsonrpc: '2.0', id: one.id, ...said });
     }
     return answers.length ? reply(Array.isArray(body) ? answers : answers[0]) : new Response(null, { status: 202 });
