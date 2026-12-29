@@ -89,7 +89,7 @@ test('what never reaches the app says for itself what the app would', () => {
 test('what is missing comes to the app, which lets nobody keep that', () => {
   // A path after a "!" is only looked for among the files. So nothing stands there but what the app says is nowhere here either.
   const never = ours.assets.run_worker_first.filter((path: string) => path.startsWith('!')).map((path: string) => path.slice(1));
-  expect(never.filter((glob: string) => !['', 'a', 'a/b.txt'].every((some) => ELSEWHERE.test(glob.replace('*', some))))).toEqual([]);
+  expect(never.filter((glob: string) => !['', 'a', 'a/b.txt'].every((some) => ELSEWHERE.test(glob.replaceAll('*', some))))).toEqual([]);
   // And nothing that would be told to keep it.
   expect(never.filter((glob: string) => /^\/(?:assets|faces|parts|media|api|\*$)/u.test(glob))).toEqual([]);
   expect(ours.assets.run_worker_first.filter((path: string) => path === '/*' || path.startsWith('/assets'))).toEqual([]);
