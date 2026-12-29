@@ -17,8 +17,8 @@ export const test = base.extend<{ inside: Page }>({
     if (browserName === 'webkit') await page.addInitScript(() => { for (const [name, of] of [['screenX', 'clientX'], ['screenY', 'clientY']] as const) Object.defineProperty(MouseEvent.prototype, name, { get(this: MouseEvent) { return this[of]; } }); });
     // Firefox says of an error only that it is an object.
     if (browserName === 'firefox') await page.addInitScript(() => { const say = console.error; console.error = (...of: unknown[]) => { say(...of.map((one) => (one instanceof Error ? one.message : one))); }; });
-    // Whether others answer today says nothing about this.
-    await page.route((url) => url.origin !== baseURL, (route) => route.abort());
+    // Whether others answer today says nothing about this. The service worker asks for pictures by itself, which only the context hears of.
+    await page.context().route((url) => url.origin !== baseURL, (route) => route.abort());
     watchRequests(page);
     const wrong: string[] = [];
     const fine = (words: string) => /^Failed to load resource/u.test(words) || FINE[browserName]!.test(words);
