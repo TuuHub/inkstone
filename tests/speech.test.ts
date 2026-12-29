@@ -279,7 +279,7 @@ test('what there is no room for once it is put together is not paid for, and wha
 test('nothing else takes the room of what is being read, and what went wrong since is not forgotten by what was begun before', async () => {
   const id = await post('rain-held', 'Something that takes a while to read.');
   type Inside = { speak(...given: unknown[]): Promise<unknown>; fail(body: string, trouble: object): void; gather(post: object, lang: string): Promise<void>; db: { query(sql: string): { run(): void } } };
-  const { files, speech } = at.up!.app as unknown as { files: { all(): { size: number }[]; hasRoom(size: number): boolean; open(name: string): Promise<unknown>; ground: { most?: number } }; speech: Inside };
+  const { files, speech } = at.up!.app as unknown as { files: { all(): { size: number }[]; hasRoom(size: number): boolean; open(name: string): Promise<unknown>; ground: { most?: number; put(name: string, coming: { size: number }, type: string): Promise<void> }; onTheWay: number }; speech: Inside };
   const { left } = await look(id);
   const room = left.seconds * 50_000;
   files.ground.most = files.all().reduce((sum, { size }) => sum + size, 0) + room;
@@ -287,10 +287,15 @@ test('nothing else takes the room of what is being read, and what went wrong sin
   const { open } = files;
   const had: boolean[] = [];
   try {
-    speech.speak = (...given) => { had.push(files.hasRoom(room)); return speak.apply(speech, given); };
+    const { put } = files.ground;
+    let [held, most, large] = [0, 0, 0];
+    files.ground.put = async (...given) => { most = Math.max(most, files.onTheWay); large = Math.max(large, given[1].size); return put.apply(files.ground, given); };
+    speech.speak = (...given) => { held = files.onTheWay; had.push(files.hasRoom(room)); return speak.apply(speech, given); };
     files.open = async (name) => { speech.fail(id, { kind: 'full' }); return open.call(files, name); };
     const now = await made(id);
     expect([had, Boolean(now.whole), now.trouble]).toEqual([[false], true, { kind: 'full' }]);
+    // While it is laid down it is on its way once, and not twice.
+    expect(most).toBeLessThanOrEqual(Math.max(held, large));
     // What went wrong with another text says nothing of this one.
     const other = await post('rain-beside', 'Something else that is read.');
     delete files.ground.most;
@@ -304,7 +309,7 @@ test('nothing else takes the room of what is being read, and what went wrong sin
     await speech.gather(there, there.lang);
     const then = await look(other);
     expect([Boolean(then.whole), then.trouble]).toEqual([true, null]);
-  } finally { speech.speak = speak; files.open = open; delete files.ground.most; }
+  } finally { speech.speak = speak; files.open = open; delete files.ground.most; delete (files.ground as { put?: unknown }).put; }
 });
 
 test('OpenAI reads over a line, and one that talks instead is not taken', async () => {

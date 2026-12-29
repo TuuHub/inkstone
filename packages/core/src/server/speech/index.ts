@@ -241,7 +241,7 @@ export class Speech {
         const at = new Date().toISOString();
         // Paid for, wherever it ends up.
         this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
-        const name = await this.keep(mp3, true);
+        const name = await this.keep(mp3, letGo);
         this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
         return { key, name, seconds };
       } finally { letGo(); }
@@ -250,8 +250,8 @@ export class Speech {
     return work;
   }
 
-  private async keep(mp3: Uint8Array, isHeld = false): Promise<string> {
-    const url = await this.files.keepOwn('audio/mpeg', mp3, isHeld).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
+  private async keep(mp3: Uint8Array, held?: () => void): Promise<string> {
+    const url = await this.files.keepOwn('audio/mpeg', mp3, held).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
     return url.slice('/media/'.length);
   }
 

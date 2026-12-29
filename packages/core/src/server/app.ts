@@ -25,7 +25,7 @@ import { Files, type Ground } from './files.ts';
 import { Ghosts } from './ghost.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
-import { Ink } from './ink.ts';
+import { Gaps, handsIn, Ink } from './ink.ts';
 import { Letters, Lines, type Letter, type Line } from './lines.ts';
 import { Links } from './links.ts';
 import { OAuth } from './oauth.ts';
@@ -315,7 +315,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
   const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach, lines);
   const remarks = new Remarks(store, texts, people);
-  const translator = new Translator(store, texts, remarks, models, (body) => { ink.settle(); return !missed.has(body); });
+  const translator = new Translator(store, texts, remarks, models, (body) => { ink.settle(); return !gaps.has(body); });
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
@@ -378,27 +378,24 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   }
 
   /** Texts of which something that was typed could not be put by, until their writers have sent it again. */
-  const missed = new Set<string>();
+  const gaps = new Gaps();
   /** What was typed, where it does not go to the disk letter by letter. */
   const ink = new Ink<Line>(db.counted ? INK_MS : 0, (body, drops) => {
-    /** Whose letters are missing. What was written after them, or into them, is not there either while they are. */
-    const missing = new Set<number>();
-    let failed = false;
-    for (const { from, by, parts, numbers, wrote, leans } of drops) {
+    for (const drop of drops) {
+      const { from, by, parts, numbers } = drop;
       try {
-        if ([...wrote, ...leans].some((client) => missing.has(client))) throw new Error('What it was written after is not there.');
+        if (gaps.stop(body, drop)) throw new Error('What it was written after is not there.');
         const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from);
+        gaps.came(body, drop);
         // The revision counts what others wrote before it, which one who has left the post was not told yet.
         letters.catchUp(from, body);
         for (const number of numbers) from.send(writeBody({ kind: BODY.ack, body, number, rev: rev ?? 0 }));
       } catch (error) {
-        failed = true;
-        for (const client of wrote) missing.add(client);
+        gaps.lost(body, drop);
         console.error('Not put by:', body, error);
         from.send(JSON.stringify({ type: 'stuck', of: body } satisfies FromServer));
       }
     }
-    if (failed) missed.add(body); else missed.delete(body);
   });
 
   /** All of it goes to the disk in one step. If that fails none of it was done, and nobody may be told of any of it. */
@@ -485,7 +482,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       answerBody(line, frame, end);
     } catch (error) {
       console.error('Not put by:', frame.body, error);
-      if (frame.kind === BODY.update && people.writes(end.me, frame.body)) missed.add(frame.body);
+      if (frame.kind === BODY.update && people.writes(end.me, frame.body)) {
+        // What is no change at all leaves none missing.
+        try { gaps.lost(frame.body, handsIn(frame.data)); } catch { /* It is told of below. */ }
+      }
       line.send(JSON.stringify({ type: 'stuck', of: frame.body } satisfies FromServer));
     }
   }
@@ -520,8 +520,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
           vector: Y.encodeStateVectorFromUpdate(state),
         }));
       } else if (kind === BODY.update) {
+        const hands = handsIn(frame.data);
+        if (gaps.stop(body, hands)) throw new Error('What it was written after is not there.');
         const { rev, change, left } = !takes ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(body, frame.data, me.id, line, frame.by) };
-        missed.delete(body);
+        gaps.came(body, hands);
         if (there && change) line.send(writeBody({ kind: BODY.update, body, rev: rev!, by: 'server', data: change }));
         line.send(writeBody({ kind: BODY.ack, body, number: frame.number, rev: there ? rev ?? 0 : 0, by: there && left ? 'left' : '' }));
       } else if (kind === BODY.keep) {

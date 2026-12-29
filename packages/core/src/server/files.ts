@@ -318,17 +318,17 @@ export class Files {
     return new Response(await file.stream()).bytes();
   }
 
-  /** Something the server made, or read before it kept it. Gives its address. */
-  async keepOwn(type: string, bytes: Uint8Array, isHeld = false): Promise<string> {
+  /** Something the server made, or read before it kept it. Gives its address. `held`: lets go of the room that was held for it. */
+  async keepOwn(type: string, bytes: Uint8Array, held?: () => void): Promise<string> {
     // A few letters of code always find room, and so does what room was held for, also where it came out larger than was thought: it is paid for, and the next one is refused.
-    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, isHeld || type.startsWith('text/'));
+    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, type.startsWith('text/'), held);
     if ('error' in kept) throw new Error(kept.error);
     return kept.url;
   }
 
-  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
+  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false, held?: () => void): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
-    const full = (size: number) => !always && !this.hasRoom(size);
+    const full = (size: number) => !always && !held && !this.hasRoom(size);
     // Before it is on its way, where it says how large it is. One of just that size may be the same once more.
     if (full(Number(length) || 0) && !this.db.query('SELECT 1 FROM files WHERE size = ? LIMIT 1').get(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
@@ -338,6 +338,8 @@ export class Files {
       await this.dropping;
       if (!await this.find(name)) {
         if (full(coming.size)) return { error: 'full', status: 413 };
+        // From here on it counts as on its way, and not twice.
+        held?.();
         await this.place(name, coming, this.used?.id ?? HERE);
       // Whoever sends it once more means to use it.
       } else this.counting(0, () => this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name));
@@ -359,7 +361,8 @@ export class Files {
   hold(size: number): (() => void) | null {
     if (!this.hasRoom(size)) return null;
     this.onTheWay += size;
-    return () => { this.onTheWay -= size; };
+    let left = size;
+    return () => { this.onTheWay -= left; left = 0; };
   }
 
   /** How many bytes lie on the ground. Added up once, and again after any of it went. */

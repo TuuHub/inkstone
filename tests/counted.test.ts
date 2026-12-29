@@ -458,10 +458,46 @@ test('a translation stays out of a text whose first words could not be put by', 
     at.store.write = (...given: unknown[]) => { if (!failed) { failed = true; throw new Error('disk I/O error'); } return puts(...given); };
     write(text, 'Meine');
     await until(() => tab.told.some(({ type }) => type === 'stuck') || failed, 'that to fail', 8000);
+    // What comes after it does not make up for it.
+    const { hearBody } = tab.sync as unknown as { hearBody: unknown };
+    (tab.sync as unknown as { hearBody: unknown }).hearBody = () => undefined;
+    let more = 0;
+    at.store.write = (...given: unknown[]) => { more += 1; return puts(...given); };
+    write(text, 'Worte');
+    await until(() => more, 'that to be put by', 8000);
     go();
     expect((await answer).status).toBe(409);
     expect(at.text(`${id}:de`)).not.toContain('Modell');
+    // Once it has come again, it is there with all that came after it.
+    (tab.sync as unknown as { hearBody: unknown }).hearBody = hearBody;
+    tab.cut();
+    await until(() => at.text(`${id}:de`) === words(text), 'all of it', 8000);
   } finally { go(); await model.stop(true); }
+});
+
+test('what is written into words that could not be put by is not taken for saved before they are there', async () => {
+  const { at } = await counted();
+  const [here, there] = [await browser(at).open(), await browser(at, await at.invite({ may: 'write' })).open()];
+  await until(() => [here, there].every(({ sync }) => sync.status === 'synced'));
+  const id = here.sync.createPost({ title: 'One' });
+  const text = await here.text(id);
+  write(text, 'first');
+  await settled(here, there);
+  const other = await there.text(id);
+  await until(() => here.told.some(({ type }) => type === 'here') && there.told.some(({ type }) => type === 'here') && words(other) === words(text), 'them to know of one another');
+  const puts = at.store.write.bind(at.store);
+  let failed = 0;
+  at.store.write = (...given: unknown[]) => { if (!failed) { failed += 1; throw new Error('disk I/O error'); } return puts(...given); };
+  write(text, 'second');
+  await until(() => failed && words(other) === words(text), 'it to fail');
+  // Its writer is gone before they hear of it.
+  here.kill();
+  line(other, 1).insert(6, ' and more');
+  await until(() => there.sync.safety === 'saved' || there.sync.safety === 'stuck', 'the word of it', 8000);
+  if (there.sync.safety === 'saved') expect(at.text(id)).toBe('first|second and more');
+  await there.sync.handedOver();
+  await until(() => there.sync.safety === 'saved', 'it to be saved', 8000);
+  expect(at.text(id)).toBe('first|second and more');
 });
 
 test('what somebody took out who never came back goes from whoever has it, after a while', async () => {

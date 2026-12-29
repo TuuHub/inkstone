@@ -60,9 +60,9 @@ const FOLD_AFTER = 80;
 const SWEEP_MS = 30_000;
 /** Of how many texts the server is asked at a time for what is new in them. */
 const ASKS = 4;
-/** So often all texts are compared with the server's. */
 /** Whoever took something out sends that again within this. After it they are gone, and it goes from whoever has it. */
 const SENT_AGAIN_MS = 60_000;
+/** So often all texts are compared with the server's. */
 const DAY_MS = 24 * 3_600_000;
 /** With more texts than that missing, the server may as well say which there are. */
 const LACKS = 100;

@@ -7,23 +7,53 @@
 
 import * as Y from 'yjs';
 
-/** Whose letters are in something, and whose have to be there before it. */
-interface Hands { wrote: Set<number>; leans: Set<number> }
+/** Whose letters are in something, from which of them on, and whose have to be there before it, up to which. */
+export interface Hands { wrote: Map<number, number>; leans: Map<number, number> }
 /** Some letters that follow one another, of one writer. */
 export interface Drop<Of> extends Hands { from: Of; by: string; parts: Uint8Array[]; numbers: number[] }
 interface Well<Of> { drops: Drop<Of>[]; bytes: number; clock: ReturnType<typeof setTimeout> }
 /** With more than this it does not wait for more: all of it has to find room in one row. */
 const MOST = 1_000_000;
 
-function handsIn(data: Uint8Array): Hands {
+const least = (of: Map<number, number>, client: number, clock: number) => of.set(client, Math.min(of.get(client) ?? Infinity, clock));
+const most = (of: Map<number, number>, client: number, clock: number) => of.set(client, Math.max(of.get(client) ?? 0, clock));
+
+export function handsIn(data: Uint8Array): Hands {
   const { structs, ds } = Y.decodeUpdate(data);
-  const [wrote, leans] = [new Set<number>(), new Set(ds.clients.keys())];
+  const [wrote, leans] = [new Map<number, number>(), new Map<number, number>()];
+  for (const [client, cuts] of ds.clients) for (const { clock, len } of cuts) most(leans, client, clock + len - 1);
   for (const struct of structs) {
-    wrote.add(struct.id.client);
+    if (struct instanceof Y.Skip) continue;
+    least(wrote, struct.id.client, struct.id.clock);
     if (!(struct instanceof Y.Item)) continue;
-    for (const at of [struct.origin, struct.rightOrigin, struct.parent]) if (at instanceof Y.ID) leans.add(at.client);
+    for (const at of [struct.origin, struct.rightOrigin, struct.parent]) if (at instanceof Y.ID) most(leans, at.client, at.clock);
   }
   return { wrote, leans };
+}
+
+/** Letters that could not be put by. What others wrote after them, or into them, is not there either until they have come again. */
+export class Gaps {
+  private from = new Map<string, Map<number, number>>();
+
+  has(body: string): boolean { return this.from.has(body); }
+
+  /** Whether this has to wait for some of somebody else's. Whoever wrote them knows, and learns from what comes after them that they can be sent again. */
+  stop(body: string, { wrote, leans }: Hands): boolean {
+    return [...this.from.get(body) ?? []].some(([client, clock]) => !wrote.has(client) && (leans.get(client) ?? -1) >= clock);
+  }
+  lost(body: string, { wrote }: Hands): void {
+    if (!wrote.size) return;
+    const gaps = this.from.get(body) ?? new Map<number, number>();
+    for (const [client, clock] of wrote) least(gaps, client, clock);
+    this.from.set(body, gaps);
+  }
+  /** This is there by now. */
+  came(body: string, { wrote }: Hands): void {
+    const gaps = this.from.get(body);
+    if (!gaps) return;
+    for (const [client, clock] of wrote) if (clock <= (gaps.get(client) ?? -1)) gaps.delete(client);
+    if (!gaps.size) this.from.delete(body);
+  }
 }
 
 export class Ink<Of> {
@@ -43,14 +73,14 @@ export class Ink<Of> {
     let mine: Drop<Of> | undefined;
     for (const drop of [...well.drops].reverse()) {
       if (drop.from === from && drop.by === by) { mine = drop; break; }
-      if ([...drop.wrote].some((client) => leans.has(client) || wrote.has(client))) break;
+      if ([...drop.wrote.keys()].some((client) => leans.has(client) || wrote.has(client))) break;
     }
-    if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], wrote: new Set(), leans: new Set() });
+    if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], wrote: new Map(), leans: new Map() });
     mine.parts.push(data);
     well.bytes += data.length;
     mine.numbers.push(number);
-    for (const client of wrote) mine.wrote.add(client);
-    for (const client of leans) mine.leans.add(client);
+    for (const [client, clock] of wrote) least(mine.wrote, client, clock);
+    for (const [client, clock] of leans) most(mine.leans, client, clock);
     return true;
   }
 

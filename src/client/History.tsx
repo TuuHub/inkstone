@@ -172,9 +172,9 @@ export function History({ post, lang, onClose }: { post: Post; lang: string; onC
     if (name.trim() === (versions?.find((version) => version.id === id)?.name ?? '')) return;
     // What was typed just before belongs to it.
     void sync.handedOver().then(() => {
-      // Not one without what is on the screen.
+      // Not one without what is on the screen. Which one that is by now, the server knows.
       if (id === NOW) sync.sight(post.id);
-      return api.nameVersion(id === NOW ? still?.id ?? body : id, name);
+      return api.nameVersion(id === NOW ? body : id, name);
     }).then(
       () => answers.invalidateQueries({ queryKey: ask.versions(body).queryKey }),
       () => say(t('Failed, try again'), { bad: true }),
