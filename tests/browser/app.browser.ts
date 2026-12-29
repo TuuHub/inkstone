@@ -1,6 +1,6 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import type { Editor, JSONContent } from '@tiptap/core';
 
 import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
@@ -1663,10 +1663,11 @@ test('of its address only the last part of a post can be typed, and another site
   await expect(own).toHaveValue('some-rain');
 });
 
+/** In place of the service that draws share images, which no test asks. */
+const drawCards = (page: Page) => page.context().route('https://og.tuuhub.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }));
+
 test('the share card in the properties is the picture that goes out, drawn as the site and the post say', async ({ inside: page }) => {
-  const draw = async (route: Route) => { await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }); };
-  // The app asks for some pictures itself, and its service worker for others.
-  for (const asks of [page, page.context()]) await asks.route('https://og.tuuhub.com/**', draw);
+  await drawCards(page);
   const picture = page.locator('.share-image img');
   const drawn = /og\.tuuhub\.com/u;
   const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
@@ -4077,6 +4078,7 @@ test('a switch that asks for an address is turned off by one press, and says on 
 });
 
 test('what a switch in the settings opens comes and goes little by little', async ({ inside: page }) => {
+  await drawCards(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   /** How far what is under it moves at most from one frame to the next, of the whole way. */
   const leap = (name: string, below: string) => page.evaluate(async ([name, below]) => {
