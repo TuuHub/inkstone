@@ -59,3 +59,8 @@ test('on a machine config.json is held to the same', () => {
     expect(reads('{"site":{"post":"https://example.com/{slug}"}}')().site!.post).toBe('https://example.com/{slug}');
   } finally { rmSync(folder, { recursive: true }); }
 });
+
+test('how much of the bucket it may fill is a number, or no end', async () => {
+  for (const MEDIA_GB of ['lots', '-1', '10 GB', '']) expect([MEDIA_GB, ...await says({ MEDIA_GB })]).toEqual([MEDIA_GB, MEDIA_GB ? 503 : 200, MEDIA_GB ? expect.stringContaining('MEDIA_GB') : expect.anything()]);
+  for (const MEDIA_GB of ['off', '0.5', '100']) expect((await says({ MEDIA_GB }))[0]).toBe(200);
+});

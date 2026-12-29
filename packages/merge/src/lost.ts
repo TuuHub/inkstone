@@ -103,6 +103,32 @@ export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
 }
 
 /**
+ * Whether something was taken out of `doc` that a side which said `answer` still has. A state vector does not tell:
+ * it counts what was written, and not what was thrown out.
+ */
+export function thrownOutOf(doc: Y.Doc, answer: Uint8Array): boolean {
+  const theirs = Y.decodeUpdate(answer).ds.clients as Spans;
+  for (const [client, structs] of structsOf(doc)) {
+    const named = [...(theirs.get(client) ?? [])].sort((a, b) => a.clock - b.clock);
+    let at = 0;
+    for (const struct of structs) {
+      if (!(struct instanceof Y.Item) || !struct.deleted) continue;
+      // What went along with something around it, or gave way to another value, nobody has to name.
+      if ((struct.parent as Y.AbstractType<unknown>)._item?.deleted || (struct.parentSub !== null && struct.right)) continue;
+      // Both go up, so each is gone through once.
+      let upTo = struct.id.clock;
+      while (at < named.length && named[at]!.clock <= upTo) {
+        upTo = Math.max(upTo, named[at]!.clock + named[at]!.len);
+        if (upTo >= struct.id.clock + struct.length) break;
+        at += 1;
+      }
+      if (upTo < struct.id.clock + struct.length) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Does `work` in a document and gives the change it made, or null for none. Put together afterwards from the whole of
  * it, a change says of everything that is gone there that it was taken out just now, by somebody who had read it.
  */

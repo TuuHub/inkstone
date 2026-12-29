@@ -14,6 +14,7 @@ import { cleanEmail, isLeave, may, type Ability, type Agent, type Auth, type Lea
 import type { Database } from './db.ts';
 import { Kept } from './held.ts';
 import { Mistake } from './mistake.ts';
+import { packedIn } from './packed.ts';
 import type { Store } from './store.ts';
 
 /** Long enough to be read on Monday. */
@@ -74,8 +75,11 @@ export class People {
   /** Once, for whoever was here before a face was one address: what was shown for them, and which of the authors they are. */
   private settle(): void {
     const { db } = this.store;
+    // Whoever came since has one.
+    const packed = packedIn(db);
+    if (packed.get('looks')) return;
     const rows = db.query<{ id: string; name: string; face?: number | null }, []>('SELECT * FROM people WHERE avatar IS NULL ORDER BY created_at').all();
-    if (!rows.length) return;
+    if (!rows.length) { packed.put('looks', 0, true); return; }
     let { authors } = this.store.settings;
     for (const { id, name, face } of rows) {
       const same = name ? authors.find((author) => author.name === name && !author.person) : undefined;
@@ -83,6 +87,7 @@ export class People {
       if (same) authors = authors.map((author) => (author === same ? { ...same, person: id } : author));
     }
     if (authors !== this.store.settings.authors) this.store.set('settings', SETTINGS, { authors }, OWNER);
+    packed.put('looks', 0, true);
   }
 
   private row(id: string): Row | null {

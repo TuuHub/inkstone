@@ -126,6 +126,7 @@ docker compose up -d
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
 | `UPDATE_HOOK`、`UPDATE_TOKEN` | [更新按钮](#在设置里更新)调用的地址（token 可选），或者文件路径 |
+| `MEDIA_GB` | 只用于 Cloudflare：最多存多少 GB 文件，默认 10，这个范围内[不收费](install.md#费用)。设为 `off` 则不限 |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。

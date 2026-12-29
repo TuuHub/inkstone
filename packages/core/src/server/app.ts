@@ -25,6 +25,7 @@ import { Files, type Ground } from './files.ts';
 import { Ghosts } from './ghost.ts';
 import { Guests } from './guests.ts';
 import { moveIn } from './home.ts';
+import { Gaps, handsIn, Ink } from './ink.ts';
 import { Letters, Lines, type Letter, type Line } from './lines.ts';
 import { Links } from './links.ts';
 import { OAuth } from './oauth.ts';
@@ -64,6 +65,9 @@ export type { Line };
 
 /** Longer than any place in a text is. */
 const CARET_LIMIT = 400;
+
+/** So long letters wait for the disk where every row counts, while their writer goes on. */
+const INK_MS = 5000;
 
 /** The app's own files. An address without one of its own gets the page. */
 export interface Pages {
@@ -202,9 +206,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       if (message) line.send(message, now && !now(line));
     }
   }
-  const introduce = () => tell(({ me }) => youAre(me), { apart: 'all' });
+  /** Whoever may see more than before may also have more to be reminded of. */
+  const introduce = () => { tell(({ me }) => youAre(me), { apart: 'all' }); reminders.soon(); };
   const present = (presence: Presence) => tell(({ sight }) => (sight.post(presence.post) ? { type: 'presence', presence } : null));
-  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', you: { id, may, without, spaces, places, ...people.known(me), asks: Boolean(models.now) } }; };
+  const youAre = (me: Member): FromServer => { const { id, may, without, spaces, places } = me; return { type: 'you', ...(db.counted ? { counted: true } : {}), you: { id, may, without, spaces, places, ...people.known(me), asks: Boolean(models.now) } }; };
   const photos = new Photos(config, db, lock);
   const models = new Models(db, config, lock);
   const likes = (person: string): FromServer => ({ type: 'prefs', prefs: prefs.of(person) });
@@ -218,7 +223,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   /** To the others who have the same post open. Nobody else has a use for it: whoever opens one is told who is there. */
   function tellHere(line: Line, by: string, now: Whereabouts | null, was: Whereabouts | null): void {
     const [post, before] = [now, was].map((there) => (there?.body ? postOfBody(there.body) : null));
-    const tellAt = (where: string, what: Whereabouts) => tell(({ me, sight }) => (me.id === by || !sight.post(where) ? null : { type: 'here', line: line.id, by, ...what }), { to: lines.at(where), but: (other) => other === line, apart: new Set([by]) });
+    const tellAt = (where: string, what: Whereabouts) => tell(({ me, sight }) => (me.id === by ? (db.counted ? { type: 'beside', line: line.id, body: what.body } : null) : !sight.post(where) ? null : { type: 'here', line: line.id, by, ...what }), { to: lines.at(where), but: (other) => other === line, apart: new Set([by]) });
     if (post) tellAt(post, now!);
     if (before && before !== post) tellAt(before, { body: null });
   }
@@ -233,6 +238,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     if (isOne && !post) early.set(line, { body }); else early.delete(line);
     // From now on it hears of every letter there, so it has to have those before.
     if (post && !lines.at(post).has(line)) {
+      ink.settle();
       letters.open(line, post);
       for (const other of lines.at(post)) tellWhere(line, other, me, other.here!);
     }
@@ -245,10 +251,12 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   function tellWhere(line: Line, other: Line, me: Member, where: Whereabouts): void {
     const by = other === line ? null : endOf(other)?.me.id;
     if (by && by !== me.id) line.send(JSON.stringify({ type: 'here', line: other.id, by, ...where } satisfies FromServer));
+    else if (by && db.counted) line.send(JSON.stringify({ type: 'beside', line: other.id, body: where.body } satisfies FromServer));
   }
   /** The browser at the other end is gone. */
   function leave(line: Line): void {
     early.delete(line);
+    ink.settle();
     if (!lines.delete(line) || !line.here) return;
     // They may have been shut out, so who it was is not asked for again.
     const by = ends.get(line)?.me.id ?? auth.personIn(line.session);
@@ -305,9 +313,9 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
   });
   // Whoever sees a post is known to the others who do, and that is not the same in another space.
   store.onActions((actions) => { if (actions.some(({ model, op, set }) => op === 'update' && ((model === 'post' && 'space' in set) || (model === 'space' && 'kind' in set))) && people.some) introduce(); });
-  const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach);
+  const events = new Events(store, auth, people, config.origin, (states) => tell(({ sight }) => ({ type: 'agents', agents: sight.agents(states) })), reach, lines);
   const remarks = new Remarks(store, texts, people);
-  const translator = new Translator(store, texts, remarks, models);
+  const translator = new Translator(store, texts, remarks, models, (body) => { ink.settle(); return !gaps.has(body); });
   ghosts.returns = new Returns(store, texts, unread, remarks, config.origin);
   const once = new Once(db);
   const wants = new Wants(store.db, auth, (all) => { tell(({ me }) => (me.id === OWNER ? { type: 'wants', wants: all } : null), { apart: new Set([OWNER]) }); reminders.soon(); });
@@ -369,6 +377,27 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     }
   }
 
+  /** Texts of which something that was typed could not be put by, until their writers have sent it again. */
+  const gaps = new Gaps();
+  /** What was typed, where it does not go to the disk letter by letter. */
+  const ink = new Ink<Line>(db.counted ? INK_MS : 0, (body, drops) => {
+    for (const drop of drops) {
+      const { from, by, parts, numbers } = drop;
+      try {
+        if (gaps.stop(body, drop)) throw new Error('What it was written after is not there.');
+        const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from);
+        gaps.came(body, drop);
+        // The revision counts what others wrote before it, which one who has left the post was not told yet.
+        letters.catchUp(from, body);
+        for (const number of numbers) from.send(writeBody({ kind: BODY.ack, body, number, rev: rev ?? 0 }));
+      } catch (error) {
+        gaps.lost(body, drop);
+        console.error('Not put by:', body, error);
+        from.send(JSON.stringify({ type: 'stuck', of: body } satisfies FromServer));
+      }
+    }
+  });
+
   /** All of it goes to the disk in one step. If that fails none of it was done, and nobody may be told of any of it. */
   function together(work: () => void): boolean {
     try {
@@ -386,6 +415,8 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     const end = endOf(line);
     if (!end) return line.close(4401, 'signed out');
     const { me, sight } = end;
+    // Nothing of what was typed matters to these.
+    if (!['awake', 'ping', 'here'].includes(message.type)) ink.settle();
     const answer = (reply: FromServer) => line.send(JSON.stringify(reply));
     if (message.type === 'hello') {
       // Where nothing runs while nobody is here, this is the time for it.
@@ -413,11 +444,15 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
         line.send(`{"type":"since","run":${JSON.stringify(run)},"sync":${last},"actions":${said},"bodies":${bodies}${whole > 0 ? `,"whole":${whole}` : ''}}`);
       } else line.send(`${JSON.stringify({ type: 'all', db: store.id, run, sync: last, records: sight.records(), ...(strayed ? { gone: sight.gone() } : {}) }).slice(0, -1)},"bodies":${sight.revisions()}}`);
       letters.join(line);
-      answer({ type: 'agents', agents: sight.agents(events.states()) });
+      answer({ type: 'agents', agents: sight.agents(events.greet()) });
       if (me.id === OWNER) { answer({ type: 'wants', wants: wants.waiting() }); answer({ type: 'knocks', knocks: knocks.waiting() }); }
       tellTrash(line, trashOf(me));
     } else if (message.type === 'ping') {
+      // Somebody who looked at it still does.
+      if (line.awake) reminders.awake(line, me.id, true);
       answer({ type: 'pong' });
+    } else if (message.type === 'now') {
+      // Nothing more: what was typed is on the disk by here.
     } else if (message.type === 'here') {
       hearHere(line, message, end);
     } else if (message.type === 'awake') {
@@ -447,6 +482,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       answerBody(line, frame, end);
     } catch (error) {
       console.error('Not put by:', frame.body, error);
+      if (frame.kind === BODY.update && people.writes(end.me, frame.body)) {
+        // What is no change at all leaves none missing.
+        try { gaps.lost(frame.body, handsIn(frame.data)); } catch { /* It is told of below. */ }
+      }
       line.send(JSON.stringify({ type: 'stuck', of: frame.body } satisfies FromServer));
     }
   }
@@ -460,6 +499,14 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     // One that was deleted while they wrote in it takes that in as any other does, to come back with it. They hear of
     // revision 0, which says that its post is gone: the page decides what becomes of it.
     const takes = there || writes;
+    if (there && writes && kind === BODY.update && !frame.vector.length && !frame.by) {
+      store.room(frame.data.length);
+      if (ink.holds(body, line, me.id, frame.number, frame.data)) {
+        letters.catchUp(line, body);
+        letters.early(body, frame.data, me.id, line);
+        return;
+      }
+    } else ink.settle();
     if (there && kind !== BODY.ask && !writes) line.send(JSON.stringify({ type: 'barred', body } satisfies FromServer));
     else store.whereItLies(post, () => {
       if (there && kind !== BODY.keep) letters.catchUp(line, body);
@@ -473,7 +520,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
           vector: Y.encodeStateVectorFromUpdate(state),
         }));
       } else if (kind === BODY.update) {
+        const hands = handsIn(frame.data);
+        if (gaps.stop(body, hands)) throw new Error('What it was written after is not there.');
         const { rev, change, left } = !takes ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(body, frame.data, me.id, line, frame.by) };
+        gaps.came(body, hands);
         if (there && change) line.send(writeBody({ kind: BODY.update, body, rev: rev!, by: 'server', data: change }));
         line.send(writeBody({ kind: BODY.ack, body, number: frame.number, rev: there ? rev ?? 0 : 0, by: there && left ? 'left' : '' }));
       } else if (kind === BODY.keep) {
@@ -490,13 +540,13 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
 
   return {
     config, pages, store, texts, words, links, sites, cards, songs, shelf, files, shapes, usage, outside, outlets, releases, ready, newcomers, given, drafts, exports, sheets, unread, widgets, guests, auth, people, oauth, photos, models, events, agents, schedule, speech, notices, reminders, wants, knocks, once, prefs, prefer, backups, remarks, updates, translator,
-    lines, letters, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
+    lines, letters, ink, leave, hear, together, hangUp, linesOf, shut, introduce, whoIs, guard, atEdge: ground.kind === 'r2',
   };
 }
 
 export function createApp(config: Config, under: Under) {
   const house = build(config, under);
-  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, widgets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, leave, hear, together, whoIs, ready } = house;
+  const { guests, knocks, store, texts, words, links, releases, schedule, outlets, auth, people, agents, files, drafts, exports, sheets, widgets, events, speech, notices, reminders, wants, oauth, backups, remarks, updates, lines, letters, ink, leave, hear, together, whoIs, ready } = house;
   const { fetch: open, routes } = doors(house);
 
   function fetch<Taken>(request: Request, hold: Hold<Taken>): Response | Promise<Response | Taken> {
@@ -504,6 +554,7 @@ export function createApp(config: Config, under: Under) {
     return (request.method === 'GET' ? ready.again(request) : null) ?? enter(request, hold);
   }
   async function enter<Taken>(request: Request, hold: Hold<Taken>): Promise<Response | Taken> {
+    ink.settle();
     // A line is no answer to give, so it goes past the doors.
     if (new URL(request.url).pathname !== '/sync') return open(request, hold);
     if (!whoIs(request) || !auth.sameOrigin(request)) return no(401);
@@ -515,13 +566,14 @@ export function createApp(config: Config, under: Under) {
     /** Before anybody comes in: files get this address, and what a stop cut short goes on. */
     resume: () => { moveIn(store, config.origin); store.sweep(); void files.mend().catch((error: unknown) => console.error('files', error)); releases.resume(); notices.resume(); reminders.resume(); events.resume(); },
     /** Before its database is closed while the process goes on. */
-    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } letters.stop(); releases.stop(); events.stop(); },
+    close: () => { for (const line of [...lines]) { line.close(4409, 'closed'); leave(line); } ink.settle(); letters.stop(); releases.stop(); events.stop(); },
     /** When a post is to go out or somebody is to be reminded, and doing so once that is come. */
-    get next() { return schedule.next === null || reminders.next === null ? schedule.next ?? reminders.next : Math.min(schedule.next, reminders.next); },
+    get next() { const all = [schedule.next, reminders.next, events.next].filter((at) => at !== null); return all.length ? Math.min(...all) : null; },
     /** Each by itself: one that fails does not keep the others from their time. */
     keepTime: async () => {
+      ink.settle();
       const wrong: unknown[] = [];
-      for (const job of [() => reminders.run(), () => outlets.look(), () => schedule.run()]) {
+      for (const job of [() => reminders.run(), () => events.run(), () => outlets.look(), () => schedule.run()]) {
         try { await job(); } catch (error) { wrong.push(error); }
       }
       if (wrong.length) throw new AggregateError(wrong, 'Not all that was due got done');

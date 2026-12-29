@@ -176,6 +176,7 @@ export const zh = {
   'Mono': '等宽',
   'just now': '刚刚',
   'File too large': '文件太大',
+  'Storage full': '存储空间已满',
   'Unsupported format': '格式不支持',
   'No picture': '没有图片',
   'Link': '链接',

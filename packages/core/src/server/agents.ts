@@ -723,7 +723,9 @@ export class Agents {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
           if (Number.isNaN(since)) throw new Mistake('changed_since is not a time. Give it such as 2026-05-01T09:00:00Z.');
-          const words = folded(String(input.query ?? '')).split(/\s+/u).filter(Boolean).map((word) => ({ word, texts: this.words.holding(word) }));
+          const wanted = [...new Set(folded(String(input.query ?? '')).split(/\s+/u).filter(Boolean))];
+          const holding = this.words.holdingEach(wanted);
+          const words = wanted.map((word, at) => ({ word, texts: holding[at]! }));
           const posts = this.posts(agent)
             .filter((post) => post.keptAs === input.kept_as)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))

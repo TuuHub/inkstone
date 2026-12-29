@@ -16,16 +16,25 @@ export interface Query<Row, Given extends unknown[]> {
 export interface Database {
   /** So many bytes one row may hold, where there is a limit, as there is at the edge. */
   readonly most?: number;
+  /** Every row that is read counts against what a day may cost, as it does at the edge. */
+  readonly counted?: boolean;
   query<Row = unknown, Given extends unknown[] = unknown[]>(sql: string): Query<Row, Given>;
   /** All of it, or none. */
   transaction<Result>(work: () => Result): () => Result;
   exec(sql: string): unknown;
 }
 
+/** Whether Cloudflare gives no more today of what costs nothing: https://developers.cloudflare.com/durable-objects/platform/limits/ */
+export const isSpent = (error: unknown): boolean => /Durable Objects?\b.*\bfree (?:tier|plan)|\bfree (?:tier|plan)\b.*Durable Objects?/iu.test(String(error));
+
 /** A database that tells when something in it was changed, so that what was made of it can be kept until then. */
 export interface Watched extends Database {
   /** Goes up with every change to one of these tables, and may go up without one. */
   turn(...tables: string[]): number;
+  /** Hears of every table before something in it is changed. */
+  onChange(listen: (table: string) => void): void;
+  /** Hears that something was undone, or done that nobody can tell. */
+  onUndone(listen: () => void): void;
 }
 
 const CHANGES = /\b(?:INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+(\w+)/giu;
@@ -38,22 +47,27 @@ export function watch(db: Database): Watched {
   const changed = new Map<string, string[]>();
   // What was undone, or may be anything.
   let all = 0;
+  const [changes, undone] = [new Set<(table: string) => void>(), new Set<() => void>()];
+  const lost = () => { all += 1; for (const listen of undone) listen(); };
   const it: Watched = {
     most: db.most,
+    counted: db.counted,
     query<Row, Given extends unknown[]>(sql: string): Query<Row, Given> {
       const query = db.query<Row, Given>(sql);
       let tables = changed.get(sql);
       if (!tables) changed.set(sql, tables = [...sql.matchAll(CHANGES)].map(([, table]) => table!.toLowerCase()));
       if (!tables.length) return query;
-      const note = () => { for (const table of tables) turns.set(table, (turns.get(table) ?? 0) + 1); };
+      const note = () => { for (const table of tables) { turns.set(table, (turns.get(table) ?? 0) + 1); for (const listen of changes) listen(table); } };
       return { all: (...given) => { note(); return query.all(...given); }, get: (...given) => { note(); return query.get(...given); }, run: (...given) => { note(); return query.run(...given); } };
     },
     transaction: (work) => {
       const make = db.transaction(work);
-      return () => { try { return make(); } catch (error) { all += 1; throw error; } };
+      return () => { try { return make(); } catch (error) { lost(); throw error; } };
     },
-    exec: (sql) => { all += 1; return db.exec(sql); },
+    exec: (sql) => { lost(); return db.exec(sql); },
     turn: (...tables) => tables.reduce((sum, table) => sum + (turns.get(table) ?? 0), all),
+    onChange: (listen) => { changes.add(listen); },
+    onUndone: (listen) => { undone.add(listen); },
   };
   watched.set(db, it);
   return it;
@@ -68,6 +82,15 @@ CREATE TABLE IF NOT EXISTS records (
   updated_at TEXT NOT NULL,
   PRIMARY KEY (model, id)
 ) STRICT;
+
+/* What would be read whole at each start, in a few rows. See packed.ts. */
+CREATE TABLE IF NOT EXISTS packed (
+  what TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  upto INTEGER NOT NULL,
+  words TEXT NOT NULL,
+  PRIMARY KEY (what, n)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS about (id TEXT NOT NULL) STRICT;
 INSERT INTO about (id) SELECT lower(hex(randomblob(8))) WHERE NOT EXISTS (SELECT 1 FROM about);
@@ -688,8 +711,20 @@ const SINCE: Record<string, Record<string, string>> = {
   versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER', rev: 'INTEGER', name: 'TEXT' },
 };
 
+/** What is found by these, which can only be made once the columns above are there. */
+const INDEXES = `
+  CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync);
+  CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug);
+  CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at);
+  CREATE INDEX IF NOT EXISTS trash_top ON trash (top);
+  CREATE INDEX IF NOT EXISTS trash_at ON trash (model, at);
+  CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
+  -- Looked for at every start, and hardly ever there.
+  CREATE INDEX IF NOT EXISTS files_now ON files (name) WHERE lean = 'now';
+`;
+
 /** Changes with every release, and with the tables between two of them. */
-export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE)].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) >>> 0, BLOCKS).toString(36)}`;
+export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE) + INDEXES].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) >>> 0, BLOCKS).toString(36)}`;
 
 /** Which version opened a library last, as it stands before this one has touched it. */
 export function lastRun(db: Database): { build: string | null; version: string | null; needs: number } | null {
@@ -711,13 +746,17 @@ export class TooNew extends Error {
 export function prepare<Of extends Database>(db: Of): Of {
   const last = lastRun(db);
   if (last && last.needs > BLOCKS) throw new TooNew(last.version);
+  // At the edge it starts whenever somebody comes by. What this very version has made is there.
+  if (db.counted && last?.build === BUILD && last.needs === BLOCKS) return db;
   db.exec(SCHEMA);
+  // Another version may have been here since, which knows nothing of these.
+  db.exec('DELETE FROM packed');
   for (const [table, columns] of Object.entries(SINCE)) {
     const there = db.query<{ name: string }, []>(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
-  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at)');
+  db.exec(INDEXES);
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);
@@ -725,4 +764,4 @@ export function prepare<Of extends Database>(db: Of): Of {
 }
 
 /** What is this server's own. Copies go to other places, and keys and addresses that are as good as keys do not go along. */
-export const NOT_COPIED = ['speech_keys', 'locked_keys', 'model_keys', 'ways', 'reminders', 'push_key', 'link_key', ...PASSING];
+export const NOT_COPIED = ['speech_keys', 'locked_keys', 'model_keys', 'ways', 'reminders', 'push_key', 'link_key', 'packed', ...PASSING];

@@ -11,7 +11,9 @@ import type { AgentState } from '../shared/protocol.ts';
 import { may, type Agent, type Auth } from './auth.ts';
 import { HookError, Hooks, isAddress, isSecret, REVOKED, type Hook, type Send } from './hooks.ts';
 import { sees, spaceOf } from './library-tools.ts';
+import type { Line } from './lines.ts';
 import { Mistake, missing } from './mistake.ts';
+import { packedIn } from './packed.ts';
 import type { People } from './people.ts';
 import type { Store } from './store.ts';
 import { flag, string, type Input } from './tool.ts';
@@ -20,6 +22,8 @@ export const EVENTS = 'io.modelcontextprotocol/events';
 const SUBSCRIPTION = 'io.modelcontextprotocol/subscriptionId';
 const NAME = 'comment.created';
 const ASK_AGAIN = 5_000;
+/** The same where every question counts, while nobody is here who could say something. */
+const ASK_LATER = 60_000;
 /** Somebody who asked this lately will ask again. */
 const STAYS = 60_000;
 const BEAT = 25_000;
@@ -75,7 +79,9 @@ export class Events {
   /** Stopped. Answers that were open may still end after that, and the database is closed by then. */
   private over = false;
 
-  constructor(private store: Store, private auth: Auth, private people: People, private origin: string, private tell: (agents: AgentState[]) => void, reach: { send?: Send; waits?: number[] } = {}) {
+  constructor(private store: Store, private auth: Auth, private people: People, private origin: string, private tell: (agents: AgentState[]) => void, reach: { send?: Send; waits?: number[] } = {}, private lines: Iterable<Line> = []) {
+    // Whoever asked before this slept is still about to ask again.
+    this.lately = new Map(packedIn(store.db).get<[string, number][]>('listens')?.it);
     this.hooks = new Hooks(
       store.db,
       (hook) => this.nextFor(hook),
@@ -89,7 +95,10 @@ export class Events {
   }
 
   /** After a start: those who gave an address have not been told since. */
-  resume(): void { this.hooks.wake(); }
+  resume(): void {
+    this.hooks.wake();
+    if (this.store.db.counted) this.next = this.ends();
+  }
 
   get busy(): boolean { return this.hooks.going; }
 
@@ -128,17 +137,46 @@ export class Events {
     const said = JSON.stringify(states);
     if (said !== this.told) { this.told = said; this.tell(states); }
     clearTimeout(this.check);
-    for (const [agent, until] of this.lately) if (until <= Date.now()) this.lately.delete(agent);
+    const gone = [...this.lately].filter(([, until]) => until <= Date.now());
+    for (const [agent] of gone) this.lately.delete(agent);
+    if (this.store.db.counted) {
+      if (gone.length) this.keep();
+      this.next = this.ends();
+      return;
+    }
     const next = Math.min(...this.lately.values(), ...this.hooks.ends());
     if (next === Infinity) return;
     this.check = setTimeout(() => this.changed(), Math.max(0, next - Date.now()) + 50);
     this.check.unref?.();
   }
 
+  /** When somebody may have gone, where no clock runs for that: one that is wound keeps the object up at the edge. */
+  next: number | null = null;
+  /** Null as well while there is no page to tell. */
+  private ends(): number | null {
+    const next = [...this.lines].length ? Math.min(...this.lately.values(), ...this.hooks.ends()) : Infinity;
+    return next === Infinity ? null : next;
+  }
+  private keep(): void { packedIn(this.store.db).put('listens', 0, [...this.lately]); }
+  /** For a page that comes: from now on somebody is to be told when one of them goes. */
+  greet(): AgentState[] {
+    if (this.store.db.counted) this.next = this.ends();
+    return this.states();
+  }
+  /** Once that is come. */
+  run(): void { if (this.next !== null && this.next <= Date.now()) this.changed(); }
+
   private stays(agent: Agent, ms = STAYS): void {
-    this.lately.set(agent.id, Math.max(this.lately.get(agent.id) ?? 0, Date.now() + ms));
+    const until = this.lately.get(agent.id) ?? 0;
+    const { counted } = this.store.db;
+    if (counted && until >= Date.now() + ms) return;
+    // Written down for longer than asked, so that it does not have to be each time.
+    this.lately.set(agent.id, Math.max(until, Date.now() + ms * (counted ? 3 : 1)));
+    if (counted) this.keep();
     this.changed();
   }
+  /** Whether somebody is before a page of theirs now. */
+  private get isWatched(): boolean { const now = Date.now(); return [...this.lines].some(({ awake }) => awake > now); }
 
   /** Agents were let in, sent away or given another level. One that was sent away hears no more. */
   review(): void {
@@ -262,7 +300,7 @@ export class Events {
     const { events, at, more, skipped } = this.after(begin.at, wanted, agent, most, this.since(params));
     this.stays(agent);
     for (const { remark } of events) this.heard(remark, agent);
-    return { result: { events: events.map((event) => this.about(event)), cursor: this.cursor(at), truncated: begin.lost || skipped, hasMore: more, nextPollMs: more ? 0 : ASK_AGAIN } };
+    return { result: { events: events.map((event) => this.about(event)), cursor: this.cursor(at), truncated: begin.lost || skipped, hasMore: more, nextPollMs: more ? 0 : this.store.db.counted && !this.isWatched ? ASK_LATER : ASK_AGAIN } };
   }
 
   private async subscribe(params: Input, agent: Agent, begin: { at: number; lost: boolean }): Promise<EventAnswer> {
@@ -372,7 +410,7 @@ export class Events {
       const look = () => { if (isThere()) done(); };
       const timer = setTimeout(done, ms);
       // Nobody is there to be given anything.
-      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); done(); this.changed(); }, { once: true });
+      signal?.addEventListener('abort', () => { this.lately.delete(agent.id); if (this.store.db.counted) this.keep(); done(); this.changed(); }, { once: true });
       this.waiting.add(look);
       look();
     });

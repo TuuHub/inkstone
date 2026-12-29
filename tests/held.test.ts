@@ -198,3 +198,27 @@ test('the words of texts are found, and what leads where, after each change', ()
   say('post-d', 'Thunder.');
   expect(found('thunder')).toEqual(['post-d']);
 });
+
+test('several words are looked for in one go, and each is found where it is', () => {
+  const store = new Store(openDatabase(':memory:'));
+  const words = new Words(store, new Texts([]), 'https://write.example.com');
+  // More than are asked for at a time.
+  const all = Array.from({ length: 60 }, (_, n) => `word${String(n).padStart(2, '0')}`);
+  for (const [n, id] of ['post-one', 'post-two', 'post-three'].entries()) {
+    change(store, 'create', id, { title: id });
+    const doc = new Y.Doc();
+    const paragraph = new Y.XmlElement('paragraph');
+    paragraph.insert(0, [new Y.XmlText(all.filter((_, at) => at % 3 === n || at === 7).join(' '))]);
+    doc.getXmlFragment('default').push([paragraph]);
+    store.write(id, Y.encodeStateAsUpdate(doc), 'owner');
+  }
+  words.holding('word00');
+  let gone = 0;
+  const real = store.db.query;
+  store.db.query = ((sql: string) => { if (/FROM words WHERE/u.test(sql)) gone += 1; return real.call(store.db, sql); }) as never;
+  const found = words.holdingEach([...all, 'nowhere']);
+  store.db.query = real;
+  expect(gone).toBe(2);
+  expect(found.map((one) => [...one].sort())).toEqual([...all.map((_, at) => (at === 7 ? ['post-one', 'post-three', 'post-two'] : [['post-one', 'post-two', 'post-three'][at % 3]!])), []]);
+  expect(words.holdingEach([])).toEqual([]);
+});

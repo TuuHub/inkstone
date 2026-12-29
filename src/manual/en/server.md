@@ -126,6 +126,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
 | `UPDATE_HOOK`, `UPDATE_TOKEN` | What the [Update button](#from-the-settings) calls: an address, with an optional token, or a file path |
+| `MEDIA_GB` | On Cloudflare: how many gigabytes of files it takes, 10 if you say nothing, as that much [costs nothing](install.md#what-it-costs). `off`: as many as come |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.
