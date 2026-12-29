@@ -72,7 +72,13 @@ const get = async (path: string, init: RequestInit & { headers?: Record<string, 
   return text;
 };
 const owner = { cookie: cookies[0]!, origin: ORIGIN };
-const tool = (method: string, params: object) => get('/mcp', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+const tool = async (method: string, params: object) => {
+  const text = await get('/mcp', { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+  // It says so with a 200, and what went wrong costs next to nothing.
+  const said = JSON.parse(text) as { error?: unknown; result?: { isError?: boolean } };
+  if (said.error || !said.result || said.result.isError) throw new Error(`${method} went wrong: ${text.slice(0, 200)}`);
+  return text;
+};
 const take = async () => await (await fetch(at('/__meter/take'))).json() as Sum;
 const sleep = () => fetch(at('/__meter/sleep'));
 
@@ -118,9 +124,9 @@ try {
   for (const path of ['/health', '/read']) { await get(path); await Bun.sleep(300); await sleep(); }
   await tool('tools/call', { name: 'find', arguments: { words: 'number' } });
   await send(1);
-  await fetch(at('/__meter/alarm'));
+  await get('/__meter/alarm');
   await Bun.sleep(5500);
-  await fetch(at('/__meter/alarm'));
+  await get('/__meter/alarm');
   await sleep();
   // What is read at each start is put by now and then, and what came since is read besides. Here that is about as much as it can be.
   const before = await page();
@@ -190,7 +196,7 @@ try {
   // Each text is one row. The words are in there and nowhere else.
   await cost('an agent looking for a word', [1200, 8], () => tool('tools/call', { name: 'find', arguments: { words: 'number rain in the town' } }), { more: ASKED });
   await cost('who else is at a post', [1400, 0], () => get(`/api/posts/${post}/beside`, { headers: owner }), { more: ASKED });
-  await cost('an alarm', [100, 1], () => fetch(at('/__meter/alarm')));
+  await cost('an alarm', [100, 1], () => get('/__meter/alarm'));
 
   // --- Files -----------------------------------------------------------------------------------------
   let src = '';

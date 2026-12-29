@@ -54,3 +54,12 @@ test('one that is not seen asks nothing, and at once when it is seen again', () 
   see(false);
   expect(see(true)).toBe(1);
 });
+
+test('one that was left asks nothing more, whatever still comes', () => {
+  const { passes, touch } = open(4000);
+  passes(60 * MINUTE);
+  page!.stop();
+  page!.came();
+  touch();
+  expect(passes(60 * MINUTE)).toBe(0);
+});

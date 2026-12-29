@@ -28,7 +28,7 @@ const isBare = (node: ProseMirrorNode): boolean => !kindsOf(node);
 export class Translator {
   private running = new Map<string, Promise<Translated>>();
 
-  constructor(private store: Store, private texts: Texts, private remarks: Remarks, private models: Models, private settle: () => void = () => {}) {}
+  constructor(private store: Store, private texts: Texts, private remarks: Remarks, private models: Models, /** Puts by what was typed, and says whether all of a text is there. */ private settle: (body: string) => boolean = () => true) {}
 
   /** Asked twice while it is at it, it does it once. */
   translate(post: Post, lang: string): Promise<Translated> {
@@ -68,7 +68,7 @@ export class Translator {
       if (!made) return { trouble: 'answer' };
       const marks = marksOf(post.title, original);
       // What somebody typed meanwhile may not be on the disk yet, and is what it has to stay out of.
-      this.settle();
+      if (!this.settle(bodyId(post, lang))) return { trouble: 'begun' };
       return isNew ? this.write(post.id, lang, made.title, this.texts.fromMarkdown(made.text, original), marks) : this.lay(post.id, lang, behind?.title ? made.title : '', made.text, marks);
     } catch (error) {
       console.error('translate', forLog(error));

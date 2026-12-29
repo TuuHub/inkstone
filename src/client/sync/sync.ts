@@ -17,7 +17,7 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, PING, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
-import { ahead, compact, lostOnArrival, overruledBy, takesAway } from '#merge/yjs.ts';
+import { ahead, compact, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '#merge/yjs.ts';
 import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
@@ -61,6 +61,8 @@ const SWEEP_MS = 30_000;
 /** Of how many texts the server is asked at a time for what is new in them. */
 const ASKS = 4;
 /** So often all texts are compared with the server's. */
+/** Whoever took something out sends that again within this. After it they are gone, and it goes from whoever has it. */
+const SENT_AGAIN_MS = 60_000;
 const DAY_MS = 24 * 3_600_000;
 /** With more texts than that missing, the server may as well say which there are. */
 const LACKS = 100;
@@ -89,6 +91,8 @@ interface Text {
   covers: Map<number, Record<string, number>>;
   /** The number of the one that went out with how the text stood before the server's side came in. */
   apart: number;
+  /** Since when the server is known to lack what somebody else took out of it, or 0. */
+  lacks: number;
   /** Two sides were made to fit, so what came from there is news from here. */
   mended: boolean;
   /** Something in it does not fit where it stands. */
@@ -297,13 +301,20 @@ export class Sync {
     if (this.greeted) for (const body of new Set([...this.early, ...this.stuck.keys()])) if (this.meta.has(body)) this.want(body);
     this.hurry();
     await new Promise<void>((then) => {
-      const done = () => { window.clearTimeout(timer); leave(); then(); };
+      const done = () => { window.clearTimeout(timer); window.clearTimeout(next); leave(); then(); };
       const timer = window.setTimeout(done, most);
-      const leave = this.subscribe(() => {
-        if (!waits()) done();
-        // What others typed since the server was asked is on this screen too.
-        else if (this.greeted && !this.owes()) for (const body of this.early) if (this.texts.get(body)?.level) this.want(body);
-      });
+      const leave = this.subscribe(() => { if (!waits()) done(); });
+      // What others did since the server was asked is on this screen too. It is asked again, and less and less often.
+      let gap = 150;
+      let next = 0;
+      const again = () => {
+        next = window.setTimeout(() => {
+          if (this.greeted && !this.owes()) for (const body of this.early) if (this.meta.has(body) && this.texts.get(body)?.level !== false) this.want(body);
+          again();
+        }, gap);
+        gap *= 2;
+      };
+      again();
     });
   }
 
@@ -699,7 +710,7 @@ export class Sync {
 
   private load(body: string): Text {
     const doc = new Y.Doc();
-    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, due: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
+    const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, due: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, lacks: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
     this.texts.set(body, text);
     doc.on('update', (update: Uint8Array, origin: unknown) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
@@ -865,6 +876,8 @@ export class Sync {
       const hear = () => {
         // First: what the other tab did unseen is not known to the server either.
         text!.near = true;
+        // And this one may be asked to do something with it before that tab has sent it.
+        if (this.greeted) this.early.add(message.body);
         this.receive(message.body, text!, message.data, null);
         this.turned(message.body);
       };
@@ -1093,12 +1106,17 @@ export class Sync {
       // An update with neither items nor deletions is two zero bytes. Deletions
       // alone are repeated even when known, so only a text changed here says any.
       // A server that was put back to an older copy lacks what nobody here owes it.
-      if (missing.length > 2 && (Object.keys(open).length || ahead(text.doc, frame.vector))) {
+      const isAhead = Object.keys(open).length > 0 || ahead(text.doc, frame.vector);
+      // Of what others took out it may not know yet. That is theirs to send, and until then nothing goes out from here.
+      const lacks = missing.length > 2 && !isAhead && thrownOutOf(text.doc, frame.data);
+      text.lacks = lacks ? text.lacks || Date.now() : 0;
+      const isLeft = lacks && Date.now() - text.lacks > SENT_AGAIN_MS;
+      if (lacks) this.early.add(body);
+      if (missing.length > 2 && (isAhead || isLeft)) {
         this.post(body, text, missing, { ...open }, { at, before });
         // Once the server has this one it has all of it.
         if (this.stuck.has(body)) this.stuck.set(body, text.sent);
-      }
-      else this.stuck.delete(body);
+      } else this.stuck.delete(body);
       if (Object.keys(open).length && missing.length <= 2) {
         this.meta.set(body, { body, rev: frame.rev, open: {} });
         void this.save(body, { sent: open, before: null });

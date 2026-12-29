@@ -711,8 +711,20 @@ const SINCE: Record<string, Record<string, string>> = {
   versions: { timed: 'INTEGER', wrote: 'TEXT', packed: 'INTEGER', rev: 'INTEGER', name: 'TEXT' },
 };
 
+/** What is found by these, which can only be made once the columns above are there. */
+const INDEXES = `
+  CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync);
+  CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug);
+  CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at);
+  CREATE INDEX IF NOT EXISTS trash_top ON trash (top);
+  CREATE INDEX IF NOT EXISTS trash_at ON trash (model, at);
+  CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
+  -- Looked for at every start, and hardly ever there.
+  CREATE INDEX IF NOT EXISTS files_now ON files (name) WHERE lean = 'now';
+`;
+
 /** Changes with every release, and with the tables between two of them. */
-export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE)].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) >>> 0, BLOCKS).toString(36)}`;
+export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE) + INDEXES].reduce((sum, letter) => (Math.imul(sum, 31) + letter.charCodeAt(0)) >>> 0, BLOCKS).toString(36)}`;
 
 /** Which version opened a library last, as it stands before this one has touched it. */
 export function lastRun(db: Database): { build: string | null; version: string | null; needs: number } | null {
@@ -744,9 +756,7 @@ export function prepare<Of extends Database>(db: Of): Of {
     for (const [name, type] of Object.entries(columns)) if (!there.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
   }
   db.exec('INSERT INTO link_key (key) SELECT lower(hex(randomblob(32))) WHERE NOT EXISTS (SELECT 1 FROM link_key)');
-  db.exec('CREATE INDEX IF NOT EXISTS log_record ON log (record, model, sync); CREATE INDEX IF NOT EXISTS published_slug ON published (space, slug); CREATE INDEX IF NOT EXISTS paces_what ON paces (what, at); CREATE INDEX IF NOT EXISTS trash_top ON trash (top); CREATE INDEX IF NOT EXISTS trash_at ON trash (model, at); CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person)');
-  // Looked for at every start, and hardly ever there.
-  db.exec("CREATE INDEX IF NOT EXISTS files_now ON files (name) WHERE lean = 'now'");
+  db.exec(INDEXES);
   // Whatever was out before addresses were kept.
   db.exec('INSERT OR IGNORE INTO addresses (space, slug, post) SELECT space, slug, post FROM published');
   if (last?.build !== BUILD || last.needs !== BLOCKS) db.query('UPDATE about SET ran = ?, needs = ?').run(BUILD, BLOCKS);

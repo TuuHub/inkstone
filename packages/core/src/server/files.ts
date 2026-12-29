@@ -319,9 +319,9 @@ export class Files {
   }
 
   /** Something the server made, or read before it kept it. Gives its address. */
-  async keepOwn(type: string, bytes: Uint8Array): Promise<string> {
-    // A few letters of code always find room.
-    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, type.startsWith('text/'));
+  async keepOwn(type: string, bytes: Uint8Array, isHeld = false): Promise<string> {
+    // A few letters of code always find room, and so does what room was held for.
+    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, isHeld || type.startsWith('text/'));
     if ('error' in kept) throw new Error(kept.error);
     return kept.url;
   }
@@ -354,6 +354,13 @@ export class Files {
   private onTheWay = 0;
   /** Whether so many bytes more would be kept. A bucket of one's own takes what it is given. */
   hasRoom(size: number): boolean { return Boolean(this.used) || this.fits(size); }
+
+  /** Holds room for what is yet to be made, until it is told to let go. Null where there is none. */
+  hold(size: number): (() => void) | null {
+    if (!this.hasRoom(size)) return null;
+    this.onTheWay += size;
+    return () => { this.onTheWay -= size; };
+  }
 
   /** How many bytes lie on the ground. Added up once, and again after any of it went. */
   private lying(): number {

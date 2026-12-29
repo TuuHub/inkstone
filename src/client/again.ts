@@ -14,8 +14,11 @@ export function lookAgain(look: () => void, every: () => number, most = 5 * 60_0
   let looked = stirred;
   let due = 0;
   let timer = 0;
+  let over = false;
   const wait = () => {
     window.clearTimeout(timer);
+    // What was asked for before may still come.
+    if (over) return;
     due = Math.max(Date.now(), looked + Math.max(every(), Math.min(most, (Date.now() - stirred) * PART)));
     timer = window.setTimeout(go, due - Date.now());
   };
@@ -36,6 +39,7 @@ export function lookAgain(look: () => void, every: () => number, most = 5 * 60_0
   return {
     came,
     stop: () => {
+      over = true;
       window.clearTimeout(timer);
       for (const event of TOUCHES) document.removeEventListener(event, came, { capture: true });
       document.removeEventListener('visibilitychange', back);

@@ -9,7 +9,7 @@ import { packedIn } from '#core/server/packed.ts';
 import { Reminders } from '#core/server/reminders.ts';
 import { BODY, writeBody } from '#core/shared/protocol.ts';
 
-import { Browser, Place, settled, until, words, write } from './fakes.ts';
+import { Browser, line, Place, settled, until, words, write } from './fakes.ts';
 
 const places: Place[] = [];
 const browsers: Browser[] = [];
@@ -345,4 +345,138 @@ test('only where every try counts is the server left alone for minutes', async (
   try { for (const is of [false, true]) { inside.counted = is; inside.tries = 20; inside.later(); } } finally { spy.mockRestore(); }
   expect(waits[0]).toBeLessThan(40_000);
   expect(waits[1]).toBeGreaterThan(200_000);
+});
+
+test('what somebody took out does not go out once more while the server does not know of it', async () => {
+  const { at } = await counted();
+  const [here, there] = [await browser(at).open(), await browser(at, await at.invite({ may: 'write' })).open()];
+  await until(() => [here, there].every(({ sync }) => sync.status === 'synced'));
+  const id = here.sync.createPost({ title: 'One' });
+  const text = await here.text(id);
+  write(text, 'stays');
+  write(text, 'secret');
+  await settled(here, there);
+  const other = await there.text(id);
+  await until(() => here.told.some(({ type }) => type === 'here') && there.told.some(({ type }) => type === 'here') && words(other) === words(text), 'them to know of one another');
+  const inside = there.sync as unknown as { texts: Map<string, { level: boolean }> };
+  await until(() => inside.texts.get(id)?.level);
+  const puts = at.store.write.bind(at.store);
+  let failed = 0;
+  at.store.write = (...given: unknown[]) => { if (!failed) { failed += 1; throw new Error('disk I/O error'); } return puts(...given); };
+  const before = at.store.revOf(id);
+  other.getXmlFragment('default').delete(1, 1);
+  await until(() => words(text) === 'stays', 'it to be gone here');
+  await here.sync.handedOver(1200);
+  expect([failed, at.text(id)]).toEqual([1, 'stays|secret']);
+  expect(() => here.sync.sight(id)).toThrow();
+  // Nor does it go in the name of one who only looked at it.
+  expect(at.store.revOf(id)).toBe(before);
+  // Its writer goes on, and with that it is there.
+  write(other, 'more');
+  await until(() => at.text(id) === 'stays|more', 'it to be gone there', 8000);
+  await here.sync.handedOver(2000);
+  expect(words(at.store.docFrom(at.store.bodyAt(id, here.sync.sight(id).revisions[id])))).toBe('stays|more');
+});
+
+test('what was written into something that was thrown out keeps nobody from publishing', async () => {
+  const { at } = await counted();
+  const [here, there] = [browser(at), browser(at, await at.invite({ may: 'write' }))];
+  here.lag = there.lag = () => 60;
+  const [mine, theirs] = [await here.open(), await there.open()];
+  await until(() => [mine, theirs].every(({ sync }) => sync.status === 'synced'));
+  const id = mine.sync.createPost({ title: 'One' });
+  const text = await mine.text(id);
+  write(text, 'stays');
+  write(text, 'goes');
+  await settled(mine, theirs);
+  const other = await theirs.text(id);
+  await until(() => words(other) === words(text));
+  const inside = line(other, 1);
+  text.getXmlFragment('default').delete(1, 1);
+  inside.insert(0, 'late ');
+  await until(() => words(other) === 'stays' && mine.told.length > 0);
+  await Bun.sleep(1500);
+  await settled(mine, theirs);
+  const rev = at.store.revOf(id);
+  for (const { sync } of [mine, theirs]) {
+    const began = Date.now();
+    await sync.handedOver(3000);
+    expect([Date.now() - began < 1500, Object.keys(sync.sight(id).revisions)]).toEqual([true, [id]]);
+  }
+  expect(at.store.revOf(id)).toBe(rev);
+});
+
+test('what another tab of the same browser has yet to send goes out too', async () => {
+  const { at } = await counted();
+  const mine = browser(at);
+  const [here, there] = [await mine.open(), await mine.open()];
+  await until(() => [here, there].every(({ sync }) => sync.status === 'synced'));
+  const id = here.sync.createPost({ title: 'One' });
+  const text = await here.text(id);
+  write(text, 'first');
+  await settled(here, there);
+  const other = await there.text(id);
+  await until(() => words(other) === words(text));
+  // That tab says nothing any more.
+  (there.sync as unknown as { send(): void }).send = () => {};
+  write(other, 'last');
+  await until(() => words(text) === 'first|last');
+  await here.sync.handedOver(3000);
+  expect(words(at.store.docFrom(at.store.bodyAt(id, here.sync.sight(id).revisions[id])))).toBe('first|last');
+});
+
+test('a translation stays out of a text whose first words could not be put by', async () => {
+  const { at } = await counted();
+  at.stop();
+  let asked = false;
+  let go = () => {};
+  const waits = new Promise<void>((then) => { go = then; });
+  const model = Bun.serve({ port: 0, fetch: async () => { asked = true; await waits; return Response.json({ choices: [{ message: { content: JSON.stringify({ title: 'Eins', text: 'Aus dem Modell' }) } }] }); } });
+  try {
+    at.env = { ASK_URL: `http://localhost:${model.port}/`, ASK_MODEL: 'm' };
+    await at.start({ counted: true });
+    at.up!.app.keepTime = async () => {};
+    at.store.set('settings', 'settings', { languages: ['en', 'de'] });
+    const tab = await browser(at).open();
+    await until(() => tab.sync.status === 'synced');
+    const id = tab.sync.createPost({ title: 'One', lang: 'en', langs: ['de'] });
+    write(await tab.text(id), 'Hello');
+    const text = await tab.text(`${id}:de`);
+    await settled(tab);
+    const answer = fetch(`${at.origin}/api/posts/${id}/translate`, { method: 'POST', headers: { cookie: at.cookie, origin: at.origin }, body: JSON.stringify({ lang: 'de' }) });
+    await until(() => asked);
+    const puts = at.store.write.bind(at.store);
+    let failed = false;
+    at.store.write = (...given: unknown[]) => { if (!failed) { failed = true; throw new Error('disk I/O error'); } return puts(...given); };
+    write(text, 'Meine');
+    await until(() => tab.told.some(({ type }) => type === 'stuck') || failed, 'that to fail', 8000);
+    go();
+    expect((await answer).status).toBe(409);
+    expect(at.text(`${id}:de`)).not.toContain('Modell');
+  } finally { go(); await model.stop(true); }
+});
+
+test('what somebody took out who never came back goes from whoever has it, after a while', async () => {
+  const { at } = await counted();
+  const { sync } = await browser(at).open();
+  await until(() => sync.status === 'synced');
+  const id = sync.createPost({ title: 'One' });
+  const text = await [...browsers[0]!.tabs][0]!.text(id);
+  write(text, 'stays');
+  write(text, 'secret');
+  await settled([...browsers[0]!.tabs][0]!);
+  const inside = sync as unknown as { hearBody(frame: object): void; texts: Map<string, { lacks: number }> };
+  const theirs = new Y.Doc();
+  Y.applyUpdate(theirs, Y.encodeStateAsUpdate(text));
+  const vector = Y.encodeStateVector(theirs);
+  theirs.getXmlFragment('default').delete(1, 1);
+  inside.hearBody({ kind: BODY.update, body: id, number: 0, rev: 0, by: 'p_gone', vector: new Uint8Array(), data: Y.encodeStateAsUpdate(theirs, vector) });
+  expect(words(text)).toBe('stays');
+  await sync.handedOver(500);
+  expect(() => sync.sight(id)).toThrow();
+  expect(at.text(id)).toBe('stays|secret');
+  inside.texts.get(id)!.lacks -= 61_000;
+  await sync.handedOver(2000);
+  expect(Object.keys(sync.sight(id).revisions)).toEqual([id]);
+  expect(at.text(id)).toBe('stays');
 });

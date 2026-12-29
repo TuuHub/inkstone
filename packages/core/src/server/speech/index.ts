@@ -75,7 +75,9 @@ export class Speech {
     const row = this.db.query<{ trouble: string }, [string]>('SELECT trouble FROM speech_troubles WHERE body = ?').get(body);
     return row && JSON.parse(row.trouble) as Trouble;
   }
-  private fail(body: string, trouble: Trouble): void { this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
+  /** How often something went wrong, so that what was begun before does not take back what was said since. */
+  private fails = 0;
+  private fail(body: string, trouble: Trouble): void { this.fails += 1; this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
   private forgive(): void { this.db.query('DELETE FROM speech_troubles').run(); }
 
   // --- What was chosen --------------------------------------------------------------
@@ -229,23 +231,26 @@ export class Speech {
       if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble('limit');
       const secret = this.key(wish.maker);
       if (!secret && wish.maker !== 'custom') throw new SpeechTrouble('missing');
-      // Before it is paid for.
-      if (!this.files.hasRoom(secondsOf(wish.text) * A_SECOND)) throw new SpeechTrouble('full');
-      const { mp3, seconds } = await this.speak(wish, secret);
-      const cost = priceOf(wish.maker, wish.model, seconds);
-      const at = new Date().toISOString();
-      // Paid for, wherever it ends up.
-      this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
-      const name = await this.keep(mp3);
-      this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
-      return { key, name, seconds };
+      // Before it is paid for. Nothing else may take that room meanwhile, or it would have to be paid for once more.
+      const letGo = this.files.hold(secondsOf(wish.text) * A_SECOND);
+      if (!letGo) throw new SpeechTrouble('full');
+      try {
+        const { mp3, seconds } = await this.speak(wish, secret);
+        const cost = priceOf(wish.maker, wish.model, seconds);
+        const at = new Date().toISOString();
+        // Paid for, wherever it ends up.
+        this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
+        const name = await this.keep(mp3, true);
+        this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
+        return { key, name, seconds };
+      } finally { letGo(); }
     }).finally(() => this.going.delete(key));
     this.going.set(key, work);
     return work;
   }
 
-  private async keep(mp3: Uint8Array): Promise<string> {
-    const url = await this.files.keepOwn('audio/mpeg', mp3).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
+  private async keep(mp3: Uint8Array, isHeld = false): Promise<string> {
+    const url = await this.files.keepOwn('audio/mpeg', mp3, isHeld).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
     return url.slice('/media/'.length);
   }
 
@@ -428,6 +433,7 @@ export class Speech {
     const known = this.wholeKey(wishes.filter((_, at) => !plan.parts[at]!.skip));
     if (!known || this.db.query('SELECT 1 FROM speech_wholes WHERE key = ?').get(known.key)) return;
     const key = `whole ${known.key}`;
+    const { fails } = this;
     const work = this.going.get(key) ?? this.inTurn(async () => {
       const sounds = await Promise.all(known.takes.map(async ({ name }) => {
         const file = await this.files.open(name);
@@ -444,7 +450,7 @@ export class Speech {
     this.going.set(key, work);
     try {
       await work;
-      this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(bodyId(post, lang));
+      if (fails === this.fails) this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(bodyId(post, lang));
     } catch (error) {
       if (!(error instanceof SpeechTrouble)) throw error;
       this.fail(bodyId(post, lang), this.asTrouble(error));
