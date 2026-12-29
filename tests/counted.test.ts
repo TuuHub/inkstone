@@ -371,6 +371,14 @@ test('what somebody took out does not go out once more while the server does not
   expect(() => here.sync.sight(id)).toThrow();
   // Nor does it go in the name of one who only looked at it.
   expect(at.store.revOf(id)).toBe(before);
+  // A line that breaks does not make the server know of it.
+  const said: (() => unknown)[] = [];
+  const page = here.sync as unknown as { greet(...given: unknown[]): void; sendPending(): void };
+  const { greet } = page;
+  page.greet = (...given) => { greet.apply(page, given); said.push(() => here.sync.sight(id)); expect(said.at(-1)!).toThrow(); };
+  here.cut();
+  await until(() => said.length && here.sync.status === 'synced');
+  expect(said[0]!).toThrow();
   // Its writer goes on, and with that it is there.
   write(other, 'more');
   await until(() => at.text(id) === 'stays|more', 'it to be gone there', 8000);
@@ -465,7 +473,7 @@ test('what somebody took out who never came back goes from whoever has it, after
   write(text, 'stays');
   write(text, 'secret');
   await settled([...browsers[0]!.tabs][0]!);
-  const inside = sync as unknown as { hearBody(frame: object): void; texts: Map<string, { lacks: number }> };
+  const inside = sync as unknown as { hearBody(frame: object): void; sweep(): Promise<void>; texts: Map<string, { lacks: number }> };
   const theirs = new Y.Doc();
   Y.applyUpdate(theirs, Y.encodeStateAsUpdate(text));
   const vector = Y.encodeStateVector(theirs);
@@ -476,6 +484,8 @@ test('what somebody took out who never came back goes from whoever has it, after
   expect(() => sync.sight(id)).toThrow();
   expect(at.text(id)).toBe('stays|secret');
   inside.texts.get(id)!.lacks -= 61_000;
+  await inside.sweep();
+  await until(() => at.text(id) === 'stays', 'it to go from here');
   await sync.handedOver(2000);
   expect(Object.keys(sync.sight(id).revisions)).toEqual([id]);
   expect(at.text(id)).toBe('stays');

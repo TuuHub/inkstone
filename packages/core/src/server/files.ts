@@ -320,7 +320,7 @@ export class Files {
 
   /** Something the server made, or read before it kept it. Gives its address. */
   async keepOwn(type: string, bytes: Uint8Array, isHeld = false): Promise<string> {
-    // A few letters of code always find room, and so does what room was held for.
+    // A few letters of code always find room, and so does what room was held for, also where it came out larger than was thought: it is paid for, and the next one is refused.
     const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, isHeld || type.startsWith('text/'));
     if ('error' in kept) throw new Error(kept.error);
     return kept.url;

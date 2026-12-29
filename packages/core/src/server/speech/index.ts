@@ -76,8 +76,9 @@ export class Speech {
     return row && JSON.parse(row.trouble) as Trouble;
   }
   /** How often something went wrong, so that what was begun before does not take back what was said since. */
-  private fails = 0;
-  private fail(body: string, trouble: Trouble): void { this.fails += 1; this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
+  /** What went wrong last with each text. */
+  private fails = new Map<string, Trouble>();
+  private fail(body: string, trouble: Trouble): void { this.fails.set(body, trouble); this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
   private forgive(): void { this.db.query('DELETE FROM speech_troubles').run(); }
 
   // --- What was chosen --------------------------------------------------------------
@@ -433,7 +434,8 @@ export class Speech {
     const known = this.wholeKey(wishes.filter((_, at) => !plan.parts[at]!.skip));
     if (!known || this.db.query('SELECT 1 FROM speech_wholes WHERE key = ?').get(known.key)) return;
     const key = `whole ${known.key}`;
-    const { fails } = this;
+    const body = bodyId(post, lang);
+    const was = this.fails.get(body);
     const work = this.going.get(key) ?? this.inTurn(async () => {
       const sounds = await Promise.all(known.takes.map(async ({ name }) => {
         const file = await this.files.open(name);
@@ -450,10 +452,10 @@ export class Speech {
     this.going.set(key, work);
     try {
       await work;
-      if (fails === this.fails) this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(bodyId(post, lang));
+      if (was === this.fails.get(body)) this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(body);
     } catch (error) {
       if (!(error instanceof SpeechTrouble)) throw error;
-      this.fail(bodyId(post, lang), this.asTrouble(error));
+      this.fail(body, this.asTrouble(error));
     }
   }
 

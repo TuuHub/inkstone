@@ -924,6 +924,8 @@ export class Sync {
       this.sendPending();
       for (const body of this.stuck.keys()) if (this.meta.has(body)) this.want(body);
     }
+    // Whoever took it out may be gone, and then it goes from here.
+    for (const [body, { lacks }] of this.texts) if (lacks && Date.now() - lacks > SENT_AGAIN_MS) this.want(body);
     await this.disk.takeLate().catch(() => undefined);
     const [bodies, pending] = await Promise.all([this.disk.bodies(), this.disk.pending()]).catch(() => [null, null]);
     if (!bodies || !pending) return;
@@ -994,10 +996,12 @@ export class Sync {
   private letGo(body: string): void {
     const text = this.texts.get(body);
     if (!text || text.held > 0 || text.composing || text.late.length || text.waiting.length || text.acked < text.sent) return;
-    if (this.greeted && !text.level) return;
+    // Nor while the server still has what somebody took out: nothing else would tell of it.
+    if (this.greeted && (!text.level || text.lacks)) return;
     if (this.behind.has(body) && this.greeted) return;
     this.texts.delete(body);
-    this.early.delete(body);
+    // Without a line it is asked for once there is one.
+    if (this.greeted) this.early.delete(body);
     text.doc.destroy();
   }
 
@@ -1347,7 +1351,6 @@ export class Sync {
     this.pinged = false;
     this.awakeSaid = '';
     this.beside.clear();
-    this.early.clear();
     this.greeted = false;
     this.inFlight.clear();
     this.behind.clear();
@@ -1528,6 +1531,8 @@ export class Sync {
     for (const [body, text] of this.texts) this.ask(body, text);
     const stale = new Set(Object.entries(bodies).filter(([body, rev]) => (this.meta.get(body)?.rev ?? 0) < rev).map(([body]) => body));
     for (const meta of this.meta.values()) if (isDirty(meta)) stale.add(meta.body);
+    // Whether the server put by what was shown here before the line broke, only a comparison says.
+    for (const body of this.early) if (this.meta.has(body)) stale.add(body); else this.early.delete(body);
     this.behind = new Set([...stale].filter((body) => !this.texts.has(body)));
     const unseen = [...stale].filter((body) => !this.meta.get(body)?.rev);
     if (unseen.length || this.unseen.size) void this.disk.set('unseen', unseen);
