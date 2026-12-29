@@ -17,15 +17,15 @@ export const FEW = 10;
 const REST_MS = 10 * 60_000;
 
 /** Those that are of no use once anything is written in one of these. */
-const MADE_OF: Record<string, readonly string[]> = { out: ['published', 'published_pieces'], addresses: ['addresses'], words: ['words'], lying: ['files'] };
+const MADE_OF: Record<string, readonly string[]> = { out: ['published', 'published_pieces'], addresses: ['addresses'], words: ['words'], lying: ['files'], people: ['people'], thrown: ['trash'] };
 /** Those that nothing has to be read for. An old one would be believed the next time this starts, so they are tried each time. */
 const AT_HAND = ['reminders', 'listens'];
 
 export interface Pack<Of> { upTo: number; it: Of }
 
 export class Packed {
-  /** Which of them are there, as far as this one knows. */
-  private there: Set<string> | null = null;
+  /** Whether each of them is there, as far as this one knows. */
+  private there: Map<string, boolean> | null = null;
 
   constructor(private db: Database) {
     const watched = watch(db);
@@ -34,15 +34,16 @@ export class Packed {
     watched.onChange((table) => { for (const [what, tables] of Object.entries(MADE_OF)) if (tables.includes(table)) this.drop(what); });
   }
 
-  private has(what: string): boolean {
-    this.there ??= new Set(this.db.query<{ what: string }, []>('SELECT DISTINCT what FROM packed').all().map((row) => row.what));
-    return this.there.has(what);
-  }
+  private note(what: string, is: boolean): void { (this.there ??= new Map()).set(what, is); }
 
   get<Of>(what: string): Pack<Of> | null {
-    if (!this.db.counted || !this.has(what)) return null;
-    const rows = this.db.query<{ upto: number; words: string }, [string]>('SELECT upto, words FROM packed WHERE what = ? ORDER BY n').all(what);
-    return { upTo: rows[0]!.upto, it: JSON.parse(rows.map(({ words }) => words).join('')) as Of };
+    if (!this.db.counted || this.there?.get(what) === false) return null;
+    // Most are one row, and to look whether there is another costs as much as that.
+    const first = this.db.query<{ upto: number; words: string }, [string]>('SELECT upto, words FROM packed WHERE what = ? AND n = 0').get(what);
+    this.note(what, first !== null);
+    if (!first) return null;
+    const more = first.words.length < PIECE - 1 ? [] : this.db.query<{ words: string }, [string]>('SELECT words FROM packed WHERE what = ? AND n > 0 ORDER BY n').all(what);
+    return { upTo: first.upto, it: JSON.parse([first, ...more].map(({ words }) => words).join('')) as Of };
   }
 
   /** `since`: how much came after what was put by before. Says whether it is there now. */
@@ -72,13 +73,13 @@ export class Packed {
       add.run(what, n, upTo, words.slice(at, to));
       at = to;
     }
-    this.there!.add(what);
+    this.note(what, true);
   }
 
   drop(what: string): void {
-    if (!this.db.counted || !this.has(what)) return;
+    if (!this.db.counted || this.there?.get(what) === false) return;
     this.db.query('DELETE FROM packed WHERE what = ?').run(what);
-    this.there!.delete(what);
+    this.note(what, false);
   }
 }
 

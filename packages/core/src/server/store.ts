@@ -72,6 +72,9 @@ const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {}
 
 const unpacked = ({ state, packed }: { state: Uint8Array; packed: number | null }) => (packed ? new Uint8Array(inflateRawSync(state)) : state);
 
+/** A deleted post. */
+interface Laid extends Omit<Thrown, 'along'> { top: string }
+
 export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null; name: string | null; /** It is how the text is now. */ still: boolean }
 export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
@@ -460,14 +463,28 @@ export class Store {
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
   trash(): Thrown[] {
-    // Gone through once. Counted for each of them, a full trash would be read many times over whenever a page is opened.
-    const all = this.db.query<{ id: string; top: string; fields: string | null; by: string; at: string }, [string]>(`
-      SELECT id, top, CASE WHEN id = top THEN fields END AS fields, by, at FROM trash WHERE model = 'post' AND at > ? ORDER BY at DESC, rowid DESC`).all(this.tooOld());
+    const old = this.tooOld();
+    const all = this.thrown().filter(({ at }) => at > old);
     const along = new Map<string, number>();
     for (const { id, top } of all) if (id !== top) along.set(top, (along.get(top) ?? 0) + 1);
-    return all.flatMap(({ top: _, fields, ...one }) => (fields === null ? [] : [{ ...one, fields, along: along.get(one.id) ?? 0 }]))
-      .map(({ fields, ...one }) => { const { title, space, ...post } = JSON.parse(fields) as Post; return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space }; });
+    return all.flatMap(({ id, top, by, at, title, space }) => (id === top ? [{ id, by, at, along: along.get(id) ?? 0, title, space }] : []));
   }
+  /** Every deleted post, the latest first, in as few words as whoever opens a page needs. Of one that another took along, only which that was. */
+  private thrown(): readonly Laid[] {
+    return this.laid.of('', String(this.db.turn('trash')), () => {
+      const packed = packedIn(this.db);
+      const kept = packed.get<Laid[]>('thrown');
+      if (kept) return kept.it;
+      const all = this.db.query<{ id: string; top: string; fields: string | null; by: string; at: string }, []>(`
+        SELECT id, top, CASE WHEN id = top THEN fields END AS fields, by, at FROM trash WHERE model = 'post' ORDER BY at DESC, rowid DESC`).all().map(({ fields, ...one }): Laid => {
+        const { title, space, ...post } = JSON.parse(fields ?? '{}') as Post;
+        return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space };
+      });
+      packed.put('thrown', 0, all);
+      return all;
+    });
+  }
+  private laid = new Kept<readonly Laid[]>(1);
   private tooOld = () => new Date(this.now().getTime() - TRASH_DAYS * 24 * 60 * 60_000).toISOString();
   inTrash(id: string): boolean {
     return this.db.query("SELECT 1 FROM trash WHERE model = 'post' AND id = ? AND at > ?").get(id, this.tooOld()) !== null;
@@ -744,7 +761,7 @@ export class Store {
   revisions(): Record<string, number> { return JSON.parse(this.saidRevisions()) as Record<string, number>; }
   /** As JSON, of those posts that `isOne` says yes to, and of all texts or only of these. */
   saidRevisions(isOne: (post: string) => boolean = () => true, some?: ReadonlySet<string>): string {
-    const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
+    const thrown = new Set(this.thrown().map(({ id }) => id));
     const theirs: string[] = [];
     const { all } = this.heads;
     for (const body of some ?? all.keys()) {

@@ -60,7 +60,10 @@ function configured(name: string): string[] {
   return JSON.parse(new RegExp(`"${name}":\\s*(\\[[^\\]]*\\])`, 'u').exec(text)?.[1] ?? '[]') as string[];
 }
 /** The paths that the Worker sees before the files: https://developers.cloudflare.com/workers/static-assets/routing/worker-script/ */
-const first = configured('run_worker_first').map((glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u'));
+const globs = (all: string[]) => all.map((glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u'));
+const first = globs(configured('run_worker_first').filter((glob) => !glob.startsWith('!')));
+/** And those that it never sees, which are looked for among the files alone. These come before the others. */
+const never = globs(configured('run_worker_first').filter((glob) => glob.startsWith('!')).map((glob) => glob.slice(1)));
 
 /** What the released Worker is deployed with: https://developers.cloudflare.com/workers/configuration/compatibility-flags/ */
 export function flagsAsDeployed(): string[] { return configured('compatibility_flags'); }
@@ -990,13 +993,17 @@ export class Edge {
     if (this.alarm !== null && this.due <= now() && !this.ringing) await this.ring();
   }
 
+  /** How many requests the Worker was asked, which is what counts. */
+  workers = 0;
   /** The Worker, as the network hands it a request. What comes back is as it goes over the wire. */
   async answer(request: Request): Promise<EdgeResponse> {
     const path = new URL(request.url).pathname;
+    if (never.some((glob) => glob.test(path))) return this.asset(request) as EdgeResponse;
+    this.workers += 1;
     // A file that there is, and that wrangler.jsonc does not put the Worker in front of, is answered without it.
     if (/^(?:GET|HEAD)$/u.test(request.method) && !first.some((glob) => glob.test(path))) {
       const file = this.asset(request) as EdgeResponse;
-      if (file.status !== 404) return file;
+      if (file.status !== 404) { this.workers -= 1; return file; }
     }
     const length = request.headers.get('content-length');
     if (length !== null && Number(length) > LIMITS.bodyBytes) return new Response('Request entity too large', { status: 413 }) as EdgeResponse;
@@ -1093,12 +1100,12 @@ function timer(real: typeof setTimeout, repeats: boolean) {
       if (!living.alive) return;
       const entry = living.timers.get(handle);
       if (!entry) return;
-      if (repeats) entry.due = now() + ms;
+      if (repeats) entry.due = now() + Math.trunc(ms);
       else living.timers.delete(handle);
       work(...given);
     };
     const handle = real(run as never, ms);
-    living.timers.set(handle, { due: now() + ms, real: handle, what: `${repeats ? 'interval' : 'timeout'} of ${ms} ms`, fire: () => { if (!repeats) Real.clearTimeout(handle); run(); } });
+    living.timers.set(handle, { due: now() + Math.trunc(ms), real: handle, what: `${repeats ? 'interval' : 'timeout'} of ${ms} ms`, fire: () => { if (!repeats) Real.clearTimeout(handle); run(); } });
     // One that was told not to keep a program running holds a sleeper no more than any other.
     return handle;
   }) as typeof setTimeout;

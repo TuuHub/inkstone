@@ -721,6 +721,8 @@ const INDEXES = `
   CREATE INDEX IF NOT EXISTS sessions_person ON sessions (person);
   -- Looked for at every start, and hardly ever there.
   CREATE INDEX IF NOT EXISTS files_now ON files (name) WHERE lean = 'now';
+  -- Whether anybody has one is asked whenever a page of the app is opened, and most have none.
+  CREATE INDEX IF NOT EXISTS people_password ON people (id) WHERE password IS NOT NULL;
 `;
 
 /** Changes with every release, and with the tables between two of them. */
@@ -728,9 +730,14 @@ export const BUILD = `${about.version} ${[...SCHEMA + JSON.stringify(SINCE) + IN
 
 /** Which version opened a library last, as it stands before this one has touched it. */
 export function lastRun(db: Database): { build: string | null; version: string | null; needs: number } | null {
+  // At the edge it is asked at every start, and nearly always finds what this version left.
+  if (db.counted) try { return ranIn(db); } catch { /* It is new, or older than that. */ }
   const has = db.query<{ name: string }, []>("SELECT name FROM pragma_table_info('about')").all().map(({ name }) => name);
   if (!has.length) return null;
   if (!has.includes('needs')) return { build: null, version: null, needs: 0 };
+  return ranIn(db);
+}
+function ranIn(db: Database): { build: string | null; version: string | null; needs: number } {
   const kept = db.query<{ ran: string | null; needs: number | null }, []>('SELECT ran, needs FROM about').get();
   return { build: kept?.ran ?? null, version: kept?.ran?.split(' ')[0] ?? null, needs: kept?.needs ?? 0 };
 }

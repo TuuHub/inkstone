@@ -64,3 +64,8 @@ test('how much of the bucket it may fill is a number, or no end', async () => {
   for (const MEDIA_GB of ['lots', '-1', '10 GB', '']) expect([MEDIA_GB, ...await says({ MEDIA_GB })]).toEqual([MEDIA_GB, MEDIA_GB ? 503 : 200, MEDIA_GB ? expect.stringContaining('MEDIA_GB') : expect.anything()]);
   for (const MEDIA_GB of ['off', '0.5', '100']) expect((await says({ MEDIA_GB }))[0]).toBe(200);
 });
+
+test('the address of the bucket is one that readers can open', async () => {
+  for (const MEDIA_URL of ['media.example.com', 'http://media.example.com', 'https://media.example.com/?a=b']) expect([MEDIA_URL, ...await says({ MEDIA_URL })]).toEqual([MEDIA_URL, 503, expect.stringContaining('MEDIA_URL')]);
+  for (const MEDIA_URL of ['', 'https://media.example.com', 'https://media.example.com/']) expect((await says({ MEDIA_URL }))[0]).toBe(200);
+});

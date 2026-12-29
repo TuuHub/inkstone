@@ -80,6 +80,8 @@ export interface Ground {
   readonly kind: 'disk' | 'r2';
   /** How many bytes may lie there, where more would cost something. */
   readonly most?: number;
+  /** Where anybody may read what lies there, without asking this server. No stroke at its end. */
+  readonly openAt?: string;
   /** Takes in a file of any size without holding it whole. Null when it is empty or larger than the limit. */
   take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null>;
   put(name: string, coming: Coming, type: string): Promise<void>;
@@ -204,7 +206,7 @@ export class Files {
   /** Another word whenever an address that readers are given may be another one. */
   changed(): string {
     const buckets = this.db.turn('buckets');
-    if (this.reach.turn !== buckets) this.reach = { turn: buckets, any: Boolean(this.fixed?.public) || this.db.query("SELECT 1 FROM buckets WHERE public IS NOT NULL AND public <> ''").get() !== null };
+    if (this.reach.turn !== buckets) this.reach = { turn: buckets, any: Boolean(this.ground.openAt || this.fixed?.public) || this.db.query("SELECT 1 FROM buckets WHERE public IS NOT NULL AND public <> ''").get() !== null };
     // Only then does it say where each of them lies.
     return this.reach.any ? `${buckets}:${this.db.turn('files')}` : `${buckets}`;
   }
@@ -535,7 +537,7 @@ export class Files {
     const { origin } = this;
     const said = JSON.stringify(content);
     if (!said.includes(`${origin}/media/`)) return content;
-    const open = new Map<string, string>();
+    const open = new Map<string, string>(this.ground.openAt ? [[HERE, `${this.ground.openAt}/`]] : []);
     for (const { id, public: address, prefix } of [...this.db.query<BucketRow, []>('SELECT * FROM buckets').all(), ...(this.fixed ? [{ ...this.fixed, id: idOf(this.fixed) }] : [])]) if (address) open.set(id, `${address}/${prefix}`);
     const place = this.db.query<{ place: string }, [string]>('SELECT place FROM files WHERE name = ?');
     const baseOf = (name: string) => (open.size ? open.get(place.get(name)?.place ?? '') : undefined);

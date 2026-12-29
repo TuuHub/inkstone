@@ -61,6 +61,12 @@ Only R2, where the files are, could cost anything: beyond 10 GB, or beyond what 
 
 Do this before you add passkeys: they belong to one address. In the Cloudflare dashboard, open your Worker, then **Settings**. Add the address as a custom domain, and a variable named `ORIGIN` with the whole of it, such as `https://write.example.com`.
 
+### Pictures from an address of their own
+
+Only worth it for a site with many readers: each picture they look at is a request, and this takes all of those off the day's share. In the Cloudflare dashboard, open the bucket under R2, then **Settings**, and connect a custom domain such as `media.example.com`. Then add a variable named `MEDIA_URL` with `https://media.example.com` to your Worker. Published posts load their files from there from then on.
+
+A file you throw out may still open at that address for a while, as Cloudflare keeps copies near your readers.
+
 ### From the command line
 
 To change something in Inkstone itself, deploy it from its source. You need [Bun](https://bun.sh):

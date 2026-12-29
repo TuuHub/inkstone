@@ -35,6 +35,12 @@ try {
   let up = false;
   for (const end = Date.now() + 60_000; !up && Date.now() < end && server.exitCode === null; await Bun.sleep(250)) up = await fetch(`${origin}/health`).then(({ ok }) => ok, () => false);
   if (!up) throw new Error('It does not start');
+  // What a "!" stands before in wrangler.jsonc is answered without the Worker, which says of the rest that nobody is to keep it.
+  for (const [path, isAsked] of [['/wp-login.php', false], ['/index.php?a=b', false], ['/wp-admin/x', false], ['/.env', false], ['/.git/config', false], ['/config.yml', true]] as const) {
+    const { status, headers } = await fetch(`${origin}${path}`);
+    const wasAsked = headers.get('cache-control') === 'no-store';
+    if (status !== 404 || wasAsked !== isAsked) throw new Error(`${path}: ${status}, and the Worker was ${wasAsked ? '' : 'not '}asked`);
+  }
   const said = await (await fetch(`${origin}/link`, { method: 'POST', headers: { authorization: `Bearer ${key}` } })).text();
   const link = /https?:\/\/\S+#\S+/u.exec(said)?.[0];
   if (!link) throw new Error(`It gives no link to sign in with: ${said.slice(0, 200)}`);

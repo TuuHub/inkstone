@@ -80,6 +80,84 @@ test('an agent that waits for news asks seldom while nobody is there, and often 
   quiet(world);
 });
 
+/** An agent that asks for news as the answers tell it to, and somebody who has a page open. */
+async function asking() {
+  const { world, me } = await first();
+  const { agent: { id: agent }, key } = (await me.ask('POST', '/api/agents', { name: 'Waits', may: 'write' })).data as { agent: { id: string }; key: string };
+  const post = await me.post('Asked about', 'Some words.');
+  const line = await me.line();
+  const awake = () => line.send({ type: 'awake', is: true, zone: 'UTC', tongue: 'en' });
+  await awake();
+  const poll = async (cursor: string | null = null, wanted: object = {}, signal?: AbortSignal) => {
+    const response = await world.request('/mcp', { method: 'POST', signal, headers: { origin: world.origin, authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'events/poll', params: { name: 'comment.created', cursor, arguments: wanted } }) });
+    return await new Response(response.body).json() as { result: { events: { data: { text: string } }[]; cursor: string; nextPollMs: number }; error?: { code: number } };
+  };
+  const say = (text: string) => line.tx(crypto.randomUUID(), { post, body: post, text, asks: 'Waits', parent: null }, 'create', 'remark');
+  /** Null while it stays open. */
+  const soon = <Of>(coming: Promise<Of>) => Promise.race([coming, Bun.sleep(50).then(() => null)]);
+  return { world, me, agent, line, awake, poll, say, soon };
+}
+
+test('while somebody is there an agent that goes on asking is kept waiting, and told the moment there is something', async () => {
+  const { world, poll, say, soon } = await asking();
+  const { result: { cursor } } = await poll();
+  const coming = poll(cursor);
+  expect(await soon(coming)).toBeNull();
+  await say('What of this?');
+  const { result } = await coming;
+  expect(result.events.map(({ data }) => data.text)).toEqual(['What of this?']);
+  // And it is not told twice.
+  const next = poll(result.cursor);
+  expect(await soon(next)).toBeNull();
+  await world.advance(25_000);
+  expect((await next).result).toMatchObject({ events: [], nextPollMs: 0 });
+  quiet(world);
+});
+
+test('five minutes of waiting are a dozen questions', async () => {
+  const { world, poll, awake } = await asking();
+  let { result: { cursor, nextPollMs } } = await poll();
+  let asked = 1;
+  for (const end = Date.now() + 5 * 60_000; Date.now() < end; asked += 1) {
+    await world.advance(nextPollMs);
+    await awake();
+    const coming = poll(cursor);
+    await Bun.sleep(5);
+    await world.advance(25_000);
+    ({ result: { cursor, nextPollMs } } = await coming);
+  }
+  expect(asked).toBeLessThanOrEqual(13);
+  quiet(world);
+});
+
+test('an agent is not kept waiting that asks for several things in turn, or looks in now and then', async () => {
+  const { world, poll, soon, awake } = await asking();
+  const { result: { cursor } } = await poll();
+  for (const wanted of [{ all: true }, {}, { all: true }]) expect(await soon(poll(cursor, wanted))).not.toBeNull();
+  await world.advance(10 * 60_000);
+  await awake();
+  expect(await soon(poll(cursor, { all: true }))).not.toBeNull();
+  quiet(world);
+});
+
+test('one that is sent away while it waits is told so, and one that hangs up misses nothing', async () => {
+  const { world, me, agent, poll, say, soon } = await asking();
+  const { result: { cursor } } = await poll();
+  const gone = new AbortController();
+  const left = poll(cursor, {}, gone.signal).catch(() => null);
+  expect(await soon(left.then(() => 'answered'))).toBeNull();
+  gone.abort();
+  await left;
+  await say('Still there?');
+  const { result } = await poll(cursor);
+  expect(result.events.map(({ data }) => data.text)).toEqual(['Still there?']);
+  const coming = poll(result.cursor);
+  expect(await soon(coming)).toBeNull();
+  expect((await me.ask('DELETE', `/api/agents/${agent}`)).status).toBeLessThan(300);
+  expect((await coming).error?.code).toBe(-32024);
+  quiet(world);
+});
+
 test('whoever comes while an agent listens hears when it does not any more', async () => {
   const { world, me } = await first();
   const { key } = (await me.ask('POST', '/api/agents', { name: 'Waits', may: 'write' })).data as { key: string };
@@ -293,22 +371,29 @@ test('after each sleep all is as it lies in its tables, whatever was done before
   const posts: string[] = [];
   let random = 11;
   const next = (n: number) => (random = (random * 48_271) % 2_147_483_647) % n;
-  for (let step = 0; step < 60; step += 1) {
-    const what = next(8);
+  const members: string[] = [];
+  for (let step = 0; step < 90; step += 1) {
+    const what = next(11);
     if (what < 2 || !posts.length) { const id = crypto.randomUUID(); await line.tx(id, { title: `Post ${step}`, slug: `post-${step}`, lang: 'en' }, 'create'); await line.write(id, `Words of ${step}.`); posts.push(id); }
     else if (what === 2) await line.tx(posts[next(posts.length)]!, { title: `Renamed ${step}` });
     else if (what === 3) await line.write(posts[next(posts.length)]!, `More ${step}.`);
     else if (what === 4) await me.ask('POST', `/api/posts/${posts[next(posts.length)]!}/publish`, {});
     else if (what === 5) await me.ask('POST', `/api/posts/${posts[next(posts.length)]!}/unpublish`, {});
     else if (what === 6) { const [id] = posts.splice(next(posts.length), 1); await me.ask('POST', `/api/posts/${id!}/unpublish`, {}); await line.tx(id!, {}, 'delete'); if (next(2)) await me.ask('DELETE', `/api/trash/${id}`); }
-    else await me.ask('GET', `/api/posts/${posts[next(posts.length)]!}/links`);
+    else if (what === 7) await me.ask('GET', `/api/posts/${posts[next(posts.length)]!}/links`);
+    else if (what === 8 || !members.length) { const made = await me.ask('POST', '/api/people', { name: `Member ${step}`, email: `m${step}@example.com`, may: 'write' }); expect(made.status).toBe(201); members.push(made.data.person.id); }
+    else if (what === 9) expect((await me.ask('PATCH', `/api/people/${members[next(members.length)]!}`, { may: (['read', 'suggest', 'write'] as const)[next(3)], spaces: null })).status).toBeLessThan(300);
+    else expect((await me.ask('DELETE', `/api/people/${members.splice(next(members.length), 1)[0]!}`)).status).toBeLessThan(300);
     if (next(3)) continue;
     if (next(2)) { world.deploy(); line = await me.line(); } else await world.sleep();
-    const { app } = world.make().it as unknown as { app: { store: { heads: { all: Map<string, number> }; list(model: string): { id: string }[] }; releases: { out: { listed(): unknown[] } } } };
+    const { app } = world.make().it as unknown as { app: { people: { member(id: string): { may: string } | null }; store: { trash(): { id: string }[]; heads: { all: Map<string, number> }; list(model: string): { id: string }[] }; releases: { out: { listed(): unknown[] } } } };
     const revs = world.db.query<{ body: string; rev: number }, []>('SELECT body, MAX(rev) AS rev FROM (SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates) GROUP BY body').all();
     expect(Object.fromEntries(app.store.heads.all)).toEqual(Object.fromEntries(revs.map(({ body, rev }) => [body, rev])));
     const held = world.db.query<{ id: string }, []>("SELECT id FROM records WHERE model = 'post'").all();
     expect(app.store.list('post').map(({ id }) => id).sort()).toEqual(held.map(({ id }) => id).sort());
+    expect(app.store.trash().map(({ id }) => id)).toEqual(world.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post' AND id = top ORDER BY at DESC, rowid DESC").all().map(({ id }) => id));
+    const people = world.db.query<{ id: string; may: string; left_at: string | null }, []>("SELECT id, may, left_at FROM people WHERE id <> 'owner'").all();
+    expect(people.map(({ id }) => app.people.member(id)?.may ?? null)).toEqual(people.map(({ may, left_at }) => (left_at === null ? may : null)));
   }
   quiet(world);
 });
@@ -318,11 +403,13 @@ test('after each sleep all is as it lies in its tables, whatever was done before
 test('whoever looks for a way into something else wakes nobody, and what is ours is not taken for that', async () => {
   const { world, me } = await first();
   await world.sleep();
-  const { lives } = world;
+  const { lives, workers: before } = world;
   for (const path of ['/wp-login.php', '/wp-admin/setup-config.php', '/.env', '/.git/config', '/xmlrpc.php', '/cgi-bin/luci', '/index.jsp', '/backup.sql', '/config.yml']) {
     expect([path, (await me.ask('GET', path)).status]).toEqual([path, 404]);
   }
   expect(world.lives).toBe(lives);
+  // Most of them come so often that not even the Worker is asked.
+  expect(world.workers - before).toBeLessThanOrEqual(1);
   for (const path of ['/', '/read', '/llms.txt', '/read/feed.xml', '/read/sitemap.xml', '/app.webmanifest', '/.well-known/oauth-authorization-server', '/docs/install', '/health']) {
     expect([path, (await me.ask('GET', path)).status]).toEqual([path, 200]);
   }
@@ -375,4 +462,26 @@ test('no more files are taken in than cost nothing, unless whoever runs it wants
   expect((await me.ask('GET', '/api/me')).text).toContain('MEDIA_GB');
   world.deploy({ LINK_KEY: 'rain on the roof' });
   expect((await person(world).ask('GET', '/health')).status).toBe(200);
+});
+
+test('where the bucket has an address of its own, readers take pictures from there and the Worker is not asked', async () => {
+  const { world, me } = await first();
+  const { url } = (await me.ask('POST', '/api/media', new Uint8Array(1000).fill(3), { 'content-type': 'image/png' })).data as { url: string };
+  const agent = await me.agent();
+  const made = await agent('create_post', { title: 'With a picture', slug: 'with-a-picture', markdown: `Look.\n\n![A lake](${url})` });
+  expect(made.error).toBeNull();
+  const post = made.data.id as string;
+  await me.publish(post);
+  const read = async () => (await person(world).ask('GET', '/read/with-a-picture')).text;
+  const name = url.split('/').at(-1)!;
+  expect(await read()).toContain(`/media/${name}`);
+  world.deploy({ ...world.env, MEDIA_URL: 'https://media.example.com/' });
+  const there = await read();
+  expect(there).toContain(`https://media.example.com/${name}`);
+  expect(there).not.toContain(`/media/${name}`);
+  // It is the address of the very file.
+  expect([...world.bucket.objects.keys()]).toEqual([name]);
+  // And what was given out before goes on working.
+  expect((await me.ask('GET', url)).status).toBe(200);
+  quiet(world);
 });

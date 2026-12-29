@@ -64,6 +64,8 @@ interface Env extends Record<string, unknown> {
   CONFIG?: ConfigFile | string;
   /** How many gigabytes of files are taken in, or `off`. */
   MEDIA_GB?: unknown;
+  /** The address at which the bucket itself is open to readers. */
+  MEDIA_URL?: unknown;
 }
 
 // --- The database ----------------------------------------------------------------------
@@ -109,13 +111,21 @@ function roomIn(said: unknown): number | undefined {
   return gb === Infinity ? undefined : gb * 1e9;
 }
 
+/** What a reader takes from there does not come through the Worker, so it is not counted. */
+function openAt(said: unknown): string | undefined {
+  if (said === undefined || said === null || said === '') return undefined;
+  const url = URL.parse(String(said).trim());
+  if (url?.protocol !== 'https:' || url.search || url.hash || url.username) throw new WrongSetting('MEDIA_URL has to be the https address of the bucket, such as https://media.example.com');
+  return url.href.replace(/\/+$/u, '');
+}
+
 /** Bytes whose number is known, which is what the bucket and others want to be told first. */
 const measured = (body: ReadableStream<Uint8Array>, size: number) => body.pipeThrough(new FixedLengthStream(size));
 
 class BoundBucket implements Ground {
   readonly kind = 'r2';
 
-  constructor(private r2: R2, readonly most?: number) {}
+  constructor(private r2: R2, readonly most?: number, readonly openAt?: string) {}
 
   async take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null> {
     if (length !== null && (length > limit || length < 1)) { await body.cancel(); return null; }
@@ -321,13 +331,14 @@ export class Inkstone {
   }
 
   private config(origin = ''): Config {
-    const { CONFIG = {}, MEDIA_GB } = this.env;
+    const { CONFIG = {}, MEDIA_GB, MEDIA_URL } = this.env;
     roomIn(MEDIA_GB);
+    openAt(MEDIA_URL);
     return configFrom(typeof CONFIG === 'string' ? parsed(CONFIG) : CONFIG, { ...this.env as Record<string, string | undefined>, ORIGIN: origin });
   }
 
   private open(config: Config): void {
-    this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA, roomIn(this.env.MEDIA_GB)), pages: pagesFrom(this.env.ASSETS) });
+    this.app = createApp(config, { db: this.db, ground: new BoundBucket(this.env.MEDIA, roomIn(this.env.MEDIA_GB), openAt(this.env.MEDIA_URL)), pages: pagesFrom(this.env.ASSETS) });
     // The sockets outlast the object: it wakes up to those that are open.
     for (const socket of this.state.getWebSockets()) {
       this.line(socket);
@@ -516,8 +527,8 @@ export class Inkstone {
   }
 }
 
-/** What whoever looks for a way into some other program asks for, all day long. Nothing here is called that, so nobody is woken for it. */
-const ELSEWHERE = /^(?!\/(?:api|media)\/).*\.(?:php\d?|aspx?|jspx?|cgi|env|ini|sql|bak|ya?ml)$|^\/(?:wp-|cgi-bin\/|\.(?!well-known\/))/iu;
+/** What whoever looks for a way into some other program asks for, all day long. Nothing here is called that, so nobody is woken for it. Most of it does not even come here: see wrangler.jsonc. */
+export const ELSEWHERE = /^(?!\/(?:api|media)\/).*\.(?:php\d?|aspx?|jspx?|cgi|env|ini|sql|bak|ya?ml)$|^\/(?:wp-|cgi-bin\/|\.(?!well-known\/))/iu;
 
 /** Cloudflare begins anew at midnight UTC. */
 function spent(error: unknown): Response {

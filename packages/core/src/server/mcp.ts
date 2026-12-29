@@ -31,7 +31,7 @@ const ABLE = { tools: {}, prompts: {}, resources: {}, events: {}, extensions: { 
 const NAMED = ['tools/call', 'prompts/get', 'resources/read', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'];
 
 export async function answerMcp(request: Request, agent: Agent, agents: Agents, events: Events): Promise<Response> {
-  const answer = async (message: Message) => await events.answer(message.method, message.params ?? {}, agent) ?? agents.answer(message, agent, request.signal);
+  const answer = async (message: Message) => await events.answer(message.method, message.params ?? {}, agent, request.signal) ?? agents.answer(message, agent, request.signal);
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { Allow: 'POST' } });
   const body = (await request.json().catch(() => null)) as Message | Message[] | null;
   if (!body || typeof body !== 'object') return failed(null, 400, -32700, 'Not JSON');

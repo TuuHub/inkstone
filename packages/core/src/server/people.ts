@@ -41,14 +41,17 @@ export interface MemberInfo extends Member {
   /** Until when the link they were given is good, when it has not been used, or the page they asked on lets them in. */
   waits: number | null;
 }
-interface Row { id: string; name: string; email: string; may: Permission; without: string | null; spaces: string | null; places: string | null; agents: number; let_in: number; created_at: string; seen_at: string | null; waits: number | null }
+/** What a person may do, as it lies in the database. */
+interface Leaves { id: string; name: string; may: Permission; without: string | null; spaces: string | null; places: string | null; agents: number }
+interface Known extends Leaves { let_in: number; avatar: string | null; left_at: string | null }
+interface Row extends Leaves { email: string; created_at: string; seen_at: string | null; waits: number | null }
 
 const listOf = <T>(kept: string | null) => (kept === null ? null : JSON.parse(kept) as T[]);
-const toMember = ({ id, may: level, without, spaces, places, agents }: Row): Member => ({
+const toMember = ({ id, may: level, without, spaces, places, agents }: Leaves): Member => ({
   id, may: level, without: listOf<Ability>(without) ?? [], spaces: listOf<string>(spaces), places: JSON.parse(places ?? '{}') as Member['places'], agents: agents === 1,
 });
 
-const COLUMNS = `id, name, email, may, without, spaces, places, agents, let_in, created_at,
+const COLUMNS = `id, name, email, may, without, spaces, places, agents, created_at,
   (SELECT MAX(seen_at) FROM sessions WHERE person = people.id) AS seen_at,
   COALESCE((SELECT MAX(expires_at) FROM links WHERE person = people.id AND expires_at > ?), (SELECT ${Number.MAX_SAFE_INTEGER} FROM knocks WHERE person = people.id)) AS waits`;
 
@@ -90,8 +93,23 @@ export class People {
     packed.put('looks', 0, true);
   }
 
-  private row(id: string): Row | null {
-    return this.store.db.query<Row, [number, string]>(`SELECT ${COLUMNS} FROM people WHERE id = ? AND left_at IS NULL`).get(Date.now(), id);
+  /** Everybody who was ever let in, in the order they came. Read once, and at the edge from one row. */
+  private rows(): readonly Known[] {
+    const { db } = this.store;
+    return this.looks.of('', String(db.turn('people')), () => {
+      const packed = packedIn(db);
+      const kept = packed.get<Known[]>('people');
+      if (kept) return kept.it;
+      const all = db.query<Known, []>('SELECT id, name, avatar, may, without, spaces, places, agents, let_in, left_at FROM people ORDER BY created_at').all();
+      packed.put('people', 0, all);
+      return all;
+    });
+  }
+  private looks = new Kept<readonly Known[]>(1);
+  private row(id: string): Known | null { return this.rows().find((one) => one.id === id && one.left_at === null) ?? null; }
+  /** Everybody but the owner who is still here, as far as it is about what they may do. */
+  private members(): (Member & { name: string })[] {
+    return this.rows().filter(({ id, left_at }) => id !== OWNER && left_at === null).map((row) => ({ ...toMember(row), name: row.name }));
   }
 
   /** What they may do. Null for one who is not, or no longer, let in. */
@@ -110,9 +128,9 @@ export class People {
 
   /** What each goes by whom this one is to know of, and what they look like. Of those who left too: the log still speaks of them. */
   known(me: Member): { people: Record<string, string>; faces: Record<string, string> } {
-    const { store, looks } = this;
+    const { store } = this;
     const turn = String(store.db.turn('people'));
-    const rows = looks.of('', turn, () => store.db.query<{ id: string; name: string; avatar: string | null }, []>('SELECT id, name, avatar FROM people').all());
+    const rows = this.rows();
     const who = me.spaces === null ? null : this.near.of(JSON.stringify([me.spaces, me.places]), `${turn}.${store.changed('place', 'space', 'remark')}`, () => this.around(me));
     const theirs = who ? rows.filter(({ id }) => id === me.id || who.has(id)) : rows;
     return {
@@ -120,7 +138,6 @@ export class People {
       faces: Object.fromEntries(theirs.flatMap(({ id, avatar }) => (avatar ? [[id, avatar]] : []))),
     };
   }
-  private looks = new Kept<{ id: string; name: string; avatar: string | null }[]>(1);
   private near = new Kept<Set<string>>();
 
   /** Those who see something of what this one sees, and whoever said something there. */
@@ -129,11 +146,11 @@ export class People {
     const posts = new Set(mine.map(({ id }) => id));
     const spaces = [...new Set([...this.store.list('space').map(({ id }) => id).filter((id) => seesSpace(me, id)), ...mine.map(({ space }) => space)])];
     const shares = (other: Member) => other.spaces === null || spaces.some((space) => seesSpace(other, space)) || Object.keys(other.places).some((id) => posts.has(id));
-    return new Set([OWNER, ...this.all().filter(shares).map(({ id }) => id), ...mine.flatMap((post) => (seesSpace(me, post.space) ? post.madeBy ?? [] : [])), ...this.store.list('remark').filter(({ post }) => posts.has(post)).map(({ by }) => by)]);
+    return new Set([OWNER, ...this.members().filter(shares).map(({ id }) => id), ...mine.flatMap((post) => (seesSpace(me, post.space) ? post.madeBy ?? [] : [])), ...this.store.list('remark').filter(({ post }) => posts.has(post)).map(({ by }) => by)]);
   }
 
   /** Whether there is somebody who does not see everything, and so has to hear when that changes. */
-  get some(): boolean { return this.all().some(({ spaces }) => spaces !== null); }
+  get some(): boolean { return this.members().some(({ spaces }) => spaces !== null); }
 
   voice(by: string, post?: Post): Voice {
     if (by === OWNER || !isPerson(by)) return { by };
@@ -142,10 +159,10 @@ export class People {
   }
 
   /** By whichever name an agent knows them: another agent, or a person. */
-  called = (id: string): string => (id === OWNER || !isPerson(id) ? id : this.store.db.query<{ name: string }, [string]>('SELECT name FROM people WHERE id = ?').get(id)?.name ?? '');
+  called = (id: string): string => (id === OWNER || !isPerson(id) ? id : this.rows().find((one) => one.id === id)?.name ?? '');
 
   /** Who can say something beside a post, and so can be asked something there, as far as they have a name. The owner comes first. */
-  beside = (post: Post): string[] => [OWNER, ...this.all().filter((member) => member.name && mayAt(member, 'suggest', post)).map(({ id }) => id)];
+  beside = (post: Post): string[] => [OWNER, ...this.members().filter((member) => member.name && mayAt(member, 'suggest', post)).map(({ id }) => id)];
 
   /** The one of them that an agent means. */
   meant(name: string, post: Post): string {
