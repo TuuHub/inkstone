@@ -30,6 +30,15 @@ const RULES: Record<string, Rule> = {
     bad: ['<button type="button" title={t(\'Undo\')}>', '<span\n  onClick={() => go()}\n  title="x">'],
     good: ['<iframe title="Preview" />', '<SetRow title={t(\'Theme\')}>', '<button {...tip(t(\'Undo\'))}><Dialog title="x" />'],
   },
+  'a button that copies by itself': {
+    in: ['src/client/**/*.tsx', 'packages/{ui,widgets,tiptap}/src/**/*.tsx'],
+    finds: /onClick=\{[^\n]*clipboard\.writeText/gu,
+    why: 'A line at the bottom of the page is missed there, and lies in the dark under a dialog. `CopyButton` of packages/ui says on the button itself that it was copied.',
+    // Calling an agent over says at length what to do next.
+    left: 1,
+    bad: ['<Button icon="copy" onClick={() => void navigator.clipboard.writeText(link)} />'],
+    good: ['<CopyButton text={link} />', 'const copy = () => navigator.clipboard.writeText(prompt());'],
+  },
   'the browser’s own calendar': {
     in: APP,
     finds: /type="(?:date|time|datetime-local|month|week)"/gu,

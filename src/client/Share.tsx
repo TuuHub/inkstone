@@ -19,9 +19,10 @@ import { ByMark } from './Marks.tsx';
 import { Copied, MAY, NoAnswer, type Level } from './parts.tsx';
 import { overSpace, spaceName } from './spaces.tsx';
 import { sure } from '#ui/Over.tsx';
-import { Button, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
+import { Button, CopyButton, Dialog, Menu, Pop, say, Switch, type MenuItem } from './ui/ui.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
+/** For what is copied from a line at the bottom, which then says so itself. */
 const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => say(t('Copied')), failed);
 /** People say what they think in words. Only agents suggest a change as such. */
 export const PERSON_MAY: Record<Level, string> = { ...MAY, suggest: t('Comment@ability') };
@@ -190,13 +191,13 @@ function WithLink({ what, id, shared, onSend, under = false, onHelp }: { what: '
       </div>
       {shared && (
         <Turns name={t('Access code')} on={Boolean(shared.code)} disabled={busy} onTurn={(code) => send({ open: true, code })}>
-          {shared.code && <Button className="lend-code" aria-label={t('Copy {name}', { name: t('Access code') })} onClick={() => copy(shared.code!)}>{shared.code}</Button>}
+          {shared.code && <CopyButton className="lend-code" icon={null} aria-label={t('Copy {name}', { name: t('Access code') })} text={shared.code}>{shared.code}</CopyButton>}
         </Turns>
       )}
       {shared && !shared.write && under && <Turns name={t('Include all pages under it')} on={shared.under === true} disabled={busy} onTurn={(on) => send({ open: true, under: on })} />}
       <div className="lend-foot">
         <Button disabled={busy || !key} onClick={() => void reset()}>{t('Reset link')}</Button>
-        <Button kind="main" icon="link" disabled={!key} onClick={() => copy(addressOf(key!))}>{t('Copy link')}</Button>
+        <CopyButton kind="main" icon="link" disabled={!key} text={() => addressOf(key!)}>{t('Copy link')}</CopyButton>
       </div>
     </div>
   );

@@ -1619,8 +1619,19 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   const code = panel.getByRole('switch', { name: 'Access code' });
   await expect(code).toHaveCount(0);
   await letCopy(page);
+  // The button says so itself, as wide as before, and is what it was after a moment.
+  const copies = panel.getByRole('button', { name: 'Copy link', exact: true });
+  const seen = (words: string) => expect(copies.getByText(words, { exact: true }));
+  const wide = (await copies.boundingBox())!.width;
+  await seen('Copied').toHaveCSS('opacity', '0');
   const first = await copiedLink();
   expect(first).toContain('/n/');
+  await seen('Copied').toHaveCSS('opacity', '1');
+  await seen('Copy link').toHaveCSS('opacity', '0');
+  await expect(panel.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
+  expect((await copies.boundingBox())!.width).toBe(wide);
+  await seen('Copied').toHaveCSS('opacity', '0');
+  await seen('Copy link').toHaveCSS('opacity', '1');
   for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
     await link.click();
     await page.getByRole('menuitemradio', { name: level }).click();
@@ -4014,7 +4025,7 @@ test('what happened here lately can be copied, without a word that was written',
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
   await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
-  await expect(page.getByText('Copied')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
   const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
