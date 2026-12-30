@@ -44,10 +44,13 @@ function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
   const codes = new Map([...current].map(([id, item]) => [id, codeOf(item)]));
   const written = new Set<string>();
   const put = new Set<string>();
+  /** How each stood last while it was html. */
+  const html = new Map([...current].filter(([, item]) => item.kind === 'html'));
   for (const { before, data } of rows.toReversed()) {
     const [was, did] = [thingsOf(docOf(before!), name), thingsOf(docOf(before!, data!), name)];
     for (const [id, item] of did) {
       const [then, made, stands] = [was.get(id), item.text ?? '', words.get(id)];
+      for (const one of [item, then]) if (one?.kind === 'html' && !html.has(id)) html.set(id, one);
       if (!then) put.add(id);
       if (stands === undefined) continue;
       if (!then) { if (stands !== made || codes.get(id) !== codeOf(item)) written.add(id); continue; }
@@ -71,14 +74,14 @@ function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
   };
   // What a person wrote in, and what is theirs and hangs on what goes back.
   for (const id of current.keys()) if (written.has(id) || !put.has(id)) bring(id);
-  // What is brought back comes as it stands now, so its code is put right too.
-  const coded = back.map((item) => (codeOf(item) && codes.get(item.id) ? { ...item, code: codes.get(item.id) } : item));
-  // What an agent made html of, and a person then wrote the code of, stays html.
-  const stays = board.items.map((item) => {
-    const mine = current.get(item.id) as Node | undefined;
-    return mine?.kind === 'html' && item.kind !== 'html' && codes.get(item.id) ? { ...mine, code: codes.get(item.id), ...(item.kind === 'line' ? {} : { x: (item as Node).x, y: (item as Node).y }) } : item;
-  });
-  const all = [...stays, ...coded].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item)) as Item[];
+  // What a person wrote the code of is html, whatever an agent made of it before or after. It comes with what they wrote.
+  const coded = (item: Item): Item => {
+    const code = codes.get(item.id);
+    if (!code) return item;
+    if (item.kind === 'html') return back.includes(item) ? { ...item, code } as Item : item;
+    return html.has(item.id) ? { ...html.get(item.id)!, code, ...(item.kind === 'line' ? {} : { x: (item as Node).x, y: (item as Node).y }) } as Item : item;
+  };
+  const all = [...board.items, ...back].map(coded).map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item)) as Item[];
   // What a line was joined to may be a line again: its words stand by themselves then.
   const nodes = new Set(all.filter((item) => item.kind !== 'line').map((item) => item.id));
   const items = all.map((item) => (item.kind === 'line' && item.text && [(item as Line).from, (item as Line).to].some((end) => typeof end === 'string' && !nodes.has(end)) ? adrift(item as Line, new Map([...current, ...all.map((one) => [one.id, one] as const)])) : item));
@@ -143,6 +146,8 @@ function keepWidgets(doc: Y.Doc, boards: string[], rows: Row[], now: Y.Doc): () 
       // Behind what stood before it and still does.
       const under = tops.slice(0, tops.indexOf(top)).findLast((one) => !one._item!.deleted);
       doc.transact(() => text.insert(under ? text.toArray().indexOf(under) + 1 : 0, [stay]));
+      // The next one goes behind this.
+      tops.splice(tops.indexOf(top), 0, stay);
     }
   };
 }

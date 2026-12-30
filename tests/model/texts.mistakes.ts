@@ -16,7 +16,7 @@ export default {
     // A card that the agent never read is written over or taken away by it.
     { model: 'board-agent.tear.ts', file: BOARDS, right: 'if (was === undefined) return theirs !== \'\';', wrong: 'if (was === undefined) return false;', finds: 'no-word-of-the-owner-is-lost' },
     // Its right is taken while the picture is made, and nobody asks again.
-    { model: 'board-agent.tear.ts', file: BOARDS, right: 'still?.();\n      const old', wrong: 'void still;\n      const old', finds: 'a-right-taken-away-stays' },
+    { model: 'board-agent.tear.ts', file: BOARDS, right: 'still?.();\n      const board', wrong: 'void still;\n      const board', finds: 'a-right-taken-away-stays' },
     // The view without an agent keeps the picture that shows what it wrote.
     { model: 'board-agent.tear.ts', file: BEFORE, right: 'if (added.length || removed.length || changed.length) node', wrong: 'if (added.length || removed.length) node', finds: 'the-view-shows-its-board' },
     // A card that an agent put there, and the owner then wrote on, goes with what the agent did.
