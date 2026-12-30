@@ -115,6 +115,7 @@ export function dressed(item: Looks): { classes: string; style: string } {
   own('font', item.font && FAMILY[item.font]);
   own('align', item.align);
   if (item.strokeDash) classes.push('ink-own-dash');
+  if (item.fill !== undefined && gradientOf(item.fill)) classes.push('ink-gradient');
   if (item.wrap === false) classes.push('ink-own-lines');
   if (item.opacity !== undefined) style.push(`opacity:${item.opacity}`);
   if (item.shadow) {

@@ -301,3 +301,15 @@ test('a board held against one that alone had Chinese asks for those letters, an
   await expect(frame.locator('.ink-words-was del')).toHaveText('雪', { timeout: 8000 });
   await context.close();
 });
+
+test('a shape that is drawn by its outline is painted with a gradient as a box is', async ({ inside: page }) => {
+  const fill = 'linear-gradient(90deg, rgb(255, 0, 0), rgb(0, 0, 255))';
+  const items = ['diamond', 'cylinder', 'document', 'actor'].map((kind, at) => ({ id: kind, kind, x: at * 220, y: 0, text: kind, fill }));
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Plan' } });
+  await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+  await expect(page.locator('.x6-node')).toHaveCount(4);
+  for (const { kind } of items) {
+    const paint = await page.locator(`.ink-shape.ink-${kind}`).evaluate((shape) => [getComputedStyle(shape.querySelector(':scope>i')!).backgroundImage, getComputedStyle(shape.querySelector(':scope>i')!).display, getComputedStyle(shape.querySelector('svg')!).fill]);
+    expect([kind, ...paint]).toEqual([kind, fill, 'block', 'none']);
+  }
+});
