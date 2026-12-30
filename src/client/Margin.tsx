@@ -547,12 +547,13 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
       for (const card of order.slice(chosen)) { at.set(card.id, Number.isFinite(card.wish) ? Math.max(next, card.wish) : next); next = at.get(card.id)! + card.height + GAP; }
     }
     setTops((now) => {
-      const same = now && now.left === undefined && now.height === next && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
+      const same = now && now.left === undefined && Math.abs(now.height - next) < 1 && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
       return same ? now : { at, lost, height: next };
     });
   });
 
-  React.useLayoutEffect(() => { settle(); });
+  // Placing the cards must not trigger another measurement of its own.
+  React.useLayoutEffect(() => { settle(); }, [settle, editor, alone, threads, draft, active, over]);
   React.useEffect(() => {
     if (!editor) return;
     let frame = 0;

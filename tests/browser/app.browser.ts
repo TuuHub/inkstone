@@ -2099,6 +2099,27 @@ test('whoever presses Enter to send is shown the keys that do, on the button its
   await expect(field).toHaveValue('');
 });
 
+test('comments stay usable when the margin moves by a fraction of a pixel between measurements', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const card = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  await expect(card).toBeVisible();
+  await page.locator('.margin-in').evaluate((column) => {
+    const measure = column.getBoundingClientRect.bind(column);
+    let offset = 0;
+    column.getBoundingClientRect = () => {
+      const box = measure();
+      offset = 1 / 64 - offset;
+      box.y += offset;
+      return box;
+    };
+  });
+  await card.click();
+  await expect(card).toHaveAttribute('data-active');
+  const reply = card.getByRole('textbox', { name: 'Reply' });
+  await reply.fill('One port for each part.');
+  await expect(reply).toHaveValue('One port for each part.');
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
