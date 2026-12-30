@@ -11,6 +11,7 @@ import { parseMusicDirective, type SongSource } from '#text/songs.ts';
 import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
+import { leadsOn, sharedIn, type Player } from '#import/embeds.ts';
 import { closeGaps } from '#import/settle.ts';
 import { whileWide } from '#tiptap/cjk.ts';
 import { kindOf, runs } from '#widgets/code.ts';
@@ -105,13 +106,51 @@ function putExcerpt({ view }: Editor, excerpt: Excerpt, text: string, faceOf: (a
   });
 }
 
-export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+/** A block in place of a line that has only words in it. Whoever wrote on elsewhere stays there. */
+function putOver(view: EditorView, before: number, block: ProseMirrorNode): void {
+  const { tr, schema } = view.state;
+  const line = tr.doc.nodeAt(before)!;
+  const { from } = tr.selection;
+  const isHere = from > before && from < before + line.nodeSize;
+  tr.replaceWith(before, before + line.nodeSize, block);
+  const after = before + block.nodeSize;
+  if (!tr.doc.nodeAt(after)) tr.insert(after, schema.nodes.paragraph!.create());
+  if (isHere) tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1)).scrollIntoView();
+  endStep(view);
+  view.dispatch(tr);
+  endStep(view);
+}
+
+const linesOf = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, '\n', '\n');
+
+/** An address whose player has to be asked for. It is a link until then, and stays one when there is none. */
+function putLater(view: EditorView, text: string, address: string, playerAt: (address: string) => Promise<Player | null>): void {
+  const { schema, tr } = view.state;
+  const [before, after] = [text.slice(0, text.indexOf(address)), text.slice(text.indexOf(address) + address.length)];
+  const words = (said: string) => said.split('\n').flatMap((line, index) => [...(index ? [schema.nodes.hardBreak!.create()] : []), ...(line ? [schema.text(line)] : [])]);
+  endStep(view);
+  view.dispatch(tr.insert(tr.selection.from, [...words(before), schema.text(address, [schema.marks.link!.create({ href: address })]), ...words(after)]).setMeta('paste', true).scrollIntoView());
+  endStep(view);
+  void playerAt(address).then((player) => {
+    if (!player || view.isDestroyed) return;
+    const { doc } = view.state;
+    let at: number | null = null;
+    doc.descendants((node, pos, parent, index) => {
+      // Only where it still stands by itself: what was written beside it is not to be lost.
+      if (at === null && node.isTextblock && linesOf(node) === text && parent?.canReplaceWith(index, index + 1, schema.nodes[player.type]!)) at = pos;
+      return at === null && !node.isTextblock;
+    });
+    if (at !== null) putOver(view, at, schema.nodeFromJSON(player));
+  });
+}
+
+export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
 
   addOptions() {
-    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '', faceOf: async () => null };
+    return { sources: [], takesSongs: () => true, grammar: () => ({}), hand: () => undefined, leadsTo: () => null, takePicture: () => '', faceOf: async () => null, playerAt: async () => null };
   },
 
   onCreate() {
@@ -184,7 +223,7 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
   },
 
   addProseMirrorPlugins() {
-    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture, faceOf } } = this;
+    const { editor, options: { sources, takesSongs, grammar, hand, leadsTo, takePicture, faceOf, playerAt } } = this;
     /** What came along with the words, for the pictures in it. */
     let rtf = '';
     return [
@@ -242,7 +281,9 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
             // An address in the middle of a line is meant as a link.
             if (excerpt && (excerpt.title || !selection.$from.parent.content.size)) { putExcerpt(editor, excerpt, text, faceOf); return true; }
 
-            const shown = shownAs(text, grammar(), takesSongs());
+            // The apps of NetEase and QQ Music copy a sentence with the address in it.
+            const address = sharedIn(text) ?? text.trim();
+            const shown = shownAs(address, grammar(), takesSongs());
             if (shown && selection.empty && selection.$from.parent.isTextblock && !selection.$from.parent.content.size) {
               // Two steps in the history: one undo gives the address back as text.
               endStep(view);
@@ -258,6 +299,11 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
               tr.setSelection(TextSelection.near(tr.doc.resolve(after), 1));
               view.dispatch(tr.scrollIntoView());
               endStep(view);
+              return true;
+            }
+
+            if (selection.empty && !selection.$from.parent.content.size && selection.$from.parent.type.allowsMarkType(view.state.schema.marks.link!) && leadsOn(address)) {
+              putLater(view, text.trim().replace(/\r\n?/gu, '\n'), address, playerAt);
               return true;
             }
 

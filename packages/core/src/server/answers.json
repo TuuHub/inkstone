@@ -1789,6 +1789,9 @@
    "properties": {
     "markdown": {
      "type": "string"
+    },
+    "player": {
+     "type": "string"
     }
    },
    "required": [
@@ -2949,6 +2952,12 @@
        ]
       },
       "bullets": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "choose": {
        "type": [
         "string",
         "null"

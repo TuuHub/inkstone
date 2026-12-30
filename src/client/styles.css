@@ -218,6 +218,19 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .slip { position: fixed; top: -200px; left: 0; overflow: hidden; max-width: 260px; height: var(--size-l); padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--raise); box-shadow: var(--shadow-edge-2); color: var(--ink); font: var(--font-row); line-height: var(--size-l); text-overflow: ellipsis; white-space: nowrap; }
 [data-carrying] { opacity: 0.4; }
+/* Those chosen together, wherever they lie. */
+[data-chosen] > .side-row, .side-row[data-chosen], .room-row[data-chosen] { background: var(--chosen); color: var(--ink); }
+.entry[data-chosen]::before { background: var(--chosen); opacity: 1; }
+.entry[data-chosen]:has(.entry-title > a:focus-visible)::before { box-shadow: var(--shadow-focus); }
+/* Next to one another they are one piece. */
+.entry[data-chosen] + .entry[data-chosen]::before { border-top-left-radius: 0; border-top-right-radius: 0; }
+.entry[data-chosen]:has(+ .entry[data-chosen])::before { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.chosen-bar { position: absolute; z-index: var(--z-stick); right: 0; bottom: max(20px, var(--foot)); left: 0; display: flex; align-items: center; gap: var(--space-half); width: max-content; max-width: calc(100% - 24px); margin-inline: auto; padding: var(--space-1); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); }
+.chosen-bar > p { padding: 0 var(--space-3); font-weight: 550; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chosen-bar [aria-disabled] { opacity: 0.45; cursor: default; }
+.chosen-bar > .button:last-child { margin-left: var(--space-2); }
+:root:has(.chosen-bar) .said { bottom: calc(var(--low) + max(20px, var(--foot)) + 52px); }
+.sheet:has(> .chosen-bar) > .scroll { padding-bottom: 72px; }
 [data-drop='in'] > .side-row { background: var(--press); box-shadow: var(--shadow-focus); }
 :is([data-drop='before'], [data-drop='after'])::after { content: ''; position: absolute; z-index: 1; top: -0.5px; left: var(--space-2); right: var(--space-1); height: 1px; background: var(--focus); }
 [data-drop='after']::after { top: auto; bottom: -0.5px; }
