@@ -1,6 +1,7 @@
-// The Chinese letters the site is set in. Noto Sans SC is cut to the three weights
-// in which it lays down as much ink as PingFang, so that a text looks as heavy as
-// one set in that. Its size stays: the two are the same within a hundredth.
+// Chinese letters for a computer that has no good ones of its own, which is a
+// Linux without the fonts of Noto. Noto Sans SC is cut to the three weights in
+// which it lays down as much ink as PingFang, so that a text looks as heavy there
+// as on a Mac. Its size stays: the two are the same within a hundredth.
 //
 //   bun run parts      into dist/assets and dist/faces/face-han.css, and into dist/theme.js what asks for it
 //
@@ -74,7 +75,7 @@ async function make(): Promise<void> {
   });
   writeFileSync(join(root, 'dist/faces/face-han.css'), `${sheet.join('\n')}\n`);
   const theme = readFileSync(join(root, 'public/theme.js'), 'utf8').trimEnd();
-  writeFileSync(join(root, 'dist/theme.js'), `${theme}\n\n// Chinese letters.\n(${fitted.toString()})();\n`);
+  writeFileSync(join(root, 'dist/theme.js'), `${theme}\n\n// Chinese letters, where there are none.\n(${fitted.toString()})();\n`);
 }
 
 if (!isMainThread) globalThis.addEventListener('message', ({ data }: MessageEvent<Job>) => void cut(data).then(() => postMessage(null)));
