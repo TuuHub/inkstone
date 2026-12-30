@@ -10,7 +10,7 @@ import { whereabouts } from './whereabouts.ts';
 export interface Found { name: string; pos: number; title: string }
 
 /** The widgets of a text, the nearest to `at` first: others may have written above meanwhile. */
-function widgets(editor: Editor, at: number): Found[] {
+export function widgets(editor: Editor, at: number): Found[] {
   const found: Found[] = [];
   editor.state.doc.descendants((node, pos) => {
     const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;

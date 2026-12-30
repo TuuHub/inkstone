@@ -275,6 +275,7 @@ function WidgetView(props: NodeViewProps) {
     setBox(null);
     if (next.notes.length) say(next.notes.map(said).join('\n'));
   };
+  /** A board is changed on its canvas, which is what a double click on it opens. */
   const byHand = () => changeByHand(editor, getPos()!, name!, { width: frame.current!.clientWidth, height: frame.current!.clientHeight, fills });
   /** The post that is open here. */
   const post = () => {
@@ -306,6 +307,7 @@ function WidgetView(props: NodeViewProps) {
         className="ed-media"
         contentEditable={false}
         onMouseDown={(event) => { if (event.button === 0 && !(event.target as Element).closest('.ed-make')) { event.preventDefault(); card.select(); } }}
+        onDoubleClick={(event) => { if (board && card.live && !box && !(event.target as Element).closest('.ed-tools')) byHand(); }}
       >
         {(next ? [on!, next] : [on ?? name]).map((one) => (
           <Framed
@@ -327,9 +329,11 @@ function WidgetView(props: NodeViewProps) {
         ))}
         {card.live && !box && (
           <Tools>
+            {board && <Button icon="pencil" label={t('Edit@verb')} onClick={byHand} />}
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
             {known && !board && <Button icon="brush" label={t('Change on screen')} onClick={byHand} />}
+            {/* Of a board, "Edit" is its canvas, and what is said to an agent has a sign of its own. */}
             {known && <Button icon={board ? 'bot' : 'pencil'} label={board ? t('Describe the change') : t('Edit@verb')} onClick={() => void change(false)} />}
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />

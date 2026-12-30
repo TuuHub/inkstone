@@ -1,4 +1,5 @@
-// A widget, changed by hand where it is: moved, sized, written in, coloured. It opens over the whole page and
+// A widget, changed by hand: a board on a canvas, and anything else where it
+// is, moved, sized, written in, coloured. It opens over the whole page and
 // belongs to no text, so that what is written there meanwhile takes nothing from
 // it. What is saved is a widget of its own.
 
@@ -8,10 +9,12 @@ import * as React from 'react';
 import { isBody } from '#core/shared/model.ts';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
+import { boardCode, isBoard } from '#widgets/board.ts';
 import { asChanges, changesIn, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
+import { insertBlock } from './editor/blocks.ts';
 import { openText } from './editor/here.ts';
-import { widgetPlace } from './editor/widget-place.ts';
+import { widgetPlace, widgets } from './editor/widget-place.ts';
 import { isDark } from './theme.ts';
 import { Button, Colour, Dialog, Pop, say, sure } from './ui/ui.tsx';
 import { makeWidget } from './widgets.ts';
@@ -40,6 +43,20 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 
 /** What is to be said to whoever is there. */
 const told = (message: string) => Object.assign(new Error(message), { name: 'Said' });
+
+/** Puts an empty board where one is writing, and opens it. */
+export async function newBoard(editor: Editor): Promise<void> {
+  // Its own from the start: two empty ones are still two.
+  const outcome = await makeWidget(boardCode({ board: 1, id: crypto.randomUUID(), items: [] })).catch(() => null);
+  if (!outcome) { say(t('Failed, try again'), { bad: true }); return; }
+  if ('wrong' in outcome) { say(outcome.wrong.message, { bad: true }); return; }
+  if (editor.isDestroyed) return;
+  const at = editor.state.selection.from;
+  editor.commands.command(insertBlock(editor.schema.nodes.widget!.create({ src: outcome.made.src, title: t('Board') })));
+  // By its name: it goes after the block one writes in, and another widget may be nearer.
+  const place = widgets(editor, at).find((one) => one.name === widgetName(outcome.made.src))!;
+  changeByHand(editor, place.pos, place.name, { width: 720, height: 240, fills: false });
+}
 
 /** Opens the widget that stands in the text at `at`. */
 export function changeByHand(from: Editor, at: number, name: string, size: Pick<OnHand, 'width' | 'height' | 'fills'>): void {
@@ -309,6 +326,16 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
   );
 }
 
+const Canvas = React.lazy(() => import('./board/Canvas.tsx'));
+
+/** What goes wrong in drawing a board takes the canvas with it, and not the app. */
+class Caught extends React.Component<{ onWrong: (error: Error) => void; children: React.ReactNode }, { wrong: boolean }> {
+  override state = { wrong: false };
+  static getDerivedStateFromError() { return { wrong: true }; }
+  override componentDidCatch(error: Error) { this.props.onWrong(error); }
+  override render() { return this.state.wrong ? null : this.props.children; }
+}
+
 /** With its code in hand it is known what to open it with. */
 function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
   const [code, setCode] = React.useState<string | null>(null);
@@ -318,7 +345,14 @@ function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
     void api.widgetCode(on.name).then((found) => { if (wanted) setCode(found); }, () => { if (wanted) { say(t('Cannot open the widget'), { bad: true }); onClose(); } });
     return () => { wanted = false; };
   }, [on, onClose]);
-  return code === null ? null : <Screen on={on} code={code} onClose={onClose} />;
+  const wrong = React.useCallback((error: Error) => {
+    // What is meant for whoever is there says so. The rest is for whoever looks into it.
+    if (error.name !== 'Said') console.warn(error);
+    say(error.name === 'Said' ? error.message : t('Cannot open the widget'), { bad: true });
+    onClose();
+  }, [onClose]);
+  if (code === null) return null;
+  return isBoard(code) ? <Caught onWrong={wrong}><React.Suspense><Canvas on={on} code={code} onClose={onClose} onWrong={wrong} /></React.Suspense></Caught> : <Screen on={on} code={code} onClose={onClose} />;
 }
 
 /** The one that is open, if one is. */

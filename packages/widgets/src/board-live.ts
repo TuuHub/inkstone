@@ -97,6 +97,30 @@ export function readLive(map: Y.Map<unknown>): Board | null {
   return { board: 1, ...(id ? { id } : {}), ...(Object.keys(parts).length ? { parts } : {}), items: whole };
 }
 
+/**
+ * Does `back`, which takes back or does again what one did here, and leaves no
+ * thing half. Where two said one thing of an item at once, as where it is, the
+ * one who takes theirs back gets neither the other's, which gave way to it, nor
+ * what was before, which the other had put aside: nothing would be said of it at
+ * all, and without a place it is no item. There it stays as it was.
+ */
+export function takenBack(map: Y.Map<unknown>, back: () => void): void {
+  const before = [...map.entries()].filter(([key]) => key.indexOf(OF) > 0);
+  const had = keysOf(map);
+  back();
+  const now = keysOf(map);
+  const parts = readLive(map)?.parts;
+  // Its words are there as long as the item is (above).
+  const half = new Set([...now].filter(([id, said]) => {
+    if (said.text === undefined) return false;
+    // Without a size it would be read as one of the usual size.
+    if (['z', 'size'].some((key) => said[key] === undefined && had.get(id)?.[key] !== undefined)) return true;
+    try { itemFrom(told(said), parts); return false; } catch { return true; }
+  }).map(([id]) => id));
+  const lacking = before.filter(([key, value]) => !map.has(key) && !(value instanceof Y.Text) && half.has(key.slice(0, key.indexOf(OF))));
+  if (lacking.length) map.doc!.transact(() => { for (const [key, value] of lacking) map.set(key, value); });
+}
+
 /** Makes the words at this key say `next`, touching no more of them than differs. `made`: the item is new here. */
 function setWords(map: Y.Map<unknown>, key: string, next: string, made: boolean): void {
   const held = map.get(key);

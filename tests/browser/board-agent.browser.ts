@@ -79,6 +79,30 @@ test('lines do not lie on each other, and no words are under a thing', async ({ 
   expect(lasts).toBeGreaterThan(1);
 });
 
+test('what was drawn apart for the eye is not written into the board', async ({ inside: page }) => {
+  const { key, post } = await letAgentDraw(page);
+  await page.goto(`/p/${post}`);
+  const widget = textOf(page).locator('.ed-widget');
+  await widget.hover();
+  // Words for an agent say that they are, beside the button that changes the board itself.
+  await expect(widget.getByRole('button', { name: 'Describe the change' })).toBeVisible();
+  await widget.getByRole('button', { name: 'Edit', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Board' });
+  const thing = dialog.locator('.x6-node[data-cell-id="db"]');
+  const box = (await thing.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 6 });
+  await page.mouse.up();
+  const lines = () => page.evaluate(async ({ key, post }) => {
+    const answer = await (await fetch('/mcp', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'read', arguments: { post, widget: '' } } }) })).json();
+    const { items } = JSON.parse(answer.result.content[0].text) as { items: { id: string; kind: string; x?: number }[] };
+    return { moved: items.find(({ id }) => id === 'db')!.x, lines: items.filter(({ kind }) => kind === 'line') };
+  }, { key, post });
+  await expect.poll(async () => (await lines()).moved).toBeGreaterThan(548);
+  expect((await lines()).lines).toEqual(BOARD.items.filter(({ kind }) => kind === 'line'));
+});
+
 test('what an agent changed on a board is named where changes are looked at', async ({ inside: page }) => {
   const { key, post } = await letAgentDraw(page);
   await page.goto(`/p/${post}`);
