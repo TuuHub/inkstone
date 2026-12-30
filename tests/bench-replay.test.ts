@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { again, byTask, learn, otherwise, recorder, type Kept, type Said } from '../bench/board/replay.ts';
+import { again, byTask, learn, noNames, otherwise, recorder, type Kept, type Said } from '../bench/board/replay.ts';
 
 const said = (n: number, name: string, input: Record<string, unknown>, answer: unknown, error = false): Said => ({ n, task: null, name, input, error, answer: typeof answer === 'string' ? answer : JSON.stringify(answer) });
 
@@ -135,6 +135,13 @@ test('a name the agent made up is left as it is, though it looks like one of the
   const asked: Record<string, unknown>[] = [];
   const made = await again(calls, new Map(), async (_name, input) => now[asked.push(input) - 1]!);
   expect(made.differed.map((one) => one.n)).toEqual([2]);
+  expect(asked[2]).toEqual(calls[2]!.input);
+  // Also where it said the name in the first round, and the answer is of the second.
+  const [known, names] = [new Map<string, string>(), noNames()];
+  asked.length = 0;
+  const ask = async (_name: string, input: Record<string, unknown>) => now[asked.push(input) - 1]!;
+  await again(calls.slice(0, 1), known, ask, names);
+  expect((await again(calls.slice(1), known, ask, names)).differed.map((one) => one.n)).toEqual([2]);
   expect(asked[2]).toEqual(calls[2]!.input);
 });
 

@@ -175,12 +175,14 @@ const parting = (a: string, b: string): [string, string] => {
   return [a.slice(from, from + 200), b.slice(from, from + 200)];
 };
 
-/** Makes the calls again, one after another. `known` starts with what the fresh demo calls its own. */
-export async function again(all: Said[], known: Known, ask: (name: string, input: Record<string, unknown>) => Promise<Answer>): Promise<{ said: Said[]; differed: Differed[] }> {
+/** What answers held so far, and what the agent had said before any of them did: its own names for things. */
+export interface Names { answered: Set<string>; own: Set<string> }
+export const noNames = (): Names => ({ answered: new Set(), own: new Set() });
+
+/** Makes the calls again, one after another. `known` starts with what the fresh demo calls its own; it and `names` go on from one round of calls to the next. */
+export async function again(all: Said[], known: Known, ask: (name: string, input: Record<string, unknown>) => Promise<Answer>, { answered, own }: Names = noNames()): Promise<{ said: Said[]; differed: Differed[] }> {
   const said: Said[] = [];
   const differed: Differed[] = [];
-  // What the agent said before any answer held it is its own name for something.
-  const [answered, own] = [new Set<string>(), new Set<string>()];
   for (const one of all) {
     for (const made of madeIn(JSON.stringify(one.input))) if (!answered.has(made)) own.add(made);
     for (const made of madeIn(one.answer)) answered.add(made);
