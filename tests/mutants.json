@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/v4.1.0/schema.json",
   "ignorePatterns": [
     "tests/[!mn]*.test.ts", "tests/m[!a]*.test.ts", "tests/ma[!y]*.test.ts", "tests/n[!e]*.test.ts", "tests/ne[!e]*.test.ts",
-    "packages/[!m]*/tests/**", "packages/m[!e]*/tests/**"
+    "packages/[!m]*/tests/**", "packages/m[!e]*/tests/**", "tests/contracts/**"
   ],
   "mutation": {
     "runner": "bun-test",
