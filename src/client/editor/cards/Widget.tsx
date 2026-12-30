@@ -319,7 +319,7 @@ function WidgetView(props: NodeViewProps) {
             height={height}
             sizes={next && one === on ? before : sizes}
             against={against}
-            onBegin={() => setTroubles(({ [one!]: _, ...rest }) => rest)}
+            onBegin={() => { setTroubles(({ [one!]: _, ...rest }) => rest); setDrawn((had) => (had === one ? null : had)); }}
             onTrouble={(message, line) => setTroubles((had) => (had[one!] ? had : { ...had, [one!]: { message, line } }))}
             onBoard={() => setBoards((had) => (had.includes(one!) ? had : [...had, one!]))}
             onDrawn={() => setDrawn(one)}

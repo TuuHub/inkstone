@@ -43,6 +43,8 @@ interface InPosts {
   lang: (input: Input, post: Post) => string;
   /** The same for one whose text it may change. */
   owned: (input: Input) => Post;
+  /** The one that is meant, where it may still be shown it after a wait. */
+  shown: (input: Input) => Post;
   writing: (post: string) => void;
   /** What it last read of a text now says `to` where it said one of `from`, by its own doing. */
   renamed: (body: string, from: string[], to: string) => void;
@@ -53,7 +55,7 @@ interface InPosts {
   drew: (file: string, words: Known) => void;
 }
 
-export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, writing, renamed, why, reader, drew }: InPosts): Tool[] {
+export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: string, { store, unread, post: found, lang: langOf, owned, shown, writing, renamed, why, reader, drew }: InPosts): Tool[] {
   const boards = { store, texts, widgets };
   /** What it writes on the board of this code later goes on top of these words. */
   const had = (address: string, code: string) => {
@@ -100,7 +102,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const code = input.address === undefined ? null : await widgets.code(String(input.address));
         if (input.post !== undefined && (code === null || isBoard(code))) {
           const post = found(input);
-          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''), reader);
+          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''), reader, () => void shown(input));
         }
         if (code === null) throw missing('There is no widget at that address.');
         had(String(input.address), code);
