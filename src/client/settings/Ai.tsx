@@ -71,6 +71,7 @@ export function Ai() {
         </Row>
         {now && <InUse key={`${now.from} ${now.model} ${maker} ${address} ${keys[maker]}`} {...now} />}
       </div>
+      <p className="set-note">{t('The text it works on is sent to the service you choose')}</p>
     </Group>
   );
 }
