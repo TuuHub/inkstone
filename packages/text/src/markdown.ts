@@ -378,9 +378,15 @@ export function settle(content: JSONContent[], sources: SongSource[]): JSONConte
   });
 }
 
-/** Han and kana one by one, other scripts by the word: how Chinese writing is counted. */
+const boundaries = new Intl.Segmenter('und', { granularity: 'word' });
+
+/** Han and kana one by one, other scripts by the word. */
 export function countWords(text: string): number {
-  return text.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+(?:['’.-](?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])[\p{L}\p{N}])+)*/gu)?.length ?? 0;
+  // These scripts use dictionary boundaries even within a run of letters.
+  const spaced = text.replace(/[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]+/gu,
+    (run) => ` ${Array.from(boundaries.segment(run), ({ segment }) => segment).join(' ')} `);
+  const words = spaced.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]/gu, ' $& ');
+  return words.match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*(?:['’.-][\p{L}\p{N}][\p{L}\p{N}\p{M}]*)*/gu)?.length ?? 0;
 }
 
 const withMaths = (node: JSONContent): JSONContent => (node.type === 'math' ? { type: 'text', text: saidMaths(String(node.attrs?.tex ?? '')) } : node.content ? { ...node, content: node.content.map(withMaths) } : node);

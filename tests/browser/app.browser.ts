@@ -990,6 +990,28 @@ test('a text that is still on its way does not look like an empty one', async ({
   await expect(page.locator('.length')).toHaveText('311 words');
 });
 
+test('the count follows the selection and returns to the whole text', async ({ inside: page }) => {
+  await page.goto('/p/demo-letter');
+  const text = textOf(page);
+  const count = page.locator('.length');
+  await expect(count).toHaveText('311 words');
+  await text.click();
+  await text.evaluate((el) => {
+    const { editor } = el as unknown as { editor: Editor };
+    editor.commands.setContent('<p>你好 <strong>hello</strong></p><p>世界 again</p>');
+  });
+  await expect(count).toHaveText('6 words');
+  await text.evaluate((el) => {
+    const lines = el.querySelectorAll('p');
+    getSelection()!.setBaseAndExtent(lines[1]!.firstChild!, 2, lines[0]!.firstChild!, 1);
+  });
+  await expect(count).toHaveText('4 words');
+  await text.evaluate((el) => getSelection()!.selectAllChildren(el.querySelector('strong')!));
+  await expect(count).toHaveText('1 word');
+  await page.keyboard.press('ArrowRight');
+  await expect(count).toHaveText('6 words');
+});
+
 test('of two blocks alike, the one just put in asks, in a text that was opened again too', async ({ inside: page }) => {
   await page.goto('/p/demo-letter');
   await expect(textOf(page)).toContainText('Flat 402');
@@ -4061,4 +4083,22 @@ test('keeping published status can be tried again just for the posts that were r
   expect(asked[2]).not.toBe(asked[0]);
   expect(asked.some((url) => url.endsWith('/birch/adopt'))).toBe(false);
   expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
+});
+
+test('a Chinese selection counts characters, including zero for punctuation alone', async ({ inside: page }) => {
+  await page.goto('/p/demo-start/zh');
+  const text = textOf(page);
+  await expect(text).toContainText('Inkstone 是写笔记和博客的工具');
+  await text.click();
+  await text.evaluate((el) => {
+    const { editor } = el as unknown as { editor: Editor };
+    editor.commands.setContent('<p>你好，世界！</p>');
+    editor.commands.setTextSelection({ from: 1, to: 3 });
+  });
+  await expect(page.locator('.length')).toHaveText('2 characters');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.locator('.length')).toHaveText('0 characters');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.length')).toHaveText('4 characters');
 });
