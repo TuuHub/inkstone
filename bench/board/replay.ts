@@ -85,8 +85,8 @@ export const lines = (all: Kept[]) => all.map((one) => `${JSON.stringify(one)}\n
 
 /** What a server makes up: ids, names of files by what is in them, versions of texts. */
 const MADE = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{8,}(?:-[\da-f]{8})?/gu;
-/** Those of a text. A date or another long number fits the shape too, and is somebody's words. */
-const madeIn = (text: string): string[] => (text.match(MADE) ?? []).filter((one) => !/^[\d-]+$/u.test(one));
+/** Those of a text. A date or another long number fits the shape too, and is somebody's words, unless it stands where only the server writes: `version`. */
+const madeIn = (text: string, sure = false): string[] => (text.match(MADE) ?? []).filter((one) => sure || !/^[\d-]+$/u.test(one));
 
 /**
  * Each call with its task: the post it names, by id or title. One that names
@@ -98,7 +98,9 @@ export function byTask(all: Kept[], posts: Record<string, string>, titles: Recor
   // From the last: what a call gave may be used by one that is itself placed only by a later one.
   for (const [at, one] of [...out.entries()].reverse()) {
     if (!('name' in one) || one.task) continue;
-    const gave = madeIn(one.answer).filter((made) => !named.has(made));
+    // What it was said itself, such as a title that looks like one of these, is not what it gave.
+    const took = JSON.stringify(one.input);
+    const gave = madeIn(one.answer).filter((made) => !named.has(made) && !took.includes(made));
     const user = out.slice(at + 1).find((later): later is Said => 'name' in later && later.task !== null && gave.some((made) => JSON.stringify(later.input).includes(made)));
     one.task = user?.task ?? null;
   }
@@ -129,16 +131,16 @@ const read = (text: string): unknown => {
  * called in the second. A name an agent made up, such as an item's, is left as
  * it is: put in everywhere, it would change the agent's own words.
  */
-export function learn(known: Known, was: string, now: string): void {
-  const walk = (a: unknown, b: unknown): void => {
+export function learn(known: Known, was: string, now: string, own: ReadonlySet<string> = new Set()): void {
+  const walk = (a: unknown, b: unknown, under = ''): void => {
     if (typeof a === 'string' && typeof b === 'string') {
       if (a === b) return;
-      const [before, after] = [madeIn(a), madeIn(b)];
+      const [before, after] = [madeIn(a, under === 'version'), madeIn(b, under === 'version')];
       // Where one has more of them, which is which cannot be told. What is then not known shows as a call that fails.
-      if (before.length === after.length) for (const [at, one] of before.entries()) if (one !== after[at]) known.set(one, after[at]!);
+      if (before.length === after.length) for (const [at, one] of before.entries()) if (one !== after[at] && !own.has(one)) known.set(one, after[at]!);
     } else if (a && b && typeof a === 'object' && typeof b === 'object') {
       // The words of a thing on a board are not the server's, whatever they look like.
-      for (const [name, inner] of Object.entries(a)) if (name !== 'text' || !('kind' in a)) walk(inner, (b as Record<string, unknown>)[name]);
+      for (const [name, inner] of Object.entries(a)) if (name !== 'text' || !('kind' in a)) walk(inner, (b as Record<string, unknown>)[name], name);
     }
   };
   walk(read(was), read(now));
@@ -177,10 +179,14 @@ const parting = (a: string, b: string): [string, string] => {
 export async function again(all: Said[], known: Known, ask: (name: string, input: Record<string, unknown>) => Promise<Answer>): Promise<{ said: Said[]; differed: Differed[] }> {
   const said: Said[] = [];
   const differed: Differed[] = [];
+  // What the agent said before any answer held it is its own name for something.
+  const [answered, own] = [new Set<string>(), new Set<string>()];
   for (const one of all) {
+    for (const made of madeIn(JSON.stringify(one.input))) if (!answered.has(made)) own.add(made);
+    for (const made of madeIn(one.answer)) answered.add(made);
     const input = moved(known, one.input);
     const now = await ask(one.name, input);
-    learn(known, one.answer, now.answer);
+    learn(known, one.answer, now.answer, own);
     const how = otherwise(known, one, now);
     if (how) {
       const [was, is] = parting(plain(moved(known, one.answer)), plain(now.answer));

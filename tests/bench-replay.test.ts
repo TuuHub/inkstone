@@ -114,3 +114,35 @@ test('a folder that holds a run is not served into again', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 }, 40_000);
+
+test('a version that happens to be all numbers is still what the server names now', async () => {
+  const read = (version: string) => said(1, 'read', { post: OLD.post }, { version });
+  const written = said(2, 'write', { post: OLD.post, version: '0123456789' }, { changed: true });
+  const asked: Record<string, unknown>[] = [];
+  await again([read('0123456789'), written], new Map(), async (_name, input) => [read('9876543210-12345678'), written][asked.push(input) - 1]!);
+  expect(asked[1]!.version).toBe('9876543210-12345678');
+});
+
+test('a name the agent made up is left as it is, though it looks like one of the server’s', async () => {
+  const [mine, other] = ['aaaaaaaa-1111-4111-8111-111111111111', 'bbbbbbbb-2222-4222-8222-222222222222'];
+  const items = (id: string) => ({ board: 1, items: [{ id, kind: 'rect' }] });
+  const calls = [
+    said(1, 'write', { board: items(mine) }, { changed: true }),
+    said(2, 'read', { widget: 'a' }, items(mine)),
+    said(3, 'write', { board: items(mine) }, { changed: true }),
+  ];
+  const now = [calls[0]!, said(2, 'read', {}, items(other)), calls[2]!];
+  const asked: Record<string, unknown>[] = [];
+  const made = await again(calls, new Map(), async (_name, input) => now[asked.push(input) - 1]!);
+  expect(made.differed.map((one) => one.n)).toEqual([2]);
+  expect(asked[2]).toEqual(calls[2]!.input);
+});
+
+test('an attachment is of the task that used its address, whatever its title looks like', () => {
+  const chain = [
+    said(1, 'attach', { code: 'a', title: 'deadbeef' }, { address: addressOf(OLD), markdown: `:::widget {src="${addressOf(OLD)}" title="deadbeef"}\n:::` }),
+    said(2, 'write', { post: NEW.post, markdown: 'deadbeef' }, { changed: true }),
+    said(3, 'write', { post: OLD.post, markdown: addressOf(OLD) }, { changed: true }),
+  ];
+  expect(byTask(chain, { a: OLD.post, b: NEW.post }, {}).map((one: Kept) => ('task' in one ? one.task : null))).toEqual(['a', 'b', 'a']);
+});
