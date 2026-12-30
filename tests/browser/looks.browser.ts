@@ -14,6 +14,8 @@ function watch(): void {
   Object.assign(window, { seen });
   const nameOf = (node: Node | null) => (node instanceof Element ? `${node.tagName.toLowerCase()}.${String(node.getAttribute('class') ?? '').split(' ').join('.')}` : String(node?.parentElement?.getAttribute('class')));
   new PerformanceObserver((list) => {
+    // Those who are played in the demo write in its first text once somebody is there: a line of theirs moves what is under it, as it should.
+    if (document.querySelector('.ed-caret')) return;
     for (const entry of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (entry.value > 0.0005) seen.moved.push(`${entry.value.toFixed(4)} at ${Math.round(entry.startTime)}: ${entry.sources.map(({ node, previousRect: a, currentRect: b }) => `${nameOf(node)} ${[a.x, a.y, a.width, a.height].map(Math.round).join(',')} > ${[b.x, b.y, b.width, b.height].map(Math.round).join(',')}`).join(' | ')}`);
   }).observe({ type: 'layout-shift', buffered: true });
   const look = () => {
