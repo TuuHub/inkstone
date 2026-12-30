@@ -100,7 +100,7 @@ function Form({ withLog }: { withLog: boolean }) {
           <button key={id} type="button" className="pill" aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
         ))}
       </div>
-      {sends && <p>{t('We make it a public GitHub issue, no sensitive details. {at}', { at: '' })}<a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy@report')}</a></p>}
+      {sends && <p>{t('We receive your report and publish it on GitHub. Leave out names and secrets. {at}', { at: '' })}<a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy@report')}</a></p>}
       {over > 0 && <p role="alert">{t('{count} characters too many', { count: over })}</p>}
       {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>

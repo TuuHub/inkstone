@@ -5161,7 +5161,7 @@ test('a problem is reported without an account, and nothing goes that was not sh
   const send = form.getByRole('button', { name: 'Send' });
   await expect(send).toBeDisabled();
   await form.getByRole('textbox').fill('It turns and turns');
-  await expect(form.getByText('We make it a public GitHub issue')).toBeVisible();
+  await expect(form.getByText('We receive your report and publish it on GitHub. Leave out names and secrets.')).toBeVisible();
   await expect(form.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
   await expect(form.getByText('Docker, files on disk')).toBeVisible();
   const device = await form.getByText(/, \d+x\d+ at 1, /u).textContent();

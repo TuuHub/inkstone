@@ -1663,7 +1663,7 @@ export const ja = {
   'What happened, and what you expected': '何が起きたか、本来どうなるはずだったか',
   'Device': 'デバイス',
   'Deployment': 'デプロイ',
-  'We make it a public GitHub issue, no sensitive details. {at}': '機密情報を除き、GitHubの公開issueにします。{at}',
+  'We receive your report and publish it on GitHub. Leave out names and secrets. {at}': '受け取った報告は GitHub で公開します。氏名やパスワードは書かないでください。{at}',
   'Privacy policy@report': 'プライバシーポリシー',
   'Paste it here, it is copied': 'ここに貼り付けてください。コピー済みです',
   '{count} characters too many': '{count}文字超えています',
