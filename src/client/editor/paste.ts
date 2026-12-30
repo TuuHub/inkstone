@@ -11,7 +11,7 @@ import { parseMusicDirective, type SongSource } from '#text/songs.ts';
 import { bring, settleHeadings } from '#import/bring.ts';
 import { pairedNotes } from '#import/notes.ts';
 import { settleOffice, takePasted } from '#import/office.ts';
-import { leadsOn, sharedIn, type Embed } from '#import/embeds.ts';
+import { leadsOn, sharedIn, type Player } from '#import/embeds.ts';
 import { closeGaps } from '#import/settle.ts';
 import { whileWide } from '#tiptap/cjk.ts';
 import { kindOf, runs } from '#widgets/code.ts';
@@ -124,7 +124,7 @@ function putOver(view: EditorView, before: number, block: ProseMirrorNode): void
 const linesOf = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, '\n', '\n');
 
 /** An address whose player has to be asked for. It is a link until then, and stays one when there is none. */
-function putLater(view: EditorView, text: string, address: string, playerAt: (address: string) => Promise<Embed | null>): void {
+function putLater(view: EditorView, text: string, address: string, playerAt: (address: string) => Promise<Player | null>): void {
   const { schema, tr } = view.state;
   const [before, after] = [text.slice(0, text.indexOf(address)), text.slice(text.indexOf(address) + address.length)];
   const words = (said: string) => said.split('\n').flatMap((line, index) => [...(index ? [schema.nodes.hardBreak!.create()] : []), ...(line ? [schema.text(line)] : [])]);
@@ -137,14 +137,14 @@ function putLater(view: EditorView, text: string, address: string, playerAt: (ad
     let at: number | null = null;
     doc.descendants((node, pos, parent, index) => {
       // Only where it still stands by itself: what was written beside it is not to be lost.
-      if (at === null && node.isTextblock && linesOf(node) === text && parent?.canReplaceWith(index, index + 1, schema.nodes.embed!)) at = pos;
+      if (at === null && node.isTextblock && linesOf(node) === text && parent?.canReplaceWith(index, index + 1, schema.nodes[player.type]!)) at = pos;
       return at === null && !node.isTextblock;
     });
-    if (at !== null) putOver(view, at, schema.nodes.embed!.create({ ...player }));
+    if (at !== null) putOver(view, at, schema.nodeFromJSON(player));
   });
 }
 
-export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Embed | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,

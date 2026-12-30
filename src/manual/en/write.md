@@ -8,7 +8,13 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
-Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player. So does one to a song or a playlist from Spotify, Apple Music, NetEase Cloud Music, QQ Music (songs only) or SoundCloud, also as the app shares it. `⌘Z` gives the link back.
+Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player. So does one to a song, a playlist or a podcast, also as an app shares it. `⌘Z` gives the link back. These sites are known:
+
+- Video: YouTube, Vimeo, Bilibili, Tencent Video, Douyin, TikTok, AcFun, TED, Loom.
+- Music: Spotify, Apple Music, NetEase Cloud Music, QQ Music (songs only), SoundCloud, KKBOX, Amazon Music (albums), TIDAL, Deezer, Bandcamp.
+- Podcasts: Xiaoyuzhou, Apple Podcasts, Spotify, NetEase Cloud Music, Ximalaya (single episodes).
+
+Xiaoyuzhou has no player for other sites, so an episode becomes an audio card with its cover, and its title links to the episode.
 
 Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. Lines that a PDF has broken are paragraphs again. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
 

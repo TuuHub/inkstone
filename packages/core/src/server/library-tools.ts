@@ -539,7 +539,7 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
       run: async (input) => {
         const url = String(input.url);
         const [face, plays] = await Promise.all([faceOf(url, store.settings.languages, (at) => sites.keyAt(at)), playerAt(url)]);
-        const player = plays && texts.blockMarkdown({ type: 'embed', attrs: { ...plays } });
+        const player = plays && texts.blockMarkdown({ ...plays });
         if (!face && !player) throw new Mistake('That page does not say anything about itself. A plain link will do.');
         return { markdown: face ? texts.blockMarkdown({ type: 'bookmark', attrs: { url, ...face } }) : player!, ...(player ? { player } : {}) };
       },

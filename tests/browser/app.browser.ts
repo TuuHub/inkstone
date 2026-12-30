@@ -450,11 +450,15 @@ test('what was copied to be quoted is a quote with its source, and one step back
 });
 
 test('a link to music is its player, also when somebody has to be asked where it leads', async ({ inside: page }) => {
+  const EPISODE = 'https://www.xiaoyuzhoufm.com/episode/0123456789abcdef01234567';
   let hold = Promise.withResolvers<void>();
   await page.route('**/api/player?*', async (route) => {
     await hold.promise;
-    const known = new URL(route.request().url()).searchParams.get('url') === 'https://163cn.tv/Rain01';
-    await route.fulfill({ json: { player: known ? { src: 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66', w: null, h: 86 } : null } });
+    const known: Record<string, object> = {
+      'https://163cn.tv/Rain01': { type: 'embed', attrs: { src: 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66', w: null, h: 86 } },
+      [EPISODE]: { type: 'audio', attrs: { src: 'https://a.example/rain.m4a', cover: '' }, content: [{ type: 'text', text: '雨 - Rain', marks: [{ type: 'link', attrs: { href: EPISODE } }] }] },
+    };
+    await route.fulfill({ json: { player: known[new URL(route.request().url()).searchParams.get('url')!] ?? null } });
   });
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -493,6 +497,14 @@ test('a link to music is its player, also when somebody has to be asked where it
   await page.keyboard.press('ControlOrMeta+z');
   await expect(frame).toHaveCount(0);
   await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await clear();
+
+  // A podcast without a player for other pages is a sound with its name.
+  await paste(EPISODE);
+  await expect(text.locator('.ed-audio-title a')).toHaveText('雨 - Rain');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('.ed-audio')).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText(EPISODE);
   await clear();
 
   // Nothing comes over what was written beside it, and an address without a player stays a link.

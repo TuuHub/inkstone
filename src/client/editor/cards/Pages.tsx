@@ -119,8 +119,7 @@ function EmbedView(props: NodeViewProps) {
   const look = async (address: string): Promise<string | null> => {
     const player = await api.player(address).catch(() => null);
     if (!player) return t('Cannot be embedded');
-    updateAttributes({ ...player });
-    window.setTimeout(card.leave, 0);
+    card.become(player);
     return null;
   };
   if (!src) {

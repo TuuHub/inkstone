@@ -9,7 +9,7 @@ import type { Asks, GuestDoor, GuestNote } from '#core/shared/protocol.ts';
 import type { Look, Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
-import type { Embed } from '#import/embeds.ts';
+import type { Player } from '#import/embeds.ts';
 import type { LinkFace } from '#text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
@@ -422,7 +422,7 @@ export const api = {
   /** What a page says about itself, for a link card. */
   face: (url: string) => get<{ face: LinkFace | null }>(`face?url=${encodeURIComponent(url)}`).then(({ face }) => face),
   /** What plays behind an address that does not say so itself. */
-  player: (url: string) => get<{ player: Embed | null }>(`player?url=${encodeURIComponent(url)}`).then(({ player }) => player),
+  player: (url: string) => get<{ player: Player | null }>(`player?url=${encodeURIComponent(url)}`).then(({ player }) => player),
   /** A work by its DOI, its number at arXiv or an address, as BibTeX. */
   work: (at: string, signal?: AbortSignal) => get<{ work: { bibtex: string } | null }>(`work?at=${encodeURIComponent(at)}`, signal).then(({ work }) => work?.bibtex ?? null),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),

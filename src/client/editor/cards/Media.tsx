@@ -136,7 +136,7 @@ function AudioView(props: NodeViewProps) {
             else if (known) card.become({ type: 'embed', attrs: known });
             else if (leadsOn(address)) {
               return api.player(address).catch(() => null).then((player) => {
-                if (player) card.become({ type: 'embed', attrs: player });
+                if (player) card.become(player);
                 return player ? null : t('Cannot be embedded');
               });
             }
