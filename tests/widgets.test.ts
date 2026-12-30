@@ -20,7 +20,7 @@ writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: '
 for (const name of [...Object.keys(PARTS), 'lay', 'hand', 'board']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { BLOCKS } = await import('#core/shared/protocol.ts');
-const { withRoom } = await import('#core/shared/text/widgets.ts');
+const { widgetName, withRoom } = await import('#core/shared/text/widgets.ts');
 const { WIDTHS } = await import('#widgets/room.ts');
 const { changesIn, withoutChanges } = await import('#widgets/changes.ts');
 const { designWidget } = await import('#core/server/ask.ts');
@@ -616,6 +616,25 @@ test('two boards of one text that say one id stay two', async () => {
   expect((await boardAt((await srcs(post))[1]!)).items.map((item) => item.text)).toEqual(['After', 'N']);
   await change(post, { id: 'plan', items: [{ id: 'a', text: 'Then' }] });
   expect((await Promise.all((await srcs(post)).map(boardAt))).map((board) => board.items.map((item) => item.text))).toEqual([['Then'], ['After', 'N']]);
+});
+
+test('of two boards that say one id the second is itself still once the first is gone', async () => {
+  const one = (text: string) => tool('attach', { code: JSON.stringify({ board: 1, id: 'plan', items: [card('a', 0, { text })] }), title: text });
+  const [before, after] = [await one('Gone'), await one('Stays')];
+  const post = String((await tool('write', { title: 'One of twins', markdown: `${before.markdown}\n\n${after.markdown}` })).id);
+  await change(post, { id: 'plan', items: [{ id: 'a', text: 'Of the first' }] });
+  // Somebody has the second one open, so its map is begun, and its picture is as it was.
+  const second = (await srcs(post))[1]!;
+  const file = widgetName(second)!.replace(/\.\w+$/u, '');
+  const doc = app.store.doc(post);
+  const was = Y.encodeStateVector(doc);
+  joinLive(doc.getMap(liveName(file)), boardCode({ ...await boardAt(second), id: file }));
+  doc.getXmlFragment('default').delete(0, 1);
+  app.store.write(post, Y.encodeStateAsUpdate(doc, was), 'owner');
+  expect(await srcs(post)).toEqual([second]);
+  const said = await change(post, { id: second, items: [card('n', 300)] });
+  expect(said.board).toBe(file);
+  expect((await boardAt((await srcs(post))[0]!)).items.map((item) => item.text)).toEqual(['Stays', 'N']);
 });
 
 test('a board whose post goes while its picture is taken is said to be gone, and nothing is left behind', async () => {

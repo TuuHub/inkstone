@@ -3,13 +3,16 @@
 
 import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
+import type * as Y from 'yjs';
 
 import type { Width } from '#text/cards.ts';
 import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
 import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { said, t, tongue } from '#core/shared/words.ts';
+import { begunIn } from '#widgets/board-live.ts';
 import { boardFrom, boardIds, isBoard } from '#widgets/board.ts';
 import { codeIn, hold, kindOf, roomFor, SANDBOX, type Held } from '#widgets/host.ts';
 import { api } from '../../api.ts';
@@ -143,16 +146,17 @@ const reads = (code: string): boolean => { try { return isBoard(code) && Boolean
  * it (`boardIds`): that takes all the boards of the text to say. None for what is
  * no board.
  */
-async function boardName(text: NodeViewProps['editor']['state']['doc'], at: number): Promise<string | undefined> {
+async function boardName(state: NodeViewProps['editor']['state'], at: number): Promise<string | undefined> {
   const widgets: { name: string; pos: number }[] = [];
-  text.descendants((node, pos) => {
+  state.doc.descendants((node, pos) => {
     const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;
     if (name) widgets.push({ name, pos });
   });
   const all = await Promise.all(widgets.map(async (one) => ({ ...one, code: await api.widgetCode(one.name).catch(() => '') })));
   const boards = all.filter(({ code }) => reads(code));
   const own = boards.findIndex(({ pos }) => pos === at);
-  return own < 0 ? undefined : boardIds(boards)[own];
+  const shared = (ySyncPluginKey.getState(state) as { doc?: Y.Doc } | undefined)?.doc;
+  return own < 0 ? undefined : boardIds(boards, shared && begunIn(shared))[own];
 }
 
 /** So long the one before stays at most, while the next one has not said that it is there. */
@@ -277,7 +281,7 @@ function WidgetView(props: NodeViewProps) {
   };
   const change = async (open: boolean, about: Wrong | null = null) => {
     try {
-      const [code, board] = await Promise.all([api.widgetCode(name!), boardName(editor.state.doc, getPos()!)]);
+      const [code, board] = await Promise.all([api.widgetCode(name!), boardName(editor.state, getPos()!)]);
       setBox({ code, open, wrong: about, board });
     } catch {
       say(t('Failed, try again'), { bad: true });
