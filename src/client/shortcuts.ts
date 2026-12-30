@@ -319,7 +319,9 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
       }
       if (!typing && !held && event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && reach(event.key === 'ArrowDown' ? 1 : -1)) { event.preventDefault(); return; }
       if (!typing && pressed('⌘A', event) && chooseAll()) { event.preventDefault(); return; }
-      if (several && !typing) {
+      // A link or a button that has the focus takes Enter for itself.
+      const taken = event.key === 'Enter' && event.target instanceof Element && event.target.closest('a, button') !== null;
+      if (several && !typing && !taken) {
         const item = several().find(({ keys }) => keys && pressed(keys, event));
         if (item?.disabled) { event.preventDefault(); if (item.hint) say(item.hint, { bad: true }); return; }
         if (item) {
@@ -333,8 +335,6 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
         event.preventDefault();
         return;
       }
-      // A link or a button that has the focus takes Enter for itself.
-      const taken = event.key === 'Enter' && event.target instanceof Element && event.target.closest('a, button') !== null;
       for (const aim of [row, page]) {
         // What is written belongs to the page and not to a row the pointer was left on.
         if (!aim || taken || (typing && aim === row)) continue;

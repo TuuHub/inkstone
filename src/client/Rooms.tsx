@@ -142,7 +142,7 @@ function Room(room: Kept) {
     { id: 'dated', label: t('Show dates'), icon: 'calendar', many: true, checked: dated, run: () => turn([undated(space)]) });
   const runs = allows(world, 'manage', 'all') && !lent;
   const writes = allows(world, 'write', space.id) && !lent;
-  const drop = useDrop((ids) => void moveTo(world, ids.flatMap((id) => all.find((other) => other.id === id) ?? []), space), (_, id) => (lent || all.find((post) => post.id === id)?.space === space.id ? null : 'in'));
+  const drop = useDrop((ids) => void moveTo(world, ids.flatMap((id) => all.find((other) => other.id === id) ?? []), space), (_event, _id, ids) => (lent || all.every((post) => post.space === space.id || !ids.includes(post.id)) ? null : 'in'));
   const sort = useDrop(([id], where) => { if (where !== 'in') arrange(world, id!, space.id, where); }, ({ currentTarget, clientY }, id) => {
     if (id === space.id || lent) return null;
     const { top, height } = currentTarget.getBoundingClientRect();

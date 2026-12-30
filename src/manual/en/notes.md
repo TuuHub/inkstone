@@ -38,7 +38,7 @@ Drag it there, or press `M`. Pages under it come along if that space is in manua
 
 ## Select several
 
-Hold `⇧` and click another post or page, in a list or in the sidebar, to select all from the open one to there. `⌘⇧` and a click, or `X` over one, adds it or takes it out again. `⇧↑` and `⇧↓` go on from there, `⌘A` selects the whole list, and `Esc` ends it.
+Hold `⇧` and click a post or page in the sidebar to select all from the open one to there. In a list, the first click selects one and the next all between the two. `⌘⇧` and a click, or `X` over one, adds it or takes it out again. `⇧↑` and `⇧↓` go on from there, `⌘A` selects the whole list, and `Esc` ends it.
 
 What you can do with all of them is in the bar at the bottom, or in the menu of any of them: move, set the status, defer, archive or delete. Their shortcuts work too, and you can drag them together. `⌘Z` takes it back for all at once. Published posts have to be unpublished one by one before they can be moved or deleted.
 

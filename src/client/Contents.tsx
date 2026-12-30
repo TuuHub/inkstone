@@ -10,7 +10,7 @@ import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { StandingMark, useStanding } from './parts.tsx';
 import { Link, to } from './route.ts';
-import { rowLabel, rowMenu, usePostRow } from './rows.ts';
+import { rowMenu, usePostRow, useRowLabel } from './rows.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
 import { Button, Menu, Pop, signOf } from './ui/ui.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
@@ -40,6 +40,7 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
   const needs = useNeeds().get(post.id) ?? [];
   const drop = useDrop((ids, where) => void place(world, ids, post, where), byHeight);
   const does = usePostRow(post);
+  const label = useRowLabel(post);
   return (
     <div className="entry chapter" style={{ '--depth': depth } as CSSProperties} {...drop} {...does}>
       <span className="chapter-number">{number}</span>
@@ -54,7 +55,7 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
         {tellsState(space) && <StandingMark post={post} known={standing === 'live'} />}
       </div>
       <span className="entry-more">
-        <Pop label={rowLabel(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+        <Pop label={label} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => <Menu items={rowMenu(world, post)} onDone={close} />}
         </Pop>
       </span>

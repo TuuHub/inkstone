@@ -95,8 +95,11 @@ export async function removePost(world: World, post: Post): Promise<void> {
 
 /** Several at once, with all that lies under them. Readers have none of them. */
 export function removePosts({ sync }: World, posts: Post[]): void {
-  const tops = topmost(sync.posts, posts);
+  const tops = topmost(sync.posts, sync.posts.filter(({ id }) => posts.some((post) => post.id === id)));
   const along = tops.flatMap(({ id }) => below(sync.posts, id));
+  // A menu can stay open while somebody else publishes one.
+  if ([...tops, ...along].some(({ live }) => live)) { say(t('Unpublish first'), { bad: true }); return; }
+  chooseNone();
   const open = [...tops, ...along].find(({ id }) => id === openPost());
   if (open) { tellThere(); leaveGone(to.shelf('all', open.space)); }
   const n = tops.length + along.length;
@@ -307,7 +310,7 @@ export function severalMenu(world: World, posts: Post[]): MenuItem[] {
     put.length
       ? { id: 'archive', label: t('Archive'), icon: 'archive', keys: KEYS.archive, ...(put.some((post) => post.live) ? out : {}), run: done(() => archive(world, put)) }
       : { id: 'back', label: t('Unarchive'), icon: 'archive', keys: KEYS.archive, run: done(() => { for (const { id } of posts) sync.update('post', id, { archivedAt: null }); }) },
-    { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, ...out, run: done(() => removePosts(world, posts)) },
+    { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, ...out, run: () => removePosts(world, posts) },
   ];
   return items.filter(({ id }) => posts.every((post) => allows(world, TAKES[id]!, post) && !(isLent(post.space) && PLACED.has(id))));
 }

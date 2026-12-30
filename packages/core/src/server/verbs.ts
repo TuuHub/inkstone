@@ -81,9 +81,13 @@ const object = (value: unknown, name: string): Input => {
 const forEach = (posts: unknown, name: string, input: Input): Step[] => {
   if (input.post !== undefined) throw new Mistake('Give post for one or posts for several, not both.');
   if (!Array.isArray(posts) || !posts.length) throw new Mistake('posts is a list of titles, slugs or ids.');
-  const all = [...new Set(posts.map(String))];
-  return all.map((post, index) => ({ name, input: { post, ...input }, ...(index ? { after: `${index} of the ${all.length} ${index === 1 ? 'is' : 'are'} done, but not the rest` } : {}) }));
+  return posts.map((post) => ({ name, input: { post, ...input } }));
 };
+/** How far several came before one could not be done. */
+export function cameTo(of: number, done: number, waiting: number): string {
+  const so = [done && `${done} of the ${of} ${done === 1 ? 'is' : 'are'} done`, waiting && `${waiting} of the ${of} ${waiting === 1 ? 'waits' : 'wait'} for the owner's yes`].filter(Boolean);
+  return `${so.join(' and ')}, but not the rest`;
+}
 /** What of `write` is the text itself. */
 /** Said here and not in what every agent hears, since few texts have them. */
 const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';

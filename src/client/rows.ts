@@ -6,7 +6,7 @@ import type { Post } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
 import { openMenu } from '#ui/Over.tsx';
 import { postMenu, severalMenu } from './actions.ts';
-import { chooseNone, chooseOne, chooseTo, chosenIds, isChosen, rowOf, useIsChosen } from './chosen.ts';
+import { chooseNone, chooseOne, chooseTo, chosenIds, isChosen, rowOf, useChosenWith, useIsChosen } from './chosen.ts';
 import { allows, titleOf, useWorld, type World } from './library.tsx';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import type { MenuItem } from './ui/ui.tsx';
@@ -35,6 +35,11 @@ export function rowMenu(world: World, post: Post): MenuItem[] {
   return single(world, post).filter(({ id }) => id !== 'choose' || window.matchMedia('(hover: hover)').matches);
 }
 export const rowLabel = (post: Post): string => (chosenIds().length > 1 && isChosen(post.id) ? severalLabel(chosenIds().length) : titleOf(post));
+/** The same for what stands there before the menu opens: another one that is chosen changes it too. */
+export function useRowLabel(post: Post): string {
+  const n = useChosenWith(post.id);
+  return n > 1 ? severalLabel(n) : titleOf(post);
+}
 
 /** What is typed next is not for a text, though the caret may still be in one. */
 const leaveText = () => { const at = document.activeElement; if (at instanceof HTMLElement && at.matches('input, textarea, [contenteditable="true"]')) at.blur(); };

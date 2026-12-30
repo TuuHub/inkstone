@@ -1,6 +1,6 @@
 // Several posts at once: chosen in the sidebar or in a list, and then moved, put away or deleted together.
 
-import { expect, test, type Page } from './page.ts';
+import { expect, quiet, test, type Page } from './page.ts';
 
 const inSide = (page: Page, id: string) => page.locator(`.side [data-post="${id}"]`);
 const rows = (page: Page) => page.locator('.sheet .entries [data-post]');
@@ -93,6 +93,47 @@ test('those chosen are dragged together, and lie there in the order they had', a
   await expect.poll(() => guide.evaluateAll((all) => all.map((one) => (one as HTMLElement).dataset.post).slice(0, 4))).toEqual(['demo-guide-arrive', 'demo-guide-kitchen', HOMEWORK, SHAPES]);
   await expect(guide).toHaveCount(6);
   await expect(bar(page)).toHaveCount(0);
+});
+
+test('a page and the one above it go elsewhere together, and lie as before when that is undone', async ({ inside: page }) => {
+  // Only in a list can the page come first.
+  await page.goto('/s/demo-notes');
+  await rows(page).filter({ hasText: 'What to pack' }).hover();
+  await page.keyboard.press('x');
+  await rows(page).filter({ hasText: 'New Year by the sea' }).hover();
+  await page.keyboard.press('x');
+  await bar(page).getByRole('button', { name: 'Move to' }).click();
+  await page.getByRole('menuitemradio', { name: 'Diary' }).click();
+  const diary = page.locator('.side-group').filter({ has: page.locator('a[href="/s/demo-diary"]') });
+  await expect(diary.getByText('What to pack')).toBeVisible();
+  await quiet(page);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(diary.getByText('What to pack')).toHaveCount(0);
+  await quiet(page);
+  await page.reload();
+  const top = page.locator('.side li').filter({ has: page.locator('> [data-post="demo-note-top"]') });
+  await top.locator('.side-fold').first().click();
+  await expect(top.locator('ul').getByText('What to pack')).toBeVisible();
+});
+
+test('with one chosen, Enter still presses the button that has the focus', async ({ inside: page }) => {
+  await choose(page, MEETING);
+  await bar(page).getByRole('button', { name: 'Deselect all' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(bar(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/demo-start/u);
+});
+
+test('where all spaces are laid out, those chosen look so under the pointer too, and go to where one of them is already', async ({ inside: page }) => {
+  await page.goto('/spaces');
+  const row = (id: string) => page.locator(`.room-row[data-post="${id}"]`);
+  await row(MEETING).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await row('demo-day-snow').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await expect(bar(page)).toContainText('2 selected');
+  const look = (id: string) => row(id).evaluate((one) => getComputedStyle(one).backgroundColor);
+  expect(await look('demo-day-snow')).toBe(await look(MEETING));
+  await row(MEETING).dragTo(page.locator('.room').filter({ has: row('demo-note-conventions') }).locator('.room-head'));
+  await expect(page.locator('.room').filter({ has: row('demo-note-conventions') }).locator('[data-post="demo-day-snow"]')).toBeVisible();
 });
 
 test('what readers have is not deleted with others, and it says why', async ({ inside: page }) => {

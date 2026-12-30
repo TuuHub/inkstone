@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { below, hasSteps, isByHand, isLent, MAIN, notesIn, topmost, type Post, type Space } from '#core/shared/model.ts';
+import { below, fromTheTop, hasSteps, isByHand, isLent, MAIN, notesIn, topmost, type Post, type Space } from '#core/shared/model.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { freeName, nameTaken } from '#core/shared/spaces.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
@@ -149,11 +149,12 @@ export async function moveTo(world: World, posts: Post[], space: Space): Promise
   if (!going.length || !going.every((post) => mayGo(world, post, space.id)) || !await isMeant(world, going, space.id)) return;
   const inside = going.flatMap(({ id }) => below(sync.posts, id)).filter((post) => !going.includes(post));
   const last = lastIn(world, space.id);
-  going.forEach(({ id }, index) => sync.update('post', id, { space: space.id, under: '', order: last + index }));
+  const tops = fromTheTop(sync.posts, going);
+  for (const post of tops) sync.update('post', post.id, { space: space.id, under: '', order: last + going.indexOf(post) });
   sync.steps.along(inside.map(standing));
   if (posts.length > 1) chooseNone();
   // What lay under it may have been left behind, and one step back would not bring that together again.
-  say(t('Moved to {name}', { name: roomName(space) }), inside.length ? {} : { action: { label: t('Undo'), run: () => { for (const { id, space: from, under, order } of going) sync.update('post', id, { space: from, under, order }); } } });
+  say(t('Moved to {name}', { name: roomName(space) }), inside.length ? {} : { action: { label: t('Undo'), run: () => { for (const { id, space: from, under, order } of tops) sync.update('post', id, { space: from, under, order }); } } });
 }
 
 // --- Dragging ----------------------------------------------------------------------
@@ -206,7 +207,7 @@ for (const name of ['dragenter', 'dragover', 'drop'] as const) window.addEventLi
 window.addEventListener('drop', letGo);
 
 /** What is being dragged can go here: `whereAt` says how, if it may. */
-export function useDrop(onDrop: (ids: string[], where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
+export function useDrop(onDrop: (ids: string[], where: Where) => void, whereAt: (event: React.DragEvent, id: string, ids: string[]) => Where | null, what: 'post' | 'space' = 'post') {
   const [where, setWhere] = React.useState<Where | null>(null);
   React.useEffect(() => {
     if (!where) return undefined;
@@ -218,7 +219,7 @@ export function useDrop(onDrop: (ids: string[], where: Where) => void, whereAt: 
   const look = (event: React.DragEvent) => {
     const id = dragging(what);
     if (!id) return;
-    const at = whereAt(event, id);
+    const at = whereAt(event, id, dragged!.ids);
     if (at) event.preventDefault();
     setWhere(at);
   };
@@ -234,7 +235,7 @@ export function useDrop(onDrop: (ids: string[], where: Where) => void, whereAt: 
     },
     onDrop: (event: React.DragEvent) => {
       const id = dragging(what);
-      const at = id && whereAt(event, id);
+      const at = id && whereAt(event, id, dragged!.ids);
       setWhere(null);
       if (!at) return;
       event.preventDefault();

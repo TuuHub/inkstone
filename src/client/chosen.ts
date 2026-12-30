@@ -19,6 +19,9 @@ export const useChosenIds = () => React.useSyncExternalStore(subscribe, chosenId
 /** Only the rows that change are drawn anew, however long the list is. */
 export const useIsChosen = (id: string) => React.useSyncExternalStore(subscribe, () => isChosen(id));
 
+/** How many there are, for one of them. */
+export const useChosenWith = (id: string) => React.useSyncExternalStore(subscribe, () => (isChosen(id) ? chosenIds().length : 0));
+
 /** Says whether there was anything to let go of. */
 export function chooseNone(): boolean {
   if (!now) return false;

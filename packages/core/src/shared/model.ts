@@ -447,6 +447,13 @@ export function topmost(posts: readonly Post[], chosen: readonly Post[]): Post[]
   return chosen.filter(({ id }) => !inside.has(id));
 }
 
+/** Those above before what lies under them: what goes back to its place under another finds it there. */
+export function fromTheTop(posts: readonly Post[], chosen: readonly Post[]): Post[] {
+  const above = new Map(posts.map(({ id, under }) => [id, under]));
+  const deep = ({ under }: Post) => { let n = 0; for (let at = under; at; at = above.get(at) ?? '') n += 1; return n; };
+  return chosen.map((post) => ({ post, deep: deep(post) })).toSorted((a, b) => a.deep - b.deep).map(({ post }) => post);
+}
+
 const DATED = /\{(year|month|day)\}/gu;
 /** Whether an address has the day in it, as many a WordPress and every new Hexo does. */
 export const isDated = (address: string): boolean => /\{(?:year|month|day)\}/u.test(address);

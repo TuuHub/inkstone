@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { topmost, type Post } from '#core/shared/model.ts';
+import { fromTheTop, topmost, type Post } from '#core/shared/model.ts';
 import { lyingIn } from '../src/client/chosen.ts';
 
 test('those chosen lie in the order of the list, each once', () => {
@@ -11,6 +11,11 @@ test('those chosen lie in the order of the list, each once', () => {
   expect(lyingIn(['a', 'b', 'a', 'c'], ['c', 'b', 'a'])).toEqual(['a', 'b', 'c']);
   // What was chosen elsewhere keeps its order, ahead of what is here.
   expect(lyingIn(['a', 'b'], ['y', 'b', 'x', 'a'])).toEqual(['y', 'x', 'a', 'b']);
+});
+
+test('those above go before what lies under them', () => {
+  const all = [['page', 'part'], ['other', ''], ['part', 'book'], ['book', '']].map(([id, under]) => ({ id, under }) as Post);
+  expect(fromTheTop(all, all).map(({ id }) => id)).toEqual(['other', 'book', 'part', 'page']);
 });
 
 test('what lies under one that was chosen goes along with it, and not by itself', () => {

@@ -18,7 +18,7 @@ import { scrollerOf } from './scroll.ts';
 import { useShell } from './shell.ts';
 import { KEYS } from './shortcuts.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
-import { rowLabel, rowMenu, usePostRow } from './rows.ts';
+import { rowMenu, usePostRow, useRowLabel } from './rows.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
 import { Ink } from './ui/Ink.tsx';
@@ -106,6 +106,7 @@ const When = ({ date, diary }: { date: string; diary?: boolean }) => <time class
 function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {
   const world = useWorld();
   const standing = useStanding(post);
+  const label = useRowLabel(post);
   const cover = pictureUrl(post.shareImage || glimpse?.picture || '');
   // On a phone there is one line, and what waits is more than what it is about.
   const mine = narrow && needs.length ? [] : post.tags.filter((id) => tags.has(id));
@@ -118,7 +119,7 @@ function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {
       </div>
       {cover && <Cover src={cover} />}
       <span className="entry-more">
-        <Pop label={rowLabel(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+        <Pop label={label} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => <Menu items={rowMenu(world, post)} onDone={close} />}
         </Pop>
       </span>
