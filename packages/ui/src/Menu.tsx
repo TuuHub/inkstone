@@ -51,8 +51,14 @@ function Beside({ row, name, items, onDone, onBack }: { row: HTMLElement; name: 
   const panel = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
     const element = panel.current!;
-    void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })] })
+    const place = () => void computePosition(row, element, { placement: 'right-start', strategy: 'fixed', middleware: [offset({ mainAxis: 4, crossAxis: -4 }), flip({ padding: 8 }), shift({ padding: 8, crossAxis: true })] })
       .then(({ x, y }) => { element.style.left = `${Math.round(x)}px`; element.style.top = `${Math.round(y)}px`; element.dataset.placed = ''; });
+    place();
+    // As long as the menu it lies in still comes in, places are counted from that one, and from the window after.
+    const around = element.parentElement!.closest<HTMLElement>('.hang');
+    const still = ({ target }: AnimationEvent) => { if (target === around) place(); };
+    around?.addEventListener('animationend', still);
+    return () => around?.removeEventListener('animationend', still);
   }, [row]);
   return (
     <div
