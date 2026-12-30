@@ -61,6 +61,12 @@ LISTEN=4680
 
 请在添加通行密钥之前做，通行密钥只对一个网址有效。在 Cloudflare 后台打开这个 Worker，进入 **Settings**，把域名加为自定义域，再加一个名为 `ORIGIN` 的变量，填完整网址，比如 `https://write.example.com`。
 
+### 让图片走自己的网址
+
+读者很多时才需要。读者每看一张图都算一次请求，这样设置后就不再占用每天的额度。在 Cloudflare 后台的 R2 里打开存储桶，进入 **Settings**，绑定一个自定义域，比如 `media.example.com`。再给 Worker 加一个名为 `MEDIA_URL` 的变量，填 `https://media.example.com`。之后，发布出去的文章会直接从那里读图片、视频和音频。PDF 和 SVG 仍经由 Inkstone。
+
+删掉的文件在那个网址上可能还能打开一阵子，因为 Cloudflare 会在离读者近的地方留副本。
+
 ### 用命令行部署
 
 想改 Inkstone 本身，就从源码部署。需要 [Bun](https://bun.sh)：

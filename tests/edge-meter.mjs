@@ -65,8 +65,11 @@ export class Metered {
   webSocketError(socket) { return this.it.webSocketError(socket); }
   alarm() {}
 }
+const never = ${JSON.stringify(JSON.parse(process.env.EDGE_NEVER ?? '[]'))}.map((glob) => new RegExp('^' + glob.replace(/[.+?^\${}()|[\\]\\\\]/g, '\\\\$&').replaceAll('*', '.*') + '$'));
 export default { fetch(request, env, context) {
   if (new URL(request.url).pathname.startsWith('/__meter/')) return env.INKSTONE.get(env.INKSTONE.idFromName('inkstone')).fetch(request);
+  // Said without the Worker, as wrangler.jsonc has it.
+  if (never.some((glob) => glob.test(new URL(request.url).pathname))) return env.ASSETS.fetch(request);
   sum.worker += 1;
   return app.fetch(request, { ...env, MEDIA: bucket(env.MEDIA) }, context);
 } };

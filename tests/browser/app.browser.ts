@@ -4367,25 +4367,31 @@ test.describe('with a model', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' And more.');
     await expect(now).toHaveAttribute('data-behind', 'true');
-    // What the model would lay beside it, by one who goes by its name and is gone again.
+    // What the model would lay beside it, by one who goes by its name and is gone again once its answer is there.
+    const seen = Promise.withResolvers<void>();
     await page.route('**/api/posts/*/translate', async (route) => {
-      const marks = await page.evaluate(async () => {
+      const id = await page.evaluate(async () => {
         const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
         const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
         const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
         const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
         const [first] = markdown.split('\n\n');
         await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
-        await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
-        return 'made.from.this';
+        return agent.id as string;
       });
-      await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
+      await seen.promise;
+      await page.evaluate((agent) => fetch(`/api/agents/${agent}`, { method: 'DELETE' }), id);
+      await route.fulfill({ json: { done: 'suggested', places: 1, marks: 'made.from.this' } });
     });
     await now.click();
     await page.getByText('中文', { exact: true }).click();
     const line = page.getByRole('region', { name: 'Translation' });
     await line.getByRole('button', { name: 'Have AI update it' }).click();
     await expect(line).toContainText('AI suggests 1 change');
+    // Nobody can say yes before it is known what they were made from, whoever else has come meanwhile.
+    await expect.poll(() => page.evaluate(async () => (await (await fetch('/api/agents')).json() as { agents: unknown[] }).agents.length)).toBe(1);
+    await expect(line.getByRole('button', { name: 'Accept all' })).toBeDisabled();
+    seen.resolve();
     await line.getByRole('button', { name: 'Accept all' }).click();
     await expect(textOf(page)).toContainText('还有。');
     // From now on it is held against what the answer said it was made from, which here is nothing the original has.
