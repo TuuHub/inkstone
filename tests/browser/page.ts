@@ -1,6 +1,6 @@
 // A page that must not break: whatever goes wrong in it while a test runs fails that test.
 
-import { expect, test as base, type Page, type Request } from '@playwright/test';
+import { expect, test as base, type BrowserContext, type Page, type Request } from '@playwright/test';
 
 export { expect, type Page };
 
@@ -83,3 +83,9 @@ export async function copied(page: Page): Promise<string> {
   return words;
 }
 const isChromium = (page: Page) => page.context().browser()?.browserType().name() === 'chromium';
+
+/** Of the Chinese fonts that the site looks for (core/src/shared/fitted.ts), only `font` is on this computer, or none. */
+export const onlyWith = (context: BrowserContext, font = '') => context.addInitScript((name) => {
+  const { measureText } = CanvasRenderingContext2D.prototype;
+  CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text) { return text === 'mmmiiiWWW' ? { width: name && this.font.includes(name) ? 2 : 1 } as TextMetrics : measureText.call(this, text); };
+}, font);
