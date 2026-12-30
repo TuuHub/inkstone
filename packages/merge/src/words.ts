@@ -11,8 +11,8 @@ function spots(was: string[], now: string[], mine: boolean): Spot[] {
   const all: Spot[] = [];
   for (let from = 0, at = 0; from <= was.length;) {
     let to = from;
-    while (to < was.length && kept[to] === null) to += 1;
-    const until = to < was.length ? kept[to]! : now.length;
+    while (kept[to] === null) to += 1;
+    const until = kept[to] ?? now.length;
     if (to > from || until > at) all.push({ from, to, put: now.slice(at, until), mine });
     at = until + 1;
     from = to + 1;
@@ -21,9 +21,11 @@ function spots(was: string[], now: string[], mine: boolean): Spot[] {
 }
 
 export const LETTER = /[\p{L}\p{N}\p{M}]/u;
+const ENDS = /[\p{L}\p{N}\p{M}]$/u;
+const BEGINS = /^[\p{L}\p{N}\p{M}]/u;
 /** Whether two that end and begin at one spot would run into each other there, and make a word nobody wrote. */
 const runInto = (was: string[], left: Spot, right: Spot) =>
-  left.to === right.from && LETTER.test([...left.put.at(-1) ?? was[left.to - 1] ?? ''].at(-1) ?? '') && LETTER.test([...right.put[0] ?? was[right.from] ?? ''][0] ?? '');
+  left.to === right.from && ENDS.test(left.put.at(-1) ?? was[left.to - 1]!) && BEGINS.test(right.put[0] ?? was[right.from]!);
 
 /** `beside`: whole lines, where two may both put something in at one spot. */
 function mixed(was: string[], mine: string[], now: string[], beside: boolean): string | null {
@@ -40,14 +42,14 @@ function mixed(was: string[], mine: string[], now: string[], beside: boolean): s
     }
     out.push(...was.slice(at, spot.from), ...spot.put);
     at = spot.to;
-    if (!last || spot.to >= last.to) last = spot;
+    last = spot;
   }
   return [...out, ...was.slice(at)].join('');
 }
 
 /** Words where a script has spaces, single letters where it has none. A flag or a family is one sign made of several. */
 const inWords = (text: string) => text.match(/\p{RI}{2}|\p{Extended_Pictographic}[\p{EMod}\uFE0F]*(?:\u200D\p{Extended_Pictographic}[\p{EMod}\uFE0F]*)*|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]|[\p{L}\p{N}\p{M}'’_]+|\s+|[\s\S]/gu) ?? [];
-const inLines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/gu) ?? [];
+const inLines = (text: string) => text.match(/[^\n]*\n/gu) ?? [];
 
 /** Every line has its end while they are put together, or two behind the last one would run into each other. */
 function mixedLines(was: string, mine: string, theirs: string): string | null {

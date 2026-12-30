@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "Only so that Pact is here, which nothing but these contracts needs",
+  "type": "module",
+  "devDependencies": {
+    "@pact-foundation/pact": "17.1.6",
+    "@pact-foundation/pact-core": "20.3.0"
+  }
+}

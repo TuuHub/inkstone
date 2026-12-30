@@ -29,6 +29,13 @@ updates:
         patterns: ['*']
 
   - package-ecosystem: bun
+    directory: /tests/contracts
+    schedule: { interval: monthly }
+    groups:
+      packages:
+        patterns: ['*']
+
+  - package-ecosystem: bun
     directory: /packages/theme
     schedule: { interval: monthly }
     groups:

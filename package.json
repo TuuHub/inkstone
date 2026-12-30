@@ -41,6 +41,9 @@
     "operations": "bun packages/client/make.ts",
     "check": "oxlint --deny-warnings",
     "test": "bun test",
+    "test:coverage": "bun test --parallel --timings=tests/timings.json --path-ignore-patterns tests/avif.test.ts --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=build/coverage",
+    "test:contracts": "bun install --cwd=tests/contracts --frozen-lockfile && tsc -p tests/contracts && PACT_DO_NOT_TRACK=true bun test ./tests/contracts/contracts.pact.ts",
+    "test:mutants": "bunx fallow@4.1.0 mutation --all --config tests/mutants.json",
     "test:browser": "playwright test",
     "test:models": "bun tests/models.ts"
   },
