@@ -25,7 +25,11 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
   const ids = posts.map(({ id }) => id);
   const each = async (one: (id: string) => Promise<unknown>) => {
     try {
-      for (let from = 0; from < ids.length; from += AT_ONCE) await Promise.all(ids.slice(from, from + AT_ONCE).map(one));
+      for (let from = 0; from < ids.length; from += AT_ONCE) {
+        // All of them, so that nobody goes on while some are still on their way.
+        const went = await Promise.allSettled(ids.slice(from, from + AT_ONCE).map(one));
+        for (const each of went) if (each.status === 'rejected') throw each.reason;
+      }
     } catch {
       say(t('Failed, try again'), { bad: true });
     }

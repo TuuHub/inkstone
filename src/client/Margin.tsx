@@ -89,7 +89,7 @@ export function take(world: World, editor: Editor | null, all: Thread[]): void {
   if (back) backs.push(() => { if (!back()) say(t('The text has changed'), { bad: true }); });
   else if (made.length) backs.push(() => { for (const id of made) sync.update('remark', id, { closed: null }); });
   if (backs.length) {
-    const shut = say(t('Accepted'), { action: undoing(sync, () => { for (const one of backs) one(); }) });
+    const shut = say(t('Accepted'), { action: undoing(sync, () => { for (const one of backs.toReversed()) one(); }) });
     // What the text remembers goes with it.
     if (back) editor!.on('destroy', shut);
   }

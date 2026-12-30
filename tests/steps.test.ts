@@ -82,6 +82,32 @@ test('the button in a notice takes its own step back, and leaves none', async ()
   expect(sync.steps.last('undo')).toBeUndefined();
 });
 
+test('what one press changed twice goes back to how it was before the first', async () => {
+  const { sync, id, post, next } = await begin();
+  sync.update('post', id, { title: 'Two' });
+  sync.update('post', id, { title: 'Three' });
+  await next();
+  sync.steps.undo();
+  expect(post().title).toBe('One');
+  sync.steps.redo();
+  expect(post().title).toBe('Three');
+});
+
+test('what waits for a line stays to be undone, and nothing before it is undone in its place', async () => {
+  const { sync, id, post, next } = await begin();
+  sync.update('post', id, { featured: true });
+  await next();
+  let isOffline = true;
+  sync.steps.add(() => (isOffline ? 'waits' : true), id);
+  expect(sync.steps.undo()).toBe('waits');
+  expect(sync.steps.undo()).toBe('waits');
+  expect(post().featured).toBe(true);
+  isOffline = false;
+  expect(sync.steps.undo()).toMatchObject({ post: id });
+  sync.steps.undo();
+  expect(post().featured).toBe(false);
+});
+
 test('what was empty is empty again, and the server takes it', async () => {
   const { at, tab, sync, id, next } = await begin();
   const said = sync.createRemark({ post: id, body: id, text: 'Say more', asks: null });

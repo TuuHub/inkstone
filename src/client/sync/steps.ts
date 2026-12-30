@@ -12,8 +12,8 @@ export interface Change { model: string; id: string; was: Fields; set: Fields | 
 export interface Step {
   at: number;
   changes: Change[];
-  /** For what is more than fields. Says whether there was still something to be done. */
-  back?: () => boolean;
+  /** For what is more than fields. Says whether there was still something to be done, or that it `waits` for a line. */
+  back?: () => boolean | 'waits';
   /** The post that is about. */
   post?: string;
   /** Typed, so the next letters belong to it as well. */
@@ -69,7 +69,7 @@ export class Steps {
   }
 
   /** Something that is not a change of fields, such as a post that was deleted. `post`: the one it is about. */
-  add(back: () => boolean, post?: string): Step {
+  add(back: NonNullable<Step['back']>, post?: string): Step {
     this.undone = [];
     const step: Step = { at: this.now(), changes: [], back, post };
     this.push(step);
@@ -92,10 +92,13 @@ export class Steps {
     return step && (!of || step.post === of || step.changes.some(({ id, post }) => id === of || post === of)) ? step : undefined;
   }
 
-  /** Gives back what was undone, or null when there was nothing. Steps that others have written over are passed by. */
-  undo(): Step | null {
+  /** Gives back what was undone, or null when there was nothing. Steps that others have written over are passed by.
+   * One that waits stays where it is, and so does what was done before it. */
+  undo(): Step | 'waits' | null {
     for (let step = this.done.pop(); step; step = this.done.pop()) {
-      if (step.back ? step.back() : this.apply(step, 'was', 'set')) {
+      const went = step.back ? step.back() : this.apply(step, 'was', 'set');
+      if (went === 'waits') { this.done.push(step); return went; }
+      if (went) {
         if (!step.back) this.undone.push({ ...step, at: this.now(), typed: false });
         return step;
       }
@@ -114,7 +117,9 @@ export class Steps {
 
   private apply({ changes }: Step, to: 'was' | 'set', from: 'was' | 'set'): boolean {
     let any = false;
-    for (const change of changes) {
+    // Where one press changed the same thing twice, the first of it is what there was. What came along follows it back.
+    const order = to === 'was' ? [...changes.filter(({ set }) => set).toReversed(), ...changes.filter(({ set }) => !set)] : changes;
+    for (const change of order) {
       const record = this.records.read(change.model, change.id);
       const [next, left] = [change[to], change[from]];
       if (!record || !next) continue;

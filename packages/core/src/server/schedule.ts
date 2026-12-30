@@ -19,6 +19,8 @@ export class Schedule {
   private running = false;
   /** Those a time is being chosen for right now, and who changed them meanwhile. */
   private choosing = new Set<{ post: string; by: Set<string> }>();
+  /** The one that is going out right now, and whose words in it are to be looked at again after all. */
+  private going: { post: string; doubted: Set<string> } | null = null;
 
   /** `lets`: whether somebody may publish what is in this space, as things are now. */
   constructor(private store: Store, private releases: Releases, private lets: (by: string, space: string) => boolean) {
@@ -94,7 +96,10 @@ export class Schedule {
   /** They would rather look at what this one did again. */
   doubt(id: string, by: string): void {
     const post = this.store.get('post', id);
-    if (post) this.touched(post, by);
+    if (!post) return;
+    this.noted(id, by);
+    if (this.going?.post === id) this.going.doubted.add(by);
+    this.touched(post, by);
   }
 
   /** Costs nothing while it is nobody's time. */
@@ -129,9 +134,12 @@ export class Schedule {
     if (!may()) return fail('right');
     if (due.held.length) return fail('changed');
     if (this.store.busy(id, '') && now - Date.parse(due.at) < PATIENCE_MS) return SOON_MS;
+    const going = this.going = { post: id, doubted: new Set<string>() };
+    // What is written from here on is not in what goes out. What was there already, and is doubted now, is.
+    const isDoubted = () => Boolean(same()?.held.some((by) => going.doubted.has(by)));
     try {
-      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may() && !this.isChosen(id));
-      if (!went) { if (!may()) return fail('right'); if (this.isChosen(id)) return SOON_MS; if (same()) this.cancel(id); }
+      const went = await this.releases.publish(id, due.by, {}, () => same() !== null && may() && !this.isChosen(id) && !isDoubted());
+      if (!went) { if (!may()) return fail('right'); if (this.isChosen(id)) return SOON_MS; if (isDoubted()) return fail('changed'); if (same()) this.cancel(id); }
       else if ('issues' in went) return fail('issues');
       return 0;
     } catch (error) {
@@ -143,6 +151,6 @@ export class Schedule {
       if (wait === undefined) return fail('failed');
       this.store.set('post', id, { due: { ...is, tries: (is.tries ?? 0) + 1, again: new Date(now + wait).toISOString() } });
       return 0;
-    }
+    } finally { this.going = null; }
   }
 }

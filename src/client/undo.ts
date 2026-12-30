@@ -7,7 +7,7 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { api } from './api.ts';
+import { api, Refused } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
 import { note } from './log.ts';
 import { FIELD_NAMES } from './names.ts';
@@ -45,7 +45,7 @@ export function remove(sync: Sync, model: Model, id: string, { along = [], last,
   const step = sync.steps.add(() => {
     if (held.back()) { shut(); back?.(); return true; }
     if (model === 'post') {
-      if (sync.status === 'offline') return false;
+      if (sync.status === 'offline') return 'waits';
       void api.bringBack(id).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
       return true;
     }
@@ -59,10 +59,21 @@ export function remove(sync: Sync, model: Model, id: string, { along = [], last,
 /** Says that what agents did in these posts was kept, and how to have it looked over again. */
 export function keeping(sync: Sync, all: { post: string; kept: string | null }[]): void {
   const done = all.flatMap(({ post, kept }) => (kept ? [{ post, kept }] : []));
-  if (!done.length) return;
-  const back = () => { void Promise.all(done.map(({ post, kept }) => api.unkeep(post, kept))).catch(() => say(t('Failed, try again'), { bad: true })); };
-  const step = sync.steps.add(() => { if (sync.status === 'offline') return false; back(); return true; }, done.length === 1 ? done[0]!.post : undefined);
-  say(t('Kept@changes'), { icon: 'check', action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); back(); } } });
+  if (done.length) unkeeping(sync, done, t('Kept@changes'), { icon: 'check' });
+}
+
+function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: string, how: { icon: 'check' } | { bad: true }): void {
+  const back = async () => {
+    const went = await Promise.allSettled(all.map(({ post, kept }) => api.unkeep(post, kept)));
+    const failed = went.map((one) => (one.status === 'rejected' ? one.reason as unknown : null));
+    // The server has none of it any more, so asking again helps nobody.
+    const isOver = (error: unknown) => error instanceof Refused && error.status === 404;
+    const left = all.filter((_, index) => failed[index] !== null && !isOver(failed[index]));
+    if (left.length) unkeeping(sync, left, t('Failed, try again'), { bad: true });
+    else if (failed.some(isOver)) say(t('Too late to undo'), { bad: true });
+  };
+  const step = sync.steps.add(() => { if (sync.status === 'offline') return 'waits'; void back(); return true; }, all.length === 1 ? all[0]!.post : undefined);
+  say(said, { ...how, action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); void back(); } } });
 }
 
 // --- In the order it was done -----------------------------------------------------------
@@ -105,6 +116,7 @@ function goBack(sync: Sync, way: Way, near = false): void {
   if (where !== 'beside') return;
   const step = sync.steps[way]();
   if (!step) return;
+  if (step === 'waits') { say(t('Offline, cannot undo'), { bad: true }); return; }
   hushSteps();
   const what = nameOf(sync, step);
   say(what ? t(way === 'undo' ? 'Undone: {what}' : 'Redone: {what}', { what }) : t(way === 'undo' ? 'Undone' : 'Redone'));

@@ -194,3 +194,26 @@ test('what an agent writes into the second while the first goes out holds the se
   expect([isOut('held-two'), due('held-two')!.trouble]).toEqual([null, 'changed']);
   mayPress = true;
 });
+
+test('a yes that is taken back while the post goes out keeps it in', async () => {
+  const { go } = await twoGoing('doubt');
+  mayPress = false;
+  schedule.doubt('doubt-one', 'Press');
+  await go();
+  expect([isOut('doubt-one'), due('doubt-one')]).toMatchObject([null, { held: ['Press'], trouble: 'changed' }]);
+  expect(isOut('doubt-two')).not.toBeNull();
+  mayPress = true;
+});
+
+test('a yes that is taken back while a time is chosen holds the post at that time', async () => {
+  draft('doubt-chosen');
+  mayPress = false;
+  const chosen = schedule.set('doubt-chosen', soon(), 'owner');
+  const go = await isAsked();
+  schedule.doubt('doubt-chosen', 'Press');
+  go();
+  expect(await chosen).toHaveProperty('at');
+  expect(due('doubt-chosen')!.held).toEqual(['Press']);
+  schedule.cancel('doubt-chosen');
+  mayPress = true;
+});

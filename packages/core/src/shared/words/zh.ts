@@ -166,6 +166,8 @@ export const zh = {
   'Archived': '已归档',
   'Undo': '撤销',
   'Undone': '已撤销',
+  'Offline, cannot undo': '离线，无法撤销',
+  'Too late to undo': '已无法撤销',
   'Redone': '已重做',
   'Undone: {what}': '已撤销：{what}',
   'Redone: {what}': '已重做：{what}',

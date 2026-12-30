@@ -17,7 +17,7 @@ import { Schedule } from '#core/server/schedule.ts';
 import { may } from '#core/shared/may.ts';
 import { MAIN } from '#core/shared/model.ts';
 
-export type Op = 'write' | 'cancel' | 'postpone' | 'choose' | 'agree' | 'run' | 'lose' | 'rename';
+export type Op = 'write' | 'cancel' | 'postpone' | 'choose' | 'agree' | 'run' | 'lose' | 'rename' | 'doubt';
 interface Act { op: Op; id?: string }
 export interface Seen {
   out: Record<string, { words: string; tags: string[] } | null>;
@@ -29,6 +29,8 @@ export interface Seen {
   renamed: boolean;
   /** Went out although whoever chose the time might no longer. */
   withoutRight: string[];
+  /** Went out although the owner had taken back their yes to what is in it. */
+  doubted: string[];
   /** Was due, seen and allowed, and stayed. */
   missed: string[];
 }
@@ -76,11 +78,15 @@ function desk({ by = 'owner', untitled = false }: Setting) {
       folder, app, server, store, releases, schedule, say, apply, press,
       last: new Map<string, string | null>(by ? IDS.map((id) => [id, at]) : []),
       unseen: new Map<string, Set<string>>(), renamed: false, lost: false, written: 0,
-      withoutRight: new Set<string>(), missed: new Set<string>(),
+      withoutRight: new Set<string>(), doubts: new Set<string>(), doubted: new Set<string>(), missed: new Set<string>(),
     };
     // Whether they might is asked at the very moment it goes out.
     store.onActions((actions) => {
-      for (const { model, record, set } of actions) if (model === 'post' && set.live && state.lost && by === 'Press') state.withoutRight.add(record);
+      for (const { model, record, set } of actions) {
+        if (model !== 'post' || !set.live) continue;
+        if (state.lost && by === 'Press') state.withoutRight.add(record);
+        if (state.doubts.has(record)) state.doubted.add(record);
+      }
     });
     return state;
   };
@@ -116,13 +122,18 @@ function desk({ by = 'owner', untitled = false }: Setting) {
       const at = op === 'choose' ? soon() : new Date(Date.now() + 5 * HOUR).toISOString();
       // Who chooses has before them what was written until now.
       world.unseen.delete(id);
+      world.doubts.delete(id);
       world.last.set(id, at);
       await schedule.set(id, at, 'owner');
     } else if (op === 'cancel' && waits(world, id)) {
       schedule.cancel(id, 'owner');
       world.last.set(id, null);
+    } else if (op === 'doubt') {
+      if (world.last.get(id) && !isOut(world, id)) world.doubts.add(id);
+      schedule.doubt(id, 'Quill');
     } else if (op === 'agree') {
       world.unseen.delete(id);
+      world.doubts.delete(id);
       schedule.agree(id);
     }
     return null;
@@ -144,6 +155,7 @@ function desk({ by = 'owner', untitled = false }: Setting) {
       unseen: Object.fromEntries([...world.unseen].map(([id, words]) => [id, [...words]])),
       renamed: world.renamed,
       withoutRight: [...world.withoutRight],
+      doubted: [...world.doubted],
       missed: [...world.missed],
     }),
     close: async (world) => {
@@ -161,6 +173,7 @@ export const RULES = {
   'taken-back-stays-in': ({ out, last }: Seen) => Object.entries(last).every(([id, at]) => at !== null || !out[id]),
   'taken-back-has-no-time': ({ due, last }: Seen) => Object.entries(last).every(([id, at]) => at !== null || !due[id]),
   'last-time-counts': ({ out, due, last }: Seen) => Object.entries(last).every(([id, at]) => at === null || Date.parse(at) < Date.now() + 2 * HOUR || (!out[id] && due[id]?.at === at)),
+  'nothing-doubted-goes-out': ({ doubted }: Seen) => !doubted.length,
   'nothing-goes-out-without-right': ({ withoutRight }: Seen) => !withoutRight.length,
   'what-is-due-goes-out': ({ missed }: Seen) => !missed.length,
 };

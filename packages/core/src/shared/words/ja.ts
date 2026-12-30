@@ -170,6 +170,8 @@ export const ja = {
   'Archived': 'アーカイブ済み',
   'Undo': '元に戻す',
   'Undone': '元に戻しました',
+  'Offline, cannot undo': 'オフラインのため元に戻せません',
+  'Too late to undo': 'もう元に戻せません',
   'Redone': 'やり直しました',
   'Undone: {what}': '元に戻しました：{what}',
   'Redone: {what}': 'やり直しました：{what}',
