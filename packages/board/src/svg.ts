@@ -179,7 +179,7 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
         const [bx, by, bw, bh] = [of('x'), of('y'), of('width'), of('height')];
         if (!bw || !bh) return;
         const corner = Math.min(of('rx', of('ry')), bw / 2, bh / 2) * size;
-        if (!boxed('box', bx, by, bw, bh, corner ? { radius: round(corner + (edge.strokeWidth ?? 0) / 2) } : {})) drawn(`M ${bx} ${by} h ${bw} v ${bh} h ${-bw} Z`);
+        if (!boxed('box', bx, by, bw, bh, { radius: corner ? round(corner + (edge.strokeWidth ?? 0) / 2) : 0 })) drawn(`M ${bx} ${by} h ${bw} v ${bh} h ${-bw} Z`);
         return;
       }
       case 'circle': case 'ellipse': {

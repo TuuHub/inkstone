@@ -53,7 +53,7 @@ A board may bring components of its own as HTML in `parts`.
 By itself a board colours no code, and of the HTML in `parts` it shows only the words: a board may come from a stranger, and it is drawn in the page itself. Say once how to clean HTML and how to colour code:
 
 ```ts
-import { give } from '@tuuhub/inkstone/board';
+import { give } from '@tuuhub/inkstone/board/draw';
 
 give({ html: clean, code: (said, language) => coloured(said, language) });
 ```

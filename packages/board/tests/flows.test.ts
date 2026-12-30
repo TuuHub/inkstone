@@ -53,7 +53,7 @@ test('a column says its name and how many cards it has', () => {
   const html = drawn('kanban', 'To do\none\n\ntwo\n');
   expect(all(html, /<h3[^>]*>([^<]*)</gu)).toEqual(['To do']);
   expect(all(html, /class="badge">(\d+)</gu)).toEqual(['2']);
-  expect(all(html, /<li><div[^>]*>([^<]*)</gu)).toEqual(['one', 'two']);
+  expect(all(html, /<li><div[^>]*><span>([^<]*)</gu)).toEqual(['one', 'two']);
   expect(all(drawn('kanban', 'Done'), /class="badge">(\d+)</gu)).toEqual(['0']);
 });
 

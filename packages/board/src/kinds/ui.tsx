@@ -45,7 +45,7 @@ function kanban(first: string, rest: string[]) {
   return (
     <Tile quiet className="ink-kanban">
       <div className="ink-name"><h3>{first.trim()}</h3><Badge>{cards.length}</Badge></div>
-      {cards.length > 0 && <ul>{cards.map((said, at) => <li key={at}><Tile>{said}</Tile></li>)}</ul>}
+      {cards.length > 0 && <ul>{cards.map((said, at) => <li key={at}><Tile><span>{said}</span></Tile></li>)}</ul>}
     </Tile>
   );
 }
@@ -81,8 +81,6 @@ export const UI_CSS: string[] = [
   '.inkboard .tile{justify-content:center}',
   `.inkboard ${TONED}>.tile{border-color:${tint(32)};background:${tint(8)}}`,
   '.inkboard .ink-about h3{font-size:calc(16px*var(--type));line-height:calc(24px*var(--type))}',
-  // Only looked at: it does not light up.
-  '.inkboard .ink-part :is(.button,.segments,.switch){pointer-events:none}',
   '.inkboard .ink-part>:is(.badge,.button){display:flex;width:100%;height:auto;text-align:center}',
   '.inkboard .ink-part>.button{min-height:var(--h);padding-block:0}',
   `.inkboard ${TONED}>.button{background:${tint(24)};color:var(--ink)}`,
@@ -93,11 +91,11 @@ export const UI_CSS: string[] = [
   '.inkboard .ink-list>h3{padding:0 var(--space-2)}',
   '.inkboard .ink-ticks li[data-done]{color:var(--ink-3)}',
   '.inkboard .ink-table{padding:0;overflow:hidden}.inkboard .ink-table>table{flex:1}',
-  '.inkboard .ink-stat{gap:0}.inkboard .ink-part .ink-stat>p:first-child{font:var(--font-title);color:var(--ink)}',
+  '.inkboard .ink-stat{gap:0}.inkboard .ink-part :where(.ink-stat)>p:first-child{font:var(--font-title);color:var(--ink)}',
   '.inkboard .ink-person{padding:0 var(--space-2)}',
   '.inkboard .ink-progress{gap:var(--space-3)}',
   '.inkboard .ink-across{flex-direction:row;align-items:center;gap:var(--space-3);padding-block:calc(var(--space-3) - var(--hair))}.inkboard .ink-across>span:first-child{flex:1;min-width:0}',
-  '.inkboard .ink-part :is(.quoted,.banner) p:first-child{color:var(--ink)}',
+  '.inkboard .ink-part :where(.quoted,.banner) p:first-child{color:var(--ink)}',
   '.inkboard .ink-kanban{justify-content:flex-start;gap:var(--space-2);padding:var(--space-2)}',
   `.inkboard ${TONED}>.ink-kanban{border-color:transparent}`,
   '.inkboard .ink-kanban>.ink-name{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-1) calc(var(--space-3) + var(--hair)) 0}.inkboard .ink-name>h3{min-width:0}',

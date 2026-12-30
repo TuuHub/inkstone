@@ -28,3 +28,9 @@ test('it is built on the parts below it, and knows nothing of what holds a board
     .map(([, to]) => normalize(join('board', name, '..', to!)).split('/')[0]!));
   expect([...new Set(others)].filter((part) => part !== 'board' && part !== '..').toSorted()).toEqual(['merge', 'text', 'ui']);
 });
+
+test('it is told to what draws: in the package that people install, the rest has a copy of its own', async () => {
+  expect(Object.keys(await import('../src/index.ts'))).not.toContain('give');
+  expect(readFileSync(join(import.meta.dir, '../src/draw.ts'), 'utf8')).toContain("export { give, type Given } from './given.ts';");
+  expect(readFileSync(join(import.meta.dir, '../README.md'), 'utf8')).toContain("import { give } from '@tuuhub/inkstone/board/draw';");
+});

@@ -253,6 +253,14 @@ test('a chart becomes another over its bar, and a list gets boxes to tick and lo
   await expect(thing(page, 'milk').locator('li')).toHaveText(['milk', 'eggs']);
 });
 
+test('nothing that is pressed for is lost while the board is still to come', async ({ inside: page }) => {
+  // What finds the ways of lines comes late, and the board waits for it.
+  await page.context().route((url) => url.pathname.endsWith('.wasm'), async (route) => { await new Promise((done) => { setTimeout(done, 1500); }); await route.continue(); });
+  await begin(page);
+  await expect(dialogOf(page).getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await card(page, 'One');
+});
+
 test('a file that cannot be used says so', async ({ inside: page }) => {
   await begin(page);
   const stage = dialogOf(page).locator('.hand-stage');

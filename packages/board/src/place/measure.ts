@@ -102,8 +102,8 @@ const TALL: Partial<Record<Part, (all: string[], w: number, radius?: number) => 
   diamond: (all, w) => (lines(all, w * 0.58, { anywhere: true }) * 20) / 0.4,
   // What the name needs below the figure, it has above it too.
   actor: (all, w) => Math.max(112, 56 + 2 * lines(all, w, { anywhere: true }) * 20),
-  text: (all, w) => lines(all, w) * 20,
-  heading: (all, w) => lines(all, w, { size: 20 }) * 28,
+  text: (all, w) => lines(all, w, { anywhere: true }) * 20,
+  heading: (all, w) => lines(all, w, { size: 20, anywhere: true }) * 28,
   callout: (all, w) => lines(all, w - 62, { anywhere: true }) * 20 + 26,
   card: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 16, bold: true, anywhere: true }) * 24 + (rest.length ? 4 + lines(rest, w - 34, { anywhere: true }) * 20 : 0),
   // The first line is the number, in large letters.
@@ -128,7 +128,7 @@ const TALL: Partial<Record<Part, (all: string[], w: number, radius?: number) => 
   kanban: ([first = '', ...rest], w) => {
     const cards = trimmed(rest);
     const head = 22 + Math.max(1, lines([first.trim()], w - 76, { bold: true, anywhere: true })) * 20;
-    return cards.reduce((sum, card) => sum + lines([card], w - 42, { anywhere: true }) * 20 + 32, head);
+    return cards.reduce((sum, card) => sum + lines([card], w - 42, { anywhere: true }) * 20 + 34, head);
   },
   timeline: (all, w) => {
     const { title, rows } = timelineRead(all.join('\n'));

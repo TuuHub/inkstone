@@ -75,7 +75,7 @@ export function flowchart(source: string, before: Board | null): Flowchart {
   const { model, diagnostics } = parseFlowchart(text, { maxNodes: 1000, maxEdges: 2000, maxDepth: 8 });
   const lineOf = (at: number) => text.slice(0, at).split('\n').length;
   const wrong = diagnostics.find(({ severity }) => severity === 'error');
-  if (wrong) throw new BoardError(`mermaid, line ${lineOf(wrong.range.start)}: ${wrong.message}`);
+  if (wrong) throw new BoardError(`mermaid, line ${lineOf(wrong.range.start)}: ${wrong.message.replace(/\.$/u, '')}`);
   const type = detectFlowchart(text);
   if (type !== 'flowchart-v2' && type !== 'flowchart-elk') throw new BoardError('mermaid: only a flowchart is drawn. Begin it with "flowchart TD" or "flowchart LR"');
 

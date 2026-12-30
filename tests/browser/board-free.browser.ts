@@ -114,6 +114,10 @@ test('what is one group is sized and turned as one, and is one step to take back
   const wide = dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true });
   const was = await wide.inputValue();
   for (const [typed, key] of [['wide', 'Enter'], ['', 'Enter'], ['999', 'Escape']] as const) { await wide.fill(typed); await page.keyboard.press(key); await expect(wide).not.toBeFocused(); await expect(wide).toHaveValue(was); }
+  // Written as people write it, and gone on from by an arrow as well.
+  const down = dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'Y', exact: true });
+  const stood = await down.inputValue();
+  for (const [typed, key, is] of [['1,200', 'Enter', '1200'], ['−５', 'Enter', '-5'], ['−5', 'ArrowUp', '-4'], [stood, 'Enter', stood]] as const) { await down.fill(typed); await down.press(key); await expect(down).toHaveValue(is); }
   await wide.focus();
   await page.keyboard.press('ArrowUp');
   // What lies in it stands on whole points, so all of it is as good as one wider.

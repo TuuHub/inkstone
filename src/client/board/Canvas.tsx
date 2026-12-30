@@ -141,7 +141,7 @@ const copyable = (chosen: Cell[]) => chosen.filter((cell) => !cell.isEdge() || [
 export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; code: string; onClose: () => void; onWrong: (error: Error) => void }) {
   const { sync, others } = useWorld();
   const { body } = on;
-  /** Which board, once that is known: all who open it go by the same. */
+  /** Which board, once that is known: all who open it go by the same. Until then nothing can be put on it, and its buttons wait. */
   const [board, setBoard] = React.useState<string | null>(null);
   /** Put back to an older copy, a text is another document. */
   const epoch = React.useSyncExternalStore(sync.subscribe, () => (body ? sync.epoch(body) : 0));
@@ -673,6 +673,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         at.dispose();
         holder.remove();
         graph.current = null;
+        setBoard(null);
         live.current = null;
         picture.current = null;
       };
@@ -987,9 +988,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
         <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
-          <BarTool icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
+          <BarTool icon="plus" label={t('Add')} disabled={!board} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
           <hr />
-          {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} onClick={() => setTool(one)} />)}
+          {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} disabled={!board} onClick={() => setTool(one)} />)}
           <hr />
           <BarTool icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
           <BarTool icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
@@ -1012,9 +1013,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {/* Kept or taken back here too: the line at the foot of the page lies under the canvas. */}
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
-          <BarTool icon="minus" label={t('Smaller')} onClick={() => near(0.8)} />
-          <Button aria-label={t('Fit the window')} {...tip(t('Fit the window'))} onClick={fit}>{Math.round(zoom * 100)}%</Button>
-          <BarTool icon="plus" label={t('Larger')} onClick={() => near(1.25)} />
+          <BarTool icon="minus" label={t('Smaller')} disabled={!board} onClick={() => near(0.8)} />
+          <Button aria-label={t('Fit the window')} {...tip(t('Fit the window'))} disabled={!board} onClick={fit}>{Math.round(zoom * 100)}%</Button>
+          <BarTool icon="plus" label={t('Larger')} disabled={!board} onClick={() => near(1.25)} />
         </div>
       </div>
       {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} onDrag={carry} />}

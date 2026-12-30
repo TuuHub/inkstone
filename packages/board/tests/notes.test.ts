@@ -110,6 +110,8 @@ test('a board that does not say it is one is told so, and one that says it late 
   expect(() => checkedCode('{"items":[]}')).toThrow('"board":1 is missing');
   expect(checkedCode('```json\n{"items":[],"board":1}\n```')).toBe('{"board":1,"items":[]}');
   expect(checkedCode('Here it is:\n\n```json\n{"items":[],"board":1}\n```\n\nIt has nothing on it yet.')).toBe('{"board":1,"items":[]}');
+  // Whatever else is in the answer, and however long.
+  expect(checkedCode('```json\n{"board":1,"items":[]}\n```\n\nIts settings:\n\n```json\n{"theme":"dark","language":"en","width":1200}\n```')).toBe('{"board":1,"items":[]}');
   expect(checkedCode('export default () => <p/>')).toBe('export default () => <p/>');
 });
 

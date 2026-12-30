@@ -53,6 +53,24 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
   expect(await shown.locator('.x6-graph').evaluate((graph) => getComputedStyle(graph).touchAction)).toBe('auto');
 });
 
+test('words have the colour they were given, and a button that is only drawn does not light up under the mouse', async ({ inside: page }) => {
+  const color = '#123456';
+  const items = [
+    { id: 'callout', kind: 'callout', x: 0, y: 0, w: 280, text: 'Careful', color }, { id: 'kanban', kind: 'kanban', x: 320, y: 0, text: 'To do\nCall them', color },
+    { id: 'quote', kind: 'quote', x: 0, y: 320, w: 280, text: 'It rains\n— Somebody', color }, { id: 'stat', kind: 'stat', x: 320, y: 320, w: 200, text: '328\nthis month', color },
+    { id: 'button', kind: 'button', x: 0, y: 480, text: 'Send' },
+  ];
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Coloured' } });
+  expect(made.status(), await made.text()).toBe(201);
+  await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+  for (const words of ['Careful', 'Call them', 'It rains', '328']) await expect(page.getByText(words, { exact: true })).toHaveCSS('color', 'rgb(18, 52, 86)');
+  const button = page.locator('.ink-part > .button');
+  const ground = () => button.evaluate((one) => getComputedStyle(one).backgroundColor);
+  const was = await ground();
+  await button.hover();
+  expect(await ground()).toBe(was);
+});
+
 const LONG = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:20px"><p>Above</p>SHOWN<div style="height:2000px">Below</div><script src="/widgets.js"></script>`;
 
 /** A page that is not the app, with the board in it as a published post has it. */

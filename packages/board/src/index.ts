@@ -5,6 +5,5 @@
 
 export * from './board.ts';
 export { boardChanges, wordChanges, type BoardChanges } from './changes.ts';
-export { give, type Given } from './given.ts';
 export { FONTS, gradientOf, isColour, SIDEWAYS, type Gradient, type Looks } from './looks.ts';
 export { boardSaid, type BoardChange } from './said.ts';

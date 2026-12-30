@@ -215,20 +215,21 @@
 }
 .button-icon { width: var(--h); padding: 0; }
 .button[data-early][aria-busy] { opacity: 0.5; }
-.button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
-.button:active:not(:disabled) { background: var(--press); }
+/* A span is one that is only drawn, as on a board: it does not light up. */
+.button:hover:not(:disabled, span), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
+.button:active:not(:disabled, span) { background: var(--press); }
 .button-plain { background: var(--hover); color: var(--ink); }
-.button-plain:hover:not(:disabled) { background: var(--press); }
-.button-main, .button-main:hover:not(:disabled), .button-main[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); font-weight: 550; }
-.button-main:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); }
-.button-danger, .button-danger:hover:not(:disabled) { background: light-dark(#a8402f, #b3503f); color: #fff; font-weight: 550; }
-.button-danger:hover:not(:disabled) { filter: brightness(1.08); }
+.button-plain:hover:not(:disabled, span) { background: var(--press); }
+.button-main, .button-main:hover:not(:disabled, span), .button-main[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); font-weight: 550; }
+.button-main:hover:not(:disabled, span) { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); }
+.button-danger, .button-danger:hover:not(:disabled, span) { background: light-dark(#a8402f, #b3503f); color: #fff; font-weight: 550; }
+.button-danger:hover:not(:disabled, span) { filter: brightness(1.08); }
 .button-main:disabled { opacity: 1; background: var(--press); color: var(--ink-3); }
 
 /* As large as its thumb says. */
 .switch { --thumb: 14px; --pad: var(--space-half); width: calc(2 * var(--thumb) + var(--pad)); height: calc(var(--thumb) + 2 * var(--pad)); padding: var(--pad); border-radius: var(--radius-full); background: var(--line-2); transition: background-color var(--base); }
-.switch:hover:not(:disabled) { background: color-mix(in oklab, var(--line-2), var(--ink) 14%); }
-.switch[aria-checked='true']:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 88%, var(--page)); }
+.switch:hover:not(:disabled, span) { background: color-mix(in oklab, var(--line-2), var(--ink) 14%); }
+.switch[aria-checked='true']:hover:not(:disabled, span) { background: color-mix(in oklab, var(--accent) 88%, var(--page)); }
 .switch span { display: block; width: var(--thumb); height: var(--thumb); border-radius: 50%; background: #fff; box-shadow: var(--shadow-lift); transition: translate var(--base) var(--ease), background-color var(--base); }
 .switch[aria-checked='true'] { background: var(--accent); }
 .switch[aria-checked='true'] span { background: var(--on-accent); translate: calc(var(--thumb) - var(--pad)); }

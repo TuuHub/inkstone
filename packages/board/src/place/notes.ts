@@ -36,9 +36,9 @@ export function checkFields(said: unknown, kindOf: (id: string) => string | unde
   }
 }
 
-/** The longest list among what stands in fences, or the whole of it. */
+/** The longest list among what stands in fences, a board before any other, or the whole of it. */
 const listIn = (said: string): string => [...said.matchAll(/^(`{3,}|~{3,})(?![`~])[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gmu)]
-  .map(([, , inside]) => inside!).filter((inside) => inside.trimStart().startsWith('{')).toSorted((a, b) => b.length - a.length)[0] ?? said;
+  .map(([, , inside]) => inside!).filter((inside) => inside.trimStart().startsWith('{')).toSorted((a, b) => Number(isBoard(b)) - Number(isBoard(a)) || b.length - a.length)[0] ?? said;
 
 /** What an agent meant for a board, where its code is one: also one that does not say so, with its items or a flowchart. */
 export function boardSaid(said: string): Record<string, unknown> | null {

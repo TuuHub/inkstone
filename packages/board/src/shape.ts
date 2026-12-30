@@ -15,7 +15,7 @@ const within = (value: number, least: number, most: number) => round(Math.max(le
 // --- All of them as one ----------------------------------------------------------------------------
 
 /** How large the words of these are where nothing is said of it: the others size themselves by what is in them. */
-const LETTERS: Record<string, number> = { heading: 20, text: 14, box: 14, oval: 14, rect: 14, rounded: 14, terminal: 14, ellipse: 14, diamond: 14, parallelogram: 14, hexagon: 14, cylinder: 14, document: 14, note: 14, actor: 14 };
+const LETTERS: Record<string, number> = { heading: 20, text: 14, box: 14, oval: 14, diamond: 14, parallelogram: 14, hexagon: 14, cylinder: 14, document: 14, note: 14, actor: 14 };
 
 /** What of its looks grows with it, `by` so much. */
 function grown(item: Item, by: number): Looks {

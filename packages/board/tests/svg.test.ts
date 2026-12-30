@@ -21,6 +21,8 @@ test('shapes keep their place, their size and their colours, however they were m
     <polygon id="roof" points="0,0 40,0 20,-30" transform="translate(200 200)" fill="none" stroke="#111"/>`);
   const of = (id: string) => items.find((one) => one.id === id)!;
   expect([of('a').kind, ...box(of('a')), of('a').fill, of('a').radius]).toEqual(['box', 10, 20, 100, 50, '#0f0', 8]);
+  // One that says no corner has none, though a box by itself is a little round.
+  expect(of('turned').radius).toBe(0);
   // The edge lies on the outline in a picture, and within a box: it is as much larger.
   expect([of('b').kind, ...box(of('b')), of('b').fill, of('b').stroke, of('b').strokeWidth, of('b').opacity]).toEqual(['oval', 56, 56, 88, 88, 'red', '#00f', 8, 0.5]);
   expect([...box(of('turned')), of('turned').rotate]).toEqual([40, 20, 20, 60, 90]);

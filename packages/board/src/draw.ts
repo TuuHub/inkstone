@@ -16,6 +16,7 @@ import { MOST_WAYS, ways, waysReady } from './ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
 export { partHtml };
+export { give, type Given } from './given.ts';
 
 // --- Looks ----------------------------------------------------------------------------------------
 
@@ -47,6 +48,7 @@ export const BOARD_CSS = [
   '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}}',
   '.inkboard .ink-part h3{font-weight:650}',
   '.inkboard .ink-part p{color:var(--ink-2)}',
+  '.inkboard .ink-part :is(.ink-text,.ink-heading){overflow-wrap:anywhere}',
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
   // Lines of like length, so that no one letter is left alone on the last.
   '.inkboard .ink-part .ink-heading{display:flex;flex-direction:column;justify-content:center;font:var(--font-head);text-wrap:balance}',

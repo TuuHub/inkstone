@@ -168,6 +168,8 @@ test('no tag is left in a label by taking another out of its middle', () => {
 test('what is not a flowchart, or does not parse, is refused with what the parser says', () => {
   expect(() => made({ mermaid: 'sequenceDiagram\n A->>B: hi' })).toThrow('mermaid, line 1: Expected `graph` or `flowchart`');
   expect(() => made({ mermaid: 'flowchart TD\n A[open' })).toThrow('mermaid, line 2: Unclosed node label');
+  // Whoever says it puts the stop behind it.
+  for (const wrong of ['flowchart TD\n a[', 'flowchart TD\n A[open', 'flowchart TD\n a --']) expect(() => made({ mermaid: wrong })).toThrow(/[^.]$/u);
   expect(() => made({ mermaid: 'swimlane LR\n A-->B' })).toThrow('mermaid');
   expect(() => made({ mermaid: 3 })).toThrow('"mermaid" is a string');
   expect(() => flowchart('flowchart TD\n A-->B', null)).not.toThrow();
