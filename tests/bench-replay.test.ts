@@ -25,6 +25,11 @@ test('each call is of the task of its post, and one that names no post of the ta
   expect(rest.map((one: Kept) => ('task' in one ? one.task : one.outside))).toEqual(['flow', 'flow', 'flow', 'flow', 'PUT /v1/posts']);
 });
 
+test('a post is known by its title in whatever case and marks it is named', () => {
+  const calls = ['Order Flow', ' order  flow', '《Order Flow》', 'Another'].map((post, n) => said(n, 'write', { post }, { changed: true }));
+  expect(byTask(calls, { flow: OLD.post }, { flow: 'Order Flow' }).map((one: Kept) => ('task' in one ? one.task : null))).toEqual(['flow', 'flow', 'flow', null]);
+});
+
 test('numbers in the words of a board or a text are not taken for what a server named', async () => {
   const words = (date: string) => [
     said(1, 'read', { widget: 'a' }, { board: 1, id: OLD.board, items: [{ id: 'a', kind: 'rect', text: `As of ${date}` }] }),

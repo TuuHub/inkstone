@@ -278,6 +278,28 @@ test.describe('the scorer of boards', () => {
     expect(await found(node('d', 640, 0, ''), line('l', [600, 36], [840, 36], { opacity: 0 }))).toEqual({});
   });
 
+  test('of a thing nobody sees nothing is said but that it is not there', async () => {
+    expect((await found(node('d', 640, 400, '一\n二\n三\n四\n五', { opacity: 0 }))).clipped).toBeUndefined();
+    expect((await found({ id: 'd', kind: 'timeline', x: 640, y: 400, text: '时间线\n筹备\n3 月 | 立项', opacity: 0 })).asked).toBeUndefined();
+    const chart = { id: 'd', kind: 'bars', x: 640, y: 400, text: '甲: 3\n乙: 5' };
+    const asked = async (more: object) => (await wrong({ ...TASK, kinds: ['bars'] }, [code([...CLEAN, { ...chart, ...more }])])).asked;
+    expect(await asked({})).toBeUndefined();
+    expect(await asked({ opacity: 0 })).toEqual(['there is no bars']);
+  });
+
+  test('a thing that is painted by a picture alone is in the way like any other', async () => {
+    const parts = { sky: { html: '<div style="width:100%;height:100%;background:linear-gradient(red,blue)"></div>', w: 160, h: 72 } };
+    const board = JSON.stringify({ board: 1, parts, items: [...CLEAN, { id: 'd', kind: 'sky', x: 640, y: 0, w: 160, h: 72 }, line('l', [600, 36], [840, 36])] });
+    expect(Object.keys(await wrong(TASK, [board]))).toEqual(['through']);
+  });
+
+  test('a card that is called as a column is no column', async () => {
+    const task: Task = { id: 'k', title: 'k', ask: '', words: [], columns: { 待办: ['写文档'], 进行中: ['开发'] } };
+    const column = (id: string, x: number, text: string) => ({ id, kind: 'kanban', x, y: 0, text });
+    expect((await wrong(task, [code([column('a', 0, '待办\n写文档'), column('b', 320, '进行中\n开发')])])).asked).toBeUndefined();
+    expect((await wrong(task, [code([column('a', 0, '待办\n写文档\n进行中\n开发')])])).asked).toEqual(['开发 is not in the column 进行中']);
+  });
+
   test('a number is not found in one with more places, but a year is in a date', async () => {
     const seen = (words: string[]) => wrong({ ...TASK, words }, [code([...CLEAN, node('d', 640, 0, '订单 120.5 单\n2027.03.01')])]);
     expect(await seen(['120.5', '2027'])).toEqual({});

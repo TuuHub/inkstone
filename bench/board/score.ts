@@ -128,7 +128,7 @@ function measure(): Drawn {
       if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
       const style = getComputedStyle(element);
       if (element instanceof SVGGeometryElement) return !none(style.stroke) || !none(style.fill);
-      return element instanceof HTMLElement && (!none(style.backgroundColor) || (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`])));
+      return element instanceof HTMLElement && (!none(style.backgroundColor) || style.backgroundImage !== 'none' || (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`])));
     });
     const paint = painted.map((element) => boxOf(element.getBoundingClientRect())).filter((at) => at.w || at.h);
     // A colour that is partly seen through says so last, after a `/` or as the fourth of `rgba`.
@@ -374,12 +374,12 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     return touches(frame.box, other!.box) ? [`${other!.id} touches the edge of ${frame.id}`] : [];
   });
 
-  const clipped = nodes.flatMap(({ id, tall, words, clipped: cut }) => {
+  const clipped = nodes.flatMap(({ id, tall, shown, words, clipped: cut }) => {
     const item = items.get(id) as Node;
     // A field at its own size is 2px taller than that already.
     // One line in the least shape that holds it changes nothing that is to be seen. Should it then meet another, that is told as such.
     const oneLine = words.length > 0 && Math.max(...words.map((word) => word.box.y + word.box.h)) - Math.min(...words.map((word) => word.box.y)) <= 24;
-    const grown = (SHAPED.has(item.kind) || sized.has(id)) && tall > item.h + 4 && !(oneLine && tall <= ONE_LINE) ? [`${id} had to grow from ${item.h} to ${Math.round(tall)} for its words`] : [];
+    const grown = shown && (SHAPED.has(item.kind) || sized.has(id)) && tall > item.h + 4 && !(oneLine && tall <= ONE_LINE) ? [`${id} had to grow from ${item.h} to ${Math.round(tall)} for its words`] : [];
     return [...grown, ...cut.map((words) => `${id}: "${words}" is cut off`)];
   });
 
@@ -514,24 +514,27 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     });
   };
   const centre = ({ box }: { box: Box }) => box.x + box.w / 2;
-  const heads = Object.keys(task.columns ?? {}).flatMap((name) => saying(name).toSorted((a, b) => a.box.y - b.box.y).slice(0, 1).map((node) => ({ name, node })));
+  /** What stands over all else in it: the first line of a column, whose others are its cards. */
+  const headOf = (id: string) => (kind(id) === 'kanban' ? said.get(id)!.split('\n')[0]! : said.get(id)!);
+  const heads = Object.keys(task.columns ?? {}).flatMap((name) => saying(name).filter(({ id }) => has(headOf(id), name)).toSorted((a, b) => a.box.y - b.box.y).slice(0, 1).map((node) => ({ name, node })));
   const asked = [
     ...Object.entries(task.tones ?? {}).filter(([id, tone]) => (items.get(id) as Node | undefined)?.tone !== tone).map(([id, tone]) => `${id} is not ${tone}`),
     ...(task.absent ?? []).filter((word) => has(written, word)).map((word) => `"${word}" is still there`),
-    ...(task.kinds ?? []).filter((wanted) => !board.items.some((item) => item.kind === wanted)).map((wanted) => `there is no ${wanted}`),
+    ...(task.kinds ?? []).filter((wanted) => !nodes.some(({ id, shown }) => shown && kind(id) === wanted)).map((wanted) => `there is no ${wanted}`),
     ...Object.entries(task.inside ?? {}).flatMap(([title, all]) => all
       .filter((word) => !saying(word).some((node) => frames.some((frame) => frame !== node && has(said.get(frame.id)!, title) && holds(frame.box, node.box))))
       .map((word) => `${word} is not in the frame ${title}`)),
     ...Object.entries(task.columns ?? {}).flatMap(([name, all]) => all
       .filter((word) => !saying(word).some((node) => {
-        if (has(said.get(node.id)!, name)) return true;
+        if (has(headOf(node.id), name)) return true;
+        if (kind(node.id) === 'kanban') return false;
         const [nearest] = heads.toSorted((a, b) => Math.abs(centre(a.node) - centre(node)) - Math.abs(centre(b.node) - centre(node)));
         return nearest?.name === name && node.box.y >= nearest.node.box.y;
       }))
       .map((word) => `${word} is not in the column ${name}`)),
     ...(task.order && !inOrder('x') && !inOrder('y') ? [`not in the order ${task.order.map((word) => [word].flat()[0]).join(', ')}`] : []),
     // Past its title, a line of a timeline without a date is one of its events, and reads as one that lost it.
-    ...nodes.flatMap(({ id, undated }) => (undated === null ? [] : [`"${undated}" stands first in ${id} as an event without a date`])),
+    ...nodes.flatMap(({ id, shown, undated }) => (undated === null || !shown ? [] : [`"${undated}" stands first in ${id} as an event without a date`])),
   ];
 
   return { overlap, clipped, through, label, lines: [...lying, ...knotted], align, words, links, kept, asked };
