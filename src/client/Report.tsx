@@ -79,13 +79,13 @@ function Form({ withLog }: { withLog: boolean }) {
     if (whole.length <= LONGEST) { window.open(whole, '_blank', 'noopener'); return close(); }
     // More than an address holds. It stays here too, should the clipboard not take it.
     void navigator.clipboard.writeText(report.what).catch(() => undefined);
-    window.open(formAt({ ...report, what: t('Paste it here, it is copied') }), '_blank', 'noopener');
+    window.open(formAt({ ...report, what: t('Paste your report here') }), '_blank', 'noopener');
   };
   return (
     <Dialog label={t('Report a problem')} className="dialog-sure dialog-report" onClose={close}>
       <h2>{t('Report a problem')}</h2>
       <section className="field">
-        <Area label={t('What happened')} placeholder={t('What happened, and what you expected')} value={what} onChange={setWhat} lines />
+        <Area label={t('What happened')} placeholder={t('What happened, and what you expected')} value={what} onChange={setWhat} fixed={busy} lines />
         <div className="report-along">
           <p>Inkstone {about.version}</p>
           <Unfold open={along.device && Boolean(device)}><p>{device}</p></Unfold>
@@ -97,14 +97,14 @@ function Form({ withLog }: { withLog: boolean }) {
       </section>
       <div className="pills">
         {([['device', t('Device'), device], ['server', t('Deployment'), server], ['log', t('Log'), log]] as const).map(([id, name, has]) => has && (
-          <button key={id} type="button" className="pill" aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
+          <button key={id} type="button" className="pill" disabled={busy} aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
         ))}
       </div>
       {sends && <p>{t('We receive your report and publish it on GitHub. Leave out names and secrets. {at}', { at: '' })}<a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy@report')}</a></p>}
       {over > 0 && <p role="alert">{t('{count} characters too many', { count: over })}</p>}
       {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>
-        <Button kind={sends ? undefined : 'main'} disabled={!report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
+        <Button kind={sends ? undefined : 'main'} disabled={busy || !report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
         {sends && <Button kind="main" disabled={busy || !report.what || over > 0} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
       </div>
     </Dialog>

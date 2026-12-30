@@ -1714,7 +1714,7 @@ export const zh = {
   'Deployment': '部署',
   'We receive your report and publish it on GitHub. Leave out names and secrets. {at}': '我们收到报告后会在 GitHub 公开。请删去姓名、密码等隐私信息。{at}',
   'Privacy policy@report': '请阅读隐私政策',
-  'Paste it here, it is copied': '请粘贴在这里，内容已复制',
+  'Paste your report here': '请在这里粘贴报告',
   '{count} characters too many': '超出 {count} 个字',
   'Not sent. Try again, or continue on GitHub': '未发出，请重试或去 GitHub 提交',
   'Sent. It will be public on GitHub soon': '已发出，稍后公开在 GitHub',

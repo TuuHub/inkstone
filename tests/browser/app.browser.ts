@@ -5638,6 +5638,25 @@ test('an address opens the form for a problem, once', async ({ inside: page }) =
   await expect(form).toHaveCount(0);
 });
 
+test('a long report can be copied inside its dialog without the clipboard API', async ({ inside: page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, 'clipboard'); });
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  const what = '长'.repeat(1000);
+  await form.getByRole('textbox').fill(what);
+  await page.evaluate(() => {
+    document.execCommand = () => {
+      const text = document.querySelector<HTMLTextAreaElement>('dialog textarea[readonly]');
+      document.title = text?.value === '长'.repeat(1000) ? 'Copied inside' : 'Outside';
+      return Boolean(text);
+    };
+    window.open = () => null;
+  });
+  await form.getByRole('button', { name: 'Continue on GitHub' }).click();
+  await expect(page).toHaveTitle('Copied inside');
+  await expect(form.getByRole('textbox')).toHaveValue(what);
+});
+
 test('it opens for whoever is not let into the first site too', async ({ inside: page }) => {
   await page.route('**/api/library?*', async (route) => {
     const answer = await route.fetch(), all = await answer.json() as { records: { model: string; record: { id: string } }[] };
@@ -5661,7 +5680,12 @@ test('a problem is reported without an account, and nothing goes that was not sh
   const sent: object[] = [];
   let status = 502;
   await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true, runsOn: 'Docker, files on disk' } }); });
-  await page.route('**/api/report', async (route) => { sent.push(route.request().postDataJSON() as object); await route.fulfill({ status, json: {} }); });
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/api/report', async (route) => {
+    sent.push(route.request().postDataJSON() as object);
+    await pending.promise;
+    await route.fulfill({ status, json: {} });
+  });
   // What the browser knows of this library it was told the time before.
   for (let n = 0; n < 2; n += 1) { await page.goto('/tags'); await expect(page.getByRole('heading', { name: 'Tags' }).first()).toBeVisible(); await quiet(page); }
   await page.locator('.side').getByRole('button', { name: 'Help' }).click();
@@ -5678,7 +5702,11 @@ test('a problem is reported without an account, and nothing goes that was not sh
   // There is no log in a demo.
   await expect(form.getByRole('button', { name: 'Log' })).toHaveCount(0);
   await send.click();
+  await expect(form.getByRole('textbox')).not.toBeEditable();
+  await expect(form.getByRole('button', { name: 'Continue on GitHub' })).toBeDisabled();
+  pending.resolve();
   await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByRole('textbox')).toBeEditable();
   await expect(form.getByRole('textbox')).toHaveValue('It turns and turns');
   await form.getByRole('button', { name: 'Device' }).click();
   await expect(form.getByText(device!)).toHaveCount(0);

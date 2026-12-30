@@ -1718,7 +1718,7 @@ export const ja = {
   'Deployment': 'デプロイ',
   'We receive your report and publish it on GitHub. Leave out names and secrets. {at}': '受け取った報告はGitHubで公開します。氏名やパスワードは書かないでください。{at}',
   'Privacy policy@report': 'プライバシーポリシー',
-  'Paste it here, it is copied': 'ここに貼り付けてください。コピー済みです',
+  'Paste your report here': 'ここに報告を貼り付けてください',
   '{count} characters too many': '{count}文字超えています',
   'Not sent. Try again, or continue on GitHub': '送信できませんでした。もう一度試すか、GitHubで送信してください',
   'Sent. It will be public on GitHub soon': '送信しました。まもなくGitHubで公開されます',
