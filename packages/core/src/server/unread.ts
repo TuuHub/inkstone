@@ -8,10 +8,11 @@ import * as Y from 'yjs';
 
 import { mergeKept } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
-import { liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
-import type { Item, Line } from '../../../widgets/src/board.ts';
+import { baseOf, liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
+import { adrift, boardCode, type Item, type Line, type Node } from '../../../widgets/src/board.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
+import { widgetName } from '../shared/text/widgets.ts';
 import type { Store } from './store.ts';
 
 const isTold = (field: string) => !field.startsWith('madeFrom:');
@@ -72,12 +73,78 @@ function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
   for (const id of current.keys()) if (written.has(id) || !put.has(id)) bring(id);
   // What is brought back comes as it stands now, so its code is put right too.
   const coded = back.map((item) => (codeOf(item) && codes.get(item.id) ? { ...item, code: codes.get(item.id) } : item));
-  const items = [...board.items, ...coded].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
+  // What an agent made html of, and a person then wrote the code of, stays html.
+  const stays = board.items.map((item) => {
+    const mine = current.get(item.id) as Node | undefined;
+    return mine?.kind === 'html' && item.kind !== 'html' && codes.get(item.id) ? { ...mine, code: codes.get(item.id), ...(item.kind === 'line' ? {} : { x: (item as Node).x, y: (item as Node).y }) } : item;
+  });
+  const all = [...stays, ...coded].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item)) as Item[];
+  // What a line was joined to may be a line again: its words stand by themselves then.
+  const nodes = new Set(all.filter((item) => item.kind !== 'line').map((item) => item.id));
+  const items = all.map((item) => (item.kind === 'line' && item.text && [(item as Line).from, (item as Line).to].some((end) => typeof end === 'string' && !nodes.has(end)) ? adrift(item as Line, new Map([...current, ...all.map((one) => [one.id, one] as const)])) : item));
   // And what each is a part of.
   const known = { ...readLive(now.getMap(name))?.parts, ...board.parts };
   const parts = { ...board.parts };
-  for (const { kind } of back) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
+  for (const { kind } of items) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
   doc.transact(() => writeLive(map, { ...board, parts, items }));
+}
+
+const widgetsIn = (of: Y.XmlFragment): Y.XmlElement[] => of.toArray().flatMap((child) => (child instanceof Y.XmlElement ? (child.nodeName === 'widget' ? [child] : widgetsIn(child)) : []));
+const srcOf = (doc: Y.Doc, { client, clock }: Y.ID): string | null => {
+  const found = widgetsIn(doc.getXmlFragment('default')).find(({ _item }) => _item!.id.client === client && _item!.id.clock === clock);
+  return found ? String(found.getAttribute('src') ?? '') : null;
+};
+/** Whether somebody went on with a board since the picture that stands for it was taken. */
+const isAhead = (doc: Y.Doc, name: string): boolean => {
+  const [board, base] = [doc.share.has(name) ? readLive(doc.getMap(name)) : null, doc.share.has(name) ? baseOf(doc.getMap(name)) : null];
+  return board !== null && boardCode(board) !== base;
+};
+
+/**
+ * What an agent put in goes when that is taken back, and with a widget that a
+ * person went on with all that they did would go: drawn on the board, or changed
+ * on the screen. That one stays. Call it before anything is taken back; what it
+ * gives, after.
+ */
+function keepWidgets(doc: Y.Doc, boards: string[], rows: Row[], now: Y.Doc): () => void {
+  const all = widgetsIn(doc.getXmlFragment('default')).map((element) => {
+    let top = element;
+    for (let up = top.parent; up instanceof Y.XmlElement; up = up.parent) top = up;
+    return { element, id: element._item!.id, attrs: element.getAttributes(), top };
+  });
+  const tops = doc.getXmlFragment('default').toArray();
+  const first = docOf(rows[0]!.before!);
+  return () => {
+    const text = doc.getXmlFragment('default');
+    for (const { element, id, attrs, top } of all) {
+      if (!element._item!.deleted) continue;
+      const theirs: string[] = [];
+      let own: string | null = null;
+      let ahead = false;
+      const look = (state: Y.Doc) => {
+        const src = srcOf(state, id);
+        if (src === null) return src;
+        if (!theirs.includes(src)) own = src;
+        // A board goes by the name of the first file it had, where its code says no other.
+        const names = [...theirs, src].map((one) => liveName(widgetName(one)?.replace(/\.\w+$/u, '') ?? ''));
+        const its = boards.filter((name) => names.includes(name));
+        ahead ||= (its.length ? its : boards.filter((name) => !first.share.has(name))).some((name) => isAhead(state, name));
+        return src;
+      };
+      for (const { before, data } of rows) {
+        const was = look(docOf(before!));
+        const did = srcOf(docOf(before!, data!), id);
+        if (did !== null && did !== was) theirs.push(did);
+      }
+      look(now);
+      if (own === null && !ahead) continue;
+      const stay = new Y.XmlElement('widget');
+      for (const [name, value] of Object.entries({ ...attrs, src: own ?? theirs[0] ?? attrs.src })) stay.setAttribute(name, value as string);
+      // Behind what stood before it and still does.
+      const under = tops.slice(0, tops.indexOf(top)).findLast((one) => !one._item!.deleted);
+      doc.transact(() => text.insert(under ? text.toArray().indexOf(under) + 1 : 0, [stay]));
+    }
+  };
 }
 
 /** What a field is without this one change to it. A tag or a word that came since stays. */
@@ -160,11 +227,12 @@ export class UnreadEdits {
     }
     const { state } = this.store.body(body);
     Y.applyUpdate(doc, state);
+    const now = docOf(state);
+    const keep = keepWidgets(doc, boards, rows, now);
     const change = changeIn(doc, () => {
       while (undo.undo()) { /* until there is nothing of theirs left */ }
       undo.destroy();
-      if (!boards.length) return;
-      const now = docOf(state);
+      keep();
       for (const name of boards) keepWords(doc, name, rows, now);
     });
     return { doc, change };
