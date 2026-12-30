@@ -1,4 +1,4 @@
-// The Chinese letters that come with Inkstone, for a Linux that has none (src/parts/fitted.ts).
+// The Chinese letters that come with Inkstone, for a Windows, and for a Linux that has none (src/parts/fitted.ts).
 // Machines have other fonts, so what a page finds on one is said here.
 
 import type { Browser } from '@playwright/test';
@@ -7,6 +7,8 @@ import { expect, quiet, test, watchRequests } from './page.ts';
 
 const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const WINDOWS = LINUX.replace('X11; Linux x86_64', 'Windows NT 10.0; Win64; x64');
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
 const PHONE = LINUX.replace('X11; Linux x86_64', 'Linux; Android 10; K');
 
 /** What of ours a page with Chinese on it asks for. `has`: a font that is there. */
@@ -29,12 +31,11 @@ async function asked(browser: Browser, origin: string, path: string, userAgent: 
 }
 
 for (const path of ['/docs/zh/start', '/read']) {
-  test(`only a Linux without Chinese letters asks for ours: ${path}`, async ({ browser, baseURL }) => {
-    expect(await asked(browser, baseURL!, path, LINUX)).toEqual({ sheet: true, drawn: '1 499 loaded' });
+  test(`a Windows, and a Linux without Chinese letters, asks for ours, and nobody else: ${path}`, async ({ browser, baseURL }) => {
+    for (const one of [LINUX, WINDOWS]) expect([one, await asked(browser, baseURL!, path, one)]).toEqual([one, { sheet: true, drawn: '1 499 loaded' }]);
     const nothing = { sheet: false, drawn: '' };
-    expect(await asked(browser, baseURL!, path, LINUX, 'Noto Sans CJK SC')).toEqual(nothing);
-    expect(await asked(browser, baseURL!, path, WINDOWS)).toEqual(nothing);
-    expect(await asked(browser, baseURL!, path, PHONE)).toEqual(nothing);
+    for (const one of [LINUX, WINDOWS]) expect([one, await asked(browser, baseURL!, path, one, 'Noto Sans CJK SC')]).toEqual([one, nothing]);
+    for (const one of [MAC, IPHONE, PHONE]) expect([one, await asked(browser, baseURL!, path, one)]).toEqual([one, nothing]);
   });
 }
 
