@@ -199,3 +199,150 @@ test('a board is measured with the letters it is written in, also the heavier on
   expect(await frame.locator(':root').evaluate(() => [document.fonts.check("550 14px 'Chinese Fitted'", '王芳'), document.fonts.check("650 14px 'Chinese Fitted'", '四个页面')])).toEqual([true, true]);
   await context.close();
 });
+
+const inText = async (page: Page, code: string) => {
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/widget');
+  await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(code);
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+};
+
+test('a board written over with what is none is a widget like any other', async ({ inside: page }) => {
+  await inText(page, JSON.stringify(BOARD));
+  const widget = textOf(page).locator('.ed-widget').last();
+  await expect(widget.frameLocator('iframe').getByText('and round')).toBeVisible();
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await widget.getByRole('button', { name: 'Code' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill('<p>Plain words now</p>');
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(widget.frameLocator('iframe:not([data-next])').getByText('Plain words now')).toBeVisible();
+  // It can be used where it is selected, and changed by hand.
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await expect(widget.getByRole('button', { name: 'Change on screen' })).toBeVisible();
+  await expect(widget).not.toHaveAttribute('data-still', '');
+});
+
+test('a board is put over the window by a press on it, and not by one somewhere else', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await published(inside, page);
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node').first()).toBeVisible();
+  // As what runs in it may say whenever it likes.
+  const ask = () => frame.locator(':root').evaluate(() => parent.postMessage({ type: 'inkstone-widget', is: 'large' }, '*'));
+  await page.getByText('Above').click();
+  await ask();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await frame.getByRole('button', { name: 'Open large' }).click();
+  await ask();
+  await ask();
+  await expect(page.locator('dialog')).toHaveCount(1);
+  await context.close();
+});
+
+test('a board says it is drawn once it is, and not when its page has only loaded', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // What finds the ways of the lines comes after the page has loaded, and late here.
+  await context.addInitScript(() => {
+    const late = <Of extends unknown[], Made>(real: (...of: Of) => Promise<Made>) => async (...of: Of) => { await new Promise((done) => setTimeout(done, 3000)); return real(...of); };
+    WebAssembly.instantiate = late(WebAssembly.instantiate.bind(WebAssembly)) as typeof WebAssembly.instantiate;
+    WebAssembly.instantiateStreaming = late(WebAssembly.instantiateStreaming.bind(WebAssembly));
+  });
+  await context.addInitScript(() => { addEventListener('message', ({ data }) => { if (data?.is === 'drawn') document.documentElement.dataset.drawn = String(Date.now()); }); });
+  const page = await context.newPage();
+  await published(inside, page);
+  await expect(page.locator('html')).toHaveAttribute('data-drawn', /\d/u);
+  expect(await page.frameLocator('iframe[data-widget]').locator('.x6-node').count()).toBeGreaterThan(0);
+  await context.close();
+});
+
+test('a link of what runs on a board opens, as one of a widget in a text does', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Out' }));
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'h', kind: 'html', x: 0, y: 0, w: 300, h: 120, code: '<div><a href="https://example.test/out">Go out</a></div>' }] });
+  const opened = context.waitForEvent('page');
+  await page.frameLocator('iframe[data-widget]').frameLocator('iframe').getByText('Go out').click();
+  expect((await opened).url()).toBe('https://example.test/out');
+  await context.close();
+});
+
+test('a board held against one that alone had Chinese asks for those letters, and is drawn though they never come', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const sheets: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css')) sheets.push(request.url()); });
+  const card = (text: string) => ({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  await published(inside, page, card('Rain'));
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  const hold = (code: object | null) => page.locator('iframe[data-widget]').evaluate((own: HTMLIFrameElement, held) => { own.contentWindow!.postMessage({ type: 'inkstone-widget', held }, '*'); }, code && JSON.stringify(code));
+  await hold(card('Sun'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('Sun');
+  expect(sheets).toEqual([]);
+  await hold(card('雨'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('雨');
+  expect(sheets).toHaveLength(1);
+  await expect.poll(() => frame.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+  // Taken back while the letters of the next are waited for, it stays taken back.
+  await context.route('**/faces/face-han.css', () => {});
+  await page.reload();
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  await hold(card('雪'));
+  await hold(null);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 5000)));
+  await expect(frame.locator('.ink-words-was')).toHaveCount(0);
+  await hold(card('雪'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('雪', { timeout: 8000 });
+  await context.close();
+});
+
+test('what is brought near on a board over the window is gone about with the arrows too', async ({ inside: page }) => {
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(BOARD), title: 'Plan' } });
+  await page.goto(`${((await made.json()) as { src: string }).src.replace('/media/', '/widget/')}#large`);
+  const first = page.locator('.x6-node').first();
+  for (let times = 0; times < 6; times += 1) await page.getByRole('button', { name: 'Larger' }).click();
+  const at = async () => { const { x, y } = (await first.boundingBox())!; return [Math.round(x), Math.round(y)]; };
+  const [x] = await at();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await at())[0]).toBeLessThan(x!);
+  const [right] = await at();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await at())[0]).toBeGreaterThan(right!);
+});
+
+test('a shape that is drawn by its outline is painted with a gradient as a box is', async ({ inside: page }) => {
+  const fill = 'linear-gradient(90deg, rgb(255, 0, 0), rgb(0, 0, 255))';
+  const items = ['diamond', 'cylinder', 'document', 'actor'].map((kind, at) => ({ id: kind, kind, x: at * 220, y: 0, text: kind, fill }));
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Plan' } });
+  await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+  await expect(page.locator('.x6-node')).toHaveCount(4);
+  for (const { kind } of items) {
+    const paint = await page.locator(`.ink-shape.ink-${kind}`).evaluate((shape) => [getComputedStyle(shape.querySelector(':scope>i')!).backgroundImage, getComputedStyle(shape.querySelector(':scope>i')!).display, getComputedStyle(shape.querySelector('svg')!).fill]);
+    expect([kind, ...paint]).toEqual([kind, fill, 'block', 'none']);
+  }
+});
+
+test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const card = (text: string) => JSON.stringify({ board: 1, id: 'plan', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  const widgets = textOf(page).locator('.ed-widget');
+  const there = await widgets.count();
+  await inText(page, card('First'));
+  await expect(widgets.nth(there).frameLocator('iframe').getByText('First')).toBeVisible();
+  await inText(page, card('Second'));
+  const second = widgets.nth(there + 1);
+  await expect(second.frameLocator('iframe').getByText('Second')).toBeVisible();
+  const src = (await second.locator('iframe').getAttribute('src'))!;
+  const file = /\/widget\/([a-f0-9]+)\./u.exec(src)![1]!;
+  await second.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await second.getByRole('button', { name: 'Describe the change' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill('Make it red');
+  await page.getByRole('button', { name: 'Copy for an agent' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`about the board \`${file}\``);
+});

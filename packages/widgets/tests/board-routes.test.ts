@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { fits, holds, labelPlace, labelSize, lengthOf, wrapped, type Box } from '../src/board-routes.ts';
+import { fits, holds, labelPlace, labelSize, lengthOf, samplesOf, wrapped, type Box } from '../src/board-routes.ts';
 import type { Line } from '../src/board.ts';
 
 const box = (x: number, y: number, more: Partial<Box> = {}): Box => ({ x, y, w: 160, h: 72, ...more });
@@ -79,4 +79,18 @@ test('the words of a line keep off a line beside it, and off a thing before a li
   // Lines all about it: a thing is still worse to lie on than a line.
   const about = Array.from({ length: 61 }, (_, x) => Array.from({ length: 101 }, (__, y) => ({ x: x * 10 - 200, y: y * 4 }))).flat();
   expect(labelPlace(along, size, [box(20, 150)], about)).toEqual(labelPlace(along, size, [box(20, 150)]));
+});
+
+test('however many go side by side, each takes hold of the side and not beyond it', () => {
+  const boxes = { a: box(0, 0, { h: 80 }), b: box(400, 0, { h: 80 }) };
+  const all = held(Array.from({ length: 9 }, (_, at) => line(`${at}`, 'a', 'b')), boxes);
+  const by = Object.values(all).map(({ from }) => from!.by);
+  expect(by).toHaveLength(8);
+  expect(new Set(by).size).toBe(8);
+  for (const one of by) expect(Math.abs(one)).toBeLessThanOrEqual(40);
+});
+
+test('the lines of a board are looked at point by point only while there are not too many points', () => {
+  expect(samplesOf([400, 6, 0])).toEqual([100, 2, 1]);
+  expect(samplesOf(Array.from({ length: 200 }, () => 200_000))).toEqual([]);
 });
