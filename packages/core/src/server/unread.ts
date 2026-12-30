@@ -120,7 +120,7 @@ export class UnreadEdits {
     // Newest first, so a field changed twice ends where it began.
     for (const row of record ? rows.reverse() : []) {
       for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) {
-        back[key] = less(key, back[key] ?? record![key], { from, to });
+        back[key] = less(key, key in back ? back[key] : record![key], { from, to });
       }
     }
     for (const key of Object.keys(back)) if (same(back[key], record![key])) delete back[key];

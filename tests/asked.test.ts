@@ -134,7 +134,7 @@ test('what goes on by itself, with nobody there', async () => {
 });
 
 test('what takes something away asks first, or says why it need not', async () => {
-  const TAKES = /\bapi\.(?:drop|leave|remove|forget|clear|empty|unpublish|signOut|goBack|takeBack)\w*|\bremove\(sync,|\bsync\.update\('post', [\w.]+, \{ archivedAt: new/gu;
+  const TAKES = /\bapi\.(?:drop|leave|remove|forget|clear|empty|unpublish|signOut|goBack|takeBack)\w*|\bremove\(sync,|\bsync\.update\('post', [\w.]+, \{ archivedAt: new|\bsave\(''\)/gu;
   /** By the file, and what it is. */
   const NEED_NOT: Record<string, string> = {
     'src/client/Speech.tsx api.dropTry': 'a sample of a voice, heard again with one press',

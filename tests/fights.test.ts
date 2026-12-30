@@ -308,6 +308,14 @@ test('where one wrote over another, both go back together, and a third stays', a
   // Nobody is nobody, and not everybody.
   unread.takeBack(id, 'owner', []);
   expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Also what one of them had emptied before the other filled it.
+  const before = { name: 'Somebody', url: '' };
+  const has = (shareImageBy: typeof before | null) => { store.set('post', id, { shareImageBy }); return post(id)!; };
+  const steps = [before, null, { name: 'Another', url: '' }];
+  for (const [at, by] of [[0, Ben], [1, Cleo]] as const) unread.noteFields(has(steps[at]!), { shareImageBy: steps[at + 1] }, by);
+  has(steps[2]!);
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(post(id)).toMatchObject({ shareImageBy: before });
 });
 
 test('what one did for one matter goes back in every post at once, and the rest of it stays', async () => {
