@@ -335,7 +335,8 @@ for (const counts of [true, false]) test(`what could not be put by is not taken 
   }
   await until(() => tab.sync.safety === 'saved', 'the word that it is saved', 5000);
   expect([failed, at.text(id)]).toEqual([true, words(text)]);
-});
+  // It writes for three seconds and more, and then waits for up to five.
+}, 12_000);
 
 test('only where every try counts is the server left alone for minutes', async () => {
   const at = new Place();

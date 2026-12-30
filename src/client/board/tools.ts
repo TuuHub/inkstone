@@ -3,7 +3,7 @@
 
 import type { Graph } from '@antv/x6';
 
-import type { Item, Node } from '#widgets/board.ts';
+import { boardFrom, OUTLINE, type Item, type Node } from '#widgets/board.ts';
 
 export const TOOLS = ['select', 'box', 'oval', 'line', 'pencil', 'text'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -42,12 +42,30 @@ export function outlineOf(points: readonly Point[]): Pick<Node, 'x' | 'y' | 'w' 
   return { x: round(x), y: round(y), w: Math.max(1, round(Math.max(...xs) - x)), h: Math.max(1, round(Math.max(...ys) - y)), d };
 }
 
+/** The outline of a line of the hand as a board takes it (`OUTLINE`, board.ts): a very long one keeps fewer of its points. */
+export function strokeOf(points: readonly Point[], near: number): ReturnType<typeof outlineOf> {
+  for (let by = near; ; by *= 1.5) {
+    const outline = outlineOf(thinned(points, by));
+    if (outline.d.length <= OUTLINE) return outline;
+  }
+}
+
+/** Whether a board holds things of all these kinds at once, as its reader counts them: it would not read one that holds more. */
+export function holds(kinds: readonly string[]): boolean {
+  const items = kinds.map((kind, at) => ({ id: `${at}`, x: 0, y: 0, ...(kind === 'html' ? { kind, code: '.' } : { kind: 'box' }) }));
+  try { boardFrom(JSON.stringify({ board: 1, items })); return true; } catch { return false; }
+}
+
 /** What is drawn, and is to be put on the board. A `text` is to be written in. */
 export type Made = Partial<Item> & { kind: string };
 
 /** `tool`: which is in hand. `made`: called with what was drawn. Gives what takes it down again. */
 export function keepTools(stage: HTMLElement, graph: Graph, tool: () => Tool, made: (one: Made) => void): () => void {
+  /** What is being drawn. `drop`: it ends, and nothing is put down. */
+  let stroke: { finger: boolean; drop: () => void } | null = null;
   const down = (event: PointerEvent) => {
+    // A second finger ends what the first was drawing, and the two move the board (touch.ts).
+    if (stroke?.finger && event.pointerType === 'touch' && !event.isPrimary) stroke.drop();
     const now = tool();
     if (now === 'select' || event.button !== 0 || !event.isPrimary || (event.target as Element).closest('textarea')) return;
     event.preventDefault();
@@ -100,31 +118,38 @@ export function keepTools(stage: HTMLElement, graph: Graph, tool: () => Tool, ma
         line.setAttribute('d', now === 'oval' ? `M${spot.x} ${spot.y + high / 2}a${wide / 2} ${high / 2} 0 1 0 ${wide} 0a${wide / 2} ${high / 2} 0 1 0 ${-wide} 0` : `M${spot.x} ${spot.y}h${wide}v${high}h${-wide}Z`);
       }
     };
-    const stop = (one: PointerEvent) => {
-      if (one.pointerId !== event.pointerId) return;
+    const drop = () => {
+      stroke = null;
       stage.removeEventListener('pointermove', move, true);
       stage.removeEventListener('pointerup', stop, true);
       stage.removeEventListener('pointercancel', stop, true);
       trace.remove();
+    };
+    const stop = (one: PointerEvent) => {
+      if (one.pointerId !== event.pointerId) return;
+      drop();
       if (one.type === 'pointercancel') return;
       one.stopPropagation();
       if (now === 'pencil') {
-        if (far) { const { d, ...box } = outlineOf(thinned(points, 0.8 / graph.zoom())); made({ kind: 'path', ...box, d, view: [box.w, box.h] } as Made); }
+        if (far) { const { d, ...box } = strokeOf(points, 0.8 / graph.zoom()); made({ kind: 'path', ...box, d, view: [box.w, box.h] } as Made); }
       } else if (now === 'line') {
         const reached = over(one);
         if (far) made({ kind: 'line', from: begun ?? [Math.round(from[0]), Math.round(from[1])], to: reached && reached !== begun ? reached : end(one) } as Made);
       } else if (now === 'text') made({ kind: 'text', ...(far ? between(one) : { x: Math.round(from[0]), y: Math.round(from[1]) - 12 }) } as Made);
       else made({ kind: now, ...(far ? between(one) : { x: Math.round(from[0]) - 60, y: Math.round(from[1]) - 40, w: 120, h: 80 }) } as Made);
     };
+    stroke = { finger: event.pointerType === 'touch', drop };
     stage.addEventListener('pointermove', move, true);
     stage.addEventListener('pointerup', stop, true);
     stage.addEventListener('pointercancel', stop, true);
   };
-  // The graph hears the mouse as well as the pointer.
-  const quiet = (event: MouseEvent) => { if (tool() !== 'select' && event.button === 0 && !(event.target as Element).closest('textarea')) event.stopPropagation(); };
+  // The graph hears the mouse and the finger as well as the pointer. A finger has no button.
+  const quiet = (event: MouseEvent) => { if (tool() !== 'select' && (event.type === 'touchstart' || event.button === 0) && !(event.target as Element).closest('textarea')) event.stopPropagation(); };
   stage.addEventListener('pointerdown', down, true);
   for (const name of ['mousedown', 'touchstart'] as const) stage.addEventListener(name, quiet as EventListener, true);
   return () => {
+    // What was begun on this graph is not finished on another.
+    stroke?.drop();
     stage.removeEventListener('pointerdown', down, true);
     for (const name of ['mousedown', 'touchstart'] as const) stage.removeEventListener(name, quiet as EventListener, true);
   };

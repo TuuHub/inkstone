@@ -93,13 +93,27 @@ export function holds(lines: readonly Line[], boxes: Map<string, Box>): Map<stri
       let by = moved.get(`${at} ${end}`);
       // A straight line stays straight: its other end moves as far.
       const straight = !line[`${end}Side`] && sides[at]![other] === OPPOSITE[side] && gaps(boxOf(line.from, boxes)!, boxOf(line.to, boxes)!)[across(side) ? 1 : 0] < 0;
-      if (by === undefined && straight) by = moved.get(`${at} ${other}`);
+      if (by === undefined && straight) {
+        const theirs = moved.get(`${at} ${other}`);
+        // Only where this side reaches that far.
+        const box = boxOf(line[end], boxes)!;
+        if (theirs !== undefined && Math.abs(theirs) <= (across(side) ? box.h : box.w) / 2) by = theirs;
+      }
       const figure = !line[`${end}Side`] && across(side) && boxOf(line[end], boxes)!.kind === 'actor';
       if (by !== undefined || figure) held[end] = { side, by: by ?? 0 };
     }
     if (held.from || held.to) out.set(line.id, held);
   });
   return out;
+}
+
+/** Around a thing as it is seen, turned by so many degrees about its middle. */
+export function turned<Held extends { x: number; y: number; w: number; h: number }>(box: Held, degrees = 0): Held {
+  if (!(degrees % 360)) return box;
+  const [sin, cos] = [Math.abs(Math.sin((degrees * Math.PI) / 180)), Math.abs(Math.cos((degrees * Math.PI) / 180))];
+  // A hair off a whole number is that number: a quarter turn swaps the sides.
+  const [w, h] = [box.w * cos + box.h * sin, box.w * sin + box.h * cos].map((side) => Math.round(side * 1000) / 1000) as [number, number];
+  return { ...box, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
 
 // --- Words ----------------------------------------------------------------------------------------

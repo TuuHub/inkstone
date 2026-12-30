@@ -75,8 +75,11 @@ export interface Edit { at: number; gone: number; put: string }
 
 /** Whether so much of a line stayed that it is that line, written on. Else it is another one in its place. */
 function alike(was: string[], now: string[]): boolean {
-  const kept = align(was, now).reduce<number>((sum, at, index) => sum + (at === null ? 0 : was[index]!.trim().length), 0);
-  return kept * 2 >= Math.min(was.join('').trim().length, now.join('').trim().length);
+  const at = align(was, now);
+  // Blanks weigh nothing, however many there are.
+  const weight = (words: string[]) => words.reduce((sum, word) => sum + word.trim().length, 0);
+  const kept = weight(was.filter((_, index) => at[index] !== null));
+  return kept * 2 >= Math.min(weight(was), weight(now));
 }
 
 /**
@@ -96,15 +99,20 @@ export function edits(was: string, now: string): Edit[] {
   for (const { from, to, put } of spots(a, b, false)) {
     const start = upTo(from);
     const words = to - from === put.length ? put.map((next, index) => [inWords(a[from + index]!), inWords(next)] as const) : null;
-    if (words?.every(([old, next]) => alike(old, next))) {
+    if (words) {
+      // Each pair by itself: one that is another line now says nothing about the one beside it.
       let begin = start;
-      for (const [old, next] of words) {
-        let [token, offset] = [0, begin];
-        for (const spot of spots(old, next, false)) {
-          while (token < spot.from) offset += old[token++]!.length;
-          found.push({ at: offset, gone: old.slice(spot.from, spot.to).join('').length, put: spot.put.join('') });
+      for (const [index, [old, next]] of words.entries()) {
+        const long = a[from + index]!.length;
+        if (!alike(old, next)) found.push({ at: begin, gone: long, put: put[index]! });
+        else {
+          let [token, offset] = [0, begin];
+          for (const spot of spots(old, next, false)) {
+            while (token < spot.from) offset += old[token++]!.length;
+            found.push({ at: offset, gone: old.slice(spot.from, spot.to).join('').length, put: spot.put.join('') });
+          }
         }
-        begin += old.join('').length;
+        begin += long;
       }
     } else found.push({ at: start, gone: upTo(to) - start, put: put.join('') });
   }
@@ -151,15 +159,17 @@ export function mergeKept(was: string, mine: string, theirs: string): { text: st
       together.push(all[next++]!);
     }
     const slice = base.slice(from, to);
-    const [my, their] = [true, false].map((side) => made(base, together.filter((spot) => spot.mine === side), from, to)) as [string[], string[]];
+    let [my, their] = [true, false].map((side) => made(base, together.filter((spot) => spot.mine === side), from, to)) as [string[], string[]];
     out.push(...base.slice(at, from));
     at = to;
     // A line that both put in stands once, and one that either put in again stands again.
-    const unmatched = [...my];
-    const added = [...my, ...their.filter((line) => { const found = unmatched.indexOf(line); if (found < 0) return true; unmatched.splice(found, 1); return false; })];
+    const added = () => {
+      const unmatched = [...my];
+      return [...my, ...their.filter((line) => { const found = unmatched.indexOf(line); if (found < 0) return true; unmatched.splice(found, 1); return false; })];
+    };
     if (same(my, their) || same(their, slice)) out.push(...my);
     else if (same(my, slice)) out.push(...their);
-    else if (!slice.length) out.push(...added);
+    else if (!slice.length) out.push(...added());
     else if (my.length === slice.length && their.length === slice.length) {
       for (const [index, line] of slice.entries()) {
         const merged = mergeText(line, my[index]!, their[index]!);
@@ -167,9 +177,12 @@ export function mergeKept(was: string, mine: string, theirs: string): { text: st
         else { both = true; out.push(my[index]!, their[index]!); }
       }
     } else {
-      // Taking lines away gives way to writing in them.
+      // Taking lines away gives way to writing in them, and one that the other left as it was goes.
+      const [mine, others] = [align(slice, my), align(slice, their)];
+      const without = (side: string[], at: (number | null)[], other: (number | null)[]) => { const gone = new Set(at.filter((_, index) => other[index] === null)); return side.filter((_, index) => !gone.has(index)); };
+      [my, their] = [without(my, mine, others), without(their, others, mine)];
       both ||= my.length > 0 && their.length > 0;
-      out.push(...added);
+      out.push(...added());
     }
   }
   return { text: [...out, ...base.slice(at)].join('\n'), both };

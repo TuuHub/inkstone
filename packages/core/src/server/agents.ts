@@ -1271,9 +1271,9 @@ export class Agents {
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
         reader: {
           knows: (body) => {
-            const had = this.seen.boards(agent.id, body);
+            const [had, drawnOf] = [this.seen.boards(agent.id, body), this.seen.drawn(agent.id)];
             // What it last read of a board says more than the code it once wrote for it.
-            return (board, file) => { const [drawn, read] = [this.seen.drawn(agent.id, file), had.get(board)]; return drawn || read ? { ...drawn, ...read } : null; };
+            return (board, file) => { const [drawn, read] = [drawnOf(file), had.get(board)]; return drawn || read ? { ...drawn, ...read } : null; };
           },
           saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words),
         },

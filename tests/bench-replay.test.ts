@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { again, byTask, learn, type Kept, type Said } from '../bench/board/replay.ts';
+import { again, byTask, learn, otherwise, recorder, type Kept, type Said } from '../bench/board/replay.ts';
 
 const said = (n: number, name: string, input: Record<string, unknown>, answer: unknown, error = false): Said => ({ n, task: null, name, input, error, answer: typeof answer === 'string' ? answer : JSON.stringify(answer) });
 
@@ -68,4 +71,78 @@ test('a call that is answered otherwise now is told of, and so is one that does 
   expect(made.differed.map((one) => [one.n, one.how])).toEqual([[2, 'refused now'], [3, 'another answer'], [4, 'refused now']]);
   // `a` is the agent's own name for an item, and stays in what is asked after.
   expect(made.said[3]!.input.board).toEqual({ items: [{ id: 'b', text: 'a' }] });
+});
+
+test('when the server says it was is nothing to tell of, and a time somebody wrote is', () => {
+  const now = (answer: unknown, then: unknown) => otherwise(new Map(), { error: false, answer: JSON.stringify(answer) }, { error: false, answer: JSON.stringify(then) });
+  const [one, two] = ['2026-01-01T10:00:00.000Z', '2026-01-02T10:00:00.000Z'];
+  const times = (at: string) => ({ updated_at: at, scheduled: { at }, comments: [{ at, replies: [] }], agents: [{ createdAt: at }] });
+  expect(now(times(one), times(two))).toBeNull();
+  expect(now({ items: [{ id: 'a', kind: 'rect', text: one }] }, { items: [{ id: 'a', kind: 'rect', text: two }] })).toBe('another answer');
+  expect(now({ updated_at: one, markdown: `Due ${one}` }, { updated_at: two, markdown: `Due ${two}` })).toBe('another answer');
+});
+
+test('a call that could not be passed on is written down, as one that no tool did', async () => {
+  // A port that was just given back: nothing listens there.
+  const gone = Bun.serve({ port: 0, fetch: () => new Response() });
+  const at = `http://localhost:${gone.port}`;
+  await gone.stop(true);
+  const kept: Kept[] = [];
+  const proxy = recorder(0, at, (entry) => { kept.push(entry); });
+  try {
+    const response = await fetch(`http://localhost:${proxy.port}/mcp`, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: {} } }) });
+    expect(response.status).toBe(502);
+    expect(kept).toEqual([{ n: 1, outside: expect.stringContaining('write was not answered') }]);
+  } finally {
+    await proxy.stop(true);
+  }
+});
+
+test('a folder that holds a run is not served into again', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ink-bench-'));
+  try {
+    writeFileSync(join(dir, 'run.json'), '{}');
+    writeFileSync(join(dir, 'calls.jsonl'), 'kept\n');
+    const free = Bun.serve({ port: 0, fetch: () => new Response() });
+    const { port } = free;
+    await free.stop(true);
+    const served = Bun.spawn([process.execPath, 'bench/board/bench.ts', 'serve', '--port', String(port), '--out', dir], { cwd: join(import.meta.dir, '..'), stdout: 'ignore', stderr: 'pipe', timeout: 30_000 });
+    expect(await new Response(served.stderr).text()).toContain('holds a run already');
+    expect(await served.exited).not.toBe(0);
+    expect(readFileSync(join(dir, 'calls.jsonl'), 'utf8')).toBe('kept\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 40_000);
+
+test('a version that happens to be all numbers is still what the server names now', async () => {
+  const read = (version: string) => said(1, 'read', { post: OLD.post }, { version });
+  const written = said(2, 'write', { post: OLD.post, version: '0123456789' }, { changed: true });
+  const asked: Record<string, unknown>[] = [];
+  await again([read('0123456789'), written], new Map(), async (_name, input) => [read('9876543210-12345678'), written][asked.push(input) - 1]!);
+  expect(asked[1]!.version).toBe('9876543210-12345678');
+});
+
+test('a name the agent made up is left as it is, though it looks like one of the server’s', async () => {
+  const [mine, other] = ['aaaaaaaa-1111-4111-8111-111111111111', 'bbbbbbbb-2222-4222-8222-222222222222'];
+  const items = (id: string) => ({ board: 1, items: [{ id, kind: 'rect' }] });
+  const calls = [
+    said(1, 'write', { board: items(mine) }, { changed: true }),
+    said(2, 'read', { widget: 'a' }, items(mine)),
+    said(3, 'write', { board: items(mine) }, { changed: true }),
+  ];
+  const now = [calls[0]!, said(2, 'read', {}, items(other)), calls[2]!];
+  const asked: Record<string, unknown>[] = [];
+  const made = await again(calls, new Map(), async (_name, input) => now[asked.push(input) - 1]!);
+  expect(made.differed.map((one) => one.n)).toEqual([2]);
+  expect(asked[2]).toEqual(calls[2]!.input);
+});
+
+test('an attachment is of the task that used its address, whatever its title looks like', () => {
+  const chain = [
+    said(1, 'attach', { code: 'a', title: 'deadbeef' }, { address: addressOf(OLD), markdown: `:::widget {src="${addressOf(OLD)}" title="deadbeef"}\n:::` }),
+    said(2, 'write', { post: NEW.post, markdown: 'deadbeef' }, { changed: true }),
+    said(3, 'write', { post: OLD.post, markdown: addressOf(OLD) }, { changed: true }),
+  ];
+  expect(byTask(chain, { a: OLD.post, b: NEW.post }, {}).map((one: Kept) => ('task' in one ? one.task : null))).toEqual(['a', 'b', 'a']);
 });

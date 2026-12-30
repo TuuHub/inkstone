@@ -180,29 +180,140 @@ function byItself(main: string): { plain: string; bold: string } {
 }
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-/** An SVG piece by piece: a comment, words kept as they stand, a tag, another mark, or words. */
-const PIECE = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<(\/?)([^\s/>!?]+)[^>]*?(\/?)>|<[^>]*>|([^<]+)/gu;
 const named = (said: string) => said.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/giu, (all, hex?: string, number?: string, name?: string) => {
   const code = hex ? Number.parseInt(hex, 16) : Number(number);
   return name ? ENTITIES[name.toLowerCase()]! : code <= 0x10FFFF ? String.fromCodePoint(code) : all;
 });
-/** What an SVG writes in its `<text>`. Typst sets that with the fonts of the page, so they need its letters too. */
-function writtenIn(svg: string): string {
-  let within = 0;
-  let unseen = 0;
-  let written = '';
-  for (const [, kept, closing, tag, empty, words = ''] of svg.matchAll(PIECE)) {
-    if (tag === undefined) {
-      if (within > 0 && !unseen) written += kept ?? named(words);
-    } else if (empty) continue;
-    else if (/^(?:[\w-]+:)?text$/u.test(tag)) within += closing ? -1 : 1;
-    // What a picture says about itself is not drawn.
-    else if (/^(?:[\w-]+:)?(?:title|desc|metadata)$/u.test(tag)) unseen += closing ? -1 : 1;
+interface Tag { name: string; closing: boolean; empty: boolean; said: Map<string, string> }
+/** What a tag is made of, each read from where it stands. */
+const NAME = /[^\s/>!?]*/uy;
+const BETWEEN = /[\s/]*/uy;
+const ATTRIBUTE = /[^\s/>=]*/uy;
+const BLANK = /\s*/uy;
+const BARE = /[^\s>]*/uy;
+/**
+ * An SVG piece by piece: words, or a tag. Anybody may have written it, so each
+ * letter is read once, and what begins and never ends is the end of it.
+ */
+function* pieces(svg: string): Generator<string | Tag> {
+  let at = 0;
+  const run = (what: RegExp) => { what.lastIndex = at; const [found] = what.exec(svg)!; at += found.length; return found; };
+  while (at < svg.length) {
+    const open = svg.indexOf('<', at);
+    if (open !== at) {
+      const to = open < 0 ? svg.length : open;
+      yield named(svg.slice(at, to));
+      at = to;
+      continue;
+    }
+    // A comment, or words kept as they stand.
+    const [from, till] = [['<!--', '-->'], ['<![CDATA[', ']]>']].find(([begun]) => svg.startsWith(begun!, at)) ?? [];
+    if (from) {
+      const end = svg.indexOf(till!, at + from.length);
+      if (end < 0) return;
+      if (till === ']]>') yield svg.slice(at + from.length, end);
+      at = end + till!.length;
+      continue;
+    }
+    const closing = svg[at + 1] === '/';
+    at += closing ? 2 : 1;
+    const name = run(NAME);
+    const said = new Map<string, string>();
+    // A quoted word may have a `>` in it.
+    while (name) {
+      run(BETWEEN);
+      if (at >= svg.length) return;
+      if (svg[at] === '>') break;
+      const attribute = run(ATTRIBUTE);
+      run(BLANK);
+      if (svg[at] !== '=') continue;
+      at += 1;
+      run(BLANK);
+      const quote = svg[at];
+      if (quote !== '"' && quote !== "'") { said.set(attribute, run(BARE)); continue; }
+      const end = svg.indexOf(quote, at + 1);
+      if (end < 0) return;
+      said.set(attribute, named(svg.slice(at + 1, end)));
+      at = end + 1;
+    }
+    const end = svg.indexOf('>', at);
+    if (end < 0) return;
+    if (name) yield { name, closing, empty: svg[end - 1] === '/', said };
+    at = end + 1;
   }
-  return written;
 }
+
+/** What `url(#…)` points at, in a tag or a style sheet. */
+const pointed = (said: string) => Array.from(said.matchAll(/url\(\s*["']?#([^\s"'()]+)/gu), ([, id]) => id!);
+/** Whether a tag takes what is in it from view. What its `style` says goes before what else it says. */
+function hides(said: Map<string, string>, restyled: boolean): boolean {
+  // A style sheet may show what the tag alone would hide.
+  let display = restyled ? undefined : said.get('display');
+  for (const one of said.get('style')?.split(';') ?? []) {
+    const [name, value] = one.split(':');
+    if (name!.trim() === 'display') display = value;
+  }
+  return display?.trim().startsWith('none') ?? false;
+}
+
+/**
+ * What an SVG draws of its `<text>`. Typst sets that with the fonts of the page,
+ * so they need its letters too.
+ */
+function writtenIn(svg: string): string {
+  const restyled = /<(?:[\w-]+:)?style/u.test(svg) && svg.includes('display');
+  // The picture in parts that are shown or not as one. Each lists what is shown where it is: parts by number, or by id.
+  const shows: (number | string)[][] = [[]];
+  const ids = new Map<string, number>();
+  const written: [part: number, words: string][] = [];
+  const top = { part: 0, text: false, about: false, style: false };
+  const open = [top];
+  for (const piece of pieces(svg)) {
+    const here = open.at(-1)!;
+    if (typeof piece === 'string') {
+      // What a picture says about itself is not drawn.
+      if (here.text && !here.about) written.push([here.part, piece]);
+      if (here.style) for (const id of pointed(piece)) shows[0]!.push(id);
+      continue;
+    }
+    if (piece.closing) {
+      if (open.length > 1) open.pop();
+      continue;
+    }
+    const { said } = piece;
+    const tag = piece.name.slice(piece.name.indexOf(':') + 1);
+    // What is defined, or taken from view, is drawn only where something points at it.
+    const away = tag === 'defs' || hides(said, restyled);
+    const id = said.get('id');
+    let { part } = here;
+    if (away || id !== undefined) {
+      part = shows.push([]) - 1;
+      if (!away) {
+        shows[here.part]!.push(part);
+        if (!ids.has(id!)) ids.set(id!, part);
+      }
+    }
+    for (const [name, value] of said) {
+      if ((name === 'href' || name === 'xlink:href') && value.startsWith('#')) shows[part]!.push(value.slice(1));
+      else for (const at of pointed(value)) shows[part]!.push(at);
+    }
+    if (!piece.empty) open.push({ part, text: here.text || tag === 'text', about: here.about || tag === 'title' || tag === 'desc' || tag === 'metadata', style: tag === 'style' });
+  }
+  const shown = new Set([0]);
+  for (const part of shown) {
+    for (const next of shows[part]!) {
+      const found = typeof next === 'number' ? next : ids.get(next);
+      if (found !== undefined) shown.add(found);
+    }
+  }
+  return written.filter(([part]) => shown.has(part)).map(([, words]) => words).join('');
+}
+const BOLD = /font-weight\s*[=:]\s*(?:["']\s*)?(?:bold|[6-9]00)/u;
+/** All that is said of `font` at one place, gone through once. */
+const FONT = /(?<![\w-])font\s*:([^;"'{}<>]*)/gu;
+const HEAVY = /(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
 /** Said by itself, or among the other words of `font`. */
-const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)|(?<![\w-])font\s*:[^;"'{}<>]*?(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
+const isBold = (svg: string): boolean => BOLD.test(svg) || Array.from(svg.matchAll(FONT)).some(([, said]) => HEAVY.test(said!));
 
 /** The faces that are named in the source, as far as it and the SVG pictures on its pages need them. `needs`: letters that have to have a shape. `lacks`: those no face claims. */
 export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string, svgs: string[] = []): { fonts: Font[]; needs: string; lacks: string } {
@@ -234,7 +345,7 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   apart(latin, latin === 'Geist Mono' ? ['400', '700'] : ['400', '700', '400i', '700i'], all);
   const more = byItself(main);
   joined(far, '400', others(main + more.plain + drawn));
-  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => BOLD.test(svgs[index]!)).join('')));
+  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => isBold(svgs[index]!)).join('')));
   if (far !== 'LXGW WenKai') joined('LXGW WenKai', '400', others(parts(main, /_(?:\\.|[^_\\\n])+_/gu, /#emph\[(?:\\.|[^\]\\])*\]/gu)));
   const code = parts(main, /(`+)[\s\S]+?\1/gu, /#?raw\(.*$/gmu);
   if (code && latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));

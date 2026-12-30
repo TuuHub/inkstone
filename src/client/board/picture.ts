@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
 import { textIn } from '#text/yjs.ts';
-import { liveName, readLive, tookLive } from '#widgets/board-live.ts';
+import { baseOf, begunIn, joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { boardCode, boardFrom, boardIds, isBoard } from '#widgets/board.ts';
 import { api, Refused } from '../api.ts';
 import { say } from '../ui/ui.tsx';
@@ -69,6 +69,7 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
     // Moved, a block is taken out and put in anew.
     return (elements = still.length ? still : widgetsIn(text).filter((element) => nameIn(element) === known));
   };
+  const begun = begunIn(doc);
   /** The boards of the text, each with which it is (`boardIds`, board.ts). */
   const boards = async () => {
     const all = await Promise.all(widgetsIn(text).map(async (element) => {
@@ -78,16 +79,30 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       return { element, name: of, code: of ? await codeOf(of).catch(gone) : '' };
     }));
     const some = all.filter(({ code }) => reads(code));
-    const ids = boardIds(some);
+    const ids = boardIds(some, begun);
     return some.map((board, index) => ({ ...board, id: ids[index]! }));
   };
-  const id = (await boards()).find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
+  const found = await boards();
+  const id = found.find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
+  doc.transact(() => {
+    for (const board of found) {
+      // One that cannot go by the id it says is begun at once: it is known by this one from now on.
+      const said = boardFrom(board.code);
+      if (said.id !== undefined && said.id !== board.id && !begun(board.id)) joinLive(doc.getMap(liveName(board.id)), boardCode({ ...said, id: board.id }));
+    }
+  });
   /** Every block of it: also one of several that was moved, and one that was both moved and pictured anew. */
   const find = async () => {
     // Moved, one of several is another element while the others are still the same.
     if (there().length) return (elements = [...new Set([...elements, ...widgetsIn(text).filter((element) => nameIn(element) === known)])]);
-    return (elements = (await boards()).filter((board) => board.id === id).map((board) => board.element));
+    return (elements = (await boards()).filter((board) => board.id === id && isLast(board.code)).map((board) => board.element));
   };
+  /**
+   * Whether this is the picture the map was last brought together with, which
+   * whoever puts one in the text says in the same stroke (`tookLive`). Another
+   * board that has only come to have the id, as after this one was deleted, is not.
+   */
+  const isLast = (code: string) => boardCode({ ...boardFrom(code), id }) === baseOf(doc.getMap(liveName(id)));
   const now = () => { const [first] = there(); return first ? nameIn(first) : null; };
   let tell: ((code: string) => void) | null = null;
   let looking: Promise<void> | null = null;
@@ -176,8 +191,8 @@ export function keepPicture(map: Y.Map<unknown>, id: string, place: Place): Pict
   let free = () => {};
   const done = new Promise<void>((resolve) => { free = resolve; });
   const now = () => { const board = readLive(map); return board && boardCode({ ...board, id }); };
-  /** Whether a code says the board as it now is, however it is written. */
-  const says = (held: string, code: string) => { try { return boardCode({ ...boardFrom(held), id }) === code; } catch { return false; } };
+  /** Whether a code says the board as it now is, however it is written. One that says another's id does not: it is to say its own. */
+  const says = (held: string, code: string) => { try { const board = boardFrom(held); return boardCode({ ...board, id: board.id ?? id }) === code; } catch { return false; } };
   const later = (ms: number) => { window.clearTimeout(timer); timer = window.setTimeout(() => void take(), ms); };
 
   async function once(): Promise<void> {

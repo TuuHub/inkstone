@@ -1,8 +1,9 @@
 // Two changed one board, each with their own copy of its code: `mergeBoards` (widgets/board.ts),
-// for every pair of changes out of a list, one or two of them on each side. And a row that is
+// for every pair of changes out of a list, one or two of them on each side, and for a few that make
+// more than a board or a thing on it holds. And a row that is
 // dragged, `moved` (widgets/board-rows.ts), for every text of up to four lines out of a few.
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
-const { boardCode, boardFrom, mergeBoards } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
+const { boardCode, boardFrom, mergeBoards, patchBoard } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
 const { moved, rowsOf } = await import(`${root}/packages/widgets/src/board-rows.ts`) as typeof import('#widgets/board-rows.ts');
 type Board = ReturnType<typeof boardFrom>;
 type Item = Board['items'][number] & Record<string, unknown>;
@@ -73,6 +74,33 @@ for (const [does, mine, theirs] of [['I put one in, they take the definition awa
 }
 // Where nothing is of that kind, it goes.
 if (mergeBoards(bare, bare, dropped).parts) note('what-is-taken-is-gone', () => 'a definition that nothing is of');
+
+// --- More than a board, or a thing on it, holds ----------------------------------------------------
+
+const card = (id: string, more: object = {}) => ({ id, kind: 'card', x: 0, y: 0, ...more });
+const code = (id: string) => ({ id, kind: 'html', x: 0, y: 0, code: '<p>x</p>' });
+const boardOf = (items: object[]) => boardFrom(JSON.stringify({ board: 1, items }));
+const some = boardOf([card('a', { text: 'was' })]);
+for (const [mineText, theirText] of [['m'.repeat(6000), 't'.repeat(6000)], [`${'m\n'.repeat(3000)}`, `${'t\n'.repeat(3000)}`], ['m'.repeat(10_000), '\u{1F600}'.repeat(5000)]] as const) {
+  const said = () => `words of ${mineText.length} and ${theirText.length}`;
+  try {
+    const both = mergeBoards(some, boardOf([card('a', { text: mineText })]), boardOf([card('a', { text: theirText, x: 40 })]));
+    const all = both.items.map((item) => item.text ?? '').join('\n').replaceAll('\n', '');
+    if (!all.includes(mineText.replaceAll('\n', '')) || !all.includes(theirText.replaceAll('\n', ''))) note('no-words-are-dropped', said);
+    if ((both.items[0] as { x: number }).x !== 40) note('what-one-changed-stays', said);
+    boardFrom(boardCode(both));
+  } catch (error) { note('what-comes-of-it-is-a-board', () => `${said()}: ${String(error)}`); }
+}
+const pages = Array.from({ length: 49 }, (_, index) => code(`h${index}`));
+for (const [full, one, other] of [[boardOf(pages), boardOf([...pages, code('mine')]), boardOf([...pages, code('theirs')])]] as const) {
+  try {
+    const both = mergeBoards(full, one, other);
+    if (!of(both, 'mine') || !of(both, 'theirs')) note('what-one-put-in-is-there', () => 'over the most html items');
+    // And it can still be changed, and brought back under.
+    boardFrom(boardCode(patchBoard(both, JSON.stringify({ board: 1, items: [{ id: 'mine', gone: true }] }))));
+    mergeBoards(full, both, full);
+  } catch (error) { note('what-comes-of-it-is-a-board', () => `over the most html items: ${String(error)}`); }
+}
 
 // --- A row that is dragged -------------------------------------------------------------------------
 

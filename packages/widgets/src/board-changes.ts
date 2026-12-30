@@ -2,6 +2,7 @@
 // changed on it: which things came, which went, which are other than they were,
 // and which of their words.
 
+import { turned } from './board-routes.ts';
 import type { Board, Item, Node } from './board.ts';
 
 export interface BoardChanges {
@@ -17,7 +18,8 @@ const same = (was: Item, now: Item): boolean => {
   return [...new Set([...Object.keys(a!), ...Object.keys(b!)])].every((key) => JSON.stringify(a![key]) === JSON.stringify(b![key]));
 };
 
-const covers = (a: Node, b: Node) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const meet = (a: Node, b: Node) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const covers = (a: Node, b: Node) => meet(turned(a, a.rotate), turned(b, b.rotate));
 
 export function boardChanges(was: Board, now: Board): BoardChanges {
   const before = new Map(was.items.map((item) => [item.id, item]));

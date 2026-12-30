@@ -7,9 +7,10 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 
-import { boardFrom, GROUPS, type Board, type Item, type Line, type Node, type Tone } from '#widgets/board.ts';
+import { fitted } from '../../packages/core/src/shared/fitted.ts';
+import { boardFrom, GROUPS, type Board, type End, type Item, type Line, type Node, type Tone } from '#widgets/board.ts';
 
 export const CHECKS = ['board', 'overlap', 'clipped', 'through', 'label', 'lines', 'align', 'words', 'links', 'kept', 'asked'] as const;
 export type Check = (typeof CHECKS)[number];
@@ -69,6 +70,8 @@ interface Drawn {
     id: string; box: Box; words: Words[]; clipped: string[];
     /** How tall it is before it is turned: `box` is what goes round it once it is. */
     tall: number;
+    /** Whether anything of it is to be seen. What is not is in the way of nothing. */
+    shown: boolean;
     /** Whether something of it is painted that nothing shows through. */
     solid: boolean;
     /** Where its words and what is painted of it are. */
@@ -81,7 +84,7 @@ interface Drawn {
     undated: string | null;
   }[];
   /** `shown`: whether the line itself is to be seen, its words aside. */
-  lines: { id: string; shown: boolean; points: [number, number][]; label: { said: string; box: Box } | null }[];
+  lines: { id: string; shown: boolean; points: [number, number][]; label: { words: Words[]; box: Box } | null }[];
 }
 
 /** Runs in the page, so it takes nothing from around it. */
@@ -97,10 +100,13 @@ function measure(): Drawn {
     const words: Words[] = [];
     let last: globalThis.Node | null = null;
     const clipped = new Set<string>();
+    const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
     const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const said = text.textContent!.trim();
       if (!said || !text.parentElement!.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const ink = getComputedStyle(text.parentElement!);
+      if (none(text.parentElement instanceof SVGElement ? ink.fill : ink.color)) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       const at = boxOf(range.getBoundingClientRect());
@@ -118,7 +124,6 @@ function measure(): Drawn {
       if ((overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) || (overflowY !== 'visible' && element.scrollHeight > element.clientHeight + 1)) clipped.add(element.textContent.trim().slice(0, 30));
     }
     // A shape may be painted beside the box its words are in.
-    const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
     const painted = [...cell.querySelectorAll('*')].filter((element) => {
       if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
       const style = getComputedStyle(element);
@@ -137,10 +142,12 @@ function measure(): Drawn {
     const all = [...paint, ...words.map((word) => word.box)];
     const [left, top] = [Math.min(...all.map((at) => at.x)), Math.min(...all.map((at) => at.y))];
     const seen = all.length ? { x: left, y: top, w: Math.max(...all.map((at) => at.x + at.w)) - left, h: Math.max(...all.map((at) => at.y + at.h)) - top } : box;
+    // A picture has neither words nor paint of its own.
+    const shown = all.length > 0 || [...holder.querySelectorAll('img, video, canvas, iframe')].some((element) => element.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
     const input = holder.querySelector('.astryx-text-input');
     const first = holder.querySelector('.ink-timeline.ink-dated>li:first-child');
     const undated = first && !first.querySelector('b')!.textContent!.trim() ? first.querySelector('p')!.textContent!.trim() : null;
-    return { id: cell.getAttribute('data-cell-id')!, box, tall: holder.height.baseVal.value, solid, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
+    return { id: cell.getAttribute('data-cell-id')!, box, tall: holder.height.baseVal.value, shown, solid, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
   });
   const lines = [...document.querySelectorAll('.x6-edge[data-cell-id]')].map((cell) => {
     const path = cell.querySelector<SVGPathElement>('path.ink-line')!;
@@ -153,7 +160,10 @@ function measure(): Drawn {
     const label = cell.querySelector('.x6-edge-label');
     const { stroke, strokeWidth, strokeOpacity } = getComputedStyle(path);
     const shown = path.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && stroke !== 'none' && stroke !== 'transparent' && !/(?:\/|rgba\([^)]*,) ?0\)$/u.test(stroke) && parseFloat(strokeWidth) > 0 && Number(strokeOpacity) > 0;
-    return { id: cell.getAttribute('data-cell-id')!, shown, points, label: label ? { said: label.textContent!.trim(), box: boxOf(label.getBoundingClientRect()) } : null };
+    const at = label && boxOf(label.getBoundingClientRect());
+    // By its lines, so that they are read as those of a thing are. An empty one holds a sign that is not seen.
+    const words = [...label?.querySelectorAll('.v-line:not(.v-empty-line)') ?? []].map((one, index) => ({ said: one.textContent!.trim(), box: at!, goesOn: index > 0 }));
+    return { id: cell.getAttribute('data-cell-id')!, shown, points, label: at ? { words, box: at } : null };
   });
   return { nodes, lines };
 }
@@ -172,6 +182,8 @@ const NEAR = 200;
 const UNSEEN = 2;
 /** What one line of words takes, however little height a shape was given for it. */
 const ONE_LINE = 40;
+/** A point this near to a box is on it. */
+const ON = 4;
 /** A thing in a frame that comes nearer to its edge than this looks stuck to it. */
 const TOUCHING = 4;
 const touches = (frame: Box, b: Box) => Math.min(b.x - frame.x, b.y - frame.y, frame.x + frame.w - b.x - b.w, frame.y + frame.h - b.y - b.h) < TOUCHING;
@@ -264,11 +276,14 @@ const ringed = (inner: Box, outer: Box) => Array.from({ length: 32 }, (_, at) =>
 });
 const pairs = <T>(all: T[]): [T, T][] => all.flatMap((one, at) => all.slice(at + 1).map((other): [T, T] => [one, other]));
 
-/** Digits in a circle, or with a full stop of their own. Made plain, they would run into the number beside them. */
-const MARKERS = /([\u2460-\u2473\u2488-\u249b\u24ea\u3251-\u325f\u32b1-\u32bf]+)/u;
+/**
+ * Digits in a circle, or with a full stop of their own. Made plain, they would run into the number beside them.
+ * And those that are raised or lowered: `x²` is not `x2`.
+ */
+const MARKERS = /([\u00b2\u00b3\u00b9\u2070-\u209f\u2460-\u2473\u2488-\u249b\u24ea\u3251-\u325f\u32b1-\u32bf]+)/u;
 /**
  * As words are compared: width, case, blanks and the commas of thousands make no difference. A blank
- * between two numbers does, and so does a circle round a digit.
+ * between two numbers does, and so does a circle round a digit or where it stands.
  */
 const plain = (said: string) => said.split(MARKERS).map((part, at) => (at % 2 ? part : part.normalize('NFKC'))).join('').toLowerCase()
   .replace(/(?<=\d),(?=\d{3})/gu, '').replace(/[^\S\n]+/gu, ' ').replace(/(?<!\d\.?) | (?!\d)/gu, '');
@@ -287,22 +302,31 @@ const has = (text: string, word: Word): boolean => [word].flat().some((one) => {
 });
 
 /** What a board is to show once the follow-up is done to it: what that asks, and the words of the first drawing that it leaves. */
-export function followUp({ id, title, set, loose, words, links, then }: Task & { then: Then }): Task {
+export function followUp({ id, title, set, loose, words, links, inside, then }: Task & { then: Then }): Task {
   const { gone = [], cut, ...asks } = then;
   const stays = (word: Word) => ![...gone, ...then.absent ?? []].some((away) => [word].flat().some((one) => has(plain(one), away)));
   const all = [...words.filter(stays), ...then.words];
   const once = <T>(said: T[]) => [...new Map(said.map((one) => [JSON.stringify(one), one])).values()];
   const still = cut && (links ?? []).filter((link) => link.every(stays) && !cut.some((away) => JSON.stringify(away) === JSON.stringify(link)));
-  return { ...asks, id, title, set, loose, words: once(all), ...(still ? { links: once([...still, ...asks.links ?? []]) } : {}) };
+  // What was to be in a frame is to be there still, unless it goes, or is now to be in another.
+  const moved = Object.values(asks.inside ?? {}).flat();
+  const held = Object.entries(inside ?? {}).filter(([name]) => stays(name)).map(([name, all]): [string, string[]] => [name, all.filter((word) => stays(word) && !moved.includes(word))]);
+  const frames = new Map(held);
+  for (const [name, more] of Object.entries(asks.inside ?? {})) frames.set(name, once([...frames.get(name) ?? [], ...more]));
+  const within = [...frames].filter(([, all]) => all.length);
+  return { ...asks, id, title, set, loose, words: once(all), ...(still ? { links: once([...still, ...asks.links ?? []]) } : {}), ...(within.length ? { inside: Object.fromEntries(within) } : {}) };
 }
 
 function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: Drawn): Omit<Record<Check, string[]>, 'board'> {
   const items = new Map(board.items.map((item) => [item.id, item]));
   const kind = (id: string) => items.get(id)!.kind;
   const line = (id: string) => items.get(id) as Line;
+  const labels = lines.map(({ label: own }) => own && { said: read(own.words).map((one) => one.said).join('\n'), box: own.box });
+  /** What a reader can see of the things: the rest overlaps nothing and is in the way of nothing. */
+  const there = nodes.filter((node) => node.shown);
   const said = new Map(nodes.map(({ id, words }) => [id, plain(read(words).map((one) => one.said).join('\n'))]));
   const saying = (word: Word) => nodes.filter(({ id }) => has(said.get(id)!, word));
-  const things = nodes.filter(({ id }) => kind(id) !== 'frame');
+  const things = there.filter(({ id }) => kind(id) !== 'frame');
   const frames = nodes.filter(({ id }) => kind(id) === 'frame');
   const titles = frames.flatMap(({ id, words }) => words.map((word) => ({ id, box: word.box })));
   // A line nobody sees joins nothing and is in the way of nothing. Its words are judged all the same.
@@ -327,7 +351,7 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     return bare(words.id) && round(oval.id) && readable(words, oval) && !words.words.some((one) => oval.words.some((other) => meet(one.box, other.box)));
   };
 
-  const overlap = pairs(nodes).flatMap(([a, b]) => {
+  const overlap = pairs(there).flatMap(([a, b]) => {
     if (!meet(a.box, b.box)) return [];
     const [frame, other] = kind(a.id) === 'frame' && holds(a.box, b.box) ? [a, b] : kind(b.id) === 'frame' && holds(b.box, a.box) ? [b, a] : [];
     if (!frame) return meant(a, b) ? [] : [`${a.id} and ${b.id} overlap`];
@@ -353,7 +377,8 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     ...things.filter((node) => joins(id, node.id) && beside(points, node.box) > 8).map((node) => `line ${id} runs along the side of ${node.id}, which it joins`),
   ]);
 
-  const label = lines.flatMap(({ id, points, label: own }, at) => {
+  const label = lines.flatMap(({ id, points }, at) => {
+    const own = labels[at];
     if (!own) return [];
     const by = [
       ...[...things, ...titles].filter((node) => meet(node.box, own.box)).map((node) => node.id),
@@ -400,7 +425,7 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     const own = framed ? box : seen;
     return new Map((from && to ? [0, 0.5, 1] : from ? [0] : to ? [1] : [0.5]).map((part) => [part, own[at] + own[size] * part]));
   };
-  const align = pairs(nodes.filter(({ id }) => !task.loose?.includes(id))).flatMap(([a, b]) => {
+  const align = pairs(there.filter(({ id }) => !task.loose?.includes(id))).flatMap(([a, b]) => {
     if (holds(a.box, b.box) || holds(b.box, a.box) || apart(a.box, b.box) > NEAR) return [];
     // A frame and what is beside it line up by their edges. Nobody sees where the middle of a frame is.
     const parts = (kind(a.id) === 'frame') === (kind(b.id) === 'frame') ? [0, 0.5, 1] : [0, 1];
@@ -421,12 +446,23 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     });
   });
 
-  const written = [...said.values(), ...lines.map(({ label: own }) => plain(own?.said ?? ''))].join('\n');
+  const written = [...said.values(), ...labels.map((own) => plain(own?.said ?? ''))].join('\n');
   const words = task.words.filter((word) => !has(written, word)).map((word) => `"${[word].flat()[0]}" is not to be seen`);
 
   const named = new Set((task.links ?? []).flat().flatMap((word) => saying(word).map(({ id }) => id)));
-  const ways = strokes.map(({ id }) => line(id)).flatMap(({ from, to, head }) => {
-    if (typeof from !== 'string' || typeof to !== 'string') return [];
+  /**
+   * The thing an end of a line is at. A point is at what it lies on, the topmost of several: a frame only by
+   * its edge, as inside it there is nothing of it to reach.
+   */
+  const at = (end: End): string | undefined => {
+    if (typeof end === 'string') return end;
+    const on = ({ box }: { box: Box }, by: number) => inside([end], box, by) > 0;
+    const top = (all: Drawn['nodes']) => all.toSorted((a, b) => depth.get(b.id)! - depth.get(a.id)!)[0]?.id;
+    return top(things.filter((node) => on(node, ON))) ?? top(there.filter((node) => kind(node.id) === 'frame' && on(node, ON) && !on(node, -ON)));
+  };
+  const ways = strokes.map(({ id }) => line(id)).flatMap((one) => {
+    const [from, to, head] = [at(one.from), at(one.to), one.head];
+    if (from === undefined || to === undefined) return [];
     return head === false ? [[from, to], [to, from]] as const : [[from, to]] as const;
   });
   const reaches = (from: string, to: string) => {
@@ -458,7 +494,9 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     const before = was as unknown as Record<string, unknown>;
     return ['kind', 'x', 'y', 'w', 'h', 'text', 'tone', 'from', 'to', 'head']
       .filter((field) => !may.has(field) && JSON.stringify(before[field]) !== JSON.stringify(now[field]))
-      .map((field) => `${was.id}: its ${field} was changed`);
+      .map((field) => `${was.id}: its ${field} was changed`)
+      // However it was made so: what is not seen is not there to a reader.
+      .concat(was.kind === 'line' && lines.some((one) => one.id === was.id && !one.shown) ? [`${was.id}: it cannot be seen now`] : []);
   });
 
   /** Whether each comes further on than the one before, going one way. */
@@ -496,6 +534,12 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
 
 // --- Drawing --------------------------------------------------------------------------------------
 
+/** Whether a reader on this computer would be sent the site's Chinese letters. The scoring page has no site to take them from. */
+export async function noLetters(page: Page): Promise<boolean> {
+  await page.evaluate(fitted);
+  return page.evaluate(() => Boolean(document.querySelector('link[href$="/face-han.css"]')));
+}
+
 export interface Scorer {
   /** `codes`: the boards that stand in the task's post. Gives what is wrong, and the picture that was measured. */
   score: (task: Task, codes: string[]) => Promise<{ found: Found; png: Buffer | null }>;
@@ -508,6 +552,9 @@ export async function openScorer(): Promise<Scorer> {
   const { stdout: script } = await promisify(execFile)('bun', ['build', entry, '--target=browser', '--format=iife', '--loader=.woff2:dataurl', '--loader=.css:text'], { maxBuffer: 64 * 1024 * 1024 });
   // `CHROMIUM`: another browser than the one Playwright came with.
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  const first = await browser.newPage();
+  if (await noLetters(first)) console.warn('This computer has no Chinese letters of its own: Chinese is not measured as a reader sees it. Install Noto Sans CJK SC.');
+  await first.close();
 
   async function drawn(board: Board): Promise<{ seen: Drawn; png: Buffer }> {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -532,11 +579,11 @@ export async function openScorer(): Promise<Scorer> {
     async score(task, codes) {
       const nothing = (why: string[]) => ({ found: Object.fromEntries(CHECKS.map((check) => [check, check === 'board' ? why : null])) as Found, png: null });
       const boards: Board[] = [];
-      /** The things that were given a height of their own. */
-      const sized = new Set<string>();
+      /** Of each board, the things that were given a height of their own. */
+      const heights = new Map<Board, Set<string>>();
       for (const code of codes) {
         try { boards.push(boardFrom(code)); } catch (error) { return nothing([`the board is invalid: ${(error as Error).message}`]); }
-        for (const item of (JSON.parse(code) as { items: { id: string; h?: number }[] }).items) if (item.h !== undefined) sized.add(item.id);
+        heights.set(boards.at(-1)!, new Set((JSON.parse(code) as { items: { id: string; h?: number }[] }).items.flatMap((item) => (item.h === undefined ? [] : [item.id]))));
       }
       // Of several, the one that has most of what was there.
       const shared = (board: Board) => board.items.filter((item) => task.seed?.some((was) => was.id === item.id)).length;
@@ -548,7 +595,7 @@ export async function openScorer(): Promise<Scorer> {
         // What runs in a frame of its own cannot be measured, so it is not passed.
         ...board.items.filter((item) => item.kind === 'html').map((item) => `${item.id} is html, which is not measured`),
       ];
-      return { found: { board: problems, ...judge(task, board, sized, seen) }, png };
+      return { found: { board: problems, ...judge(task, board, heights.get(board)!, seen) }, png };
     },
     close: () => browser.close(),
   };

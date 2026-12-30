@@ -125,11 +125,22 @@ test('a chart is drawn in colours of the interface, whatever was made of its wor
 });
 
 test('a value that cannot be read is said within the plot, wherever the others lie', () => {
-  for (const text of ['a: 100\nb: ?\nc: 110', 'a: -100\nb: ?\nc: -90', 'a: ?', 'a: 1\nb: ?\nc: -1']) {
-    for (const kind of ['bars', 'trend']) for (const [, at] of drawn(kind, text).matchAll(/<b style="--at:(-?[\d.]+)">/gu)) expect([text, kind, Number(at) >= 0 && Number(at) <= 1]).toEqual([text, kind, true]);
+  for (const text of ['a: 100\nb: ?\nc: 110', 'a: -100\nb: ?\nc: -90', 'a: 5\nb: ?', 'a: 1\nb: ?\nc: -1']) {
+    for (const kind of ['bars', 'trend']) {
+      const said = [...drawn(kind, text).matchAll(/<b style="--at:([^"]*)">([^<]*)<\/b>/gu)];
+      // One for each row, the unreadable ones too.
+      expect([text, kind, said.length, said.some(([, , words]) => words === '—')]).toEqual([text, kind, text.split('\n').length, text.includes('?')]);
+      for (const [, at] of said) expect([text, kind, Number(at) >= 0 && Number(at) <= 1]).toEqual([text, kind, true]);
+    }
   }
 });
 
 test('a first row without numbers is a row of a chart, and not the names of its series', () => {
   for (const none of ['- | -', '— | ?', 'N/A | n/a', '无 | –']) expect(plotRead(`line\nJan | ${none}\nFeb | 20 | 30`)).toMatchObject({ names: ['', ''], rows: [{ label: 'Jan', values: [null, null] }, { label: 'Feb' }] });
+});
+
+test('values as large as can be said are drawn in their shares', () => {
+  const large = `1${'0'.repeat(308)}`;
+  for (const kind of ['bars', 'trend']) expect(drawn(kind, `A: -${large}\nB: ${large}`)).not.toContain('NaN');
+  expect(drawn('pie', `A: ${large}\nB: ${large}`)).toBe(drawn('pie', 'A: 10\nB: 10').replaceAll('>10<', `>${large}<`));
 });

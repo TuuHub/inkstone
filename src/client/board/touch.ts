@@ -1,16 +1,17 @@
 // Fingers on the canvas. One on the ground moves the board, two come nearer and
 // go farther, and nothing that is on it is taken along by either. One finger on
-// a thing is a hand on it, which the graph itself knows what to do with.
+// a thing is a hand on it, which the graph itself knows what to do with. With a
+// drawing tool in hand one finger draws instead (tools.ts).
 
 import type { Graph } from '@antv/x6';
 
 /** What a finger takes hold of. Anywhere else is the ground. */
 const HELD = '.x6-cell, .x6-cell-tool, .x6-widget-transform';
 
-/** `range`: how far out and how near it can be looked at. `mark`: what takes back what a finger moved since (live.ts). Gives what takes it down again. */
-export function keepFingers(stage: HTMLElement, graph: Graph, [farthest, closest]: readonly [number, number], mark: () => () => void): () => void {
+/** `range`: how far out and how near it can be looked at. `mark`: what takes back what a finger moved since (live.ts). `drawing`: whether a tool is in hand that draws. Gives what takes it down again. */
+export function keepFingers(stage: HTMLElement, graph: Graph, [farthest, closest]: readonly [number, number], mark: () => () => void, drawing: () => boolean): () => void {
   /** What the fingers that are down do. `spent`: nothing more, until all are up. */
-  let doing: 'nothing' | 'pan' | 'hold' | 'pinch' | 'spent' = 'nothing';
+  let doing: 'nothing' | 'draw' | 'pan' | 'hold' | 'pinch' | 'spent' = 'nothing';
   let back: (() => void) | null = null;
   let last = { x: 0, y: 0 };
   /** Where two fingers began: how far apart, how near the board was, and which point of it lay between them. */
@@ -27,6 +28,8 @@ export function keepFingers(stage: HTMLElement, graph: Graph, [farthest, closest
     if (event.touches.length === 1) {
       back = null;
       last = { x: finger!.clientX, y: finger!.clientY };
+      // The board stays where it is, or what is drawn would not be where the finger went.
+      if (drawing()) { doing = 'draw'; return; }
       if (!(event.target as Element).closest(HELD)) { doing = 'pan'; event.stopPropagation(); return; }
       doing = 'hold';
       back = mark();
@@ -40,7 +43,7 @@ export function keepFingers(stage: HTMLElement, graph: Graph, [farthest, closest
     from = { apart, zoom: graph.zoom(), ...graph.graphToLocal(x, y) };
   };
   const move = (event: TouchEvent) => {
-    if (doing === 'hold' || doing === 'nothing') return;
+    if (doing === 'draw' || doing === 'hold' || doing === 'nothing') return;
     event.stopPropagation();
     const [finger] = event.touches;
     if (doing === 'pan' && finger) {

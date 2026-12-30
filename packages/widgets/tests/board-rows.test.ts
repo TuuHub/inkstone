@@ -3,6 +3,7 @@ import * as Y from 'yjs';
 
 import { moved, rowsOf, tableFrom, ticked, type Splice } from '../src/board-rows.ts';
 import { boardCode, boardFrom } from '../src/board.ts';
+import { partHtml } from '../src/board-parts.ts';
 import { joinLive, liveName, moveRow, readLive, signedBy, signLive } from '../src/board-live.ts';
 
 const apply = (text: string, splices: Splice[]) => splices.reduce((now, { at, gone, put }) => now.slice(0, at) + put + now.slice(at + gone), text);
@@ -76,4 +77,9 @@ test('who changed the board is said beside it, and is no part of it', () => {
   doc.transact(() => signLive(map, 'Robot', ['todo']));
   expect(signedBy(map)).toMatchObject({ by: 'Robot', ids: ['todo'] });
   expect(boardCode(readLive(map)!)).toBe(code);
+});
+
+test('a box is read at the start of a line that ends as Windows ends them', () => {
+  const list = partHtml({ kind: 'checklist', text: '[x] milk\r\n[x] eggs\r\n[ ] bread' });
+  expect(list).toBe(partHtml({ kind: 'checklist', text: '[x] milk\n[x] eggs\n[ ] bread' }));
 });

@@ -102,6 +102,13 @@ export function mergeChanges(base: Changes | null, theirs: Changes | null, mine:
   const [was, now] = [by(base), by(mine)];
   const own = new Set([...was.keys(), ...now.keys()].filter((key) => was.get(key) !== now.get(key)));
   if (!own.size) return theirs;
-  const list = [...(theirs?.list ?? []).filter((one) => !own.has(about(one))), ...(mine?.list ?? []).filter((one) => own.has(about(one)))];
-  return list.length ? { width: (mine ?? theirs)!.width, list } : null;
+  const width = (mine ?? theirs)?.width ?? 0;
+  // What they put in at another width keeps its place on the screen. What was moved is left as it is said: the page under it is laid out anew.
+  const fitted = (one: Change): Change => {
+    if (one.op !== 'add' || theirs!.width === width) return one;
+    const by = (side: number) => Math.round((side * width * 10) / theirs!.width) / 10;
+    return { ...one, x: by(one.x), y: by(one.y), w: by(one.w), h: by(one.h) };
+  };
+  const list = [...(theirs?.list ?? []).filter((one) => !own.has(about(one))).map(fitted), ...(mine?.list ?? []).filter((one) => own.has(about(one)))];
+  return list.length ? { width, list } : null;
 }

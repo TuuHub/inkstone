@@ -56,9 +56,18 @@ export function recorder(port: number, server: string, keep: (entry: Kept) => vo
       const headers = new Headers(request.headers);
       headers.delete('host');
       if (calls.length) headers.set('accept-encoding', 'identity');
-      const response = await fetch(server + pathname + search, { method: request.method, headers, body, redirect: 'manual', decompress: false });
-      if (!calls.length) return response;
-      const text = await response.text();
+      const pass = () => fetch(server + pathname + search, { method: request.method, headers, body, redirect: 'manual', decompress: false });
+      if (!calls.length) return pass();
+      let response: Response;
+      let text: string;
+      try {
+        response = await pass();
+        text = await response.text();
+      } catch (error) {
+        // No tool answered, so none is made again. It is told of all the same.
+        for (const call of calls) keep({ n: call.n, outside: `${call.params!.name} was not answered (${(error as Error).message})` });
+        return new Response('The server did not answer', { status: 502 });
+      }
       const replies = [await Promise.try(() => JSON.parse(text) as Reply | Reply[]).catch(() => ({ error: text }))].flat() as Reply[];
       for (const call of calls) {
         const reply = replies.find((one) => one.id === call.id) ?? replies[0]!;
@@ -76,8 +85,8 @@ export const lines = (all: Kept[]) => all.map((one) => `${JSON.stringify(one)}\n
 
 /** What a server makes up: ids, names of files by what is in them, versions of texts. */
 const MADE = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{8,}(?:-[\da-f]{8})?/gu;
-/** Those of a text. A date or another long number fits the shape too, and is somebody's words. */
-const madeIn = (text: string): string[] => (text.match(MADE) ?? []).filter((one) => !/^[\d-]+$/u.test(one));
+/** Those of a text. A date or another long number fits the shape too, and is somebody's words, unless it stands where only the server writes: `version`. */
+const madeIn = (text: string, sure = false): string[] => (text.match(MADE) ?? []).filter((one) => sure || !/^[\d-]+$/u.test(one));
 
 /**
  * Each call with its task: the post it names, by id or title. One that names
@@ -89,7 +98,9 @@ export function byTask(all: Kept[], posts: Record<string, string>, titles: Recor
   // From the last: what a call gave may be used by one that is itself placed only by a later one.
   for (const [at, one] of [...out.entries()].reverse()) {
     if (!('name' in one) || one.task) continue;
-    const gave = madeIn(one.answer).filter((made) => !named.has(made));
+    // What it was said itself, such as a title that looks like one of these, is not what it gave.
+    const took = JSON.stringify(one.input);
+    const gave = madeIn(one.answer).filter((made) => !named.has(made) && !took.includes(made));
     const user = out.slice(at + 1).find((later): later is Said => 'name' in later && later.task !== null && gave.some((made) => JSON.stringify(later.input).includes(made)));
     one.task = user?.task ?? null;
   }
@@ -120,16 +131,16 @@ const read = (text: string): unknown => {
  * called in the second. A name an agent made up, such as an item's, is left as
  * it is: put in everywhere, it would change the agent's own words.
  */
-export function learn(known: Known, was: string, now: string): void {
-  const walk = (a: unknown, b: unknown): void => {
+export function learn(known: Known, was: string, now: string, own: ReadonlySet<string> = new Set()): void {
+  const walk = (a: unknown, b: unknown, under = ''): void => {
     if (typeof a === 'string' && typeof b === 'string') {
       if (a === b) return;
-      const [before, after] = [madeIn(a), madeIn(b)];
+      const [before, after] = [madeIn(a, under === 'version'), madeIn(b, under === 'version')];
       // Where one has more of them, which is which cannot be told. What is then not known shows as a call that fails.
-      if (before.length === after.length) for (const [at, one] of before.entries()) if (one !== after[at]) known.set(one, after[at]!);
+      if (before.length === after.length) for (const [at, one] of before.entries()) if (one !== after[at] && !own.has(one)) known.set(one, after[at]!);
     } else if (a && b && typeof a === 'object' && typeof b === 'object') {
       // The words of a thing on a board are not the server's, whatever they look like.
-      for (const [name, inner] of Object.entries(a)) if (name !== 'text' || !('kind' in a)) walk(inner, (b as Record<string, unknown>)[name]);
+      for (const [name, inner] of Object.entries(a)) if (name !== 'text' || !('kind' in a)) walk(inner, (b as Record<string, unknown>)[name], name);
     }
   };
   walk(read(was), read(now));
@@ -140,8 +151,13 @@ export type Otherwise = 'refused now' | 'taken now' | 'another answer';
 /** Some answers are no error and still say that nothing was done: the conventions are asked for first, or somebody else wrote there. */
 const taken = ({ error, answer }: Answer) => !error && (answer.startsWith('{') || !answer.includes('Nothing was written'));
 
-/** When it was is never the same, and is nothing to tell of. */
-const plain = (text: string) => text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, 'then');
+/** By what a server calls its own times: `at`, `updated_at`, `createdAt`. */
+const WHEN = /(?:^at|^timestamp|^until|_at|At)$/u;
+/** When it was is never the same, and is nothing to tell of. A time in the words of a board or a text is somebody's, and stays. */
+const plain = (answer: string): string => {
+  const said = read(answer);
+  return typeof said === 'string' ? answer : JSON.stringify(said, (name, value: unknown) => (WHEN.test(name) && typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/u.test(value) ? 'then' : value));
+};
 
 /** How the answer of now is another than that of then, once what only has another name is put right. */
 export function otherwise(known: Known, was: Answer, now: Answer): Otherwise | null {
@@ -163,10 +179,14 @@ const parting = (a: string, b: string): [string, string] => {
 export async function again(all: Said[], known: Known, ask: (name: string, input: Record<string, unknown>) => Promise<Answer>): Promise<{ said: Said[]; differed: Differed[] }> {
   const said: Said[] = [];
   const differed: Differed[] = [];
+  // What the agent said before any answer held it is its own name for something.
+  const [answered, own] = [new Set<string>(), new Set<string>()];
   for (const one of all) {
+    for (const made of madeIn(JSON.stringify(one.input))) if (!answered.has(made)) own.add(made);
+    for (const made of madeIn(one.answer)) answered.add(made);
     const input = moved(known, one.input);
     const now = await ask(one.name, input);
-    learn(known, one.answer, now.answer);
+    learn(known, one.answer, now.answer, own);
     const how = otherwise(known, one, now);
     if (how) {
       const [was, is] = parting(plain(moved(known, one.answer)), plain(now.answer));

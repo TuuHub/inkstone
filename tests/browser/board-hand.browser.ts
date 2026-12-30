@@ -332,6 +332,62 @@ test.describe('by touch', () => {
     await expect.poll(stands).toEqual(was);
   });
 
+  test('with a tool in hand one finger draws and the board stays, and a second ends the drawing and pinches', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can be told where fingers are.');
+    await begin(page);
+    await card(page, 'One');
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    const draw = async (from: [number, number], to: [number, number]) => {
+      await touch('touchStart', [from]);
+      for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[from[0] + ((to[0] - from[0]) * i) / 5, from[1] + ((to[1] - from[1]) * i) / 5]]);
+      await touch('touchEnd', []);
+    };
+    const drawn = async (kind: string) => (await dialogOf(page).locator(`.x6-node .ink-${kind}`).boundingBox())!;
+    await page.touchscreen.tap(200, 700);
+    const [card1, stands] = [await boxOf(page, 'One'), await things(page).first().getAttribute('transform')];
+    const unmoved = async () => {
+      expect(await boxOf(page, 'One')).toEqual(card1);
+      expect(await things(page).first().getAttribute('transform')).toBe(stands);
+    };
+
+    await page.keyboard.press('r');
+    await draw([150, 560], [300, 680]);
+    await expect(things(page)).toHaveCount(2);
+    const box = await drawn('box');
+    expect([box.x, box.y, box.width, box.height].map(Math.round)).toEqual([150, 560, 150, 120]);
+    await unmoved();
+
+    // The pencil stays in hand. A finger that begins on a thing draws over it, and takes it nowhere.
+    await page.keyboard.press('p');
+    const [x, y] = await middle(page, 'One');
+    await draw([x, y], [x + 80, y + 60]);
+    await expect(things(page)).toHaveCount(3);
+    const path = await drawn('path');
+    expect([path.x, path.y, path.width, path.height].map(Math.round)).toEqual([x, y, 80, 60].map(Math.round));
+    await unmoved();
+
+    for (const tool of ['r', 'p']) {
+      await page.keyboard.press(tool);
+      const was = (await boxOf(page, 'One')).width;
+      await touch('touchStart', [[150, 720]]);
+      await touch('touchMove', [[170, 740]]);
+      await touch('touchStart', [[170, 740], [270, 740]]);
+      for (let i = 1; i <= 4; i += 1) await touch('touchMove', [[170 - i * 12, 740], [270 + i * 12, 740]]);
+      await touch('touchEnd', []);
+      await expect.poll(async () => (await boxOf(page, 'One')).width / was).toBeGreaterThan(1.5);
+      await expect(things(page)).toHaveCount(3);
+      await expect(dialogOf(page).locator('.ink-trace')).toHaveCount(0);
+      await expect(things(page).first()).toHaveAttribute('transform', stands!);
+      // Back again, for the next.
+      await touch('touchStart', [[50, 740]]);
+      await touch('touchStart', [[50, 740], [370, 740]]);
+      for (let i = 1; i <= 4; i += 1) await touch('touchMove', [[50 + i * 20, 740], [370 - i * 20, 740]]);
+      await touch('touchEnd', []);
+    }
+  });
+
   test('a box is ticked and a card dragged by finger', async ({ inside: page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can be told where fingers are.');
     await begin(page);
