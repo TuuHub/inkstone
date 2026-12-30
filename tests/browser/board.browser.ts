@@ -713,19 +713,29 @@ test('a board that cannot be made is said so', async ({ inside: page }) => {
 });
 
 test('a new board put in beside an older one is the one that opens', async ({ inside: page }) => {
-  await begin(page);
+  // In a text of our own: the older board, and behind it a paragraph of one line, longer than a board takes up in it.
+  const words = 'long enough for the older one to be nearer';
+  await textOf(page).getByRole('paragraph').first().click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Backspace');
+  await expect(textOf(page)).not.toContainText('Inkstone is where you write');
+  await page.keyboard.type('/board');
+  await expect(page.getByRole('option', { name: 'Board' })).toBeVisible();
+  await page.keyboard.press('Enter');
   await card(page, 'Old');
   await close(page);
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('Old')).toBeVisible();
-  // Into a paragraph with words after the board: the new one goes behind the paragraph, and the older one is nearer.
   await textOf(page).getByRole('paragraph').last().click();
-  await page.keyboard.type('a paragraph long enough for the older board to stand nearer to its beginning than the end of it, which is where the new one goes');
+  await page.keyboard.type(words);
+  // At the start of it: the new one goes behind it.
   await page.keyboard.press('Home');
   await page.keyboard.type('/board ');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('option', { name: 'Board' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(1);
+  await page.waitForTimeout(500);
   await expect(things(page)).toHaveCount(0);
 });
 
