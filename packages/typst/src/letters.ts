@@ -189,15 +189,20 @@ const named = (said: string) => said.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt
 /** What an SVG writes in its `<text>`. Typst sets that with the fonts of the page, so they need its letters too. */
 function writtenIn(svg: string): string {
   let within = 0;
+  let unseen = 0;
   let written = '';
   for (const [, kept, closing, tag, empty, words = ''] of svg.matchAll(PIECE)) {
     if (tag === undefined) {
-      if (within > 0) written += kept ?? named(words);
-    } else if (/^(?:[\w-]+:)?text$/u.test(tag) && !empty) within += closing ? -1 : 1;
+      if (within > 0 && !unseen) written += kept ?? named(words);
+    } else if (empty) continue;
+    else if (/^(?:[\w-]+:)?text$/u.test(tag)) within += closing ? -1 : 1;
+    // What a picture says about itself is not drawn.
+    else if (/^(?:[\w-]+:)?(?:title|desc|metadata)$/u.test(tag)) unseen += closing ? -1 : 1;
   }
   return written;
 }
-const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)/u;
+/** Said by itself, or among the other words of `font`. */
+const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)|(?<![\w-])font\s*:[^;"'{}<>]*?(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
 
 /** The faces that are named in the source, as far as it and the SVG pictures on its pages need them. `needs`: letters that have to have a shape. `lacks`: those no face claims. */
 export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string, svgs: string[] = []): { fonts: Font[]; needs: string; lacks: string } {
@@ -238,7 +243,7 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   if (/(?<!\\)\$/u.test(main)) apart('STIX Two Math', ['400'], [0x61]);
   const only = (letters: Iterable<number>, what: RegExp) => [...letters].map((letter) => String.fromCodePoint(letter)).filter((letter) => what.test(letter));
   // Emoji in the text become pictures. Those in an SVG do not.
-  const needs = [...only(all, /\p{L}/u), ...only(lettersOf(drawn), /\p{Extended_Pictographic}/u)];
+  const needs = [...only(all, /\p{L}/u), ...only(lettersOf(drawn), /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u)];
   const lacks = needs.filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter.codePointAt(0)!))).join('');
   return { fonts, needs: needs.join(''), lacks };
 }
