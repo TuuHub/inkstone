@@ -12,7 +12,7 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
+import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
@@ -47,6 +47,8 @@ function Gallery() {
   const [query, setQuery] = React.useState('');
   const [wide, setWide] = React.useState(36);
   const [at, setAt] = React.useState('measures');
+  const [said, setSaid] = React.useState('');
+  const sends = useSends(() => setSaid(''));
   const narrow = useMedia(NARROW);
   const show = (id: string) => { setAt(id); document.getElementById(id)!.scrollIntoView(); };
   React.useLayoutEffect(() => {
@@ -84,6 +86,7 @@ function Gallery() {
           <Button kind="danger">{w('Delete', '删除')}</Button><Button kind="main" disabled>{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} />
           <CopyButton kind="main" icon="link" text="https://example.com">{w('Copy link', '复制链接')}</CopyButton><CopyButton label={w('Copy', '复制')} text="https://example.com" />
         </div>
+        <div className="shown"><textarea className="field" rows={3} aria-label={w('Comment', '批注')} placeholder={w('Write a word and press Enter', '写几个字，按回车')} value={said} onChange={(event) => setSaid(event.target.value)} onKeyDown={sends.onKeyDown} /><Button kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={!said.trim()} onClick={() => setSaid('')}>{w('Send', '发送')}</Button></div>
       </Part>
       <Part name={w('One height, all the rest', '由高度决定其余')}><ul className="measures">{['size-s', 'size-m', 'size-l', 'size-finger', 'size-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ '--h': `var(--${name})` } as React.CSSProperties}><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} /></span></li>)}</ul></Part>
       <Part name={w('Choosing', '选择')}>

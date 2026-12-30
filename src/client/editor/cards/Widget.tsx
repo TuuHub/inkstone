@@ -13,7 +13,7 @@ import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';
-import { Button, composing, say } from '../../ui/ui.tsx';
+import { Button, composing, say, SENDS, useSends } from '../../ui/ui.tsx';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
 import { endStep } from '../paste.ts';
 import { Ask, Caption, Numbered, Tools, useAtOnce, useCard, Widths } from './parts.tsx';
@@ -81,6 +81,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
     else if (library.asks) void work(() => designWidget(wish(), title), bad?.code ?? code);
     else copy();
   };
+  const sends = useSends(send);
   const verb = working ? t('Generating') : isCode && !mends ? (code ? t('Update') : t('Insert')) : !library.asks ? t('Copy for an agent') : bad ? t('Fix') : code ? t('Change@block') : t('Generate');
   return (
     <div className="wish ed-make" contentEditable={false} data-working={working || undefined}>
@@ -108,8 +109,8 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
         onKeyDown={(event) => {
           event.stopPropagation();
           if (composing(event)) return;
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) send();
-          else if (event.key === 'Escape' || (event.key === 'Backspace' && !text && !code && !bad)) onClose();
+          sends.onKeyDown(event);
+          if (event.key === 'Escape' || (event.key === 'Backspace' && !text && !code && !bad)) onClose();
           else if (event.key === 'Tab' && isCode && !event.shiftKey) document.execCommand('insertText', false, '  ');
           else return;
           event.preventDefault();
@@ -122,7 +123,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
         <span role="status">{copied && t('Copied, paste the answer here')}</span>
         <Button onClick={onClose}>{t('Cancel')}</Button>
         {library.asks && (mends || !isCode) && <Button icon="copy" label={t('Copy for an agent')} disabled={nothing || working} onClick={copy} />}
-        <Button kind="main" disabled={nothing || working} onClick={send}>{verb}</Button>
+        <Button kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={nothing || working} onClick={send}>{verb}</Button>
       </div>
     </div>
   );
