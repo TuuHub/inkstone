@@ -2120,6 +2120,23 @@ test('comments stay usable when the margin moves by a fraction of a pixel betwee
   await expect(reply).toHaveValue('One port for each part.');
 });
 
+test('the margin still makes room for growing comments when the text cannot open', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  await expect(textOf(page)).toBeVisible();
+  await page.evaluate(() => {
+    sessionStorage.setItem('renewed', String(Date.now()));
+    const newer = new BroadcastChannel('inkstone-blocks');
+    newer.postMessage(Number.MAX_SAFE_INTEGER);
+    newer.close();
+  });
+  await expect(page.getByText('This page is outdated. Go online and reload')).toBeVisible();
+  const column = page.locator('.margin-in');
+  const height = () => column.evaluate((element) => element.getBoundingClientRect().height);
+  const before = await height();
+  await column.locator('.remark').first().evaluate((card) => { card.style.minHeight = `${card.getBoundingClientRect().height + 100}px`; });
+  await expect.poll(height).toBeGreaterThan(before);
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
