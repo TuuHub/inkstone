@@ -12,8 +12,8 @@
 // other, the server's stays: where the one who lost has left by then, the text is behind the board
 // until somebody opens it. Code that somebody writes in its place is heard of at once, though it
 // takes a while to read: where it and a picture of the board come at the very same moment, one of
-// the two gives way today. The board stands in two blocks, and in a second test code is written
-// into the second alone, which stays there, and a text with two boards that say they are one is
+// the two gives way today. The board stands in two blocks, and in a second test the second is
+// moved, and keeps showing the same, or code is written into it alone, which stays there, and a text with two boards that say they are one is
 // opened while the code of the first is read, cannot be read, or is gone. Not here: a browser that is shut before its picture was taken, which the next one to open the board mends.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
@@ -24,7 +24,7 @@ import { boardCode, type Board } from '#widgets/board.ts';
 
 type Who = 'ada' | 'lin';
 const BOTH = ['ada', 'lin'] as const;
-type Act = { op: 'change' | 'hear' | 'close'; who: Who } | { op: 'answer'; at: number; how: boolean } | { op: 'beside'; how: 'read' | 'lost' | 'gone' } | { op: 'agent' | 'code' | 'fork' | 'time' | 'quiet' };
+type Act = { op: 'change' | 'hear' | 'close'; who: Who } | { op: 'answer'; at: number; how: boolean } | { op: 'beside'; how: 'read' | 'lost' | 'gone' } | { op: 'agent' | 'code' | 'fork' | 'move' | 'time' | 'quiet' };
 
 /** A clock for each, which only goes on when it is told to. */
 class Clock {
@@ -86,6 +86,8 @@ async function open() {
   });
   const world = {
     server, count: 0, changes: 0, put: ['a'],
+    /** Whether the second block was moved. */
+    moved: false,
     /** What was written into the second block alone. */
     forked: null as string | null,
     wrong: [] as [string, string][],
@@ -156,6 +158,16 @@ async function act(world: World, step: Act): Promise<void> {
       for (const who of BOTH) hear(world, who);
       break;
     }
+    case 'move': {
+      // The second block is dragged elsewhere: taken out, and put in anew.
+      for (const who of BOTH) hear(world, who);
+      const src = String(placeIn(server, 1).getAttribute('src'));
+      server.getXmlFragment('default').delete(1, 1);
+      server.getXmlFragment('default').push([widget(src)]);
+      for (const who of BOTH) hear(world, who);
+      world.moved = true;
+      break;
+    }
     case 'beside': {
       const doc = new Y.Doc();
       const [first, second] = ['one', 'two'].map((text) => srcOf(boardCode({ board: 1, id: 'same', items: [card(text)] })));
@@ -207,6 +219,7 @@ async function quiet(world: World): Promise<[string, string][]> {
   const wrong: [string, string][] = [...world.wrong];
   if (world.forked && placeIn(world.server, 1).getAttribute('src') !== world.forked) wrong.push(['another-block-keeps-what-was-put-in-it', String(placeIn(world.server, 1).getAttribute('src'))]);
   const src = codeIn(world.server);
+  if (world.moved && !world.forked && placeIn(world.server, 1).getAttribute('src') !== placeIn(world.server).getAttribute('src')) wrong.push(['two-blocks-of-one-stay-one', `${placeIn(world.server).getAttribute('src')} ${placeIn(world.server, 1).getAttribute('src')}`]);
   const opened = new Y.Doc();
   Y.applyUpdate(opened, Y.encodeStateAsUpdate(world.server));
   opened.transact(() => { joinLive(opened.getMap(NAME), src); });
@@ -246,7 +259,7 @@ export const blocks = test<Act, Record<string, never>, { desk: typeof desk }>({
   hosts: { desk },
   state: () => ({}),
   choices: (w): Choice<Act>[] => (w.step >= STEPS - 1 ? [choice<Act>({ op: 'quiet' })] : [
-    choice<Act>({ op: 'fork' }, 2), choice<Act>({ op: 'time' }, 6), choice<Act>({ op: 'quiet' }),
+    choice<Act>({ op: 'fork' }, 2), choice<Act>({ op: 'move' }, 3), choice<Act>({ op: 'time' }, 6), choice<Act>({ op: 'quiet' }),
     ...(['lost', 'read', 'gone'] as const).map((how) => choice<Act>({ op: 'beside', how })),
     ...BOTH.flatMap((who) => [choice<Act>({ op: 'change', who }, 3), choice<Act>({ op: 'hear', who }, 3), choice<Act>({ op: 'close', who })]),
     ...[0, 1].map((at) => choice<Act>({ op: 'answer', at, how: true }, 3)),

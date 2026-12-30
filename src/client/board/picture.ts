@@ -82,8 +82,12 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
     return some.map((board, index) => ({ ...board, id: ids[index]! }));
   };
   const id = (await boards()).find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
-  /** Also when it was both moved and pictured anew. */
-  const find = async () => (there().length ? elements : (elements = (await boards()).filter((board) => board.id === id).map((board) => board.element)));
+  /** Every block of it: also one of several that was moved, and one that was both moved and pictured anew. */
+  const find = async () => {
+    // Moved, one of several is another element while the others are still the same.
+    if (there().length) return (elements = [...new Set([...elements, ...widgetsIn(text).filter((element) => nameIn(element) === known)])]);
+    return (elements = (await boards()).filter((board) => board.id === id).map((board) => board.element));
+  };
   const now = () => { const [first] = there(); return first ? nameIn(first) : null; };
   let tell: ((code: string) => void) | null = null;
   let looking: Promise<void> | null = null;

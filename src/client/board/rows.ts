@@ -15,9 +15,20 @@ const SLOP = 5;
 const NEAR = 8;
 
 export interface Place { id: string; row: number }
-interface Held extends Place { pointer: number; x: number; y: number; box: boolean; element: HTMLElement; kind: string; ghost: HTMLElement | null; mark: HTMLElement | null; to: Place | null }
+interface Held extends Place { pointer: number; x: number; y: number; box: boolean; element: HTMLElement; kind: string; /** How the rows read when it was pressed. */ then: string[]; ghost: HTMLElement | null; mark: HTMLElement | null }
 
 const inside = (box: DOMRect, x: number, y: number, near = 0) => x >= box.left - near && x <= box.right + near && y >= box.top - near && y <= box.bottom + near;
+
+/**
+ * Where the row that was pressed stands now, or -1. Others write meanwhile:
+ * where the list reads otherwise, it is the one row that reads as it did, and
+ * none where that could be another.
+ */
+const stands = (then: readonly string[], now: readonly string[], row: number): number => {
+  if (then.length === now.length && then.every((one, at) => one === now[at])) return row;
+  const only = (rows: readonly string[]) => rows.indexOf(then[row]!) === rows.lastIndexOf(then[row]!);
+  return only(then) && only(now) ? now.indexOf(then[row]!) : -1;
+};
 
 export interface Rows {
   /** Whether a row of this thing is held, so that the thing itself stays where it is. */
@@ -27,7 +38,7 @@ export interface Rows {
   stop: () => void;
 }
 
-export function keepRows(stage: HTMLElement, graph: Graph, asked: { tick: (cell: Cell, row: number) => void; move: (from: Place, to: Place) => void }): Rows {
+export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on the graph what others did and is not on it yet. */ catchUp: () => void; tick: (cell: Cell, row: number) => void; move: (from: Place, to: Place) => void }): Rows {
   let held: Held | null = null;
   let boxed = false;
   /** Whether a pointer is down. After a finger is lifted, the graph is told of a press once more, by a mouse that is not there. */
@@ -47,7 +58,7 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { tick: (cell:
     if (row < 0) return;
     const box = kind === 'checklist' && inside(rows[row]!.querySelector('.astryx-checkbox-indicator')!.getBoundingClientRect(), x, y, NEAR);
     boxed = box;
-    held = { id: node.id, row, pointer: -1, x, y, box, element: rows[row]!, kind, ghost: null, mark: null, to: null };
+    held = { id: node.id, row, pointer: -1, x, y, box, element: rows[row]!, kind, then: rows.map((one) => one.textContent ?? ''), ghost: null, mark: null };
   });
 
   /** Where it would go: before which row of which thing of its kind, and where that shows. */
@@ -89,17 +100,23 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { tick: (cell:
     const zoom = graph.zoom();
     Object.assign(held.ghost.style, { left: `${event.clientX - from.left}px`, top: `${event.clientY - from.top}px`, width: `${held.element.offsetWidth * zoom}px`, fontSize: `${14 * zoom}px` });
     const at = over(event.clientX, event.clientY);
-    held.to = at?.to ?? null;
     held.mark!.hidden = !at;
     if (at) Object.assign(held.mark!.style, { left: `${at.line[0] - from.left}px`, top: `${at.line[1] - from.top}px`, width: `${at.line[2]}px` });
   };
-  const up = () => {
+  const up = (event: PointerEvent) => {
     pressed = false;
     if (!held) return;
-    const { id, row, box, ghost, to } = held;
-    drop();
+    asked.catchUp();
+    const { id, row: was, box, ghost, element, kind, then } = held;
     const cell = graph.getCellById(id);
-    if (ghost) { if (to) asked.move({ id, row }, to); } else if (box && cell) asked.tick(cell, row);
+    const rows = cell ? rowsIn(cell, kind) : [];
+    const row = stands(then, rows.map((one) => one.textContent ?? ''), was);
+    const to = ghost ? over(event.clientX, event.clientY)?.to : undefined;
+    drop();
+    if (row < 0) return;
+    if (ghost) { if (to) asked.move({ id, row }, to); }
+    // One that another has ticked, or unticked, by now is left as they have it.
+    else if (box && rows[row]!.hasAttribute('data-done') === element.hasAttribute('data-done')) asked.tick(cell!, row);
   };
   const down = (event: PointerEvent) => {
     pressed = true;

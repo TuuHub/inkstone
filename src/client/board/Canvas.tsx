@@ -465,6 +465,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       live.current = hand;
       changed = keepMarks(map, at, setMarks);
       rows = keepRows(stage, at, {
+        catchUp: hand.catchUp,
         tick: (cell, row) => step(() => { const item = itemOf(cell); redraw(cell, { ...item, text: ticked(item.text ?? '', row) }); }),
         move: (from, to) => { hand.move(from, to); look(); },
       });

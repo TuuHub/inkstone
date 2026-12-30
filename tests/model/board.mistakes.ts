@@ -38,6 +38,8 @@ export default {
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'what-one-did-stays' },
     // Taking back what a finger moved takes back what the other moved meanwhile.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (following) since.delete(name);\n    else if', wrong: 'if', finds: 'only-ones-own-is-taken-back' },
+    // A row is taken by its number, wherever others have pushed it by then.
+    { model: 'board-rows.tear.ts', file: 'src/client/board/rows.ts', right: 'const row = stands(then, rows.map((one) => one.textContent ?? \'\'), was);', wrong: 'const row = stands(then, then, was);', finds: 'the-row-that-was-pressed' },
     // It could not be made, and nobody tries again.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },
@@ -47,6 +49,8 @@ export default {
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'found.filter((element) => nameIn(element) === over)', wrong: 'found', finds: 'another-block-keeps-what-was-put-in-it' },
     // A board whose code could not be read counts as none, and the next one takes what it said it is.
     { model: 'board-picture.tear.ts', file: PICTURE, right: "return ''; throw error; };", wrong: "return ''; return ''; };", finds: 'a-board-stays-itself' },
+    // One of two blocks was moved, and is left with the old picture.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: '[...new Set([...elements, ...widgetsIn(text).filter((element) => nameIn(element) === known)])]', wrong: 'elements', finds: 'two-blocks-of-one-stay-one' },
     // It is put over something that was not read yet.
     { model: 'board-picture.tear.ts', file: PICTURE, right: '      await place.heard();\n', wrong: '', finds: 'the-text-holds-the-board' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
