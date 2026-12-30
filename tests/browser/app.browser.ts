@@ -1952,6 +1952,39 @@ test('the name of a text in the line above stands over the middle of the text, w
   await over();
 });
 
+test('whoever presses Enter to send is shown the keys that do, on the button itself', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const said = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  const field = said.getByRole('textbox', { name: 'Reply' });
+  const button = said.getByRole('button', { name: 'Reply' });
+  const wide = async () => (await button.boundingBox())!.width;
+  const keys = button.locator('.button-keys');
+  await field.fill('One port for each part.');
+  const before = await wide();
+  await expect(keys).toHaveCSS('opacity', '0');
+  // With Shift a new line is what was meant.
+  await field.press('Shift+Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('Backspace');
+  await field.press('Enter');
+  await expect(keys).toHaveCSS('opacity', '1');
+  await expect(button.locator('.button-words')).toHaveCSS('opacity', '0');
+  expect(await wide()).toBe(before);
+  // They stay as long as the first of them is held, and go by themselves.
+  await page.keyboard.down('ControlOrMeta');
+  await page.waitForTimeout(3000);
+  await expect(button).toHaveAttribute('data-as-keys');
+  await page.keyboard.up('ControlOrMeta');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  // Who goes on writing on the next line has found out what Enter does.
+  await field.pressSequentially('And one to spare.');
+  await field.press('Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('ControlOrMeta+Enter');
+  await expect(said).toContainText('And one to spare.');
+  await expect(field).toHaveValue('');
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
