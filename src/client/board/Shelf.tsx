@@ -18,6 +18,9 @@ export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: B
   const name = kind === 'html' ? 'HTML' : nameFor(kind);
   const [w, h] = sizeOf(kind, parts);
   const [wide, high] = [Math.min(w, 200), Math.min(h, 160)];
+  /** Stops waiting for a press to become a drag. */
+  const waiting = React.useRef(() => {});
+  React.useEffect(() => () => waiting.current(), []);
   const press = (event: React.PointerEvent) => {
     // A finger scrolls what these lie in.
     if (!onDrag || event.pointerType === 'touch' || event.button !== 0) return;
@@ -27,9 +30,11 @@ export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: B
       stop();
       onDrag(next);
     };
-    const stop = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); };
+    // A press that the system takes away is let go too.
+    const stop = waiting.current = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
     addEventListener('pointermove', move);
     addEventListener('pointerup', stop);
+    addEventListener('pointercancel', stop);
   };
   return (
     <div className="ink-shelf-one">

@@ -58,6 +58,12 @@ export default {
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'const found = await find();\n      if (now() !== over) return false;', wrong: 'const found = await find();', finds: 'nothing-put-there-is-lost' },
     // A block that shows something else by now is given the picture all the same.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'found.filter((element) => nameIn(element) === over)', wrong: 'found', finds: 'another-block-keeps-what-was-put-in-it' },
+    // A board that only says the id of one that was taken out is given that one's picture.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'board.id === id && isLast(board.code))', wrong: 'board.id === id)', finds: 'no-board-is-put-over-another' },
+    // Opened again once the other one is gone, it goes by the id that one had.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'boardIds(some, begun)', wrong: 'boardIds(some)', finds: 'opened-twice-it-is-one' },
+    // The picture goes on saying the id of the other.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'id: board.id ?? id }) === code', wrong: 'id }) === code', finds: 'a-board-says-which-it-is' },
     // A board whose code could not be read counts as none, and the next one takes what it said it is.
     { model: 'board-picture.tear.ts', file: PICTURE, right: "return ''; throw error; };", wrong: "return ''; return ''; };", finds: 'a-board-stays-itself' },
     // One of two blocks was moved, and is left with the old picture.

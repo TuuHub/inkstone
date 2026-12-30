@@ -127,6 +127,7 @@ const PRELUDE = String.raw`((aware, from) => {
     }
     if (measuring && typeof data.height === 'number') {
       await loaded;
+      await window.__draws;
       for (let tries = 0; tries < 200 && innerHeight !== data.height; tries += 1) await wait(4);
       await wait(24);
       tell('size', { height: height(), fills: fills() });

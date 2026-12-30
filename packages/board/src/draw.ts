@@ -11,7 +11,7 @@ import { PLOT_CSS } from './kinds/plot.ts';
 import { SHAPES_CSS } from './kinds/shapes.ts';
 import { LOOKS_CSS } from './looks.ts';
 import { partHtml } from './parts.ts';
-import { holds, labelPlace, labelSize, lengthOf, samplesOf, wrapped, type Box, type Hold, type Holds, type Point } from './routes.ts';
+import { holds, labelPlace, labelSize, lengthOf, samplesOf, turned, wrapped, type Box, type Hold, type Holds, type Point } from './routes.ts';
 import { MOST_WAYS, ways, waysReady } from './ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
@@ -275,13 +275,15 @@ function found(graph: Graph, lines: readonly Line[], boxes: ReadonlyMap<string, 
  * is to be asked again once it has let go.
  */
 export function tidy(graph: Graph, pulled?: ReadonlySet<string>): boolean {
-  const boxes = new Map<string, Box>(graph.getNodes().map((node) => {
-    const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
-    const { kind, radius } = node.getData<Node>();
-    return [node.id, { x, y, w, h, kind, radius }];
-  }));
   const edges = graph.getEdges().toSorted((a, b) => placeOf(a) - placeOf(b));
   const lines = edges.map((edge) => itemOf(edge) as Line);
+  const joined = new Set(lines.flatMap(({ from, to }) => [from, to]));
+  const boxes = new Map<string, Box>(graph.getNodes().map((node) => {
+    const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
+    // One that is turned is in the way as it is seen. Where a line holds on to it, its sides are still those it had before.
+    const { kind, radius } = node.getData<Node>();
+    return [node.id, turned({ x, y, w, h, kind, radius }, joined.has(node.id) ? 0 : node.getAngle())];
+  }));
   const many = lines.length > MOST_WAYS;
   const find = waysReady() && !many;
   if (find && pulled?.size && (took.get(graph) ?? 0) > LIVE_MS) return false;

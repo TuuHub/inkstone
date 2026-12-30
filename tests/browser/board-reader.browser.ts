@@ -3,7 +3,7 @@
 
 import type { FrameLocator } from '@playwright/test';
 
-import { expect, onlyWith, test, textOf, type Page } from './page.ts';
+import { copied, expect, letCopy, LINUX, onlyWith, test, textOf, type Page } from './page.ts';
 
 const BOARD = {
   board: 1,
@@ -245,6 +245,25 @@ test('a board written over with what is none is a widget like any other', async 
   await expect(widget).not.toHaveAttribute('data-still', '');
 });
 
+test('a board that said what it is before anybody listened is known for one all the same', async ({ inside: page }) => {
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/widget');
+  await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify(BOARD));
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  const card = textOf(page).locator('.ed-widget').last();
+  await expect(card.frameLocator('iframe').getByText('and round')).toBeVisible();
+  // As where the page is busy while a frame that was kept is read.
+  await page.addInitScript(() => { addEventListener('message', (event) => { if ((event.data as { is?: string } | null)?.is === 'here') event.stopImmediatePropagation(); }); });
+  await page.reload();
+  await card.hover();
+  await expect(card.getByRole('button', { name: 'Describe the change' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Change on screen' })).toHaveCount(0);
+});
+
 test('a board is put over the window by a press on it, and not by one somewhere else', async ({ inside, browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const page = await context.newPage();
@@ -292,7 +311,7 @@ test('a link of what runs on a board opens, as one of a widget in a text does', 
 });
 
 test('on a computer without Chinese letters, a board held against one that alone had Chinese asks for ours, and is drawn though they never come', async ({ inside, browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', userAgent: LINUX });
   await onlyWith(context);
   const page = await context.newPage();
   const sheets: string[] = [];
@@ -322,9 +341,83 @@ test('on a computer without Chinese letters, a board held against one that alone
   await context.close();
 });
 
+/** The widget that was put into the text last, and what the server knows of its height at each width. */
+const sizesOfLast = async (page: Page): Promise<number[] | null> => {
+  const address = (await textOf(page).locator('.ed-widget').last().locator('iframe').first().getAttribute('src'))!.split('#')[0]!;
+  return ((await (await page.request.get(`${address}?room`)).json()) as { sizes: number[] | null }).sizes;
+};
+
+test.describe(() => {
+  test.use({ userAgent: LINUX });
+
+  test('on a computer without Chinese letters, a board is drawn though they do not come, drawn again when they do, and no height is kept that was taken without them', async ({ inside: page, context }) => {
+    await onlyWith(context);
+    const held: (() => void)[] = [];
+    await context.route('**/faces/face-han.css', async (route) => { await new Promise<void>((done) => { held.push(done); }); await route.continue(); });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await inText(page, JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: '雨雨雨' }] }));
+    const widget = textOf(page).locator('.ed-widget').last();
+    const frame = widget.frameLocator('iframe').first();
+    await expect(frame.locator('.x6-node')).toHaveCount(1, { timeout: 8000 });
+    const node = await frame.locator('.x6-node').elementHandle();
+    // Longer than the page waits for one it measures.
+    await page.evaluate(() => new Promise((done) => setTimeout(done, 9000)));
+    expect(await sizesOfLast(page)).toBeNull();
+    for (const release of held) release();
+    await expect.poll(() => node!.evaluate((first) => first.isConnected)).toBe(false);
+    await expect(frame.locator('.x6-node')).toHaveCount(1);
+  });
+});
+
+test('a board is measured once it is drawn, also where what finds the ways of its lines is slow to start', async ({ inside: page, context }) => {
+  // Only in the frame that measures.
+  await context.addInitScript(() => {
+    if (!location.hash.includes('measure')) return;
+    for (const name of ['instantiate', 'instantiateStreaming'] as const) {
+      const make = (WebAssembly[name] as (...given: unknown[]) => Promise<unknown>).bind(WebAssembly);
+      Object.assign(WebAssembly, { [name]: async (...given: unknown[]) => { await new Promise((done) => setTimeout(done, 2000)); return make(...given); } });
+    }
+  });
+  await page.reload();
+  await inText(page, JSON.stringify({ ...BOARD, items: [...BOARD.items, { id: 'slow', kind: 'card', x: 0, y: 200, text: 'Slow' }] }));
+  await expect.poll(() => sizesOfLast(page), { timeout: 15_000 }).not.toBeNull();
+  const sizes = (await sizesOfLast(page))!;
+  expect(sizes.length).toBeGreaterThan(0);
+  expect(Math.min(...sizes)).toBeGreaterThan(48);
+});
+
+const hold = (page: Page, code: object) => page.locator('iframe[data-widget]').evaluate((own: HTMLIFrameElement, held) => { own.contentWindow!.postMessage({ type: 'inkstone-widget', held }, '*'); }, JSON.stringify(code));
+
+test('Chinese that stands only in a part of one\'s own is asked letters for', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block', userAgent: LINUX });
+  await onlyWith(context);
+  const page = await context.newPage();
+  const sheets: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css') && request.frame().parentFrame()) sheets.push(request.url()); });
+  await published(inside, page, { board: 1, parts: { rain: { html: '<b>雨</b>' } }, items: [{ id: 'a', kind: 'rain', x: 0, y: 0 }] });
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  expect(sheets).toHaveLength(1);
+  await context.close();
+});
+
+test('what went from a board is shown as it was: by its part as that was then, and one that runs by its name', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const stays = { id: 'b', kind: 'tag-it', x: 0, y: 100, text: 'Stays' };
+  await published(inside, page, { board: 1, parts: { 'tag-it': { html: '<b>Now {title}</b>' } }, items: [stays] });
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  await hold(page, { board: 1, parts: { 'tag-it': { html: '<b>Then {title}</b>' } }, items: [{ ...stays, id: 'a', y: 0, text: 'Went' }, stays, { id: 'h', kind: 'html', x: 0, y: 200, text: 'Clock', code: '<p>tick</p>' }] });
+  await expect(frame.getByText('Then Went')).toBeVisible();
+  await expect(frame.getByText('Now Stays')).toBeVisible();
+  await expect(frame.locator('.ink-html')).toHaveText('Clock');
+  await context.close();
+});
+
 test('a board asks for the Chinese letters of the site only where the computer has none', async ({ inside, browser, baseURL }) => {
   for (const [font, sheets] of [['PingFang SC', 0], ['', 1]] as const) {
-    const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    const context = await browser.newContext({ baseURL, serviceWorkers: 'block', userAgent: LINUX });
     await onlyWith(context, font);
     const page = await context.newPage();
     const asked: string[] = [];
@@ -363,8 +456,31 @@ test('a shape that is drawn by its outline is painted with a gradient as a box i
   }
 });
 
-test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('what a board that is being replaced says is wrong is not said of the one that comes', async ({ inside: page }) => {
+  const card = (text: string) => JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  await inText(page, card('Before'));
+  const widget = textOf(page).locator('.ed-widget').last();
+  await expect(widget.frameLocator('iframe').getByText('Before')).toBeVisible();
+  // What comes is slow, so that both are there a while.
+  let come = () => {};
+  const waits = new Promise<void>((done) => { come = done; });
+  const old = (await widget.locator('iframe').getAttribute('src'))!.split('#')[0]!;
+  await page.route((url) => url.pathname.startsWith('/widget/') && !url.pathname.endsWith('.js') && !old.endsWith(url.pathname) && !url.search, async (route) => { await waits; await route.continue(); });
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await widget.getByRole('button', { name: 'Code' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(card('After'));
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(widget.locator('iframe[data-next]')).toHaveCount(1);
+  await widget.locator('iframe:not([data-next])').contentFrame().locator(':root').evaluate(() => { parent.postMessage({ type: 'inkstone-widget', is: 'error', message: 'Old trouble' }, '*'); });
+  await expect(widget.getByText('Old trouble')).toBeVisible();
+  come();
+  await expect(widget.locator('iframe')).toHaveCount(1);
+  await expect(widget.frameLocator('iframe').getByText('After')).toBeVisible();
+  await expect(widget.getByText('Old trouble')).toHaveCount(0);
+});
+
+test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page }) => {
+  await letCopy(page);
   const card = (text: string) => JSON.stringify({ board: 1, id: 'plan', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
   const widgets = textOf(page).locator('.ed-widget');
   const there = await widgets.count();
@@ -379,5 +495,5 @@ test('of two boards that say one id the second is named to whoever is asked as t
   await second.getByRole('button', { name: 'Describe the change' }).click();
   await page.getByRole('textbox', { name: 'Code or description' }).fill('Make it red');
   await page.getByRole('button', { name: 'Copy for an agent' }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`about the board \`${file}\``);
+  await expect.poll(() => copied(page)).toContain(`about the board \`${file}\``);
 });

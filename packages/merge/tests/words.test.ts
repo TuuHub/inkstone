@@ -36,6 +36,10 @@ test('edits make one text into the other, and leave alone what stays', () => {
   expect(edits('Todo\nCover', 'Todo\nCover\nNew')).toEqual([{ at: 10, gone: 0, put: '\nNew' }]);
   // Written on, only the new words come.
   expect(edits('Ship it', 'Ship it now')).toEqual([{ at: 7, gone: 0, put: ' now' }]);
+  // A line that is another now takes no words of the line written on beside it.
+  expect(edits('Ship it\nOld', 'Ship it now\nNew')).toEqual([{ at: 7, gone: 4, put: '\nNew' }, { at: 7, gone: 0, put: ' now' }]);
+  expect(edits('Old\nShip it', 'New\nShip it now')).toEqual([{ at: 11, gone: 0, put: ' now' }, { at: 0, gone: 3, put: 'New' }]);
+  expect(done('Old\nShip it\nGone', '\nShip it now\nHere')).toBe('\nShip it now\nHere');
 });
 
 test('where neither may lose a word, both stand', () => {
@@ -48,6 +52,9 @@ test('where neither may lose a word, both stand', () => {
   expect(mergeKept('Draft\nB', 'Mine\nB', 'Theirs\nB')).toEqual({ text: 'Mine\nTheirs\nB', both: true });
   // Writing in a line wins over taking it away.
   expect(mergeKept('Todo\nA', 'Todo\nA, soon', 'Todo').text).toBe('Todo\nA, soon');
+  // And over taking away the lines beside it, which go all the same: nobody wrote in those.
+  expect(mergeKept('A\nB\nC', 'C', 'A\nB soon\nC')).toEqual({ text: 'B soon\nC', both: false });
+  expect(mergeKept('A\nB\nC', 'A\nB soon\nC', 'C')).toEqual({ text: 'B soon\nC', both: false });
   // Blanked, what was seen goes, and what was not seen stays.
   expect(mergeKept('A', '', 'A and B')).toEqual({ text: ' and B', both: false });
   // A line put in twice stands twice, whoever did it; one that each put in once, once.

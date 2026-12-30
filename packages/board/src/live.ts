@@ -24,7 +24,8 @@ export const liveName = (id: string): string => `board:${id}`;
  * it, so two who set it at once have lost each other no words.
  */
 const BASE = 'base';
-const baseOf = (map: Y.Map<unknown>): string | null => { const held = map.get(BASE); return held instanceof Uint8Array ? new TextDecoder().decode(held) : null; };
+/** The code that was last known to stand in the text; null where nobody has begun on the board here. */
+export const baseOf = (map: Y.Map<unknown>): string | null => { const held = map.get(BASE); return held instanceof Uint8Array ? new TextDecoder().decode(held) : null; };
 const setBase = (map: Y.Map<unknown>, code: string) => { map.set(BASE, new TextEncoder().encode(code)); };
 /** Between an item's id and what is said of it, and before the name of a part. Neither can be in an id. */
 const OF = '\u001f';
@@ -74,6 +75,9 @@ function keysOf(map: Y.Map<unknown>): Map<string, Record<string, unknown>> {
   }
   return all;
 }
+
+/** Whether a map was begun in this document for the board of an id. For `boardIds`. */
+export const begunIn = (doc: Y.Doc) => (id: string): boolean => doc.share.has(liveName(id)) && baseOf(doc.getMap(liveName(id))) !== null;
 
 /** The board as it is now, the lowest item first; null where nobody has begun on it here. */
 export function readLive(map: Y.Map<unknown>): Board | null {

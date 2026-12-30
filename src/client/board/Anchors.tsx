@@ -26,6 +26,9 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
   React.useSyncExternalStore(view.subscribe, view.version);
   /** What was pressed last: while a drag is on, the browser tells of no second press. */
   const pressed = React.useRef({ at: '', when: 0 });
+  /** What a drag has hold of, while one does. Another finger or pen begins nothing then. */
+  const dragging = React.useRef<Element | null>(null);
+  const busy = () => dragging.current?.isConnected === true;
   const now = item();
   if (!now) return null;
   const strokes = strokesOf(now);
@@ -38,18 +41,23 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
     event.preventDefault();
     event.stopPropagation();
     const area = event.currentTarget.closest('svg')!;
-    area.setPointerCapture(event.pointerId);
+    const { pointerId } = event;
+    area.setPointerCapture(pointerId);
+    dragging.current = area;
     const run = `bend ${event.timeStamp}`;
     const begun = [event.clientX, event.clientY];
     let far = false;
     const move = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
       // A press alone moves nothing.
       far ||= Math.hypot(next.clientX - begun[0]!, next.clientY - begun[1]!) > 2;
       if (!far) return;
       const { x, y } = graph.clientToLocal(next.clientX, next.clientY);
       onChange(does(from, [x, y], next), run);
     };
-    const stop = () => {
+    const stop = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      dragging.current = null;
       area.removeEventListener('pointermove', move);
       area.removeEventListener('pointerup', stop);
       area.removeEventListener('pointercancel', stop);
@@ -68,7 +76,7 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
         <path
           d={shown.d} transform={`translate(${shown.x} ${shown.y})`}
           onPointerDown={(event) => {
-            if (event.button !== 0) return;
+            if (event.button !== 0 || busy()) return;
             const more = pointAdded(strokes, local(event));
             onHeld([more.stroke, more.index]);
             onChange(more.strokes, `point ${event.timeStamp}`);
@@ -81,7 +89,7 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
         return to && (
           <React.Fragment key={side}>
             <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} />
-            <circle cx={to[0]} cy={to[1]} r="4" data-side={side} onPointerDown={(event) => drag(event, strokes, (all, next, how) => handleMoved(all, stroke, index, side, next, how.altKey))} />
+            <circle cx={to[0]} cy={to[1]} r="4" data-side={side} onPointerDown={(event) => { if (!busy()) drag(event, strokes, (all, next, how) => handleMoved(all, stroke, index, side, next, how.altKey)); }} />
           </React.Fragment>
         );
       })}
@@ -91,7 +99,7 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
           <rect
             key={`${line} ${one}`} x={x - 4} y={y - 4} width="8" height="8" data-held={line === stroke && one === index || undefined}
             onPointerDown={(event) => {
-              if (event.button !== 0) return;
+              if (event.button !== 0 || busy()) return;
               const twice = pressed.current.at === `${line} ${one}` && event.timeStamp - pressed.current.when < TWICE_MS;
               pressed.current = { at: twice ? '' : `${line} ${one}`, when: event.timeStamp };
               onHeld([line, one]);

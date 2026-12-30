@@ -4,7 +4,7 @@
 import { CHARTS_ABOUT } from '../../board/src/kinds/charts.ts';
 import { CONTENT_ABOUT } from '../../board/src/kinds/content-about.ts';
 import { FLOWS_ABOUT } from '../../board/src/kinds/flows.ts';
-import { SHAPES_ABOUT } from '../../board/src/kinds/shapes.ts';
+import { shapesAbout } from '../../board/src/kinds/shapes.ts';
 
 /** What differs where whoever makes the board finds places for what is written without (core/src/shared/text/widget-guide.ts). */
 export interface Places { example: string; items: string; added: string; /** False where nothing takes an SVG apart. */ svg?: false }
@@ -54,7 +54,7 @@ ${example}
 
 ${items}
 - \`text\` is the words, its lines split by \`\\n\`. What each kind makes of them, and how large it is: These come from the interface: \`card\` a title, then what it says (240 by 94). \`button\` (120 by 32) and \`tag\` (88 by 24) their label. \`list\` a title, then a row a line (240 by 120); where a line begins with \`[ ]\` or \`[x]\`, every row has a box to tick, and what comes first without one is the title. \`segments\` one choice a line, the first chosen (240 by 32). \`switch\` what it turns on (220 by 48). \`field\` its label, then what is filled in (240 by 56). \`callout\` what to take note of (280 by 54). \`stat\` a number, then what it counts (160 by 94). \`person\` a name, then what they do (220 by 56). \`text\` words alone (200 by 24). \`heading\` (240 by 32). \`frame\` a titled area behind what belongs together; what lies wholly in it moves with it (360 by 240).
-${[SHAPES_ABOUT, CONTENT_ABOUT, CHARTS_ABOUT, FLOWS_ABOUT].join('\n')}
+${[shapesAbout(svg !== false), CONTENT_ABOUT, CHARTS_ABOUT, FLOWS_ABOUT].join('\n')}
 - \`tone\` is \`gray\`, \`blue\`, \`green\`, \`yellow\`, \`orange\` or \`red\`, used for a meaning and left out otherwise. A component then looks like the rest of what the person uses.
 - What is drawn and is no component looks as you say, and any item can: \`fill\` (a CSS colour, \`none\` or \`linear-gradient(90deg, #fff, #000)\`), \`stroke\`, \`strokeWidth\`, \`strokeDash\` (\`"6 4"\`), \`radius\`, \`opacity\`, \`shadow\` (\`"0 4 16 rgb(0 0 0 / 0.2)"\`), \`rotate\` in degrees, \`color\`, \`fontSize\`, \`fontWeight\`, \`font\` (\`sans\`, \`serif\`, \`mono\`), \`align\`, \`"wrap": false\`, and \`group\`, a name that those taken hold of together share. Later items lie on earlier ones.
 ${svg === false ? '' : DRAWING}- A \`line\` has \`from\` and \`to\`, each an item's \`id\` or a point \`[x, y]\`, and may have \`text\`, \`fromSide\` and \`toSide\` (\`top\`, \`right\`, \`bottom\`, \`left\`), \`"head": false\` for no arrow, and \`"dashed": true\`. Give the sides to a line that goes back, so that it does not run along the one that came.

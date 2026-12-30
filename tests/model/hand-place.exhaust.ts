@@ -1,8 +1,9 @@
 // A widget is open on the screen while others write in its text, on `widgetPlace` itself, with
 // an editor that hears of them as the app's does. They write above it, name it anew, have it made
 // anew, write another over it in one step, take it out, move it, and put in others, also one of
-// what it is called. What it is put back into is that widget, wherever it is by now, or none.
-// Bounds: every three such things, heard of one by one or all at once.
+// what it is called. What it is put back into is that widget, wherever it is by now, or none,
+// also where a copy of it stood in the text all along.
+// Bounds: every three such things, heard of one by one or all at once, with that copy and without.
 //
 // Not here: the screen itself (tests/browser/hand.browser.ts), and what is put back
 // (hand-merge.exhaust.ts).
@@ -71,15 +72,15 @@ const ACTS: Record<string, (they: Theirs) => void> = {
 
 const broke = new Map<string, string>();
 const note = (rule: string, how: string) => { if (!broke.has(rule)) broke.set(rule, how); };
-function go(acts: string[], atOnce: boolean): void {
+function go(acts: string[], atOnce: boolean, copied: boolean): void {
   const [mine, theirs] = [new Y.Doc(), new Y.Doc()];
   [mine.clientID, theirs.clientID] = [1, 2];
   const it = widget(OPENED, 'Clock');
-  theirs.getXmlFragment('default').push([paragraph('first'), it, paragraph('last')]);
+  theirs.getXmlFragment('default').push([paragraph('first'), it, paragraph('last'), ...(copied ? [widget(OPENED, 'Clock')] : [])]);
   Y.applyUpdate(mine, Y.encodeStateAsUpdate(theirs));
   const editor = new Editor({ element: window.document.createElement('div'), extensions: [Document, Paragraph, Text, WidgetNode, Collaboration.configure({ document: mine })] });
   let at = -1;
-  editor.state.doc.descendants((node, pos) => { if (node.type.name === 'widget') at = pos; });
+  editor.state.doc.descendants((node, pos) => { if (at < 0 && node.type.name === 'widget') at = pos; });
   const find = widgetPlace(() => editor, at);
 
   const they: Theirs = { doc: theirs, it, itself: true, anew: false, renamed: false, twins: false };
@@ -90,20 +91,21 @@ function go(acts: string[], atOnce: boolean): void {
   }
   hear();
 
-  const how = `${acts.join(', ')}${atOnce ? ', at once' : ''}`;
+  const how = `${acts.join(', ')}${atOnce ? ', at once' : ''}${copied ? ', copied' : ''}`;
   const found = find(OPENED);
   const node = found && editor.state.doc.nodeAt(found.pos);
   const its = they.it ? String(they.it.getAttribute('src')) : null;
-  if (found && (node?.attrs.src !== `/media/${found.name}` || node.attrs.src !== its)) note('never-another', `${how}: ${found.name}`);
+  if (found && (node?.attrs.src !== `/media/${found.name}` || node.attrs.src !== its || editor.state.doc.resolve(found.pos).index(0) !== where(they))) note('never-another', `${how}: ${found.name}`);
   // Under its own name it is found wherever it is. Made anew, while it keeps what it is called and what stands for it,
-  // and no other is put in that is as much like it.
-  if (they.it && !found && (!they.anew || (they.itself && !they.renamed && !they.twins))) note('found-while-it-can-be-told', how);
+  // and no other is put in that is as much like it. Beside a copy its name tells nothing, so moved it is lost sight of.
+  const byName = !they.anew && !copied;
+  if (they.it && !found && (byName || (they.itself && (!they.anew || (!they.renamed && !they.twins))))) note('found-while-it-can-be-told', how);
   editor.destroy();
 }
 
 const names = Object.keys(ACTS);
 let ways = 0;
-for (const a of names) for (const b of names) for (const c of names) for (const atOnce of [false, true]) { ways += 1; go([a, b, c], atOnce); }
+for (const a of names) for (const b of names) for (const c of names) for (const atOnce of [false, true]) for (const copied of [false, true]) { ways += 1; go([a, b, c], atOnce, copied); }
 console.log(`${ways} ways, ${broke.size} rules broken`);
 for (const [rule, how] of broke) console.log(`${rule}: ${how}`);
 process.exit(broke.size ? 1 : 0);

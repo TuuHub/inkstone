@@ -333,3 +333,93 @@ test('a change is laid over what a script draws soon after it was looked for, an
   await page.evaluate(() => new Promise<void>((done) => { setTimeout(() => { document.body.innerHTML = '<p id="late">Gone</p>'; done(); }, 50); }));
   await expect(page.locator('#late')).toBeHidden();
 });
+
+test('a box of HTML is as large as it was dragged, however often the pointer said so', async ({ page }) => {
+  await held(page, '<div style="padding:40px"><div id="box" style="width:100px;height:60px;background:#fcc">Hello</div></div>');
+  await press(page, 'Hello');
+  const handle = (await page.locator('[data-edge="se"]').boundingBox())!;
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 57, y + 33, { steps: 6 });
+  await page.mouse.up();
+  const box = (await page.locator('#box').boundingBox())!;
+  expect(Math.abs(box.width - 157)).toBeLessThan(2);
+  expect(Math.abs(box.height - 93)).toBeLessThan(2);
+});
+
+/** A page with this in it and these changes laid over it. */
+async function laidOver(page: Page, body: string, list: unknown[]): Promise<void> {
+  await page.setContent(`<!doctype html><body>${body}</body>`);
+  await page.evaluate((list) => { Object.assign(window, { __changes: { width: 640, list } }); }, list);
+  await page.addScriptTag({ path: 'dist/parts/lay.js' });
+}
+const signed = (text: string, id?: string) => ({ tag: 'p', ...(id ? { id } : {}), cls: '', geo: '', text, data: '', path: 'p:0' });
+
+test('a thing with a name of its own is known by it, whatever it says by now', async ({ page }) => {
+  await laidOver(page, '<p id="stable">New label</p>', [{ op: 'color', at: signed('Old label', 'stable'), prop: 'color', value: '#ff0000' }]);
+  await expect(page.locator('#stable')).toHaveCSS('color', 'rgb(255, 0, 0)');
+});
+
+test('what a script wrote under a change is there when the change is taken off', async ({ page }) => {
+  const at = signed('0', 'count');
+  await laidOver(page, '<p id="count" style="color: black">0</p>', [{ op: 'text', at, index: 0, from: '0', to: 'Edited' }, { op: 'color', at, prop: 'color', value: '#ff0000' }]);
+  const count = page.locator('#count');
+  await expect(count).toHaveText('Edited');
+  await count.evaluate((element) => { (element.firstChild as Text).data = '1'; element.style.color = 'blue'; });
+  // The change still lies over it.
+  await expect(count).toHaveText('Edited');
+  await expect(count).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await page.evaluate(() => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set([]));
+  await expect(count).toHaveText('1');
+  await expect(count).toHaveCSS('color', 'rgb(0, 0, 255)');
+});
+
+test('words that are opened and left as they were stay as they are, and lines that are seen stay lines', async ({ page }) => {
+  const heard = await held(page, '<div style="padding:40px"><p>Hello\n  there</p><pre style="margin-top:80px">One\nTwo</pre></div>');
+  await press(page, 'Hello there', true);
+  await expect(page.locator('input')).toHaveValue('Hello there');
+  await page.locator('input').blur();
+  await press(page, 'One', true);
+  await expect(page.locator('textarea')).toHaveValue('One\nTwo');
+  await page.locator('textarea').blur();
+  expect((await listOf(heard).catch(() => []))).toEqual([]);
+  expect(await page.locator('p, pre').evaluateAll((all) => all.map((one) => one.textContent))).toEqual(['Hello\n  there', 'One\nTwo']);
+  await press(page, 'One', true);
+  await page.locator('textarea').fill('One\nThree');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await listOf(heard)).map(({ to }) => to)).toEqual(['One\nThree']);
+});
+
+test('what is written in words that the widget changes meanwhile is there, and stays when something else is taken back', async ({ page }) => {
+  await held(page, '<div style="padding:40px"><p>0</p></div>');
+  const words = page.locator('p');
+  await press(page, '0', true);
+  await page.locator('input').fill('Edited');
+  await page.keyboard.press('Enter');
+  await words.evaluate((element) => { (element.firstChild as Text).data = '1'; });
+  await expect(words).toHaveText('Edited');
+  await ask(page, { do: 'add', kind: 'box', text: 'New' });
+  await ask(page, { do: 'undo' });
+  await expect(words).toHaveText('Edited');
+  await press(page, 'Edited', true);
+  await page.locator('input').fill('0');
+  await page.keyboard.press('Enter');
+  await expect(words).toHaveText('0');
+});
+
+test('a line that lies flat, and one that stands upright, is as long as it was dragged', async ({ page }) => {
+  await held(page, '<svg width="400" height="300" style="display:block"><line id="flat" x1="40" y1="60" x2="140" y2="60" stroke="black" stroke-width="6"/><line id="upright" x1="40" y1="140" x2="40" y2="240" stroke="black" stroke-width="6"/></svg>');
+  for (const [name, edge, side, dx, dy] of [['flat', 'e', 'width', 50, 0], ['upright', 's', 'height', 0, 50]] as const) {
+    const long = () => page.locator(`#${name}`).evaluate((line, side) => line.getBoundingClientRect()[side], side);
+    const [before, box] = [await long(), (await page.locator(`#${name}`).evaluate((line) => { const { x, y, width, height } = line.getBoundingClientRect(); return { x, y, width, height }; }))];
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const handle = (await page.locator(`[data-edge="${edge}"]`).boundingBox())!;
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 4 });
+    await page.mouse.up();
+    expect(Math.abs((await long()) - before - 50)).toBeLessThan(3);
+  }
+});

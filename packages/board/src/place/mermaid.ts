@@ -89,10 +89,11 @@ export function flowchart(source: string, before: Board | null): Flowchart {
 
   // A subgraph that was given no id is numbered by the parser: the frame of that name is meant, or else a new one.
   const taken = new Set([...there.keys(), ...model.vertices.map(({ id }) => id), ...frames]);
-  /** The frames there that are spoken for, also by one that keeps its number. */
-  const met = new Set<string>();
+  const unnamed = (id: string) => /^subGraph\d+$/u.test(id) && !text.includes(id);
+  /** The frames there that are spoken for: by their ids, or by one that keeps its number. */
+  const met = new Set<string>(model.subgraphs.map(({ id }) => id).filter((id) => !unnamed(id)));
   for (const { id, title } of model.subgraphs) {
-    if (!/^subGraph\d+$/u.test(id) || text.includes(id)) continue;
+    if (!unnamed(id)) continue;
     const old = before?.items.find((item) => item.kind === 'frame' && item.text === title.trim() && !met.has(item.id))?.id;
     if (old) met.add(old);
     let next = old ?? id;

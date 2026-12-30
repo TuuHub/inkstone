@@ -134,3 +134,18 @@ test('a chart is drawn in colours of the interface, whatever was made of its wor
     expect([type, html.replace(/<clipPath.*?<\/clipPath>/gsu, '').match(/(?:fill|stroke)="(?:#|rgb)[^"]*"/u)]).toEqual([type, null]);
   }
 });
+
+test('values as large as can be said are drawn in their shares, and a scale beside them says them', () => {
+  const [large, plain] = [`1${'0'.repeat(308)}`, '100'];
+  const drawing = (html: string) => [...html.matchAll(/ d="([^"]*)"/gu)].map(([, way]) => way);
+  for (const type of PLOTS) {
+    if (type === 'scatter') continue;
+    const of = (value: string) => `${type}: x\nA: -${value}\nB: ${value}\nC: ${value}`;
+    // Lying, a bar leaves room for what is written after it.
+    if (type !== 'rows') expect([type, drawing(chart(of(large)))]).toEqual([type, drawing(chart(of(plain)))]);
+    expect(chart(of(large))).not.toMatch(/NaN|Infinity/u);
+  }
+  const two = chart(`bars\n | A | B\nx | ${large} | 5\ny | -${large} | 5`);
+  expect(said(two)).toContain('1e+308');
+  expect(said(two)).not.toContain('100');
+});

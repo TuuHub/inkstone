@@ -122,11 +122,26 @@ function option(read: Read, colour: string[], width: number) {
   return along(read, colour, width);
 }
 
+/** Past this the sum of a few, or how far they are apart, may be more than a number holds. */
+const HUGE = 1e100;
+/** What is drawn, with numbers that can be reckoned with: huge ones in shares of the largest, and the scale beside them says them as they are. */
+function drawable(read: Read, colour: string[], width: number) {
+  const most = Math.max(0, ...read.rows.flatMap(({ values }) => values.map((value) => Math.abs(value ?? 0))));
+  if (most < HUGE) return option(read, colour, width);
+  const made: Record<string, unknown> = option({ ...read, rows: read.rows.map((row) => ({ ...row, values: row.values.map((value) => value && (value / most) * 100) })) }, colour, width);
+  const formatter = (share: number) => { const value = Number(((share / 100) * most).toPrecision(3)); return Number.isFinite(value) ? String(value) : ''; };
+  for (const name of ['xAxis', 'yAxis']) {
+    const axis = made[name] as { type: string; axisLabel: object } | undefined;
+    if (axis?.type === 'value') made[name] = { ...axis, axisLabel: { ...axis.axisLabel, formatter } };
+  }
+  return made;
+}
+
 function svgOf(read: Read, colour: string[], width: number, height: number): string {
   if (!read.rows.length) return '';
   const chart = init(null, null, { renderer: 'svg', ssr: true, width, height });
   try {
-    chart.setOption({ animation: false, ...option(read, colour, width) });
+    chart.setOption({ animation: false, ...drawable(read, colour, width) });
     return chart.renderToSVGString();
   } finally {
     chart.dispose();

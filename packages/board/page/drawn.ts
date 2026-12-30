@@ -11,7 +11,7 @@ declare const __DRAWN_CSS__: string;
 const PATIENCE = 4000;
 
 // Said before the page has loaded: this one says itself when it is there to be seen (widgets/src/frame.ts).
-(window as unknown as { __draws?: true }).__draws = true;
+(window as unknown as { __draws?: Promise<void> }).__draws = Promise.resolve();
 dress(__DRAWN_CSS__);
 
 // Shut in as it is, it cannot ask for the page that draws by itself: that one may be only for whoever holds it.
@@ -36,5 +36,5 @@ addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; hel
   fit();
   ready();
   const late = new Promise((done) => { setTimeout(done, PATIENCE); });
-  void Promise.race([chinese(box.textContent ?? '').then(() => document.fonts.ready), late]).then(() => { tell('drawn'); });
+  void Promise.race([chinese(box.textContent ?? '').then(() => document.fonts.ready), late]).then(() => { tell('drawn', { board: true }); });
 };

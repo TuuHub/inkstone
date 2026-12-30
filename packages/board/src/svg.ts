@@ -107,6 +107,9 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
     const about = new Set([tag.name, ...(tag.at.class ?? '').split(/\s+/u).map((one) => `.${one}`), ...(tag.at.id ? [`#${tag.at.id}`] : [])]);
     const out: Style = { ...Object.fromEntries(HANDED.flatMap((name) => (handed[name] === undefined ? [] : [[name, handed[name]!]]))), ...tag.at, ...Object.assign({}, ...rules.filter(([name]) => about.has(name)).map(([, said]) => said)) as Style, ...declared(tag.at.style) };
     // What is said of it and what stands in it is gone through each time it is drawn, so also what was handed down.
+    // Letters that are said against those around them are worked out here, and handed down as that.
+    const letters = out['font-size'];
+    if (letters !== undefined && letters !== handed['font-size']) out['font-size'] = String(lettersOf(letters, Number.parseFloat(handed['font-size'] ?? '') || 16));
     spend(Object.values(out).reduce((sum, value) => sum + value.length + 1, 0) + tag.inside.reduce((sum, one) => sum + (typeof one === 'string' ? one.length : 1), 0));
     return out;
   };
@@ -201,7 +204,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
       return true;
     };
     const drawn = (d: string) => {
-      const points = outline(d, now, tag.at.id, { fill, ...edge, ...more });
+      // Said to have no edge: a path that says nothing of it is given one where it is drawn.
+      const points = outline(d, now, tag.at.id, { fill, ...(fill === 'none' ? { stroke } : {}), ...edge, ...more });
       // The head of an arrow is another drawing at the end of a line: here it is one of its own.
       for (const [name, tip, before] of [['marker-end', points.at(-1), points.findLast((one) => { const end = points.at(-1)!; return Math.hypot(one[0] - end[0], one[1] - end[1]) > 0.5; })], ['marker-start', points[0], points.find((one) => Math.hypot(one[0] - points[0]![0], one[1] - points[0]![1]) > 0.5)]] as const) {
         if (!tip || !before || !style[name]?.startsWith('url')) continue;
@@ -253,7 +257,7 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
           tx += shift('dx', Number(is['font-size']));
           ty += shift('dy', Number(is['font-size']));
           if (stands) lines.push({ said: '', x: tx, y: ty, style: is });
-          for (const inner of one.inside) { if (typeof inner === 'string') lines.at(-1)!.said += inner; else if (inner.name === 'tspan') { const its = own(inner, is); read(inner, { ...its, 'font-size': String(lettersOf(its['font-size'], Number(is['font-size']))) }, false); } }
+          for (const inner of one.inside) { if (typeof inner === 'string') lines.at(-1)!.said += inner; else if (inner.name === 'tspan') { const its = own(inner, is); if (inner.at.x === undefined && inner.at.y === undefined && inner.at.dy === undefined && ['fill', 'font-size', 'font-weight', 'font-family'].some((name) => its[name] !== is[name])) left.add('words styled within a line'); read(inner, its, false); } }
         })(tag, { ...style, 'font-size': String(letters) }, true);
         const several = lines.filter(({ said }) => said.trim()).length > 1;
         for (const line of lines) {
@@ -272,9 +276,12 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
           // Its middle, from where it stands, turned with it.
           const [mx, my] = [align === 'center' ? 0 : align === 'right' ? -wide / 2 : wide / 2, 0.6 * em - up];
           const [cx, cy] = [px + mx * Math.cos(turn) - my * Math.sin(turn), py + mx * Math.sin(turn) + my * Math.cos(turn)];
-          const colour = paint(line.style.fill, line.style['fill-opacity'], line.style, 'var(--ink)');
+          const inside = paint(line.style.fill, line.style['fill-opacity'], line.style, 'var(--ink)');
+          // Words with nothing inside them are seen by their edge, or not at all.
+          const colour = inside === 'none' ? paint(line.style.stroke, line.style['stroke-opacity'], line.style, 'none') : inside;
+          if (colour === 'none') continue;
           add({ kind: 'text', x: cx - wide / 2, y: cy - 0.6 * em, w: wide, h: 1.2 * em, text: said }, several ? undefined : tag.at.id, {
-            fontSize: round(em), fontWeight: weight, wrap: false, ...(gradientOf(colour) || colour === 'none' ? {} : { color: colour }), ...(align ? { align } : {}),
+            fontSize: round(em), fontWeight: weight, wrap: false, ...(gradientOf(colour) ? {} : { color: colour }), ...(align ? { align } : {}),
             ...(/mono|courier|consolas|menlo/u.test(face) ? { font: 'mono' } : /(?<!sans-)serif|georgia|times|song/u.test(face) ? { font: 'serif' } : {}), ...(how?.turn ? { rotate: how.turn } : {}), ...more,
           });
         }

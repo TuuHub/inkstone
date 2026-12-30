@@ -121,3 +121,19 @@ test('a picture nested without end is refused in words', () => {
   for (const tag of ['<g>', '<a>', '<tspan>']) expect(() => made(`<rect width="1" height="1"/>${tag.repeat(10_000)}`)).toThrow('nested too deep');
   expect(made(`${'<g>'.repeat(30)}<rect width="1" height="1"/>${'</g>'.repeat(30)}`).items).toHaveLength(1);
 });
+
+test('letters said against those around them are as large as that comes to', () => {
+  const { items } = made('<g font-size="10"><text x="0" y="40" font-size="2em">A</text><g font-size="300%"><text x="0" y="90">B</text></g></g><text x="0" y="200" font-size="2rem">C</text>');
+  expect(items.map((one) => [one.text, one.fontSize])).toEqual([['A', 20], ['B', 30], ['C', 32]]);
+});
+
+test('what a picture paints nothing of is not seen on the board either', () => {
+  const { items } = made('<text x="0" y="40" fill="none">hidden</text><text x="0" y="60" fill="transparent">too</text><text x="0" y="90" fill="none" stroke="#f00">edged</text><path d="M0 0L100 100" fill="none" stroke="none"/>');
+  expect(items.map((one) => [one.text ?? one.kind, one.color ?? one.stroke])).toEqual([['edged', '#f00'], ['path', 'none']]);
+});
+
+test('words styled within a line are said to be drawn plainer', () => {
+  const { items, notes } = made('<text x="0" y="40">A<tspan fill="red" font-size="30">B</tspan>C</text>');
+  expect(items.map((one) => one.text)).toEqual(['ABC']);
+  expect(notes.join()).toContain('words styled within a line');
+});

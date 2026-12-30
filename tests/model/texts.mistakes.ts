@@ -20,7 +20,7 @@ export default {
     // The view without an agent keeps the picture that shows what it wrote.
     { model: 'board-agent.tear.ts', file: BEFORE, right: 'if (added.length || removed.length || changed.length) node', wrong: 'if (added.length || removed.length) node', finds: 'the-view-shows-its-board' },
     // A card that an agent put there, and the owner then wrote on, goes with what the agent did.
-    { model: 'board-agent.tear.ts', file: UNREAD, right: 'if (!then) { if (stands !== made || codeOf(current.get(id)) !== codeOf(item)) written.add(id); }', wrong: 'if (!then) { void written; }', finds: 'no-word-of-the-owner-is-lost' },
+    { model: 'board-agent.tear.ts', file: UNREAD, right: 'if (!then) { if (stands !== made || codes.get(id) !== codeOf(item)) written.add(id); continue; }', wrong: 'if (!then) continue;', finds: 'no-word-of-the-owner-is-lost' },
     // What was written into a paragraph that was thrown out before it came is kept nowhere.
     { model: 'apart.fuzz.ts', file: LOST, right: 'found.unborn = came.some(dead);', wrong: 'found.unborn = false;', finds: 'what-is-not-in-the-text-is-kept' },
     // What one wrote where the other moved the line is taken out there, and not put in anywhere.

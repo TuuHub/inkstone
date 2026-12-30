@@ -220,5 +220,6 @@ test('the guide shows a board that can be taken as it stands, and offers only wh
   expect(GUIDE).toContain('lines split by `\\n`');
   // Nothing here takes an SVG apart, which the server does.
   expect(GUIDE).not.toContain('"svg"');
+  expect(GUIDE).not.toContain('`svg`');
   expect(guideWith({ example: '', items: '', added: '' })).toContain('"svg": ');
 });

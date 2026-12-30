@@ -121,6 +121,8 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
   };
   const down = (event: PointerEvent) => {
     pressed = true;
+    // A press that is on no thing, as on a line, is on no box.
+    boxed = false;
     // A second finger is no drag of a row.
     if (held && event.pointerType === 'touch' && !event.isPrimary) drop();
   };

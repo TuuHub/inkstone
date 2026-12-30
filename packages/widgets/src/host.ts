@@ -226,13 +226,13 @@ export async function measure(page: string, widths: readonly number[] = WIDTHS, 
   frame.tabIndex = -1;
   frame.style.cssText = 'position:fixed;top:0;left:0;border:0;visibility:hidden;pointer-events:none;z-index:-1';
   let answer: ((size: Size) => void) | null = null;
-  let [begun, drew] = [(_board: boolean) => {}, () => {}];
-  const here = new Promise<boolean>((done) => { begun = done; });
-  const drawing = new Promise<void>((done) => { drew = done; });
+  let begun = () => {};
+  const here = new Promise<void>((done) => { begun = done; });
   const hear = ({ source, data }: MessageEvent<Said | null>) => {
     if (source !== frame.contentWindow || data?.type !== TALK) return;
-    if (data.is === 'here') begun(data.board === true);
-    if (data.is === 'drawing') { onDrawing(data.drawing); drew(); }
+    if (data.is === 'here') begun();
+    // Before it says any size, which it is not asked for until it is drawn (frame.ts).
+    if (data.is === 'drawing') onDrawing(data.drawing);
     if (data.is === 'size') answer?.({ height: Math.ceil(data.height ?? 0), fills: data.fills === true });
   };
   addEventListener('message', hear);
@@ -256,9 +256,7 @@ export async function measure(page: string, widths: readonly number[] = WIDTHS, 
     frame.style.height = `${Math.round((usual * 9) / 16)}px`;
     frame.src = `${page}#measure`;
     document.body.append(frame);
-    const board = await Promise.race([here, late]);
-    // It waits for its letters, and has no height until it is drawn. One that was made before this was said never says it.
-    if (board) await Promise.race([drawing, new Promise((done) => { setTimeout(done, PATIENCE / 2); })]);
+    await Promise.race([here, late]);
     const one = await at(usual);
     if (one.height === null) return [];
     const all: number[] = [];

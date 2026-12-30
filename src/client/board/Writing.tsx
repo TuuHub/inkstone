@@ -105,6 +105,8 @@ export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writi
         } else if (event.key === 'Tab' && !event.shiftKey && item.kind === 'code') {
           event.preventDefault();
           const at = event.currentTarget;
+          // What the field itself would not take is not put in past it.
+          if (at.value.length - (at.selectionEnd - at.selectionStart) + 2 > WORDS) return;
           at.setRangeText('  ', at.selectionStart, at.selectionEnd, 'end');
           onWords(at.value);
         }

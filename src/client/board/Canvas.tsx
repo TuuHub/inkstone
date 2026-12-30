@@ -18,7 +18,7 @@ import { tableFrom, ticked, withBoxes } from '#board/rows.ts';
 import { bent, pointGone, scaled, strokesOf, type Stroke } from '#board/shape.ts';
 import { fromSvg, type Tag } from '#board/svg.ts';
 import { loadWays } from '#board/ways.ts';
-import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
+import { aligned, boardCode, boardFrom, boardIds, freeSpot, itemFrom, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { DecideHere } from '../Changes.tsx';
@@ -43,7 +43,7 @@ import { keepRows, type Rows } from './rows.ts';
 import { Seen, signal } from './Seen.tsx';
 import { Shelf } from './Shelf.tsx';
 import { keepFingers } from './touch.ts';
-import { keepTools, TOOL_KEYS, TOOLS, type Made, type Tool } from './tools.ts';
+import { holds, keepTools, TOOL_KEYS, TOOLS, type Made, type Tool } from './tools.ts';
 import { WritingField, type Box, type Writing } from './Writing.tsx';
 
 
@@ -70,6 +70,15 @@ const sized = (src: string) => new Promise<{ w: number; h: number } | undefined>
   image.addEventListener('error', () => done(undefined));
   image.src = src;
 });
+
+/** Whether what is on the graph and things of these kinds are still a board (`holds`). */
+const fits = (at: Graph, kinds: readonly string[]) => holds([...at.getCells().map((cell) => itemOf(cell).kind), ...kinds]);
+/** The same, and says so where they are not. */
+const takes = (at: Graph, kinds: readonly string[]) => {
+  if (fits(at, kinds)) return true;
+  say(t('Limit reached'), { bad: true });
+  return false;
+};
 
 /** Where nothing is shared, the board is this browser's alone, and its picture goes into the text the way any change by hand does. */
 function byHand(on: OnHand, code: string, map: Y.Map<unknown>): Place {
@@ -247,8 +256,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     look();
   }, [look]);
 
-  /** A new thing with its middle at this point of the board. */
+  /** A new thing with its middle at this point of the board. Null where it takes no more. */
   const put = React.useCallback((kind: string, x: number, y: number, rest: Partial<Node> = {}) => {
+    if (!graph.current || !takes(graph.current, [kind])) return null;
     const [wide, high] = sizeOf(kind, brought.current);
     const { w = wide, h = high } = rest;
     const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, ...rest, w, h };
@@ -284,10 +294,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (box.x < view.x - 1 || box.y < view.y - 1 || box.x + box.width > view.x + view.w + 1 || box.y + box.height > view.y + view.h + 1) at.centerPoint(box.x + box.width / 2, box.y + box.height / 2);
   };
 
-  /** A component put down at `point`, or where there is room. */
+  /** A component put down at `point`, or where there is room. False where it was not. */
   const add = (kind: string, rest: Partial<Node> = {}, point?: { x: number; y: number }) => {
     const at = graph.current;
-    if (!at) return;
+    if (!at) return false;
     const words = kind === 'html' ? undefined : wordsFor(kind);
     const said = { ...(words ? { text: words } : {}), ...rest };
     let { x, y } = point ?? { x: 0, y: 0 };
@@ -300,13 +310,16 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       [x, y] = [spot.x + w / 2, spot.y + h / 2];
     }
     const cell = put(kind, x, y, said);
+    if (!cell) return false;
     if (!point) reveal(at, [cell]);
     if (kind !== 'html') write(cell, !words);
+    return true;
   };
   /** What a tool has drawn is put where it was drawn, and the hand is free again. A pencil goes on. */
   drawn.current = (one) => {
     if (inHand.current !== 'pencil') setTool('select');
     if (one.kind === 'line') {
+      if (!graph.current || !takes(graph.current, ['line'])) return;
       let cell: Cell;
       step((at) => { cell = at.addEdge(edgeOf({ id: newId(), ...one } as Line, live.current!.top())); });
       graph.current!.resetSelection(cell!);
@@ -315,6 +328,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const { kind, x = 0, y = 0, w, h, ...rest } = one as Partial<Node> & { kind: string };
     const [wide, high] = [w ?? sizeOf(kind)[0], h ?? sizeOf(kind)[1]];
     const cell = put(kind, x + wide / 2, y + high / 2, { ...rest, x, y, w: wide, h: high });
+    if (!cell) return;
     if (kind === 'text') write(cell, true);
     if (kind === 'path') graph.current!.cleanSelection();
   };
@@ -345,7 +359,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       }
     }
     // Closed meanwhile.
-    if (graph.current !== at || !sent.length) return;
+    if (graph.current !== at || !sent.length || !takes(at, sent.map(() => 'image'))) return;
     const wide = sent.reduce((all, { w }) => all + w + 20, -20);
     let { x, y } = { x: 0, y: 0 };
     if (point) ({ x, y } = beside(at, { x: point.x - (wide - sent[0]!.w) / 2, y: point.y }));
@@ -356,7 +370,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     }
     x -= sent[0]!.w / 2;
     const cells = sent.map((picture) => {
-      const cell = put('image', x + picture.w / 2, y, picture);
+      const cell = put('image', x + picture.w / 2, y, picture)!;
       x += picture.w + 20;
       return cell;
     });
@@ -381,6 +395,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (!at || root.nodeName !== 'svg') return say(t('This picture cannot be read'), { bad: true });
     // Pasted a second time, its things go by other names and its groups are others: a name that is taken puts nothing down.
     const read = fromSvg(tagOf(root), { prefix: newId().slice(0, 8), taken: new Set(at.getCells().map(({ id }) => id)) }).items;
+    // Before it is read as a board, which one of too many things is not.
+    if (!takes(at, read.map((item) => (item as Item).kind))) return;
     // What comes from elsewhere is held to what a board takes, as an agent's is.
     const items = boardFrom(JSON.stringify({ board: 1, items: read })).items as Node[];
     if (!items.length) return say(t('This picture cannot be read'), { bad: true });
@@ -438,6 +454,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         // A press on the point of a box is no line yet: it is one once the pointer leaves the point.
         magnetThreshold: 'onleave',
         connecting: {
+          // A line that is pulled out of a thing is one more.
+          validateMagnet: () => takes(at, ['line']),
           snap: { radius: 24 }, allowBlank: true, allowLoop: false, allowNode: true, allowPort: true, highlight: true,
           // Without ends of its own: given ones would win over the things it is pulled between.
           createEdge() {
@@ -483,7 +501,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         move: (from, to) => { hand.move(from, to); look(); },
       });
       const tools = keepTools(stage, at, () => inHand.current, (one) => drawn.current(one));
-      const fingers = keepFingers(stage, at, [FARTHEST, CLOSEST], hand.mark);
+      const fingers = keepFingers(stage, at, [FARTHEST, CLOSEST], hand.mark, () => inHand.current !== 'select');
       const unwatch = place.watch((said) => {
         try { join(said); mine.came(said); } catch (error) { onWrong(error as Error); }
       });
@@ -565,6 +583,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         const snap = (value: number, size: number, level: number) => (Math.abs(value - level) < 40 ? level - size / 2 : Math.round((value - size / 2) / 10) * 10);
         const x = across ? Math.round((dx > 0 ? to.x : to.x - w) / 10) * 10 : snap(to.x, w, from.x + from.width / 2);
         const y = across ? snap(to.y, h, from.y + from.height / 2) : Math.round((dy > 0 ? to.y : to.y - h) / 10) * 10;
+        // The line stays off too, which was pulled out for this.
+        if (!takes(at, [kind])) return void edge.remove();
         const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h, ...round }, hand.top()));
         edge.setTarget({ cell: node.id, port: side });
         redraw(edge, itemOf(edge));
@@ -604,7 +624,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         if (group && opened.current !== group) { opened.current = group; at.resetSelection(cell); return; }
         if (!rows!.boxed()) write(cell);
       });
-      at.on('blank:dblclick', ({ x, y }) => write(put('text', x, y), true));
+      at.on('blank:dblclick', ({ x, y }) => { const cell = put('text', x, y); if (cell) write(cell, true); });
 
       // Each time the pointer goes down, what follows is a step of its own.
       const taken = (event: PointerEvent) => {
@@ -720,13 +740,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     at.resetSelection(cells);
   };
   const paste = (at: Graph) => {
+    if (!takes(at, at.getCellsInClipboard().map((cell) => itemOf(cell).kind))) return;
     const top = live.current!.top();
     copies(at, at.paste({ offset: 24 }), top);
   };
   // Past the clipboard: what was copied before stays to be pasted.
   const again = () => step((at) => {
     const cells = copyable(chosen());
-    if (!cells.length) return;
+    if (!cells.length || !takes(at, cells.map((cell) => itemOf(cell).kind))) return;
     const top = live.current!.top();
     const made = Object.values(at.model.cloneSubGraph(cells.toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true }));
     for (const cell of made) cell.translate(24, 24);
@@ -739,9 +760,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       redraw(cell, (next === 'none' ? item : { ...item, tone: next }) as Item);
     }
   });
-  /** What was taken away by others while somebody wrote on it is put there again, with what they wrote. */
+  /** What was taken away by others while somebody wrote on it is put there again, with what they wrote. False where the board takes no more. */
   const putBack = (item: Item, box: Writing | null) => {
     const at = graph.current!;
+    if (!fits(at, [item.kind])) return false;
     const ends = item.kind === 'line' ? [(item as Line).from, (item as Line).to] : [];
     if (ends.some((end) => typeof end === 'string' && !at.getCellById(end))) {
       // What the line joined is gone: its words stand by themselves.
@@ -749,6 +771,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       put('text', x, y, { text: item.text });
     } else step(() => { if (item.kind === 'line') at.addEdge(edgeOf(item as Line, live.current!.top())); else at.addNode(nodeOf(item as Node, live.current!.top())); });
     say(t('It was removed meanwhile, so yours was put back'));
+    return true;
   };
   /**
    * The words are put on their thing: what was changed of them since the field
@@ -770,7 +793,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const bare = item.kind === 'text' || item.kind === 'heading';
     if (!cell) {
       // Nothing new was typed: it stays away.
-      if (next !== was && next.trim()) putBack({ ...item, text: next }, from);
+      if (next !== was && next.trim() && !putBack({ ...item, text: next }, from)) say(t('Limit reached'), { bad: true });
       return;
     }
     if (next === was && !(fresh && bare && !next.trim())) return;
@@ -784,12 +807,17 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     look();
   };
   putWords.current = written;
+  /** The dialog stays open until the code is on the board: what was typed is not lost where it cannot go there. */
   const coded = () => {
     const { item, code: next } = coding!;
+    if (next.trim()) {
+      if (!item) {
+        if (!add('html', { code: next })) return;
+      } else if (next !== item.code) {
+        try { recode(item, (now) => mergeText(item.code!, next, now, { lines: true }) ?? next); } catch (error) { return say((error as Error).message, { bad: true }); }
+      }
+    }
     setCoding(null);
-    if (!next.trim()) return;
-    if (!item) return add('html', { code: next });
-    if (next !== item.code) recode(item, (now) => mergeText(item.code!, next, now, { lines: true }) ?? next);
   };
   /** On the code that stands there now, which others may have changed, or taken away with its thing. */
   const recode = (item: Node, change: (code: string) => string) => {
@@ -798,7 +826,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const code = change(cell ? (itemOf(cell) as Node).code! : item.code!);
     if (code.length > LONGEST) throw new Error(t('File too large'));
     if (cell) step(() => redraw(cell, { ...itemOf(cell), code } as Item));
-    else if (graph.current && code !== item.code) putBack({ ...item, code }, null);
+    else if (graph.current && code !== item.code && !putBack({ ...item, code }, null)) throw new Error(t('Limit reached'));
   };
   const goInside = (item: Node) => void pageOf(item.code!).then((name) => setInside({
     item,
@@ -824,8 +852,18 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       redraw(cell, next as unknown as Item);
     }
   }, `look ${run} ${chosen().map((cell) => cell.id).join(' ')}`);
+  /** The drag that was said to go too far, once. */
+  const refused = React.useRef('');
   /** What several things are to be instead, all of them in one step as long as one drag lasts. */
-  const together = (items: Item[], run: string) => step((at) => { for (const item of items) { const cell = at.getCellById(item.id); if (cell) redraw(cell, item); } }, run);
+  const together = (items: Item[], run: string) => {
+    // Sized or turned as one, one of them may end up further out than a board takes. It would be lost, so none of them goes.
+    try { for (const item of items) itemFrom(item, brought.current); } catch {
+      if (refused.current !== run) say(t('Limit reached'), { bad: true });
+      refused.current = run;
+      return;
+    }
+    step((at) => { for (const item of items) { const cell = at.getCellById(item.id); if (cell) redraw(cell, item); } }, run);
+  };
   /** What several things take up together. */
   const spread = (): Area | null => {
     const nodes = chosen().filter((cell) => cell.isNode());
@@ -919,7 +957,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       spot = { x: free.x + w / 2, y: free.y + h / 2 };
     } else spot = beside(at, spot);
     const cell = put(kind, spot.x, spot.y, rest);
-    if (!pointer.current) reveal(at, [cell]);
+    if (cell && !pointer.current) reveal(at, [cell]);
   };
   const onDrop = (event: React.DragEvent) => {
     const at = graph.current;
@@ -1052,11 +1090,12 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
               <Button kind="main" disabled={!coding.code.trim()} onClick={coded}>{coding.item ? t('Update') : t('Insert')}</Button>
             </div>
           </div>
+          <Notes />
         </Dialog>
       )}
       {inside && <Screen on={inside.on} code={inside.item.code!} onClose={() => setInside(null)} />}
       {/* What is said lies under a dialog that is open: here it is over the board. */}
-      <Notes />
+      {!coding && <Notes />}
     </Dialog>
   );
 }

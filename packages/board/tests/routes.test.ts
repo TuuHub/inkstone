@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { fits, holds, labelPlace, labelSize, lengthOf, samplesOf, wrapped, type Box } from '../src/routes.ts';
+import { fits, holds, labelPlace, labelSize, lengthOf, samplesOf, turned, wrapped, type Box } from '../src/routes.ts';
 import type { Line } from '../src/board.ts';
 
 const box = (x: number, y: number, more: Partial<Box> = {}): Box => ({ x, y, w: 160, h: 72, ...more });
@@ -93,4 +93,15 @@ test('however many go side by side, each takes hold of the side and not beyond i
 test('the lines of a board are looked at point by point only while there are not too many points', () => {
   expect(samplesOf([400, 6, 0])).toEqual([100, 2, 1]);
   expect(samplesOf(Array.from({ length: 200 }, () => 200_000))).toEqual([]);
+});
+
+test('a thing that is turned is in the way as it is seen', () => {
+  expect(turned({ x: 100, y: 175, w: 400, h: 50 }, 90)).toEqual({ x: 275, y: 0, w: 50, h: 400 });
+  expect(turned({ x: 0, y: 0, w: 10, h: 20 }, 360)).toEqual({ x: 0, y: 0, w: 10, h: 20 });
+});
+
+test('a straight line does not take its small end as far as its large one went, past its side', () => {
+  const boxes = new Map<string, Box>([['c', { x: 0, y: 95, w: 10, h: 10, kind: 'card' }], ['b', { x: 200, y: 0, w: 100, h: 200, kind: 'card' }], ['a', { x: 0, y: 0, w: 10, h: 10, kind: 'card' }]]);
+  const held = holds([{ id: 'cb', kind: 'line', from: 'c', to: 'b' }, { id: 'ba', kind: 'line', from: 'b', to: 'a' }], boxes);
+  for (const one of held.values()) for (const [end, at] of Object.entries(one)) if (end === 'from' && one === held.get('cb')) expect(Math.abs(at.by)).toBeLessThanOrEqual(5);
 });

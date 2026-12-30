@@ -87,8 +87,8 @@ export const SHAPES_CSS: string[] = [
   '.inkboard .ink-part:has(>.ink-note){border-radius:var(--radius-m);box-shadow:var(--shadow-lift)}',
 ];
 
-/** What agents are told: how large each is and what it makes of its `text`. */
-export const SHAPES_ABOUT = [
+/** What agents are told: how large each is and what it makes of its `text`. `svg`: whether a picture is taken apart where this is read. */
+export const shapesAbout = (svg: boolean): string => [
   'Shapes. Each shows all of `text`, centred, every line break kept; a long one makes the shape taller. No `text`: the bare shape.',
   'box 160x72: `radius` rounds its corners: 16 for a step, 48 for a pill, where a flow starts or ends. oval 160x96. Either without `text` is a bare shape, which may lie on others.',
   'diamond 160x112: a decision; only the middle holds words, keep them short.',
@@ -97,5 +97,6 @@ export const SHAPES_ABOUT = [
   'actor 64x112: a stick figure, `text` is the name under it.',
   'note 176x176: a sticky note; yellow without a tone.',
   'path 120x80: any outline, `d` as in SVG, in points from its own corner; `view` `[w,h]` is the size `d` was drawn at, where `w` and `h` are to be other than that.',
-  'For a map, a floor plan, a logo, a poster, a scene, a machine or a character, give the whole picture as `svg`, below: it becomes these.',
+  svg ? 'For a map, a floor plan, a logo, a poster, a scene, a machine or a character, give the whole picture as `svg`, below: it becomes these.'
+    : 'For a map, a floor plan, a logo, a poster, a scene, a machine or a character, put it together from these.',
 ].join('\n');
