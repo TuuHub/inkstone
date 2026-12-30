@@ -5874,3 +5874,44 @@ test('a problem is reported without an account, and nothing goes that was not sh
   const where = (...more: string[]) => expect.stringMatching(new RegExp(`^${['Inkstone \\S+', ...more].join('\n')}$`, 'u'));
   expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '' })));
 });
+
+test('the owner can copy the release for this installation without requesting an update', async ({ inside: page }) => {
+  await letCopy(page);
+  const newer = { version: '1.2.3', url: 'https://github.com/TuuHub/inkstone/releases/tag/v1.2.3' };
+  let posts = 0;
+  let manual = 'docker';
+  await page.route('**/api/version', (route) => {
+    if (route.request().method() === 'POST') posts++;
+    return route.fulfill({ json: { now: '1.2.2', newer, asked: true, manual, update: null } });
+  });
+  for (const [kind, button, value] of [
+    ['docker', 'Copy image name', 'ghcr.io/tuuhub/inkstone:1.2.3'],
+    ['cloudflare', 'Copy version', '1.2.3'],
+    ['source', 'Copy release tag', 'v1.2.3'],
+  ] as const) {
+    manual = kind;
+    await page.goto('/settings/data');
+    await page.getByRole('button', { name: 'How to update' }).click();
+    await page.getByRole('button', { name: button }).click();
+    expect(await copied(page)).toBe(value);
+  }
+  await page.getByRole('button', { name: 'Set up updates' }).click();
+  await expect(page.locator('.doc-beside').getByText('From the settings', { exact: true }).first()).toBeInViewport();
+  expect(posts).toBe(0);
+});
+
+test('a connected updater waits for confirmation and then shows progress', async ({ inside: page }) => {
+  let posts = 0;
+  const newer = { version: '1.2.3', url: 'https://github.com/TuuHub/inkstone/releases/tag/v1.2.3' };
+  await page.route('**/api/version', (route) => {
+    if (route.request().method() === 'POST') posts++;
+    return route.fulfill({ json: { now: '1.2.2', newer, asked: true, update: posts ? 'under way' : 'ready' } });
+  });
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(page.locator('.dialog-sure')).toContainText('Update to 1.2.3?');
+  expect(posts).toBe(0);
+  await sayYes(page, 'Update');
+  await expect(page.getByRole('button', { name: 'Updating', exact: true })).toBeDisabled();
+  expect(posts).toBe(1);
+});

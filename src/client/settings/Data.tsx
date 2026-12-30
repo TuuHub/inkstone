@@ -5,10 +5,11 @@ import { useQuery } from '@tanstack/react-query';
 import * as React from 'react';
 
 import { MAIN } from '#core/shared/model.ts';
-import { listed, sentence, t } from '#core/shared/words.ts';
+import { listed, sentence, t, tellIn } from '#core/shared/words.ts';
 import { ask, heard } from '../answers.ts';
 import { api } from '../api.ts';
-import { Ask } from '../Docs.tsx';
+import { Ask, openDoc } from '../Docs.tsx';
+import { toldIn } from '../docs.ts';
 import { Icon } from '#ui/icons.tsx';
 import { sure } from '#ui/Over.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
@@ -19,9 +20,9 @@ import type { Imported, Shelf } from '../outside/import.ts';
 import { Comes, Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late, renewSoon } from '../sync/renew.ts';
-import { Button, CopyButton, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
+import { Button, CopyButton, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, Unfold, useMedia } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
-import { failed } from './parts.tsx';
+import { failed, showWhole } from './parts.tsx';
 import { Backups } from './Copies.tsx';
 import { PhotoKey } from './PhotoKey.tsx';
 import { Storage } from './Storage.tsx';
@@ -180,7 +181,10 @@ function Runs() {
   const { data: copies } = useQuery({ ...ask.backups, enabled: owner });
   const now = data?.now;
   const newer = data?.newer;
+  const [show, setShow] = React.useState(false);
+  const [sending, setSending] = React.useState(false);
   const offered = owner && Boolean(data?.update);
+  const manual = owner && !offered && newer ? data?.manual : undefined;
   const under = Boolean(newer) && data?.update === 'under way';
   const was = React.useRef({ now, under });
   React.useEffect(() => {
@@ -194,7 +198,12 @@ function Runs() {
   const update = async () => {
     const about = copies === null ? t('Nothing is backed up automatically here. Export your posts first') : t('Your posts are backed up first. This page reloads when it is done');
     if (!newer || !await sure(t('Update to {version}?', { version: newer.version }), t('Update'), about, undefined, 'main')) return;
-    await api.update().then((next) => heard(ask.runs, next), failed);
+    setSending(true);
+    try {
+      await api.update().then((next) => heard(ask.runs, next), failed);
+    } finally {
+      setSending(false);
+    }
   };
   return (data || !demo) && (<>
     <Comes of={asked} />
@@ -204,13 +213,29 @@ function Runs() {
           {newer
             ? (
               <>
-                <Button kind={offered ? 'quiet' : 'plain'} onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
-                {offered && <Button kind="plain" disabled={under} onClick={() => void update()}>{under ? t('Updating') : t('Update')}</Button>}
+                <Button kind={offered || manual ? 'quiet' : 'plain'} onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered || manual ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
+                {manual && <Button kind="plain" aria-expanded={show} onClick={() => setShow(!show)}>{t('How to update')}</Button>}
+                {offered && <Button kind="plain" disabled={under || sending} onClick={() => void update()}>{under || sending ? t('Updating') : t('Update')}</Button>}
               </>
             )
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
         </Row>
       )}
+      {manual && newer && <Unfold open={show}>
+        <div ref={showWhole} className="set-key">
+          <p>{manual === 'cloudflare'
+            ? t('Export your posts, then rebuild the worker. If the version is pinned, change it first')
+            : manual === 'docker'
+              ? t('Set the new image in your compose file or hosting panel, then redeploy')
+              : t('Check out the release tag, install dependencies, rebuild and restart the server')}</p>
+          <div>
+            <CopyButton kind="plain" text={manual === 'docker' ? `ghcr.io/tuuhub/inkstone:${newer.version}` : manual === 'source' ? `v${newer.version}` : newer.version}>
+              {manual === 'docker' ? t('Copy image name') : manual === 'source' ? t('Copy release tag') : t('Copy version')}
+            </CopyButton>
+            <Button onClick={() => openDoc('server', tellIn(toldIn)('From the settings'))}>{t('Set up updates')}</Button>
+          </div>
+        </div>
+      </Unfold>}
       {!demo && <Row name={t('Log')} icon="ordered"><CopyButton kind="plain" icon={null} text={async () => `Inkstone ${data?.now ?? ''}, ${await deviceNow()}\n\n${logText()}`}>{t('Copy')}</CopyButton></Row>}
     </Group>
   </>);

@@ -29,6 +29,8 @@ services:
       S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
       # Optional: "off" never looks for a newer version.
       UPDATES: ${UPDATES:-}
+      # A deploy hook cannot replace an exact image tag. The file updater below can.
+      INKSTONE_VERSION: ${INKSTONE_VERSION:-}
       # Optional: "off" takes no reports of problems in the app, and leads to GitHub instead.
       REPORTS: ${REPORTS:-}
       # Optional: what the Update button under Settings, Data calls. /data/update for the `update` service below, or an

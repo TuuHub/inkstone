@@ -188,7 +188,13 @@ test('those who run it are told, and so are agents', async () => {
   expect(await (await get()).json()).toBeNull();
   updates.now = '1.2.0';
   updates.ask = async () => ({ version: '1.3.0', url: url('1.3.0') });
-  expect(await (await get()).json()).toEqual({ now: '1.2.0', newer: { version: '1.3.0', url: url('1.3.0') }, asked: true, update: null });
+  const version = { now: '1.2.0', newer: { version: '1.3.0', url: url('1.3.0') }, asked: true, update: null };
+  expect(await (await get()).json()).toEqual({ ...version, manual: 'source' });
+  at.up!.app.config.image = true;
+  expect(await (await get()).json()).toEqual({ ...version, manual: 'docker' });
+  expect(await (await get((await at.invite({ may: 'publish' })).cookie)).json()).toEqual(version);
+  at.up!.app.config.updater = { address: 'https://deploy.example/hook', token: 'private' };
+  expect(await (await get()).json()).toEqual({ ...version, update: 'ready' });
   expect((await get((await at.invite({ may: 'write' })).cookie)).status).toBe(403);
   const { key } = await (await real(`${at.origin}/api/agents`, { method: 'POST', headers: { origin: at.origin, cookie: at.cookie }, body: JSON.stringify({ name: 'Quill' }) })).json() as { key: string };
   const settings = await (await real(`${at.origin}/v1/get_settings`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: '{}' })).json();
