@@ -181,7 +181,7 @@ export function mergeKept(was: string, mine: string, theirs: string): { text: st
       const [mine, others] = [align(slice, my), align(slice, their)];
       const without = (side: string[], at: (number | null)[], other: (number | null)[]) => { const gone = new Set(at.filter((_, index) => other[index] === null)); return side.filter((_, index) => !gone.has(index)); };
       [my, their] = [without(my, mine, others), without(their, others, mine)];
-      both ||= my.length > 0 && their.length > 0;
+      both ||= my.length > 0 && their.length > 0 && !same(my, their);
       out.push(...added());
     }
   }
