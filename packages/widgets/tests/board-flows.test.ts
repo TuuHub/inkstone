@@ -66,7 +66,8 @@ test('a thing is put in the quarter it says, and no words are lost', () => {
 });
 
 test('a funnel is as wide at each stage as its number', () => {
-  const widths = (text: string) => all(drawn('funnel', text), /width:([\d.]+)%/gu).map(Number);
+  // Every width that is written, also one that is no number or lies below nothing.
+  const widths = (text: string) => all(drawn('funnel', text), /width:([^%;"]*)%/gu).map(Number);
   expect(widths('Seen: 2,000\nTried：1k\nPaid: $500\nNone: 0')).toEqual([100, 50, 25, 0]);
   expect(widths('看过: 2万\n付费: 5000')).toEqual([100, 25]);
   // A letter after the number is a unit only when it stands alone.
@@ -75,7 +76,10 @@ test('a funnel is as wide at each stage as its number', () => {
   expect(widths('A\nB\nC')).toEqual([100, 70, 40]);
   expect(drawn('funnel', 'Note: soon')).toContain('<p>Note: soon</p>');
   expect(drawn('funnel', 'Step 2: sign up: 40%')).toContain('<p>Step 2: sign up</p><i style="width:100.0%;opacity:1.00"></i><b>40%</b>');
-  for (const text of [`a: ${'9'.repeat(400)}\nb: 1`, 'a: -5\nb: -1', 'a: 0', '']) for (const width of widths(text)) expect(width >= 0 && width <= 100).toBe(true);
+  for (const [text, stages] of [[`a: ${'9'.repeat(400)}\nb: 1`, 1], ['a: -5\nb: -1', 2], ['a: 0', 1]] as const) {
+    expect(widths(text)).toHaveLength(stages);
+    for (const width of widths(text)) expect(width >= 0 && width <= 100).toBe(true);
+  }
   expect(FLOWS.funnel('', [], '')).toContain('<li>');
 });
 
