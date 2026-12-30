@@ -271,3 +271,33 @@ test('a link of what runs on a board opens, as one of a widget in a text does', 
   expect((await opened).url()).toBe('https://example.test/out');
   await context.close();
 });
+
+test('a board held against one that alone had Chinese asks for those letters, and is drawn though they never come', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  const sheets: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css')) sheets.push(request.url()); });
+  const card = (text: string) => ({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  await published(inside, page, card('Rain'));
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  const hold = (code: object | null) => page.locator('iframe[data-widget]').evaluate((own: HTMLIFrameElement, held) => { own.contentWindow!.postMessage({ type: 'inkstone-widget', held }, '*'); }, code && JSON.stringify(code));
+  await hold(card('Sun'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('Sun');
+  expect(sheets).toEqual([]);
+  await hold(card('雨'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('雨');
+  expect(sheets).toHaveLength(1);
+  await expect.poll(() => frame.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+  // Taken back while the letters of the next are waited for, it stays taken back.
+  await context.route('**/faces/face-han.css', () => {});
+  await page.reload();
+  await expect(frame.locator('.x6-node')).toHaveCount(1);
+  await hold(card('雪'));
+  await hold(null);
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 5000)));
+  await expect(frame.locator('.ink-words-was')).toHaveCount(0);
+  await hold(card('雪'));
+  await expect(frame.locator('.ink-words-was del')).toHaveText('雪', { timeout: 8000 });
+  await context.close();
+});

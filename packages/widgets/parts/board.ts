@@ -16,8 +16,10 @@ import { boardChanges, wordChanges } from '../src/board-changes.ts';
 import { around, astryxCss, BOARD_CSS, draw, letters, shapes } from '../src/board-draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
 import { loadWays } from '../src/board-ways.ts';
-import { SANDBOX } from '../src/room.ts';
+import { CHINESE, SANDBOX } from '../src/room.ts';
 
+/** How long what is held waits for its letters. */
+const PATIENCE = 4000;
 // Said before the page has loaded: this one says itself when it has drawn (frame.ts).
 (window as unknown as { __draws?: true }).__draws = true;
 
@@ -318,15 +320,31 @@ void (async () => {
   }
   show();
   // The page around asks what is not as it was in an earlier one, or takes that back.
-  const ask = (code: unknown) => {
-    try { earlier = typeof code === 'string' ? boardFrom(code) : null; } catch { earlier = null; }
+  /** Where the site keeps its letters, said by a page that came without the sheet of the Chinese ones (core/src/server/widgets.ts). */
+  const faces = document.head.querySelector<HTMLMetaElement>('meta[name=inkstone-faces]')?.content;
+  let sheet: Promise<unknown> | undefined;
+  const sheetCame = () => sheet ??= new Promise((done) => {
+    if (faces) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${faces}face-han.css`, onload: done, onerror: done }));
+    else done(undefined);
+  });
+  let asks = 0;
+  const ask = async (code: unknown) => {
+    const turn = (asks += 1);
+    let next: Board | null;
+    try { next = typeof code === 'string' ? boardFrom(code) : null; } catch { next = null; }
+    // What went is drawn too, and measured: its letters have to be here first, as for the first drawing, but not for ever.
+    const written = next?.items.map((item) => item.text ?? '').join('') ?? '';
+    if (CHINESE.test(written)) await Promise.race([sheetCame().then(() => letters(written)), new Promise((done) => { setTimeout(done, PATIENCE); })]);
+    // What was asked meanwhile holds.
+    if (turn !== asks) return;
+    earlier = next;
     show();
   };
   addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; held?: unknown } | null>) => {
-    if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) ask(data.held);
+    if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) void ask(data.held);
   });
   // It may have been said before the letters had come.
-  if (asked !== undefined) ask(asked);
+  if (asked !== undefined) await ask(asked);
   // Now it is there to be seen, with what is marked on it.
   if (!measuring) tell('drawn');
   let [wide, high] = [innerWidth, innerHeight];
