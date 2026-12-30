@@ -16,7 +16,8 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 
 ## A problem you report
 
-- **What becomes public** is your words, the version of Inkstone, and the details of your device, the way your server runs and the log. You can take out the last three. You see all of it and agree before it is sent.
+- **What becomes public**, without your name, is your words, the version of Inkstone, and the details of your device, the way your server runs and the log. You can take out the last three. Pressing **Send** makes it public, and you see all of it before.
+- **What is taken out by itself** is email addresses, IP addresses, phone numbers, keys and links to other sites. Please leave out whatever else tells who you are.
 - **The log** has the ids of posts in it, but no titles and nothing you wrote.
 - **Until it is public** it waits at Cloudflare, 30 days at most. Then it is an issue on GitHub.
 

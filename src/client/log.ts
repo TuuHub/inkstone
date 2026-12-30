@@ -25,7 +25,8 @@ let fresh: string[] = [];
 let keeps: boolean | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-const read = (): string[] => localStorage.getItem(KEPT)?.split('\n') ?? [];
+/** Lines without a level are from before there were any, and named the browser. */
+const read = (): string[] => localStorage.getItem(KEPT)?.split('\n').filter((line) => /^\S+ (?:INFO|WARN|ERROR) /u.test(line)) ?? [];
 function put(): void {
   clearTimeout(timer);
   timer = undefined;
@@ -63,8 +64,8 @@ export function keepLog(yes: boolean): void {
   keeps = yes;
   if (yes) put(); else { fresh = []; localStorage.removeItem(KEPT); }
 }
-/** To be read: each place in the code on a line of its own, under its error. */
-export const logText = (): string => { put(); return read().join('\n').replaceAll(' | ', '\n    '); };
+/** To be read, with what is not written down yet: each place in the code on a line of its own, under its error. */
+export const logText = (): string => { put(); return latest([...read(), ...fresh]).join('\n').replaceAll(' | ', '\n    '); };
 
 /** So much of it that it fits. The oldest steps go first, and only then what went wrong. */
 export function shorter(log: string, fits: (log: string) => boolean): string {

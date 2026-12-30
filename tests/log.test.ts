@@ -8,8 +8,12 @@ const lines = () => logText().split(/\n(?! )/u).map((line) => line.replace(/^\S+
 
 test('nothing is kept before it is known whether there is to be a log, and then all of it', () => {
   note('opened', '/');
-  expect(logText()).toBe('');
+  expect(kept.size).toBe(0);
+  // Whoever reports that nothing opened has it all the same.
+  expect(lines().at(-1)).toBe('INFO opened /');
+  kept.set('log', '2026-12-01T00:00:00.000Z abc opened navigate / 1180x760 Mozilla/5.0');
   keepLog(true);
+  expect(logText()).not.toContain('Mozilla');
   expect(lines().at(-1)).toBe('INFO opened /');
 });
 

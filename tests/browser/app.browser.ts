@@ -4925,7 +4925,7 @@ test('an address opens the form for a problem, once', async ({ inside: page }) =
   await expect(form).toHaveCount(0);
 });
 
-test('a problem is reported without an account, and nothing goes that was not shown and agreed to', async ({ inside: page }) => {
+test('a problem is reported without an account, and nothing goes that was not shown', async ({ inside: page }) => {
   const sent: object[] = [];
   let status = 502;
   await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true, runsOn: 'Docker, files on disk' } }); });
@@ -4936,12 +4936,12 @@ test('a problem is reported without an account, and nothing goes that was not sh
   await page.getByRole('menuitem', { name: 'Report a problem' }).click();
   const form = page.getByRole('dialog', { name: 'Report a problem' });
   const send = form.getByRole('button', { name: 'Send' });
-  await form.getByRole('textbox').fill('It turns and turns');
   await expect(send).toBeDisabled();
-  await form.getByRole('checkbox', { name: 'Make this public on GitHub' }).check();
+  await form.getByRole('textbox').fill('It turns and turns');
+  await expect(form.getByText('Public on GitHub, without your name')).toBeVisible();
   await expect(form.getByText('Docker, files on disk')).toBeVisible();
-  const device = await form.getByText(/^Chrome /u).textContent();
-  expect(device).toMatch(/^Chrome \d+, .+, \d+x\d+ at 1, pointer, en$/u);
+  const device = await form.getByText(/, \d+x\d+ at 1, /u).textContent();
+  expect(device).toMatch(/^(?:Chrome|Firefox|Safari) \d+, .+, \d+x\d+ at 1, pointer, en$/u);
   // There is no log in a demo.
   await expect(form.getByRole('button', { name: 'Log' })).toHaveCount(0);
   await send.click();
@@ -4954,5 +4954,5 @@ test('a problem is reported without an account, and nothing goes that was not sh
   await expect(form).toHaveCount(0);
   await expect(page.getByText('Sent. It will be public on GitHub soon')).toBeVisible();
   const where = (...more: string[]) => expect.stringMatching(new RegExp(`^${['Inkstone \\S+', ...more].join('\n')}$`, 'u'));
-  expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '', agreed: true })));
+  expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '' })));
 });

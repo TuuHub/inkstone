@@ -419,7 +419,7 @@ export const api = {
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
-  report: (report: Report & { agreed: true }) => post('report', report),
+  report: (report: Report) => post('report', report),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   modelSettings: () => get<ModelSettings>('model/settings'),
   chooseModel: (set: object) => ask<ModelSettings>('PATCH', 'model/settings', set),

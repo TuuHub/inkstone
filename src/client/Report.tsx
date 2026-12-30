@@ -6,7 +6,7 @@
 import * as React from 'react';
 
 import { HOME, REPORTS } from '#core/shared/version.ts';
-import { MOST, type Report as What } from '#core/shared/report.ts';
+import { masked, MOST, type Report as What } from '#core/shared/report.ts';
 import { t } from '#core/shared/words.ts';
 import { Dialog } from '#ui/Dialog.tsx';
 import { Button } from '#ui/Button.tsx';
@@ -36,6 +36,9 @@ const set = (next: typeof open) => { open = next; for (const listener of listene
 export const openReport = (log = false): void => set({ log });
 export const closeReport = (): void => set(null);
 
+/** Nor does it say whose library this is. */
+const unnamed = (text: string): string => masked(window.location.hostname === 'localhost' ? text : text.replaceAll(window.location.hostname, '[site]'));
+
 /** With so much of the log as still fits into an address. */
 export function formAt({ what, where, log }: What): string {
   const at = (part: string) => `${HOME}/issues/new?${new URLSearchParams({ template: 'bug.yml', what, where, ...(part && { log: part }) })}`;
@@ -50,28 +53,36 @@ export function Report() {
 function Form({ withLog }: { withLog: boolean }) {
   const [what, setWhat] = React.useState('');
   const [device, setDevice] = React.useState('');
-  const [log] = React.useState(() => shorter(logText(), ({ length }) => length <= MOST.log));
+  const [log] = React.useState(() => shorter(unnamed(logText()), ({ length }) => length <= MOST.log));
   const [along, setAlong] = React.useState({ device: true, server: true, log: withLog });
-  const [agreed, setAgreed] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [wrong, setWrong] = React.useState(false);
   React.useEffect(() => { void deviceNow().then(setDevice); }, []);
+  const [mine] = React.useState(open);
   const close = () => { closeReport(); leaveReport(); };
   const where = [`Inkstone ${about.version}`, along.device && device && `Device: ${device}`, along.server && server && `Server: ${server}`].filter(Boolean).join('\n');
-  const report = { what: what.trim(), where, log: along.log ? log : '' };
+  const report = { what: unnamed(what.trim()), where, log: along.log ? log : '' };
   const send = async () => {
     setBusy(true);
     setWrong(false);
     try {
-      await api.report({ ...report, agreed: true });
-      close();
+      await api.report(report);
+      // By now another one may be open.
+      if (open === mine) close();
       say(t('Sent. It will be public on GitHub soon'), { action: { label: t('View'), run: () => void window.open(`${HOME}/issues`, '_blank', 'noopener') } });
     } catch {
       setWrong(true);
       setBusy(false);
     }
   };
-  const byHand = () => { window.open(formAt(report), '_blank', 'noopener'); close(); };
+  const over = report.what.length - MOST.what;
+  const byHand = () => {
+    const whole = formAt(report);
+    if (whole.length <= LONGEST) { window.open(whole, '_blank', 'noopener'); return close(); }
+    // More than an address holds. It stays here too, should the clipboard not take it.
+    void navigator.clipboard.writeText(report.what).catch(() => undefined);
+    window.open(formAt({ ...report, what: t('Paste it here, it is copied') }), '_blank', 'noopener');
+  };
   return (
     <Dialog label={t('Report a problem')} className="dialog-sure dialog-report" onClose={close}>
       <h2>{t('Report a problem')}</h2>
@@ -91,12 +102,13 @@ function Form({ withLog }: { withLog: boolean }) {
           <button key={id} type="button" className="pill" aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
         ))}
       </div>
-      {sends && <label className="agree"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t('Make this public on GitHub')}</label>}
+      {sends && <p>{t('Public on GitHub, without your name')}</p>}
+      {over > 0 && <p role="alert">{t('{count} characters too many', { count: over })}</p>}
       {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>
         {sends && <a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy')}</a>}
         <Button kind={sends ? undefined : 'main'} disabled={!report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
-        {sends && <Button kind="main" disabled={busy || !agreed || !report.what} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
+        {sends && <Button kind="main" disabled={busy || !report.what || over > 0} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
       </div>
     </Dialog>
   );

@@ -425,16 +425,15 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-report .area { min-height: 112px; max-height: 32vh; padding: var(--space-3) var(--space-3) var(--space-2); overflow-y: auto; }
 .report-along { padding: 0 var(--space-3) var(--space-3); color: var(--ink-3); font: var(--font-note); }
 .report-along::before { content: ''; display: block; margin-bottom: var(--space-2); border-top: var(--hair) solid var(--line); }
-.report-along pre { max-height: 112px; margin: var(--space-2) 0 0; overflow: auto; font: 11px/1.6 var(--code); }
+.report-along pre { max-height: 112px; margin: var(--space-2) 0 0; overflow: auto; font: calc(11px * var(--type)) / 1.6 var(--code); }
 .report-along [data-level='WARN'] { color: var(--warn); }
 .report-along [data-level='ERROR'] { color: var(--danger); }
 .dialog-report .dialog-in > div.pills { justify-content: flex-start; margin-top: var(--space-2); }
 .dialog-report .pill { display: flex; align-items: center; gap: var(--space-1); border: var(--hair) solid var(--line-2); background: none; color: var(--ink-3); font-weight: 450; }
 .dialog-report .pill:hover { background: var(--hover); }
 .dialog-report .pill[aria-pressed='true'] { border-color: transparent; background: var(--hover); color: var(--ink); }
-.agree { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
-.agree input { flex: none; margin: 0; accent-color: var(--accent); }
-.dialog-report [role='alert'] { margin-top: var(--space-2); color: var(--danger); font: var(--font-note); }
+.dialog-report .dialog-in > p { margin-top: var(--space-3); color: var(--ink-3); font: var(--font-note); }
+.dialog-report .dialog-in > [role='alert'] { margin-top: var(--space-1); color: var(--danger); }
 .dialog-report .dialog-in > div:last-child { flex-wrap: wrap; }
 .dialog-report a { margin-right: auto; align-self: center; color: var(--ink-3); white-space: nowrap; }
 .dialog-report a:hover { color: var(--ink); }
@@ -2765,7 +2764,6 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .issues button { align-items: center; min-height: var(--size-touch); }
   /* Five of them, and of a sixth so much that it is seen to scroll. */
   .still { max-height: calc(5.5 * var(--size-touch)); }
-  .agree { min-height: var(--size-finger); margin-top: var(--space-3); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .show-text { border-radius: var(--radius-card); }
   .looks-by .line input { height: var(--size-finger); padding-inline: var(--space-4); border-radius: calc(var(--size-finger) / 2); }
