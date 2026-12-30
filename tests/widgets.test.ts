@@ -414,6 +414,56 @@ test('taking an agent\'s change back keeps the code a person wrote in the html i
   expect(now().h?.code).toBe('<p>Mine</p>');
 });
 
+test('taking an agent\'s change back keeps what a line and a part of one\'s own stand on', async () => {
+  const { post, canvas, now, map } = await boardPost('Stands on', [card('a', 0)]);
+  await change(post, { parts: { price: { html: '<b>{title}</b>' } }, items: [card('b', 300), card('c', 600), { id: 'bc', kind: 'line', from: 'b', to: 'c' }, { id: 'p', kind: 'price', x: 0, y: 300, text: 'Tea' }, card('d', 900), card('alone', 1200)] });
+  await canvas((items) => [...write(write(items, 'bc', 'Mine'), 'p', 'Coffee'), { id: 'ad', kind: 'line', from: 'a', to: 'd' }]);
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(Object.keys(now()).toSorted()).toEqual(['a', 'ad', 'b', 'bc', 'c', 'd', 'p']);
+  expect([now().bc.text, now().p.text]).toEqual(['Mine', 'Coffee']);
+  expect(readLive(map)!.parts).toEqual({ price: { html: '<b>{title}</b>' } });
+});
+
+test('html an agent put there and wrote anew goes when both are taken back', async () => {
+  const { post, now } = await boardPost('Coded twice', [card('a', 0)]);
+  await change(post, { items: [{ id: 'h', kind: 'html', x: 300, y: 0, code: '<p>One</p>' }] });
+  await change(post, { items: [{ id: 'h', code: '<p>Two</p>' }] });
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(Object.keys(now())).toEqual(['a']);
+});
+
+test('a line whose end an agent makes a line is not dropped with words it was never shown', async () => {
+  const { post, canvas, now, name } = await boardPost('Made a line', [card('a', 0), card('b', 300), card('c', 600), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'ab', 'Mine'));
+  expect((await change(post, { items: [{ id: 'b', kind: 'line', from: 'a', to: 'c' }] })).error).toContain('Mine');
+  expect(now().ab.text).toBe('Mine');
+});
+
+test('what an agent reads after it has sent a change does not count for that change', async () => {
+  const { post } = await boardPost('Read late', [card('a', 0, { text: 'Rice\nSalt' })]);
+  const [address] = await srcs(post);
+  const fay = app.auth.addAgent('Fay', 'write')!.key;
+  const asks = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${fay}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.json() as Promise<{ result: { isError?: boolean } }>);
+  const code = app.widgets.code;
+  let release = () => {};
+  let asked = () => {};
+  const waits = new Promise<void>((done) => { asked = done; });
+  app.widgets.code = async (src) => {
+    app.widgets.code = code;
+    asked();
+    await new Promise<void>((done) => { release = done; });
+    return code.call(app.widgets, src);
+  };
+  try {
+    const sent = asks('write', { post, board: { items: [{ id: 'a', text: 'Rice' }] } });
+    await waits;
+    await asks('read', { widget: address });
+    release();
+    expect((await sent).result.isError).toBe(true);
+  } finally { app.widgets.code = code; }
+});
+
 test('a card that was read and has since become html is not taken away unseen', async () => {
   const { post, canvas, now, name } = await boardPost('Became code', [card('a', 0)]);
   await tool('read', { post, widget: name });

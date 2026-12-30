@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 
 import { mergeText } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
-import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../widgets/src/board.ts';
+import { type End, boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../widgets/src/board.ts';
 import { joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
@@ -151,12 +151,14 @@ function against(knew: Known, now: Board, said: unknown): { said: unknown; told:
     return item;
   });
   // A line goes with what it joined, and what is written on it goes along.
-  const named = new Map((next as { id?: unknown }[]).map((item) => [item?.id, item as { gone?: unknown; from?: unknown; to?: unknown }]));
+  const named = new Map((next as { id?: unknown }[]).map((item) => [item?.id, item as { gone?: unknown; kind?: unknown; from?: unknown; to?: unknown }]));
   for (const line of now.items) {
     if (line.kind !== 'line' || named.get(line.id)?.gone === true) continue;
     const { from = (line as Line).from, to = (line as Line).to } = named.get(line.id) ?? {};
     const theirs = line.text ?? '';
-    if ([from, to].some((end) => typeof end === 'string' && named.get(end)?.gone === true) && unseen(line.id, 'text', theirs)) (clashed[line.id] ??= {}).text = theirs;
+    // Taken away, or made a line itself, it is nothing a line can hold on to.
+    const goes = (end: End) => typeof end === 'string' && (named.get(end)?.gone === true || named.get(end)?.kind === 'line');
+    if ([from, to].some((end) => goes(end as End)) && unseen(line.id, 'text', theirs)) (clashed[line.id] ??= {}).text = theirs;
   }
   return { said: { ...(said as object), items: next }, told, clashed };
 }

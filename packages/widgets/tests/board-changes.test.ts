@@ -36,3 +36,10 @@ test('what was put on top of another that it covers is other than it was, and on
   expect(changed([a, b], [b, a])).toEqual(['a']);
   expect(changed([a, b], [a, card('n', 50), b])).toEqual([]);
 });
+
+test('two that cover each other only as they are turned are seen to', () => {
+  const tall = { id: 'a', kind: 'box', x: 0, y: 0, w: 240, h: 20, rotate: 90 };
+  const flat = { id: 'b', kind: 'box', x: 100, y: 100, w: 240, h: 20 };
+  const of = (items: object[]) => boardFrom(JSON.stringify({ board: 1, items }));
+  expect(boardChanges(of([tall, flat]), of([flat, tall])).changed.map(({ id }) => id)).toEqual(['a']);
+});

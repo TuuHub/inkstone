@@ -23,8 +23,10 @@ const STEP = 80;
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
 /** How long what is held waits for its letters. */
 const PATIENCE = 4000;
-// Said before the page has loaded: this one says itself when it has drawn (frame.ts).
-(window as unknown as { __draws?: true }).__draws = true;
+// Said before the page has loaded: this one says itself when it has drawn, and one that
+// only measures is not asked how tall it is before that (frame.ts).
+let drawn = () => {};
+(window as unknown as { __draws?: Promise<void> }).__draws = new Promise((done) => { drawn = done; });
 
 const { __board: board, __pages: pages = {}, __chinese: askForChinese } = window as unknown as { __board: Board; __pages?: Record<string, string>; /** Asks for the sheet of the site's Chinese letters where the computer has none (core/src/server/widgets.ts). */ __chinese?: () => void };
 const root = document.documentElement;
@@ -86,11 +88,19 @@ const box = document.querySelector<HTMLElement>('.inkboard')!;
 const frames = new Set<HTMLIFrameElement>();
 const theme = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ type: 'inkstone-widget', theme: root.dataset.theme }, '*');
 const fill = (place: HTMLElement, item: Node) => {
+  // One that is not there any more has no page here: what it was called is all that can be said of it.
+  if (!Object.hasOwn(pages, item.id)) {
+    const name = document.createElement('p');
+    name.className = 'ink-text';
+    name.textContent = item.text ?? '';
+    place.append(name);
+    return;
+  }
   const frame = document.createElement('iframe');
   // As a widget in a text is let: its links open in a window of their own.
   frame.setAttribute('sandbox', SANDBOX);
   frame.title = item.text ?? '';
-  frame.srcdoc = pages[item.id] ?? '';
+  frame.srcdoc = pages[item.id]!;
   frames.add(frame);
   place.append(frame);
 };
@@ -126,9 +136,22 @@ const lettersOf = async (written: string) => {
   }
   await letters(written);
 };
+/** Every word that is drawn of a board: those of its things, and those that stand in the parts they are of. */
+const wordsOf = ({ items, parts }: Board) => items.map(({ kind, text = '' }) => `${text}${parts?.[kind]?.html ?? ''}`).join('');
+/**
+ * Waits for the letters, but not for ever: what is measured only to be kept waits
+ * until they are there, and is given up on by the page around. Gives what is still
+ * to be waited for, to draw again once it is there, or nothing. Held in an object:
+ * a promise given by itself would be waited for.
+ */
+const soon = async (written: string): Promise<{ come: Promise<void> } | null> => {
+  const come = lettersOf(written);
+  if (measuring) { await come; return null; }
+  return await Promise.race([come.then(() => null), new Promise<{ come: Promise<void> }>((done) => { setTimeout(() => done({ come }), PATIENCE); })]);
+};
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  await lettersOf(board.items.map((item) => item.text ?? '').join(''));
+  const late = await soon(wordsOf(board));
   // What finds the ways of the lines, out of the page itself. Without it they go as X6 finds them.
   // To Bun's types a .wasm is a module; here it is its bytes in words.
   const engine = AVOID as unknown as string;
@@ -325,8 +348,18 @@ void (async () => {
 
   function show() {
     const removed = earlier ? boardChanges(earlier, board).removed : [];
-    items = [...removed, ...board.items];
-    parts = { ...earlier?.parts, ...board.parts };
+    const known = { ...earlier?.parts, ...board.parts };
+    // What went is drawn by what it was a part of then, also where that has been written anew for those that are there.
+    const gone = removed.map((item): Item => {
+      const then = earlier?.parts?.[item.kind];
+      if (!then || then.html === known[item.kind]!.html) return item;
+      // No part of anybody's own has a blank in its name.
+      const kind = `${item.kind} then`;
+      known[kind] = then;
+      return { ...item, kind } as Item;
+    });
+    items = [...gone, ...board.items];
+    parts = known;
     frames.clear();
     shapes({ parts, fill });
     draw(graph, items);
@@ -334,6 +367,8 @@ void (async () => {
     fit();
   }
   show();
+  // Drawing again measures anew.
+  void late?.come.then(show);
   // The page around asks what is not as it was in an earlier one, or takes that back.
   let asks = 0;
   const ask = async (code: unknown) => {
@@ -341,12 +376,13 @@ void (async () => {
     let next: Board | null;
     try { next = typeof code === 'string' ? boardFrom(code) : null; } catch { next = null; }
     // What went is drawn too, and measured: its letters have to be here first, as for the first drawing, but not for ever.
-    const written = next?.items.map((item) => item.text ?? '').join('') ?? '';
-    if (CHINESE.test(written)) await Promise.race([lettersOf(written), new Promise((done) => { setTimeout(done, PATIENCE); })]);
+    const written = next ? wordsOf(next) : '';
+    const slow = CHINESE.test(written) ? await soon(written) : null;
     // What was asked meanwhile holds.
     if (turn !== asks) return;
     earlier = next;
     show();
+    void slow?.come.then(() => { if (turn === asks) show(); });
   };
   addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; held?: unknown } | null>) => {
     if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) void ask(data.held);
@@ -364,6 +400,7 @@ void (async () => {
   addEventListener('resize', again);
   // One that is only looked at, to know how tall it is at each width, is told of no new size by a browser.
   if (measuring) setInterval(again, 4);
+  drawn();
 
   if (!measuring && !still) {
     /** The fingers, or the mouse, that are down on it, and where each is. */
