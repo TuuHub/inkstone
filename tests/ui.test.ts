@@ -124,6 +124,18 @@ test('of what can be done side by side one thing stands out, and stands last', a
   expect(rows).toBeGreaterThan(20);
 });
 
+test('a button that ⌘↵ presses can say so', async () => {
+  // Three that close by it and have no button.
+  const bare = ['editor/Fill.tsx', 'editor/HtmlBlock.tsx', 'editor/References.tsx'];
+  const byHand: string[] = [];
+  for (const file of new Bun.Glob('**/*.tsx').scanSync('src/client')) {
+    const code = await Bun.file(`src/client/${file}`).text();
+    if (/'Enter' && \(event\.(?:metaKey|ctrlKey)/u.test(code)) byHand.push(file);
+    expect([file, code.split('useSends(').length]).toEqual([file, code.split('asKeys={sends.asKeys}').length]);
+  }
+  expect(byHand.sort()).toEqual(bare);
+});
+
 test('room and heights go in steps of 4', () => {
   const all = [...tokens.matchAll(/--((?:space|size|radius)-[\w-]+): (\d+)px/gu)];
   expect(all.length).toBeGreaterThan(15);
