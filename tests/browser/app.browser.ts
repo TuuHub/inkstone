@@ -1865,6 +1865,10 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(comments).toBeChecked();
   await comments.click();
   await expect(comments).not.toBeChecked();
+  const joining = page.getByRole('switch', { name: 'Requests to join' });
+  await expect(joining).toBeChecked();
+  await joining.click();
+  await expect(joining).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
   await page.getByRole('button', { name: 'Add Webhook' }).click();
   await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');
