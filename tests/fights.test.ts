@@ -293,6 +293,31 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Clear.', unread: null });
 });
 
+test('where one wrote over another, both go back together, and a third stays', async () => {
+  const [ada, ben, cleo, dan] = [as('Ada'), as('Ben'), as('Cleo'), as('Dan')];
+  const id = await begin(ada, { title: 'Broth', markdown: 'Bones.\n\nPatience.' });
+  unread.keep(id);
+  for (const [agent, find, replace] of [[ben, 'Bones.', 'Bones, roasted.'], [cleo, 'Bones, roasted.', 'Bones, smoked for long.'], [dan, 'Patience.', 'Patience, and salt.']] as const) {
+    await agent('read_post', { post: id });
+    await agent('edit_post', { post: id, edits: [{ find, replace }] });
+  }
+  const [Ben, Cleo, Dan] = unread.parts(id).map(({ by }) => by) as [string, string, string];
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(app.texts.toMarkdown(app.texts.read(store.doc(id)))).toBe('Bones.\n\nPatience, and salt.');
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Nobody is nobody, and not everybody.
+  unread.takeBack(id, 'owner', []);
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Also what one of them had emptied before the other filled it.
+  const before = { name: 'Somebody', url: '' };
+  const has = (shareImageBy: typeof before | null) => { store.set('post', id, { shareImageBy }); return post(id)!; };
+  const steps = [before, null, { name: 'Another', url: '' }];
+  for (const [at, by] of [[0, Ben], [1, Cleo]] as const) unread.noteFields(has(steps[at]!), { shareImageBy: steps[at + 1] }, by);
+  has(steps[2]!);
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(post(id)).toMatchObject({ shareImageBy: before });
+});
+
 test('a yes to what an agent did can be taken back, and then it goes on as if nobody had said it', async () => {
   const [ada, ben, cleo] = [as('Ada'), as('Ben'), as('Cleo')];
   const id = await begin(ada, { title: 'Broth', excerpt: 'Hot.', markdown: 'First bones.\n\nThen patience.' });

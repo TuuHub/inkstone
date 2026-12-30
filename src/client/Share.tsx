@@ -47,10 +47,10 @@ export function LentLevel({ value, label, more = [], onChange }: { value: Permis
   );
 }
 
-/** Takes a place back from somebody. With nothing else of theirs here, they are out, so that is asked. `returns`: its link lets everybody in, and them again. */
+/** Takes a place back from somebody. With nothing else of theirs here, they are out, so that is said. `returns`: its link lets everybody in, and them again. */
 export async function takeBack(person: Member, place: string, returns = false): Promise<void> {
   const last = person.spaces?.length === 0 && Object.keys(person.places).every((id) => id === place);
-  if ((last || returns) && !await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), returns ? t('They can come back with the link while it is set to Edit') : person.seenAt ? t('They are signed out at once. Their writing stays') : undefined)) return;
+  if (!await sure(t('Remove {name}?', { name: calledOf(person) }), t('Remove'), returns ? t('They can come back with the link while it is set to Edit') : last && person.seenAt ? t('They are signed out at once. Their writing stays') : undefined)) return;
   await api.lend(place, person.id, null).then(() => askAgain(ask.people), failed);
 }
 

@@ -15,6 +15,9 @@ const isTold = (field: string) => !field.startsWith('madeFrom:');
 interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string; kept: string }
 type FieldChange = Record<string, { from: unknown; to: unknown }>;
 
+/** One agent, or several whose changes go together. */
+type Whose = string | readonly string[];
+
 const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -24,9 +27,10 @@ const less = (key: string, value: unknown, { from, to }: { from: unknown; to: un
 export class UnreadEdits {
   constructor(private store: Store) {}
 
-  /** `by`: only this agent's. `why`: only what it did for that. */
-  private rows(post: string, by?: string, why?: string): Row[] {
-    return this.all(post).filter((row) => !row.kept && (by === undefined || row.by === by) && (why === undefined || row.why === why));
+  /** `by`: only this agent's, or these ones'. `why`: only what it did for that. */
+  private rows(post: string, by?: Whose, why?: string): Row[] {
+    const agents = by === undefined ? null : [by].flat();
+    return this.all(post).filter((row) => !row.kept && (!agents || agents.includes(row.by)) && (why === undefined || row.why === why));
   }
 
   /** Also what was kept a moment ago and may be asked for again. */
@@ -81,7 +85,7 @@ export class UnreadEdits {
   without(post: string, body: string, by?: string, why?: string): Y.Doc | null { return this.undoing(post, body, by, why)?.doc ?? null; }
 
   /** The same, and the change that takes it there from how it stands. */
-  private undoing(post: string, body: string, by?: string, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
+  private undoing(post: string, body: string, by?: Whose, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
     const rows = this.rows(post, by, why).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
@@ -99,7 +103,7 @@ export class UnreadEdits {
   }
 
   /** Gives back what `unkeep` goes by, or null when there was nothing. */
-  keep(post: string, whose?: string, why?: string): string | null {
+  keep(post: string, whose?: Whose, why?: string): string | null {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return null;
     const kept = `${new Date().toISOString()} ${crypto.randomUUID()}`;
@@ -120,7 +124,8 @@ export class UnreadEdits {
     return [...new Set(rows.map(({ by }) => by))];
   }
 
-  takeBack(post: string, by = 'owner', whose?: string, why?: string): void {
+  /** Of several at once, for where one wrote over another it is only together that nothing of them stays. */
+  takeBack(post: string, by = 'owner', whose?: Whose, why?: string): void {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return;
     for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
@@ -133,7 +138,7 @@ export class UnreadEdits {
     // Newest first, so a field changed twice ends where it began.
     for (const row of record ? rows.reverse() : []) {
       for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) {
-        back[key] = less(key, back[key] ?? record![key], { from, to });
+        back[key] = less(key, key in back ? back[key] : record![key], { from, to });
       }
     }
     for (const key of Object.keys(back)) if (same(back[key], record![key])) delete back[key];

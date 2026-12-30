@@ -21,6 +21,7 @@ import { go, to } from './route.ts';
 import { BackBar } from './stage.tsx';
 import { Faces, inFull, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
 import { Icon } from '#ui/icons.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
 import { keeping } from './undo.ts';
 
@@ -195,9 +196,14 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const several = unread.by.length > 1;
   const whys = (unread.jobs ?? []).flatMap(({ why }) => why || []);
   const made = becameOf(post) || whys.join(' · ');
+  const revert = async () => {
+    const { by } = unread;
+    // Only of those that were named: another may have written while it was asked.
+    if (await sureToRevert(by)) run(api.takeBack(post.id, by), t('Reverted'));
+  };
   const decide = (
     <>
-      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
+      <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => void revert()}>{several ? t('Revert all') : t('Revert')}</Button>
       <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(keep())}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
@@ -234,7 +240,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
               </button>
               {several && (
                 <span className="part-do">
-                  <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => settle(api.takeBack(post.id, part.by), t('Reverted'))} />
+                  <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => void sureToRevert([part.by]).then((yes) => { if (yes) settle(api.takeBack(post.id, part.by), t('Reverted')); })} />
                   <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => settle(keep(part.by))} />
                 </span>
               )}
@@ -286,6 +292,10 @@ function useAway(post: string, at: string | null): [boolean, { ref: React.RefObj
 function Whose({ by }: { by: Caller[] }) {
   return <span className="agent-whose"><Faces of={by} size={34} />{by.every((one) => !one.guest && !isPerson(one.by)) && <Icon name="bot" />}</span>;
 }
+
+/** Their words go out of the text at once, and there is no step back to them. */
+export const sureToRevert = (by: string[], n = 1): Promise<boolean> =>
+  sure(t('Revert the changes by {names}?', { names: listed(by) }), t('Revert'), n > 1 ? t('In {n} post|In {n} posts', { n }) : undefined);
 
 /** What a field says now, where one of words is all that was changed. */
 function becameOf(post: Post): string {

@@ -6,6 +6,7 @@ import { Line, SetRow } from '../parts.tsx';
 import { Refused } from '../api.ts';
 import { NEW_PREFS, type Prefs } from '#core/shared/prefs.ts';
 import { prefer, usePrefs } from '../prefs.ts';
+import { sure } from '#ui/Over.tsx';
 import { Button, say } from '../ui/ui.tsx';
 
 export const failed = (): void => void say(t('Failed, try again'), { bad: true });
@@ -58,7 +59,7 @@ export function KeyRow({ name, there, fixed = false, folds = false, placeholder,
         <>
           <span className="set-aside">{there}</span>
           <Button kind="plain" onClick={() => setOpen(true)}>{t('Replace')}</Button>
-          {!fixed && <Button icon="trash" label={t('Delete')} disabled={busy} onClick={() => save('')} />}
+          {!fixed && <Button icon="trash" label={t('Delete')} disabled={busy} onClick={() => void sure(t('Delete the {name}?', { name }), t('Delete')).then((yes) => { if (yes) save(''); })} />}
         </>
       ) : folds && !open ? <Button kind="plain" onClick={() => setOpen(true)}>{t('Add')}</Button> : (
         <form className="set-token" onSubmit={(event) => { event.preventDefault(); if (key.trim()) save(key.trim()); }}>

@@ -1770,6 +1770,7 @@ test('what takes the room is told by space and by post, and a large picture gets
   await page.goto('/settings/data');
   const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
   await pictures.getByRole('button', { name: 'Compress' }).click();
+  await sayYes(page, 'Compress');
   await expect(page.getByText(/^Freed /u)).toBeVisible();
   await expect(pictures).toHaveCount(0);
   const space = page.locator('.use-room').first();
@@ -2745,6 +2746,7 @@ test.describe('on a phone', () => {
       look();
     });
     await page.locator('.hang').getByText('Delete', { exact: true }).tap();
+    await sayYes(page, 'Delete');
     const note = page.locator('.note', { hasText: 'Moved to the trash' });
     await expect(note).toBeVisible();
     await expect(page.locator('.write-new')).toBeVisible();
@@ -2780,6 +2782,7 @@ test.describe('on a phone', () => {
     const remove = async (page: Page) => {
       await page.getByRole('button', { name: 'More', exact: true }).tap();
       await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await sayYes(page, 'Delete');
       await expect(page.getByText('Moved to the trash')).toBeVisible();
     };
     /** Every page that was there for a moment, too. */
@@ -3002,6 +3005,35 @@ test.describe('on a phone', () => {
     await words.tap();
     await words.tap();
     await expect(textOf(page)).toBeFocused();
+  });
+
+  test('what is written in the sheet does not go with it unasked', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const [sheet, asked] = [page.locator('.dock'), page.locator('.dialog-sure')];
+    const open = () => textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).tap();
+    await open();
+    await sheet.getByRole('textbox', { name: 'Reply' }).fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+    await asked.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(sheet.getByRole('textbox', { name: 'Reply' })).toHaveValue('One port for each part.');
+    await sheet.getByRole('button', { name: 'Reply' }).tap();
+    // One that is there already and is being changed, and not before it is.
+    const said = sheet.locator('.dock-said');
+    await said.getByText('One port for each part.').tap();
+    await said.getByRole('button', { name: 'More' }).last().tap();
+    await page.getByRole('menuitem', { name: 'Edit' }).tap();
+    const field = said.getByRole('textbox', { name: 'Comment' });
+    await field.fill('Two ports.');
+    for (const way of ['Resolve', 'Next', 'Collapse']) {
+      await sheet.getByRole('button', { name: way }).tap();
+      await asked.getByRole('button', { name: 'Cancel' }).tap();
+      await expect(field).toHaveValue('Two ports.');
+    }
+    await field.fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(asked).toHaveCount(0);
   });
 
   test('with the last of what was said done, the sheet goes and the page stays', async ({ inside: page }) => {
@@ -5064,6 +5096,45 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
 });
 
+/** To what is asked before something goes. */
+const sayYes = (page: Page, what: string) => page.locator('.dialog-sure').getByRole('button', { name: what, exact: true }).click();
+
+test('a letter that was meant for a text takes nothing away', async ({ inside: page }) => {
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  const asked = page.locator('.dialog-sure');
+  const notes = page.locator('.note');
+  const undo = () => notes.last().getByRole('button', { name: 'Undo' }).click();
+  // Written with the caret nowhere: the first letter asks, and the blank after it says no.
+  for (const [key, title] of [['a', 'Archive “Walden”?'], ['ControlOrMeta+Backspace', 'Delete “Walden”?']] as const) {
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press(key);
+    await expect(asked.getByRole('heading')).toHaveText(title);
+    await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press(' ');
+    await expect(asked).toHaveCount(0);
+    await expect(notes).toHaveCount(0);
+    await expect(page).toHaveURL(/demo-lake$/u);
+  }
+  // What is little seen says what it was, and can be had back.
+  for (const [key, first, second] of [['p', 'Pinned', 'Unpinned'], ['u', 'Now unlisted', 'Now public']] as const) {
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await undo();
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(second);
+  }
+  // Meant, it is done, and its page is left.
+  await page.keyboard.press('a');
+  await sayYes(page, 'Archive');
+  await expect(notes.last()).toContainText('Archived');
+  await expect(page).not.toHaveURL(/demo-lake/u);
+  await undo();
+  await expect(page.locator('.entry a[href="/p/demo-lake"]').first()).toBeVisible();
+});
+
 /** With the caret in a text, by the keys. */
 async function turnMarkdown(page: Page, how: 'on' | 'off'): Promise<void> {
   await page.keyboard.press('ControlOrMeta+k');
@@ -5242,6 +5313,236 @@ test('one key shows the text as Markdown, and brings it back with what was done 
   // What was done there is taken back here.
   await page.keyboard.press('ControlOrMeta+z');
   await expect(text.getByText('It stopped.')).toHaveCount(0);
+});
+
+test('what nothing brings back takes one more step, and a comment that is being written is not lost by a key', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  // It is kept in the trash, so one press is enough.
+  await expect(asked.getByRole('switch')).toHaveCount(0);
+  await sayYes(page, 'Delete');
+  await expect(page.locator('.note').last()).toContainText('trash');
+  await page.goto('/trash');
+  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  const empty = asked.getByRole('button', { name: 'Empty', exact: true });
+  await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(empty).toBeDisabled();
+  await asked.getByText('I know this cannot be undone').click();
+  await empty.click();
+  await expect(page.getByText('Trash is empty')).toBeVisible();
+
+  // What an agent asks for is one press from done, so what it would take away asks as well.
+  await page.goto('/waiting');
+  const want = page.locator('.want', { hasText: 'Delete “' });
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await expect(asked).toContainText('Kept in the trash');
+  await page.keyboard.press(' ');
+  await expect(asked).toHaveCount(0);
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await sayYes(page, 'Delete');
+  await expect(want).toHaveCount(0);
+
+  await page.goto('/p/demo-start');
+  const text = textOf(page);
+  await text.locator('p').first().click({ clickCount: 3 });
+  await page.keyboard.press('ControlOrMeta+Alt+m');
+  const field = page.getByRole('textbox', { name: 'Comment', exact: true });
+  await field.fill('Say what the weather was.');
+  await field.press('Escape');
+  await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
+  await expect(field).toHaveValue('Say what the weather was.');
+  await expect(field).toBeFocused();
+  await field.press('Escape');
+  await sayYes(page, 'Discard');
+  await expect(field).toHaveCount(0);
+});
+
+test('what an agent asks for is asked of the owner by what it would do, and as hard', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/waiting');
+  await expect(page.locator('.want').first()).toBeVisible();
+  const heard = await page.evaluate(async () => {
+    const ask = async (to: string, body: object, headers = {}, method = 'POST') => (await fetch(to, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+    const { agent, key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+    await fetch(`/api/agents/${agent.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ asks: ['manage'] }) });
+    const said = [];
+    for (const [name, given] of [['connect_site', { drop_key: true }], ['set_preferences', { accent: 'blue' }]] as const) said.push(JSON.stringify(await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: given } }, { Authorization: `Bearer ${key}` })));
+    return said;
+  });
+  for (const said of heard) expect(said).toContain('waits_for_the_owner');
+  const site = page.locator('.want', { hasText: 'Change the connection of' });
+  await site.getByRole('button', { name: 'Allow' }).click();
+  await expect(asked).toContainText('The site can no longer read its posts here');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  await expect(site).toBeVisible();
+  // What is set again as easily is done with one press.
+  const likes = page.locator('.want', { hasText: 'Change your preferences' });
+  await likes.getByRole('button', { name: 'Allow' }).click();
+  await expect(likes).toHaveCount(0);
+  await expect(asked).toHaveCount(0);
+});
+
+test('fewer backups for an agent cost what they cost on their own page', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const copies = (n: number) => page.route('**/api/backups', (route) => route.fulfill({ json: { every: 'day', keep: 14, copies: Array.from({ length: n }, (_, at) => ({ name: `${at}.db`, bytes: 1, at: new Date(Date.UTC(2026, 0, 1 + at)).toISOString() })), since: 1, restores: false, drive: null } }));
+  let yes = 0;
+  await page.route('**/api/wants/*/yes', (route) => { yes += 1; return route.fulfill({ json: { done: true } }); });
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    const server = line.connectToServer();
+    server.onMessage((message) => {
+      const said = typeof message === 'string' ? JSON.parse(message) as { type: string } : null;
+      line.send(said?.type === 'wants' ? JSON.stringify({ ...said, wants: [{ id: 'fewer', agent: 'AI', what: 'set_backups', given: { keep: 3 }, post: null, at: new Date().toISOString() }] }) : message);
+    });
+  });
+  await copies(5);
+  await page.goto('/waiting');
+  const allow = page.locator('.want', { hasText: 'Change the backups' }).getByRole('button', { name: 'Allow' });
+  await allow.click();
+  await expect(asked).toContainText('Older backups are deleted');
+  await expect(asked.getByRole('button', { name: 'Allow' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(yes).toBe(0);
+  // There are no more than may stay, so nothing goes.
+  await page.unroute('**/api/backups');
+  await copies(2);
+  await allow.click();
+  await expect.poll(() => yes).toBe(1);
+  await expect(asked).toHaveCount(0);
+});
+
+test('backups that a drive would let go are asked about', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const at = (day: number) => new Date(Date.UTC(2026, 0, 5 + day, 3)).toISOString();
+  const plan = { every: 'day', keep: 14, copies: [], since: 1, restores: false, drive: { kinds: ['webdav'], drive: { kind: 'webdav', folder: 'Inkstone', at: 'dav.example' }, busy: null, last: at(4), trouble: null, copies: [4, 3, 2, 1, 0].map((day) => ({ id: String(day), at: at(day) })), keySafe: false } };
+  const set: unknown[] = [];
+  await page.route('**/api/backups', (route) => {
+    if (route.request().method() === 'PATCH') set.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...plan, ...Object.assign({}, ...set) } });
+  });
+  await page.goto('/settings/data');
+  const often = page.getByRole('group', { name: 'Back up' }).or(page.getByRole('tablist', { name: 'Back up' })).or(page.getByRole('radiogroup', { name: 'Back up' })).first();
+  await often.getByText('Weekly').click();
+  // A drive keeps one of each week from then on.
+  await expect(asked).toContainText('Older backups are deleted');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(set).toEqual([]);
+  await often.getByText('Off').click();
+  await expect.poll(() => set).toEqual([{ every: 'off' }]);
+});
+
+test('what has not reached the server yet is asked about before somebody signs out, and is still there when they do not', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let cut = false;
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    if (cut) return void line.close();
+    const server = line.connectToServer();
+    line.onMessage((message) => { if (!cut) server.send(message); });
+  });
+  await page.goto('/p/demo-lake');
+  await textOf(page).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  cut = true;
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' Nobody has this yet.');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  // It is written down here before the page goes.
+  await page.waitForTimeout(1000);
+  await page.goto('/settings/account');
+  await page.locator('.set-row', { hasText: 'This device' }).getByRole('button', { name: 'Sign out' }).click();
+  await expect(asked).toContainText('Unsynced changes will be lost');
+  await expect(asked.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  cut = false;
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+});
+
+test('all posts go where the question said, and a reading that did not go out is not said to have', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let there = 'https://github.com/ada/first';
+  let sent = 0;
+  await page.route('**/api/sites', async (route) => {
+    const { sites } = await (await route.fetch()).json() as { sites: object[] };
+    await route.fulfill({ json: { sites: sites.map((site) => ({ ...site, outlet: { address: there, branch: 'main', generator: 'hugo', place: 'content/{slug}.md', front: '' } })) } });
+  });
+  await page.route('**/api/sites/*/outlet', (route) => { sent += 1; return route.fulfill({ json: { sent: 3, error: null } }); });
+  await page.goto('/settings/sites');
+  await page.getByRole('button', { name: 'Send all posts' }).first().click();
+  await expect(asked).toContainText('written to ada/first');
+  there = 'https://github.com/ada/second';
+  await sayYes(page, 'Send');
+  await expect(asked).toContainText('written to ada/second');
+  expect(sent).toBe(0);
+  await sayYes(page, 'Send');
+  await expect(page.locator('.note').last()).toContainText('3 posts sent');
+  expect(sent).toBe(1);
+
+  await page.route('**/api/speech/of/*', async (route) => {
+    const one = await (await route.fetch()).json() as { parts: object[] };
+    await route.fulfill({ json: { ...one, parts: one.parts.map((part) => ({ ...part, stand: 'made', url: '/none.mp3', seconds: 1 })), left: { ...(one as { left?: object }).left, parts: 0 }, making: null, whole: true, readers: 'other', trouble: null } });
+  });
+  await page.route('**/api/speech/out/*', (route) => route.fulfill({ json: { ok: false } }));
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('group', { name: 'Side panel' }).getByRole('button', { name: 'Speech' }).click();
+  await page.getByRole('button', { name: 'Update post' }).click();
+  await sayYes(page, 'Update');
+  await expect(page.locator('.note').last()).toContainText('Failed');
+  await expect(page.getByText('Readers have it now')).toHaveCount(0);
+});
+
+test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {
+  const origin = new URL(page.url()).origin;
+  const asked = page.locator('.dialog-sure');
+  // It goes out while the question stands there: what readers have is not put away.
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.keyboard.press('a');
+  await expect(asked).toBeVisible();
+  expect((await page.request.post('/api/posts/demo-lake/publish', { headers: { origin }, data: {} })).status()).toBeLessThan(300);
+  await expect(page.getByRole('button', { name: 'Update', exact: true, includeHidden: true })).toBeAttached();
+  await sayYes(page, 'Archive');
+  await expect(page.locator('.note').last()).toContainText('Unpublish it first');
+  await expect(page).toHaveURL(/demo-lake$/u);
+  // Another author comes in from another page: they stay.
+  await page.goto('/settings/sites');
+  const listed = (of: Page) => of.locator('.writer');
+  const add = async (of: Page, there: number) => {
+    await expect(listed(of)).toHaveCount(there);
+    await of.getByRole('button', { name: 'Add author' }).click();
+    const else_ = of.getByRole('menuitem', { name: 'Someone else' });
+    if (await else_.isVisible()) await else_.click();
+    await expect(listed(of)).toHaveCount(there + 1);
+  };
+  await expect(page.getByRole('button', { name: 'Add author' })).toBeVisible();
+  const had = await listed(page).count();
+  await add(page, had);
+  const other = await context.newPage();
+  await other.goto('/settings/sites');
+  await listed(page).last().getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(asked).toBeVisible();
+  await add(other, had + 1);
+  await expect(listed(page)).toHaveCount(had + 2);
+  await sayYes(page, 'Remove');
+  await expect(listed(page)).toHaveCount(had + 1);
+  await expect(listed(other)).toHaveCount(had + 1);
+  await other.close();
+  // Only what those did who were named is taken back.
+  await page.goto('/p/demo-books');
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Revert' }).click();
+  const named = (await asked.getByRole('heading').textContent())!;
+  const sent = page.waitForRequest(/\/take-back$/u);
+  await sayYes(page, 'Revert');
+  const { by } = (await sent).postDataJSON() as { by: string[] };
+  expect(by.length).toBeGreaterThan(0);
+  for (const one of by) expect(named).toContain(one);
 });
 
 test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {
