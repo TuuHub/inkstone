@@ -79,8 +79,10 @@ export function OutletRow({ space, links: { outlet, ghost }, onLinks }: { space:
   const [open, setOpen] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const address = outlet?.address ?? ghost;
+  const called = address?.replace(/^https?:\/\/(?:github\.com\/)?/u, '') ?? '';
   const drop = ghost ? t('Disconnect Ghost?') : t('Disconnect the repository?');
   const send = async () => {
+    if (!await sure(t('Send all posts?'), t('Send'), t('Everything published here is written to {name}', { name: called }), undefined, 'main')) return;
     setSending(true);
     await api.sendAll(space).then(({ sent, error }) => (error ? say(relay(error), { bad: true }) : say(t('{n} post sent|{n} posts sent', { n: sent }))), failed);
     setSending(false);
@@ -91,7 +93,7 @@ export function OutletRow({ space, links: { outlet, ghost }, onLinks }: { space:
   return (
     <>
       <Row name={ghost ? 'Ghost' : outlet ? t('Repository') : t('Repository or Ghost')} icon="code">
-        {address && <span className="set-aside" data-tip={address}>{address.replace(/^https?:\/\/(?:github\.com\/)?/u, '')}</span>}
+        {address && <span className="set-aside" data-tip={address}>{called}</span>}
         {!open && <Button kind={address ? 'quiet' : 'plain'} onClick={() => setOpen(true)}>{address ? t('Change@bucket') : t('Connect@bucket')}</Button>}
         {!open && address && <Button kind="plain" disabled={sending} onClick={() => void send()}>{sending ? t('Sending') : t('Send all posts')}</Button>}
         {!open && address && <Button icon="trash" label={drop} onClick={() => void leave()} />}

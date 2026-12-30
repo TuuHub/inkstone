@@ -1580,6 +1580,7 @@ test('what takes the room is told by space and by post, and a large picture gets
   await page.goto('/settings/data');
   const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
   await pictures.getByRole('button', { name: 'Compress' }).click();
+  await sayYes(page, 'Compress');
   await expect(page.getByText(/^Freed /u)).toBeVisible();
   await expect(pictures).toHaveCount(0);
   const space = page.locator('.use-room').first();
@@ -4874,6 +4875,53 @@ test('one key shows the text as Markdown, and brings it back with what was done 
   // What was done there is taken back here.
   await page.keyboard.press('ControlOrMeta+z');
   await expect(text.getByText('It stopped.')).toHaveCount(0);
+});
+
+test('what nothing brings back takes one more step, and a comment that is being written is not lost by a key', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  // It is kept in the trash, so one press is enough.
+  await expect(asked.getByRole('switch')).toHaveCount(0);
+  await sayYes(page, 'Delete');
+  await expect(page.locator('.note').last()).toContainText('trash');
+  await page.goto('/trash');
+  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  const empty = asked.getByRole('button', { name: 'Empty', exact: true });
+  await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(empty).toBeDisabled();
+  await asked.getByText('I know this cannot be undone').click();
+  await empty.click();
+  await expect(page.getByText('Trash is empty')).toBeVisible();
+
+  // What an agent asks for is one press from done, so what it would take away asks as well.
+  await page.goto('/waiting');
+  const want = page.locator('.want', { hasText: 'Delete “' });
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await expect(asked).toContainText('Kept in the trash');
+  await page.keyboard.press(' ');
+  await expect(asked).toHaveCount(0);
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await sayYes(page, 'Delete');
+  await expect(want).toHaveCount(0);
+
+  await page.goto('/p/demo-start');
+  const text = textOf(page);
+  await text.locator('p').first().click({ clickCount: 3 });
+  await page.keyboard.press('ControlOrMeta+Alt+m');
+  const field = page.getByRole('textbox', { name: 'Comment', exact: true });
+  await field.fill('Say what the weather was.');
+  await field.press('Escape');
+  await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
+  await expect(field).toHaveValue('Say what the weather was.');
+  await expect(field).toBeFocused();
+  await field.press('Escape');
+  await sayYes(page, 'Discard');
+  await expect(field).toHaveCount(0);
 });
 
 test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {

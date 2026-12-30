@@ -262,6 +262,9 @@ function Asked({ remark }: { remark: Remark }) {
   );
 }
 
+/** Whether what was written may go: a key or a tap is enough to close it, and nothing has a copy. */
+const letsGo = async (text: string): Promise<boolean> => !text.trim() || sure(t('Discard the comment?'), t('Discard'));
+
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
 function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
   const { guest } = useWorld();
@@ -287,6 +290,12 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
     onSend(text.trim());
     setText('');
   };
+  const quit = async () => {
+    if (text !== start && !await letsGo(text)) return;
+    setText('');
+    field.current?.blur();
+    onQuit?.();
+  };
   return (
     <form className="remark-field" data-full={text.trim() ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
       <textarea
@@ -300,7 +309,8 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
         onKeyDown={(event) => {
           if (composing(event)) return;
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(); }
-          if (event.key === 'Escape') { event.stopPropagation(); setText(''); field.current?.blur(); onQuit?.(); }
+          // The same press would close the question it opens.
+          if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); void quit(); }
           // As one calls somebody anywhere else.
           if (event.key === '@' && ask?.agents.length && /(?:^|\s)$/u.test(text.slice(0, event.currentTarget.selectionStart))) { event.preventDefault(); setChoosing(true); }
         }}
@@ -675,7 +685,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-top">
         {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
         {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
-        <Button icon="close" label={t('Collapse')} onClick={quit} />
+        <Button icon="close" label={t('Collapse')} onClick={() => void letsGo(sheet.current?.querySelector<HTMLTextAreaElement>('.dock-foot textarea')?.value ?? '').then((yes) => { if (yes) quit(); })} />
       </div>
       {!draft && <div key={thread!.first.id} className="dock-said"><Talk thread={thread!} active lost={lost} whole face={FACE} /></div>}
       {ends?.offer && (

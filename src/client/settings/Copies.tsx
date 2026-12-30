@@ -10,7 +10,7 @@ import { api, Refused, type Backups as Plan, type Drive, type DriveField, type D
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { Choose, Comes, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { sure } from '#ui/Over.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
 import { Button, Menu, type MenuItem, moment, Pop, say } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
@@ -148,7 +148,7 @@ export function Backups() {
   const take = (next: Plan) => void heard(ask.backups, next);
   const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then(take, failed);
   const goBack = async (at: string, begin: () => Promise<unknown>) => {
-    if (!await sure(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
+    if (!await sureForGood(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
     setGoing(data.since);
     begin().then(() => asked.refetch(), () => { setGoing(null); failed(); });
   };
@@ -156,7 +156,7 @@ export function Backups() {
   /** Fewer than there are: the next one takes the others along. */
   const keepOnly = async (n: number | null) => {
     const most = Math.max(copies.length, drive?.copies.length ?? 0);
-    if (n !== null && most > n && !await sure(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
+    if (n !== null && most > n && !await sureForGood(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
     plan({ keep: n });
   };
   const newKey = async () => {

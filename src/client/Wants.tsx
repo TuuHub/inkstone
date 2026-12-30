@@ -4,7 +4,7 @@
 
 import * as React from 'react';
 
-import { MAIN } from '#core/shared/model.ts';
+import { MAIN, TRASH_DAYS } from '#core/shared/model.ts';
 import type { Want } from '#core/shared/protocol.ts';
 import { listed, locale, relay, sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
@@ -13,6 +13,7 @@ import { titleOf, usePosts, useWorld } from './library.tsx';
 import { GIVEN_NAMES } from './names.ts';
 import { Link, to } from './route.ts';
 import { spaceName } from './spaces.tsx';
+import { sure } from '#ui/Over.tsx';
 import { ago, Button, moment, say } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
@@ -33,7 +34,7 @@ export function useAsksCome(space: string = MAIN): boolean {
 }
 
 /** What it is about, and which of what was given the words have said. */
-interface Told { said: string; icon: IconName; told: string[]; danger?: boolean }
+interface Told { said: string; icon: IconName; told: string[]; danger?: boolean; /** It takes something away or readers see it at once, so it is asked before it is done. This is what comes of it. */ asks?: string }
 
 const text = (value: unknown) => String(value ?? '').trim();
 /** Whatever a post, a tag or a space is given by. */
@@ -46,19 +47,19 @@ function tell(world: World, { what, given }: Want): Told {
   const block = (by: unknown) => sync.blocks.find(({ id, name }) => id === by || name === text(by).toLowerCase());
   switch (what) {
     case 'delete': {
-      const danger = { icon: 'trash', danger: true } as const;
-      if (given.post !== undefined) return { ...danger, said: t('Delete {title}', { title: post() }), told: ['post'] };
+      const danger = { icon: 'trash', danger: true, asks: '' } as const;
+      if (given.post !== undefined) return { ...danger, asks: t('Kept in the trash for {days} days', { days: TRASH_DAYS }), said: t('Delete {title}', { title: post() }), told: ['post'] };
       if (given.tag !== undefined) return { ...danger, said: t('Delete the tag {name}', { name: sync.tags.find(({ id, slug }) => id === given.tag || slug === given.tag)?.name ?? text(given.tag) }), told: ['tag'] };
       if (given.space !== undefined) return { ...danger, said: t('Delete the space {name}', { name: space(given.space) }), told: ['space'] };
       if (given.block !== undefined) return { ...danger, said: t('Delete the block {name}', { name: block(given.block)?.label || block(given.block)?.name || text(given.block) }), told: ['block'] };
       const remark = sync.remarks.find(({ id }) => id === given.comment);
       return { ...danger, said: remark?.text ? t('Delete the comment {title}', { title: titled(remark.text.slice(0, 60)) }) : t('Delete a comment'), told: ['comment'] };
     }
-    case 'retry_release': return { icon: 'again', said: t('Publish {title} again', { title: post() }), told: ['post'] };
-    case 'unpublish_post': return { icon: 'hidden', said: t('Unpublish {title}', { title: post() }), told: ['post'] };
+    case 'retry_release': return { icon: 'again', said: t('Publish {title} again', { title: post() }), told: ['post'], asks: t('Readers see it at once') };
+    case 'unpublish_post': return { icon: 'hidden', said: t('Unpublish {title}', { title: post() }), told: ['post'], asks: t('Readers can no longer open it') };
     case 'share_note': return given.open === true
-      ? { icon: 'link', said: t('Share {title} by link', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'] }
-      : { icon: 'link', said: t('Stop sharing {title}', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'] };
+      ? { icon: 'link', said: t('Share {title} by link', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'], asks: t('Anyone with the link can read it') }
+      : { icon: 'link', said: t('Stop sharing {title}', { title: given.space === undefined ? post() : titled(space(given.space)) }), told: ['post', 'space', 'open'], asks: t('Whoever has the link has to ask first') };
     case 'save_space': {
       if (given.space !== undefined && given.conventions_page !== undefined && Object.keys(given).length === 2) {
         const page = sync.posts.find(({ id }) => id === given.conventions_page);
@@ -82,7 +83,7 @@ function tell(world: World, { what, given }: Want): Told {
       const known = block(given.was ?? name);
       return { icon: 'block', said: known ? t('Change the block {name}', { name: known.label || known.name }) : t('Add the block {name}', { name: lineIn(file, 'label') ?? name }), told: ['file', 'was'] };
     }
-    case 'redraw_blocks': return { icon: 'block', said: given.block === undefined ? t('Update the blocks in published posts') : t('Update {name} in published posts', { name: text(given.block) }), told: ['block'] };
+    case 'redraw_blocks': return { icon: 'block', said: given.block === undefined ? t('Update the blocks in published posts') : t('Update {name} in published posts', { name: text(given.block) }), told: ['block'], asks: t('Readers see it at once') };
     case 'make_speech': return { icon: 'wave', said: t('Generate the speech of {title}', { title: post() }), told: ['post'] };
     case 'set_speech': return { icon: 'wave', said: given.try === undefined ? t('Change the speech settings') : t('Read a line out'), told: [] };
     default: return { icon: 'bot', said: what, told: [] };
@@ -100,10 +101,12 @@ function Row({ want }: { want: Want }) {
   const world = useWorld();
   usePosts();
   const [busy, setBusy] = React.useState<'yes' | 'no' | null>(null);
-  const { said, icon, told, danger } = tell(world, want);
+  const { said, icon, told, danger, asks } = tell(world, want);
   const rest = Object.entries(want.given).filter(([name, value]) => !told.includes(name) && value !== undefined);
   const post = want.post && world.sync.posts.find(({ id }) => id === want.post);
+  const go = danger ? t('Delete') : t('Allow');
   const answer = async (yes: boolean) => {
+    if (yes && asks !== undefined && !await sure(t('{what}?@want', { what: said }), go, asks, undefined, danger ? 'danger' : 'main')) return;
     setBusy(yes ? 'yes' : 'no');
     try {
       const came = yes ? await api.sayYes(want.id) : void await api.sayNo(want.id);
@@ -122,7 +125,7 @@ function Row({ want }: { want: Want }) {
         <small data-tip={moment(want.at)}>{sentence([want.agent, ago(want.at)])}</small>
       </div>
       <Button disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>
-      <Button kind={danger ? 'danger' : 'plain'} disabled={busy !== null} onClick={() => void answer(true)}>{danger ? t('Delete') : t('Allow')}</Button>
+      <Button kind={danger ? 'danger' : 'plain'} disabled={busy !== null} onClick={() => void answer(true)}>{go}</Button>
     </li>
   );
 }

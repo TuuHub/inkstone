@@ -17,7 +17,7 @@ import { forgetPrefs } from '../prefs.ts';
 import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
-import { sure } from '#ui/Over.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
 import { Ago, ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
 import { forgetHere } from '../reminders.ts';
@@ -136,7 +136,7 @@ export function Account() {
     // What was written just now is on its way, and no reason to ask.
     await sync.handedOver();
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
-    if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
+    if (waits && !await sureForGood(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
     // Invited by a link that is good once, and with nothing to come back with.
     if (person && seen && !person.password && !passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
     // While they still are who they are: whoever comes next in this browser is somebody else.

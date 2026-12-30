@@ -12,12 +12,13 @@ import { useMedia } from './hooks.ts';
 import type { Spot } from './home.ts';
 import { Menu, type MenuItem } from './Menu.tsx';
 import { SHEET } from './sheet.ts';
+import { Switch } from './Switch.tsx';
 import { Tips } from './Tip.tsx';
 import { words } from './words.ts';
 
 interface Opened { spot: Spot; items: MenuItem[]; label: string; back: HTMLElement | null; /** What the menu is about. */ about: HTMLElement | null }
 interface DayQuestion { title: string; from: string; day: string; answer: (day: string | null) => void }
-interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; answer: (yes: boolean) => void }
+interface Question { title: string; text?: string; action: string; back: string; kind: 'danger' | 'main'; /** Nothing brings it back. */ forGood?: boolean; answer: (yes: boolean) => void }
 
 let menu: Opened | null = null;
 let question: Question | null = null;
@@ -46,6 +47,12 @@ export const sure = (title: string, action: string, text?: string, back: string 
   tell();
 });
 
+/** The same for what nothing brings back: whoever presses through a question without reading it does not get past this one, as there is something to turn on first. */
+export const sureForGood = (title: string, action: string, text?: string): Promise<boolean> => new Promise((resolve) => {
+  question = { title, text, action, back: words.cancel, kind: 'danger', forGood: true, answer: (yes) => { question = null; tell(); resolve(yes); } };
+  tell();
+});
+
 /** Asks for a day, `from` the first there is. The one that is pressed is the answer. */
 export const pickDay = (title: string, from: string, day = ''): Promise<string | null> => new Promise((resolve) => {
   days = { title, from, day, answer: (picked) => { days = null; tell(); resolve(picked); } };
@@ -58,6 +65,25 @@ function PickDay({ title, from, day, answer }: DayQuestion) {
     <Dialog label={title} className="dialog-day" onClose={() => answer(null)}>
       <header><h2>{title}</h2><Button icon="close" aria-label={words.cancel} onClick={() => answer(null)} /></header>
       <Calendar label={title} value={day} min={from} autoFocus wide={wide} onPick={answer} />
+    </Dialog>
+  );
+}
+
+function Sure({ title, text, action, back, kind, forGood = false, answer }: Question) {
+  const [known, setKnown] = React.useState(false);
+  const id = React.useId();
+  const no = React.useRef<HTMLButtonElement>(null);
+  // A dialog begins at the first there is to press, which would be the switch. After it, as what stands around something hears last that it is there.
+  React.useLayoutEffect(() => { if (document.activeElement?.id === id) no.current?.focus(); }, [id]);
+  return (
+    <Dialog label={title} className="dialog-sure" onClose={() => answer(false)}>
+      <h2>{title}</h2>
+      {text && <p>{text}</p>}
+      {forGood && <p className="dialog-known"><label htmlFor={id}>{words.known}</label><Switch id={id} label={words.known} on={known} onChange={setKnown} /></p>}
+      <div className="dialog-foot">
+        <Button ref={no} kind="plain" autoFocus onClick={() => answer(false)}>{back}</Button>
+        <Button kind={kind} disabled={forGood && !known} onClick={() => answer(true)}>{action}</Button>
+      </div>
     </Dialog>
   );
 }
@@ -82,16 +108,7 @@ export function Over() {
         </Hang>
       )}
       {asksDay && <PickDay {...asksDay} />}
-      {asked && (
-        <Dialog label={asked.title} className="dialog-sure" onClose={() => asked.answer(false)}>
-          <h2>{asked.title}</h2>
-          {asked.text && <p>{asked.text}</p>}
-          <div className="dialog-foot">
-            <Button kind="plain" autoFocus onClick={() => asked.answer(false)}>{asked.back}</Button>
-            <Button kind={asked.kind} onClick={() => asked.answer(true)}>{asked.action}</Button>
-          </div>
-        </Dialog>
-      )}
+      {asked && <Sure {...asked} />}
     </>
   );
 }

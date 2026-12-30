@@ -47,7 +47,7 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `Button`, `Switch`, `Segments`, `Choose` | Pressing, and choosing one of several: side by side while they are few, behind a button when they are not |
 | `Pop`, `Hang` | Something that hangs on a button, or on any place in the page |
 | `Menu`, `Picker` | What can be done, with its keys, and a list that is searched while somebody types |
-| `Dialog`, `sure`, `pickDay` | A window over the page, a question before what cannot be taken back, a day |
+| `Dialog`, `sure`, `sureForGood`, `pickDay` | A window over the page, a question before something is taken away, the same with a switch to turn on first where nothing brings it back, a day |
 | `say` | What just happened, with a way to undo it |
 | `openMenu` | The menu under the right button. What it is about carries `data-opened` meanwhile, to stay lit |
 | `tip`, `signOf` | What a button does and its keys, or what a sign means, while the pointer rests there. Drawn by `Over`, one for the whole page |
