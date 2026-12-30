@@ -68,8 +68,10 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble, onBoard, onDr
     if (data.board) onBoard?.();
     if (data.is === 'here') show();
     else if (data.is === 'drawn') onDrawn?.();
-    // Only on a press, or a widget could put itself over the page whenever it liked.
-    else if (data.is === 'large') { if (navigator.userActivation?.isActive !== false) openLarge(frame, now, before); }
+    // Only on a press in it, or a widget could put itself over the page whenever it liked. A press anywhere makes the page
+    // active, and only one in the frame gives it the focus, which it has lost once one is over the window: so one at a time.
+    // A browser that does not say whether it is active is not refused.
+    else if (data.is === 'large') { if (navigator.userActivation?.isActive !== false && document.activeElement === frame) openLarge(frame, now, before); }
     else if (data.is === 'size') follow(data);
     else if (data.is === 'error') onTrouble?.(String(data.message ?? ''), typeof data.line === 'number' && data.line > 0 ? data.line : undefined);
   };

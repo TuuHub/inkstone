@@ -225,3 +225,22 @@ test('a board written over with what is none is a widget like any other', async 
   await expect(widget.getByRole('button', { name: 'Change on screen' })).toBeVisible();
   await expect(widget).not.toHaveAttribute('data-still', '');
 });
+
+test('a board is put over the window by a press on it, and not by one somewhere else', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await published(inside, page);
+  const frame = page.frameLocator('iframe[data-widget]');
+  await expect(frame.locator('.x6-node').first()).toBeVisible();
+  // As what runs in it may say whenever it likes.
+  const ask = () => frame.locator(':root').evaluate(() => parent.postMessage({ type: 'inkstone-widget', is: 'large' }, '*'));
+  await page.getByText('Above').click();
+  await ask();
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 200)));
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await frame.getByRole('button', { name: 'Open large' }).click();
+  await ask();
+  await ask();
+  await expect(page.locator('dialog')).toHaveCount(1);
+  await context.close();
+});
