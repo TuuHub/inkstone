@@ -694,6 +694,7 @@ export const ja = {
   'Empty': '空にする',
   'Empty the trash?': 'ゴミ箱を空にしますか？',
   '{n} is deleted for good|{n} are deleted for good': '{n}件を完全に削除します',
+  'Unpublish it first': '先に公開を取り消してください',
   'Unpublish its subpages first': '先に下位ページの公開を取り消してください',
   'Readers can no longer open it': '読者は閲覧できなくなります',
   'Demo, kept {n} hour|Demo, kept {n} hours': 'デモ：{n}時間保存',

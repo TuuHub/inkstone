@@ -4876,6 +4876,52 @@ test('one key shows the text as Markdown, and brings it back with what was done 
   await expect(text.getByText('It stopped.')).toHaveCount(0);
 });
 
+test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {
+  const origin = new URL(page.url()).origin;
+  const asked = page.locator('.dialog-sure');
+  // It goes out while the question stands there: what readers have is not put away.
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.keyboard.press('a');
+  await expect(asked).toBeVisible();
+  expect((await page.request.post('/api/posts/demo-lake/publish', { headers: { origin }, data: {} })).status()).toBeLessThan(300);
+  await expect(page.getByRole('button', { name: 'Update', exact: true, includeHidden: true })).toBeAttached();
+  await sayYes(page, 'Archive');
+  await expect(page.locator('.note').last()).toContainText('Unpublish it first');
+  await expect(page).toHaveURL(/demo-lake$/u);
+  // Another author comes in from another page: they stay.
+  await page.goto('/settings/sites');
+  const listed = (of: Page) => of.locator('.writer');
+  const add = async (of: Page, there: number) => {
+    await expect(listed(of)).toHaveCount(there);
+    await of.getByRole('button', { name: 'Add author' }).click();
+    const else_ = of.getByRole('menuitem', { name: 'Someone else' });
+    if (await else_.isVisible()) await else_.click();
+    await expect(listed(of)).toHaveCount(there + 1);
+  };
+  await expect(page.getByRole('button', { name: 'Add author' })).toBeVisible();
+  const had = await listed(page).count();
+  await add(page, had);
+  const other = await context.newPage();
+  await other.goto('/settings/sites');
+  await listed(page).last().getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(asked).toBeVisible();
+  await add(other, had + 1);
+  await expect(listed(page)).toHaveCount(had + 2);
+  await sayYes(page, 'Remove');
+  await expect(listed(page)).toHaveCount(had + 1);
+  await expect(listed(other)).toHaveCount(had + 1);
+  await other.close();
+  // Only what those did who were named is taken back.
+  await page.goto('/p/demo-books');
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Revert' }).click();
+  const named = (await asked.getByRole('heading').textContent())!;
+  const sent = page.waitForRequest(/\/take-back$/u);
+  await sayYes(page, 'Revert');
+  expect(named).toContain((((await sent).postDataJSON()) as { by: string }).by);
+});
+
 test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).toHaveURL(/\/p\/(?!demo-start)/u);

@@ -143,9 +143,16 @@ test('what takes something away asks first, or says why it need not', async () =
     'src/client/Jobs.tsx api.takeBack': 'asked at the button, and held until the notice is gone',
   };
   /** From where a function begins to the call in it. */
-  const before = (text: string, at: number) => text.slice(0, at).split(/\n(?=\}|  \};|  const \w+ = (?:async )?\()/u).at(-1)!;
+  const before = (text: string, at: number) => text.slice(0, at).split(/\n(?=\}|  \};|  return \(|  const \w+ = (?:async )?\()/u).at(-1)!;
+  const ASKS = /\bsure\w*\(/u;
+  /** Handed to a function of the same file that asks, as in `goBack(at, () => api.goBackTo(name))`. */
+  const handed = (text: string, at: number) => {
+    const to = /\b(\w+)\([^()]*\(\) => $/u.exec(text.slice(0, at))?.[1];
+    const begins = to ? text.indexOf(`const ${to} = async (`) : -1;
+    return begins >= 0 && ASKS.test(text.slice(begins).split(/\n  \};/u)[0]!);
+  };
   const silent = (await read('src/client/**/*.{ts,tsx}')).filter(([file]) => file !== 'src/client/api.ts')
-    .flatMap(([file, text]) => [...text.matchAll(TAKES)].filter(({ index }) => !/\bsure\w*\(/u.test(before(text, index))).map(([call]) => `${file} ${call}`));
+    .flatMap(([file, text]) => [...text.matchAll(TAKES)].filter(({ index }) => !ASKS.test(before(text, index)) && !handed(text, index)).map(([call]) => `${file} ${call}`));
   expect([...new Set(silent)].toSorted()).toEqual(Object.keys(NEED_NOT).toSorted());
 });
 

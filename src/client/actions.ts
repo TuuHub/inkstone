@@ -40,10 +40,18 @@ export function newBlank(world: World, set: Partial<PostFields> = {}): string | 
   return post;
 }
 
+/** How it is once a question about it is answered. It can go out by itself while that stands there, and what readers have is not put away. */
+function still({ sync }: World, id: string): Post | null {
+  const post = sync.posts.find((one) => one.id === id);
+  if (post?.live) say(t('Unpublish it first'), { bad: true });
+  return post && !post.live ? post : null;
+}
+
 /** One letter is enough to ask for it, and whoever thought they were writing did not. `leave`: its page is open, and is left. */
-export async function archive({ sync }: World, post: Post, leave = false): Promise<void> {
+export async function archive(world: World, post: Post, leave = false): Promise<void> {
+  const { sync } = world;
   // The server drops the time along with it, and going back does not bring that back.
-  if (!await sure(t('Archive {title}?', { title: titled(titleOf(post)) }), t('Archive'), post.due ? t('It no longer goes out {when}', { when: moment(post.due.at) }) : undefined, t('Cancel'), 'main')) return;
+  if (!await sure(t('Archive {title}?', { title: titled(titleOf(post)) }), t('Archive'), post.due ? t('It no longer goes out {when}', { when: moment(post.due.at) }) : undefined, t('Cancel'), 'main') || !still(world, post.id)) return;
   sync.update('post', post.id, { archivedAt: new Date().toISOString() });
   say(t('Archived'), { icon: 'archive', action: undoing(sync, () => sync.update('post', post.id, { archivedAt: null })) });
   if (leave && openPost() === post.id) leaveTo(to.shelf('all', post.space));
@@ -77,7 +85,8 @@ export async function takeDown(post: Post): Promise<void> {
 export async function removePost(world: World, post: Post): Promise<void> {
   const { sync } = world;
   // The server keeps what readers can still see.
-  if (below(sync.posts, post.id).some(({ live }) => live)) { say(t('Unpublish its subpages first'), { bad: true }); return; }
+  const held = () => { const some = below(sync.posts, post.id).some(({ live }) => live); if (some) say(t('Unpublish its subpages first'), { bad: true }); return some; };
+  if (held()) return;
   const wasLive = Boolean(post.live);
   const title = titled(titleOf(post));
   const under = below(sync.posts, post.id).length;
@@ -85,6 +94,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
     // Readers lose the page at once, and have it again as it was when this is undone.
     ? sure(t('Unpublish and delete {title}?', { title }), t('Delete'), t('Readers can no longer open it'))
     : sure(t('Delete {title}?', { title }), t('Delete'), under ? t('With {n} page under it, kept in the trash for {days} days|With {n} pages under it, kept in the trash for {days} days', { n: under, days: TRASH_DAYS }) : t('Kept in the trash for {days} days', { days: TRASH_DAYS })))) return;
+  if (held() || (!wasLive && !still(world, post.id))) return;
   if (wasLive) {
     try {
       await api.unpublish(post.id);

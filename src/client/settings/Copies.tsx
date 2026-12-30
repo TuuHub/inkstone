@@ -162,7 +162,9 @@ export function Backups() {
   const newKey = async () => {
     // One that is written down somewhere is worth nothing from then on.
     if (drive!.keySafe && !await sure(t('Make a new recovery key?'), t('Make'), t('The one before stops working'))) return;
-    setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
+    setWorking(true);
+    void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false));
+  };
   const leave = async () => { if (await sure(t('Disconnect {name}?@drive', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
   const part = busy && busy.part !== null ? ` ${Math.floor(busy.part * 100)}%` : '';
   const still = working || Boolean(busy) || going !== null;

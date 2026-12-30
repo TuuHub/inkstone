@@ -690,6 +690,7 @@ export const zh = {
   'Empty': '清空',
   'Empty the trash?': '清空回收站？',
   '{n} is deleted for good|{n} are deleted for good': '将彻底删除 {n} 篇',
+  'Unpublish it first': '请先取消发布',
   'Unpublish its subpages first': '请先取消发布子页面',
   'Readers can no longer open it': '读者将打不开它',
   'Demo, kept {n} hour|Demo, kept {n} hours': '演示，保留 {n} 小时',

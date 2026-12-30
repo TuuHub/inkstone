@@ -324,11 +324,12 @@ function Entry({ remark, active, face, tools, waits = false, children }: Seen & 
   const [editing, setEditing] = React.useState(false);
   const mine = isMine(world, remark);
   const may = useMay(remark.post);
-  const answers = sync.remarks.filter(({ parent }) => parent === remark.id);
+  const answered = () => sync.remarks.filter(({ parent }) => parent === remark.id);
+  const answers = answered();
   // The answers go with it, and those of others are not theirs to delete.
   const goes = may('delete') || (mine && answers.every((answer) => isMine(world, answer)));
   const drop = async () => {
-    if (await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) remove(sync, 'remark', remark.id, { along: answers.map(({ id }) => id) });
+    if (await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) remove(sync, 'remark', remark.id, { along: answered().map(({ id }) => id) });
   };
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),

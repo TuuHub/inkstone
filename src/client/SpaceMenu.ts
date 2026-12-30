@@ -11,7 +11,7 @@ import { shareSpace } from './Share.tsx';
 import { KEYS } from './shortcuts.ts';
 import { setSpace } from './SpaceSettings.tsx';
 import { arrange, nameSpace, spaceName, spacesOf } from './spaces.tsx';
-import type { MenuItem } from './ui/ui.tsx';
+import { say, type MenuItem } from './ui/ui.tsx';
 import { remove } from './undo.ts';
 
 /** What a new one in it is called. */
@@ -20,6 +20,8 @@ export const newLabel = ({ kind }: Pick<Space, 'kind'>) => (kind === 'site' ? t(
 /** What is kept to be used again is not in sight in it, and goes to the first one. */
 async function removeSpace({ sync }: World, space: Space, left: boolean): Promise<void> {
   if (!await sure(t('Delete “{name}”?', { name: spaceName(space) }), t('Delete'))) return;
+  // One can have come in while it was asked.
+  if (sync.posts.some((post) => post.space === space.id && !post.keptAs)) { say(t('Move or delete its posts first'), { bad: true }); return; }
   if (left) leaveGone(to.shelf());
   for (const { id, space: at, keptAs } of sync.posts) if (keptAs && at === space.id) sync.update('post', id, { space: MAIN }, true);
   remove(sync, 'space', space.id);

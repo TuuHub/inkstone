@@ -153,7 +153,12 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const several = unread.by.length > 1;
   const whys = (unread.jobs ?? []).flatMap(({ why }) => why || []);
   const made = becameOf(post) || whys.join(' · ');
-  const revert = async () => { if (await sureToRevert(unread.by)) run(api.takeBack(post.id), t('Reverted')); };
+  const revert = async () => {
+    const { by } = unread;
+    if (!await sureToRevert(by)) return;
+    // Only of those that were named: another may have written while it was asked.
+    run((async () => { for (const one of by) await api.takeBack(post.id, one); })(), t('Reverted'));
+  };
   const decide = (
     <>
       <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => void revert()}>{several ? t('Revert all') : t('Revert')}</Button>

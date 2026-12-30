@@ -16,7 +16,7 @@ import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { homeUrl, siteName, usePosts, useSettings, useWorld } from '../library.tsx';
+import { homeUrl, siteName, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
 import { Notices } from '../Notices.tsx';
@@ -358,13 +358,12 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
 
 function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
   const { sync } = useWorld();
-  const posts = usePosts();
   const main = space.id === MAIN;
   const onLinks = () => askAgain(ask.sites);
-  const holds = posts.some((post) => post.space === space.id);
   const leave = async () => {
-    if (holds) { say(t('Move or delete its posts first'), { bad: true }); return; }
-    if (!await sure(t('Remove {name}?', { name: spaceName(space) }), t('Remove'))) return;
+    const holds = () => { const some = sync.posts.some((post) => post.space === space.id); if (some) say(t('Move or delete its posts first'), { bad: true }); return some; };
+    // Asked again, for one can have come in meanwhile.
+    if (holds() || !await sure(t('Remove {name}?', { name: spaceName(space) }), t('Remove')) || holds()) return;
     go(to.settings('site'));
     remove(sync, 'space', space.id, { said: t('Removed'), back: () => go(to.settings('site', space.id)) });
   };
