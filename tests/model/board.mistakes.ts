@@ -6,6 +6,7 @@ const ROWS = 'packages/widgets/src/board-rows.ts';
 const KIND = 'packages/widgets/src/board-kinds/kind.ts';
 const LOOKS = 'packages/widgets/src/board-looks.ts';
 const SVG = 'packages/widgets/src/board-svg.ts';
+const PIECES = 'packages/core/src/server/board-svg.ts';
 
 export default {
   mistakes: [
@@ -31,5 +32,7 @@ export default {
     { model: 'board-safe.fuzz.ts', file: LOOKS, right: "color: [isColour, 'a CSS colour'],", wrong: "color: [(said) => typeof said === 'string', 'a CSS colour'],", finds: 'nothing-is-fetched' },
     // Copies that name one another are drawn until there is no end of them.
     { model: 'board-safe.fuzz.ts', file: SVG, right: 'if (work > MOST_WORK) throw SPENT;', wrong: '', finds: 'a-picture-holds-nothing-up' },
+    // Tags within tags, thousands deep, end the stack.
+    { model: 'board-safe.fuzz.ts', file: PIECES, right: 'deep > DEEPEST ? tooDeep() :', wrong: '', finds: 'it-is-refused-in-words' },
   ],
 } satisfies Mistakes;

@@ -114,3 +114,8 @@ test('a picture whose window is of another shape than what it shows stands in it
   expect(at('width="100%" height="50"')).toEqual([0, 0, 100, 100]);
   expect(at('width="100"')).toEqual([0, 0, 100, 100]);
 });
+
+test('a picture nested without end is refused in words', () => {
+  for (const tag of ['<g>', '<a>', '<tspan>']) expect(() => made(`<rect width="1" height="1"/>${tag.repeat(10_000)}`)).toThrow('nested too deep');
+  expect(made(`${'<g>'.repeat(30)}<rect width="1" height="1"/>${'</g>'.repeat(30)}`).items).toHaveLength(1);
+});

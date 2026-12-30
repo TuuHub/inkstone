@@ -12,6 +12,7 @@ const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
 const { boardCode, BoardError, boardFrom, PARTS, TONES } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
 const { partHtml } = await import(`${root}/packages/widgets/src/board-parts.ts`) as typeof import('#widgets/board-parts.ts');
 const { pieces } = await import(`${root}/packages/core/src/server/board-svg.ts`) as typeof import('#core/server/board-svg.ts');
+const { Mistake } = await import(`${root}/packages/core/src/server/mistake.ts`) as typeof import('#core/server/mistake.ts');
 
 let seed = Number(process.env.SEED ?? 1) * 7919;
 const next = (n: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;
@@ -82,12 +83,13 @@ for (let run = 0; run < 4000; run += 1) {
 
 /** Groups that draw one another again, and themselves, and long runs that nothing closes. */
 const copies = () => Array.from({ length: 20 + next(6) }, (_, at) => `<g id="c${at}">${at ? Array.from({ length: 2 }, () => `<use href="#c${next(8) ? at - 1 : next(at + 1)}"/>`).join('') : '<rect width="1" height="1"/>'}</g>`).join('');
-const run_ = () => pick(['a', 'a(', '/*', ' ', '1 ', 'url(#a ', '{', '<tspan>a</tspan>']).repeat(20_000 + next(20_000));
-const long = () => { const said = run_(); return pick([`<style>${said}</style>`, `<rect width="9" height="9" transform="${said}" fill="${said}"/>`, `<g stroke="red" stroke-dasharray="${said}">${'<rect width="9" height="9"/>'.repeat(1500)}</g>`, `<text>${said}</text>`]); };
+const run_ = () => pick(['a', 'a(', '/*', ' ', '1 ', 'url(#a ', '{', '<tspan>a</tspan>', '<g>', '<a>']).repeat(20_000 + next(20_000));
+const long = () => { const said = run_(); if (/^<[ga]>/u.test(said)) return said; return pick([`<style>${said}</style>`, `<rect width="9" height="9" transform="${said}" fill="${said}"/>`, `<g stroke="red" stroke-dasharray="${said}">${'<rect width="9" height="9"/>'.repeat(1500)}</g>`, `<text>${said}</text>`]); };
 for (let run = 0; run < 24; run += 1) {
   const svg = `<svg viewBox="0 0 100 100">${run % 2 ? copies() : long()}<rect width="9" height="9"/></svg>`;
   const began = performance.now();
-  try { pieces(svg, { y: 0, taken: new Set() }); } catch { /* refused is as good, if it is soon */ }
+  // Refused is as good, if it is soon and said in words.
+  try { pieces(svg, { y: 0, taken: new Set() }); } catch (error) { if (!(error instanceof Mistake)) note('it-is-refused-in-words', `${String(error)} of ${svg}`); }
   const took = performance.now() - began;
   if (took > 5000) { note('a-picture-holds-nothing-up', `${Math.round(took)} ms for ${svg}`); break; }
 }
