@@ -51,7 +51,14 @@ export interface Task {
   then?: Then;
 }
 /** `gone`: words of the first drawing that the change takes away, or may. Neither they nor those in `absent` are asked for any more. */
-export type Then = Pick<Task, 'ask' | 'words' | 'links' | 'unlinked' | 'absent' | 'tones' | 'kinds' | 'inside' | 'columns' | 'order'> & { gone?: Word[] };
+export type Then = Pick<Task, 'ask' | 'words' | 'links' | 'unlinked' | 'absent' | 'tones' | 'kinds' | 'inside' | 'columns' | 'order'> & {
+  gone?: Word[];
+  /**
+   * The connections of the first drawing that the change takes away. Where it is said, if only as none, the
+   * others are asked for still, but those of a thing that is gone.
+   */
+  cut?: string[][];
+};
 
 interface Box { x: number; y: number; w: number; h: number }
 /** A stretch of words. `goesOn`: it is the next line of the one before, after a break in the same text. */
@@ -60,6 +67,10 @@ interface Words { said: string; box: Box; goesOn: boolean }
 interface Drawn {
   nodes: {
     id: string; box: Box; words: Words[]; clipped: string[];
+    /** How tall it is before it is turned: `box` is what goes round it once it is. */
+    tall: number;
+    /** Whether something of it is painted that nothing shows through. */
+    solid: boolean;
     /** Where its words and what is painted of it are. */
     seen: Box;
     /** Whether a border or a ground goes round the whole box, so that its edges are to be seen. */
@@ -250,11 +261,13 @@ const has = (text: string, word: Word): boolean => [word].flat().some((one) => {
 });
 
 /** What a board is to show once the follow-up is done to it: what that asks, and the words of the first drawing that it leaves. */
-export function followUp({ id, title, set, loose, words, then }: Task & { then: Then }): Task {
-  const { gone = [], ...asks } = then;
+export function followUp({ id, title, set, loose, words, links, then }: Task & { then: Then }): Task {
+  const { gone = [], cut, ...asks } = then;
   const stays = (word: Word) => ![...gone, ...then.absent ?? []].some((away) => [word].flat().some((one) => has(plain(one), away)));
   const all = [...words.filter(stays), ...then.words];
-  return { ...asks, id, title, set, loose, words: [...new Map(all.map((word) => [JSON.stringify(word), word])).values()] };
+  const once = <T>(said: T[]) => [...new Map(said.map((one) => [JSON.stringify(one), one])).values()];
+  const still = cut && (links ?? []).filter((link) => link.every(stays) && !cut.some((away) => JSON.stringify(away) === JSON.stringify(link)));
+  return { ...asks, id, title, set, loose, words: once(all), ...(still ? { links: once([...still, ...asks.links ?? []]) } : {}) };
 }
 
 function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: Drawn): Omit<Record<Check, string[]>, 'board'> {
@@ -276,7 +289,7 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     return touches(frame.box, other!.box) ? [`${other!.id} touches the edge of ${frame.id}`] : [];
   });
 
-  const clipped = nodes.flatMap(({ id, box, words, clipped: cut }) => {
+  const clipped = nodes.flatMap(({ id, tall, words, clipped: cut }) => {
     const item = items.get(id) as Node;
     // A field at its own size is 2px taller than that already.
     // One line in the least shape that holds it changes nothing that is to be seen. Should it then meet another, that is told as such.
