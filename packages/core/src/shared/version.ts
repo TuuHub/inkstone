@@ -12,6 +12,8 @@ export interface Version {
   asked: boolean;
   /** Whether somebody stands ready to bring the newer one here, or is at it. Null: it has to be done by hand. */
   update: 'ready' | 'under way' | null;
+  /** Where the owner can install a release when there is no updater. */
+  manual?: 'docker' | 'cloudflare' | 'source';
 }
 
 const read = (version: string) => /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/u.exec(version);

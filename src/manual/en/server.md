@@ -33,7 +33,7 @@ On Cloudflare, download everything under **Settings, Data** first. Then open you
 
 ### From the settings
 
-Once this is set up, an **Update** button appears next to a new version under **Settings, Data**. Only the owner sees it.
+When a release is available, the owner can choose **How to update** under **Settings, Data**. Copy the image name, version or release tag for your installation. **Set up updates** opens this guide. With an updater connected you get **Update** instead. Confirm once to start it. Nothing updates on its own.
 
 **With Docker**, add two lines to `.env` and run `docker compose up -d`:
 
@@ -49,6 +49,10 @@ A separate container does the update, and restores the previous version if the n
 **On Cloudflare**, open your Worker in the dashboard, create a hook under **Settings, Builds, Deploy Hooks**, and add its address to the Worker as a secret named `UPDATE_HOOK`. While `INKSTONE_VERSION` holds it to one version there is no button, as building again would bring that one. There is no automatic backup, so export your posts before you update.
 
 **On Coolify**, set `UPDATE_HOOK` to the deploy webhook of the service, and `UPDATE_TOKEN` to an API token with deploy permission.
+
+On Dokploy, use the service’s deployment webhook as `UPDATE_HOOK` if it accepts a POST and pulls the new image. If the panel pins the image, paste the new image name there and redeploy. A rebuild of the same fixed tag keeps the old version. Keep deploy tokens on the server.
+
+From source, run `git fetch --tags origin`, check out the copied tag, run `bun install --frozen-lockfile` and `bun run build`, then restart the service. For Cloudflare from source, run `bun run deploy` after installing. A deployment pipeline can do these steps when called by a hook.
 
 **Anywhere else**, set `UPDATE_HOOK` to an address that starts an update when it receives a POST request. It can also be the path of a file: Inkstone writes the new version number to it, and your script runs `touch <path>.done` when it has finished.
 

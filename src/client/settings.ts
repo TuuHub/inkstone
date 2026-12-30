@@ -118,11 +118,12 @@ const ROWS: [Section, string, string, string?][] = [
   ['data', t('Cloud drive'), 'dropbox onedrive google drive webdav nextcloud jianguoyun backup yunpan beifen 云盘 网盘 坚果云 备份'],
   ['data', t('Import'), 'import wordpress ghost markdown html daoru'],
   ['data', t('Export'), 'export backup download markdown zip daochu 下载'],
+  ['data', t('Version'), 'update upgrade release banben gengxin shengji 更新 升级'],
   ['data', t('Log'), 'log debug error bug problem trace rizhi cuowu guzhang 日志 错误 故障 ログ'],
 ];
 
 /** A phone has no room to choose what stands over a text, and only an icon of one's own has a badge. */
-const fits = ({ sync, library }: World, name: string) => (name !== t('Requests to join') || library.owner) && (name !== t('Top bar') || !isNarrow()) && (name !== t('Tab badge') || Boolean(sync.settings.logo));
+const fits = ({ sync, library }: World, name: string) => (name !== t('Version') || (!library.demo && library.owner)) && (name !== t('Requests to join') || library.owner) && (name !== t('Top bar') || !isNarrow()) && (name !== t('Tab badge') || Boolean(sync.settings.logo));
 
 export function findSettings(world: World, query: string): Found[] {
   const words = plain(query).trim();

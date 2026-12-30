@@ -33,7 +33,7 @@ Cloudflare 上，更新前先在**设置 › 数据**里把全部内容下载下
 
 ### 在设置里更新
 
-配置好以后，有新版本时，**设置 › 数据**里会出现**更新**按钮，只有所有者能看到。
+有新版本时，所有者在**设置 › 数据**里点**如何更新**，就能复制镜像名、版本号或发布标签。点**配置更新**可打开本页。接好更新服务后，按钮会变成**更新**，点一下再确认就会开始。仅查看版本不会触发更新。
 
 **Docker**：在 `.env` 里加上这两行，然后运行 `docker compose up -d`。
 
@@ -49,6 +49,10 @@ UPDATE_HOOK=/data/update
 **Cloudflare**：在后台打开这个 Worker，到 **Settings › Builds › Deploy Hooks** 新建一个，再把它的地址添加为 Worker 的 secret，命名为 `UPDATE_HOOK`。如果用 `INKSTONE_VERSION` 固定了某个版本，按钮不会出现，因为重新构建拿到的还是那个版本。这里没有自动备份，更新前请先导出全部文章。
 
 **Coolify**：`UPDATE_HOOK` 填这个服务的 deploy webhook，`UPDATE_TOKEN` 填有部署权限的 API token。
+
+在 Dokploy 上，如果部署地址接受 POST 请求并会拉取新镜像，就把它填入 `UPDATE_HOOK`。如果面板固定了镜像版本，先粘贴新镜像名再重新部署。直接重新部署旧标签仍会得到旧版本。部署令牌只放在服务器上。
+
+从源码运行的，先执行 `git fetch --tags origin`，切换到复制的发布标签，运行 `bun install --frozen-lockfile` 和 `bun run build`，再重启服务。从源码部署到 Cloudflare 的，安装依赖后运行 `bun run deploy`。也可以用部署钩子触发这些步骤。
 
 **其他平台**：`UPDATE_HOOK` 填一个地址，收到 POST 请求后开始更新。也可以填一个文件路径：Inkstone 会把新版本号写进去，你的脚本完成后执行 `touch <路径>.done`。
 
