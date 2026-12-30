@@ -417,6 +417,13 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-sure:not(.dialog-lend) form { display: grid; gap: var(--space-2); }
 .dialog-sure:not(.dialog-lend) form input { width: 100%; height: 34px; padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .dialog-sure :is(.dialog-in, form) > div:not(.invite, .segments, .invite-reach, .lend-all) { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+.dialog-report { width: min(460px, calc(100vw - 32px)); }
+.dialog-report .area { min-height: 112px; max-height: 40vh; margin-top: var(--space-3); padding: var(--space-3); overflow-y: auto; }
+.dialog-report p { margin-top: var(--space-1); padding-inline: var(--space-3); color: var(--ink-3); font: var(--font-note); }
+.dialog-report section { margin-top: var(--space-2); }
+.dialog-report .set-row { min-height: var(--space-10, 40px); padding-inline: var(--space-3) 0; }
+.dialog-report pre { height: 120px; margin: var(--space-1) 0 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); font: 11px/1.6 var(--code); white-space: pre; }
+.blank-ways { display: flex; gap: var(--space-2); }
 .dialog-password { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .dialog-password [role='alert'] { color: var(--danger); }
 .dialog-password > div { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }

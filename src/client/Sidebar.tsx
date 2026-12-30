@@ -20,6 +20,7 @@ import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type S
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
 import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
+import { openReport } from './Report.tsx';
 import { openShortcuts } from './Shortcuts.tsx';
 import { findSettings, openSetting, scopesFor, SECTION_NAMES } from './settings.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
@@ -335,6 +336,7 @@ function Library({ onHide }: { onHide: () => void }) {
                   { id: 'docs', label: t('Docs'), icon: 'book', run: () => go(to.doc()) },
                   { id: 'writing', label: t('Writing help'), icon: 'text', keys: KEYS.help, run: openHelp },
                   { id: 'shortcuts', label: t('Shortcuts'), icon: 'keyboard', keys: KEYS.guide, run: openShortcuts },
+                  { id: 'report', label: t('Report a problem'), icon: 'comment', apart: true, run: () => openReport() },
                 ]}
               />
             )}

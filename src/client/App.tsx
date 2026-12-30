@@ -20,6 +20,7 @@ import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
 import { cameBy, onWay, pass } from './pass.ts';
+import { openReport } from './Report.tsx';
 import { go, leaveDocs, leaveSettings, leaveTo, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
@@ -253,7 +254,7 @@ pages.settings.update({ component: () => <Settings {...pages.settings.useParams(
 const Failed = () => (
   <>
     <Head sideOpen={useSide()}>{null}</Head>
-    <div className="blank"><p>{t('Did not load')}</p><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div>
+    <div className="blank"><p>{t('Did not load')}</p><div className="blank-ways"><Button onClick={() => openReport(true)}>{t('Report a problem')}</Button><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div></div>
   </>
 );
 for (const page of Object.values(pages)) page.update({ errorComponent: Failed });
