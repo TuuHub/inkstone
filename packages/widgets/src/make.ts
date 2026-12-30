@@ -194,7 +194,9 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
 
   const make = async (said: string, title = '', before = ''): Promise<Made> => {
     const given = codeIn(said).replace(/\r\n?/gu, '\n').trim();
-    const code = changesIn(given) ? given : withChanges(given, changesIn(before));
+    // With nothing to bring along it stays as it is: a comment that cannot be read is not thrown away.
+    const carried = changesIn(given) ? null : changesIn(before);
+    const code = carried ? withChanges(given, carried) : given;
     if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
     const written = withoutChanges(code);
     const changes = changesIn(code);

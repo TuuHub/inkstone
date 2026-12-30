@@ -21,12 +21,14 @@ export interface Changes {
 }
 
 const MOST = 2000;
+/** The most letters that one thing in them may have. */
+export const LONGEST = 4000;
 /** How the comment begins and ends: in HTML, and in JSX. */
 const HTML = { open: '<!--inkstone:changes ', ends: /\}--!?>$/u };
 const JSX = { open: '/*inkstone:changes ', ends: /\}\*\/$/u };
 
 const number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
-const word = (value: unknown): value is string => typeof value === 'string' && value.length <= 4000;
+const word = (value: unknown): value is string => typeof value === 'string' && value.length <= LONGEST;
 const sign = (value: unknown): value is Sign => {
   const at = value as Sign | null;
   return Boolean(at) && ['tag', 'cls', 'geo', 'text', 'data', 'path'].every((key) => word(at![key as keyof Sign])) && /^[a-z][\w-]*$/iu.test(at!.tag);
@@ -90,9 +92,16 @@ export function withChanges(code: string, changes: Changes | null): string {
 /** Which thing a change is about, and what about it. Two with the same are one. */
 const about = (one: Change): string => (one.op === 'add' ? `add ${one.key}` : `${one.op} ${one.at.path} ${one.at.text} ${one.op === 'text' ? one.index : one.op === 'color' ? one.prop : ''}`);
 
-/** Both sets of changes. Where both changed the same, `mine` wins. */
-export function mergeChanges(theirs: Changes | null, mine: Changes | null): Changes | null {
-  if (!theirs || !mine) return mine ?? theirs;
-  const own = new Set(mine.list.map(about));
-  return { width: mine.width, list: [...theirs.list.filter((one) => !own.has(about(one))), ...mine.list] };
+/**
+ * What one made of `base`, laid over what stands there by now. Only what they
+ * changed or took away themselves counts: there theirs holds, and everything
+ * else is as it stands.
+ */
+export function mergeChanges(base: Changes | null, theirs: Changes | null, mine: Changes | null): Changes | null {
+  const by = (changes: Changes | null) => new Map((changes?.list ?? []).map((one) => [about(one), JSON.stringify(one)]));
+  const [was, now] = [by(base), by(mine)];
+  const own = new Set([...was.keys(), ...now.keys()].filter((key) => was.get(key) !== now.get(key)));
+  if (!own.size) return theirs;
+  const list = [...(theirs?.list ?? []).filter((one) => !own.has(about(one))), ...(mine?.list ?? []).filter((one) => own.has(about(one)))];
+  return list.length ? { width: (mine ?? theirs)!.width, list } : null;
 }
