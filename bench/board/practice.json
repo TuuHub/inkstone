@@ -1,0 +1,5631 @@
+[
+ {
+  "id": "w0-password-reset",
+  "set": "practice",
+  "title": "找回密码",
+  "ask": "画一下找回密码的流程图。用户点「忘记密码」，然后「输入手机号」，判断号码是否已注册：没注册就回到输入手机号；注册了就「发送短信验证码」，用户「填写验证码」。验证码不对就重新填写，连续错 5 次就「锁定账号30分钟」；对了就「设置新密码」，密码强度不够要回去重设，够了就提示「重置成功」。",
+  "words": [
+   "忘记密码",
+   "输入手机号",
+   "发送短信验证码",
+   "填写验证码",
+   "锁定账号30分钟",
+   "设置新密码",
+   "重置成功",
+   "5"
+  ],
+  "links": [
+   [
+    "忘记密码",
+    "输入手机号"
+   ],
+   [
+    "输入手机号",
+    "发送短信验证码"
+   ],
+   [
+    "发送短信验证码",
+    "填写验证码"
+   ],
+   [
+    "填写验证码",
+    "设置新密码"
+   ],
+   [
+    "设置新密码",
+    "重置成功"
+   ],
+   [
+    "填写验证码",
+    "锁定账号30分钟"
+   ]
+  ],
+  "then": {
+   "ask": "产品又提了个要求：重置成功以后要「踢掉其他登录设备」，再发一封「安全提醒邮件」，接在后面。",
+   "words": [
+    "踢掉其他登录设备",
+    "安全提醒邮件"
+   ],
+   "links": [
+    [
+     "重置成功",
+     "踢掉其他登录设备"
+    ],
+    [
+     "踢掉其他登录设备",
+     "安全提醒邮件"
+    ]
+   ],
+   "cut": []
+  }
+ },
+ {
+  "id": "w0-swim-hiring",
+  "set": "practice",
+  "title": "招聘泳道图",
+  "ask": "画个招聘流程的泳道图，四条横向泳道，分别是「用人部门」「HR」「面试官」「候选人」，每一步放在负责的人那条道里。\n用人部门：提交招聘需求、复试面谈、确认录用意向。HR：发布职位、筛选简历、约面试时间、薪资沟通、发放 Offer、办理入职。面试官：技术初面、填写面评。候选人：投递简历、参加笔试、接受 Offer、提交体检报告。\n顺序：提交招聘需求→发布职位→投递简历→筛选简历→参加笔试→约面试时间→技术初面→填写面评→复试面谈→确认录用意向→薪资沟通→发放 Offer→接受 Offer→提交体检报告→办理入职。简历筛不过、面评不通过都回到发布职位继续招。",
+  "words": [
+   "提交招聘需求",
+   "复试面谈",
+   "确认录用意向",
+   "发布职位",
+   "筛选简历",
+   "约面试时间",
+   "薪资沟通",
+   "发放Offer",
+   "办理入职",
+   "技术初面",
+   "填写面评",
+   "投递简历",
+   "参加笔试",
+   "接受Offer",
+   "提交体检报告",
+   "用人部门",
+   "HR",
+   "面试官",
+   "候选人"
+  ],
+  "links": [
+   [
+    "提交招聘需求",
+    "发布职位"
+   ],
+   [
+    "发布职位",
+    "投递简历"
+   ],
+   [
+    "投递简历",
+    "筛选简历"
+   ],
+   [
+    "筛选简历",
+    "参加笔试"
+   ],
+   [
+    "参加笔试",
+    "约面试时间"
+   ],
+   [
+    "约面试时间",
+    "技术初面"
+   ],
+   [
+    "技术初面",
+    "填写面评"
+   ],
+   [
+    "填写面评",
+    "复试面谈"
+   ],
+   [
+    "复试面谈",
+    "确认录用意向"
+   ],
+   [
+    "确认录用意向",
+    "薪资沟通"
+   ],
+   [
+    "薪资沟通",
+    "发放Offer"
+   ],
+   [
+    "发放Offer",
+    "接受Offer"
+   ],
+   [
+    "接受Offer",
+    "提交体检报告"
+   ],
+   [
+    "提交体检报告",
+    "办理入职"
+   ],
+   [
+    "筛选简历",
+    "发布职位"
+   ],
+   [
+    "填写面评",
+    "发布职位"
+   ]
+  ],
+  "inside": {
+   "用人部门": [
+    "提交招聘需求",
+    "复试面谈",
+    "确认录用意向"
+   ],
+   "HR": [
+    "发布职位",
+    "筛选简历",
+    "约面试时间",
+    "薪资沟通",
+    "发放Offer",
+    "办理入职"
+   ],
+   "面试官": [
+    "技术初面",
+    "填写面评"
+   ],
+   "候选人": [
+    "投递简历",
+    "参加笔试",
+    "接受Offer",
+    "提交体检报告"
+   ]
+  },
+  "then": {
+   "ask": "再加一条「IT部门」的泳道，里面放「开通账号」和「配发电脑」，办理入职之后先开通账号、再配发电脑。",
+   "words": [
+    "IT部门",
+    "开通账号",
+    "配发电脑"
+   ],
+   "links": [
+    [
+     "办理入职",
+     "开通账号"
+    ],
+    [
+     "开通账号",
+     "配发电脑"
+    ]
+   ],
+   "inside": {
+    "IT部门": [
+     "开通账号",
+     "配发电脑"
+    ]
+   },
+   "cut": []
+  }
+ },
+ {
+  "id": "w0-swim-incident-en",
+  "set": "practice",
+  "title": "Incident response swimlane",
+  "ask": "Draw a cross-functional swimlane diagram of our incident response. Four lanes: Customer, Support, On-call Engineer, Engineering Manager.\nFlow: Customer does \"Report outage\". Support does \"Open ticket\" then \"Triage severity\". If it is severe, the Engineering Manager does \"Declare SEV1\" and then \"Notify leadership\", and in parallel Support does \"Post status page update\". The On-call Engineer does \"Acknowledge page\", \"Check dashboards\", then either \"Roll back deploy\" (bad release) or \"Apply hotfix\" (everything else), then \"Verify recovery\". If it is still broken go back to \"Check dashboards\". Once recovered the Customer does \"Confirm fix\", Support does \"Close ticket\", the On-call Engineer does \"Write postmortem\" and the Engineering Manager does \"Review action items\".",
+  "words": [
+   "Customer",
+   "Support",
+   "On-call Engineer",
+   "Engineering Manager",
+   "Report outage",
+   "Confirm fix",
+   "Open ticket",
+   "Triage severity",
+   "Post status page update",
+   "Close ticket",
+   "Acknowledge page",
+   "Check dashboards",
+   "Roll back deploy",
+   "Apply hotfix",
+   "Verify recovery",
+   "Write postmortem",
+   "Declare SEV1",
+   "Notify leadership",
+   "Review action items"
+  ],
+  "links": [
+   [
+    "Report outage",
+    "Open ticket"
+   ],
+   [
+    "Open ticket",
+    "Triage severity"
+   ],
+   [
+    "Triage severity",
+    "Declare SEV1"
+   ],
+   [
+    "Declare SEV1",
+    "Notify leadership"
+   ],
+   [
+    "Acknowledge page",
+    "Check dashboards"
+   ],
+   [
+    "Check dashboards",
+    "Roll back deploy"
+   ],
+   [
+    "Roll back deploy",
+    "Verify recovery"
+   ],
+   [
+    "Check dashboards",
+    "Apply hotfix"
+   ],
+   [
+    "Apply hotfix",
+    "Verify recovery"
+   ],
+   [
+    "Verify recovery",
+    "Check dashboards"
+   ],
+   [
+    "Verify recovery",
+    "Confirm fix"
+   ],
+   [
+    "Confirm fix",
+    "Close ticket"
+   ]
+  ],
+  "inside": {
+   "Customer": [
+    "Report outage",
+    "Confirm fix"
+   ],
+   "Support": [
+    "Open ticket",
+    "Triage severity",
+    "Post status page update",
+    "Close ticket"
+   ],
+   "On-call Engineer": [
+    "Acknowledge page",
+    "Check dashboards",
+    "Roll back deploy",
+    "Apply hotfix",
+    "Verify recovery",
+    "Write postmortem"
+   ],
+   "Engineering Manager": [
+    "Declare SEV1",
+    "Notify leadership",
+    "Review action items"
+   ]
+  }
+ },
+ {
+  "id": "w0-sop-forklift-ja",
+  "set": "practice",
+  "title": "フォークリフト始業前点検",
+  "ask": "フォークリフトの始業前点検の作業手順書を作ってください。番号付きで上から下に並べて、各手順の横に注意点を一言添えてください。\n①周囲の安全確認（人がいないこと）②タイヤの点検（亀裂と空気圧）③油圧ホースの確認（漏れがあれば使用禁止）④フォークと爪の確認（曲がり・摩耗）⑤ブレーキの作動確認（低速で行う）⑥ホーンとライトの確認（夜勤は特に注意）⑦点検表に記入して班長へ報告",
+  "words": [
+   "周囲の安全確認",
+   "タイヤの点検",
+   "空気圧",
+   "油圧ホースの確認",
+   "使用禁止",
+   "フォークと爪の確認",
+   "摩耗",
+   "ブレーキの作動確認",
+   "低速",
+   "ホーンとライトの確認",
+   "夜勤",
+   "点検表に記入",
+   "班長へ報告"
+  ]
+ },
+ {
+  "id": "w0-approval-purchase",
+  "set": "practice",
+  "title": "采购审批流",
+  "ask": "画一个采购申请的审批流。员工「提交采购申请」→「部门经理审批」，驳回就回到提交采购申请。通过后看金额：≤2000元直接到「采购下单」；2000~50000元走「财务审核」；>50000元先「财务审核」再「总经理审批」。财务审核不通过退回部门经理审批，总经理不通过直接「流程终止」。下单后是「到货验收」，验收不合格「退换货」再重新验收，合格就「入库并付款」。",
+  "words": [
+   "提交采购申请",
+   "部门经理审批",
+   "财务审核",
+   "总经理审批",
+   "流程终止",
+   "采购下单",
+   "到货验收",
+   "退换货",
+   "入库并付款",
+   "2000",
+   "50000"
+  ],
+  "links": [
+   [
+    "提交采购申请",
+    "部门经理审批"
+   ],
+   [
+    "部门经理审批",
+    "财务审核"
+   ],
+   [
+    "财务审核",
+    "总经理审批"
+   ],
+   [
+    "总经理审批",
+    "采购下单"
+   ],
+   [
+    "采购下单",
+    "到货验收"
+   ],
+   [
+    "到货验收",
+    "入库并付款"
+   ],
+   [
+    "部门经理审批",
+    "提交采购申请"
+   ],
+   [
+    "部门经理审批",
+    "采购下单"
+   ],
+   [
+    "财务审核",
+    "采购下单"
+   ],
+   [
+    "财务审核",
+    "部门经理审批"
+   ],
+   [
+    "总经理审批",
+    "流程终止"
+   ],
+   [
+    "到货验收",
+    "退换货"
+   ],
+   [
+    "退换货",
+    "到货验收"
+   ]
+  ]
+ },
+ {
+  "id": "w0-tree-refund",
+  "set": "practice",
+  "title": "退款判定",
+  "ask": "给新来的客服画一棵退款判定决策树。第一问「签收超过7天？」。没超过：问「商品拆封了吗？」，没拆封→全额退款；拆封了→问「属于质量问题？」，是→全额退款并补偿10元券，否→问「是定制或生鲜？」，是→拒绝退款，否→扣15%折旧费退款。超过7天：问「在1年质保期内？」，不在→引导付费维修；在→问「人为损坏？」，是→引导付费维修，否→免费换新。",
+  "words": [
+   "签收超过7天",
+   "商品拆封了吗",
+   "属于质量问题",
+   "是定制或生鲜",
+   "在1年质保期内",
+   "人为损坏",
+   "全额退款",
+   "补偿10元券",
+   "拒绝退款",
+   "扣15%折旧费退款",
+   "引导付费维修",
+   "免费换新"
+  ],
+  "links": [
+   [
+    "签收超过7天",
+    "商品拆封了吗"
+   ],
+   [
+    "商品拆封了吗",
+    "属于质量问题"
+   ],
+   [
+    "属于质量问题",
+    "是定制或生鲜"
+   ],
+   [
+    "是定制或生鲜",
+    "拒绝退款"
+   ],
+   [
+    "是定制或生鲜",
+    "扣15%折旧费退款"
+   ],
+   [
+    "签收超过7天",
+    "在1年质保期内"
+   ],
+   [
+    "在1年质保期内",
+    "人为损坏"
+   ],
+   [
+    "在1年质保期内",
+    "引导付费维修"
+   ],
+   [
+    "人为损坏",
+    "免费换新"
+   ]
+  ]
+ },
+ {
+  "id": "w0-seq-wxlogin",
+  "set": "practice",
+  "title": "小程序登录时序图",
+  "ask": "画个微信小程序登录的时序图。参与者从左到右：用户、小程序、业务服务器、微信服务器、Redis。\n1 用户→小程序：点击登录\n2 小程序→微信服务器：wx.login()\n3 微信服务器→小程序：返回 code\n4 小程序→业务服务器：POST /login 带 code\n5 业务服务器→微信服务器：code2Session\n6 微信服务器→业务服务器：openid + session_key\nalt 框：如果 code 有效，业务服务器→Redis：写入 token（TTL 7200s），业务服务器→小程序：返回 token；否则业务服务器→小程序：返回错误码 40029。\n最后小程序→用户：进入首页。要有生命线和激活条。",
+  "words": [
+   "用户",
+   "小程序",
+   "业务服务器",
+   "微信服务器",
+   "Redis",
+   "点击登录",
+   "wx.login()",
+   "返回code",
+   "POST /login",
+   "code2Session",
+   "openid",
+   "session_key",
+   "写入token",
+   "7200s",
+   "返回token",
+   "40029",
+   "进入首页",
+   "alt"
+  ]
+ },
+ {
+  "id": "w0-seq-atm",
+  "set": "practice",
+  "title": "ATM 取款",
+  "ask": "画个 ATM 取钱的时序图就行，三个角色：储户、ATM机、银行系统。插卡、输密码、ATM 找银行验密码、验证通过、输金额、银行扣款、吐钞、退卡。",
+  "words": [
+   "储户",
+   "ATM机",
+   "银行系统",
+   "插卡",
+   "输密码",
+   "验密码",
+   "验证通过",
+   "输金额",
+   "扣款",
+   "吐钞",
+   "退卡"
+  ]
+ },
+ {
+  "id": "w0-state-tcp",
+  "set": "practice",
+  "title": "TCP 状态机",
+  "ask": "讲课用，帮我画 TCP 连接的完整状态转换图，11 个状态：CLOSED、LISTEN、SYN_SENT、SYN_RCVD、ESTABLISHED、FIN_WAIT_1、FIN_WAIT_2、CLOSING、TIME_WAIT、CLOSE_WAIT、LAST_ACK。转换：CLOSED→LISTEN（passive open），CLOSED→SYN_SENT（send SYN），LISTEN→SYN_RCVD（recv SYN / send SYN+ACK），SYN_SENT→SYN_RCVD（同时打开），SYN_SENT→ESTABLISHED，SYN_RCVD→ESTABLISHED，SYN_RCVD→FIN_WAIT_1，ESTABLISHED→FIN_WAIT_1（send FIN），ESTABLISHED→CLOSE_WAIT（recv FIN），FIN_WAIT_1→FIN_WAIT_2，FIN_WAIT_1→CLOSING，FIN_WAIT_1→TIME_WAIT，FIN_WAIT_2→TIME_WAIT，CLOSING→TIME_WAIT，TIME_WAIT→CLOSED（2MSL），CLOSE_WAIT→LAST_ACK，LAST_ACK→CLOSED。",
+  "words": [
+   "CLOSED",
+   "LISTEN",
+   "SYN_SENT",
+   "SYN_RCVD",
+   "ESTABLISHED",
+   "FIN_WAIT_1",
+   "FIN_WAIT_2",
+   "CLOSING",
+   "TIME_WAIT",
+   "CLOSE_WAIT",
+   "LAST_ACK",
+   "passive open",
+   "send SYN",
+   "SYN+ACK",
+   "send FIN",
+   "recv FIN",
+   "2MSL"
+  ],
+  "links": [
+   [
+    "CLOSED",
+    "LISTEN"
+   ],
+   [
+    "CLOSED",
+    "SYN_SENT"
+   ],
+   [
+    "LISTEN",
+    "SYN_RCVD"
+   ],
+   [
+    "SYN_SENT",
+    "SYN_RCVD"
+   ],
+   [
+    "SYN_SENT",
+    "ESTABLISHED"
+   ],
+   [
+    "SYN_RCVD",
+    "ESTABLISHED"
+   ],
+   [
+    "SYN_RCVD",
+    "FIN_WAIT_1"
+   ],
+   [
+    "ESTABLISHED",
+    "FIN_WAIT_1"
+   ],
+   [
+    "ESTABLISHED",
+    "CLOSE_WAIT"
+   ],
+   [
+    "FIN_WAIT_1",
+    "FIN_WAIT_2"
+   ],
+   [
+    "FIN_WAIT_1",
+    "CLOSING"
+   ],
+   [
+    "FIN_WAIT_1",
+    "TIME_WAIT"
+   ],
+   [
+    "FIN_WAIT_2",
+    "TIME_WAIT"
+   ],
+   [
+    "CLOSING",
+    "TIME_WAIT"
+   ],
+   [
+    "TIME_WAIT",
+    "CLOSED"
+   ],
+   [
+    "CLOSE_WAIT",
+    "LAST_ACK"
+   ],
+   [
+    "LAST_ACK",
+    "CLOSED"
+   ]
+  ]
+ },
+ {
+  "id": "w0-cicd-mobile",
+  "set": "practice",
+  "title": "App 发版流水线",
+  "ask": "画我们 App 的 CI/CD 流水线，阶段从左到右排，每个阶段用框圈起来，并行的 job 在框里上下叠。先是触发「合并到 main」。「构建」阶段：iOS打包、Android打包。「测试」阶段：单元测试、UI自动化、静态扫描、兼容性测试。然后一个手动卡点「QA 签字」。「发布」阶段：TestFlight内测 → 灰度5% → 全量发布。灰度崩溃率 >0.3% 就走「一键回滚」。",
+  "words": [
+   "合并到main",
+   "构建",
+   "测试",
+   "发布",
+   "iOS打包",
+   "Android打包",
+   "单元测试",
+   "UI自动化",
+   "静态扫描",
+   "兼容性测试",
+   "QA签字",
+   "TestFlight内测",
+   "灰度5%",
+   "全量发布",
+   "一键回滚",
+   "0.3%"
+  ],
+  "links": [
+   [
+    "TestFlight内测",
+    "灰度5%"
+   ],
+   [
+    "灰度5%",
+    "全量发布"
+   ],
+   [
+    "灰度5%",
+    "一键回滚"
+   ],
+   [
+    "QA签字",
+    "TestFlight内测"
+   ]
+  ],
+  "inside": {
+   "构建": [
+    "iOS打包",
+    "Android打包"
+   ],
+   "测试": [
+    "单元测试",
+    "UI自动化",
+    "静态扫描",
+    "兼容性测试"
+   ],
+   "发布": [
+    "TestFlight内测",
+    "灰度5%",
+    "全量发布"
+   ]
+  }
+ },
+ {
+  "id": "w0-git-trunk-ja",
+  "set": "practice",
+  "title": "ブランチ運用図",
+  "ask": "うちのブランチ運用を図にしてほしいです。横線で「main」「staging」「feature/検索改善」の3本、コミットは丸で、分岐とマージは曲線で。mainから「feature/検索改善」を切って3回コミット → stagingへマージして「QA確認」→ 問題なければmainへマージして「v2.0」タグ。途中でmainに「緊急修正」コミットを1つ入れて、stagingにも取り込みます。",
+  "words": [
+   "main",
+   "staging",
+   "feature/検索改善",
+   "QA確認",
+   "v2.0",
+   "緊急修正"
+  ]
+ },
+ {
+  "id": "w0-userflow-taxi",
+  "set": "practice",
+  "title": "打车 App 用户流程",
+  "ask": "画打车 App 乘客端的页面流转，每个页面一个方框，连线上写用户做了什么。页面：启动页、登录页、首页地图、选择车型页、等待接单页、行程中页、支付页、评价页。\n启动页 →（未登录）登录页 →「验证码登录」→ 首页地图；启动页 →（已登录）首页地图。首页地图「输入目的地」→ 选择车型页「确认呼叫」→ 等待接单页。等待接单页「取消订单」回首页地图；「司机接单」进行程中页 →「到达目的地」支付页 →「微信支付」评价页 →「提交评价」回首页地图。",
+  "words": [
+   "启动页",
+   "登录页",
+   "首页地图",
+   "选择车型页",
+   "等待接单页",
+   "行程中页",
+   "支付页",
+   "评价页",
+   "验证码登录",
+   "输入目的地",
+   "确认呼叫",
+   "取消订单",
+   "司机接单",
+   "到达目的地",
+   "微信支付",
+   "提交评价"
+  ],
+  "links": [
+   [
+    "启动页",
+    "登录页"
+   ],
+   [
+    "登录页",
+    "首页地图"
+   ],
+   [
+    "首页地图",
+    "选择车型页"
+   ],
+   [
+    "选择车型页",
+    "等待接单页"
+   ],
+   [
+    "等待接单页",
+    "行程中页"
+   ],
+   [
+    "行程中页",
+    "支付页"
+   ],
+   [
+    "支付页",
+    "评价页"
+   ],
+   [
+    "评价页",
+    "首页地图"
+   ],
+   [
+    "启动页",
+    "首页地图"
+   ],
+   [
+    "等待接单页",
+    "首页地图"
+   ]
+  ]
+ },
+ {
+  "id": "w0-cycle-flywheel",
+  "set": "practice",
+  "title": "增长飞轮",
+  "ask": "帮我画一下我们社区团购的增长飞轮，环形的：「更多团长」→「覆盖更多小区」→「订单量上升」→「向供应商压价（采购成本-8%）」→「价格更低」→「用户复购↑」→ 回到「更多团长」。中间写 Flywheel 2027。",
+  "words": [
+   "更多团长",
+   "覆盖更多小区",
+   "订单量上升",
+   "向供应商压价",
+   "8%",
+   "价格更低",
+   "用户复购↑",
+   "Flywheel 2027"
+  ],
+  "links": [
+   [
+    "更多团长",
+    "覆盖更多小区"
+   ],
+   [
+    "覆盖更多小区",
+    "订单量上升"
+   ],
+   [
+    "订单量上升",
+    "向供应商压价"
+   ],
+   [
+    "向供应商压价",
+    "价格更低"
+   ],
+   [
+    "价格更低",
+    "用户复购"
+   ],
+   [
+    "用户复购",
+    "更多团长"
+   ]
+  ],
+  "then": {
+   "ask": "在「订单量上升」和「向供应商压价」中间插一步「仓配效率提升」，圈还是要均匀。",
+   "words": [
+    "仓配效率提升"
+   ],
+   "links": [
+    [
+     "订单量上升",
+     "仓配效率提升"
+    ],
+    [
+     "仓配效率提升",
+     "向供应商压价"
+    ]
+   ],
+   "cut": [
+    [
+     "订单量上升",
+     "向供应商压价"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w0-causal-overtime",
+  "set": "practice",
+  "title": "加班恶性循环",
+  "ask": "画个因果回路图解释为什么越加班越延期。变量：进度压力、加班时长、团队疲劳、缺陷数量、返工量、剩余工作量。用弯箭头标 + / -：进度压力→加班时长(+)，加班时长→剩余工作量(-)，剩余工作量→进度压力(+)，加班时长→团队疲劳(+)，团队疲劳→缺陷数量(+)，缺陷数量→返工量(+)，返工量→剩余工作量(+)。平衡回路标 B1「赶工」，增强回路标 R1「越赶越错」。",
+  "words": [
+   "进度压力",
+   "加班时长",
+   "团队疲劳",
+   "缺陷数量",
+   "返工量",
+   "剩余工作量",
+   "B1",
+   "赶工",
+   "R1",
+   "越赶越错"
+  ],
+  "links": [
+   [
+    "进度压力",
+    "加班时长"
+   ],
+   [
+    "加班时长",
+    "剩余工作量"
+   ],
+   [
+    "剩余工作量",
+    "进度压力"
+   ],
+   [
+    "加班时长",
+    "团队疲劳"
+   ],
+   [
+    "团队疲劳",
+    "缺陷数量"
+   ],
+   [
+    "缺陷数量",
+    "返工量"
+   ],
+   [
+    "返工量",
+    "剩余工作量"
+   ]
+  ]
+ },
+ {
+  "id": "w0-vsm-stamping",
+  "set": "practice",
+  "title": "冲压件价值流图",
+  "ask": "给精益改善会画一张价值流图 VSM。左上是「供应商」，右上是「客户（460件/天）」，中间上方是「生产计划部」。下面工序从左到右：冲压、点焊、装配1、装配2、发运。每个工序框下面挂数据表：冲压 C/T=1s、C/O=60min、OEE 85%；点焊 C/T=39s、C/O=10min；装配1 C/T=62s、2人；装配2 C/T=40s；发运 每日1次。工序之间画三角形库存：4600件、1100件、1600件、1200件。最底下画阶梯形时间线，增值时间 142s，总交付周期 18.5天。",
+  "words": [
+   "供应商",
+   "客户",
+   "460件/天",
+   "生产计划部",
+   "冲压",
+   "点焊",
+   "装配1",
+   "装配2",
+   "发运",
+   "1s",
+   "60min",
+   "85%",
+   "39s",
+   "10min",
+   "62s",
+   "2人",
+   "40s",
+   "每日1次",
+   "4600件",
+   "1100件",
+   "1600件",
+   "1200件",
+   "142s",
+   "18.5天"
+  ],
+  "links": [
+   [
+    "冲压",
+    "点焊"
+   ],
+   [
+    "点焊",
+    "装配1"
+   ],
+   [
+    "装配1",
+    "装配2"
+   ],
+   [
+    "装配2",
+    "发运"
+   ]
+  ]
+ },
+ {
+  "id": "w0-sankey-salary",
+  "set": "practice",
+  "title": "工资去哪儿了",
+  "ask": "帮我画个桑基图看看工资去哪了，线的粗细要按金额来。每月收入：工资 18000、副业 3500，汇到「总收入 21500」。总收入分成：房贷 7200、生活开销 6300、储蓄 5000、给爸妈 2000、娱乐 1000。生活开销再拆成吃饭 3200、交通 900、水电网费 700、其他杂项 1500。",
+  "words": [
+   "工资",
+   "副业",
+   "总收入",
+   "房贷",
+   "生活开销",
+   "储蓄",
+   "给爸妈",
+   "娱乐",
+   "吃饭",
+   "交通",
+   "水电网费",
+   "其他杂项",
+   "18000",
+   "3500",
+   "21500",
+   "7200",
+   "6300",
+   "5000",
+   "2000",
+   "1000",
+   "3200",
+   "900",
+   "700",
+   "1500"
+  ]
+ },
+ {
+  "id": "w0-pert-expo",
+  "set": "practice",
+  "title": "展会筹备关键路径",
+  "ask": "帮我做一个展会筹备的 PERT 图，每个节点写任务名、工期和起止日期，连依赖线，把关键路径用红色高亮。\nA 确定主题 3天 (3/1-3/3)\nB 预订场地 5天 (3/4-3/8)，依赖 A\nC 招商招展 20天 (3/4-3/23)，依赖 A\nD 展台设计 8天 (3/9-3/16)，依赖 B\nE 宣传物料 6天 (3/24-3/29)，依赖 C\nF 展台搭建 4天 (3/30-4/2)，依赖 D 和 E\nG 彩排验收 1天 (4/3)，依赖 F\n关键路径是 A-C-E-F-G，总工期 34天。",
+  "words": [
+   "确定主题",
+   "预订场地",
+   "招商招展",
+   "展台设计",
+   "宣传物料",
+   "展台搭建",
+   "彩排验收",
+   "3天",
+   "5天",
+   "20天",
+   "8天",
+   "6天",
+   "4天",
+   "1天",
+   "3/1",
+   "4/3",
+   "关键路径",
+   "34天"
+  ],
+  "links": [
+   [
+    "确定主题",
+    "预订场地"
+   ],
+   [
+    "确定主题",
+    "招商招展"
+   ],
+   [
+    "预订场地",
+    "展台设计"
+   ],
+   [
+    "招商招展",
+    "宣传物料"
+   ],
+   [
+    "展台设计",
+    "展台搭建"
+   ],
+   [
+    "宣传物料",
+    "展台搭建"
+   ],
+   [
+    "展台搭建",
+    "彩排验收"
+   ]
+  ],
+  "then": {
+   "ask": "场地方说展台设计要拖到 24天，帮我改一下工期，关键路径也跟着换成 确定主题→预订场地→展台设计→展台搭建→彩排验收。",
+   "words": [
+    "24天",
+    "确定主题",
+    "预订场地",
+    "展台设计",
+    "展台搭建",
+    "彩排验收"
+   ],
+   "links": [
+    [
+     "确定主题",
+     "预订场地"
+    ],
+    [
+     "预订场地",
+     "展台设计"
+    ],
+    [
+     "展台设计",
+     "展台搭建"
+    ],
+    [
+     "展台搭建",
+     "彩排验收"
+    ]
+   ],
+   "absent": [
+    "8天"
+   ],
+   "gone": [
+    "34天",
+    "4/3"
+   ],
+   "cut": []
+  }
+ },
+ {
+  "id": "w0-procedure-property",
+  "set": "practice",
+  "title": "二手房过户办事流程",
+  "ask": "做一张二手房过户的办事指南，按阶段从左到右排，每个阶段下面列要带的材料。\n①网签合同：身份证、户口本、房产证原件\n②资金监管：网签合同、银行卡\n③缴税：购房发票、婚姻证明、契税申报表\n④过户登记：完税证明、不动产登记申请书\n⑤领取新证：受理回执（约15个工作日）\n⑥物业交割：水电燃气户号、维修基金票据",
+  "words": [
+   "网签合同",
+   "资金监管",
+   "缴税",
+   "过户登记",
+   "领取新证",
+   "物业交割",
+   "身份证",
+   "户口本",
+   "房产证原件",
+   "银行卡",
+   "购房发票",
+   "婚姻证明",
+   "契税申报表",
+   "完税证明",
+   "不动产登记申请书",
+   "受理回执",
+   "15个工作日",
+   "水电燃气户号",
+   "维修基金票据"
+  ]
+ },
+ {
+  "id": "w0-algo-reverse-list",
+  "set": "practice",
+  "title": "反转链表图解",
+  "ask": "画一下反转单链表的过程，链表是 A → B → C → D → NULL。分步画快照：每一步标出 prev、curr、next 三个指针指向谁，指针挪动能看出来。从初始状态一直画到 D 成为 head 为止。",
+  "words": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "NULL",
+   "prev",
+   "curr",
+   "next",
+   "head"
+  ]
+ },
+ {
+  "id": "w1-org-startup",
+  "set": "practice",
+  "title": "创业公司组织架构",
+  "ask": "画一下我们公司的组织架构图，每个框写名字和职位。最上面是周明远（CEO）。他下面直接管四个人：林晓彤（CTO）、赵一鸣（COO）、孙佳怡（CFO）、何子轩（市场 VP）。林晓彤下面有吴磊（后端负责人）、郑雨（前端负责人）、冯超（数据负责人）；赵一鸣下面有陈思思（客服主管）和黄国栋（供应链主管）；孙佳怡下面是刘倩（会计）；何子轩下面有马可（投放）和唐薇（内容）。另外冯超还要虚线向赵一鸣汇报。",
+  "words": [
+   "周明远",
+   "CEO",
+   "林晓彤",
+   "CTO",
+   "赵一鸣",
+   "COO",
+   "孙佳怡",
+   "CFO",
+   "何子轩",
+   "市场VP",
+   "吴磊",
+   "后端负责人",
+   "郑雨",
+   "前端负责人",
+   "冯超",
+   "数据负责人",
+   "陈思思",
+   "客服主管",
+   "黄国栋",
+   "供应链主管",
+   "刘倩",
+   "会计",
+   "马可",
+   "投放",
+   "唐薇",
+   "内容"
+  ],
+  "links": [
+   [
+    "周明远",
+    "林晓彤"
+   ],
+   [
+    "周明远",
+    "赵一鸣"
+   ],
+   [
+    "周明远",
+    "孙佳怡"
+   ],
+   [
+    "周明远",
+    "何子轩"
+   ],
+   [
+    "林晓彤",
+    "吴磊"
+   ],
+   [
+    "林晓彤",
+    "郑雨"
+   ],
+   [
+    "林晓彤",
+    "冯超"
+   ],
+   [
+    "赵一鸣",
+    "陈思思"
+   ],
+   [
+    "赵一鸣",
+    "黄国栋"
+   ],
+   [
+    "孙佳怡",
+    "刘倩"
+   ],
+   [
+    "何子轩",
+    "马可"
+   ],
+   [
+    "何子轩",
+    "唐薇"
+   ]
+  ]
+ },
+ {
+  "id": "w1-org-matrix-en",
+  "set": "practice",
+  "title": "Product org with dotted lines",
+  "ask": "Draw an org chart for our product division. Priya Raman, VP Product, is at the top. Reporting to her: Marcus Lee (Director of Design), Elena Petrova (Director of PM) and Kofi Mensah (Head of Research). Marcus has Ana Silva (Senior Designer) and Tom Becker (UX Writer). Elena has Yuki Mori (PM, Payments), Sam Okafor (PM, Growth) and Lina Haddad (PM, Platform). Kofi has Noah Fischer (Data Scientist). Ana Silva also has a dotted-line report to Yuki Mori, and Noah Fischer has a dotted line to Sam Okafor.",
+  "words": [
+   "Priya Raman",
+   "VP Product",
+   "Marcus Lee",
+   "Director of Design",
+   "Elena Petrova",
+   "Director of PM",
+   "Kofi Mensah",
+   "Head of Research",
+   "Ana Silva",
+   "Senior Designer",
+   "Tom Becker",
+   "UX Writer",
+   "Yuki Mori",
+   "Payments",
+   "Sam Okafor",
+   "Growth",
+   "Lina Haddad",
+   "Platform",
+   "Noah Fischer",
+   "Data Scientist"
+  ],
+  "links": [
+   [
+    "Priya Raman",
+    "Marcus Lee"
+   ],
+   [
+    "Priya Raman",
+    "Elena Petrova"
+   ],
+   [
+    "Priya Raman",
+    "Kofi Mensah"
+   ],
+   [
+    "Marcus Lee",
+    "Ana Silva"
+   ],
+   [
+    "Marcus Lee",
+    "Tom Becker"
+   ],
+   [
+    "Elena Petrova",
+    "Yuki Mori"
+   ],
+   [
+    "Elena Petrova",
+    "Sam Okafor"
+   ],
+   [
+    "Elena Petrova",
+    "Lina Haddad"
+   ],
+   [
+    "Kofi Mensah",
+    "Noah Fischer"
+   ]
+  ]
+ },
+ {
+  "id": "w1-mind-kansai",
+  "set": "practice",
+  "title": "关西七天旅行脑图",
+  "ask": "我下个月去关西玩七天，帮我画个脑图理一下。中间写「关西七日游」，分几个叉：交通（关西周游券、新干线、ICOCA 卡）、住宿（大阪难波 3 晚、京都 3 晚）、吃的（章鱼烧、怀石料理、抹茶）、景点（清水寺、奈良公园、环球影城、岚山）、要带的（护照、转换插头、常用药），还有预算，大概 1.2 万。",
+  "words": [
+   "关西七日游",
+   "交通",
+   "关西周游券",
+   "新干线",
+   "ICOCA",
+   "住宿",
+   "难波",
+   "京都",
+   "章鱼烧",
+   "怀石料理",
+   "抹茶",
+   "景点",
+   "清水寺",
+   "奈良公园",
+   "环球影城",
+   "岚山",
+   "护照",
+   "转换插头",
+   "常用药",
+   "预算",
+   "1.2万"
+  ],
+  "links": [
+   [
+    "关西七日游",
+    "交通"
+   ],
+   [
+    "关西七日游",
+    "住宿"
+   ],
+   [
+    "关西七日游",
+    "吃的"
+   ],
+   [
+    "关西七日游",
+    "景点"
+   ],
+   [
+    "关西七日游",
+    "要带的"
+   ],
+   [
+    "关西七日游",
+    "预算"
+   ]
+  ]
+ },
+ {
+  "id": "w1-mind-ja",
+  "set": "practice",
+  "title": "文化祭マインドマップ",
+  "ask": "文化祭の出し物を考えるためのマインドマップを作ってください。中心は「文化祭2027」。枝は「模擬店」「展示」「ステージ」「広報」の4つです。模擬店には たこ焼き、クレープ、タピオカ。展示には お化け屋敷、写真展、プラネタリウム。ステージには 軽音楽部のライブ、ダンス、漫才。広報には ポスター、SNS、校内放送。",
+  "words": [
+   "文化祭2027",
+   "模擬店",
+   "展示",
+   "ステージ",
+   "広報",
+   "たこ焼き",
+   "クレープ",
+   "タピオカ",
+   "お化け屋敷",
+   "写真展",
+   "プラネタリウム",
+   "軽音楽部",
+   "ダンス",
+   "漫才",
+   "ポスター",
+   "SNS",
+   "校内放送"
+  ],
+  "links": [
+   [
+    "文化祭2027",
+    "模擬店"
+   ],
+   [
+    "文化祭2027",
+    "展示"
+   ],
+   [
+    "文化祭2027",
+    "ステージ"
+   ],
+   [
+    "文化祭2027",
+    "広報"
+   ],
+   [
+    "模擬店",
+    "クレープ"
+   ],
+   [
+    "展示",
+    "写真展"
+   ],
+   [
+    "ステージ",
+    "漫才"
+   ],
+   [
+    "広報",
+    "SNS"
+   ]
+  ]
+ },
+ {
+  "id": "w1-sitemap-museum",
+  "set": "practice",
+  "title": "博物馆官网结构",
+  "ask": "画个市博物馆官网的网站结构图。首页下面是：参观指南、展览、馆藏、教育活动、文创商店、关于我们。参观指南下有开放时间、预约购票、交通路线、无障碍服务；展览下有常设展、临时展、线上展厅；馆藏下有青铜器、陶瓷、书画、玉器；教育活动下有亲子工作坊、讲座、志愿者招募；文创商店就一页；关于我们下有本馆历史、新闻公告、招聘、联系方式。",
+  "words": [
+   "首页",
+   "参观指南",
+   "展览",
+   "馆藏",
+   "教育活动",
+   "文创商店",
+   "关于我们",
+   "开放时间",
+   "预约购票",
+   "交通路线",
+   "无障碍服务",
+   "常设展",
+   "临时展",
+   "线上展厅",
+   "青铜器",
+   "陶瓷",
+   "书画",
+   "玉器",
+   "亲子工作坊",
+   "讲座",
+   "志愿者招募",
+   "本馆历史",
+   "新闻公告",
+   "招聘",
+   "联系方式"
+  ],
+  "links": [
+   [
+    "首页",
+    "参观指南"
+   ],
+   [
+    "首页",
+    "展览"
+   ],
+   [
+    "首页",
+    "馆藏"
+   ],
+   [
+    "首页",
+    "教育活动"
+   ],
+   [
+    "首页",
+    "文创商店"
+   ],
+   [
+    "首页",
+    "关于我们"
+   ],
+   [
+    "参观指南",
+    "预约购票"
+   ],
+   [
+    "展览",
+    "线上展厅"
+   ],
+   [
+    "馆藏",
+    "青铜器"
+   ],
+   [
+    "教育活动",
+    "讲座"
+   ],
+   [
+    "关于我们",
+    "招聘"
+   ]
+  ]
+ },
+ {
+  "id": "w1-sitemap-saas-en",
+  "set": "practice",
+  "title": "SaaS app information architecture",
+  "ask": "I need an information architecture diagram for our B2B invoicing app. Root is \"Dashboard\". Top-level sections: Invoices, Customers, Products, Reports, Settings. Under Invoices: All invoices, New invoice, Recurring, Credit notes. Under Customers: Directory, Customer detail, Import CSV. Under Products: Catalog, Price lists, Tax rates. Under Reports: Revenue, Aging (30/60/90), VAT summary, Export. Under Settings: Team & roles, Billing, Integrations, API keys, Audit log.",
+  "words": [
+   "Dashboard",
+   "Invoices",
+   "Customers",
+   "Products",
+   "Reports",
+   "Settings",
+   "All invoices",
+   "New invoice",
+   "Recurring",
+   "Credit notes",
+   "Directory",
+   "Customer detail",
+   "Import CSV",
+   "Catalog",
+   "Price lists",
+   "Tax rates",
+   "Revenue",
+   "Aging (30/60/90)",
+   "VAT summary",
+   "Export",
+   "Team & roles",
+   "Billing",
+   "Integrations",
+   "API keys",
+   "Audit log"
+  ],
+  "links": [
+   [
+    "Dashboard",
+    "Invoices"
+   ],
+   [
+    "Dashboard",
+    "Customers"
+   ],
+   [
+    "Dashboard",
+    "Products"
+   ],
+   [
+    "Dashboard",
+    "Reports"
+   ],
+   [
+    "Dashboard",
+    "Settings"
+   ],
+   [
+    "Invoices",
+    "Credit notes"
+   ],
+   [
+    "Customers",
+    "Import CSV"
+   ],
+   [
+    "Products",
+    "Tax rates"
+   ],
+   [
+    "Reports",
+    "VAT summary"
+   ],
+   [
+    "Settings",
+    "API keys"
+   ]
+  ],
+  "then": {
+   "ask": "Move \"API keys\" so it sits under Integrations instead of directly under Settings, and add \"Webhooks\" next to it.",
+   "words": [
+    "API keys",
+    "Integrations",
+    "Webhooks"
+   ],
+   "links": [
+    [
+     "Integrations",
+     "API keys"
+    ],
+    [
+     "Integrations",
+     "Webhooks"
+    ]
+   ],
+   "unlinked": [
+    [
+     "Settings",
+     "API keys"
+    ]
+   ],
+   "cut": [
+    [
+     "Settings",
+     "API keys"
+    ]
+   ]
+  }
+ },
+ {
+  "id": "w1-family-li",
+  "set": "practice",
+  "title": "李家家谱",
+  "ask": "帮我画一下我们家的家谱，一辈一排。爷爷李德福和奶奶张秀英生了三个孩子：大伯李建国、爸爸李建军、姑姑李建梅。大伯和大妈王芳有一个儿子李浩然；爸爸和妈妈陈丽有两个孩子，我李欣怡和弟弟李子豪；姑姑和姑父赵刚有一对双胞胎女儿赵可、赵乐。李浩然去年跟周婷结婚了，刚生了个女儿李念安。",
+  "words": [
+   "李德福",
+   "张秀英",
+   "李建国",
+   "李建军",
+   "李建梅",
+   "王芳",
+   "李浩然",
+   "陈丽",
+   "李欣怡",
+   "李子豪",
+   "赵刚",
+   "赵可",
+   "赵乐",
+   "周婷",
+   "李念安"
+  ],
+  "links": [
+   [
+    "李德福",
+    "张秀英"
+   ],
+   [
+    "李建国",
+    "王芳"
+   ],
+   [
+    "李建军",
+    "陈丽"
+   ],
+   [
+    "李建梅",
+    "赵刚"
+   ],
+   [
+    "李浩然",
+    "周婷"
+   ]
+  ]
+ },
+ {
+  "id": "w1-family-en-blended",
+  "set": "practice",
+  "title": "Blended family tree",
+  "ask": "Can you draw our family tree? Grandparents: George Hill and Margaret Hill. Their kids are Susan and David. Susan married Paul Grant (1989), divorced 2001; they had Emma and Jack. Susan then married Victor Reyes and had Sofia. David married Aisha Bello and they adopted Leo. Emma is married to Chris Young and they have a baby, Ruby (born 2025). Half-siblings and the adoption should be easy to tell apart.",
+  "words": [
+   "George Hill",
+   "Margaret Hill",
+   "Susan",
+   "David",
+   "Paul Grant",
+   "1989",
+   "2001",
+   "Emma",
+   "Jack",
+   "Victor Reyes",
+   "Sofia",
+   "Aisha Bello",
+   "Leo",
+   "Chris Young",
+   "Ruby",
+   "2025"
+  ],
+  "links": [
+   [
+    "George Hill",
+    "Margaret Hill"
+   ],
+   [
+    "Susan",
+    "Paul Grant"
+   ],
+   [
+    "Susan",
+    "Victor Reyes"
+   ],
+   [
+    "David",
+    "Aisha Bello"
+   ],
+   [
+    "Emma",
+    "Chris Young"
+   ]
+  ]
+ },
+ {
+  "id": "w1-genogram-counsel",
+  "set": "practice",
+  "title": "个案家系图",
+  "ask": "我是做家庭咨询的，帮我画个家系图（genogram），男的用方框、女的用圆圈，按标准画法。来访者是小宇（男，14 岁）。父亲张强（43 岁），母亲刘敏（41 岁），2022 年离婚。小宇还有个妹妹朵朵（8 岁），跟妈妈住。张强 2024 年和孙莉再婚。爷爷张大山 2019 年去世，奶奶周桂花 68 岁；外公刘文海 70 岁，外婆何玉珍 66 岁。关系上：小宇和妈妈很亲密（过度纠缠），和爸爸冲突，和奶奶亲密，张强和刘敏敌对。",
+  "words": [
+   "小宇",
+   "14",
+   "张强",
+   "43",
+   "刘敏",
+   "41",
+   "2022",
+   "朵朵",
+   "8岁",
+   "孙莉",
+   "2024",
+   "张大山",
+   "2019",
+   "周桂花",
+   "68",
+   "刘文海",
+   "70",
+   "何玉珍",
+   "66",
+   "亲密",
+   "冲突",
+   "敌对"
+  ],
+  "links": [
+   [
+    "张强",
+    "刘敏"
+   ],
+   [
+    "张强",
+    "孙莉"
+   ],
+   [
+    "张大山",
+    "周桂花"
+   ],
+   [
+    "刘文海",
+    "何玉珍"
+   ],
+   [
+    "小宇",
+    "刘敏"
+   ],
+   [
+    "小宇",
+    "张强"
+   ],
+   [
+    "小宇",
+    "周桂花"
+   ]
+  ]
+ },
+ {
+  "id": "w1-genogram-cardio",
+  "set": "practice",
+  "title": "心脏病家族史",
+  "ask": "医生让我理一下家里的心脏病史，帮我画个家系图，有病的涂色标出来，去世的打叉。我爸 62 岁有高血压和冠心病；我妈 59 岁身体好。爷爷 71 岁因心梗走了，奶奶还在，有糖尿病。外公外婆都不在了，外婆是脑卒中。我爸有个哥哥，55 岁心梗去世。我自己 33 岁女，还有个 29 岁的弟弟，都暂时没事。",
+  "words": [
+   [
+    "爸",
+    "父"
+   ],
+   "62",
+   "高血压",
+   "冠心病",
+   [
+    "妈",
+    "母"
+   ],
+   "59",
+   [
+    "爷爷",
+    "祖父"
+   ],
+   "71",
+   "心梗",
+   [
+    "奶奶",
+    "祖母"
+   ],
+   "糖尿病",
+   "外公",
+   "外婆",
+   "脑卒中",
+   [
+    "哥哥",
+    "伯"
+   ],
+   "55",
+   "33",
+   "弟弟",
+   "29"
+  ],
+  "then": {
+   "ask": "忘了说，我弟上个月体检查出高血脂，给他标上。",
+   "words": [
+    "高血脂"
+   ]
+  }
+ },
+ {
+  "id": "w1-fishbone-coffee",
+  "set": "practice",
+  "title": "咖啡变难喝鱼骨图",
+  "ask": "最近店里老有客人说咖啡不好喝了，帮我画个鱼骨图找找原因。豆子方面可能是烘焙太久放太久、换了供应商；设备方面磨豆机刀盘钝了、水压不稳；人方面新来的兼职粉量称不准、萃取时间随手掐；水就是滤芯好几个月没换。鱼头写「客人投诉咖啡难喝」。",
+  "words": [
+   "客人投诉咖啡难喝",
+   "豆子",
+   "烘焙",
+   "供应商",
+   "设备",
+   "磨豆机刀盘钝了",
+   "水压不稳",
+   "人",
+   "兼职",
+   "粉量",
+   "萃取时间",
+   "水",
+   "滤芯"
+  ]
+ },
+ {
+  "id": "w1-rootcause-db",
+  "set": "practice",
+  "title": "数据库宕机根因链",
+  "ask": "把昨晚故障的根因链画出来，问题是「凌晨 2:13 主库宕机」。为什么宕机？磁盘写满了。为什么写满？两个原因，分开两支：一支是 binlog 没清理，因为清理脚本的 cron 在迁移机器后没配；另一支是慢查询日志暴涨到 180 GB，因为有人把 long_query_time 设成了 0，排查完忘了改回来。两支最后都落到根因「变更没有 checklist」。",
+  "words": [
+   "凌晨2:13主库宕机",
+   "磁盘写满",
+   "binlog没清理",
+   "cron",
+   "慢查询日志",
+   "180 GB",
+   "long_query_time",
+   "变更没有checklist"
+  ],
+  "links": [
+   [
+    "主库宕机",
+    "磁盘写满"
+   ],
+   [
+    "磁盘写满",
+    "binlog"
+   ],
+   [
+    "磁盘写满",
+    "慢查询日志"
+   ],
+   [
+    "binlog",
+    "cron"
+   ],
+   [
+    "慢查询日志",
+    "long_query_time"
+   ]
+  ],
+  "then": {
+   "ask": "磁盘写满其实还该再问一句为什么没人发现：加一支「磁盘告警阈值设成了 99%」，挂在「磁盘写满」下面。",
+   "words": [
+    "磁盘告警阈值设成了99%",
+    "磁盘写满"
+   ],
+   "links": [
+    [
+     "磁盘写满",
+     "磁盘告警阈值"
+    ]
+   ],
+   "cut": []
+  }
+ },
+ {
+  "id": "w1-concept-photosynthesis",
+  "set": "practice",
+  "title": "光合作用概念图",
+  "ask": "给初二学生画一张光合作用的概念图，每条连线上都要写动词短语。植物「含有」叶绿体；叶绿体「含有」叶绿素；叶绿素「吸收」光能；叶绿体「进行」光合作用；光合作用「消耗」二氧化碳和水；光合作用「生成」葡萄糖和氧气；葡萄糖「可转化为」淀粉；呼吸作用「分解」葡萄糖；呼吸作用「释放」能量；气孔「让……进出」二氧化碳和氧气；根「吸收」水；导管「运输」水。",
+  "words": [
+   "植物",
+   "含有",
+   "叶绿体",
+   "叶绿素",
+   "吸收",
+   "光能",
+   "进行",
+   "光合作用",
+   "消耗",
+   "二氧化碳",
+   "水",
+   "生成",
+   "葡萄糖",
+   "氧气",
+   "可转化为",
+   "淀粉",
+   "呼吸作用",
+   "分解",
+   "释放",
+   "能量",
+   "气孔",
+   "进出",
+   "根",
+   "导管",
+   "运输"
+  ],
+  "links": [
+   [
+    "植物",
+    "叶绿体"
+   ],
+   [
+    "叶绿体",
+    "叶绿素"
+   ],
+   [
+    "叶绿素",
+    "光能"
+   ],
+   [
+    "叶绿体",
+    "光合作用"
+   ],
+   [
+    "光合作用",
+    "二氧化碳"
+   ],
+   [
+    "光合作用",
+    "葡萄糖"
+   ],
+   [
+    "光合作用",
+    "氧气"
+   ],
+   [
+    "葡萄糖",
+    "淀粉"
+   ],
+   [
+    "呼吸作用",
+    "葡萄糖"
+   ],
+   [
+    "呼吸作用",
+    "能量"
+   ],
+   [
+    "气孔",
+    "二氧化碳"
+   ]
+  ]
+ },
+ {
+  "id": "w1-uml-notify",
+  "set": "practice",
+  "title": "通知模块类图",
+  "ask": "画个 UML 类图，三格的那种（类名、属性、方法）。\n抽象类 Notifier：-retries: int；+send(msg: Message): bool\nEmailNotifier 继承 Notifier：-smtpHost: String\nSmsNotifier 继承 Notifier：-gateway: String；+splitLongText(): List<String>\nPushNotifier 继承 Notifier：-deviceToken: String\nMessage：+title: String，+body: String\nAttachment：+url: String，+size: long，它和 Message 是组合关系（Message 没了附件也没了）\nNotificationCenter：+dispatch(userId: long)，聚合多个 Notifier，依赖 UserPreference\nUserPreference：+quietHours: Range",
+  "words": [
+   "Notifier",
+   "retries: int",
+   "send(msg: Message): bool",
+   "EmailNotifier",
+   "smtpHost",
+   "SmsNotifier",
+   "gateway",
+   "splitLongText(): List<String>",
+   "PushNotifier",
+   "deviceToken",
+   "Message",
+   "title",
+   "body",
+   "Attachment",
+   "url",
+   "size: long",
+   "NotificationCenter",
+   "dispatch(userId: long)",
+   "UserPreference",
+   "quietHours"
+  ],
+  "links": [
+   [
+    "EmailNotifier",
+    "Notifier"
+   ],
+   [
+    "SmsNotifier",
+    "Notifier"
+   ],
+   [
+    "PushNotifier",
+    "Notifier"
+   ],
+   [
+    "NotificationCenter",
+    "Notifier"
+   ],
+   [
+    "NotificationCenter",
+    "UserPreference"
+   ]
+  ]
+ },
+ {
+  "id": "w1-c4-booking",
+  "set": "practice",
+  "title": "挂号系统 C4 容器图",
+  "ask": "画一张 C4 容器图，系统叫「在线挂号系统」，用虚线框框住它自己的部分，每个框写名称、技术和一句说明。人：患者、医生。系统内：患者小程序（Taro，挂号和缴费）、医生工作台（React，看号源和叫号）、挂号 API（Spring Boot，处理预约业务）、排班服务（Go，生成号源）、挂号库（PostgreSQL，存订单和号源）。系统外：医院 HIS、医保结算平台、短信网关。患者用患者小程序，医生用医生工作台，两个前端都调挂号 API；挂号 API 调排班服务、读写挂号库，还对接医院 HIS、医保结算平台和短信网关。",
+  "words": [
+   "在线挂号系统",
+   "患者",
+   "医生",
+   "患者小程序",
+   "Taro",
+   "医生工作台",
+   "React",
+   "挂号API",
+   "Spring Boot",
+   "排班服务",
+   "Go",
+   "挂号库",
+   "PostgreSQL",
+   "医院HIS",
+   "医保结算平台",
+   "短信网关"
+  ],
+  "links": [
+   [
+    "患者",
+    "患者小程序"
+   ],
+   [
+    "医生",
+    "医生工作台"
+   ],
+   [
+    "患者小程序",
+    "挂号 API"
+   ],
+   [
+    "医生工作台",
+    "挂号 API"
+   ],
+   [
+    "挂号 API",
+    "排班服务"
+   ],
+   [
+    "挂号 API",
+    "挂号库"
+   ],
+   [
+    "挂号 API",
+    "医院 HIS"
+   ],
+   [
+    "挂号 API",
+    "医保结算平台"
+   ],
+   [
+    "挂号 API",
+    "短信网关"
+   ]
+  ],
+  "inside": {
+   "在线挂号系统": [
+    "患者小程序",
+    "医生工作台",
+    "挂号 API",
+    "排班服务",
+    "挂号库"
+   ]
+  }
+ },
+ {
+  "id": "w1-cloud-aliyun",
+  "set": "practice",
+  "title": "阿里云部署架构",
+  "ask": "帮我画阿里云上的部署架构图。最外层是「华东1（杭州）」地域，里面一个 VPC（10.0.0.0/16）。VPC 里分可用区 H 和可用区 I，各有一个应用子网和一个数据子网。流量路径：用户 → 云解析 DNS → CDN → WAF → SLB。SLB 分发到两台 ECS：ecs-app-01 在可用区 H，ecs-app-02 在可用区 I。可用区 H 放 RDS 主库，可用区 I 放 RDS 备库，主备同步。两台 ECS 都连 RDS 主库和 Redis 集群。静态文件放 OSS，CDN 回源到 OSS。",
+  "words": [
+   "华东1（杭州）",
+   "VPC",
+   "10.0.0.0/16",
+   "可用区H",
+   "可用区I",
+   "应用子网",
+   "数据子网",
+   "用户",
+   "云解析DNS",
+   "CDN",
+   "WAF",
+   "SLB",
+   "ecs-app-01",
+   "ecs-app-02",
+   "RDS主库",
+   "RDS备库",
+   "主备同步",
+   "Redis集群",
+   "OSS",
+   "回源"
+  ],
+  "links": [
+   [
+    "用户",
+    "云解析 DNS"
+   ],
+   [
+    "云解析 DNS",
+    "CDN"
+   ],
+   [
+    "CDN",
+    "WAF"
+   ],
+   [
+    "WAF",
+    "SLB"
+   ],
+   [
+    "SLB",
+    "ecs-app-01"
+   ],
+   [
+    "SLB",
+    "ecs-app-02"
+   ],
+   [
+    "RDS 主库",
+    "RDS 备库"
+   ],
+   [
+    "ecs-app-01",
+    "RDS 主库"
+   ],
+   [
+    "ecs-app-02",
+    "RDS 主库"
+   ],
+   [
+    "ecs-app-01",
+    "Redis 集群"
+   ],
+   [
+    "ecs-app-02",
+    "Redis 集群"
+   ],
+   [
+    "CDN",
+    "OSS"
+   ]
+  ],
+  "inside": {
+   "VPC": [
+    "ecs-app-01",
+    "ecs-app-02",
+    "RDS 主库",
+    "RDS 备库"
+   ],
+   "可用区 H": [
+    "ecs-app-01",
+    "RDS 主库"
+   ],
+   "可用区 I": [
+    "ecs-app-02",
+    "RDS 备库"
+   ]
+  }
+ },
+ {
+  "id": "w1-deploy-ja",
+  "set": "practice",
+  "title": "デプロイ構成図",
+  "ask": "社内の勤怠システムの配置図（デプロイメント図）を描いてください。ノードは「利用者PC」「Webサーバー」「APサーバー」「DBサーバー」の4つです。利用者PCには「ブラウザ」、Webサーバーには「nginx」、APサーバーには「kintai.war」と「バッチ処理」、DBサーバーには「MySQL 8.0」を配置します。ブラウザからnginxへはHTTPS、nginxからkintai.warへはAJP、kintai.warとバッチ処理からMySQL 8.0へはJDBCで接続します。",
+  "words": [
+   "利用者PC",
+   "Webサーバー",
+   "APサーバー",
+   "DBサーバー",
+   "ブラウザ",
+   "nginx",
+   "kintai.war",
+   "バッチ処理",
+   "MySQL 8.0",
+   "HTTPS",
+   "AJP",
+   "JDBC"
+  ],
+  "links": [
+   [
+    "ブラウザ",
+    "nginx"
+   ],
+   [
+    "nginx",
+    "kintai.war"
+   ],
+   [
+    "kintai.war",
+    "MySQL 8.0"
+   ],
+   [
+    "バッチ処理",
+    "MySQL 8.0"
+   ]
+  ],
+  "inside": {
+   "利用者PC": [
+    "ブラウザ"
+   ],
+   "Webサーバー": [
+    "nginx"
+   ],
+   "APサーバー": [
+    "kintai.war",
+    "バッチ処理"
+   ],
+   "DBサーバー": [
+    "MySQL 8.0"
+   ]
+  }
+ },
+ {
+  "id": "w1-deps-monorepo",
+  "set": "practice",
+  "title": "Monorepo dependency graph",
+  "ask": "Draw the package dependency graph of our monorepo and group it into \"apps\", \"features\" and \"foundation\". apps: web-app, admin-app, mobile-app. features: checkout, catalog, identity, search, notifications. foundation: ui-kit, api-client, logger, config. Edges (A -> B means A depends on B): web-app -> checkout, catalog, identity, search; admin-app -> catalog, identity, notifications; mobile-app -> checkout, identity; checkout -> catalog, identity, api-client, ui-kit; catalog -> search, api-client, ui-kit; search -> catalog, api-client; identity -> notifications, api-client; notifications -> identity, logger; api-client -> logger, config; logger -> config. Call out the two cycles (catalog <-> search and identity <-> notifications) in red.",
+  "words": [
+   "apps",
+   "features",
+   "foundation",
+   "web-app",
+   "admin-app",
+   "mobile-app",
+   "checkout",
+   "catalog",
+   "identity",
+   "search",
+   "notifications",
+   "ui-kit",
+   "api-client",
+   "logger",
+   "config"
+  ],
+  "links": [
+   [
+    "web-app",
+    "checkout"
+   ],
+   [
+    "web-app",
+    "catalog"
+   ],
+   [
+    "web-app",
+    "identity"
+   ],
+   [
+    "web-app",
+    "search"
+   ],
+   [
+    "admin-app",
+    "catalog"
+   ],
+   [
+    "admin-app",
+    "identity"
+   ],
+   [
+    "admin-app",
+    "notifications"
+   ],
+   [
+    "mobile-app",
+    "checkout"
+   ],
+   [
+    "mobile-app",
+    "identity"
+   ],
+   [
+    "checkout",
+    "catalog"
+   ],
+   [
+    "checkout",
+    "identity"
+   ],
+   [
+    "checkout",
+    "api-client"
+   ],
+   [
+    "checkout",
+    "ui-kit"
+   ],
+   [
+    "catalog",
+    "search"
+   ],
+   [
+    "catalog",
+    "api-client"
+   ],
+   [
+    "catalog",
+    "ui-kit"
+   ],
+   [
+    "search",
+    "api-client"
+   ],
+   [
+    "identity",
+    "notifications"
+   ],
+   [
+    "identity",
+    "api-client"
+   ],
+   [
+    "notifications",
+    "logger"
+   ],
+   [
+    "api-client",
+    "logger"
+   ],
+   [
+    "api-client",
+    "config"
+   ],
+   [
+    "logger",
+    "config"
+   ]
+  ],
+  "inside": {
+   "apps": [
+    "web-app",
+    "admin-app",
+    "mobile-app"
+   ],
+   "features": [
+    "checkout",
+    "catalog",
+    "identity",
+    "search",
+    "notifications"
+   ],
+   "foundation": [
+    "ui-kit",
+    "api-client",
+    "logger",
+    "config"
+   ]
+  }
+ },
+ {
+  "id": "w1-threat-login",
+  "set": "practice",
+  "title": "登录功能威胁建模",
+  "ask": "给登录功能做个威胁建模图。数据流：用户浏览器 → 登录接口 → 认证服务 → 用户数据库，认证服务还会往短信服务商发验证码，登录成功后把会话写进 Session 缓存。画两条虚线信任边界：「公网」里是用户浏览器和短信服务商，「内网」里是认证服务、用户数据库、Session 缓存，登录接口放在中间的「DMZ」。再挂上威胁标签：T1 撞库（浏览器到登录接口）、T2 短信轰炸（发验证码那条）、T3 SQL 注入（访问用户数据库）、T4 会话劫持（Session 缓存）。",
+  "words": [
+   "用户浏览器",
+   "登录接口",
+   "认证服务",
+   "用户数据库",
+   "短信服务商",
+   "Session缓存",
+   "公网",
+   "内网",
+   "DMZ",
+   "T1",
+   "撞库",
+   "T2",
+   "短信轰炸",
+   "T3",
+   "SQL注入",
+   "T4",
+   "会话劫持"
+  ],
+  "links": [
+   [
+    "用户浏览器",
+    "登录接口"
+   ],
+   [
+    "登录接口",
+    "认证服务"
+   ],
+   [
+    "认证服务",
+    "用户数据库"
+   ],
+   [
+    "认证服务",
+    "短信服务商"
+   ],
+   [
+    "认证服务",
+    "Session 缓存"
+   ]
+  ],
+  "inside": {
+   "公网": [
+    "用户浏览器",
+    "短信服务商"
+   ],
+   "内网": [
+    "认证服务",
+    "用户数据库",
+    "Session 缓存"
+   ],
+   "DMZ": [
+    "登录接口"
+   ]
+  },
+  "then": {
+   "ask": "安全组说还要在认证服务旁边加一个「审计日志」，放内网里，认证服务往里写，打上 T5 日志泄露手机号。",
+   "words": [
+    "审计日志",
+    "认证服务",
+    "T5",
+    "日志泄露手机号"
+   ],
+   "links": [
+    [
+     "认证服务",
+     "审计日志"
+    ]
+   ],
+   "inside": {
+    "内网": [
+     "审计日志"
+    ]
+   },
+   "cut": []
+  }
+ },
+ {
+  "id": "w1-ecomap-elder",
+  "set": "practice",
+  "title": "独居老人生态图",
+  "ask": "社工站要做个案，帮忙画一张生态图（ecomap）。中间是「陈阿婆（78 岁，独居）」，周围一圈圆：女儿（在深圳，每周视频）、邻居刘叔（天天串门）、社区卫生站、居委会、老年大学、前儿媳、低保办、教会团契。线的样式表示关系强弱：邻居刘叔、教会团契是强支持（粗实线）；社区卫生站、居委会是一般（细实线）；老年大学、女儿是薄弱（虚线）；前儿媳是紧张（锯齿线或红线）；低保办是单向的，资源流向阿婆。",
+  "words": [
+   "陈阿婆",
+   "78",
+   "独居",
+   "女儿",
+   "深圳",
+   "每周视频",
+   "刘叔",
+   "社区卫生站",
+   "居委会",
+   "老年大学",
+   "前儿媳",
+   "低保办",
+   "教会团契"
+  ],
+  "links": [
+   [
+    "陈阿婆",
+    "女儿"
+   ],
+   [
+    "陈阿婆",
+    "刘叔"
+   ],
+   [
+    "陈阿婆",
+    "社区卫生站"
+   ],
+   [
+    "陈阿婆",
+    "居委会"
+   ],
+   [
+    "陈阿婆",
+    "老年大学"
+   ],
+   [
+    "陈阿婆",
+    "前儿媳"
+   ],
+   [
+    "低保办",
+    "陈阿婆"
+   ],
+   [
+    "陈阿婆",
+    "教会团契"
+   ]
+  ]
+ },
+ {
+  "id": "w1-bracket-16",
+  "set": "practice",
+  "title": "羽毛球赛对阵图",
+  "ask": "公司羽毛球单打 16 强，画个对阵图，左右两边往中间打，中间是决赛和冠军。左半区首轮：张伟 vs 王磊、李娜 vs 赵敏、刘洋 vs 陈晨、杨帆 vs 黄丽。右半区首轮：周杰 vs 吴昊、徐静 vs 孙鹏、马超 vs 朱琳、胡斌 vs 郭涛。后面的轮次先空着。",
+  "words": [
+   "张伟",
+   "王磊",
+   "李娜",
+   "赵敏",
+   "刘洋",
+   "陈晨",
+   "杨帆",
+   "黄丽",
+   "周杰",
+   "吴昊",
+   "徐静",
+   "孙鹏",
+   "马超",
+   "朱琳",
+   "胡斌",
+   "郭涛",
+   "决赛",
+   "冠军"
+  ]
+ },
+ {
+  "id": "w1-bracket-6-byes",
+  "set": "practice",
+  "title": "Six-team playoff bracket",
+  "ask": "Make me a playoff bracket for 6 teams. Seeds 1 (Harbor Hawks) and 2 (Iron Foxes) get a bye. Quarterfinals: #3 River Otters vs #6 Night Owls, #4 Sand Vipers vs #5 Polar Bears. Semifinals: Harbor Hawks play the winner of 4 vs 5, Iron Foxes play the winner of 3 vs 6. Then a Final (Best of 5) and a Champion slot.",
+  "words": [
+   "Harbor Hawks",
+   "Iron Foxes",
+   "bye",
+   "Quarterfinals",
+   "River Otters",
+   "Night Owls",
+   "Sand Vipers",
+   "Polar Bears",
+   "Semifinals",
+   "Final",
+   "Best of 5",
+   "Champion"
+  ]
+ },
+ {
+  "id": "w1-world-fantasy",
+  "set": "practice",
+  "title": "奇幻世界设定图",
+  "ask": "我在写一个奇幻小说，帮我把世界观画成一张关系网，不同类型用不同颜色。\n国家：霜北王国、赤砂联邦、浮岛议会。人物：女王艾琳、流亡王子凯、炼金师莫里、沙海商人阿兹。组织：守夜人、黑帆商会。神器：星陨之剑、时之沙漏。地点：裂谷、镜湖。\n关系：艾琳统治霜北王国；凯是艾琳的弟弟，加入了守夜人；守夜人驻守裂谷；星陨之剑藏在镜湖；凯在寻找星陨之剑；莫里效忠浮岛议会，造出了时之沙漏；阿兹领导黑帆商会；黑帆商会总部在赤砂联邦，偷走了时之沙漏；赤砂联邦和霜北王国交战中；浮岛议会与赤砂联邦结盟。",
+  "words": [
+   "霜北王国",
+   "赤砂联邦",
+   "浮岛议会",
+   "艾琳",
+   "凯",
+   "莫里",
+   "阿兹",
+   "守夜人",
+   "黑帆商会",
+   "星陨之剑",
+   "时之沙漏",
+   "裂谷",
+   "镜湖",
+   "统治",
+   "弟弟",
+   "加入",
+   "驻守",
+   "藏在",
+   "寻找",
+   "效忠",
+   "造出",
+   "领导",
+   "总部",
+   "偷走",
+   "交战",
+   "结盟"
+  ],
+  "links": [
+   [
+    "艾琳",
+    "霜北王国"
+   ],
+   [
+    "凯",
+    "艾琳"
+   ],
+   [
+    "凯",
+    "守夜人"
+   ],
+   [
+    "守夜人",
+    "裂谷"
+   ],
+   [
+    "星陨之剑",
+    "镜湖"
+   ],
+   [
+    "凯",
+    "星陨之剑"
+   ],
+   [
+    "莫里",
+    "浮岛议会"
+   ],
+   [
+    "莫里",
+    "时之沙漏"
+   ],
+   [
+    "阿兹",
+    "黑帆商会"
+   ],
+   [
+    "黑帆商会",
+    "赤砂联邦"
+   ],
+   [
+    "黑帆商会",
+    "时之沙漏"
+   ],
+   [
+    "赤砂联邦",
+    "霜北王国"
+   ],
+   [
+    "浮岛议会",
+    "赤砂联邦"
+   ]
+  ]
+ },
+ {
+  "id": "w2-gantt-miniprogram",
+  "set": "practice",
+  "title": "小程序上线甘特图",
+  "ask": "帮我画个甘特图，我们点餐小程序 2027 年 3 月上线。任务按行排，时间轴按周：「需求梳理」3/1–3/5，「原型设计」3/8–3/12，「UI 视觉」3/15–3/24，「后端接口」3/15–4/2，「前端开发」3/25–4/9，「联调测试」4/12–4/21，「提审发布」4/22–4/27。依赖关系用箭头连：需求梳理做完才能原型设计，原型设计做完同时开 UI 视觉和后端接口，UI 视觉之后是前端开发，前端开发和后端接口都完了才能联调测试，最后提审发布。里程碑两个：「设计定稿」3/24、「正式上线」4/28。再画一条「今天」的竖线，今天是 3/18。",
+  "words": [
+   "需求梳理",
+   "原型设计",
+   "UI 视觉",
+   "后端接口",
+   "前端开发",
+   "联调测试",
+   "提审发布",
+   "设计定稿",
+   "正式上线",
+   "今天"
+  ],
+  "links": [
+   [
+    "需求梳理",
+    "原型设计"
+   ],
+   [
+    "原型设计",
+    "UI 视觉"
+   ],
+   [
+    "原型设计",
+    "后端接口"
+   ],
+   [
+    "UI 视觉",
+    "前端开发"
+   ],
+   [
+    "前端开发",
+    "联调测试"
+   ],
+   [
+    "后端接口",
+    "联调测试"
+   ],
+   [
+    "联调测试",
+    "提审发布"
+   ]
+  ],
+  "then": {
+   "ask": "后端接口要延期一周，改到 4/9 结束，后面的联调测试和提审发布跟着往后挪；另外在联调测试后面加一个「压力测试」，4 天，用箭头从联调测试连过去。",
+   "words": [
+    "后端接口",
+    "联调测试",
+    "提审发布",
+    "压力测试"
+   ],
+   "links": [
+    [
+     "联调测试",
+     "压力测试"
+    ]
+   ],
+   "cut": []
+  }
+ },
+ {
+  "id": "w2-gantt-thesis",
+  "set": "practice",
+  "title": "毕业论文进度",
+  "ask": "导师催了。帮我画个论文进度的甘特图，大概这样就行：开题 1 月、文献综述 1 到 2 月、问卷设计 2 月下旬、发问卷回收数据 3 月、数据分析 3 月底到 4 月中、写初稿 4 月、查重修改 5 月上旬、答辩 5 月底。答辩那个标成里程碑。",
+  "words": [
+   "开题",
+   "文献综述",
+   "问卷设计",
+   "回收数据",
+   "数据分析",
+   "初稿",
+   "查重修改",
+   "答辩"
+  ]
+ },
+ {
+  "id": "w2-gantt-expo",
+  "set": "practice",
+  "title": "智能家居展筹备甘特图",
+  "ask": "我是会展公司项目经理，9 月 16 日到 18 日办一个「2027 华南智能家居展」。给我做一张甘特图，横轴是 1 月到 9 月，任务按四个组分块，每组框起来写上组名：「招商」组（大致在 1 月到 6 月）：展位定价、招商手册、签约大客户、散位销售、会刊广告收款；「场馆与搭建」组（大致在 1 月到 9 月）：场地合同、平面图报批、主场搭建商招标、特装图纸审核、消防备案、进场搭建、撤展；「市场宣传」组（大致在 3 月到 9 月）：主视觉设计、官网上线、观众预登记、媒体发布会、短信邮件邀约、现场直播；「现场运营」组（大致在 6 月到 9 月）：志愿者招募、胸卡印制、安保方案、餐饮供应商、开幕式彩排、展会开幕。具体起止时间你按常理排，关键节点是「招商截止」6 月 30 日和「展会开幕」9 月 16 日，用菱形标出来。",
+  "words": [
+   "展位定价",
+   "招商手册",
+   "签约大客户",
+   "散位销售",
+   "会刊广告收款",
+   "场地合同",
+   "平面图报批",
+   "主场搭建商招标",
+   "特装图纸审核",
+   "消防备案",
+   "进场搭建",
+   "撤展",
+   "主视觉设计",
+   "官网上线",
+   "观众预登记",
+   "媒体发布会",
+   "短信邮件邀约",
+   "现场直播",
+   "志愿者招募",
+   "胸卡印制",
+   "安保方案",
+   "餐饮供应商",
+   "开幕式彩排",
+   "展会开幕",
+   "招商截止",
+   "华南智能家居展"
+  ],
+  "inside": {
+   "招商": [
+    "展位定价",
+    "招商手册",
+    "签约大客户",
+    "散位销售",
+    "会刊广告收款"
+   ],
+   "场馆与搭建": [
+    "场地合同",
+    "平面图报批",
+    "主场搭建商招标",
+    "特装图纸审核",
+    "消防备案",
+    "进场搭建",
+    "撤展"
+   ],
+   "市场宣传": [
+    "主视觉设计",
+    "官网上线",
+    "观众预登记",
+    "媒体发布会",
+    "短信邮件邀约",
+    "现场直播"
+   ],
+   "现场运营": [
+    "志愿者招募",
+    "胸卡印制",
+    "安保方案",
+    "餐饮供应商",
+    "开幕式彩排",
+    "展会开幕"
+   ]
+  }
+ },
+ {
+  "id": "w2-timeline-funding",
+  "set": "practice",
+  "title": "公司融资历程",
+  "ask": "画一条横向时间轴，事件上下交错放，间距按真实时间比例来（别等距）：2016.04 公司成立；2016.11 天使轮 300 万；2018.02 Pre-A 1500 万；2018.09 A 轮 6000 万；2021.07 B 轮 2.3 亿；2022.01 收购 Lingo Labs；2026.10 递交招股书。",
+  "words": [
+   "公司成立",
+   "天使轮",
+   "300 万",
+   "Pre-A",
+   "1500 万",
+   "A 轮",
+   "6000 万",
+   "B 轮",
+   "2.3 亿",
+   "Lingo Labs",
+   "招股书",
+   "2016",
+   "2026"
+  ]
+ },
+ {
+  "id": "w2-history-sushi",
+  "set": "practice",
+  "title": "苏轼生平年表",
+  "ask": "给初中生讲苏轼，帮我做一个竖着的生平年表，中间一根轴往下走，旁边按「求学入仕」「外放地方」「黄州时期」「起落沉浮」「岭海流放」几个阶段用色带分开。节点：1037 生于眉山；1057 进士及第；1069 王安石变法，与新党政见不合；1071 通判杭州；1074 知密州，写《江城子·密州出猎》；1077 知徐州，率军民抗洪；1079 乌台诗案；1080 贬黄州；1082 写《赤壁赋》；1085 回朝任职；1089 知杭州，疏浚西湖筑苏堤；1094 贬惠州；1097 再贬儋州；1100 遇赦北归；1101 病逝常州。",
+  "words": [
+   "求学入仕",
+   "外放地方",
+   "黄州时期",
+   "起落沉浮",
+   "岭海流放",
+   "眉山",
+   "进士及第",
+   "王安石变法",
+   "通判杭州",
+   "江城子",
+   "抗洪",
+   "乌台诗案",
+   "贬黄州",
+   "赤壁赋",
+   "苏堤",
+   "贬惠州",
+   "儋州",
+   "遇赦北归",
+   "病逝常州",
+   "1037",
+   "1079",
+   "1101"
+  ]
+ },
+ {
+  "id": "w2-parallel-world",
+  "set": "practice",
+  "title": "中欧日历史对照",
+  "ask": "做一张对照年表给我上历史课用：三条并排的轨道「中国」「欧洲」「日本」，共用一根时间轴，从公元 600 年到 1500 年，同一时期要对齐。中国：唐朝建立 618、安史之乱 755、北宋建立 960、靖康之变 1127、元朝建立 1271、明朝建立 1368、郑和下西洋 1405。欧洲：查理曼加冕 800、东西教会分裂 1054、第一次十字军东征 1096、《大宪章》1215、黑死病 1347、君士坦丁堡陷落 1453。日本：大化改新 645、迁都平安京 794、镰仓幕府 1185、元军来袭 1274、室町幕府 1336、应仁之乱 1467。",
+  "words": [
+   "中国",
+   "欧洲",
+   "日本",
+   "唐朝建立",
+   "安史之乱",
+   "北宋建立",
+   "靖康之变",
+   "元朝建立",
+   "明朝建立",
+   "郑和下西洋",
+   "查理曼加冕",
+   "教会分裂",
+   "十字军东征",
+   "大宪章",
+   "黑死病",
+   "君士坦丁堡陷落",
+   "大化改新",
+   "平安京",
+   "镰仓幕府",
+   "元军来袭",
+   "室町幕府",
+   "应仁之乱"
+  ],
+  "then": {
+   "ask": "再加一条「阿拉伯世界」的轨道：阿拔斯王朝建立 750、巴格达智慧宫 830、萨拉丁收复耶路撒冷 1187、蒙古攻陷巴格达 1258。时间轴照样对齐。",
+   "words": [
+    "阿拉伯世界",
+    "阿拔斯王朝",
+    "智慧宫",
+    "萨拉丁",
+    "攻陷巴格达"
+   ]
+  }
+ },
+ {
+  "id": "w2-parallel-novel",
+  "set": "practice",
+  "title": "小说人物时间线",
+  "ask": "我在写一本悬疑小说，时间线自己都乱了。帮我画个图，三个人一人一行，按同一个晚上的钟点对齐（晚 7 点到凌晨 2 点）。林晚：19:00 下班离开报社，21:30 到码头赴约，23:40 手机关机。周叙：20:00 在家吃饭，22:15 出门买烟，00:30 回家换了衣服。陈伯：19:30 码头值班，22:50 听见落水声，01:10 报警。另外 22:30 码头停电，这个是三个人都受影响的，画一条贯穿三行的竖线标出来。",
+  "words": [
+   "林晚",
+   "周叙",
+   "陈伯",
+   "离开报社",
+   "赴约",
+   "手机关机",
+   "在家吃饭",
+   "出门买烟",
+   "换了衣服",
+   "码头值班",
+   "落水声",
+   "报警",
+   "码头停电",
+   "22:30",
+   "23:40"
+  ]
+ },
+ {
+  "id": "w2-roadmap-notes",
+  "set": "practice",
+  "title": "笔记产品 2027 路线图",
+  "ask": "画一下我们笔记软件 2027 年的产品路线图，列是 Q1 到 Q4，行是四个主题泳道，每条泳道框起来。「增长」：邀请有礼（Q1）、新手引导重做（Q1 到 Q2）、SEO 落地页（Q2）、会员积分体系（Q3）。「核心体验」：离线模式（Q1 到 Q2）、全文搜索 2.0（Q2）、多人实时协作（Q2 到 Q4，这个是今年最大的事）、深色模式（Q4）。「企业版」：SSO 单点登录（Q2）、审计日志（Q3）、细粒度权限（Q3 到 Q4）、私有化部署（Q4）。「技术债」：数据库分库分表（Q1）、CI 提速（Q2）、迁移到 TypeScript（Q1 到 Q4 一直做）。跨季度的卡片要拉长跨过去。",
+  "words": [
+   "Q1",
+   "Q2",
+   "Q3",
+   "Q4",
+   "增长",
+   "核心体验",
+   "企业版",
+   "技术债",
+   "邀请有礼",
+   "新手引导重做",
+   "SEO 落地页",
+   "会员积分体系",
+   "离线模式",
+   "全文搜索 2.0",
+   "多人实时协作",
+   "深色模式",
+   "SSO 单点登录",
+   "审计日志",
+   "细粒度权限",
+   "私有化部署",
+   "数据库分库分表",
+   "CI 提速",
+   "迁移到 TypeScript"
+  ],
+  "inside": {
+   "增长": [
+    "邀请有礼",
+    "新手引导重做",
+    "SEO 落地页",
+    "会员积分体系"
+   ],
+   "核心体验": [
+    "离线模式",
+    "全文搜索 2.0",
+    "多人实时协作",
+    "深色模式"
+   ],
+   "企业版": [
+    "SSO 单点登录",
+    "审计日志",
+    "细粒度权限",
+    "私有化部署"
+   ],
+   "技术债": [
+    "数据库分库分表",
+    "CI 提速",
+    "迁移到 TypeScript"
+   ]
+  }
+ },
+ {
+  "id": "w2-kanban-casual",
+  "set": "practice",
+  "title": "周末大扫除看板",
+  "ask": "帮我画个看板呗，就周末大扫除的：要做、在做、搞定。要做的是擦窗户和洗窗帘，在做的是清冰箱，搞定的是换床单。就这么点。",
+  "words": [
+   "要做",
+   "在做",
+   "搞定",
+   "擦窗户",
+   "洗窗帘",
+   "清冰箱",
+   "换床单"
+  ]
+ },
+ {
+  "id": "w2-sprint-board",
+  "set": "practice",
+  "title": "Sprint 24 planning",
+  "ask": "Sprint planning board for Sprint 24, please. Left side is the backlog, then one column per developer with their capacity in the header: Priya (13 pts), Tomás (8 pts), Wen (13 pts), Jordan (5 pts, on leave Thu–Fri). Each story is a card with its estimate tag. Assigned — Priya: PAY-311 Apple Pay sheet (5), PAY-318 refund webhooks (8). Tomás: WEB-92 checkout a11y fixes (3), WEB-97 coupon field (5). Wen: API-204 rate limiter (8), API-209 idempotency keys (3), OPS-41 alert noise (2). Jordan: QA-15 regression suite (5). Backlog, unassigned: PAY-325 retry 3-D Secure (8), WEB-101 dark mode receipts (3), API-215 export to CSV (5), DOC-7 runbook (1). Show each person's total against capacity.",
+  "words": [
+   "Backlog",
+   "Priya",
+   "Tomás",
+   "Wen",
+   "Jordan",
+   "PAY-311",
+   "PAY-318",
+   "WEB-92",
+   "WEB-97",
+   "API-204",
+   "API-209",
+   "OPS-41",
+   "QA-15",
+   "PAY-325",
+   "WEB-101",
+   "API-215",
+   "DOC-7",
+   "on leave"
+  ]
+ },
+ {
+  "id": "w2-calendar-xhs",
+  "set": "practice",
+  "title": "3 月内容排期",
+  "ask": "做一个 2027 年 3 月的内容排期月历，周一开头，七列日期格子。账号是露营装备号。排进去：3/2 小红书「春季露营清单」，3/4 抖音「帐篷 3 分钟搭建」，3/8 公众号「妇女节：女生独自露营安全指南」，3/9 小红书「天幕怎么选」，3/11 抖音「炉具横评」，3/12–3/14「植树节联名活动」跨三天画成一条，3/16 小红书「亲子营地 Top 8」，3/18 直播「春上新专场」，3/20–3/21 线下「千岛湖露营节」，3/23 抖音「雨天生存指南」，3/25 公众号「会员日」，3/29–3/31「清明出游预热」。",
+  "words": [
+   "春季露营清单",
+   "帐篷 3 分钟搭建",
+   "女生独自露营",
+   "天幕怎么选",
+   "炉具横评",
+   "植树节联名活动",
+   "亲子营地",
+   "春上新专场",
+   "千岛湖露营节",
+   "雨天生存指南",
+   "会员日",
+   "清明出游预热"
+  ],
+  "then": {
+   "ask": "「春上新专场」改到 3/19，另外 3/27 加一条抖音「开箱：钛合金餐具」。",
+   "words": [
+    "春上新专场",
+    "开箱：钛合金餐具"
+   ]
+  }
+ },
+ {
+  "id": "w2-calendar-family-en",
+  "set": "practice",
+  "title": "Family calendar, April 2027",
+  "ask": "Can you make us a wall-style month calendar for April 2027 (weeks start Sunday)? Things to put in: Apr 1 Dentist – Leo; Apr 2–11 Spring break (one bar across the days, it wraps onto the next week); Apr 5–8 Grandma visiting; Apr 9 Recycling; Apr 13 Parent-teacher night; every Wednesday Swim 5pm; Apr 17 Nora's 9th birthday party; Apr 19–21 Dad in Berlin; Apr 23 Recycling; Apr 24 Soccer vs. Hawks; Apr 29 Car inspection.",
+  "words": [
+   "Dentist",
+   "Spring break",
+   "Grandma visiting",
+   "Recycling",
+   "Parent-teacher night",
+   "Swim 5pm",
+   "9th birthday",
+   "Dad in Berlin",
+   "Hawks",
+   "Car inspection"
+  ]
+ },
+ {
+  "id": "w2-timetable-shifts",
+  "set": "practice",
+  "title": "咖啡店排班表",
+  "ask": "下周咖啡店的排班帮我画成表：横着是周一到周日，竖着是早班（7-12）、中班（12-17）、晚班（17-22）。小北：周一到周四早班；阿Ken：周一、周三、周五晚班，周六中班；Yuki：周二、周四晚班，周五到周日早班；大熊：周一到周五中班；Lily：周六周日晚班，周日中班。周六早班再加一个阿Ken。连着几天同一个人同一个班就合成一个色块，每个人一个颜色。周三中班缺人手，标个「缺 1 人」。",
+  "words": [
+   "早班",
+   "中班",
+   "晚班",
+   "周一",
+   "周日",
+   "小北",
+   "阿Ken",
+   "Yuki",
+   "大熊",
+   "Lily",
+   "缺 1 人"
+  ]
+ },
+ {
+  "id": "w2-timetable-uni-en",
+  "set": "practice",
+  "title": "My spring semester week",
+  "ask": "Lay out my weekly class timetable, Mon–Fri, 08:00 to 20:00, with blocks sized to how long each thing runs. Linear Algebra: Mon & Wed 09:00–10:30. Organic Chemistry: Tue & Thu 10:00–11:15. Orgo Lab: Thu 14:00–17:00. Intro to Psychology: Mon, Wed, Fri 13:00–14:00. Academic Writing: Fri 09:00–11:00. TA office hours: Tue 15:00–16:30. Library shift: Wed 16:00–20:00 and Sat... no, scratch Sat, make it Fri 15:00–19:00. Intramural volleyball: Mon 18:30–20:00. Same course, same colour.",
+  "words": [
+   "Linear Algebra",
+   "Organic Chemistry",
+   "Orgo Lab",
+   "Intro to Psychology",
+   "Academic Writing",
+   "office hours",
+   "Library shift",
+   "volleyball",
+   "Mon",
+   "Fri"
+  ]
+ },
+ {
+  "id": "w2-runofshow-annual",
+  "set": "practice",
+  "title": "公司年会流程表",
+  "ask": "公司年会的活动流程表，做成一行一行的，四列：时间、环节、负责人、物料。17:30 签到入场｜行政小陈｜签到墙、抽奖券；18:00 开场舞｜市场部｜音乐U盘；18:10 CEO 致辞｜Kevin｜手持麦×2；18:25 优秀员工颁奖｜HR 王姐｜奖杯 12 座；18:50 晚宴开始｜酒店｜菜单卡；19:20 小品《甲方来了》｜产品部｜道具沙发；19:40 一等奖抽奖｜主持人阿泽｜抽奖箱；20:00 部门 PK 游戏｜运营部｜气球 100 个；20:30 特等奖抽奖｜Kevin｜iPad；20:45 大合影｜摄影师｜横幅。",
+  "words": [
+   "时间",
+   "环节",
+   "负责人",
+   "物料",
+   "签到入场",
+   "开场舞",
+   "致辞",
+   "优秀员工颁奖",
+   "晚宴开始",
+   "甲方来了",
+   "一等奖抽奖",
+   "游戏",
+   "特等奖抽奖",
+   "大合影",
+   "小陈",
+   "Kevin",
+   "阿泽",
+   "签到墙",
+   "抽奖箱",
+   "横幅",
+   "17:30",
+   "20:45"
+  ]
+ },
+ {
+  "id": "w2-runofshow-meetup-en",
+  "set": "practice",
+  "title": "Meetup run sheet",
+  "ask": "quick run sheet for our Rust meetup thursday pls — 6:00 doors + pizza (Sam), 6:30 welcome (me, Ada), 6:40 talk 1 \"async without tears\" (Ravi, needs HDMI adapter), 7:15 break, 7:25 talk 2 \"shipping WASM\" (Mei, needs clicker), 8:00 lightning talks (open mic), 8:30 wrap + pub. columns: time, what, who, stuff needed",
+  "words": [
+   "doors",
+   "pizza",
+   "Sam",
+   "welcome",
+   "Ada",
+   "async without tears",
+   "Ravi",
+   "HDMI adapter",
+   "break",
+   "shipping WASM",
+   "Mei",
+   "clicker",
+   "lightning talks",
+   "open mic",
+   "pub"
+  ]
+ },
+ {
+  "id": "w2-checklist-moving",
+  "set": "practice",
+  "title": "搬家筹备清单",
+  "ask": "我们 5 月要搬家，帮我做个筹备清单，按离搬家还有多久分阶段，每个阶段框一块，每条前面要有能打勾的框。「提前 8 周」：确定预算、对比三家搬家公司、通知房东退租、清点大件家具。「提前 4 周」：预约宽带移机、给娃办转学、扔掉不要的东西、买打包箱。「提前 1 周」：打包换季衣物、冰箱清空、水电燃气过户、贴箱子标签。「搬家当天」：抄水电表、检查每个抽屉、钥匙交接、猫装航空箱。其中确定预算和对比三家搬家公司已经做完了，打上勾。",
+  "words": [
+   "提前 8 周",
+   "提前 4 周",
+   "提前 1 周",
+   "搬家当天",
+   "确定预算",
+   "对比三家搬家公司",
+   "通知房东退租",
+   "清点大件家具",
+   "预约宽带移机",
+   "给娃办转学",
+   "扔掉不要的东西",
+   "买打包箱",
+   "打包换季衣物",
+   "冰箱清空",
+   "水电燃气过户",
+   "贴箱子标签",
+   "抄水电表",
+   "检查每个抽屉",
+   "钥匙交接",
+   "猫装航空箱"
+  ]
+ },
+ {
+  "id": "w2-trip-kansai",
+  "set": "practice",
+  "title": "关西 4 天行程",
+  "ask": "帮我把关西 4 天行程画出来，一天一列，从上到下是当天的地点，两个地点之间写怎么过去和大概花费。D1：关西机场 →（Haruka 75 分钟 ¥1800）京都站 → 清水寺 → 祇园。D2：伏见稻荷 →（JR 奈良线 ¥640）奈良公园 → 东大寺 → 回京都。D3：岚山竹林 → 金阁寺 →（阪急 ¥410）大阪梅田 → 道顿堀。D4：大阪城 → 黑门市场 →（南海电铁 ¥970）关西机场，16:40 起飞。",
+  "words": [
+   "D1",
+   "D2",
+   "D3",
+   "D4",
+   "关西机场",
+   "Haruka",
+   "京都站",
+   "清水寺",
+   "祇园",
+   "伏见稻荷",
+   "奈良公园",
+   "东大寺",
+   "岚山竹林",
+   "金阁寺",
+   "大阪梅田",
+   "道顿堀",
+   "大阪城",
+   "黑门市场",
+   "南海电铁",
+   "¥1800",
+   "¥970",
+   "16:40"
+  ]
+ },
+ {
+  "id": "w2-chores-kids",
+  "set": "practice",
+  "title": "家务打卡表",
+  "ask": "给两个娃做个家务打卡表，贴冰箱上的。横着周一到周日，竖着列事情，朵朵和乐乐分开两块：朵朵（7岁）要做整理书包、喂鱼、摆碗筷、练琴20分钟；乐乐（4岁）要做收玩具、自己穿鞋、把脏衣服放篮子。每个格子留空贴贴纸，右边加一列「本周星星数」，最下面写一句「集满 25 颗星去动物园🦒」。",
+  "words": [
+   "朵朵",
+   "乐乐",
+   "整理书包",
+   "喂鱼",
+   "摆碗筷",
+   "练琴20分钟",
+   "收玩具",
+   "自己穿鞋",
+   "脏衣服",
+   "本周星星数",
+   "动物园",
+   "周一",
+   "周日"
+  ]
+ },
+ {
+  "id": "w2-meals-week",
+  "set": "practice",
+  "title": "一周食谱和买菜清单",
+  "ask": "帮我做一周食谱，7 天 × 早中晚的格子，右边放一个按「蔬菜」「肉蛋水产」「主食干货」分类的买菜清单。周一：燕麦牛奶/番茄鸡蛋面/清蒸鲈鱼+蒜蓉西兰花。周二：鸡蛋饼/卤牛肉饭/冬瓜排骨汤。周三：小米粥+水煮蛋/虾仁炒饭/麻婆豆腐+炒青菜。周四：全麦三明治/香菇鸡肉粥/可乐鸡翅+凉拌黄瓜。周五：豆浆油条/牛肉面/火锅。周六：馄饨/咖喱鸡饭/红烧带鱼+清炒莴笋。周日：南瓜发糕/韭菜盒子/玉米排骨汤。清单里：蔬菜有西兰花、番茄、冬瓜、黄瓜、莴笋；肉蛋水产有鲈鱼、排骨、牛腱子、虾仁、鸡翅、带鱼、鸡蛋；主食干货有燕麦、小米、全麦面包、咖喱块。",
+  "words": [
+   "周一",
+   "周日",
+   "蔬菜",
+   "肉蛋水产",
+   "主食干货",
+   "燕麦牛奶",
+   "番茄鸡蛋面",
+   "清蒸鲈鱼",
+   "鸡蛋饼",
+   "卤牛肉饭",
+   "冬瓜排骨汤",
+   "虾仁炒饭",
+   "麻婆豆腐",
+   "全麦三明治",
+   "香菇鸡肉粥",
+   "可乐鸡翅",
+   "豆浆油条",
+   "牛肉面",
+   "火锅",
+   "馄饨",
+   "咖喱鸡饭",
+   "红烧带鱼",
+   "南瓜发糕",
+   "韭菜盒子",
+   "玉米排骨汤",
+   "牛腱子",
+   "咖喱块",
+   "全麦面包"
+  ],
+  "then": {
+   "ask": "孩子对虾过敏，周三中午换成「肉末茄子盖饭」，买菜清单里把虾仁去掉、加上茄子。",
+   "words": [
+    "肉末茄子盖饭",
+    "茄子"
+   ],
+   "absent": [
+    "虾仁"
+   ]
+  }
+ },
+ {
+  "id": "w2-campaign-618",
+  "set": "practice",
+  "title": "618 大促节奏",
+  "ask": "画一下我们美妆店铺 618 的大促节奏图。横向分三个阶段：蓄水预热（5.20–5.31）、爆发（6.1–6.18）、返场收尾（6.19–6.25）；纵向按渠道分泳道：天猫、抖音直播、小红书、私域社群。天猫：定金预售 → 尾款支付 → 返场满减。抖音直播：达人种草短视频 → 头部主播专场 → 店播清仓。小红书：KOC 铺量 300 篇 → 爆款笔记投流 → 晒单征集。私域社群：企微加粉领券 → 整点秒杀 → 售后回访。同一渠道里的动作用箭头按先后连起来，6.18 当天标个「总攻日」。",
+  "words": [
+   "蓄水预热",
+   "爆发",
+   "返场收尾",
+   "天猫",
+   "抖音直播",
+   "小红书",
+   "私域社群",
+   "定金预售",
+   "尾款支付",
+   "返场满减",
+   "达人种草短视频",
+   "头部主播专场",
+   "店播清仓",
+   "KOC 铺量",
+   "爆款笔记投流",
+   "晒单征集",
+   "企微加粉领券",
+   "整点秒杀",
+   "售后回访",
+   "总攻日"
+  ],
+  "links": [
+   [
+    "定金预售",
+    "尾款支付"
+   ],
+   [
+    "尾款支付",
+    "返场满减"
+   ],
+   [
+    "达人种草短视频",
+    "头部主播专场"
+   ],
+   [
+    "头部主播专场",
+    "店播清仓"
+   ],
+   [
+    "KOC 铺量",
+    "爆款笔记投流"
+   ],
+   [
+    "爆款笔记投流",
+    "晒单征集"
+   ],
+   [
+    "企微加粉领券",
+    "整点秒杀"
+   ],
+   [
+    "整点秒杀",
+    "售后回访"
+   ]
+  ]
+ },
+ {
+  "id": "w2-pregnancy",
+  "set": "practice",
+  "title": "孕期产检时间表",
+  "ask": "我怀孕了（预产期 2027 年 8 月 20 日），帮我按孕周画一张从 6 周到 40 周的计划图，分早孕期、中孕期、晚孕期三段。每个节点写要做什么检查和自己要记录的东西：6-8周 B超确认胎心、补叶酸；11-13周 NT 检查、建档；15-20周 唐筛/无创DNA；20-24周 大排畸；24-28周 糖耐量测试、开始记体重曲线；28-32周 开始数胎动；32-34周 小排畸、收拾待产包；36周起 每周胎心监护；37周 足月，随时待产；40周 预产期。",
+  "words": [
+   "早孕期",
+   "中孕期",
+   "晚孕期",
+   "胎心",
+   "叶酸",
+   "NT 检查",
+   "建档",
+   "无创DNA",
+   "大排畸",
+   "糖耐量测试",
+   "体重曲线",
+   "数胎动",
+   "小排畸",
+   "待产包",
+   "胎心监护",
+   "足月",
+   "预产期"
+  ]
+ },
+ {
+  "id": "w2-okr-q1",
+  "set": "practice",
+  "title": "2027 Q1 OKR",
+  "ask": "帮我把我们客服团队 2027 Q1 的 OKR 画出来，每个 KR 带进度条和百分比，O 和它的 KR 用连线挂起来。O1：让客户问题一次解决。KR1 首次解决率从 62% 提到 80%（当前进度 45%）；KR2 平均响应时间压到 30 秒内（70%）；KR3 知识库文章补到 400 篇（55%）。O2：让团队留得住人。KR4 季度离职率低于 5%（90%）；KR5 每人完成 12 小时培训（25%）；KR6 上线排班自助换班（0%）。",
+  "words": [
+   "2027 Q1",
+   "O1",
+   "O2",
+   "一次解决",
+   "留得住人",
+   "KR1",
+   "KR2",
+   "KR3",
+   "KR4",
+   "KR5",
+   "KR6",
+   "首次解决率",
+   "平均响应时间",
+   "知识库",
+   "离职率",
+   "培训",
+   "自助换班",
+   "45%",
+   "70%",
+   "55%",
+   "90%",
+   "25%"
+  ],
+  "links": [
+   [
+    "O1",
+    "KR1"
+   ],
+   [
+    "O1",
+    "KR2"
+   ],
+   [
+    "O1",
+    "KR3"
+   ],
+   [
+    "O2",
+    "KR4"
+   ],
+   [
+    "O2",
+    "KR5"
+   ],
+   [
+    "O2",
+    "KR6"
+   ]
+  ]
+ },
+ {
+  "id": "w3-crm-vendors",
+  "set": "practice",
+  "title": "CRM vendor comparison",
+  "ask": "Make a comparison table for our sales team: columns are HubSpot Starter, Salesforce Pro Suite, Pipedrive Advanced and Zoho CRM Plus. Rows: \"Price per seat / month\" ($20, $100, $39, $57), \"Email sequences included\" (yes, yes, yes, yes), \"Custom objects without an add-on\" (no, yes, no, yes), \"Built-in phone dialer\" (yes, no, no, yes), \"Typical time to roll out for a 12-person team\" (1 week, 6 weeks, 3 days, 3 weeks), and \"Our gut rating\" (7/10, 6/10, 8/10, 7.5/10). Use ticks and crosses for the yes/no rows.",
+  "words": [
+   "HubSpot Starter",
+   "Salesforce Pro Suite",
+   "Pipedrive Advanced",
+   "Zoho CRM Plus",
+   "Price per seat",
+   "$20",
+   "$100",
+   "$39",
+   "$57",
+   "Email sequences included",
+   "Custom objects without an add-on",
+   "Built-in phone dialer",
+   "Typical time to roll out",
+   "1 week",
+   "6 weeks",
+   "3 days",
+   "3 weeks",
+   "gut rating",
+   "7/10",
+   "6/10",
+   "8/10",
+   "7.5/10"
+  ]
+ },
+ {
+  "id": "w3-sim-plans-ja",
+  "set": "practice",
+  "title": "格安SIM比較（日语）",
+  "ask": "格安SIMの比較表を作ってください。列は「ahamo」「povo」「LINEMO」「楽天モバイル」の4社。行は月額料金（2,970円、990円、990円、3,278円）、データ容量（30GB、3GB、3GB、無制限）、通話（5分無料、別料金、別料金、アプリで無料）、店舗サポート（なし、なし、なし、あり）。店舗サポートは○×で。",
+  "words": [
+   "ahamo",
+   "povo",
+   "LINEMO",
+   "楽天モバイル",
+   "月額料金",
+   "2,970円",
+   "990円",
+   "3,278円",
+   "データ容量",
+   "30GB",
+   "3GB",
+   "無制限",
+   "通話",
+   "5分無料",
+   "別料金",
+   "アプリで無料",
+   "店舗サポート"
+  ],
+  "then": {
+   "ask": "「mineo」の列も追加して。月額1,518円、データ容量5GB、通話は別料金、店舗サポートはあり。",
+   "words": [
+    "mineo",
+    "1,518円",
+    "5GB"
+   ]
+  }
+ },
+ {
+  "id": "w3-flower-swot",
+  "set": "practice",
+  "title": "花店 SWOT",
+  "ask": "帮我的社区花店做个 SWOT 分析，四个格子。优势：老板娘花艺师证书、回头客占 60%、离两个写字楼 300 米。劣势：冷柜太小、只会发朋友圈、损耗率 22%。机会：企业周花订阅、教师节和 520 预订、和咖啡店联名。威胁：外卖平台 9.9 元花束、云南直发团购、租约明年 3 月到期。",
+  "words": [
+   "优势",
+   "劣势",
+   "机会",
+   "威胁",
+   "老板娘花艺师证书",
+   "回头客占 60%",
+   "离两个写字楼 300 米",
+   "冷柜太小",
+   "只会发朋友圈",
+   "损耗率 22%",
+   "企业周花订阅",
+   "教师节和 520 预订",
+   "和咖啡店联名",
+   "外卖平台 9.9 元花束",
+   "云南直发团购",
+   "租约明年 3 月到期"
+  ]
+ },
+ {
+  "id": "w3-premade-pest",
+  "set": "practice",
+  "title": "预制菜行业 PEST",
+  "ask": "做个预制菜行业的 PEST 分析图，投资会上要讲。政治 Political：食品安全国标征求意见、校园餐禁用争议、冷链补贴。经济 Economic：客单价下降、餐饮房租高企、B 端占营收约 80%。社会 Social：一人食增多、“现炒”偏好回潮、银发族代做饭。技术 Technological：液氮速冻、全程温控 IoT、AI 排产。",
+  "words": [
+   "PEST",
+   "政治",
+   "Political",
+   "经济",
+   "Economic",
+   "社会",
+   "Social",
+   "技术",
+   "Technological",
+   "食品安全国标征求意见",
+   "校园餐禁用争议",
+   "冷链补贴",
+   "客单价下降",
+   "餐饮房租高企",
+   "B 端占营收约 80%",
+   "一人食增多",
+   "偏好回潮",
+   "银发族代做饭",
+   "液氮速冻",
+   "全程温控 IoT",
+   "AI 排产"
+  ]
+ },
+ {
+  "id": "w3-effort-impact",
+  "set": "practice",
+  "title": "需求优先级：价值-工作量",
+  "ask": "排需求用的 2x2 矩阵，横轴是「工作量」，纵轴是「价值」，按分数（工作量, 价值，都是 1–10）把每个需求摆到对应位置：深色模式(2,3)、导出 PDF(3,7)、批量删除(2,6)、SSO 单点登录(8,9)、首页加载提速(5,9)、自定义主题色(4,2)、Excel 导入向导(6,8)、@提醒(3,6)、离线编辑(9,7)、表情回应(1,2)、权限细分到字段(8,4)、快捷键面板(2,4)、AI 周报生成(7,6)、旧版 API 下线(6,3)。四个角分别写「速赢」「大项目」「填空活」「别碰」。",
+  "words": [
+   "工作量",
+   "价值",
+   "速赢",
+   "大项目",
+   "填空活",
+   "别碰",
+   "深色模式",
+   "导出 PDF",
+   "批量删除",
+   "SSO 单点登录",
+   "首页加载提速",
+   "自定义主题色",
+   "Excel 导入向导",
+   "@提醒",
+   "离线编辑",
+   "表情回应",
+   "权限细分到字段",
+   "快捷键面板",
+   "AI 周报生成",
+   "旧版 API 下线"
+  ]
+ },
+ {
+  "id": "w3-coffee-map",
+  "set": "practice",
+  "title": "咖啡品牌定位图",
+  "ask": "画一张咖啡品牌的竞品定位图，散点那种。横轴是「客单价（元）」从 0 到 45，纵轴是「买起来方便程度」从 0 到 10。点位：瑞幸 价格 14、方便度 9；库迪 价格 10、方便度 7；星巴克 价格 33、方便度 8；Manner 价格 17、方便度 6；M Stand 价格 32、方便度 4；Tims 价格 22、方便度 5；蜜雪旗下幸运咖 价格 7、方便度 6；%Arabica 价格 42、方便度 2；便利店咖啡 价格 9、方便度 10。位置要按数值摆准，每个点旁边写品牌名。",
+  "words": [
+   "客单价",
+   "方便程度",
+   "瑞幸",
+   "库迪",
+   "星巴克",
+   "Manner",
+   "M Stand",
+   "Tims",
+   "蜜雪旗下幸运咖",
+   "%Arabica",
+   "便利店咖啡"
+  ]
+ },
+ {
+  "id": "w3-notes-map",
+  "set": "practice",
+  "title": "笔记工具感知图",
+  "ask": "帮我画个笔记软件的 perceptual map，横轴左边是 Simple 右边是 Powerful，纵轴下面是「单人用」上面是「团队协作」。Apple Notes 很简单、基本单人；Obsidian 很强、单人；Notion 强、偏团队；飞书文档 中等偏简单、特别团队；flomo 最简单、最单人；Confluence 偏复杂、最团队。位置大概就行。",
+  "words": [
+   "Simple",
+   "Powerful",
+   "单人用",
+   "团队协作",
+   "Apple Notes",
+   "Obsidian",
+   "Notion",
+   "飞书文档",
+   "flomo",
+   "Confluence"
+  ]
+ },
+ {
+  "id": "w3-clinic-raci",
+  "set": "practice",
+  "title": "社区义诊 RACI",
+  "ask": "社区义诊活动要分工，做个 RACI 表。人是列：王主任、护士长刘姐、志愿者组长小周、街道办老陈、药剂师阿梅。事是行，按这个顺序填（王/刘/周/陈/梅）：场地报备 I/I/C/A-R/I；医生排班 A/R/I/-/-；药品清单与冷藏运输 A/C/-/I/R；招募志愿者 I/C/A-R/I/-；现场分诊叫号 I/A/R/-/-；血压血糖筛查记录 A/R/C/-/I；突发晕倒应急处置 A/R/I/C/C；活动后随访名单 C/A/R/I/-。下面加一行图例说明 R 执行、A 负责、C 咨询、I 知会。",
+  "words": [
+   "王主任",
+   "护士长刘姐",
+   "志愿者组长小周",
+   "街道办老陈",
+   "药剂师阿梅",
+   "场地报备",
+   "医生排班",
+   "药品清单与冷藏运输",
+   "招募志愿者",
+   "现场分诊叫号",
+   "血压血糖筛查记录",
+   "突发晕倒应急处置",
+   "活动后随访名单",
+   "执行",
+   "负责",
+   "咨询",
+   "知会"
+  ]
+ },
+ {
+  "id": "w3-studyroom-bmc",
+  "set": "practice",
+  "title": "共享自习室商业模式画布",
+  "ask": "帮我把共享自习室的生意填进商业模式画布，九个格子按标准排版。重要伙伴：写字楼物业、咖啡豆供应商。关键业务：座位预订系统、夜间保洁。核心资源：48 个隔音工位、24 小时门禁。价值主张：走路 5 分钟就到的安静座位、按小时付费。客户关系：学习打卡群、月卡续费提醒。渠道通路：小红书探店、美团团购。客户细分：考研考公党、远程办公族。成本结构：房租 1.8 万/月、电费。收入来源：时卡 8 元/小时、月卡 399 元、储物柜租金。",
+  "words": [
+   "重要伙伴",
+   "关键业务",
+   "核心资源",
+   "价值主张",
+   "客户关系",
+   "渠道通路",
+   "客户细分",
+   "成本结构",
+   "收入来源",
+   "写字楼物业",
+   "咖啡豆供应商",
+   "座位预订系统",
+   "夜间保洁",
+   "48 个隔音工位",
+   "24 小时门禁",
+   "走路 5 分钟就到的安静座位",
+   "按小时付费",
+   "学习打卡群",
+   "月卡续费提醒",
+   "小红书探店",
+   "美团团购",
+   "考研考公党",
+   "远程办公族",
+   "房租 1.8 万/月",
+   "电费",
+   "时卡 8 元/小时",
+   "月卡 399 元",
+   "储物柜租金"
+  ]
+ },
+ {
+  "id": "w3-resume-lean",
+  "set": "practice",
+  "title": "AI 简历工具精益画布",
+  "ask": "来一张 lean canvas，项目是 AI 改简历。Problem: 简历石沉大海, 不会针对 JD 改。Solution: 粘贴 JD 一键改写, ATS 打分。Key Metrics: 周活, 付费转化 3%。Unique Value Proposition: 3 分钟出一份对口简历。Unfair Advantage: 20 万条 HR 反馈数据。Channels: B 站求职区, 高校就业群。Customer Segments: 应届生, 转行的人。Cost Structure: 模型 API 费用。Revenue Streams: ¥19.9/周, 校招季包 ¥59。",
+  "words": [
+   "Problem",
+   "Solution",
+   "Key Metrics",
+   "Unique Value Proposition",
+   "Unfair Advantage",
+   "Channels",
+   "Customer Segments",
+   "Cost Structure",
+   "Revenue Streams",
+   "简历石沉大海",
+   "不会针对 JD 改",
+   "粘贴 JD 一键改写",
+   "ATS 打分",
+   "周活",
+   "付费转化 3%",
+   "3 分钟出一份对口简历",
+   "20 万条 HR 反馈数据",
+   "B 站求职区",
+   "高校就业群",
+   "应届生",
+   "转行的人",
+   "模型 API 费用",
+   "¥19.9/周",
+   "校招季包 ¥59"
+  ],
+  "then": {
+   "ask": "校招季包改成「¥49」，Channels 里再加「知乎回答」。",
+   "words": [
+    "校招季包",
+    "¥49",
+    "知乎回答"
+   ],
+   "absent": [
+    "¥59"
+   ]
+  }
+ },
+ {
+  "id": "w3-gym-persona",
+  "set": "practice",
+  "title": "健身房用户画像",
+  "ask": "做一张用户画像卡片：姓名「赵敏」，32 岁，互联网公司财务，住公司附近，月收入 1.5 万。标签：久坐、肩颈酸、三分钟热度。目标：半年减 5 公斤、体检脂肪肝转阴。顾虑：私教推销太猛、下班太晚器械排队。常用 App：小红书、Keep、美团。再放一句她的原话：“我不是懒，我是下班真的没电了。”",
+  "words": [
+   "赵敏",
+   "32",
+   "财务",
+   "1.5万",
+   "久坐",
+   "肩颈酸",
+   "三分钟热度",
+   "半年减5公斤",
+   "体检脂肪肝转阴",
+   "私教推销太猛",
+   "下班太晚器械排队",
+   "小红书",
+   "Keep",
+   "美团",
+   "我不是懒，我是下班真的没电了"
+  ]
+ },
+ {
+  "id": "w3-nurse-empathy",
+  "set": "practice",
+  "title": "Night nurse empathy map",
+  "ask": "Empathy map for a night-shift nurse, person in the middle labelled \"Priya, ICU nurse\". Says: \"I'll chart it later\"; \"Which bed was that again?\". Thinks: Did I double-check the dose?; This software hates me. Does: Writes vitals on glove; Walks 14,000 steps a shift; Skips lunch. Feels: Rushed; Guilty leaving on time; Proud when a family says thanks. Along the bottom, Pains: 6 logins per shift. Gains: One-scan handover.",
+  "words": [
+   "Priya, ICU nurse",
+   "Says",
+   "Thinks",
+   "Does",
+   "Feels",
+   "Pains",
+   "Gains",
+   [
+    "I'll chart it later",
+    "I’ll chart it later"
+   ],
+   "Which bed was that again?",
+   "Did I double-check the dose?",
+   "This software hates me",
+   "Writes vitals on glove",
+   "Walks 14,000 steps a shift",
+   "Skips lunch",
+   "Rushed",
+   "Guilty leaving on time",
+   "Proud when a family says thanks",
+   "6 logins per shift",
+   "One-scan handover"
+  ]
+ },
+ {
+  "id": "w3-bnb-journey",
+  "set": "practice",
+  "title": "民宿住客旅程地图",
+  "ask": "帮我画民宿住客的用户旅程地图。阶段横着排：搜索比价、下单预订、到店入住、住宿体验、退房点评。行有四个：行为、触点、痛点、情绪曲线。行为依次是「刷小红书和携程」「付定金、问能不能带狗」「自助开锁」「用厨房、烤火炉」「写评价、晒照片」；触点依次是「笔记与房源页」「客服微信」「智能门锁」「房间二维码指南」「OTA 点评页」；痛点依次是「照片和实物怕不一样」「回复慢，等了 2 小时」「巷子太黑找不到门」「热水忽冷忽热」「押金三天没退」；情绪分（满分 5）依次 3、2、1、4、2，情绪那行要画成一条起伏的曲线。",
+  "words": [
+   "搜索比价",
+   "下单预订",
+   "到店入住",
+   "住宿体验",
+   "退房点评",
+   "行为",
+   "触点",
+   "痛点",
+   "情绪",
+   "刷小红书和携程",
+   "付定金、问能不能带狗",
+   "自助开锁",
+   "用厨房、烤火炉",
+   "写评价、晒照片",
+   "笔记与房源页",
+   "客服微信",
+   "智能门锁",
+   "房间二维码指南",
+   "OTA 点评页",
+   "照片和实物怕不一样",
+   "回复慢，等了 2 小时",
+   "巷子太黑找不到门",
+   "热水忽冷忽热",
+   "押金三天没退"
+  ]
+ },
+ {
+  "id": "w3-dentist-journey",
+  "set": "practice",
+  "title": "看牙旅程",
+  "ask": "帮我画个…大概这样：一个人第一次去看牙的全过程，从牙疼、网上挂号、到院排队、拍片子、医生说要根管、缴费、治疗、到回家观察。每一步下面写写他心里咋想的，再画个心情起伏的线，缴费那里最低。",
+  "words": [
+   "牙疼",
+   "挂号",
+   "排队",
+   "拍片",
+   "根管",
+   "缴费",
+   "治疗",
+   "回家观察"
+  ],
+  "then": {
+   "ask": "在「缴费」和「治疗」中间插一个阶段「预约下次时间」。",
+   "words": [
+    "预约下次时间"
+   ]
+  }
+ },
+ {
+  "id": "w3-fair-4l",
+  "set": "practice",
+  "title": "4Ls retro: school science fair",
+  "ask": "Set up a 4Ls retro board for our school science fair, four columns with sticky notes. Liked: Parents stayed for the finale / The robot corner was packed / Volunteers swapped shifts without drama. Learned: 8-year-olds need a snack at 10:30 / One extension cord is never enough. Lacked: Signs to the toilets / A second glue gun / Anyone who knew the projector. Longed for: A quiet room / Name badges that don't fall off.",
+  "words": [
+   "Liked",
+   "Learned",
+   "Lacked",
+   "Longed for",
+   "Parents stayed for the finale",
+   "The robot corner was packed",
+   "Volunteers swapped shifts without drama",
+   "8-year-olds need a snack at 10:30",
+   "One extension cord is never enough",
+   "Signs to the toilets",
+   "A second glue gun",
+   "Anyone who knew the projector",
+   "A quiet room",
+   [
+    "Name badges that don't fall off",
+    "Name badges that don’t fall off",
+    "Name badges that don′t fall off"
+   ]
+  ]
+ },
+ {
+  "id": "w3-groupbuy-storm",
+  "set": "practice",
+  "title": "社区团购拉新头脑风暴",
+  "ask": "中间写「怎么让小区里多 200 个人下单？」，周围撒一圈彩色便利贴，越随意越好，颜色混着来。点子有：邻居拼单立减 3 元、团长带娃试吃、周四固定水果日、电梯口贴海报、生日送一斤鸡蛋、空瓶换积分、老带新各得 5 元、做饭直播、农户溯源小视频、9 块 9 尝鲜包、接龙抽免单、雨天送货上门、宝妈群互助、跳蚤市场摆摊、和快递驿站合作、满 49 送葱、老人代下单、周末亲子采摘、坏果秒赔、预售冬至饺子、团长排行榜、业主群发红包、减塑自带袋返现、夜宵专场、节气食谱卡、宠物零食专区、公司下午茶团、停车场后备箱集市。",
+  "words": [
+   "怎么让小区里多200个人下单？",
+   "邻居拼单立减 3 元",
+   "团长带娃试吃",
+   "周四固定水果日",
+   "电梯口贴海报",
+   "生日送一斤鸡蛋",
+   "空瓶换积分",
+   "老带新各得 5 元",
+   "做饭直播",
+   "农户溯源小视频",
+   "9 块 9 尝鲜包",
+   "接龙抽免单",
+   "雨天送货上门",
+   "宝妈群互助",
+   "跳蚤市场摆摊",
+   "和快递驿站合作",
+   "满 49 送葱",
+   "老人代下单",
+   "周末亲子采摘",
+   "坏果秒赔",
+   "预售冬至饺子",
+   "团长排行榜",
+   "业主群发红包",
+   "减塑自带袋返现",
+   "夜宵专场",
+   "节气食谱卡",
+   "宠物零食专区",
+   "公司下午茶团",
+   "停车场后备箱集市"
+  ]
+ },
+ {
+  "id": "w3-library-affinity",
+  "set": "practice",
+  "title": "图书馆读者意见亲和图",
+  "ask": "我们收了一堆图书馆读者意见，做成亲和图，每条一张便签，按组框起来，组名做标题。\n【找书】检索机总是死机；书在架上系统却显示借出；分类号看不懂；想要手机导航到书架；新书区藏得太深；同一本书散在两个楼层；缺货书没法订阅提醒\n【座位】占座的包一放一上午；插座太少；靠窗位置夏天晒；预约系统 7 点就抢光；小组讨论没地方；椅子坐久了腰疼；闭馆前 15 分钟就赶人\n【环境】空调太冷；打印机旁很吵；厕所没纸；饮水机只有一台；外放视频没人管；地毯有霉味；WiFi 三楼连不上\n【借还】逾期罚款不提醒；自助机不认旧借书证；续借只能续一次；还书箱满了；丢书赔偿流程太麻烦；寒假想多借几本\n【活动】讲座时间都在上班时段；儿童故事会名额秒没；想要读书会；活动通知只贴在门口；老年人手机课；作家见面会",
+  "words": [
+   "找书",
+   "座位",
+   "环境",
+   "借还",
+   "活动",
+   "检索机总是死机",
+   "书在架上系统却显示借出",
+   "分类号看不懂",
+   "想要手机导航到书架",
+   "新书区藏得太深",
+   "同一本书散在两个楼层",
+   "缺货书没法订阅提醒",
+   "占座的包一放一上午",
+   "插座太少",
+   "靠窗位置夏天晒",
+   "预约系统 7 点就抢光",
+   "小组讨论没地方",
+   "椅子坐久了腰疼",
+   "闭馆前 15 分钟就赶人",
+   "空调太冷",
+   "打印机旁很吵",
+   "厕所没纸",
+   "饮水机只有一台",
+   "外放视频没人管",
+   "地毯有霉味",
+   "WiFi 三楼连不上",
+   "逾期罚款不提醒",
+   "自助机不认旧借书证",
+   "续借只能续一次",
+   "还书箱满了",
+   "丢书赔偿流程太麻烦",
+   "寒假想多借几本",
+   "讲座时间都在上班时段",
+   "儿童故事会名额秒没",
+   "想要读书会",
+   "活动通知只贴在门口",
+   "老年人手机课",
+   "作家见面会"
+  ],
+  "inside": {
+   "找书": [
+    "检索机总是死机",
+    "书在架上系统却显示借出",
+    "分类号看不懂",
+    "想要手机导航到书架",
+    "新书区藏得太深",
+    "同一本书散在两个楼层",
+    "缺货书没法订阅提醒"
+   ],
+   "座位": [
+    "占座的包一放一上午",
+    "插座太少",
+    "靠窗位置夏天晒",
+    "预约系统 7 点就抢光",
+    "小组讨论没地方",
+    "椅子坐久了腰疼",
+    "闭馆前 15 分钟就赶人"
+   ],
+   "环境": [
+    "空调太冷",
+    "打印机旁很吵",
+    "厕所没纸",
+    "饮水机只有一台",
+    "外放视频没人管",
+    "地毯有霉味",
+    "WiFi 三楼连不上"
+   ],
+   "借还": [
+    "逾期罚款不提醒",
+    "自助机不认旧借书证",
+    "续借只能续一次",
+    "还书箱满了",
+    "丢书赔偿流程太麻烦",
+    "寒假想多借几本"
+   ],
+   "活动": [
+    "讲座时间都在上班时段",
+    "儿童故事会名额秒没",
+    "想要读书会",
+    "活动通知只贴在门口",
+    "老年人手机课",
+    "作家见面会"
+   ]
+  }
+ },
+ {
+  "id": "w3-kwl-water",
+  "set": "practice",
+  "title": "水循环 KWL 表",
+  "ask": "三年级科学课《水的循环》，给我一个 KWL 表。三栏标题：K 我已经知道、W 我想知道、L 我学到了。K 栏先填：水会结冰、下雨前天很阴、太阳能把衣服晒干。W 栏填：云为什么不掉下来、雪是怎么来的、海水会不会用完。L 栏空着让学生写，多留几行。",
+  "words": [
+   "水的循环",
+   "我已经知道",
+   "我想知道",
+   "我学到了",
+   "水会结冰",
+   "下雨前天很阴",
+   "太阳能把衣服晒干",
+   "云为什么不掉下来",
+   "雪是怎么来的",
+   "海水会不会用完"
+  ]
+ },
+ {
+  "id": "w3-frayer-prime",
+  "set": "practice",
+  "title": "Frayer model: prime number",
+  "ask": "Frayer model for my Year 6 class. Centre: PRIME NUMBER. Top left, Definition: A whole number greater than 1 with exactly two factors. Top right, Characteristics: 2 is the only even one; There are infinitely many. Bottom left, Examples: 2, 3, 5, 7, 11, 13. Bottom right, Non-examples: 1; 9 = 3 × 3; 51 = 3 × 17.",
+  "words": [
+   "PRIME NUMBER",
+   "Definition",
+   "Characteristics",
+   "Examples",
+   "Non-examples",
+   "A whole number greater than 1 with exactly two factors",
+   "2 is the only even one",
+   "There are infinitely many",
+   "2, 3, 5, 7, 11, 13",
+   "9 = 3 × 3",
+   "51 = 3 × 17"
+  ]
+ },
+ {
+  "id": "w3-cornell-newton",
+  "set": "practice",
+  "title": "牛顿运动定律康奈尔笔记",
+  "ask": "把高一物理「牛顿运动定律」整理成一页康奈尔笔记。左边线索栏、右边笔记栏，一一对应：\n惯性是什么？ —— 牛顿第一定律：不受外力时，物体保持静止或匀速直线运动；惯性大小只看质量，跟速度无关\nF、m、a 什么关系？ —— 第二定律 F = ma，单位 N = kg·m/s²，加速度方向与合外力一致\n作用力和反作用力 —— 大小相等、方向相反、作用在两个物体上，同时产生同时消失\n超重失重 —— 加速度向上则超重，向下则失重；a = g 时完全失重\n易错点 —— 平衡力作用在同一个物体上，别和相互作用力搞混\n最下面总结栏写：力不是维持运动的原因，而是改变运动状态的原因。",
+  "words": [
+   "牛顿运动定律",
+   "惯性",
+   "F = ma",
+   "作用力和反作用力",
+   "超重",
+   "失重",
+   "易错点",
+   "牛顿第一定律",
+   "匀速直线运动",
+   "kg·m/s²",
+   "大小相等",
+   "方向相反",
+   "平衡力",
+   "相互作用力",
+   "力不是维持运动的原因"
+  ]
+ },
+ {
+  "id": "w3-reading-rubric",
+  "set": "practice",
+  "title": "朗读比赛评分表",
+  "ask": "学校朗读比赛要个评分表。横向四个等级：优秀(9–10)、良好(7–8)、合格(5–6)、待提高(0–4)。纵向四个维度，括号里是权重，每格是描述：\n读音准确（40%）：全文无错字、不添字漏字 / 错 1–2 处，能自己改正 / 错 3–5 处，个别字需提示 / 错 6 处以上，多处读不出来\n停顿节奏（25%）：长句断得合理，快慢有变化 / 基本按标点停顿 / 常在词中间断开 / 一字一顿\n情感表达（25%）：语气随内容变化，能打动人 / 有轻重但变化不多 / 语调平平 / 像在念经\n台风仪态（10%）：站姿自然，常看听众 / 偶尔抬头 / 一直盯着稿子 / 扭动、笑场、背对听众",
+  "words": [
+   "优秀",
+   [
+    "9–10",
+    "9-10",
+    "9~10"
+   ],
+   "良好",
+   [
+    "7–8",
+    "7-8",
+    "7~8"
+   ],
+   "合格",
+   [
+    "5–6",
+    "5-6",
+    "5~6"
+   ],
+   "待提高",
+   [
+    "0–4",
+    "0-4",
+    "0~4"
+   ],
+   "40%",
+   "25%",
+   "10%",
+   "读音准确",
+   "停顿节奏",
+   "情感表达",
+   "台风仪态",
+   "全文无错字、不添字漏字",
+   [
+    "错 1–2 处，能自己改正",
+    "错 1-2 处，能自己改正",
+    "错 1~2 处，能自己改正"
+   ],
+   [
+    "错 3–5 处，个别字需提示",
+    "错 3-5 处，个别字需提示",
+    "错 3~5 处，个别字需提示"
+   ],
+   "错 6 处以上，多处读不出来",
+   "长句断得合理，快慢有变化",
+   "基本按标点停顿",
+   "常在词中间断开",
+   "一字一顿",
+   "语气随内容变化，能打动人",
+   "有轻重但变化不多",
+   "语调平平",
+   "像在念经",
+   "站姿自然，常看听众",
+   "偶尔抬头",
+   "一直盯着稿子",
+   "扭动、笑场、背对听众"
+  ]
+ },
+ {
+  "id": "w3-barber-prices",
+  "set": "practice",
+  "title": "理发店价目表",
+  "ask": "店里要贴墙上的价目表，店名「阿强造型」。分三组，价格右对齐（单位元）。剪发：男士快剪 35、女士剪发 68、儿童剪发 30、刘海修剪 10。烫染：冷烫 188起、陶瓷烫 298起、盖白发 128、挑染（每撮） 25。护理：头皮清洁 58、水疗护发 98、干发造型 40。底下小字：学生凭证 8 折，周二会员日。",
+  "words": [
+   "阿强造型",
+   "学生凭证8折",
+   "周二会员日",
+   "剪发",
+   "烫染",
+   "护理",
+   "男士快剪",
+   "35",
+   "女士剪发",
+   "68",
+   "儿童剪发",
+   "30",
+   "刘海修剪",
+   "10",
+   "冷烫",
+   "188起",
+   "陶瓷烫",
+   "298起",
+   "盖白发",
+   "128",
+   "挑染（每撮）",
+   "25",
+   "头皮清洁",
+   "58",
+   "水疗护发",
+   "98",
+   "干发造型",
+   "40"
+  ],
+  "then": {
+   "ask": "男士快剪涨到「39元」，护理里加一个「艾草洗头」45。",
+   "words": [
+    "39",
+    "艾草洗头",
+    "45"
+   ],
+   "absent": [
+    "35"
+   ]
+  }
+ },
+ {
+  "id": "w3-reno-budget",
+  "set": "practice",
+  "title": "装修预算表",
+  "ask": "装修预算和实际花销做个表，列是项目、预算、实际。拆改 8000 / 9200；水电 22000 / 26500；防水 4500 / 4300；泥瓦+瓷砖 31000 / 29800；木工吊顶 12000 / 13600；油漆 9500 / 9500；橱柜 18000 / 21000；卫浴 11000 / 8700；地板 16000 / 15200；家电 35000 / 38900；软装 20000 / 6400。最后一行合计：预算 187000，实际 183100。超支的那几项标红。",
+  "words": [
+   "项目",
+   "预算",
+   "实际",
+   "合计",
+   "187000",
+   "183100",
+   "拆改",
+   "8000",
+   "9200",
+   "水电",
+   "22000",
+   "26500",
+   "防水",
+   "4500",
+   "4300",
+   "泥瓦+瓷砖",
+   "31000",
+   "29800",
+   "木工吊顶",
+   "12000",
+   "13600",
+   "油漆",
+   "9500",
+   "橱柜",
+   "18000",
+   "21000",
+   "卫浴",
+   "11000",
+   "8700",
+   "地板",
+   "16000",
+   "15200",
+   "家电",
+   "35000",
+   "38900",
+   "软装",
+   "20000",
+   "6400"
+  ]
+ },
+ {
+  "id": "w3-git-cheatsheet",
+  "set": "practice",
+  "title": "Git 速查表",
+  "ask": "给实习生做个 git 速查表，密一点的小方块，一个命令一块，下面配一句很短的中文解释（你自己写），同一类同一个颜色并分区。起步：git init、git clone、git config、git remote add。日常：git status、git add -p、git commit -m、git diff --staged、git log --oneline、git stash、git stash pop。分支：git switch -c、git branch -d、git merge --no-ff、git rebase -i、git cherry-pick。同步：git fetch --prune、git pull --rebase、git push -u、git push --force-with-lease。后悔药：git restore、git reset --soft HEAD~1、git revert、git reflog、git commit --amend。",
+  "words": [
+   "起步",
+   "日常",
+   "分支",
+   "同步",
+   "后悔药",
+   "git init",
+   "git clone",
+   "git config",
+   "git remote add",
+   "git status",
+   "git add -p",
+   "git commit -m",
+   "git diff --staged",
+   "git log --oneline",
+   "git stash",
+   "git stash pop",
+   "git switch -c",
+   "git branch -d",
+   "git merge --no-ff",
+   "git rebase -i",
+   "git cherry-pick",
+   "git fetch --prune",
+   "git pull --rebase",
+   "git push -u",
+   "git push --force-with-lease",
+   "git restore",
+   "git reset --soft HEAD~1",
+   "git revert",
+   "git reflog",
+   "git commit --amend"
+  ],
+  "inside": {
+   "起步": [
+    "git init",
+    "git clone",
+    "git config",
+    "git remote add"
+   ],
+   "日常": [
+    "git status",
+    "git add -p",
+    "git commit -m",
+    "git diff --staged",
+    "git log --oneline",
+    "git stash",
+    "git stash pop"
+   ],
+   "分支": [
+    "git switch -c",
+    "git branch -d",
+    "git merge --no-ff",
+    "git rebase -i",
+    "git cherry-pick"
+   ],
+   "同步": [
+    "git fetch --prune",
+    "git pull --rebase",
+    "git push -u",
+    "git push --force-with-lease"
+   ],
+   "后悔药": [
+    "git restore",
+    "git reset --soft HEAD~1",
+    "git revert",
+    "git reflog",
+    "git commit --amend"
+   ]
+  }
+ },
+ {
+  "id": "w3-sudoku",
+  "set": "practice",
+  "title": "数独练习纸",
+  "ask": "画一道数独给我打印，标题「今日数独 · 难度★★」，9×9，3×3 宫线要加粗。题面如下（点表示空格）：\n53..7....\n6..195...\n.98....6.\n8...6...3\n4..8.3..1\n7...2...6\n.6....28.\n...419..5\n....8..79\n下面留一行「用时：____」。",
+  "words": [
+   "今日数独",
+   "难度",
+   "用时"
+  ]
+ },
+ {
+  "id": "w3-crossword-festival",
+  "set": "practice",
+  "title": "节气节日填字游戏",
+  "ask": "给小学生出个填字游戏，主题「传统节日和节气」。左边是正方形的方格盘，要填的格子留白、带小序号，不用的格子涂黑；右边列提示。横向：1. 一年里白天最长的节气（2 字）；3. 月亮最圆的传统节日（3 字）；5. 端午节吃的东西（2 字）。竖向：2. 农历正月初一过的节（2 字）；4. 一年里白天最短的节气（2 字）；6. 冬天北方人爱包来吃的面食（2 字）。答案是夏至、中秋节、粽子这些，格子怎么交叉你来排，答案别写在格子里。",
+  "words": [
+   "传统节日和节气",
+   "横向",
+   "竖向",
+   "一年里白天最长的节气",
+   "月亮最圆的传统节日",
+   "端午节吃的东西",
+   "农历正月初一过的节",
+   "一年里白天最短的节气",
+   "冬天北方人爱包来吃的面食"
+  ]
+ },
+ {
+  "id": "w4-flat-two-bed",
+  "set": "practice",
+  "title": "两室一厅户型图",
+  "ask": "帮我画个两室一厅的户型图，外轮廓 9.6m × 7.8m，墙要有厚度。左上是主卧 3.6m×3.9m，左下是次卧 3.6m×3.3m，右下是客厅 4.5m×4.2m，右上分成厨房 2.4m×2.7m 和卫生间 2.1m×2.7m，中间留个玄关。每个房间的门画出开门弧线，主卧、次卧、客厅要有窗户，入户门在客厅这一侧。房间名和尺寸都标上。",
+  "words": [
+   "主卧",
+   "次卧",
+   "客厅",
+   "厨房",
+   "卫生间",
+   "玄关",
+   "入户门",
+   "9.6m",
+   "7.8m",
+   "3.6m",
+   "3.9m",
+   "3.3m",
+   "4.5m",
+   "4.2m",
+   "2.4m",
+   "2.7m",
+   "2.1m"
+  ],
+  "then": {
+   "ask": "次卧改成「儿童房」，另外在客厅外面加一个 1.5m 进深的「阳台」。",
+   "words": [
+    "儿童房",
+    "阳台",
+    "1.5m"
+   ],
+   "absent": [
+    "次卧"
+   ]
+  }
+ },
+ {
+  "id": "w4-studio-rental",
+  "set": "practice",
+  "title": "出租屋单间平面",
+  "ask": "我租的房子就一个单间，大概这样帮我画一下：长条形的，宽 3 米深 6 米，进门左手边是卫生间（1.5×2 米的样子），右手边是个小灶台，往里走是床，床对面是书桌，最里面一整面是窗户，窗户外头有个晾衣的小阳台。门、窗都画出来，尺寸标个大概就行。",
+  "words": [
+   "卫生间",
+   "灶台",
+   "床",
+   "书桌",
+   "窗户",
+   "阳台",
+   "3",
+   "6"
+  ]
+ },
+ {
+  "id": "w4-madori-1ldk",
+  "set": "practice",
+  "title": "1LDKの間取り図",
+  "ask": "引っ越し先の間取り図を描いてください。1LDKで、全体は横7.2m×縦6.0m。北側に「洋室 6帖」と「浴室」「洗面所」「トイレ」、南側に「LDK 12帖」と「バルコニー」、東側の真ん中に「玄関」があります。壁は厚みをつけて、ドアは開く向きの弧、窓も描いてください。「収納」を洋室の横に一つ。",
+  "words": [
+   "洋室",
+   "6帖",
+   "浴室",
+   "洗面所",
+   "トイレ",
+   "LDK",
+   "12帖",
+   "バルコニー",
+   "玄関",
+   "収納",
+   "7.2m",
+   "6.0m"
+  ]
+ },
+ {
+  "id": "w4-bedroom-12sqm",
+  "set": "practice",
+  "title": "小卧室家具摆放",
+  "ask": "卧室 3.4m×3.6m，门在南墙靠右，窗在北墙正中。要放下：1.5×2.0m 的双人床、两个 0.45m 的床头柜、一个 1.8m 宽 0.6m 深的衣柜、一张 1.2m×0.6m 的书桌和椅子。帮我按比例俯视图摆一下，床边过道至少留 60cm，把过道宽度标出来。",
+  "words": [
+   "双人床",
+   "床头柜",
+   "衣柜",
+   "书桌",
+   "椅子",
+   "门",
+   "窗",
+   "60cm",
+   "3.4m",
+   "3.6m"
+  ]
+ },
+ {
+  "id": "w4-office-open-24",
+  "set": "practice",
+  "title": "24 人办公室工位图",
+  "ask": "We're moving into a new office, 18m x 11m. Draw the floor layout: Engineering pod with 12 desks (E1–E12) along the left, Design pod with 4 desks (D1, D2, D3, D4) by the windows on top, Sales pod with 8 desks (S1–S8) on the right. Also a \"Boardroom\" for 10, two \"Phone booth\" boxes, a \"Kitchen\", a \"Print corner\" and \"Reception\" next to the entrance. Arrow from the entrance showing how visitors get to the Boardroom without walking through Engineering.",
+  "words": [
+   "Engineering",
+   "Design",
+   "Sales",
+   "E1",
+   "E12",
+   "D1",
+   "D2",
+   "D3",
+   "D4",
+   "S1",
+   "S8",
+   "Boardroom",
+   "Phone booth",
+   "Kitchen",
+   "Print corner",
+   "Reception",
+   "18m",
+   "11m"
+  ]
+ },
+ {
+  "id": "w4-wedding-10-tables",
+  "set": "practice",
+  "title": "婚宴座位表",
+  "ask": "帮我排一下婚礼的座位表，圆桌，每桌 8 个人，名字要写在座位旁边。最前面是舞台，中间一条通道（红毯），左右各几桌。\n主桌：新郎周子航、新娘林晓雯、周建国、王秀英、林德明、陈美兰、周爷爷、林奶奶\n男方亲戚1桌：大伯、大伯母、二叔、二婶、小姑、姑父、表哥周磊、表嫂\n男方亲戚2桌：舅舅、舅妈、大姨、大姨父、表弟王浩、表妹王婷、三叔公、三叔婆\n女方亲戚桌：林伯伯、林伯母、林小姨、小姨父、堂姐林悦、堂姐夫、堂弟林凯、外婆\n大学同学桌：张伟、李娜、刘洋、赵敏、孙倩、吴昊、郑爽、冯涛\n公司同事桌：何总、Kevin、Amy、老黄、小马、Jason、董姐、阿珍",
+  "words": [
+   "舞台",
+   "通道",
+   "主桌",
+   "男方亲戚1桌",
+   "男方亲戚2桌",
+   "女方亲戚桌",
+   "大学同学桌",
+   "公司同事桌",
+   "周子航",
+   "林晓雯",
+   "周建国",
+   "王秀英",
+   "林德明",
+   "陈美兰",
+   "周爷爷",
+   "林奶奶",
+   "大伯母",
+   "二叔",
+   "二婶",
+   "小姑",
+   "姑父",
+   "周磊",
+   "表嫂",
+   "舅舅",
+   "舅妈",
+   "大姨父",
+   "王浩",
+   "王婷",
+   "三叔公",
+   "三叔婆",
+   "林伯伯",
+   "林伯母",
+   "林小姨",
+   "小姨父",
+   "林悦",
+   "堂姐夫",
+   "林凯",
+   "外婆",
+   "张伟",
+   "李娜",
+   "刘洋",
+   "赵敏",
+   "孙倩",
+   "吴昊",
+   "郑爽",
+   "冯涛",
+   "何总",
+   "Kevin",
+   "Amy",
+   "老黄",
+   "小马",
+   "Jason",
+   "董姐",
+   "阿珍"
+  ],
+  "then": {
+   "ask": "Kevin 来不了了，把他换成「许晴」；再加一张「儿童桌」，坐豆豆、米米、乐乐、安安。",
+   "words": [
+    "许晴",
+    "儿童桌",
+    "豆豆",
+    "米米",
+    "乐乐",
+    "安安"
+   ],
+   "absent": [
+    "Kevin"
+   ]
+  }
+ },
+ {
+  "id": "w4-class-48",
+  "set": "practice",
+  "title": "七年级三班座位表",
+  "ask": "做一个班级座位表，6 列 8 排，讲台在最前面，第3列和第4列之间留过道，一个座位一个名字。\n第1排：陈一诺 王梓萱 李浩然 张雨桐 刘宇轩 杨欣怡\n第2排：黄子墨 赵可馨 周俊杰 吴思彤 徐天佑 孙梦琪\n第3排：马睿 朱晓彤 胡嘉诚 郭语嫣 何明轩 高若曦\n第4排：林泽宇 罗依诺 郑博文 梁诗涵 谢子豪 宋佳怡\n第5排：唐一鸣 许静雯 韩旭 冯雅琪 邓凯文 曹心悦\n第6排：彭宇航 曾紫涵 肖雨泽 田欣妍 董浩宇 袁梓涵\n第7排：潘立诚 于小雅 蒋文昊 蔡依琳 余嘉豪 杜若彤\n第8排：叶知秋 程子昂 苏念 魏子衿 吕文博 丁香",
+  "words": [
+   "讲台",
+   "过道",
+   "陈一诺",
+   "王梓萱",
+   "李浩然",
+   "张雨桐",
+   "刘宇轩",
+   "杨欣怡",
+   "黄子墨",
+   "赵可馨",
+   "周俊杰",
+   "吴思彤",
+   "徐天佑",
+   "孙梦琪",
+   "马睿",
+   "朱晓彤",
+   "胡嘉诚",
+   "郭语嫣",
+   "何明轩",
+   "高若曦",
+   "林泽宇",
+   "罗依诺",
+   "郑博文",
+   "梁诗涵",
+   "谢子豪",
+   "宋佳怡",
+   "唐一鸣",
+   "许静雯",
+   "韩旭",
+   "冯雅琪",
+   "邓凯文",
+   "曹心悦",
+   "彭宇航",
+   "曾紫涵",
+   "肖雨泽",
+   "田欣妍",
+   "董浩宇",
+   "袁梓涵",
+   "潘立诚",
+   "于小雅",
+   "蒋文昊",
+   "蔡依琳",
+   "余嘉豪",
+   "杜若彤",
+   "叶知秋",
+   "程子昂",
+   "苏念",
+   "魏子衿",
+   "吕文博",
+   "丁香"
+  ]
+ },
+ {
+  "id": "w4-theatre-small",
+  "set": "practice",
+  "title": "小剧场座位图",
+  "ask": "我们小剧场要出一张选座图。舞台在上面，座位弧形排，A 到 H 共 8 排，每排 14 个座，座号 1–14。A、B 排是 VIP 区 380 元（红色），C–F 排 280 元（蓝色），G、H 排 180 元（绿色）。F 排 7、8 号是控台位，不售，打上叉。两边各有一个「安全出口」。",
+  "words": [
+   "舞台",
+   "VIP",
+   "380",
+   "280",
+   "180",
+   "A",
+   "B",
+   "C",
+   "F",
+   "G",
+   "H",
+   "控台",
+   "不售",
+   "安全出口"
+  ]
+ },
+ {
+  "id": "w4-weekend-market",
+  "set": "practice",
+  "title": "周末市集摊位图",
+  "ask": "周末市集的摊位图帮忙画一下，广场是长方形，南边主入口，东边侧入口。一共 20 个摊位，编号 1 到 20：北边靠墙 1-7，中间背靠背两排 8-15，西边 16-20。舞台放东北角，服务台在主入口旁边，还要有「垃圾分类点」「卫生间」。游客推荐路线用虚线从主入口绕一圈回到侧入口出去。\n摊位名：1 手冲咖啡、2 古着、3 陶艺、4 鲜花、5 烤肠、6 旧书、7 黑胶唱片、8 香薰蜡烛、9 宠物用品、10 手工皂。其余空着标「招租中」。",
+  "words": [
+   "主入口",
+   "侧入口",
+   "舞台",
+   "服务台",
+   "垃圾分类点",
+   "卫生间",
+   "手冲咖啡",
+   "古着",
+   "陶艺",
+   "鲜花",
+   "烤肠",
+   "旧书",
+   "黑胶唱片",
+   "香薰蜡烛",
+   "宠物用品",
+   "手工皂",
+   "招租中",
+   "20"
+  ],
+  "then": {
+   "ask": "舞台挪到西北角，3 号摊和 5 号摊对调一下，再在舞台前面加一块「观众区」。",
+   "words": [
+    "观众区"
+   ]
+  }
+ },
+ {
+  "id": "w4-to-my-party",
+  "set": "practice",
+  "title": "来我家的路线",
+  "ask": "周六朋友来家里烧烤，帮我画个怎么走的示意图，不用按比例：出「人民广场地铁站」B 口，沿中山路往北走 300 米，看到「全家便利店」右转进梧桐巷，走 150 米经过一个红色邮筒，再往前到「阳光小区」南门，进门左手第二栋 8 号楼 602。停车的话在小区对面的「万达停车场」。沿途标上 ①②③④。",
+  "words": [
+   "人民广场地铁站",
+   "B 口",
+   "中山路",
+   "300 米",
+   "全家便利店",
+   "梧桐巷",
+   "150 米",
+   "邮筒",
+   "阳光小区",
+   "南门",
+   "8 号楼 602",
+   "万达停车场"
+  ]
+ },
+ {
+  "id": "w4-city-walk-10",
+  "set": "practice",
+  "title": "周日 City Walk 路线",
+  "ask": "帮我把周日 city walk 画成路线图，10 个点按顺序编号：武康大楼 → 密丹公寓 → 巴金故居 → 安福路 → 武康庭 → 张乐平故居 → 思南公馆 → 复兴公园 → 田子坊 → 新天地。相邻两站之间标步行时间：5分钟、8分钟、6分钟、4分钟、12分钟、25分钟、7分钟、15分钟、18分钟。起点终点特别标一下，中午在武康庭吃饭。",
+  "words": [
+   "武康大楼",
+   "密丹公寓",
+   "巴金故居",
+   "安福路",
+   "武康庭",
+   "张乐平故居",
+   "思南公馆",
+   "复兴公园",
+   "田子坊",
+   "新天地",
+   "5分钟",
+   "8分钟",
+   "6分钟",
+   "4分钟",
+   "12分钟",
+   "25分钟",
+   "7分钟",
+   "15分钟",
+   "18分钟",
+   "起点",
+   "终点"
+  ],
+  "links": [
+   [
+    "武康大楼",
+    "密丹公寓"
+   ],
+   [
+    "密丹公寓",
+    "巴金故居"
+   ],
+   [
+    "巴金故居",
+    "安福路"
+   ],
+   [
+    "安福路",
+    "武康庭"
+   ],
+   [
+    "武康庭",
+    "张乐平故居"
+   ],
+   [
+    "张乐平故居",
+    "思南公馆"
+   ],
+   [
+    "思南公馆",
+    "复兴公园"
+   ],
+   [
+    "复兴公园",
+    "田子坊"
+   ],
+   [
+    "田子坊",
+    "新天地"
+   ]
+  ],
+  "then": {
+   "ask": "田子坊人太多不去了，改成「思南书局」，还是排在复兴公园和新天地中间。",
+   "words": [
+    "思南书局",
+    "复兴公园",
+    "新天地"
+   ],
+   "links": [
+    [
+     "复兴公园",
+     "思南书局"
+    ],
+    [
+     "思南书局",
+     "新天地"
+    ]
+   ],
+   "absent": [
+    "田子坊"
+   ],
+   "gone": [
+    "15分钟",
+    "18分钟"
+   ],
+   "cut": []
+  }
+ },
+ {
+  "id": "w4-metro-3-lines",
+  "set": "practice",
+  "title": "三条地铁线路图",
+  "ask": "画一个虚构城市的地铁线路图，站点等距，换乘站画圆环。\n1号线（红）：机场、会展中心、大学城、中心广场、老城、火车站、港口\n2号线（蓝）：西山公园、体育馆、中心广场、金融城、软件园、东湖\n3号线（绿）：北郊、动物园、大学城、博物馆、金融城、南站\n换乘站是中心广场、大学城、金融城。",
+  "words": [
+   "1号线",
+   "2号线",
+   "3号线",
+   "机场",
+   "会展中心",
+   "大学城",
+   "中心广场",
+   "老城",
+   "火车站",
+   "港口",
+   "西山公园",
+   "体育馆",
+   "金融城",
+   "软件园",
+   "东湖",
+   "北郊",
+   "动物园",
+   "博物馆",
+   "南站"
+  ],
+  "links": [
+   [
+    "机场",
+    "会展中心"
+   ],
+   [
+    "火车站",
+    "港口"
+   ],
+   [
+    "西山公园",
+    "体育馆"
+   ],
+   [
+    "软件园",
+    "东湖"
+   ],
+   [
+    "北郊",
+    "动物园"
+   ],
+   [
+    "金融城",
+    "南站"
+   ]
+  ]
+ },
+ {
+  "id": "w4-sales-territory",
+  "set": "practice",
+  "title": "华东销售片区图",
+  "ask": "画个华东大区的销售分区示意图，省份轮廓大致像就行，别画成方块：上海、江苏、浙江、安徽、山东、福建、江西。上海+江苏归「王磊」，浙江+福建归「陈静」，安徽+江西归「刘强」，山东归「赵敏」，每个人一种颜色。大客户打点：苏州、宁波、合肥、青岛、厦门。",
+  "words": [
+   "上海",
+   "江苏",
+   "浙江",
+   "安徽",
+   "山东",
+   "福建",
+   "江西",
+   "王磊",
+   "陈静",
+   "刘强",
+   "赵敏",
+   "苏州",
+   "宁波",
+   "合肥",
+   "青岛",
+   "厦门"
+  ]
+ },
+ {
+  "id": "w4-bakery-delivery",
+  "set": "practice",
+  "title": "蛋糕店配送范围",
+  "ask": "我蛋糕店的配送范围图：店在中间，大概三圈不规则的区域——「30分钟达」免配送费，「1小时达」配送费 8 元，「预约配送」15 元。北边被「清水河」挡住，河对岸只能走「解放桥」。标几个常送的地方：锦绣花园、实验小学、市第一医院、万象城、高新软件园。",
+  "words": [
+   "30分钟达",
+   "1小时达",
+   "预约配送",
+   "8 元",
+   "15 元",
+   "清水河",
+   "解放桥",
+   "锦绣花园",
+   "实验小学",
+   "市第一医院",
+   "万象城",
+   "高新软件园"
+  ]
+ },
+ {
+  "id": "w4-kids-treasure",
+  "set": "practice",
+  "title": "生日寻宝图",
+  "ask": "儿子 6 岁生日要玩寻宝游戏，帮我画张藏宝图，要有点海盗风：起点是「大门口的脚垫」，虚线依次经过「鞋柜怪兽洞」「沙发大山」「冰箱雪原」「浴缸海洋」「阳台丛林」，最后在「爸爸的书桌底下」打个大大的 X。角上画个指南针。",
+  "words": [
+   "大门口的脚垫",
+   "鞋柜怪兽洞",
+   "沙发大山",
+   "冰箱雪原",
+   "浴缸海洋",
+   "阳台丛林",
+   "爸爸的书桌底下",
+   [
+    "X",
+    "×",
+    "✕",
+    "✖",
+    "❌"
+   ]
+  ],
+  "links": [
+   [
+    "大门口的脚垫",
+    "鞋柜怪兽洞"
+   ],
+   [
+    "鞋柜怪兽洞",
+    "沙发大山"
+   ],
+   [
+    "沙发大山",
+    "冰箱雪原"
+   ],
+   [
+    "冰箱雪原",
+    "浴缸海洋"
+   ],
+   [
+    "浴缸海洋",
+    "阳台丛林"
+   ],
+   [
+    "阳台丛林",
+    "爸爸的书桌底下"
+   ]
+  ]
+ },
+ {
+  "id": "w4-campus-freshman",
+  "set": "practice",
+  "title": "新生报到导览图",
+  "ask": "迎新用的校园导览图：南门进来是「迎新广场」，往北中轴线上依次是「图书馆」「钟楼」「大礼堂」；西边是「第一教学楼」「理工实验楼」「西区食堂」；东边是「学生公寓 1-6 号」「东区食堂」「校医院」「田径场」；东北角有个「镜湖」。用虚线标出报到路线：南门 → 迎新广场 → 大礼堂（领材料）→ 学生公寓 → 东区食堂（办饭卡）。",
+  "words": [
+   "南门",
+   "迎新广场",
+   "图书馆",
+   "钟楼",
+   "大礼堂",
+   "第一教学楼",
+   "理工实验楼",
+   "西区食堂",
+   "学生公寓",
+   "东区食堂",
+   "校医院",
+   "田径场",
+   "镜湖",
+   "领材料",
+   "办饭卡"
+  ],
+  "links": [
+   [
+    "南门",
+    "迎新广场"
+   ],
+   [
+    "迎新广场",
+    "大礼堂"
+   ],
+   [
+    "大礼堂",
+    "学生公寓"
+   ],
+   [
+    "学生公寓",
+    "东区食堂"
+   ]
+  ]
+ },
+ {
+  "id": "w4-drink-shelf",
+  "set": "practice",
+  "title": "饮料货架陈列图",
+  "ask": "便利店饮料货架陈列图，正面看，4 层。最上层：功能饮料——红牛 4 个排面、东鹏特饮 3 个排面；第二层：茶——东方树叶 4、乌龙茶 3、冰红茶 3；第三层：水——农夫山泉 6、怡宝 4；最下层：大瓶装——可乐 2L 3、雪碧 2L 3、果粒橙 1.25L 2。每个色块上写品名，层与层标「黄金视线层」在第二层。",
+  "words": [
+   "功能饮料",
+   "红牛",
+   "东鹏特饮",
+   "东方树叶",
+   "乌龙茶",
+   "冰红茶",
+   "农夫山泉",
+   "怡宝",
+   "可乐 2L",
+   "雪碧 2L",
+   "果粒橙 1.25L",
+   "黄金视线层"
+  ]
+ },
+ {
+  "id": "w4-rack-42u",
+  "set": "practice",
+  "title": "机房 42U 机柜图",
+  "ask": "画一个 42U 机柜的上架图，U 位从下往上编号。U1-U4：UPS；U5-U6：UPS 电池包；U10-U11：db-01；U12-U13：db-02；U15、U16、U17、U18 各一台 1U 的 web-01、web-02、web-03、web-04；U20-U23：存储阵列 NAS-A；U38：核心交换机 SW-CORE；U39：接入交换机 SW-ACC；U40：防火墙 FW-01；U41：配线架；U42：理线器。空的 U 位标出来，整柜功耗写「≈4.8 kW / 上限 6 kW」。",
+  "words": [
+   "42U",
+   "U1",
+   "U42",
+   "UPS",
+   "电池包",
+   "db-01",
+   "db-02",
+   "web-01",
+   "web-02",
+   "web-03",
+   "web-04",
+   "NAS-A",
+   "SW-CORE",
+   "SW-ACC",
+   "FW-01",
+   "配线架",
+   "理线器",
+   "4.8 kW",
+   "6 kW"
+  ],
+  "then": {
+   "ask": "db-02 下面空的那个 U14 加一台「jump-01」，NAS-A 再往上扩一个 2U 的扩展柜「JBOD-1」。",
+   "words": [
+    "jump-01",
+    "JBOD-1",
+    "U14"
+   ]
+  }
+ },
+ {
+  "id": "w4-basketball-pnr",
+  "set": "practice",
+  "title": "篮球挡拆战术",
+  "ask": "教小孩打挡拆，半场篮球战术板：5 个进攻球员标 PG、SG、SF、PF、C，5 个防守用 X1-X5。C 上来给 PG 挡人，PG 运球绕过掩护突向篮下，C 挡完顺下，SG 拉到底角接应。运球用波浪线或别的区分开，跑动和传球也要区分，旁边给个图例。",
+  "words": [
+   "PG",
+   "SG",
+   "SF",
+   "PF",
+   "C",
+   "X1",
+   "X5"
+  ]
+ },
+ {
+  "id": "w4-band-stage-plot",
+  "set": "practice",
+  "title": "乐队舞台站位图",
+  "ask": "下周演出要给场地方发 stage plot，俯视图，观众在下面。鼓在后排中间，贝斯手在鼓左前方带一个贝斯箱头，吉他手在右前方带 Marshall 音箱，键盘在最右边，主唱在前排正中。每人前面一个返送监听（MON 1 到 MON 4，鼓手单独 MON 5），标清楚 DI×2、麦克风 ×3，后面要一个 220V 插排。",
+  "words": [
+   "观众",
+   "鼓",
+   "贝斯",
+   "吉他",
+   "Marshall",
+   "键盘",
+   "主唱",
+   "MON 1",
+   "MON 4",
+   "MON 5",
+   "DI×2",
+   "220V"
+  ]
+ },
+ {
+  "id": "w4-dance-formation",
+  "set": "practice",
+  "title": "年会舞蹈队形变换",
+  "ask": "年会节目排队形，8 个人：小美、阿强、大刘、Lily、晓东、婷婷、老周、Coco。开场是两排各 4 人（小美、阿强、大刘、Lily 前排），副歌时变成一个 V 字，小美在最前面尖上。画两张对比，用箭头表示谁往哪儿走。",
+  "words": [
+   "小美",
+   "阿强",
+   "大刘",
+   "Lily",
+   "晓东",
+   "婷婷",
+   "老周",
+   "Coco",
+   "开场",
+   "副歌"
+  ]
+ },
+ {
+  "id": "w4-food-app-3",
+  "set": "practice",
+  "title": "外卖 App 三屏线框图",
+  "ask": "画一个外卖 App 的线框图，三个手机屏并排：\n首页：顶部定位「科技园A座」和搜索框，一排分类图标（美食、超市、买药、鲜花），banner 占位图，下面是商家列表，每项有图片占位、店名、评分、起送价；底部标签栏「首页 订单 我的」。\n商家详情：返回按钮、店铺头图、左侧菜品分类、右侧菜品列表带「+」，底部购物车栏和「去结算」。\n确认订单：收货地址卡片、商品清单、「备注」输入框、支付方式单选（微信、支付宝）、「提交订单」按钮。\n从首页点商家到详情页，点去结算到确认订单，用箭头连起来。",
+  "words": [
+   "首页",
+   "科技园A座",
+   "搜索",
+   "美食",
+   "超市",
+   "买药",
+   "鲜花",
+   "评分",
+   "起送价",
+   "订单",
+   "我的",
+   "商家详情",
+   "返回",
+   "购物车",
+   "去结算",
+   "确认订单",
+   "收货地址",
+   "备注",
+   "微信",
+   "支付宝",
+   "提交订单"
+  ],
+  "links": [
+   [
+    "首页",
+    "商家详情"
+   ],
+   [
+    "商家详情",
+    "确认订单"
+   ]
+  ],
+  "inside": {
+   "确认订单": [
+    "收货地址",
+    "备注",
+    "微信",
+    "支付宝",
+    "提交订单"
+   ]
+  }
+ },
+ {
+  "id": "w4-saas-settings",
+  "set": "practice",
+  "title": "Billing settings wireframe",
+  "ask": "Wireframe a desktop web app settings page, browser frame. Left sidebar: Profile, Team, Billing (selected), API keys, Notifications. Main area: a card \"Current plan\" showing Pro, $20 / month, with a \"Change plan\" button; a card \"Payment method\" with card ending 4242 and \"Update\"; a table \"Invoices\" with columns Date, Amount, Status, and 3 rows with a Download link; at the bottom a danger zone with \"Cancel subscription\".",
+  "words": [
+   "Profile",
+   "Team",
+   "Billing",
+   "API keys",
+   "Notifications",
+   "Current plan",
+   "Pro",
+   "$20 / month",
+   "Change plan",
+   "Payment method",
+   "4242",
+   "Update",
+   "Invoices",
+   "Date",
+   "Amount",
+   "Status",
+   "Download",
+   "Cancel subscription"
+  ],
+  "inside": {
+   "Current plan": [
+    "Change plan"
+   ],
+   "Payment method": [
+    "4242",
+    "Update"
+   ]
+  },
+  "then": {
+   "ask": "Add a \"Usage\" card between Current plan and Payment method with a progress bar reading \"8,200 / 10,000 requests\".",
+   "words": [
+    "Usage",
+    "8,200 / 10,000 requests"
+   ]
+  }
+ },
+ {
+  "id": "w4-led-series",
+  "set": "practice",
+  "title": "LED 限流电路",
+  "ask": "画个最简单的电路图：9V 电池、开关 S1、限流电阻 R1 470Ω、红色 LED1，串成一个回路，用标准符号，正负极标出来。",
+  "words": [
+   "9V",
+   "S1",
+   [
+    "R1",
+    "R1 470Ω"
+   ],
+   [
+    "R1 470Ω",
+    "470Ω"
+   ],
+   "LED1"
+  ],
+  "links": [
+   [
+    "S1",
+    "LED1"
+   ]
+  ]
+ },
+ {
+  "id": "w4-moving-truck",
+  "set": "practice",
+  "title": "搬家货车装车图",
+  "ask": "搬家用的厢货内部 4.2m×1.9m，帮我画俯视装车图，看看怎么塞得下：冰箱 0.7×0.7、洗衣机 0.6×0.6、双人床垫 2.0×1.5（可以靠侧壁立着，算 2.0×0.3）、三人沙发 2.1×0.9、书桌 1.4×0.7、大纸箱 0.6×0.4 一共 12 个（编号 箱1-箱12）。车门在车尾，易碎的先别放门口。",
+  "words": [
+   "冰箱",
+   "洗衣机",
+   "床垫",
+   "沙发",
+   "书桌",
+   "箱1",
+   "箱12",
+   "车门",
+   "4.2m",
+   "1.9m"
+  ]
+ },
+ {
+  "id": "w4-bookshelf-cut",
+  "set": "practice",
+  "title": "书架尺寸图",
+  "ask": "我想自己打个书架，帮画正视图和侧视图带尺寸线：总高 1800，总宽 800，深 280，板厚 18，一共 5 层，最下面那层高 400 放大开本，其余几层平分。单位 mm。旁边列个下料清单：侧板 2 块、顶底板、层板、背板。",
+  "words": [
+   "正视图",
+   "侧视图",
+   "1800",
+   "800",
+   "280",
+   "18",
+   "400",
+   "mm",
+   "下料清单",
+   "侧板",
+   "层板",
+   "背板"
+  ]
+ },
+ {
+  "id": "w5-venn-ikigai",
+  "set": "practice",
+  "title": "人生意义韦恩图",
+  "ask": "画一个 ikigai 的韦恩图，四个半透明的圆互相交叠：「你热爱的」「你擅长的」「世界需要的」「能让你赚钱的」。两两重叠的地方分别写「热情」（热爱+擅长）、「使命」（热爱+世界需要）、「专业」（擅长+赚钱）、「职业」（世界需要+赚钱），正中间四个圆都盖到的地方写「生き甲斐」。重叠的字要放在对应的交叉区域里。",
+  "words": [
+   "你热爱的",
+   "你擅长的",
+   "世界需要的",
+   "能让你赚钱的",
+   "热情",
+   "使命",
+   "专业",
+   "职业",
+   "生き甲斐"
+  ]
+ },
+ {
+  "id": "w5-venn-design-thinking",
+  "set": "practice",
+  "title": "Innovation sweet spot",
+  "ask": "Draw a Venn diagram with three translucent overlapping circles for a design workshop: \"Desirability (people)\", \"Feasibility (tech)\" and \"Viability (business)\". Put \"Usable prototype\" where Desirability meets Feasibility, \"Sticky but broke\" where Desirability meets Viability, \"Efficient, unwanted\" where Feasibility meets Viability, and \"Innovation sweet spot\" right in the middle.",
+  "words": [
+   "Desirability",
+   "Feasibility",
+   "Viability",
+   "Usable prototype",
+   "Sticky but broke",
+   "Efficient, unwanted",
+   "Innovation sweet spot"
+  ],
+  "then": {
+   "ask": "Nice. Under the Desirability circle's title add \"interviews: n=24\", and also write \"MVP goes here\" next to the middle.",
+   "words": [
+    "interviews: n=24",
+    "MVP goes here"
+   ]
+  }
+ },
+ {
+  "id": "w5-golden-circle",
+  "set": "practice",
+  "title": "茶饮品牌黄金圈",
+  "ask": "我们做新中式茶饮的，帮我画个黄金圈，三个套在一起的同心圆。最里圈「Why：让年轻人重新爱上喝茶」，中间一圈「How：原叶现萃、当天鲜奶、0 植脂末」，最外圈「What：18 款现制茶饮 + 茶叶礼盒」。字写在各自的圈环里，别压到线。",
+  "words": [
+   "让年轻人重新爱上喝茶",
+   "原叶现萃",
+   "当天鲜奶",
+   "0 植脂末",
+   "18 款现制茶饮",
+   "茶叶礼盒",
+   "Why",
+   "How",
+   "What"
+  ]
+ },
+ {
+  "id": "w5-food-pyramid",
+  "set": "practice",
+  "title": "儿童膳食宝塔",
+  "ask": "给幼儿园画一个膳食宝塔，金字塔形，从下往上 5 层越来越窄：最底层「谷薯类」，第二层「蔬菜水果」，第三层「鱼禽肉蛋」，第四层「奶和豆制品」，塔尖「油和盐」。每层右边用引线标每天的量：谷薯类 100~150g，蔬菜水果 300~400g，鱼禽肉蛋 70~105g，奶和豆制品 350~500g，油和盐「油 25g 以内、盐 <3g」。旁边再画个小水杯写「饮水 600~800ml」。",
+  "words": [
+   "谷薯类",
+   "蔬菜水果",
+   "鱼禽肉蛋",
+   "奶和豆制品",
+   "油和盐",
+   [
+    "100~150g",
+    "100-150g",
+    "100–150g"
+   ],
+   [
+    "300~400g",
+    "300-400g",
+    "300–400g"
+   ],
+   [
+    "70~105g",
+    "70-105g",
+    "70–105g"
+   ],
+   [
+    "350~500g",
+    "350-500g",
+    "350–500g"
+   ],
+   "油 25g 以内",
+   "盐 <3g",
+   [
+    "600~800ml",
+    "600-800ml",
+    "600–800ml"
+   ]
+  ]
+ },
+ {
+  "id": "w5-funnel-ecom",
+  "set": "practice",
+  "title": "双11转化漏斗",
+  "ask": "帮我画个漏斗图复盘双11：「曝光」1,200,000，「点击商品页」186,000（15.5%），「加入购物车」41,000（22.0%），「提交订单」18,600（45.4%），「支付成功」15,200（81.7%），「7天未退货」12,900（84.9%）。每层从上到下越来越窄，层里写名称和人数，两层之间的右侧写转化率。最下面加一句结论：「加购到下单掉得最狠」。",
+  "words": [
+   "曝光",
+   "1,200,000",
+   "点击商品页",
+   "186,000",
+   "15.5%",
+   "加入购物车",
+   "41,000",
+   "22.0%",
+   "提交订单",
+   "18,600",
+   "45.4%",
+   "支付成功",
+   "15,200",
+   "81.7%",
+   "7天未退货",
+   "12,900",
+   "84.9%",
+   "加购到下单掉得最狠"
+  ]
+ },
+ {
+  "id": "w5-iceberg-tantrum",
+  "set": "practice",
+  "title": "孩子发脾气的冰山",
+  "ask": "画个冰山模型讲孩子为什么发脾气。水面上露出来的小尖角是「行为：摔东西、大哭、说“我讨厌你”」。水面下很大的一块从浅到深分四层：「感受」（委屈、生气、害怕）、「观点」（大人从来不听我的）、「期待」（希望被先问一下）、「渴望」（被看见、被爱）。要有一条明显的水平面线。",
+  "words": [
+   "行为",
+   "摔东西",
+   "大哭",
+   "我讨厌你",
+   "感受",
+   "委屈",
+   "生气",
+   "害怕",
+   "观点",
+   "大人从来不听我的",
+   "期待",
+   "希望被先问一下",
+   "渴望",
+   "被看见",
+   "被爱"
+  ]
+ },
+ {
+  "id": "w5-maturity-data",
+  "set": "practice",
+  "title": "数据治理成熟度",
+  "ask": "做个数据治理成熟度的阶梯图，五级台阶从左下往右上爬：「L1 初始级：靠个人经验，Excel 满天飞」「L2 可重复级：有数仓雏形，口径靠口头约定」「L3 已定义级：指标字典 + 数据 Owner 制度」「L4 量化管理级：质量 SLA ≥ 99.5%，自动告警」「L5 持续优化级：AI 辅助治理、数据即产品」。在第 2 级上插个小旗子写「我们现在在这」。",
+  "words": [
+   "L1 初始级",
+   "Excel 满天飞",
+   "L2 可重复级",
+   "口径靠口头约定",
+   "L3 已定义级",
+   "指标字典",
+   "数据 Owner",
+   "L4 量化管理级",
+   "质量 SLA ≥ 99.5%",
+   "L5 持续优化级",
+   "数据即产品",
+   "我们现在在这"
+  ]
+ },
+ {
+  "id": "w5-handwash",
+  "set": "practice",
+  "title": "洗手七步法",
+  "ask": "幼儿园要贴墙上的，帮我画个洗手七步法，大概这样：一排（放不下就两排）7 个大数字，每个下面画个小手的简笔画加一个字：1 内、2 外、3 夹、4 弓、5 大、6 立、7 腕。最上面来个标题「小手洗干净」，最下面写「每步至少搓够 5 下哦～」",
+  "words": [
+   "小手洗干净",
+   "内",
+   "外",
+   "夹",
+   "弓",
+   "大",
+   "立",
+   "腕",
+   "每步至少搓够 5 下哦"
+  ]
+ },
+ {
+  "id": "w5-bar-grouped",
+  "set": "practice",
+  "title": "社团报名两年对比",
+  "ask": "画一个分组柱状图，标题「社团报名人数：2025 vs 2026」。横轴 8 个社团，每个社团两根柱子（2025 / 2026）：篮球 64/71，足球 58/49，街舞 33/62，合唱 41/38，机器人 27/55，动漫 72/69，辩论 19/24，书法 22/17。纵轴从 0 开始带刻度，每根柱子顶上标数字，要有图例。柱子高度得按数值来。",
+  "words": [
+   "社团报名人数",
+   "2025",
+   "2026",
+   "篮球",
+   "足球",
+   "街舞",
+   "合唱",
+   "机器人",
+   "动漫",
+   "辩论",
+   "书法",
+   "64",
+   "71",
+   "58",
+   "49",
+   "33",
+   "62",
+   "41",
+   "38",
+   "27",
+   "55",
+   "72",
+   "69",
+   "19",
+   "24",
+   "22",
+   "17"
+  ]
+ },
+ {
+  "id": "w5-line-loss",
+  "set": "practice",
+  "title": "训练曲线",
+  "ask": "帮我把这组实验结果画成折线图，横轴 epoch，纵轴 loss（0 到 2.5）。epoch 是 1、5、10、15、20、25、30。train loss：2.31, 1.42, 0.88, 0.61, 0.43, 0.31, 0.22；val loss：2.35, 1.51, 1.02, 0.83, 0.79, 0.86, 0.97。两条线用不同颜色、带图例，在 val loss 最低点（epoch 20，0.79）旁边标一句「early stop 应该停在这」。",
+  "words": [
+   "epoch",
+   "loss",
+   "train loss",
+   "val loss",
+   "0.79",
+   "early stop 应该停在这"
+  ]
+ },
+ {
+  "id": "w5-area-energy",
+  "set": "practice",
+  "title": "Electricity mix",
+  "ask": "Make me a stacked area chart titled \"Island grid: electricity by source (GWh)\". Years on the x-axis: 2005, 2010, 2015, 2020, 2025. Diesel: 420, 390, 310, 220, 130. Wind: 5, 30, 85, 160, 240. Solar: 0, 4, 28, 95, 210. Battery discharge: 0, 0, 2, 18, 64. Label the axes and put each source's name on its band or in a legend.",
+  "words": [
+   "Island grid: electricity by source",
+   "GWh",
+   "2005",
+   "2010",
+   "2015",
+   "2020",
+   "2025",
+   "Diesel",
+   "Wind",
+   "Solar",
+   "Battery discharge"
+  ],
+  "then": {
+   "ask": "Add a dashed vertical marker at 2020 labelled \"Undersea cable fault\", and a note: \"2025 diesel share: 20%\".",
+   "words": [
+    "Undersea cable fault",
+    "2025 diesel share: 20%"
+   ]
+  }
+ },
+ {
+  "id": "w5-radar-students",
+  "set": "practice",
+  "title": "两个学生的能力雷达",
+  "ask": "画雷达图，6 个轴：语文、数学、英语、物理、体育、美术，满分 100。小明：82、95、70、91、55、40；小红：93、72、96、64、80、88。两个多边形半透明填色叠在一起，带图例和刻度圈（20、40、60、80、100）。",
+  "words": [
+   "语文",
+   "数学",
+   "英语",
+   "物理",
+   "体育",
+   "美术",
+   "小明",
+   "小红",
+   "20",
+   "40",
+   "60",
+   "80",
+   "100"
+  ],
+  "then": {
+   "ask": "再加一个同学「小刚」：60、68、55、75、98、50，也叠上去。",
+   "words": [
+    "小刚"
+   ]
+  }
+ },
+ {
+  "id": "w5-heatmap-gym",
+  "set": "practice",
+  "title": "健身房客流热力图",
+  "ask": "做个热力图看健身房什么时候最挤。列是时段：早上、中午、下午、傍晚、晚上；行是周一到周日。数据（人次）：周一 12、35、28、41、66；周二 10、31、25、39、58；周三 14、38、30、44、61；周四 11、33、27、47、72；周五 9、29、36、59、93；周六 21、54、67、81、97；周日 18、49、63、70、52。格子颜色越深人越多，每格里写上数字，右边放个色阶图例。",
+  "words": [
+   "早上",
+   "中午",
+   "下午",
+   "傍晚",
+   "晚上",
+   "周一",
+   "周二",
+   "周三",
+   "周四",
+   "周五",
+   "周六",
+   "周日",
+   "9",
+   "10",
+   "11",
+   "12",
+   "14",
+   "18",
+   "21",
+   "25",
+   "27",
+   "28",
+   "29",
+   "30",
+   "31",
+   "33",
+   "35",
+   "36",
+   "38",
+   "39",
+   "41",
+   "44",
+   "47",
+   "49",
+   "52",
+   "54",
+   "58",
+   "59",
+   "61",
+   "63",
+   "66",
+   "67",
+   "70",
+   "72",
+   "81",
+   "93",
+   "97"
+  ]
+ },
+ {
+  "id": "w5-bubble-products",
+  "set": "practice",
+  "title": "耳机产品气泡图",
+  "ask": "画气泡图分析我们的耳机产品线：横轴价格（元），纵轴用户评分（3.5~5.0），气泡大小代表月销量。蓝牙耳机 A1：199 元、4.5 分、月销 3.2万；头戴降噪 Pro：1299 元、4.8 分、月销 0.6万；运动耳挂 S：349 元、4.1 分、月销 1.1万；骨传导 Run：699 元、3.9 分、月销 0.4万；游戏耳机 G7：459 元、4.3 分、月销 0.9万；儿童护耳款：129 元、4.6 分、月销 0.3万；入耳有线 C：59 元、4.0 分、月销 5.8万；开放式 Clip：899 元、4.4 分、月销 0.8万；会议耳麦 M2：529 元、3.6 分、月销 0.2万；旗舰 TWS X：1799 元、4.7 分、月销 0.5万。每个气泡旁边标型号名。",
+  "words": [
+   "价格",
+   "评分",
+   "蓝牙耳机 A1",
+   "头戴降噪 Pro",
+   "运动耳挂 S",
+   "骨传导 Run",
+   "游戏耳机 G7",
+   "儿童护耳款",
+   "入耳有线 C",
+   "开放式 Clip",
+   "会议耳麦 M2",
+   "旗舰 TWS X"
+  ]
+ },
+ {
+  "id": "w5-storyboard-ad",
+  "set": "practice",
+  "title": "保温杯广告分镜",
+  "ask": "我要拍一个 30 秒的保温杯短视频，帮我画分镜，6 个格子两行三列，每格一个草图，下面写镜头说明：镜1「清晨，闹钟响，手忙脚乱倒热水（特写 3s）」；镜2「挤地铁，杯子在包里被压来压去（中景 5s）」；镜3「开了三小时会，拧开还冒热气（特写 5s）」；镜4「下班爬山，山顶风很大（远景 6s）」；镜5「倒出来一杯姜茶递给朋友（双人 6s）」；镜6「产品定格 + 字幕：12 小时后，还烫嘴（5s）」。",
+  "words": [
+   "镜1",
+   "镜2",
+   "镜3",
+   "镜4",
+   "镜5",
+   "镜6",
+   "手忙脚乱倒热水",
+   "挤地铁",
+   "开了三小时会",
+   "下班爬山",
+   "姜茶递给朋友",
+   "12 小时后，还烫嘴"
+  ]
+ },
+ {
+  "id": "w5-plant-cell",
+  "set": "practice",
+  "title": "植物细胞结构图",
+  "ask": "上生物课用，画一个植物细胞的结构示意图：外面是方一点的细胞壁，里面套着细胞膜，中间一个很大的液泡，旁边有细胞核（里面有核仁），几个椭圆的叶绿体、线粒体，还有内质网、高尔基体、核糖体、细胞质。每个结构用引线指到图外写名字，引线不要交叉。",
+  "words": [
+   "细胞壁",
+   "细胞膜",
+   "液泡",
+   "细胞核",
+   "核仁",
+   "叶绿体",
+   "线粒体",
+   "内质网",
+   "高尔基体",
+   "核糖体",
+   "细胞质"
+  ]
+ },
+ {
+  "id": "w5-incline-forces",
+  "set": "practice",
+  "title": "Block on an incline",
+  "ask": "Sketch a physics diagram: a wooden block resting on a ramp inclined at θ = 30°. Draw force arrows from the block's centre labelled \"mg = 49 N\" (straight down), \"N = 42.4 N\" (perpendicular to the ramp) and \"f = 24.5 N\" (up along the ramp). Show the two components of gravity as dashed arrows labelled \"mg sinθ\" and \"mg cosθ\", and mark the angle at the foot of the ramp. Caption: \"m = 5 kg, at rest\".",
+  "words": [
+   "θ = 30°",
+   "mg = 49 N",
+   "N = 42.4 N",
+   "f = 24.5 N",
+   "mg sinθ",
+   "mg cosθ",
+   "m = 5 kg, at rest"
+  ]
+ },
+ {
+  "id": "w5-geo-circumcircle",
+  "set": "practice",
+  "title": "直角三角形外接圆",
+  "ask": "画个几何图：直角三角形 ABC，∠C = 90°，AC = 6，BC = 8，AB = 10。画出它的外接圆，圆心 O 在斜边 AB 中点上，连接 CO，从 C 向 AB 作高 CD（D 是垂足）。标上各点字母、直角符号和边长，右下角写「R = 5，CD = 4.8」。比例要对。",
+  "words": [
+   "A",
+   "B",
+   "C",
+   "O",
+   "D",
+   "6",
+   "8",
+   "10",
+   "R = 5",
+   "CD = 4.8"
+  ]
+ },
+ {
+  "id": "w5-function-graph",
+  "set": "practice",
+  "title": "二次函数与直线",
+  "ask": "在坐标系里画 y = x² − 2x − 3 和 y = x − 3 两个图像，x 从 -3 到 5，带刻度和箭头。标出抛物线顶点 (1, -4)、与 x 轴交点 (-1, 0) 和 (3, 0)，以及两条线的交点 (0, -3)、(3, 0)。曲线旁边写各自的解析式。",
+  "words": [
+   [
+    "y = x² − 2x − 3",
+    "y = x² - 2x - 3"
+   ],
+   [
+    "y = x − 3",
+    "y = x - 3"
+   ],
+   [
+    "(1, -4)",
+    "(1, −4)"
+   ],
+   [
+    "(-1, 0)",
+    "(−1, 0)"
+   ],
+   "(3, 0)",
+   [
+    "(0, -3)",
+    "(0, −3)"
+   ]
+  ],
+  "then": {
+   "ask": "把直线下方、抛物线上方围成的那块涂上阴影，旁边写「S = 9/2」，再画出对称轴虚线标「x = 1」。",
+   "words": [
+    "S = 9/2",
+    "x = 1"
+   ]
+  }
+ },
+ {
+  "id": "w5-fractions-kids",
+  "set": "practice",
+  "title": "分数启蒙",
+  "ask": "给二年级的娃画几个分数条帮他理解，从上到下四条一样长的长条：第一条整条写「1」，第二条平分 2 份每份写 1/2，第三条平分 4 份写 1/4，第四条平分 8 份写 1/8。下面再画一条 0 到 1 的数轴，在 3/4 的位置点个红点。最底下画 8 个苹果，圈出其中 6 个，写「8 个里面的 6 个 = 3/4」。",
+  "words": [
+   "1/2",
+   "1/4",
+   "1/8",
+   "3/4",
+   "8 个里面的 6 个 = 3/4"
+  ]
+ },
+ {
+  "id": "w5-mood-cafe",
+  "set": "practice",
+  "title": "海边书店咖啡馆情绪板",
+  "ask": "帮我拼一个情绪板，给一家海边的书店咖啡馆找感觉。三块区域分别框起来：「色板」里放 5 个色块并写色号 #F4EFE6、#C9B79C、#7A9E9F、#2F4858、#E07A5F；「画面」里放几张小插图当图片占位：「旧木书架」「窗外的灯塔」「冒热气的手冲」「打盹的橘猫」；「关键词」里贴几张便签：慢、咸咸的风、纸张味道、不赶时间。右下角手写一句「像在外婆家过暑假」。",
+  "words": [
+   "色板",
+   "画面",
+   "关键词",
+   "#F4EFE6",
+   "#C9B79C",
+   "#7A9E9F",
+   "#2F4858",
+   "#E07A5F",
+   "旧木书架",
+   "窗外的灯塔",
+   "冒热气的手冲",
+   "打盹的橘猫",
+   "慢",
+   "咸咸的风",
+   "纸张味道",
+   "不赶时间",
+   "像在外婆家过暑假"
+  ],
+  "inside": {
+   "色板": [
+    "#F4EFE6",
+    "#C9B79C",
+    "#7A9E9F",
+    "#2F4858",
+    "#E07A5F"
+   ],
+   "画面": [
+    "旧木书架",
+    "窗外的灯塔",
+    "冒热气的手冲",
+    "打盹的橘猫"
+   ],
+   "关键词": [
+    "咸咸的风",
+    "纸张味道",
+    "不赶时间"
+   ]
+  }
+ },
+ {
+  "id": "w5-doodle-birthday",
+  "set": "practice",
+  "title": "给女儿的生日贺卡",
+  "ask": "帮我画张生日贺卡给我闺女，她 6 岁，喜欢恐龙。画一只胖乎乎的绿色小恐龙戴着派对帽，捧个蛋糕插 6 根蜡烛，周围飘气球和彩带。上面大字「朵朵 6 岁生日快乐！」下面小字「爱你的爸爸妈妈」。可爱一点，手绘感。",
+  "words": [
+   "朵朵 6 岁生日快乐",
+   "爱你的爸爸妈妈"
+  ]
+ },
+ {
+  "id": "w5-doodle-corgi",
+  "set": "practice",
+  "title": "柯基吉祥物",
+  "ask": "帮我随手画个柯基当我们群的吉祥物嘛，短腿大屁股，吐舌头，脖子上挂个小牌子写「包子」，旁边气泡说「今天也要早下班汪」。",
+  "words": [
+   "包子",
+   "今天也要早下班汪"
+  ]
+ },
+ {
+  "id": "w5-metaphor-bridge",
+  "set": "practice",
+  "title": "跨越鸿沟",
+  "ask": "画个比喻图：两座悬崖，左边崖上站个小人，标「现状：月活 2 万、靠投放」；右边崖上插面旗子，标「目标：月活 20 万、口碑增长」。中间一座桥，桥由 4 块木板拼成，分别写「新手引导重做」「邀请裂变」「内容社区」「性能提升 50%」。桥下深沟里写掉下去的风险：「预算不够」「核心同学离职」「竞品抄袭」。",
+  "words": [
+   "现状",
+   "月活 2 万",
+   "靠投放",
+   "目标",
+   "月活 20 万",
+   "口碑增长",
+   "新手引导重做",
+   "邀请裂变",
+   "内容社区",
+   "性能提升 50%",
+   "预算不够",
+   "核心同学离职",
+   "竞品抄袭"
+  ]
+ },
+ {
+  "id": "w5-metaphor-tree",
+  "set": "practice",
+  "title": "研究能力之树",
+  "ask": "给研究生新生画一棵“科研之树”：根、树干、树枝和果实都要画出来。根上（地下）标「数学基础」「文献阅读」「编程能力」「好奇心」「英语写作」；树干写「问题意识」；三根粗树枝分别是「实验设计」「数据分析」「学术表达」；树上结的果子写「开题报告」「会议论文」「期刊论文」「开源代码」「毕业论文」。地面要画条线把根和树干分开。",
+  "words": [
+   "数学基础",
+   "文献阅读",
+   "编程能力",
+   "好奇心",
+   "英语写作",
+   "问题意识",
+   "实验设计",
+   "数据分析",
+   "学术表达",
+   "开题报告",
+   "会议论文",
+   "期刊论文",
+   "开源代码",
+   "毕业论文"
+  ],
+  "then": {
+   "ask": "树旁边加一朵下雨的云写「导师指导」，再加个太阳写「组会反馈」，地上掉一个烂果子写「拒稿（正常！）」。",
+   "words": [
+    "导师指导",
+    "组会反馈",
+    "拒稿（正常！）"
+   ]
+  }
+ }
+]
