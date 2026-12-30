@@ -84,6 +84,8 @@ export async function copied(page: Page): Promise<string> {
 }
 const isChromium = (page: Page) => page.context().browser()?.browserType().name() === 'chromium';
 
+/** A computer that has no Chinese letters of its own by what it says it is. Playwright has WebKit say it is a Mac, which has. */
+export const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 /** Of the Chinese fonts that the site looks for (core/src/shared/fitted.ts), only `font` is on this computer, or none. */
 export const onlyWith = (context: BrowserContext, font = '') => context.addInitScript((name) => {
   const { measureText } = CanvasRenderingContext2D.prototype;
