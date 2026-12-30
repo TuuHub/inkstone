@@ -89,6 +89,21 @@ test('whoever goes back in one post changes nothing in another, also where there
   expect(post().featured).toBe(false);
 });
 
+test('where a step was written over, the text goes back before what is older than its last change', async () => {
+  const { sync, id, post, next } = await begin();
+  sync.update('post', id, { title: 'Two' });
+  await Bun.sleep(5);
+  const typed = Date.now();
+  await Bun.sleep(5);
+  sync.update('post', id, { featured: true });
+  await next();
+  sync.update('post', id, { featured: false }, true);
+  expect(sync.steps.undo(id, typed)).toBeNull();
+  expect(post().title).toBe('Two');
+  expect(sync.steps.undo(id)).not.toBeNull();
+  expect(post().title).toBe('One');
+});
+
 test('the button in a notice takes its own step back, and leaves none', async () => {
   const { sync, id, post, next } = await begin();
   sync.update('post', id, { featured: true });

@@ -94,9 +94,10 @@ export class Steps {
   }
 
   /** Gives back what was undone, or null when there was nothing. Steps that others have written over are passed by.
-   * One that waits stays where it is, and so does what was done before it. `of`: as with `last`. */
-  undo(of?: string): Step | 'waits' | null {
-    for (let step = this.last('undo', of); step; step = this.last('undo', of)) {
+   * One that waits stays where it is, and so does what was done before it. `of`: as with `last`.
+   * `since`: when the text was last changed. What is older than that waits for the text to go back first. */
+  undo(of?: string, since = 0): Step | 'waits' | null {
+    for (let step = this.last('undo', of); step && step.at >= since; step = this.last('undo', of)) {
       this.done.pop();
       const went = step.back ? step.back() : this.apply(step, 'was', 'set');
       if (went === 'waits') { this.done.push(step); return went; }
@@ -107,8 +108,8 @@ export class Steps {
     }
     return null;
   }
-  redo(of?: string): Step | null {
-    for (let step = this.last('redo', of); step; step = this.last('redo', of)) {
+  redo(of?: string, since = 0): Step | null {
+    for (let step = this.last('redo', of); step && step.at >= since; step = this.last('redo', of)) {
       this.undone.pop();
       if (this.apply(step, 'set', 'was')) {
         this.push({ ...step, at: this.now(), typed: false });

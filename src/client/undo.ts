@@ -90,6 +90,9 @@ const AT = 'inkstone:at';
 const historyOf = (editor: Editor | null) => (editor && !editor.isDestroyed ? (yUndoPluginKey.getState(editor.state) as { undoManager?: History } | undefined)?.undoManager : undefined);
 const topOf = (editor: Editor | null, way: Way) => historyOf(editor)?.[way === 'undo' ? 'undoStack' : 'redoStack'].at(-1);
 
+/** When it was made: long ago, where that is not known. */
+const madeAt = (item: Item | undefined) => Number(item?.meta.get(AT) ?? 0);
+
 /** The text that is open, for ⌘Z to know what was written in it, and when. */
 let open: { editor: Editor; post: string } | null = null;
 
@@ -98,7 +101,7 @@ function latest(sync: Sync, way: Way, near = false): 'text' | 'beside' | null {
   const step = sync.steps.last(way, near ? open?.post : undefined);
   const top = topOf(open?.editor ?? null, way);
   if (!step) return top ? 'text' : null;
-  return top && Number(top.meta.get(AT) ?? 0) > step.at ? 'text' : 'beside';
+  return madeAt(top) > step.at ? 'text' : 'beside';
 }
 
 /** What a step was about, in a few words. */
@@ -114,8 +117,8 @@ function goBack(sync: Sync, way: Way, near = false): void {
   const where = latest(sync, way, near);
   if (where === 'text') open!.editor.commands[way]();
   if (where !== 'beside') return;
-  const step = sync.steps[way](near ? open?.post : undefined);
-  // Others had written over it, and it is off the list now: then the one before it.
+  const step = sync.steps[way](near ? open?.post : undefined, madeAt(topOf(open?.editor ?? null, way)));
+  // Others had written over it, and it is off the list now: then the one before it, which can be in the text.
   if (!step) { goBack(sync, way, near); return; }
   if (step === 'waits') { say(t('Offline, cannot undo'), { bad: true }); return; }
   hushSteps();
