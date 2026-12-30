@@ -417,6 +417,9 @@ export interface Operations {
     lang?: string;
     /** Changes its board: see read. items: id, kind (box oval path rect rounded terminal ellipse diamond parallelogram hexagon cylinder document actor frame heading text note card list checklist table class code formula quote callout image qr tag person bars trend pie chart progress stat steps timeline kanban quadrant funnel button segments switch field html line or its own), text, tone (gray blue green yellow orange red), in (a frame), from, to, fromSide, toSide (top right bottom left). x, y, w, h may be left out. */
     board: {
+      id?: string;
+      items?: Record<string, unknown>[];
+      parts?: Record<string, unknown>;
       /** Also of a frame. */
       layout?: 'down' | 'right' | 'grid';
       /** A flowchart. */
