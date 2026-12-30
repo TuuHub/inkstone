@@ -26,8 +26,8 @@ const docOf = (...updates: Uint8Array[]): Y.Doc => {
   for (const update of updates) Y.applyUpdate(doc, update);
   return doc;
 };
-/** The things of a board by their id, as a state of the document has them. */
 const codeOf = (item: Item | undefined): string => (item && 'code' in item ? item.code ?? '' : '');
+/** The things of a board by their id, as a state of the document has them. */
 const thingsOf = (doc: Y.Doc, name: string): Map<string, Item> => new Map(readLive(doc.getMap(name))?.items.map((item) => [item.id, item]));
 
 /**
