@@ -821,8 +821,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     look();
   };
   putWords.current = written;
-  /** What found no place would go with the board. */
-  const leave = async () => { if (!unplaced.current || await sure(t('Leave without saving?'), t('Leave'))) onClose(); };
+  /** What found no place would go with the board. The field may still be written in: a phone goes back without leaving it first. */
+  const leave = async () => {
+    if (open.current) written(typed.current);
+    if (!unplaced.current || await sure(t('Leave without saving?'), t('Leave'))) onClose();
+  };
   /** The dialog stays open until the code is on the board: what was typed is not lost where it cannot go there. */
   const coded = () => {
     const { item, code: next } = coding!;
