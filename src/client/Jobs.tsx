@@ -5,13 +5,14 @@ import * as React from 'react';
 
 import { sentence, t } from '#core/shared/words.ts';
 import { api } from './api.ts';
-import { titleOf } from './library.tsx';
+import { titleOf, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import type { Whole } from '#core/shared/needs.ts';
 import { Icon } from '#ui/icons.tsx';
 import { go, to } from './route.ts';
 import { sureToRevert } from './Changes.tsx';
 import { ago, Button, Menu, moment, Pop, say } from './ui/ui.tsx';
+import { keeping } from './undo.ts';
 
 /** Taken back as soon as the notice is gone. */
 const leaving = new Set<string>();
@@ -19,15 +20,26 @@ const AT_ONCE = 6;
 
 function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
   const { by, why, at, posts } = job;
+  const { sync } = useWorld();
   const [busy, setBusy] = React.useState(false);
   const n = posts.length;
   const ids = posts.map(({ id }) => id);
   const each = async (one: (id: string) => Promise<unknown>) => {
     try {
-      for (let from = 0; from < ids.length; from += AT_ONCE) await Promise.all(ids.slice(from, from + AT_ONCE).map(one));
+      for (let from = 0; from < ids.length; from += AT_ONCE) {
+        // All of them, so that nobody goes on while some are still on their way.
+        const went = await Promise.allSettled(ids.slice(from, from + AT_ONCE).map(one));
+        for (const each of went) if (each.status === 'rejected') throw each.reason;
+      }
     } catch {
       say(t('Failed, try again'), { bad: true });
     }
+  };
+  const keep = () => {
+    setBusy(true);
+    const all: { post: string; kept: string | null }[] = [];
+    // Those that went through can be taken back, even where others did not.
+    void each(async (post) => { all.push({ post, kept: await api.keep(post, by, why) }); }).then(() => { setBusy(false); keeping(sync, all); });
   };
   const revert = () => {
     leaving.add(job.key);
@@ -61,7 +73,7 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
         {(close) => <Menu items={posts.map((post) => ({ id: post.id, label: titleOf(post), run: () => go(to.post(post.id)) }))} onDone={close} />}
       </Pop>
       <Button disabled={busy} onClick={() => void sureToRevert([by], n).then((yes) => { if (yes) revert(); })}>{t('Revert all')}</Button>
-      <Button kind="plain" disabled={busy} onClick={() => { setBusy(true); void each((id) => api.keep(id, by, why)).then(() => setBusy(false)); }}>{t('Keep all')}</Button>
+      <Button kind="plain" disabled={busy} onClick={keep}>{t('Keep all')}</Button>
     </li>
   );
 }

@@ -2684,7 +2684,9 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .agent-bar:not(.agent-open) { position: static; width: auto; max-width: none; margin: var(--space-1) max(var(--space-5), (100% - var(--column)) / 2 + var(--space-5)) var(--space-2); border-radius: var(--radius-card); box-shadow: none; background: var(--hover); }
   .agent-open { position: fixed; bottom: calc(12px + var(--foot)); width: calc(100% - 24px); }
   :root:has(.agent-bar:not(.agent-open)) .said { bottom: var(--above); justify-self: auto; }
-  .dock { position: fixed; bottom: var(--low); }
+  .dock { position: fixed; bottom: var(--low); anchor-name: --says; }
+  /* At its foot are the answer and the way to the next one. */
+  @supports (top: anchor(top)) { :root:has(.dock:not(.leaving)) .said { position-anchor: --says; bottom: max(var(--low) + var(--space-5), anchor(--says top, 0px) + var(--space-2)); justify-self: auto; } }
   /* Under it, for as long as it is on its way with the keyboard. */
   .dock::after { content: ''; position: absolute; top: 100%; right: 0; left: 0; height: 100vh; background: inherit; }
   /* Whoever answers wants to see what they answer. It can end once the keyboard has gone. */

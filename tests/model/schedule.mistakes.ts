@@ -9,7 +9,8 @@ const COURSE = 'tests/model/release.tla.ts';
 export default {
   mistakes: [
     // The last look, after others were asked, left out.
-    { model: 'schedule.tla.ts', file: PLAN, right: "if (due !== 'now' || !mayPublish) return;", wrong: "if (due !== 'now') return;", finds: 'nothingGoesOutWithoutRight' },
+    { model: 'schedule.tla.ts', file: PLAN, right: "if (due !== 'now' || !mayPublish || isDoubted) return;", wrong: "if (due !== 'now' || isDoubted) return;", finds: 'nothingGoesOutWithoutRight' },
+    { model: 'schedule.tla.ts', file: PLAN, right: "if (due !== 'now' || !mayPublish || isDoubted) return;", wrong: "if (due !== 'now' || !mayPublish) return;", finds: 'nothingDoubtedGoesOut' },
     { model: 'schedule.tla.ts', file: PLAN, right: "if (due !== 'now' || !mayPublish || isHeld) {", wrong: "if (due !== 'now' || !mayPublish) {", finds: 'nothingUnseenGoesOut' },
     // It can get out at all, or the rules above would hold of nothing.
     { model: 'schedule.tla.ts', file: PLAN, right: 'export const nothingUnseenGoesOut = () => !wentUnseen;', wrong: "export const nothingUnseenGoesOut = () => !wentUnseen;\nexport const itNeverGetsOut = () => phase !== 'out';", finds: 'itNeverGetsOut' },
@@ -32,11 +33,13 @@ export default {
     // What went wrong once, each by itself.
     { model: 'schedule-unseen.tear.ts', file: SCHEDULE, right: "if (due.held.length) return fail('changed');", wrong: '', finds: 'nothing-unseen-goes-out' },
     { model: 'schedule-back.tear.ts', file: SCHEDULE, right: '() => same() !== null && may()', wrong: '() => may()', finds: 'taken-back-stays-in' },
-    { model: 'schedule-time.tear.ts', file: SCHEDULE, right: 'may() && !this.isChosen(id));', wrong: 'may());', finds: 'last-time-counts' },
+    { model: 'schedule-time.tear.ts', file: SCHEDULE, right: 'may() && !this.isChosen(id) && !isDoubted());', wrong: 'may() && !isDoubted());', finds: 'last-time-counts' },
     { model: 'schedule-right.tear.ts', file: SCHEDULE, right: 'same() !== null && may()', wrong: 'same() !== null', finds: 'nothing-goes-out-without-right' },
     { model: 'schedule-tag.tear.ts', file: SCHEDULE, right: 'if (post.due) this.touched(post, by); }', wrong: '}', finds: 'no-new-name-unseen' },
     { model: 'schedule-trouble.tear.ts', file: SCHEDULE, right: '&& !is.trouble ? is : null; };', wrong: '&& !is.trouble ? is : due; };', finds: 'taken-back-has-no-time' },
     { model: 'schedule-choosing.tear.ts', file: SCHEDULE, right: 'this.noted(postOfBody(body), by);', wrong: '', finds: 'nothing-unseen-goes-out' },
+    { model: 'schedule-doubt.tear.ts', file: SCHEDULE, right: '!this.isChosen(id) && !isDoubted());', wrong: '!this.isChosen(id));', finds: 'nothing-doubted-goes-out' },
+    { model: 'schedule-doubt.tear.ts', file: SCHEDULE, right: 'this.noted(id, by);\n    if (this.going', wrong: 'if (this.going', finds: 'nothing-doubted-goes-out' },
     { model: 'release-back.tear.ts', file: RELEASE, right: 'this.done.set(id, this.asked += 1);\n    const post', wrong: 'const post', finds: 'taken-back-stays-back' },
     { model: 'release-order.tear.ts', file: RELEASE, right: 'if ((this.done.get(id) ?? 0) > turn) return here.live && { release: here.live.release };', wrong: '', finds: 'readers-have-what-was-sent-last' },
     { model: 'release-replaced.tear.ts', file: RELEASE, right: "if (this.store.get('release', release.id)?.state === 'replaced') return;", wrong: '', finds: 'what-was-replaced-stays-replaced' },
