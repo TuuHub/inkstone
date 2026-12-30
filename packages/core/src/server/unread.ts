@@ -9,7 +9,7 @@ import * as Y from 'yjs';
 import { mergeKept } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
 import { liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
-import type { Item } from '../../../widgets/src/board.ts';
+import type { Item, Line } from '../../../widgets/src/board.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
@@ -40,23 +40,42 @@ const thingsOf = (doc: Y.Doc, name: string): Map<string, Item> => new Map(readLi
 function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
   const current = thingsOf(now, name);
   const words = new Map([...current].map(([id, item]) => [id, item.text ?? '']));
+  const codes = new Map([...current].map(([id, item]) => [id, codeOf(item)]));
   const written = new Set<string>();
+  const put = new Set<string>();
   for (const { before, data } of rows.toReversed()) {
     const [was, did] = [thingsOf(docOf(before!), name), thingsOf(docOf(before!, data!), name)];
     for (const [id, item] of did) {
       const [then, made, stands] = [was.get(id), item.text ?? '', words.get(id)];
+      if (!then) put.add(id);
       if (stands === undefined) continue;
-      if (!then) { if (stands !== made || codeOf(current.get(id)) !== codeOf(item)) written.add(id); }
-      else if ((then.text ?? '') !== made) words.set(id, mergeKept(made, then.text ?? '', stands).text);
+      if (!then) { if (stands !== made || codes.get(id) !== codeOf(item)) written.add(id); continue; }
+      if ((then.text ?? '') !== made) words.set(id, mergeKept(made, then.text ?? '', stands).text);
+      // Code that nobody wrote on since is as it was before, so that a later change of theirs is not taken for a person's.
+      if (codes.get(id) === codeOf(item)) codes.set(id, codeOf(then));
     }
   }
   const map = doc.getMap(name);
   const board = readLive(map);
   if (!board) return;
   const there = new Set(board.items.map((item) => item.id));
-  const items = [...board.items, ...[...written].filter((id) => !there.has(id)).map((id) => current.get(id)!)]
-    .map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
-  doc.transact(() => writeLive(map, { ...board, items }));
+  const back: Item[] = [];
+  // With a line what it joins, or it could not be drawn.
+  const bring = (id: string) => {
+    const item = current.get(id);
+    if (!item || there.has(id)) return;
+    there.add(id);
+    back.push(item);
+    if (item.kind === 'line') for (const end of [(item as Line).from, (item as Line).to]) if (typeof end === 'string') bring(end);
+  };
+  // What a person wrote in, and what is theirs and hangs on what goes back.
+  for (const id of current.keys()) if (written.has(id) || !put.has(id)) bring(id);
+  const items = [...board.items, ...back].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
+  // And what each is a part of.
+  const known = { ...readLive(now.getMap(name))?.parts, ...board.parts };
+  const parts = { ...board.parts };
+  for (const { kind } of back) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
+  doc.transact(() => writeLive(map, { ...board, parts, items }));
 }
 
 /** What a field is without this one change to it. A tag or a word that came since stays. */
