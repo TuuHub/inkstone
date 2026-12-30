@@ -99,7 +99,8 @@ const FILLS = ['#ffffff', '#f1efe8', '#e6f1fb', '#eaf3de', '#faeeda', '#fcebeb',
 const INKS = ['#1f1e1d', '#888780', '#ffffff', '#185fa5', '#3b6d11', '#ba7517', '#a32d2d', '#534ab7'];
 
 interface Box { x: number; y: number; w: number; h: number }
-interface State { changes: Changes; lost: number; picked: Box | null; undo: number; redo: number }
+/** `stuck`: something was typed that has nothing to be written in, and is in no change yet. */
+interface State { changes: Changes; lost: number; stuck?: boolean; picked: Box | null; undo: number; redo: number }
 type Said = { type?: string; is?: 'ready' | 'state' | 'save' | 'held' | 'pan' | 'wheel' | 'size'; width?: number; height?: number; on?: boolean; dx?: number; dy?: number; zoom?: boolean; x?: number; y?: number } & Partial<Omit<State, 'picked'>> & { picked?: Box | null };
 /** How large the drawing is shown, and where its corner is. */
 interface View { s: number; x: number; y: number }
@@ -181,13 +182,14 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
     return () => { watch.disconnect(); stage.removeEventListener('wheel', turn); };
   }, [stage, wheel]);
 
-  const dirty = Boolean(state && JSON.stringify(state.changes.list) !== source.before);
+  const dirty = Boolean(state?.stuck) || Boolean(state && JSON.stringify(state.changes.list) !== source.before);
   const leave = async () => {
     if (!dirty || await sure(t('Leave without saving?'), t('Leave'))) onClose();
   };
   const save = async () => {
     const last = said.current;
     if (!last || busy) return;
+    if (last.stuck) return say(t('{count} changes no longer have anything to apply to', { count: last.lost }), { bad: true });
     if (JSON.stringify(last.changes.list) === source.before) return onClose();
     setBusy(true);
     // `inert` keeps the pointer out of the frame, but leaves it the keys it already had.
@@ -250,7 +252,7 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
         onKeyDown={(event) => {
           if (!(event.metaKey || event.ctrlKey) || busy) return;
           const key = event.key.toLowerCase();
-          if (key === 's') void save();
+          if (key === 's') send({ do: 'save' });
           else if (key === 'z') send({ do: event.shiftKey ? 'redo' : 'undo' });
           else return;
           event.preventDefault();
@@ -277,7 +279,7 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
 
         <div className="hand-bar hand-close"><Button icon="close" label={t('Cancel')} onClick={() => void leave()} /></div>
         <div className="hand-bar hand-save">
-          <Button kind="main" disabled={!state || busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button>
+          <Button kind="main" disabled={!state || busy} aria-busy={busy || undefined} onClick={() => send({ do: 'save' })}>{t('Save')}</Button>
         </div>
         <div className="hand-bar hand-add" inert={busy}>
           {tool('text', t('Add text'), { do: 'add', kind: 'text', text: t('Text@hand') })}

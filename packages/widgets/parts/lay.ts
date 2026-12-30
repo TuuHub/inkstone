@@ -21,6 +21,8 @@ export interface Laid {
   off(): void;
   /** What the widget wrote there, whatever is shown now. */
   written(node: Text): string;
+  /** Says that a change of the words in this place is about these, whatever they say by now. */
+  take(node: Text): void;
   /** Those whose thing is not to be found. */
   lost(): Change[];
   /** Somebody is about to change things: shown as large as it is drawn. */
@@ -228,6 +230,7 @@ function create(): Laid {
     apply,
     off: () => { observer.disconnect(); off(); },
     written: (node) => originals.get(node) ?? node.data,
+    take: (node) => { taken.add(node); },
     lost: () => lost,
     hold: () => { held = true; scale(); },
   };

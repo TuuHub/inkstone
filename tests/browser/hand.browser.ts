@@ -233,6 +233,26 @@ test('nothing is done to a widget while it is being saved', async ({ inside: pag
   await expect(dialogOf(page)).toBeHidden();
 });
 
+test('what was typed and has nothing left to be written in is not lost by saving', async ({ inside: page }) => {
+  await bare(page);
+  await put(page, [await widgetOf(page, SQUARE, 'Mine')]);
+  await open(page);
+  const [x, y] = await middle(page, 'Draft');
+  await page.mouse.dblclick(x, y);
+  const there = page.frameLocator('.dialog-hand iframe');
+  await there.getByText('Draft').evaluate((element) => { element.remove(); });
+  await there.locator('input').fill('Final');
+  await saveOf(page).click();
+  await expect(dialogOf(page).getByRole('status')).toHaveText('1 changes no longer have anything to apply to');
+  await expect(saveOf(page)).toBeEnabled();
+  await expect(there.locator('input')).toHaveValue('Final');
+  // Given up, it is in the way of nothing.
+  await there.locator('input').press('Escape');
+  await expect(dialogOf(page).getByRole('status')).toHaveCount(0);
+  await saveOf(page).click();
+  await expect(dialogOf(page)).toBeHidden();
+});
+
 test('a widget that could not be opened closes no other that was opened since', async ({ inside: page }) => {
   await bare(page);
   const [first, second] = [await widgetOf(page, SQUARE, 'First'), await widgetOf(page, SQUARE.replace('Draft', 'Second'), 'Second')];
@@ -269,7 +289,7 @@ test('the bar over what is held stands over its middle', async ({ inside: page }
 
 // --- What runs in the frame, in a page of its own ------------------------------------------
 
-interface Said { is: string; changes?: { list: { op: string; value?: string; to?: string }[] } }
+interface Said { is: string; stuck?: boolean; changes?: { list: { op: string; value?: string; to?: string }[] } }
 /** On what takes hold of things, which lies over all of it. */
 async function press(page: Page, words: string, twice = false): Promise<void> {
   const box = (await page.getByText(words).boundingBox())!;
@@ -448,11 +468,24 @@ test('what is typed goes into the words that the widget put there meanwhile, and
   await page.locator('input').fill('1\u00a0000 EUR');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await listOf(heard)).map(({ to }) => to)).toEqual(['1\u00a0000 EUR']);
+  // Also into words that had been changed before.
   await press(page, 'EUR', true);
+  await words.evaluate((element) => { element.textContent = '3'; });
+  await page.locator('input').fill('4');
+  await page.keyboard.press('Enter');
+  await expect(words).toHaveText('4');
+  expect((await heard()).at(-1)).toMatchObject({ lost: 0, stuck: false });
+  await press(page, '4', true);
   await words.evaluate((element) => { element.remove(); });
   await page.locator('input').fill('Not lost');
   await page.keyboard.press('Enter');
   await expect(page.locator('input')).toHaveValue('Not lost');
+  await expect.poll(async () => (await heard()).at(-1)!.stuck).toBe(true);
+  // Nor does it go when all is saved: the page around is told of it first.
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('input')).toHaveValue('Not lost');
+  await expect.poll(async () => (await heard()).slice(-2)).toMatchObject([{ is: 'state', stuck: true }, { is: 'save' }]);
+  await page.locator('input').focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('input')).toHaveCount(0);
 });
