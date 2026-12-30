@@ -6,7 +6,7 @@
 import * as React from 'react';
 
 import { HOME, REPORTS } from '#core/shared/version.ts';
-import { masked, MOST, type Report as What } from '#core/shared/report.ts';
+import { MOST, unnamed, type Report as What } from '#core/shared/report.ts';
 import { t } from '#core/shared/words.ts';
 import { Dialog } from '#ui/Dialog.tsx';
 import { Button } from '#ui/Button.tsx';
@@ -36,9 +36,6 @@ const set = (next: typeof open) => { open = next; for (const listener of listene
 export const openReport = (log = false): void => set({ log });
 export const closeReport = (): void => set(null);
 
-/** Nor does it say whose library this is. */
-const unnamed = (text: string): string => masked(window.location.hostname === 'localhost' ? text : text.replaceAll(window.location.hostname, '[site]'));
-
 /** With so much of the log as still fits into an address. */
 export function formAt({ what, where, log }: What): string {
   const at = (part: string) => `${HOME}/issues/new?${new URLSearchParams({ template: 'bug.yml', what, where, ...(part && { log: part }) })}`;
@@ -53,7 +50,8 @@ export function Report() {
 function Form({ withLog }: { withLog: boolean }) {
   const [what, setWhat] = React.useState('');
   const [device, setDevice] = React.useState('');
-  const [log] = React.useState(() => shorter(unnamed(logText()), ({ length }) => length <= MOST.log));
+  const { hostname } = window.location;
+  const [log] = React.useState(() => shorter(unnamed(logText(), hostname), ({ length }) => length <= MOST.log));
   const [along, setAlong] = React.useState({ device: true, server: true, log: withLog });
   const [busy, setBusy] = React.useState(false);
   const [wrong, setWrong] = React.useState(false);
@@ -61,7 +59,7 @@ function Form({ withLog }: { withLog: boolean }) {
   const [mine] = React.useState(open);
   const close = () => { closeReport(); leaveReport(); };
   const where = [`Inkstone ${about.version}`, along.device && device && `Device: ${device}`, along.server && server && `Server: ${server}`].filter(Boolean).join('\n');
-  const report = { what: unnamed(what.trim()), where, log: along.log ? log : '' };
+  const report = { what: unnamed(what.trim(), hostname), where, log: along.log ? log : '' };
   const send = async () => {
     setBusy(true);
     setWrong(false);

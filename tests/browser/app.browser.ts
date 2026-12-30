@@ -4925,6 +4925,25 @@ test('an address opens the form for a problem, once', async ({ inside: page }) =
   await expect(form).toHaveCount(0);
 });
 
+test('it opens for whoever is not let into the first site too', async ({ inside: page }) => {
+  await page.route('**/api/library?*', async (route) => {
+    const answer = await route.fetch(), all = await answer.json() as { records: { model: string; record: { id: string } }[] };
+    await route.fulfill({ response: answer, json: { ...all, records: all.records.filter(({ model, record }) => model !== 'space' || record.id !== 'default') } });
+  });
+  await page.goto('/robots.txt');
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) await new Promise((done) => { indexedDB.deleteDatabase(name!).onsuccess = done; });
+  });
+  await page.goto('/report');
+  await expect(page.locator('.side')).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await quiet(page);
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/s\/[\w-]+$/u);
+  await expect(form).toHaveCount(0);
+});
+
 test('a problem is reported without an account, and nothing goes that was not shown', async ({ inside: page }) => {
   const sent: object[] = [];
   let status = 502;

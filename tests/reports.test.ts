@@ -5,7 +5,7 @@ import { afterAll, expect, test } from 'bun:test';
 import type { House } from '#core/server/app.ts';
 import { configFrom } from '#core/server/config.ts';
 import { report, runsOn } from '#core/server/report.ts';
-import { masked, MOST, reportFrom } from '#core/shared/report.ts';
+import { MOST, reportFrom, unnamed } from '#core/shared/report.ts';
 import { REPORTS } from '#core/shared/version.ts';
 import { issueOf, makeIssues, type Kept } from '../demo/issues.ts';
 
@@ -77,6 +77,24 @@ test('stopped anywhere, each report becomes one issue', async () => {
   }
 });
 
+test('one that did not leave gets no second issue, however many came after it', async () => {
+  const waiting = new Map(Array.from({ length: 230 }, (_, i) => [`r${i}`, kept({ id: `r${i}` })]));
+  const issues: { body: string }[] = [];
+  let sticks = true;
+  const run = () => makeIssues(
+    { waiting: async () => [...waiting.values()], drop: async (id) => { if (sticks && id === 'r0') throw new Error('502'); waiting.delete(id); } },
+    async (path, init) => {
+      if (init) return issues.unshift(JSON.parse(init.body));
+      const asked = new URLSearchParams(path.split('?')[1]), many = Number(asked.get('per_page')), at = (Number(asked.get('page')) - 1) * many;
+      return issues.slice(at, at + many);
+    },
+  );
+  await expect(run()).rejects.toThrow('1 of 230 failed');
+  sticks = false;
+  expect(await run()).toBe(0);
+  expect([waiting.size, issues.length]).toEqual([0, 230]);
+});
+
 test('one that says nothing, and one GitHub does not take, hold up none behind them', async () => {
   const waiting = new Map([kept({ id: 'a', what: '' }), kept({ id: 'b', what: 'no' }), kept({ id: 'c' })].map((one) => [one.id, one]));
   const made: string[] = [];
@@ -89,10 +107,14 @@ test('one that says nothing, and one GitHub does not take, hold up none behind t
   expect([[...waiting.keys()], made.length]).toEqual([['b'], 1]);
 });
 
-test('what tells who or where somebody is does not come out', () => {
-  const said = 'Ada <ada.l@example.co.uk> at 192.168.1.20:4000, 2001:db8::7 and 13812345678: https://blog.example.com/p/x?y=1，key sk-proj-a1b2c3d4e5f6g7h8i9j0k1l2, see https://github.com/TuuHub/inkstone/issues/3';
-  expect(masked(said)).toBe('Ada <[email]> at [ip], [ip] and [phone]: [link]，key [key], see https://github.com/TuuHub/inkstone/issues/3');
-  const log = '2026-12-30T14:12:31.384Z ERROR 2fc error TypeError x is undefined\n    at read (/assets/main-DQrM5zN_.js:2:345)\n2026-12-30T14:12:31.384Z INFO  2fc at /p/k3j9x2\nChrome 159, 1180x760 at 2, Inkstone 1.0.0-beta.12';
-  expect(masked(log)).toBe(log);
-  expect(masked(masked(said))).toBe(masked(said));
+test('the site it was written on is not named, and an address at it is left whole for who takes that out', () => {
+  expect(unnamed('blog.example/p/x by ada@blog.example, bo@mail.blog.example at https://blog.example/p/x', 'blog.example')).toBe('[site]/p/x by ada@blog.example, bo@mail.blog.example at https://[site]/p/x');
+  expect(unnamed('at localhost', 'localhost')).toBe('at localhost');
+});
+
+test('what makes the issues needs no package, as none is installed beside its token', async () => {
+  const { metafile } = await Bun.build({ entrypoints: ['demo/issues.ts'], target: 'bun', metafile: true });
+  const parts = Object.keys(metafile!.inputs);
+  expect(parts).toContain('demo/issues.ts');
+  expect(parts.filter((path) => path.includes('node_modules'))).toEqual([]);
 });

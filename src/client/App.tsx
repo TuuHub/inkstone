@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from '@tanstack/react-router';
+import { Navigate, Outlet, useLocation } from '@tanstack/react-router';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
@@ -126,7 +126,9 @@ export function App() {
 
   // Not everybody is let into the first site, which is where the app opens.
   const spaces = useSpaces();
-  const lost = route.page === 'posts' && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
+  // The form stands over a list they may see, and once it is closed they go where they belong.
+  const reporting = useLocation({ select: ({ pathname }) => pathname === '/report' });
+  const lost = route.page === 'posts' && !reporting && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
   React.useEffect(() => {
     if (!lost) return;
     // Whoever was invited to one post alone came to write in that.
@@ -250,7 +252,8 @@ pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
 pages.report.update({
   component: () => {
     React.useEffect(() => { openReport(); return closeReport; }, []);
-    return <List space={MAIN} shelf="all" />;
+    const spaces = useSpaces();
+    return <List space={spaces.length > 0 && !spaces.some(({ id }) => id === MAIN) ? spaces[0]!.id : MAIN} shelf="all" />;
   },
 });
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });

@@ -14,6 +14,7 @@ const REPOSITORY = new URL(HOME).pathname.slice(1);
 const LABEL = 'from the app';
 /** An issue holds 65,536 characters, and takes none that is longer. */
 const LONGEST_LOG = 24_000;
+const PAGE = 100;
 
 /** By this it is known which report an issue was made of. */
 const markOf = (id: string) => `<!-- report ${id} -->`;
@@ -52,7 +53,14 @@ export interface Source { waiting(): Promise<{ id: string }[]>; drop(id: string)
 export async function makeIssues(source: Source, github: Call): Promise<number> {
   const waiting = await source.waiting();
   if (!waiting.length) return 0;
-  const there = (await github(`issues?${new URLSearchParams({ labels: LABEL, state: 'all', per_page: '100' })}`) as { body: string | null }[]).map(({ body }) => body ?? '');
+  const there: string[] = [];
+  // Newer ones may stand before one whose report did not leave. None waits for longer than 30 days.
+  const since = new Date(Date.now() - 31 * 86_400_000).toISOString();
+  for (let page = 1, got = PAGE; got === PAGE; page += 1) {
+    const issues = await github(`issues?${new URLSearchParams({ labels: LABEL, state: 'all', since, per_page: String(PAGE), page: String(page) })}`) as { body: string | null }[];
+    there.push(...issues.map(({ body }) => body ?? ''));
+    got = issues.length;
+  }
   let made = 0;
   const failed: unknown[] = [];
   for (const one of waiting) {

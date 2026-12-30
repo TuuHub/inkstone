@@ -92,7 +92,7 @@ The answer says how to undo it. Keep that line: nothing else does. Know what thi
 
 ## Report a problem
 
-Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened and press **Send**. It takes no GitHub account, and your name is not on it. Email addresses, IP addresses, phone numbers, keys and links to other sites are taken out. `/report` after your own address opens it too. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
+Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened and press **Send**. It takes no GitHub account, and your name is not on it. Email addresses, IP addresses, phone numbers, keys and links to other sites are taken out before it is public. `/report` after your own address opens it too. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
 
 Each of these is added or taken off with a click, and the box shows all that is sent:
 

@@ -92,7 +92,7 @@ curl -X POST -H "Authorization: Bearer 你的LINK_KEY" "https://write.example.co
 
 ## 反馈问题
 
-点侧栏底部的问号，选**反馈问题**，写下发生了什么，点**发送**。不需要 GitHub 账号，公开时不带你的名字，其中的邮箱、IP 地址、手机号、密钥和外部链接会自动隐去。在你的网址后面加上 `/report`，也会直接打开它。它会在一小时内公开在 [GitHub 的 Issues](https://github.com/TuuHub/inkstone/issues) 里。
+点侧栏底部的问号，选**反馈问题**，写下发生了什么，点**发送**。不需要 GitHub 账号，公开时不带你的名字，其中的邮箱、IP 地址、电话号码、密钥和外部链接会在公开前自动隐去。在你的网址后面加上 `/report`，也会直接打开它。它会在一小时内公开在 [GitHub 的 Issues](https://github.com/TuuHub/inkstone/issues) 里。
 
 下面几项点一下就能加上或去掉，方框里是会发出的全部内容：
 
@@ -102,7 +102,7 @@ curl -X POST -H "Authorization: Bearer 你的LINK_KEY" "https://write.example.co
 
 页面加载失败时，那里也有同样的按钮。
 
-想收到回复，点**去 GitHub 提交**，用自己的账号发。安全问题请[私下报告](https://github.com/TuuHub/inkstone/security/advisories/new)。
+想收到回复，点**去 GitHub 提交**，用自己的账号发，那里不会自动隐去，提交前请看一遍。安全问题请[私下报告](https://github.com/TuuHub/inkstone/security/advisories/new)。
 
 除此之外，Inkstone 不会自动发送任何错误报告。设置 `REPORTS=off` 后，这里只打开 GitHub 的表单。
 
