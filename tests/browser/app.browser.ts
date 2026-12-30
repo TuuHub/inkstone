@@ -1918,7 +1918,10 @@ for (const [on, device] of [['a phone', { viewport: { width: 375, height: 700 },
       look();
     });
     const many = await rows.count();
+    // Approval updates the list immediately, then refreshes it from the server.
+    const refreshed = page.waitForResponse((response) => isIn && new URL(response.url()).pathname === '/api/people');
     await rows.nth(1).getByRole('button', { name: 'Approve' }).click();
+    expect((await refreshed).ok()).toBe(true);
     await expect(panel.getByRole('button', { name: 'lou Edit' })).toBeInViewport();
     await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
     // Those who still wait come before those who are in.
