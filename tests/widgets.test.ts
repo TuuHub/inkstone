@@ -358,11 +358,12 @@ test('an agent that is put out while its reading waits is shown nothing', async 
   const { key, agent } = app.auth.addAgent('Late', 'write')!;
   const says = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.text());
   const make = app.widgets.make;
-  let read: Promise<string> | null = null;
+  let read: Promise<string[]> | null = null;
   app.widgets.make = async (...given) => {
     // Asked for once: a picture is taken again where somebody drew meanwhile.
     if (read) return make.apply(app.widgets, given);
-    read = says('read', { post, widget: name });
+    // A change that is not made says how the words stand, too.
+    read = Promise.all([says('read', { post, widget: name }), says('write', { post, why: 'Late', board: { items: [{ id: 'a', text: 'Other' }] } })]);
     // It has come in, and waits for this change.
     await new Promise((done) => setTimeout(done, 200));
     app.auth.removeAgent(agent.id);
@@ -370,7 +371,7 @@ test('an agent that is put out while its reading waits is shown nothing', async 
     return make.apply(app.widgets, given);
   };
   try { await change(post, { items: [{ id: 'a', x: 40 }] }); } finally { app.widgets.make = make; }
-  expect(await read!).not.toContain('Secret');
+  expect((await read!).join()).not.toContain('Secret');
 });
 
 test('a write of text and board says that it changed something where only the text did', async () => {
@@ -445,14 +446,28 @@ test('taking an agent\'s change back keeps what a line and a part of one\'s own 
 });
 
 test('what a person wrote stays where taking back makes another kind of thing of what it is on', async () => {
-  const { post, canvas, now } = await boardPost('Other kinds', [card('a', 0), card('b', 300), card('c', 600), { id: 'ab', kind: 'line', from: 'a', to: 'b' }, card('d', 900)]);
+  const { post, canvas, now, name } = await boardPost('Other kinds', [card('a', 0), card('b', 300), card('c', 600), { id: 'ab', kind: 'line', from: 'a', to: 'b' }, card('d', 900)]);
   await change(post, { items: [{ id: 'ab', kind: 'card', x: 300, y: 300 }, { id: 'c', kind: 'html', code: '<p>Theirs</p>' }, { id: 'd', kind: 'html', code: '<p>Theirs too</p>' }] });
   await canvas((items) => [...items.map((item) => (item.id === 'c' ? { ...item, code: '<p>Mine</p>' } : item)), { id: 'on', kind: 'line', from: 'a', to: 'ab', text: 'Mine' }]);
   expect((await tool('undo', { post })).error).toBeUndefined();
   expect(now().ab.kind).toBe('line');
   expect(now().on).toMatchObject({ kind: 'text', text: 'Mine' });
   expect(now().c).toMatchObject({ kind: 'html', code: '<p>Mine</p>', x: 600 });
-  // One whose code nobody wrote in is what it was.
+  // Also where the agent made a card of it again, or had put it there itself.
+  await tool('read', { post, widget: name });
+  expect((await change(post, { items: [{ id: 'd', kind: 'html', code: '<p>One</p>' }, { id: 'h', kind: 'html', x: 1200, y: 0, code: '<p>One</p>' }] })).error).toBeUndefined();
+  await canvas((items) => items.map((item) => (item.id === 'd' || item.id === 'h' ? { ...item, code: `<p>Mine ${item.id}</p>` } : item)));
+  await tool('read', { post, widget: name });
+  expect((await change(post, { items: [{ id: 'd', kind: 'card', text: 'D' }, { id: 'h', kind: 'card', text: 'H' }] })).error).toBeUndefined();
+  expect(now().h.kind).toBe('card');
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect([now().d, now().h].map(({ kind, code }) => [kind, code])).toEqual([['html', '<p>Mine d</p>'], ['html', '<p>Mine h</p>']]);
+});
+
+test('html nobody wrote in goes back to what it was', async () => {
+  const { post, now } = await boardPost('Untouched', [card('d', 0)]);
+  await change(post, { items: [{ id: 'd', kind: 'html', code: '<p>Theirs</p>' }] });
+  expect((await tool('undo', { post })).error).toBeUndefined();
   expect(now().d).toMatchObject({ kind: 'card', text: 'D' });
 });
 
@@ -482,6 +497,21 @@ test.each(['pictured', 'not pictured yet', 'only opened'])('a board an agent put
   const left = await boardAt(markdown.match(/src="([^"]+)"/u)![1]!);
   expect(left.items.map((item) => item.id)).toEqual(['a', 'mine']);
   expect(markdown).toMatch(/Before\.[\s\S]*src="[\s\S]*After\./u);
+});
+
+test('two widgets an agent put in and a person went on with stay in their order when that is taken back', async () => {
+  const { id } = await tool('write', { title: 'Two of them', markdown: 'Before.\n\nAfter.' });
+  const post = String(id);
+  const made = await Promise.all(['one', 'two'].map((text) => tool('attach', { code: `<p>${text}</p>`, title: text })));
+  await tool('write', { post, why: 'Both', markdown: `Before.\n\n${made.map(({ markdown }) => markdown).join('\n\n')}\n\nAfter.` });
+  const doc = app.store.doc(post);
+  const since = Y.encodeStateVector(doc);
+  const mine = await Promise.all(['one', 'two'].map((text) => app.widgets.make(`<p>${text}, mine</p>`, text)));
+  const nodes = doc.getXmlFragment('default').toArray().filter((one): one is Y.XmlElement => one instanceof Y.XmlElement && one.nodeName === 'widget');
+  doc.transact(() => { for (const [at, node] of nodes.entries()) node.setAttribute('src', mine[at]!.src); });
+  app.store.write(post, Y.encodeStateAsUpdate(doc, since), 'owner');
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect((await srcs(post)).map((src) => src.split('/').at(-1))).toEqual(mine.map(({ src }) => src.split('/').at(-1)));
 });
 
 test('html an agent put there and wrote anew goes when both are taken back', async () => {
