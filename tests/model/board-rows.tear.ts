@@ -4,7 +4,7 @@
 //
 // Covers: a press or a drag does what it does to the row that was pressed, or to nothing; a box
 // that another ticked meanwhile is not unticked again; a row that is moved goes where it was let
-// go, and no other goes anywhere.
+// go, and no other goes anywhere; another pointer beside the one that holds it does nothing to it.
 // Bounds: one list of up to six rows with words of their own, journeys of eight steps. The graph
 // and the page are stand-ins that draw each row twenty high; what a tick and a move do to the
 // words is that of widgets/board-rows.ts.
@@ -14,11 +14,13 @@ import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import { moved, rowsOf, ticked } from '#widgets/board-rows.ts';
 import { keepRows, type Rows } from '../../src/client/board/rows.ts';
 
-const heard = new Map<string, (event: unknown) => void>();
+const listening = new Map<string, Set<(event: unknown) => void>>();
+/** All who hear of it, as a page tells them. */
+const tell = (name: string, event: object) => { for (const run of [...listening.get(name) ?? []]) run({ type: name, ...event }); };
 const element = () => ({ style: {}, setAttribute: () => undefined, removeAttribute: () => undefined, remove: () => undefined, hidden: false, className: '', textContent: '' });
 Object.assign(globalThis, {
-  addEventListener: (name: string, run: (event: unknown) => void) => { heard.set(name, run); },
-  removeEventListener: (name: string) => { heard.delete(name); },
+  addEventListener: (name: string, run: (event: unknown) => void) => { listening.set(name, (listening.get(name) ?? new Set()).add(run)); },
+  removeEventListener: (name: string, run: (event: unknown) => void) => { listening.get(name)?.delete(run); },
   document: { createElement: element },
 });
 
@@ -28,10 +30,10 @@ const linesOf = (text: string) => { const lines = text.split('\n'); return rowsO
 const words = (line: string) => line.slice(4);
 const done = (line: string) => line.startsWith('[x]');
 
-type Act = { op: 'press' | 'drag' | 'add' | 'take' | 'tick' | 'release'; at: number } | { op: 'show' };
+type Act = { op: 'press' | 'drag' | 'add' | 'take' | 'tick' | 'release' | 'other'; at: number } | { op: 'show' };
 
 function open() {
-  heard.clear();
+  listening.clear();
   const world = {
     /** What the list says, and what of that is on the graph. */
     said: '[ ] a\n[ ] b\n[ ] c', shown: '[ ] a\n[ ] b\n[ ] c',
@@ -82,6 +84,17 @@ type World = ReturnType<typeof open>;
 function act(world: World, step: Act): void {
   const lines = linesOf(world.said);
   switch (step.op) {
+    case 'other': {
+      if (!world.held) break;
+      // A pen or a mouse beside the finger presses, moves and lets go, on another row or on nothing.
+      const before = world.said;
+      tell('pointerdown', { pointerId: 2, pointerType: 'pen', isPrimary: true });
+      if (step.at < 3) world.press({ e: { originalEvent: {}, clientX: 5, clientY: step.at * HIGH + HIGH / 2 }, node: { id: 'l', getData: () => ({ kind: 'checklist' }) } });
+      tell('pointermove', { pointerId: 2, clientX: 60, clientY: 0 });
+      tell(step.at % 2 ? 'pointercancel' : 'pointerup', { pointerId: 2, clientX: 60, clientY: 0 });
+      if (world.held && world.said !== before) world.wrong.push(['the-pointer-that-pressed', `another did ${world.said} to ${before}`]);
+      break;
+    }
     case 'show': world.shown = world.said; break;
     case 'add': if (lines.length < 6) world.said = lines.toSpliced(step.at % (lines.length + 1), 0, `[ ] n${world.count += 1}`).join('\n'); break;
     case 'take': if (lines.length > 1) world.said = lines.toSpliced(step.at % lines.length, 1).join('\n'); break;
@@ -93,15 +106,15 @@ function act(world: World, step: Act): void {
       // On the box, or on the words beside it.
       const [x, y] = [step.op === 'press' ? 5 : 60, at * HIGH + HIGH / 2];
       world.held = { line: shown[at]!, drag: step.op === 'drag', y };
-      heard.get('pointerdown')!({ pointerType: 'mouse', isPrimary: true });
+      tell('pointerdown', { pointerId: 1, pointerType: 'mouse', isPrimary: true });
       world.press({ e: { originalEvent: {}, clientX: x, clientY: y }, node: { id: 'l', getData: () => ({ kind: 'checklist' }) } });
-      if (step.op === 'drag') heard.get('pointermove')!({ clientX: 60, clientY: 0 });
+      if (step.op === 'drag') tell('pointermove', { pointerId: 1, clientX: 60, clientY: 0 });
       break;
     }
     case 'release': {
       if (!world.held) break;
       // What was dragged is let go before any of the rows, or after the last.
-      heard.get('pointerup')!({ clientX: 60, clientY: world.held.drag ? step.at * HIGH + 1 : world.held.y });
+      tell('pointerup', { pointerId: 1, clientX: 60, clientY: world.held.drag ? step.at * HIGH + 1 : world.held.y });
       world.held = null;
       break;
     }
@@ -122,7 +135,7 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
   state: () => ({}),
   choices: (): Choice<Act>[] => [
     choice<Act>({ op: 'show' }, 4), ...[0, 1, 2, 3].map((at) => choice<Act>({ op: 'release', at }, 2)),
-    ...[0, 1, 2].flatMap((at) => (['press', 'drag', 'add', 'take', 'tick'] as const).map((op) => choice<Act>({ op, at }, 2))),
+    ...[0, 1, 2].flatMap((at) => (['press', 'drag', 'add', 'take', 'tick', 'other'] as const).map((op) => choice<Act>({ op, at }, 2))),
   ],
   act: (world, step) => { world.hosts.desk.send(step); },
   reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },

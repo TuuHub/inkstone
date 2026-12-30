@@ -36,12 +36,18 @@ export default {
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'trackedOrigins: new Set([HAND])', wrong: "trackedOrigins: new Set([HAND, 'theirs'])", finds: 'taking-back-takes-ones-own' },
     // A turn by the handle is not heard of, and is gone when the board is opened again.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: "'cell:change:angle', ", wrong: '', finds: 'the-canvas-shows-the-board' },
+    // Put further out than a board takes, a thing is gone for whoever reads the board next.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (said.some((id) => !reads(items.get(id)!, board.parts))) {', wrong: 'if (said.length < 0) {', finds: 'none-of-it-goes' },
+    // The board is followed while the hand is still on what was not written, and it is taken for written.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (!touched.has(item.id)) had.set(', wrong: 'had.set(', finds: 'the-canvas-shows-the-board' },
     // A drag of a handle writes all of each thing as it was when it began.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'nothing-is-lost' },
     // Taking back what a finger moved takes back what the other moved meanwhile.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (following) since.delete(name);\n    else if', wrong: 'if', finds: 'only-ones-own-is-taken-back' },
     // A row is taken by its number, wherever others have pushed it by then.
     { model: 'board-rows.tear.ts', file: 'src/client/board/rows.ts', right: 'const row = stands(then, rows.map((one) => one.textContent ?? \'\'), was);', wrong: 'const row = stands(then, then, was);', finds: 'the-row-that-was-pressed' },
+    // Whichever pointer lets go, the row is taken to be let go of.
+    { model: 'board-rows.tear.ts', file: 'src/client/board/pointer.ts', right: 'if ((event as PointerEvent).pointerId === pointer) run', wrong: 'if (pointer >= 0) run', finds: 'the-pointer-that-pressed' },
     // It could not be made, and nobody tries again.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },
@@ -50,9 +56,11 @@ export default {
     // A block that shows something else by now is given the picture all the same.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'found.filter((element) => nameIn(element) === over)', wrong: 'found', finds: 'another-block-keeps-what-was-put-in-it' },
     // A board that only says the id of one that was taken out is given that one's picture.
-    { model: 'board-picture.tear.ts', file: PICTURE, right: 'board.id === id && isLast(board.code))', wrong: 'board.id === id)', finds: 'no-board-is-put-over-another' },
+    { model: 'board-picture.tear.ts', file: PICTURE, right: '(isLast(board.code) ||', wrong: '(true ||', finds: 'no-board-is-put-over-another' },
     // Opened again once the other one is gone, it goes by the id that one had.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'boardIds(some, begun)', wrong: 'boardIds(some)', finds: 'opened-twice-it-is-one' },
+    // Moved and written into in one change, it is taken for gone, and put in a second time.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: '(moved.includes(board.element) && !others.has(board.name))', wrong: 'false', finds: 'one-board-is-left-one' },
     // The picture goes on saying the id of the other.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'id: board.id ?? id }) === code', wrong: 'id }) === code', finds: 'a-board-says-which-it-is' },
     // A board whose code could not be read counts as none, and the next one takes what it said it is.
