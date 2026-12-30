@@ -3328,8 +3328,8 @@ test.describe('the sidebar that was put away', () => {
       await expect(button(page)).toHaveAccessibleName(name);
       expect(await button(page).boundingBox()).toEqual(place);
       await expect(button(page)).toBeFocused();
-      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds.
-      await expect.poll(() => button(page).evaluate((element) => element.matches(':hover') && element.checkVisibility({ opacityProperty: true }))).toBe(true);
+      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds. After those, `:hover` is only true once a pointer that rests has moved.
+      await expect.poll(() => button(page).evaluate((element, { x, y, width, height }) => element.contains(document.elementFromPoint(x + width / 2, y + height / 2)) && element.checkVisibility({ opacityProperty: true }), place)).toBe(true);
     };
     const press = async () => { await page.mouse.down(); await page.mouse.up(); await settled(page); };
     for (const where of ['', '/settings']) {
