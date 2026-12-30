@@ -681,15 +681,108 @@ test('a name given to how the text is now goes to that, also where it was anothe
   await expect.poll(names).toEqual(['With the rain', 'First draft']);
 });
 
-/** An agent changes two words in one line of the first post. */
-const letAgentChange = (page: Page) => page.evaluate(async () => {
+/** An agent changes something: two words in one line of the first post, if nothing else is said. */
+const letAgentChange = (page: Page, given = { post: 'demo-start', find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }) => page.evaluate(async ({ post, ...edit }) => {
   const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
   const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
   const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-  // Two in one line. What it is told first is how things are written here.
-  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  // What it is told first is how things are written here.
+  const change = { post, edits: [edit] };
   const told = JSON.stringify(await call(change));
   await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+}, given);
+
+test('what an agent changed is marked in the text by itself, and what one writes oneself is not', async ({ inside: page }) => {
+  await letAgentChange(page);
+  const text = textOf(page);
+  const [put, cut] = [text.locator('.ed-put'), text.locator('.ed-cut')];
+  await expect(put).toHaveText(['was', 'they']);
+  await expect(cut).toHaveText(['is', 'you']);
+  // Nobody goes through them yet, so none stands out and the notice is as it was.
+  await expect(text.locator('.ed-here')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' })).toBeVisible();
+  // In the same line, right behind theirs, and taken back again.
+  const line = text.locator('.ed-touched');
+  await line.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' So they said.');
+  await expect(line).toContainText('So they said.');
+  await expect(put).toHaveText(['was', 'they']);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).not.toContainText('So they said.');
+  await expect(put).toHaveText(['was', 'they']);
+  // Also once all of it has been asked for anew.
+  await page.keyboard.type(' So they said.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expect(put).toHaveText(['was', 'they']);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' }).click();
+  await expect(put).toHaveCount(0);
+  await expect(text).toContainText('Inkstone was where they write');
+});
+
+test('who does not want them marked by themselves turns that off, and still sees them when they ask', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Show"]').getByRole('button').click();
+  const saved = page.waitForResponse((answer) => answer.url().endsWith('/api/account/prefs') && answer.ok());
+  await page.getByRole('menuitemcheckbox', { name: 'Agent changes' }).click();
+  await saved;
+  const asked: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/without')) asked.push(request.url()); });
+  await page.goto('/p/demo-start');
+  await letAgentChange(page);
+  await expect(textOf(page)).toContainText('Inkstone was where they write');
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' }).hover();
+  expect(asked).toEqual([]);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Show changes' }).click();
+  await expect(textOf(page).locator('.ed-put')).toHaveText(['was', 'they']);
+});
+
+test('where changes are marked, blocks stay drawn but for those that were changed, and the text can be opened as Markdown', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const drawn = textOf(page).locator('.ed-source');
+  await expect(drawn).toHaveCount(5);
+  await letAgentChange(page, { post: 'demo-books', find: 'At twenty', replace: 'At thirty' });
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
+  await expect(drawn).toHaveCount(4);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Show changes' }).click();
+  await expect(page.locator('ins.ed-here')).toBeInViewport();
+  await expect(drawn).toHaveCount(4);
+  await page.reload();
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeVisible();
+});
+
+test('the notice of what an agent changed draws back to a face after a while, and comes again', async ({ inside: page }) => {
+  await page.clock.install();
+  await page.reload();
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const face = page.getByRole('button', { name: 'AI changed Text' });
+  // Not from under a hand.
+  await bar.getByRole('button', { name: 'Keep' }).hover();
+  await page.clock.runFor(12_000);
+  await expect(bar).toBeVisible();
+  await page.mouse.move(640, 200);
+  await page.clock.runFor(12_000);
+  await expect(face).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(textOf(page).locator('.ed-put')).toHaveText(['was', 'they']);
+  // It is remembered while one goes about.
+  await page.getByRole('link', { name: 'Tags' }).click();
+  await page.goBack();
+  await expect(face).toBeVisible();
+  await face.click();
+  await expect(bar.getByRole('button', { name: 'Keep' })).toBeVisible();
+  await page.mouse.move(640, 200);
+  await page.clock.runFor(12_000);
+  await expect(face).toBeVisible();
+  // On a phone it lies over nothing, and the text would move without it.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect(bar).toBeVisible();
+  await page.clock.runFor(12_000);
+  await expect(bar).toBeVisible();
 });
 
 test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
@@ -3248,13 +3341,13 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(shown).toHaveText('All');
   await shown.click();
   await page.getByRole('menuitemcheckbox', { name: 'Floating tools' }).click();
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await page.keyboard.press('Escape');
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
   await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await expect(asks).toHaveCount(0);
   await page.goto('/s/default');
   await expect(page.locator('.entry-title').first()).toBeVisible();
