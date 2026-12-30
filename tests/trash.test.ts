@@ -39,6 +39,28 @@ function library() {
   return { clock, store, go, text, names, tree };
 }
 
+test('a full trash is gone through once, whoever asks for it and whatever is taken out of it', () => {
+  const { clock, store, go, names } = library();
+  for (let n = 0; n < 30; n += 1) go('create', `note-${n}-top`, { title: `${n}`, space: 'space-notes' });
+  for (let n = 0; n < 30; n += 1) go('create', `note-${n}-low`, { title: `${n}`, space: 'space-notes', under: `note-${n}-top` });
+  for (let n = 0; n < 30; n += 1) { clock.now += 1000; go('delete', `note-${n}-top`); }
+  expect(names()).toEqual(Array.from({ length: 30 }, (_, n) => `note-${29 - n}-top`));
+  expect(store.trash().every(({ along }) => along === 1)).toBe(true);
+  // What is looked for by something no index knows goes through all of it, and inside another question it does so each time.
+  const asked: string[] = [];
+  const { db } = store;
+  const real = db.query;
+  db.query = ((sql: string) => { asked.push(sql); return real.call(db, sql); }) as never;
+  try { store.trash(); store.forget('note-0-top'); clock.now += 40 * DAY; store.sweep(); } finally { db.query = real; }
+  const about = asked.filter((sql) => /\btrash\b/u.test(sql));
+  expect(about.length).toBeGreaterThan(1);
+  for (const sql of new Set(about)) {
+    const plan = db.query<{ detail: string }, string[]>(`EXPLAIN QUERY PLAN ${sql}`).all(...Array.from({ length: (db.query(sql) as unknown as { paramsCount: number }).paramsCount }, () => 'x')).map(({ detail }) => detail);
+    expect([sql, plan.filter((step) => /SUBQUERY|SCAN trash/u.test(step))]).toEqual([sql, []]);
+  }
+  expect(names()).toEqual([]);
+});
+
 test('it comes back as it was, with all that lay under it and all that was said and kept', () => {
   const { store, go, text, names, tree, clock } = library();
   tree();

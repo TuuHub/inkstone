@@ -52,3 +52,12 @@ test('with offline mode everything is there without a network', async ({ inside:
   await page.goto('/drafts');
   await expect(page.getByRole('main').getByRole('link', { name: 'Up in the air' }).first()).toBeVisible();
 });
+
+test('nobody else is asked for a picture while a test runs, by the service worker either', async ({ inside: page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only there Playwright hears what a service worker asks for');
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  const refused = context.waitForEvent('requestfailed', (request) => request.url().startsWith('https://elsewhere.invalid/') && Boolean(request.serviceWorker()));
+  await page.evaluate(() => { new Image().src = 'https://elsewhere.invalid/picture.png'; });
+  // Had it gone out, the name would not have been found.
+  expect((await refused).failure()?.errorText).toBe('net::ERR_FAILED');
+});

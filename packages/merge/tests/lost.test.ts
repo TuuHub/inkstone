@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { changeIn, compact, lostIn, lostOnArrival, overruledBy, takesAway } from '../src/yjs.ts';
+import { changeIn, compact, lostIn, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '../src/yjs.ts';
 import { line, words, write } from './hands.ts';
 
 interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
@@ -223,4 +223,30 @@ test('words written on a thing of a board that was taken away here are found whe
   expect(read(lostOnArrival(dropper, [update], [before])).map((doc) => String(doc.getMap('things').get('a')))).toEqual(['milk and bread']);
   // From what the server has on the disk, only the words are left, and go into the text.
   expect(read(lostIn([taken, update])).map(words)).toEqual([' and bread']);
+});
+
+test('what a side still has of what was thrown out here is told of, and what went along with something else is not', () => {
+  /** What a side says that has put these by one after another, without looking at what they come to. */
+  const answers = (doc: Y.Doc, ...updates: Uint8Array[]) => thrownOutOf(doc, Y.diffUpdate(Y.mergeUpdates(updates), Y.encodeStateVector(doc)));
+  const [one, other] = apart(drop, more);
+  expect(answers(one.doc, one.before)).toBe(true);
+  expect(answers(one.doc, one.before, one.update)).toBe(false);
+  expect(answers(other.doc, one.before)).toBe(false);
+  // Nobody said of these letters that they are gone. What they were written into is.
+  bring(one.doc, other.update);
+  expect(answers(one.doc, one.before, one.update, other.update)).toBe(false);
+  expect(answers(one.doc, one.before, other.update)).toBe(true);
+  // Part of a line only, before and after another part that both know of.
+  const text = line(other.doc, 1);
+  const first = changeIn(other.doc, () => text.delete(2, 1))!;
+  const second = changeIn(other.doc, () => text.delete(0, 1))!;
+  const third = changeIn(other.doc, () => text.delete(2, 1))!;
+  expect(answers(other.doc, other.before, other.update, first, second, third)).toBe(false);
+  for (const some of [[first, second], [first, third], [second, third]]) expect(answers(other.doc, other.before, other.update, ...some)).toBe(true);
+  // Of two who say something else of the same, one gives way, and neither took it out.
+  const [left, right] = apart(...['h1', 'h2'].map((name) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('is', name)) as [(doc: Y.Doc) => void, (doc: Y.Doc) => void]);
+  for (const { doc } of [left, right]) {
+    for (const { update } of [left, right]) Y.applyUpdate(doc, update);
+    expect(answers(doc, left.before, left.update, right.update)).toBe(false);
+  }
 });

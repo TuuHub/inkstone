@@ -2,7 +2,7 @@
 
 /* The sheets lie on the ground the sidebar has, and there is no frame around them. */
 .app[data-laid] > .sheet { margin: 0; border: 0; border-radius: 0; background: var(--ground); }
-.app[data-laid] > .sheet > .head { height: 58px; padding: var(--space-2) var(--space-6) 0 var(--space-5); }
+.app[data-laid] > .sheet > .head { height: 58px; padding: var(--space-2) var(--space-6) 0 var(--switch); }
 .app[data-laid] > .sheet > .head::after { background: linear-gradient(var(--ground), transparent); }
 .rooms-name { flex: none; max-width: 30%; }
 .app[data-laid] .rooms-search { position: absolute; left: 50%; width: min(320px, 34%); margin: 0; translate: -50%; }
@@ -89,6 +89,7 @@
     & :is(.app[data-side] .side-group:not([data-apart]), .room) { view-transition-name: var(--room); view-transition-class: room; }
     & :is(.app[data-side] .side .side-name, .rooms-name) { view-transition-name: rooms-name; }
     & :is(.app[data-side] .side .side-search, .rooms-search) { view-transition-name: rooms-search; view-transition-class: room; }
+    & .side-switch { view-transition-name: side-switch; }
     &::view-transition { pointer-events: none; }
     &::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--pass); }
     &::view-transition-old(root) { animation: rooms-off 120ms ease-out both; }

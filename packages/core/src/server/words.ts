@@ -8,6 +8,7 @@ import { plain, saidIn } from '../shared/find.ts';
 import { postOfBody } from '../shared/model.ts';
 import { linkedIn } from '../shared/text/posts.ts';
 import { BESIDE } from './db.ts';
+import { packedIn } from './packed.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 
@@ -19,6 +20,8 @@ const FEW = 50;
 const A_WHILE_MS = 100;
 /** And for no more of them than this. At the edge the clock stands still while a program works, so no time runs out there. */
 export const AT_ONCE = 2000;
+/** So many words are looked for in one go. At the edge a question takes a hundred at most. */
+const AT_A_TIME = 50;
 
 /**
  * What is looked through of a text. One that is too large for a row keeps each
@@ -50,8 +53,11 @@ export class Words {
           db.query('UPDATE about SET words = ?').run(how);
         })();
       }
-      const all = db.query<{ body: string; rev: number }, []>('SELECT body, rev FROM words').all();
-      this.read = { turn: db.turn('words'), revs: new Map(all.map(({ body, rev }) => [body, rev])) };
+      const packed = packedIn(db);
+      const known = packed.get<[string, number][]>('words')?.it;
+      const revs = new Map(known ?? db.query<{ body: string; rev: number }, []>('SELECT body, rev FROM words').all().map(({ body, rev }) => [body, rev]));
+      if (!known) packed.put('words', 0, [...revs]);
+      this.read = { turn: db.turn('words'), revs };
     }
     return this.read.revs;
   }
@@ -96,18 +102,31 @@ export class Words {
         revs.set(body, rev);
       }
     })();
+    // Together with what was read, or it would all be read anew.
+    if (this.read.turn !== db.turn('words')) packedIn(db).put('words', 0, [...revs]);
     this.read = { turn: db.turn('words'), revs };
     return bodies.slice(at);
   }
 
   /** Posts with this in a text of theirs, which is given as it is looked for. */
-  holding(word: string): Set<string> {
+  holding(word: string): Set<string> { return this.holdingEach([word])[0]!; }
+  /** The same for each of these. All texts are gone through once, however many words there are. */
+  holdingEach(words: string[]): Set<string>[] {
+    if (!words.length) return [];
     const revs = this.revs();
     const old = this.old();
     this.look(old.filter((body) => !revs.has(body)));
     // While very many write, one of these may be found by what it said a moment ago.
     this.look(old.filter((body) => revs.has(body)).slice(0, AT_ONCE), performance.now() + A_WHILE_MS);
-    return new Set(this.store.db.query<{ body: string }, [string]>('SELECT body FROM words WHERE instr(text, ?) > 0').all(word).map(({ body }) => postOfBody(body)));
+    const found = words.map(() => new Set<string>());
+    for (let from = 0; from < words.length; from += AT_A_TIME) {
+      const some = words.slice(from, from + AT_A_TIME);
+      const has = some.map((_, at) => `instr(text, ?${at + 1}) > 0`);
+      for (const { body, holds } of this.store.db.query<{ body: string; holds: string }, string[]>(`SELECT body, '' || ${has.map((one) => `(${one})`).join(' || ')} AS holds FROM words WHERE ${has.join(' OR ')}`).all(...some)) {
+        for (let at = 0; at < some.length; at += 1) if (holds[at] === '1') found[from + at]!.add(postOfBody(body));
+      }
+    }
+    return found;
   }
 
   /** Texts that lead to this post. `unread`: any of these may as well, as too many were not read. */

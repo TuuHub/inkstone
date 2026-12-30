@@ -3,7 +3,7 @@
 //
 //   bun run build:edge
 
-import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ours from '../../wrangler.jsonc';
@@ -18,10 +18,10 @@ const run = (...command: string[]) => {
   if (exitCode) throw new Error(`${command.slice(0, 3).join(' ')} failed`);
 };
 
-// What is not named there goes out without what the app says of its files.
-const first = ours.assets.run_worker_first.map((path: string) => new Bun.Glob(path.replace(/\/\*$/u, '')));
-const beside = readdirSync(join(root, 'dist')).filter((name) => name !== 'assets' && name !== '_headers' && !first.some((path: InstanceType<typeof Bun.Glob>) => path.match(`/${name}`)));
-if (beside.length) throw new Error(`wrangler.jsonc has to name what else is in dist, under run_worker_first: ${beside.join(', ')}`);
+// A folder that is not named there would be kept for as long as Cloudflare likes.
+const said = readFileSync(join(root, 'dist/_headers'), 'utf8').split('\n');
+const beside = readdirSync(join(root, 'dist'), { withFileTypes: true }).filter((one) => one.isDirectory() && !said.includes(`/${one.name}/*`)).map(({ name }) => name);
+if (beside.length) throw new Error(`public/_headers has to say how long these are kept: ${beside.join(', ')}`);
 
 rmSync(folder, { recursive: true, force: true });
 mkdirSync(folder, { recursive: true });

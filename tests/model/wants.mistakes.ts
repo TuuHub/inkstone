@@ -15,7 +15,7 @@ export default {
     { model: 'goback.tla.ts', file: 'tests/model/goback.tla.ts', right: "  file = before;\n  before = 'none';", wrong: "  before = 'none';", finds: 'theLibraryIsNeverLost' },
     { model: 'goback.tla.ts', file: 'tests/model/goback.tla.ts', right: 'export const theLibraryIsNeverLost', wrong: "export const neverGoesBack = () => file !== 'new';\nexport const theLibraryIsNeverLost", finds: 'neverGoesBack' },
 
-    { model: 'wants.tear.ts', file: WANTS, right: '    db.exec("UPDATE wants SET state = \'waits\' WHERE state = \'doing\'");\n', wrong: '', finds: 'nothing-stays-doing' },
+    { model: 'wants.tear.ts', file: WANTS, right: '    db.query("UPDATE wants SET state = \'waits\' WHERE state = \'doing\'").run();\n', wrong: '', finds: 'nothing-stays-doing' },
     { model: 'wants.tear.ts', file: WANTS, right: "WHERE id = ? AND state = 'waits' RETURNING id", wrong: "WHERE id = ? AND state IN ('waits', 'doing') RETURNING id", finds: 'no-no-once-it-is-being-done' },
     { model: 'wants.tear.ts', file: WANTS, right: "WHERE id = ? AND state = 'waits' RETURNING *", wrong: 'WHERE id = ? RETURNING *', finds: 'one-run-at-a-time' },
 
