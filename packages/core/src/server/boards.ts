@@ -304,6 +304,8 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const { state } = store.body(body);
       const doc = store.docFrom(state);
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
+      // Also where nothing is written: what it is told then says how the board stands.
+      still?.();
       const board = pick(standing(doc, texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
       const file = nameOf(board.places[0]!);
