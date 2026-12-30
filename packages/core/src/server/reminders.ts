@@ -299,7 +299,7 @@ export class Reminders {
   private matters(me: Member, zone: string, say: ReturnType<typeof tellIn>, now: number): Matter[] {
     const { store, people } = this;
     const { day: today } = inZone(zone, now);
-    const { remind } = this.likes(me.id);
+    const { remind, remindJoin } = this.likes(me.id);
     const posts = store.list('post').filter((post) => seesPost(me, post));
     const notes = new Set(store.list('space').filter(({ kind }) => kind === 'notes').map(({ id }) => id));
     const nameOf = (by: string) => (!isPerson(by) ? by : by === OWNER ? this.auth.person(OWNER)?.name || store.settings.name : people.called(by)) || say('Somebody');
@@ -346,7 +346,7 @@ export class Reminders {
     if (me.id === OWNER) {
       for (const { id, place, name } of this.knocks()) {
         const about = store.get('post', place);
-        one(`knock:${id}`, remind.includes('join'), { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
+        one(`knock:${id}`, remindJoin, { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
       }
       for (const { id, agent, what, post } of this.wants()) {
         const about = post === null ? null : store.get('post', post);

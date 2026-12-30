@@ -248,6 +248,7 @@ describe('a browser', () => {
     await subscribe();
     draft('post-one');
     const { key } = await (await ask('POST', 'posts/post-one/link', {})).json() as { key: string };
+    expect((await ask('PATCH', 'account/prefs', { remind: ['comments'] })).status).toBe(200);
     const request = (name: string) => ask('POST', `note/${key}/ask`, { name }, '');
     expect((await request('Leo')).status).toBe(201);
     await look();
@@ -257,7 +258,7 @@ describe('a browser', () => {
     app.knocks.no(app.knocks.waiting().find(({ name }) => name === 'Ann')!.id);
     await look();
     expect(pushed).toHaveLength(1);
-    await ask('PATCH', 'account/prefs', { remind: ['comments'] });
+    expect((await ask('PATCH', 'account/prefs', { remindJoin: false })).status).toBe(200);
     expect((await request('Mia')).status).toBe(201);
     await look();
     expect(pushed).toHaveLength(1);

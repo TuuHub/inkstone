@@ -37,7 +37,7 @@ const refused = (error: unknown) => {
 export function Reminders() {
   const { owner } = useWorld().library;
   const asked = useQuery(ask.reminders);
-  const { remind } = usePrefs();
+  const { remind, remindJoin } = usePrefs();
   const turn = (what: Remind, on: boolean) => prefer({ remind: REMINDS.filter((one) => (one === what ? on : remind.includes(one))) });
   const [adding, setAdding] = React.useState<'bark' | 'hook' | null>(null);
   /** Stays while its row closes. */
@@ -151,7 +151,7 @@ export function Reminders() {
       <Group name={t('Events')}>
         <SwitchRow name={t('Drafts due')} icon="calendar" on={remind.includes('due')} onChange={(on) => turn('due', on)} />
         <SwitchRow name={t('New comments')} icon="comment" on={remind.includes('comments')} onChange={(on) => turn('comments', on)} />
-        {owner && <SwitchRow name={t('Requests to join')} icon="people" on={remind.includes('join')} onChange={(on) => turn('join', on)} />}
+        {owner && <SwitchRow name={t('Requests to join')} icon="people" on={remindJoin} onChange={(on) => prefer({ remindJoin: on })} />}
         <SwitchRow name={t('Agent requests')} icon="bot" on={remind.includes('agents')} onChange={(on) => turn('agents', on)} />
       </Group>
     </>
