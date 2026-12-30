@@ -416,6 +416,16 @@ test('what a widget wrote is there again when what was laid over it is taken off
   await expect(page.locator('#n')).toHaveText('2');
 });
 
+test('what is typed goes into no other words than those that were opened', async ({ page }) => {
+  await held(page, '<p>first<b> units </b>second</p>');
+  await press(page, 'first', true);
+  await page.locator('p').evaluate((element) => { element.firstChild!.remove(); });
+  await page.locator('input').fill('Mine');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('input')).toHaveValue('Mine');
+  await expect(page.locator('p')).toHaveText('units second');
+});
+
 test('words too long to be kept are not opened to be written in', async ({ page }) => {
   await held(page, `<p style="overflow:hidden;height:20px">Long ${'x'.repeat(4000)}</p><p>Short</p>`);
   await press(page, 'Long', true);
