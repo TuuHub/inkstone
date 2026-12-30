@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
-import { note } from './log.ts';
+import { note, warn } from './log.ts';
 import { goesFurther, passes, passing, passingUnlessSaid, readied, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
@@ -71,7 +71,7 @@ function stepPast(event: PopStateEvent): void {
   const index = (event.state as { __TSR_index?: number } | null)?.__TSR_index;
   if (index === undefined || !goneAt(window.location.pathname)) return;
   event.stopImmediatePropagation();
-  note('nothing there any more');
+  warn('nothing there any more');
   goesFurther();
   let next = index - 1;
   while (next > 0 && trail[next] !== undefined && goneAt(trail[next]!)) next -= 1;

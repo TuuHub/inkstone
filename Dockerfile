@@ -56,7 +56,7 @@ COPY THIRD_PARTY.md ./
 COPY --from=build /made/dist dist
 COPY --from=build /made/build build
 COPY --from=build --chown=bun:bun /made/data /data
-ENV NODE_ENV=production DATA_DIR=/data
+ENV NODE_ENV=production DATA_DIR=/data INKSTONE_IMAGE=1
 VOLUME /data
 EXPOSE 4680
 USER bun

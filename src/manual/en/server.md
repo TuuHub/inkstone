@@ -54,15 +54,7 @@ A separate container does the update, and restores the previous version if the n
 
 ### When something goes wrong
 
-**Log** beside the version copies what happened in this browser lately: which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy or send it.
-
-## Report a problem
-
-Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened and press **Send**. It takes no GitHub account. Within an hour it is public among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues), with the version, the browser and the system. The log is left out unless you turn on **Include the log**, which shows all of it. A page that did not load has the same button.
-
-To get an answer, press **Continue on GitHub** and send it from your own account. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
-
-Beyond that, Inkstone sends no error reports by itself. With `REPORTS=off` only the form on GitHub opens here.
+**Log** beside the version copies what happened in this browser lately: which pages were opened and how, what was deleted, and errors. Each line has its level: `INFO` for steps, `WARN` for requests the server turned away and lost connections, `ERROR` for what broke. It has the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy or send it.
 
 ### Back to the version before
 
@@ -97,6 +89,22 @@ The answer says how to undo it. Keep that line: nothing else does. Know what thi
 - Pictures and files in the bucket do not go back. One that was deleted since stays deleted.
 - A post that was to go out since then may go out again.
 - It works for 30 days, for the last five updates, and only for updates made by a version that has this. A version from before cannot do it.
+
+## Report a problem
+
+Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened, agree to make it public and press **Send**. It takes no GitHub account. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
+
+Each of these has a switch, and shows all that goes along while it is on:
+
+- **Device**: the browser, the system, the size of the window, whether it is touched, and the language of the interface.
+- **Deployment**: Docker or Cloudflare, the system, the version of Bun, whether there is HTTPS, and what kind of place the files are in. It has no address and no name in it, and only the owner sees it.
+- **Log**: off at first.
+
+A page that did not load has the same button.
+
+To get an answer, press **Continue on GitHub** and send it from your own account. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
+
+Beyond that, Inkstone sends no error reports by itself. With `REPORTS=off` only the form on GitHub opens here.
 
 ## Move to another address
 

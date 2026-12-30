@@ -4912,28 +4912,33 @@ test('keeping published status can be tried again just for the posts that were r
   expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
 });
 
-test('a problem is reported without an account, and nothing goes that was not shown', async ({ inside: page }) => {
-  const sent: { what: string; where: string; log: string }[] = [];
+test('a problem is reported without an account, and nothing goes that was not shown and agreed to', async ({ inside: page }) => {
+  const sent: object[] = [];
   let status = 502;
-  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true } }); });
-  await page.route('**/api/report', async (route) => { sent.push(route.request().postDataJSON()); await route.fulfill({ status, json: {} }); });
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true, runsOn: 'Docker, files on disk' } }); });
+  await page.route('**/api/report', async (route) => { sent.push(route.request().postDataJSON() as object); await route.fulfill({ status, json: {} }); });
   // What the browser knows of this library it was told the time before.
   for (let n = 0; n < 2; n += 1) { await page.goto('/tags'); await expect(page.getByRole('heading', { name: 'Tags' }).first()).toBeVisible(); await quiet(page); }
   await page.locator('.side').getByRole('button', { name: 'Help' }).click();
   await page.getByRole('menuitem', { name: 'Report a problem' }).click();
   const form = page.getByRole('dialog', { name: 'Report a problem' });
-  await expect(form.getByRole('button', { name: 'Send' })).toBeDisabled();
-  await expect(form.getByText(/^Public on GitHub, with Inkstone \d/u)).toBeVisible();
-  // There is no log in a demo.
-  await expect(form.getByText('Include the log')).toHaveCount(0);
+  const send = form.getByRole('button', { name: 'Send' });
   await form.getByRole('textbox').fill('It turns and turns');
-  await form.getByRole('button', { name: 'Send' }).click();
+  await expect(send).toBeDisabled();
+  await form.getByRole('checkbox', { name: /^Make this and version \S+ public on GitHub$/u }).check();
+  const device = await form.locator('section', { hasText: 'Device' }).locator('p').textContent();
+  expect(device).toMatch(/^Chrome \d+, .+, \d+x\d+ at 1, pointer, en$/u);
+  // There is no log in a demo.
+  await expect(form.getByRole('switch', { name: 'Log' })).toHaveCount(0);
+  await send.click();
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(form.getByRole('textbox')).toHaveValue('It turns and turns');
+  await form.getByRole('switch', { name: 'Device' }).click();
+  await expect(form.getByText(device!)).toHaveCount(0);
   status = 200;
-  await form.getByRole('button', { name: 'Send' }).click();
+  await send.click();
   await expect(form).toHaveCount(0);
   await expect(page.getByText('Sent. It will be public on GitHub soon')).toBeVisible();
-  expect(sent).toHaveLength(2);
-  expect(sent[1]).toEqual({ what: 'It turns and turns', where: expect.stringMatching(/^Inkstone \d/u), log: '' });
+  const where = (...more: string[]) => expect.stringMatching(new RegExp(`^${['Inkstone \\S+', ...more].join('\n')}$`, 'u'));
+  expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '', agreed: true })));
 });

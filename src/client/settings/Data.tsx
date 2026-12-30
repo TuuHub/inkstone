@@ -12,6 +12,7 @@ import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { sure } from '#ui/Over.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
+import { deviceNow } from '../device.ts';
 import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
@@ -195,7 +196,7 @@ function Runs() {
     if (!newer || !await sure(t('Update to {version}?', { version: newer.version }), t('Update'), about, undefined, 'main')) return;
     await api.update().then((next) => heard(ask.runs, next), failed);
   };
-  const copy = () => void navigator.clipboard.writeText(logText()).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
+  const copy = () => void deviceNow().then((device) => navigator.clipboard.writeText(`Inkstone ${data?.now ?? ''}, ${device}\n\n${logText()}`)).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
   return (data || !demo) && (<>
     <Comes of={asked} />
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>

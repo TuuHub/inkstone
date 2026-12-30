@@ -12,7 +12,7 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 - **Two cookies** find your copy again. They last 30 and 90 days, and beside them stands the kind of browser, such as Chrome on a Mac. If you comment on a page somebody shared, one more remembers you for a year.
 - **Your language** is kept in a cookie for a year, but only if you chose another one than your browser asks for. The docs then open in it.
 - **Your IP address** is held in memory for about an hour, only to limit how many copies one address can make.
-- **A problem you report** becomes public on GitHub: your words, the version, the kind of browser and system, and the log if you include it. The log has the ids of posts in it, but no titles and nothing you wrote. Until it is public it waits at Cloudflare, 30 days at most.
+- **A problem you report** becomes public on GitHub: your words, the version, and the details of your device, the way your server runs and the log, each only if its switch is on. You see all of it and agree before it is sent. The log has the ids of posts in it, but no titles and nothing you wrote. Until it is public it waits at Cloudflare, 30 days at most.
 - **The people and agents you meet** follow a script. Nothing you write is sent to an AI model.
 
 ## Who else is involved
