@@ -1,4 +1,4 @@
-// The Chinese letters that come with Inkstone (src/parts/fitted.ts), which every computer is set in.
+// The Chinese letters that come with Inkstone (src/parts/fitted.ts), which every computer is set in, and no iPhone.
 
 import { expect, test } from './page.ts';
 
@@ -18,6 +18,31 @@ for (const path of ['/docs/zh/start', '/read']) {
     }
   });
 }
+
+test('an iPhone keeps its own letters, and is not sent the list of ours', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL });
+  // It is known by what only Safari there knows.
+  await context.addInitScript(() => { const asked = CSS.supports.bind(CSS); CSS.supports = ((...of: [string]) => String(of[0]) === '-webkit-touch-callout' || asked(...of)) as typeof CSS.supports; });
+  const page = await context.newPage();
+  const sheets: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css')) sheets.push(page.url()); });
+  for (const path of ['/docs/zh/start', '/read', '/zh']) {
+    await page.goto(path);
+    await expect(page.locator('html')).toHaveAttribute('lang', /^zh/u);
+    expect(await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(({ family }) => family.includes('Chinese Fitted')).length; }), path).toBe(0);
+    // Without them it is the next in the row, and those are the computer's own.
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily), path).toMatch(/Chinese Fitted"?, -apple-system, "?PingFang SC/u);
+  }
+  expect(sheets).toEqual([]);
+  await context.close();
+});
+
+test('the first page asks for the list of them only where it is in Chinese', async ({ page }) => {
+  const sheets: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css')) sheets.push(new URL(page.url()).pathname); });
+  for (const path of ['/en', '/ja', '/zh']) { await page.goto(path); await page.waitForLoadState('load'); }
+  await expect.poll(() => sheets).toEqual(['/zh']);
+});
 
 test('a line of them is as high as one of PingFang', async ({ page }) => {
   await page.goto('/read');
