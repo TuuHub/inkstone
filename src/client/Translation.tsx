@@ -8,7 +8,7 @@ import { madeFrom, MODEL, type Behind } from '#core/shared/behind.ts';
 import { isEmpty } from '#core/shared/checks.ts';
 import { bodyId, inLang, langField, type Post } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
-import { limited } from '#core/shared/limit.ts';
+import { limited } from '#speech/limit.ts';
 import { api, Refused } from './api.ts';
 import { modelTrouble, needsOwner } from './settings/Ai.tsx';
 import { languageName, titleOf, useAgents, useText, useWorld, type Reading, type World } from './library.tsx';
