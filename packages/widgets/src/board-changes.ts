@@ -2,7 +2,7 @@
 // changed on it: which things came, which went, which are other than they were,
 // and which of their words.
 
-import type { Board, Item } from './board.ts';
+import type { Board, Item, Node } from './board.ts';
 
 export interface BoardChanges {
   added: string[];
@@ -17,15 +17,22 @@ const same = (was: Item, now: Item): boolean => {
   return [...new Set([...Object.keys(a!), ...Object.keys(b!)])].every((key) => JSON.stringify(a![key]) === JSON.stringify(b![key]));
 };
 
+const covers = (a: Node, b: Node) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 export function boardChanges(was: Board, now: Board): BoardChanges {
   const before = new Map(was.items.map((item) => [item.id, item]));
   const there = new Set(now.items.map((item) => item.id));
   // One a board brings looks other than it did where what it is made of does.
   const redrawn = (kind: string) => Object.hasOwn(now.parts ?? {}, kind) && JSON.stringify(was.parts?.[kind]) !== JSON.stringify(now.parts![kind]);
+  // What lies on what is seen where two cover each other: the one of them that now lies on top is other than it was.
+  // Frames lie under all else, whatever their place in the list.
+  const place = new Map(was.items.map((item, at) => [item.id, at]));
+  const stay = now.items.filter((item): item is Node => item.kind !== 'line' && place.has(item.id));
+  const raised = new Set(stay.filter((item, at) => stay.slice(0, at).some((under) => place.get(under.id)! > place.get(item.id)! && (under.kind === 'frame') === (item.kind === 'frame') && covers(under, item))).map((item) => item.id));
   return {
     added: now.items.filter((item) => !before.has(item.id)).map((item) => item.id),
     removed: was.items.filter((item) => !there.has(item.id)),
-    changed: now.items.flatMap((item) => { const old = before.get(item.id); return old && (!same(old, item) || redrawn(item.kind)) ? [old] : []; }),
+    changed: now.items.flatMap((item) => { const old = before.get(item.id); return old && (!same(old, item) || redrawn(item.kind) || raised.has(item.id)) ? [old] : []; }),
   };
 }
 
