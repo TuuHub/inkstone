@@ -363,12 +363,23 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (!point) reveal(at, cells);
   };
 
+  /** What was copied of a group is a group of its own. */
+  const regroup = (cells: Cell[]) => {
+    const groups = new Map<string, string>();
+    for (const cell of cells) {
+      const data = cell.getData<Node>();
+      if (!data.group) continue;
+      if (!groups.has(data.group)) groups.set(data.group, newId());
+      cell.setData({ ...data, group: groups.get(data.group) }, { overwrite: true });
+    }
+  };
   /** A picture in SVG, each piece of it a thing of its own, all of them together in one group where it says none. */
   const addSvg = (svg: string, point?: { x: number; y: number }) => {
     const at = graph.current;
     const root = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement;
     if (!at || root.nodeName !== 'svg') return say(t('This picture cannot be read'), { bad: true });
-    const read = fromSvg(tagOf(root), { prefix: newId().slice(0, 8) }).items;
+    // Pasted a second time, its things go by other names and its groups are others: a name that is taken puts nothing down.
+    const read = fromSvg(tagOf(root), { prefix: newId().slice(0, 8), taken: new Set(at.getCells().map(({ id }) => id)) }).items;
     // What comes from elsewhere is held to what a board takes, as an agent's is.
     const items = boardFrom(JSON.stringify({ board: 1, items: read })).items as Node[];
     if (!items.length) return say(t('This picture cannot be read'), { bad: true });
@@ -378,6 +389,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     step(() => {
       const top = live.current!.top();
       cells = items.map((item, z) => at.addNode(nodeOf({ ...item, x: Math.round(item.x + spot.x - right / 2), y: Math.round(item.y + spot.y - foot / 2) }, top + z)));
+      regroup(cells);
     });
     at.resetSelection(cells);
     if (!point) reveal(at, cells);
@@ -615,9 +627,13 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       stage.addEventListener('wheel', wheel, { passive: false });
       // Dragging the ground chooses what is in the box drawn; with the space bar or the middle button it moves the board.
       let space = false;
+      let stopPan = () => {};
       const key = (event: KeyboardEvent) => {
         if (event.code !== 'Space' || (event.target as Element).closest('textarea, input')) return;
-        event.preventDefault();
+        // On a button, or in what hangs on one, it presses that. Let go of anywhere, the board is held no more.
+        const pressing = (event.target as Element).closest('button, .hang');
+        if (pressing && event.type === 'keydown') return;
+        if (!pressing) event.preventDefault();
         space = event.type === 'keydown';
         stage.toggleAttribute('data-pan', space);
       };
@@ -627,9 +643,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         event.stopPropagation();
         stage.setPointerCapture(event.pointerId);
         const move = (next: PointerEvent) => at.translateBy(next.movementX, next.movementY);
-        const stop = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', stop); };
+        // A pointer that the system takes away is let go too.
+        const stop = stopPan = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', stop); stage.removeEventListener('pointercancel', stop); };
         stage.addEventListener('pointermove', move);
         stage.addEventListener('pointerup', stop);
+        stage.addEventListener('pointercancel', stop);
       };
       addEventListener('keydown', key);
       addEventListener('keyup', key);
@@ -659,6 +677,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         stage.removeEventListener('pointerdown', taken, true);
         stage.removeEventListener('wheel', wheel);
         stage.removeEventListener('pointerdown', drag, true);
+        stopPan();
         stage.removeEventListener('mousedown', mouse, true);
         removeEventListener('keydown', key);
         removeEventListener('keyup', key);
@@ -691,25 +710,25 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
   const chosen = () => graph.current!.getSelectedCells();
   const remove = () => step((at) => at.removeCells(chosen()));
-  const paste = (at: Graph) => {
-    const top = live.current!.top();
-    const cells = at.paste({ offset: 24 });
-    // What was copied of a group is a group of its own.
-    const groups = new Map<string, string>();
-    for (const cell of cells) {
-      const data = cell.getData<Node>();
-      if (!data.group) continue;
-      if (!groups.has(data.group)) groups.set(data.group, newId());
-      cell.setData({ ...data, group: groups.get(data.group) }, { overwrite: true });
-    }
+  /** Copies that were just put down: on top of the rest, apart from what they are copies of, and chosen. */
+  const copies = (at: Graph, cells: Cell[], top: number) => {
+    regroup(cells);
     raise(cells, top);
     at.resetSelection(cells);
   };
+  const paste = (at: Graph) => {
+    const top = live.current!.top();
+    copies(at, at.paste({ offset: 24 }), top);
+  };
+  // Past the clipboard: what was copied before stays to be pasted.
   const again = () => step((at) => {
     const cells = copyable(chosen());
     if (!cells.length) return;
-    at.copy(cells.toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true });
-    paste(at);
+    const top = live.current!.top();
+    const made = Object.values(at.model.cloneSubGraph(cells.toSorted((a, b) => a.getZIndex()! - b.getZIndex()!), { deep: true }));
+    for (const cell of made) cell.translate(24, 24);
+    at.addCell(made);
+    copies(at, made, top);
   });
   const tone = (next: Tone | 'none') => step(() => {
     for (const cell of chosen()) {
@@ -913,6 +932,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     // What hangs on a button of the bar has keys of its own.
     if ((event.target as Element).closest('textarea, input, .hang')) return;
     const key = event.key.toLowerCase();
+    // Enter presses the button it is on.
+    if (key === 'enter' && (event.target as Element).closest('button')) return;
     const command = event.metaKey || event.ctrlKey;
     // A tool can be taken up before the board has come.
     const taken = !command && !event.altKey ? TOOL_KEYS[key] : undefined;
@@ -946,7 +967,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   };
 
   const near = (by: number) => {
-    const at = graph.current!;
+    const at = graph.current;
+    // Not there while the board is still coming.
+    if (!at) return;
     const [px, py] = [stage!.clientWidth / 2, stage!.clientHeight / 2];
     const local = at.graphToLocal(px, py);
     const s = Math.min(CLOSEST, Math.max(FARTHEST, at.zoom() * by));
@@ -1014,7 +1037,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
           <BarTool icon="plus" label={t('Larger')} onClick={() => near(1.25)} />
         </div>
       </div>
-      {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else add(kind); }} onDrag={carry} />}
+      {adding && <Shelf anchor={adding} parts={parts} group={group} onGroup={setGroup} onClose={() => setAdding(null)} onPick={(kind) => { setAdding(null); if (kind === 'html') setCoding({ item: null, code: '' }); else if (kind === 'image') chooser.current!.click(); else if (kind === 'path') setTool('pencil'); else add(kind); }} onDrag={carry} />}
       {coding && (
         <Dialog label={t('Code')} onClose={() => setCoding(null)}>
           <div className="wish">

@@ -19,8 +19,12 @@ const round = (value: number) => Math.round(value * 10) / 10;
 export function thinned(points: readonly Point[], near: number): Point[] {
   if (points.length < 3) return [...points];
   const [[ax, ay], [bx, by]] = [points[0]!, points.at(-1)!];
-  const long = Math.hypot(bx - ax, by - ay);
-  const off = ([x, y]: Point) => (long ? Math.abs((by - ay) * x - (bx - ax) * y + bx * ay - by * ax) / long : Math.hypot(x - ax, y - ay));
+  const long = (bx - ax) ** 2 + (by - ay) ** 2;
+  // From what is between the two ends, and not from where the line would go on past them.
+  const off = ([x, y]: Point) => {
+    const along = long ? Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long)) : 0;
+    return Math.hypot(x - ax - along * (bx - ax), y - ay - along * (by - ay));
+  };
   let [far, most] = [0, 0];
   for (let at = 1; at < points.length - 1; at += 1) if (off(points[at]!) > most) [far, most] = [at, off(points[at]!)];
   return most <= near ? [points[0]!, points.at(-1)!] : [...thinned(points.slice(0, far + 1), near).slice(0, -1), ...thinned(points.slice(far), near)];
@@ -79,6 +83,8 @@ export function keepTools(stage: HTMLElement, graph: Graph, tool: () => Tool, ma
       return [Math.round(from[0] + Math.cos(turn) * long), Math.round(from[1] + Math.sin(turn) * long)];
     };
     const move = (one: PointerEvent) => {
+      // A second finger or another pen draws nothing and ends nothing.
+      if (one.pointerId !== event.pointerId) return;
       one.stopPropagation();
       far ||= Math.hypot(one.clientX - event.clientX, one.clientY - event.clientY) > SLOP;
       // All that the pointer went over since the last time, and not only where it is.
@@ -95,6 +101,7 @@ export function keepTools(stage: HTMLElement, graph: Graph, tool: () => Tool, ma
       }
     };
     const stop = (one: PointerEvent) => {
+      if (one.pointerId !== event.pointerId) return;
       stage.removeEventListener('pointermove', move, true);
       stage.removeEventListener('pointerup', stop, true);
       stage.removeEventListener('pointercancel', stop, true);

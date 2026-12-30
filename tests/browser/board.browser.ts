@@ -3,7 +3,7 @@
 
 import type { Browser } from '@playwright/test';
 
-import { add, begin, cardOf, close, dialogOf, drag, lines, middle, open, press, thing, things, writing } from './drawing.ts';
+import { add, begin, cardOf, close, dialogOf, drag, lines, middle, open, pasteWords, press, thing, things, writing } from './drawing.ts';
 import { copied, expect, letCopy, test, textOf, type Page } from './page.ts';
 
 test('a board is drawn by hand: things, words, a line between them, and it stays', async ({ inside: page }) => {
@@ -431,7 +431,7 @@ test('what two write on one thing at once all stays, and each takes back only th
   await context.close();
 });
 
-test('words are written in the letters and the place they will stand in, also from far off and by touch', async ({ inside: page }) => {
+test('words are written in the letters and the place they will stand in, also from far off and by touch', async ({ inside: page, browserName }) => {
   await begin(page);
   await add(page, 'Sticky note');
   await writing(page).fill('One\nTwo');
@@ -455,6 +455,8 @@ test('words are written in the letters and the place they will stand in, also fr
   await page.keyboard.press('Escape');
   await expect(words).toHaveCSS('color', drawn.color);
 
+  // Only Chromium can be told that a screen is touched.
+  if (browserName !== 'chromium') return;
   // Far off, and on a screen that is touched, where small letters are made larger: lines still stand apart.
   await (await page.context().newCDPSession(page)).send('Emulation.setTouchEmulationEnabled', { enabled: true });
   for (let step = 0; step < 3; step += 1) await press(page, 'Smaller');
@@ -576,4 +578,177 @@ test('a board still being drawn offers no "Edit" that would open something else'
   await expect(cardOf(page).getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   arrive();
   await open(page);
+});
+
+/** A card with these words, put down and written in. */
+const card = async (page: Page, words: string) => {
+  await add(page, 'Card');
+  await writing(page).fill(words);
+  await page.keyboard.press('Escape');
+  await expect(thing(page, words)).toHaveCount(1);
+};
+
+test('a thing that is turned by its handle stays turned', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'Draft');
+  await page.mouse.click(40, 700);
+  await page.mouse.click(...await middle(page, 'Draft'));
+  const handle = (await dialogOf(page).locator('.x6-widget-transform-rotate').boundingBox())!;
+  const [x, y] = await middle(page, 'Draft');
+  await drag(page, [handle.x + handle.width / 2, handle.y + handle.height / 2], [x - 150, y + 100]);
+  await expect(thing(page, 'Draft')).toHaveAttribute('transform', /rotate\(/u);
+  const turned = await thing(page, 'Draft').getAttribute('transform');
+  // Nothing else is done to it: the turn alone is saved.
+  await close(page);
+  await open(page);
+  await expect(thing(page, 'Draft')).toHaveAttribute('transform', turned!);
+});
+
+test('what was copied stays to be pasted after another thing is duplicated, and SVG that is pasted again comes again', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'One');
+  await card(page, 'Two');
+  await letCopy(page);
+  await page.mouse.click(40, 700);
+  await page.mouse.click(...await middle(page, 'One'));
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.mouse.click(40, 700);
+  await page.mouse.click(...await middle(page, 'Two'));
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(thing(page, 'Two')).toHaveCount(2);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect(thing(page, 'One')).toHaveCount(2);
+  await expect(thing(page, 'Two')).toHaveCount(2);
+
+  // Named, as a program that draws writes them.
+  const svg = '<svg viewBox="0 0 400 300"><g id="pair"><rect id="wall" x="0" y="0" width="80" height="60" fill="#8a5a44"/><rect id="roof" x="100" y="0" width="80" height="60" fill="#5a2e2e"/></g><rect id="sun" x="0" y="200" width="40" height="40" fill="#fc0"/></svg>';
+  await page.keyboard.press('Escape');
+  await pasteWords(page, svg);
+  await expect(things(page)).toHaveCount(7);
+  await page.keyboard.press('Escape');
+  await pasteWords(page, svg);
+  await expect(things(page)).toHaveCount(10);
+  // The second is a group of its own: taking away what is held takes its two and no more.
+  await page.keyboard.press('Escape');
+  const last = (await things(page).nth(7).locator('.ink-body').boundingBox())!;
+  await page.mouse.click(last.x + last.width / 2, last.y + last.height / 2);
+  await page.keyboard.press('Delete');
+  await expect(things(page)).toHaveCount(8);
+});
+
+test('a second pointer ends nothing that the first is drawing', async ({ inside: page }) => {
+  await begin(page);
+  await press(page, 'Plain box');
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(500, 360, { steps: 4 });
+  await dialogOf(page).locator('.hand-stage').evaluate((stage) => {
+    for (const type of ['pointermove', 'pointerup']) stage.dispatchEvent(new PointerEvent(type, { pointerId: 77, clientX: 900, clientY: 700, bubbles: true }));
+  });
+  await expect(things(page)).toHaveCount(0);
+  await page.mouse.move(600, 420, { steps: 4 });
+  await page.mouse.up();
+  await expect(things(page)).toHaveCount(1);
+  const box = (await things(page).locator('.ink-body').boundingBox())!;
+  expect([box.width, box.height].map(Math.round)).toEqual([200, 120]);
+});
+
+test('a button of the board is pressed by the space bar, and Vector on the shelf gives the pencil', async ({ inside: page }) => {
+  await begin(page);
+  await dialogOf(page).getByRole('button', { name: 'Add', exact: true }).focus();
+  await page.keyboard.press('Space');
+  const shelf = page.getByRole('dialog', { name: 'Add' });
+  await expect(shelf).toBeVisible();
+  await shelf.getByRole('button', { name: 'Drawing', exact: true }).click();
+  await shelf.getByRole('button', { name: 'Vector', exact: true }).focus();
+  await page.keyboard.press('Space');
+  await expect(shelf).toHaveCount(0);
+  await expect(dialogOf(page).getByRole('button', { name: 'Pencil', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await drag(page, [400, 300], [600, 380]);
+  await expect(things(page)).toHaveCount(1);
+  // Enter on a button presses it, and writes in nothing that is held.
+  await page.keyboard.press('v');
+  await page.mouse.click(40, 700);
+  await page.mouse.click(500, 340);
+  await dialogOf(page).getByRole('button', { name: 'Duplicate', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(things(page)).toHaveCount(2);
+  await expect(writing(page)).toHaveCount(0);
+});
+
+test('a board that is being moved about is let go when the system takes the pointer away', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'Draft');
+  await page.mouse.move(200, 600);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(240, 600, { steps: 4 });
+  const [at] = await middle(page, 'Draft');
+  await dialogOf(page).locator('.hand-stage').evaluate((stage) => { stage.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1, bubbles: true })); });
+  await page.mouse.move(400, 600, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  expect((await middle(page, 'Draft'))[0]).toBe(at);
+});
+
+test('coming nearer before the board has come breaks nothing', async ({ inside: page }) => {
+  let come = () => {};
+  const held = new Promise<void>((done) => { come = done; });
+  // What the board waits for before it is drawn.
+  await page.context().route('**/*.wasm', async (route) => { await held; await route.continue(); });
+  await begin(page);
+  await press(page, 'Larger');
+  await press(page, 'Smaller');
+  come();
+  await card(page, 'Here');
+});
+
+test('a board that cannot be made is said so', async ({ inside: page }) => {
+  await page.route('**/api/widgets', (route) => route.fulfill({ status: 500, json: {} }));
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/board');
+  await expect(page.getByRole('option', { name: 'Board' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Failed, try again')).toBeVisible();
+});
+
+test('a new board put in beside an older one is the one that opens', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'Old');
+  await close(page);
+  await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('Old')).toBeVisible();
+  // Into a paragraph with words after the board: the new one goes behind the paragraph, and the older one is nearer.
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.type('a paragraph long enough for the older board to stand nearer to its beginning than the end of it, which is where the new one goes');
+  await page.keyboard.press('Home');
+  await page.keyboard.type('/board ');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByRole('option', { name: 'Board' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(1);
+  await expect(things(page)).toHaveCount(0);
+});
+
+test('a box that is pressed while another writes a row above it is the one that is ticked', async ({ inside: page, browser, baseURL }) => {
+  await begin(page);
+  await add(page, 'Checklist');
+  await writing(page).fill('[ ] milk\n[ ] eggs');
+  await page.keyboard.press('Escape');
+  await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('eggs')).toBeVisible();
+  const { lin, context, wrong } = await another(page, browser, baseURL!);
+  await open(lin);
+  await page.mouse.click(40, 700);
+  const box = (await thing(page, 'milk').locator('li').nth(1).locator('.astryx-checkbox-indicator').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await thing(lin, 'milk').dblclick();
+  await writing(lin).fill('[ ] tea\n[ ] milk\n[ ] eggs');
+  await lin.keyboard.press('Escape');
+  await expect(thing(page, 'tea')).toHaveCount(1);
+  await page.mouse.up();
+  const rows = thing(page, 'tea').locator('li');
+  await expect(rows.filter({ hasText: 'eggs' })).toHaveAttribute('data-done', '');
+  await expect(rows.filter({ hasText: 'milk' })).not.toHaveAttribute('data-done', '');
+  expect(wrong).toEqual([]);
+  await context.close();
 });

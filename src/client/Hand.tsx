@@ -56,12 +56,14 @@ function widgets(editor: Editor, at: number): { name: string; pos: number }[] {
 /** Puts an empty board where one is writing, and opens it. */
 export async function newBoard(editor: Editor): Promise<void> {
   // Its own from the start: two empty ones are still two.
-  const outcome = await makeWidget(boardCode({ board: 1, id: crypto.randomUUID(), items: [] }));
+  const outcome = await makeWidget(boardCode({ board: 1, id: crypto.randomUUID(), items: [] })).catch(() => null);
+  if (!outcome) { say(t('Failed, try again'), { bad: true }); return; }
   if ('wrong' in outcome) { say(outcome.wrong.message, { bad: true }); return; }
   if (editor.isDestroyed) return;
   const at = editor.state.selection.from;
   editor.commands.command(insertBlock(editor.schema.nodes.widget!.create({ src: outcome.made.src, title: t('Board') })));
-  const place = widgets(editor, at)[0]!;
+  // By its name: it goes after the block one writes in, and another widget may be nearer.
+  const place = widgets(editor, at).find((one) => one.name === widgetName(outcome.made.src))!;
   changeByHand(editor, place.pos, place.name, { width: 720, height: 240, fills: false });
 }
 

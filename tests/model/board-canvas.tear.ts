@@ -19,7 +19,7 @@ import * as Y from 'yjs';
 
 import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
 import { joinLive, liveName, readLive } from '#widgets/board-live.ts';
-import { scaled, turned } from '#widgets/board-shape.ts';
+import { scaled } from '#widgets/board-shape.ts';
 import type { Item, Node } from '#widgets/board.ts';
 import { gesture, keepLive } from '../../src/client/board/live.ts';
 
@@ -77,7 +77,7 @@ function open() {
     });
     return [who, { doc, map, graph, live, area, wrong }];
   })) as unknown as Record<Who, { doc: Y.Doc; map: Y.Map<unknown>; graph: Graph; live: ReturnType<typeof keepLive>; area: Map<string, () => void>; wrong: string[] }>;
-  return { desks, count: 0, gone: new Set<string>(), moved: new Map<string, { by: Set<string>; x: number }>(), words: new Map<string, { id: string; by: Who }>(), undone: false, wrong: [] as [string, string][], held: {} as Partial<Record<Who, Held>>, fingers: {} as Partial<Record<Who, { back: () => void; moved: Set<string> }>> };
+  return { desks, count: 0, gone: new Set<string>(), moved: new Map<string, { by: Set<string>; x: number }>(), words: new Map<string, { id: string; by: Who }>(), undone: false, wrong: [] as [string, string][], own: { ada: new Set<string>(), lin: new Set<string>() }, held: {} as Partial<Record<Who, Held>>, fingers: {} as Partial<Record<Who, { back: () => void; moved: Set<string> }>> };
 }
 type World = ReturnType<typeof open>;
 
@@ -122,7 +122,9 @@ function act(world: World, step: Act): void {
     live[step.op]();
     for (const [word, { id, by }] of world.words) {
       const cell = graph.getCellById(id);
-      if (by !== who && had.has(word) && cell && !(cell.getData<Item>().text ?? '').includes(word)) world.wrong.push(['taking-back-takes-ones-own', `${who} took back ${word} of ${by}`]);
+      // The thing itself is gone by rights only where the one who takes back had put it there, or taken it away.
+      const lost = cell ? !(cell.getData<Item>().text ?? '').includes(word) : !world.own[who].has(id);
+      if (by !== who && had.has(word) && lost) world.wrong.push(['taking-back-takes-ones-own', `${who} took back ${word} of ${by}`]);
     }
     for (const id of before) if (!graph.getCellById(id)) world.gone.add(id);
     world.undone = true;
@@ -130,6 +132,7 @@ function act(world: World, step: Act): void {
   }
   const n = world.count += 1;
   live.step();
+  if (step.op === 'put') world.own[who].add(`n${n}`);
   if (step.op === 'put') graph.addCell(graph.createNode(nodeOf({ id: `n${n}`, kind: 'box', x: 0, y: 300, w: 100, h: 50, text: `n${n}` }, live.top())));
   else {
     const all = things(graph);
@@ -147,7 +150,7 @@ function act(world: World, step: Act): void {
     }
     else if (step.op === 'write') { const item = itemOf(cell as Cell) as Node; world.words.set(`w${n}`, { id: cell.id, by: who }); redraw(cell, { ...item, text: `${item.text ?? ''} w${n}` }); }
     else if (step.op === 'front') cell.setZIndex(live.top());
-    else { world.gone.add(cell.id); graph.removeCell(cell); }
+    else { world.own[who].add(cell.id); world.gone.add(cell.id); graph.removeCell(cell); }
   }
 }
 

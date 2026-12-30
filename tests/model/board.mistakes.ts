@@ -35,7 +35,7 @@ export default {
     // A turn by the handle is not heard of, and is gone when the board is opened again.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: "'cell:change:angle', ", wrong: '', finds: 'the-canvas-shows-the-board' },
     // A drag of a handle writes all of each thing as it was when it began.
-    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'what-one-did-stays' },
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'nothing-is-lost' },
     // Taking back what a finger moved takes back what the other moved meanwhile.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (following) since.delete(name);\n    else if', wrong: 'if', finds: 'only-ones-own-is-taken-back' },
     // A row is taken by its number, wherever others have pushed it by then.
