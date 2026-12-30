@@ -39,7 +39,36 @@ const structsOf = (doc: Y.Doc): Map<number, (Y.Item | Y.GC)[]> => (doc.store as 
 /** Words, pictures and the like. Space and empty lines are no loss. */
 const matters = ({ content }: Y.Item): boolean =>
   (content instanceof Y.ContentString ? content.str.trim() !== '' : content instanceof Y.ContentAny || content instanceof Y.ContentEmbed);
-const meets = (struct: { id: Y.ID; length: number }, spans: Span[]) => spans.some(({ clock, len }) => struct.id.clock < clock + len && struct.id.clock + struct.length > clock);
+
+const isMeasure = (value: unknown): boolean => typeof value === 'number' || typeof value === 'boolean' || (Array.isArray(value) && value.every(isMeasure));
+/**
+ * A number or a yes set under a name in a map: where a thing lies, or how large it is. Two who move one thing at once
+ * lose no words to one another. What a part of the text itself has under a name, such as the level of a heading, is not that,
+ * and neither is what went because all that it was said of was thrown out.
+ */
+const isPlace = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean =>
+  parentSub !== null && !(parent as Y.AbstractType<unknown>)._item?.deleted && !(parent instanceof Y.XmlElement || parent instanceof Y.XmlText) && content instanceof Y.ContentAny && content.arr.every(isMeasure);
+
+/** Yjs keeps a `bigint`, which JSON has no way to write. Words begin with another sign, so that none is taken for one. */
+const saying = ({ arr }: Y.ContentAny): string => JSON.stringify(arr, (_, value: unknown) => (typeof value === 'bigint' ? `n${value}` : typeof value === 'string' ? `"${value}` : value));
+/** Whether what now stands under its name says the same as it did: one that gave way to its like took nothing with it. */
+const stands = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean => {
+  if (parentSub === null || !(content instanceof Y.ContentAny)) return false;
+  const now = (parent as Y.AbstractType<unknown>)._map.get(parentSub);
+  return Boolean(now && !now.deleted && now.content instanceof Y.ContentAny && saying(now.content) === saying(content));
+};
+
+/** Whether one of a writer's structs that lie in these spans is so. They are in order, and there can be very many. */
+function among(structs: (Y.Item | Y.GC)[] | undefined, spans: Span[], is: (struct: Y.Item | Y.GC) => boolean): boolean {
+  const last = structs?.at(-1);
+  if (!structs || !last) return false;
+  const end = last.id.clock + last.length;
+  return spans.some(({ clock, len }) => {
+    if (clock >= end) return false;
+    for (let at = Y.findIndexSS(structs as Y.Item[], clock); at < structs.length && structs[at]!.id.clock < clock + len; at += 1) if (is(structs[at]!)) return true;
+    return false;
+  });
+}
 
 /** Whether a change takes anything away, which is all that has to be looked at closely. */
 export const takesAway = (update: Uint8Array): boolean => Y.decodeUpdate(update).ds.clients.size > 0;
@@ -80,7 +109,7 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
     for (const [client, spans] of transaction.deleteSet.clients as Spans) {
       const before = transaction.beforeState.get(client) ?? 0;
       const unseen = without(spans, [...(named.get(client) ?? []), { clock: before, len: Infinity }]);
-      if (!unseen.length || !(structsOf(doc).get(client) ?? []).some((struct) => struct instanceof Y.Item && matters(struct) && meets(struct, unseen))) continue;
+      if (!among(structsOf(doc).get(client), unseen, (struct) => struct instanceof Y.Item && matters(struct) && !isPlace(struct.content, struct) && !stands(struct.content, struct))) continue;
       found.gone = true;
       if (client === doc.clientID) found.own = true;
     }
@@ -89,12 +118,12 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
   doc.on('afterTransaction', look);
   try { work(); } finally { doc.off('afterTransaction', look); }
   // Where its place is long cleared away, it never became part of the text at all.
-  const dead = ({ id: { client, clock }, length }: Y.Item) => deadIn(doc, client, without([{ clock, len: length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]));
+  const dead = ({ id: { client, clock }, length, content }: Y.Item) => deadIn(doc, client, without([{ clock, len: length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]), content);
   found.unborn = came.some(dead);
   if (late.some(dead)) found.late = waited;
   return found;
 }
-const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
+const deadIn = (doc: Y.Doc, client: number, spans: Span[], content: Y.Item['content']) => among(structsOf(doc).get(client), spans, (there) => there.deleted && !(there instanceof Y.Item && (isPlace(content, there) || stands(content, there))));
 
 /** Whether `doc` has anything a side with this state vector lacks. */
 export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
@@ -214,7 +243,7 @@ function before(updates: Uint8Array[], field: string, unseen: Spans = new Map())
   // Written into what was cleared away so long ago that nobody has it any more. The words are all there is left.
   const { named, came } = said(updates);
   const meant = (client: number) => without(named.get(client) ?? [], unseen.get(client));
-  const words = came.flatMap(({ id: { client, clock }, length, content }) => (content instanceof Y.ContentString && deadIn(doc, client, without([{ clock, len: length }], meant(client))) ? [content.str] : [])).join('');
+  const words = came.flatMap(({ id: { client, clock }, length, content }) => (content instanceof Y.ContentString && deadIn(doc, client, without([{ clock, len: length }], meant(client)), content) ? [content.str] : [])).join('');
   for (const update of updates.filter(takesAway)) {
     const work = () => Y.applyUpdate(doc, update);
     const stood = Y.encodeStateAsUpdate(doc);

@@ -25,4 +25,5 @@ Tailwind classes work in a component, and in HTML that loads Tailwind.
 - It cannot ask other places for anything: no \`fetch\`. Data stands in the code. Pictures may come from https addresses.
 - Nothing is remembered from one visit to the next. No forms that go anywhere, no \`alert\`.
 - Whatever moves by itself stops for \`prefers-reduced-motion\`. What can be pressed is a button with a name.
-- Quiet and small: it says one thing. No credits, no instructions for what can be seen.`;
+- Quiet and small: it says one thing. No credits, no instructions for what can be seen.
+- Whoever writes the article may take hold of it and move or rewrite things. So a drawing is made of real elements and real words, in SVG or HTML, not painted on a canvas, and what belongs together is in one group.`;

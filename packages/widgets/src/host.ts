@@ -4,6 +4,7 @@
 
 import { MOST, WIDTHS } from './room.ts';
 
+export { asChanges, changesIn, mergeChanges, withChanges, type Changes } from './changes.ts';
 export { codeIn, kindOf, runs, titleOf, type Kind } from './code.ts';
 export { roomFor, SANDBOX, WIDTHS } from './room.ts';
 

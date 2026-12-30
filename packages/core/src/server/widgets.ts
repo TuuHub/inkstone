@@ -65,9 +65,9 @@ export class Widgets {
   private row = (name: string) => this.db.query<Row, [string]>('SELECT page, title, notes, sizes FROM widgets WHERE name = ?').get(name);
   private describe = (name: string, { title, notes, sizes }: Row): Widget => ({ src: `${this.origin}/media/${name}`, title, notes: JSON.parse(notes) as Note[], sizes: sizes === null ? null : JSON.parse(sizes) as number[] });
 
-  /** Takes in what somebody wrote, or an answer it stands in. Throws what is wrong with it. */
-  async make(said: string, title = ''): Promise<Widget> {
-    const { page, code, kind, title: called, notes } = await this.write(said, title);
+  /** Takes in what somebody wrote, or an answer it stands in. Throws what is wrong with it. `before`: the code of the one it replaces. */
+  async make(said: string, title = '', before = ''): Promise<Widget> {
+    const { page, code, kind, title: called, notes } = await this.write(said, title, before);
     const name = (await this.files.keepOwn(TYPES[kind], new TextEncoder().encode(code))).replace('/media/', '');
     this.db.query(`INSERT INTO widgets (name, page, title, notes) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET page = excluded.page, notes = excluded.notes`).run(name, page, called, JSON.stringify(notes));
     return this.describe(name, this.row(name)!);
@@ -127,7 +127,9 @@ export class Widgets {
     if (!row) return nothing();
     // For whoever puts the frame there and wants to know how much room it takes.
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
-    return new Response(renew(row.page), {
+    // Somebody is about to change it on the screen: with what takes hold of things in it.
+    const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
+    return new Response(renew(row.page) + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         // What it is in is looked after here, and may be mended.

@@ -51,6 +51,10 @@ mergeText('怎么煮面', '我怎么煮面', '怎么煮好面'); // '我怎么�
 mergeText('Soup', 'Broth', 'Stew'); // null
 ```
 
+Where neither may lose a word, `mergeKept(was, mine, theirs)` puts both where both rewrote the same, and
+says so in `both`. `edits(was, now)` says what to delete and insert to get from one to the other, without
+touching a line or word that stays, as for a `Y.Text`.
+
 And `follow(was, now)` tells which paragraph is still which after somebody has written on, so
 that a comment or a recording stays with its own. For each one now there is the place it had
 before, or `null` where it is new:

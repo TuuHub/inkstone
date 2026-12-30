@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
+import type { PhrasingContent, RootContent } from 'mdast';
 
 import { Texts } from '../../text/src/index.ts';
 import { documentOf, headersOf, indexOf, markdownOf, wantsMarkdown } from '../src/index.ts';
+import { write } from '../src/write.ts';
 
 const texts = new Texts();
 const clean = (markdown: string, options?: Parameters<Texts['html']>[1]) => markdownOf(texts.html(texts.fromMarkdown(markdown), options));
@@ -115,4 +117,30 @@ test('markup becomes the blocks it is made of', () => {
   expect(markdownOf('<a href="https://example.com/"><img src="a.png" alt="x"><div><b>Card</b> <small>of it</small></div></a>')).toBe('[Card of it](https://example.com/)');
   expect(markdownOf('<table><tr><th>a</th><th>b</th></tr><tr><td>1</td><td>2</td></tr></table><blockquote><p>q</p></blockquote><pre><code>x\n  y</code></pre>')).toBe('| a | b |\n| - | - |\n| 1 | 2 |\n\n> q\n\n```\nx\n  y\n```');
   expect(markdownOf('<p><a href="javascript:alert(1)">no</a></p><video><source src="a.mp4"></video><p><svg aria-label="Drops"><g></g></svg>')).toBe('no\n\n[Video](a.mp4)\n\nDrops');
+});
+
+test('what is struck out is written between tildes, and a tilde in the words stays one', () => {
+  const t = (value: string) => ({ type: 'text' as const, value });
+  const del = (...children: PhrasingContent[]) => ({ type: 'delete' as const, children });
+  const p = (...children: PhrasingContent[]) => ({ type: 'paragraph' as const, children });
+  const written = (node: RootContent) => write({ type: 'root', children: [node] });
+  expect([
+    p(t('a '), del(t('gone')), t(' b')),
+    p(del(t('one '), del(t('two')), t(' three'))),
+    p(t('~ about ~~this~~ and ~5')),
+    p(t('这是'), del(t('旧的。')), t('新的')),
+    p(del({ type: 'strong', children: [t('bold')] }, t(' and '), { type: 'inlineCode', value: 'x~y' })),
+    { type: 'heading' as const, depth: 2 as const, children: [del(t('old')), t(' new')] },
+    p({ type: 'link', url: 'http://a.example/~me', title: '~ home', children: [t('~me')] }),
+    p(del(t(' spaced ')), del(t('a'))),
+  ].map(written)).toEqual([
+    'a ~~gone~~ b',
+    '~~one ~~two~~ three~~',
+    '\\~ about \\~\\~this\\~\\~ and \\~5',
+    '这是~~旧的。~~&#x65B0;的',
+    '~~**bold** and `x~y`~~',
+    '## ~~old~~ new',
+    '[\\~me](http://a.example/~me "~ home")',
+    '~~&#x20;spaced&#x20;~~~~a~~',
+  ]);
 });

@@ -3,6 +3,7 @@
 import { widgetMaker as maker, type Maker, type MakerOptions } from './make.ts';
 
 export { HOSTS, type Ask } from './bring.ts';
+export { changesIn, mergeChanges, withChanges, withoutChanges, type Change, type Changes, type Sign } from './changes.ts';
 export { codeIn, kindOf, runs, titleOf, type Kind } from './code.ts';
 export { renew } from './frame.ts';
 export { GUIDE } from './guide.ts';

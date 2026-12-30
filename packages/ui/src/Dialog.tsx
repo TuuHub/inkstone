@@ -25,7 +25,8 @@ export function Dialog({ onClose, className = '', label, children }: { onClose: 
       tabIndex={-1}
       className={`dialog ${className}`}
       aria-label={label}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      // Also of a dialog that is opened from this one, React says it here: only its own is for it.
+      onCancel={(event) => { if (event.target !== dialog.current) return; event.preventDefault(); onClose(); }}
       // The backdrop is the dialog's own box outside its content.
       onPointerDown={(event) => { if (event.target !== dialog.current) return; if (isNarrow() && event.pointerType !== 'mouse') swallowTap(); onClose(); }}
     >

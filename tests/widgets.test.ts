@@ -16,11 +16,12 @@ const PARTS = {
 };
 writeFileSync(join(dist, 'parts/index.json'), JSON.stringify(PARTS));
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: 'heart', Moon: 'moon' }, nodes: { heart: [['path', { d: 'M1 1' }]], moon: [['path', { d: 'M2 2' }]] } }));
-for (const name of Object.keys(PARTS)) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
+for (const name of [...Object.keys(PARTS), 'lay', 'hand']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { BLOCKS } = await import('#core/shared/protocol.ts');
 const { withRoom } = await import('#core/shared/text/widgets.ts');
 const { WIDTHS } = await import('#widgets/room.ts');
+const { changesIn, withoutChanges } = await import('#widgets/changes.ts');
 const { designWidget } = await import('#core/server/ask.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
@@ -116,6 +117,23 @@ test('it stands in a text, with a line under it, and comes back the same', () =>
 
 test('one that takes what it is given has a height for pages that cannot count', () => {
   expect(withRoom('<iframe data-widget="a.jsx" src="x">', () => [])).toStartWith('<iframe data-widget="a.jsx" data-fills height="360"');
+});
+
+test('what a person changed on one comes along when it is made anew, and only its page to be changed takes hold', async () => {
+  const at = { tag: 'p', cls: '', geo: '', text: 'Draft', data: '', path: 'div:0/p:0' };
+  const changes = `<!--inkstone:changes ${JSON.stringify({ width: 600, list: [{ op: 'delete', at }] })}-->`;
+  const theirs = await tool('make_widget', { code: `<div><p>Draft</p></div>\n${changes}`, title: 'Plan' });
+  const anew = await tool('attach', { code: '<div><p>Draft</p><p>Ship</p></div>', title: 'Plan', from: theirs.address });
+  const kept = String((await tool('read_widget', { address: String(anew.markdown).match(/src="([^"]+)"/u)![1] })).text);
+  expect(withoutChanges(kept)).toBe('<div><p>Draft</p><p>Ship</p></div>');
+  expect(changesIn(kept)).toEqual(changesIn(`<p></p>\n${changes}`));
+  expect((await tool('attach', { code: '<p>x</p>', title: 'x', from: 'https://elsewhere.example/a.html' })).error).toContain('from');
+
+  const page = `${origin}/widget/${String(theirs.address).split('/').at(-1)}`;
+  const [read, hand] = [await (await fetch(page)).text(), await (await fetch(`${page}?hand`)).text()];
+  expect(read).toContain('window.__changes=');
+  expect(hand.length).toBeGreaterThan(read.length);
+  expect(hand).toStartWith(read);
 });
 
 test('an agent makes one, puts it in a text, and readers get it at its height', async () => {
