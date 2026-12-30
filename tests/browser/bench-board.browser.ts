@@ -193,6 +193,25 @@ test.describe('the scorer of boards', () => {
     expect((await found(node('d', 640, 0, '/media/a.png', { kind: 'image' }), node('e', 720, 40, ''))).overlap).toEqual(['d and e overlap']);
   });
 
+  test('of several things with a word in them, the one that is called that is meant', async () => {
+    const task = { ...TASK, links: [['Center', 'Notifier']], unlinked: [], words: [], order: [], inside: {} };
+    const items = [node('x', 640, 0, 'Center'), node('y', 1000, 0, 'Notifier'), node('z', 1000, 200, 'EmailNotifier')];
+    expect(await wrong(task, [code([...CLEAN, ...items, line('xy', 'x', 'y')])])).toEqual({});
+    expect(await wrong(task, [code([...CLEAN, ...items, line('xz', 'x', 'z')])])).toEqual({ links: ['no line from Center to Notifier'] });
+  });
+
+  test('what does not fit and is not seen is not told of', async () => {
+    const cut = { id: 'd', kind: 'bars', x: 640, y: 400, text: `${'很长的标签'.repeat(12)}: 3\n乙: 5` };
+    expect((await found(cut)).clipped).not.toBeUndefined();
+    expect(await found({ ...cut, opacity: 0 })).toEqual({});
+  });
+
+  test('a line from a point on the side of a thing that slants does not run through it', async () => {
+    const slanted = node('d', 640, 400, '', { kind: 'parallelogram', w: 176, h: 72 });
+    expect(await found(slanted, line('l', [648, 436], [540, 436]))).toEqual({});
+    expect((await found(slanted, line('l', [648, 436], [900, 436]))).through).not.toBeUndefined();
+  });
+
   test('a line from a point on the one thing to a point on the other connects them', async () => {
     const bc = (from: number[], to: number[]) => wrong(TASK, [code(changed('bc', { from, to }))]);
     expect(await bc([360, 128], [360, 232])).toEqual({});

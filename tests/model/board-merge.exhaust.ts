@@ -26,6 +26,7 @@ const CHANGES: Record<string, (items: Item[], who: string) => Item[]> = {
   'colours b': set('b', { tone: 'red' }),
   'writes in a': (items, who) => set('a', { text: `one ${who}` })(items),
   'writes in b': (items, who) => set('b', { text: `${who} two` })(items),
+  'writes on the line': (items, who) => set('l', { text: who })(items),
   'takes a': without('a'), 'takes b': without('b'), 'takes c': without('c'), 'takes the line': without('l'),
   'puts one in': (items, who) => [...items, { id: `n-${who}`, kind: 'card', x: 0, y: 300, w: 240, h: 96, text: who } as Item],
   'joins b and c': (items, who) => [...items, { id: `m-${who}`, kind: 'line', from: 'b', to: 'c' } as Item],
@@ -58,6 +59,13 @@ for (const [does, mine] of made('mine')) {
         if (now[key] !== (mine_ === before ? theirs_ : mine_)) note('what-one-changed-stays', () => `${said()}: ${id}.${key}`);
       }
       for (const [side, item] of [['mine', my], ['theirs', their]] as const) if (String(item.text ?? '').includes(side) && !String(now.text ?? '').includes(side)) note('no-words-are-dropped', () => `${said()}: ${String(now.text)}`);
+    }
+    // Words written on a line outlast its ends. Taken away by me with both ends left, it is gone as I took it.
+    const written = both.items.map((item) => item.text ?? '').join('\n');
+    for (const [side, who] of [[mine, 'mine'], [theirs, 'theirs']] as const) {
+      if (!String(of(side, 'l')?.text ?? '').includes(who)) continue;
+      if (who === 'theirs' && !of(mine, 'l') && of(mine, 'a') && of(mine, 'b')) continue;
+      if (!written.includes(who)) note('no-words-are-dropped', () => `${said()}: on the line, ${who}`);
     }
     for (const side of [mine, theirs]) for (const { id } of side.items) if (/^[n]-/u.test(id) && !of(both, id)) note('what-one-put-in-is-there', said);
   }

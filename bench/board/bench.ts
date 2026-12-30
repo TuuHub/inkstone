@@ -22,7 +22,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { isBoard } from '#widgets/board.ts';
-import { again, answerOf, byTask, calls, lines, recorder, type Answer, type Differed, type Kept, type Known, type Said } from './replay.ts';
+import { again, answerOf, byTask, calls, lines, noNames, recorder, type Answer, type Differed, type Kept, type Known, type Said } from './replay.ts';
 import { CHECKS, followUp, openScorer, type Found, type Task, type Then } from './score.ts';
 import { batch, inSet, SETS, TASKS } from './sets.ts';
 
@@ -175,12 +175,13 @@ async function replay(of: string, out: string): Promise<void> {
     const said = all.filter((one): one is Said => 'name' in one);
     const ask = (name: string, input: Record<string, unknown>) => tool(run, name, input);
     const { followed } = recorded;
-    const made = await again(said.filter((one) => followed === undefined || one.n <= followed), known, ask);
+    const names = noNames();
+    const made = await again(said.filter((one) => followed === undefined || one.n <= followed), known, ask, names);
     // The first drawings are kept where they were then: between the two rounds of calls.
     if (followed !== undefined) {
       // Those that were asked then, whatever is drawn this time.
       give(out, (await keepFirst(out)).due.filter((task) => wasAsked(of, task.id)), followed);
-      const more = await again(said.filter((one) => one.n > followed), known, ask);
+      const more = await again(said.filter((one) => one.n > followed), known, ask, names);
       made.said.push(...more.said);
       made.differed.push(...more.differed);
     }

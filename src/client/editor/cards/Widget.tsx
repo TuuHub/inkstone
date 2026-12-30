@@ -152,7 +152,9 @@ async function boardName(state: NodeViewProps['editor']['state'], at: number): P
     const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;
     if (name) widgets.push({ name, pos });
   });
-  const all = await Promise.all(widgets.map(async (one) => ({ ...one, code: await api.widgetCode(one.name).catch(() => '') })));
+  const all = await Promise.all(widgets.map(async (one) => ({ ...one, code: await api.widgetCode(one.name).catch(() => null) })));
+  // With one of them unread another would be called what that one is: no name is better than a wrong one.
+  if (!all.every((one): one is typeof one & { code: string } => one.code !== null)) return undefined;
   const boards = all.filter(({ code }) => reads(code));
   const own = boards.findIndex(({ pos }) => pos === at);
   const shared = (ySyncPluginKey.getState(state) as { doc?: Y.Doc } | undefined)?.doc;
@@ -163,7 +165,7 @@ async function boardName(state: NodeViewProps['editor']['state'], at: number): P
 const PATIENCE = 4000;
 
 /** One frame, listened to. `next`: not seen yet, lying under the one it will replace. */
-function Framed({ name, next, live, title, height, sizes, against, onTrouble, onBoard, onDrawn, ref }: {
+function Framed({ name, next, live, title, height, sizes, against, onBegin, onTrouble, onBoard, onDrawn, ref }: {
   name: string;
   next: boolean;
   live: boolean;
@@ -172,6 +174,8 @@ function Framed({ name, next, live, title, height, sizes, against, onTrouble, on
   sizes: number[] | null;
   /** Where what changed is looked at, the code of what stood here before, which a board marks on itself. */
   against: string | null;
+  /** A frame for it has been made anew: what an earlier one said is not said of this. */
+  onBegin: () => void;
   onTrouble: (message: string, line?: number) => void;
   onBoard: () => void;
   onDrawn: () => void;
@@ -181,6 +185,7 @@ function Framed({ name, next, live, title, height, sizes, against, onTrouble, on
   const hears = React.useRef({ onTrouble, onBoard, onDrawn });
   hears.current = { onTrouble, onBoard, onDrawn };
   React.useImperativeHandle(next ? null : ref, () => own.current!, [next]);
+  React.useEffect(() => onBegin(), []);
   const holding = React.useRef<Held | null>(null);
   const againstNow = React.useRef(against);
   React.useEffect(() => { againstNow.current = against; holding.current?.against(against); }, [against]);
@@ -316,6 +321,7 @@ function WidgetView(props: NodeViewProps) {
             height={height}
             sizes={next && one === on ? before : sizes}
             against={against}
+            onBegin={() => setTroubles(({ [one!]: _, ...rest }) => rest)}
             onTrouble={(message, line) => setTroubles((had) => (had[one!] ? had : { ...had, [one!]: { message, line } }))}
             onBoard={() => setBoards((had) => (had.includes(one!) ? had : [...had, one!]))}
             onDrawn={() => setDrawn(one)}

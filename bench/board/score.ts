@@ -119,7 +119,7 @@ function measure(): Drawn {
     }
     // What hides what does not fit: a box, a cell, a line that ends in "…".
     for (const element of holder.querySelectorAll('*')) {
-      if (!(element instanceof HTMLElement) || !element.textContent?.trim() || !element.checkVisibility()) continue;
+      if (!(element instanceof HTMLElement) || !element.textContent?.trim() || !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       const { overflowX, overflowY } = getComputedStyle(element);
       if ((overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) || (overflowY !== 'visible' && element.scrollHeight > element.clientHeight + 1)) clipped.add(element.textContent.trim().slice(0, 30));
     }
@@ -325,16 +325,31 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
   /** What a reader can see of the things: the rest overlaps nothing and is in the way of nothing. */
   const there = nodes.filter((node) => node.shown);
   const said = new Map(nodes.map(({ id, words }) => [id, plain(read(words).map((one) => one.said).join('\n'))]));
-  const saying = (word: Word) => nodes.filter(({ id }) => has(said.get(id)!, word));
+  /** Those that say a word: where one has it for a line of its own that one is meant, and not another with a longer name. */
+  const saying = (word: Word) => {
+    const all = nodes.filter(({ id }) => has(said.get(id)!, word));
+    const named = all.filter(({ id }) => said.get(id)!.split('\n').some((one) => [word].flat().some((name) => plain(name) === one)));
+    return named.length ? named : all;
+  };
   const things = there.filter(({ id }) => kind(id) !== 'frame');
   const frames = nodes.filter(({ id }) => kind(id) === 'frame');
   const titles = frames.flatMap(({ id, words }) => words.map((word) => ({ id, box: word.box })));
   // A line nobody sees joins nothing and is in the way of nothing. Its words are judged all the same.
   const strokes = lines.filter((one) => one.shown);
-  const joins = (id: string, node: string) => line(id).from === node || line(id).to === node;
 
   // What is painted later lies on top.
   const depth = new Map(board.items.map((item, at) => [item.id, at]));
+  /**
+   * The thing an end of a line is at. A point is at what it lies on, the topmost of several: a frame only by
+   * its edge, as inside it there is nothing of it to reach.
+   */
+  const at = (end: End): string | undefined => {
+    if (typeof end === 'string') return end;
+    const on = ({ box }: { box: Box }, by: number) => inside([end], box, by) > 0;
+    const top = (all: Drawn['nodes']) => all.toSorted((a, b) => depth.get(b.id)! - depth.get(a.id)!)[0]?.id;
+    return top(things.filter((node) => on(node, ON))) ?? top(there.filter((node) => kind(node.id) === 'frame' && on(node, ON) && !on(node, -ON)));
+  };
+  const joins = (id: string, node: string) => at(line(id).from) === node || at(line(id).to) === node;
   /** A plain oval, which can stand for a set or a ring and not for a thing of its own. */
   const round = (id: string) => !(items.get(id) as Node).rotate && (kind(id) === 'oval' || (kind(id) === 'ellipse' && !said.get(id)));
   const bare = (id: string) => kind(id) === 'text' || kind(id) === 'heading';
@@ -450,16 +465,6 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
   const words = task.words.filter((word) => !has(written, word)).map((word) => `"${[word].flat()[0]}" is not to be seen`);
 
   const named = new Set((task.links ?? []).flat().flatMap((word) => saying(word).map(({ id }) => id)));
-  /**
-   * The thing an end of a line is at. A point is at what it lies on, the topmost of several: a frame only by
-   * its edge, as inside it there is nothing of it to reach.
-   */
-  const at = (end: End): string | undefined => {
-    if (typeof end === 'string') return end;
-    const on = ({ box }: { box: Box }, by: number) => inside([end], box, by) > 0;
-    const top = (all: Drawn['nodes']) => all.toSorted((a, b) => depth.get(b.id)! - depth.get(a.id)!)[0]?.id;
-    return top(things.filter((node) => on(node, ON))) ?? top(there.filter((node) => kind(node.id) === 'frame' && on(node, ON) && !on(node, -ON)));
-  };
   const ways = strokes.map(({ id }) => line(id)).flatMap((one) => {
     const [from, to, head] = [at(one.from), at(one.to), one.head];
     if (from === undefined || to === undefined) return [];
