@@ -229,17 +229,19 @@ async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<
 }
 
 /** The board as it is this moment: what people have on their canvas, or else the code in the text. */
-export const readBoard = (boards: Boards, body: string, which: string, reader?: Reader): Promise<string> =>
+export const readBoard = (boards: Boards, body: string, which: string, reader?: Reader, still?: () => void): Promise<string> =>
   // Where it counts as seen, only after the changes sent before it, so that it shows what they did.
-  (reader ? inTurn(body, () => read(boards, body, which, reader)) : read(boards, body, which));
+  (reader ? inTurn(body, () => read(boards, body, which, reader, still)) : read(boards, body, which, undefined, still));
 
-async function read({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader): Promise<string> {
+/** `still`: asked once more after the last wait, and throws where it may no longer be read. */
+async function read({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader, still?: () => void): Promise<string> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   for (;;) {
     // A copy, so nothing that is done to it here is kept.
     const doc = store.doc(body);
     if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
+    still?.();
     try {
       const board = pick(standing(doc, texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
