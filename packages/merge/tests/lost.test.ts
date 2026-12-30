@@ -123,6 +123,9 @@ test('two who say the same under one name at once lose nothing', () => {
   // As where two who have one board open put the same picture of it into the text at once.
   const none = { gone: false, own: false, unborn: false, late: [] };
   expect(twice('a', 'same', 'same')).toEqual([none, none]);
+  // A number too large for JSON is one that Yjs keeps too.
+  expect(twice('a', { id: 1n }, { id: 1n })).toEqual([none, none]);
+  expect(twice('a', { id: 1n }, { id: 2n })).not.toEqual([none, none]);
   const src = (to: string) => (doc: Y.Doc) => (doc.getXmlFragment('default').get(0) as Y.XmlElement).setAttribute('src', to);
   const [mine, theirs] = apart(src('/media/a.html'), src('/media/a.html'));
   expect([bring(mine.doc, theirs.update), bring(theirs.doc, mine.update)]).toEqual([none, none]);

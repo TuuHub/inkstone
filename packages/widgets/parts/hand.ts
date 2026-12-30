@@ -221,11 +221,13 @@ function inParent(element: Drawn, dx: number, dy: number): [number, number] {
   return [dx / scale, dy / scale];
 }
 
-interface Going { rect: { left: number; top: number; width: number; height: number }; box?: Box; added?: Added; was?: string }
+/** `size`: how large a thing of HTML was laid out when it was taken hold of. */
+interface Going { rect: { left: number; top: number; width: number; height: number }; size: { w: number; h: number }; box?: Box; added?: Added; was?: string }
 let going: Going | null = null;
 function begin() {
   if (!selected) return;
-  going = { rect: selected.getBoundingClientRect() };
+  const { offsetWidth: w, offsetHeight: h } = selected as HTMLElement;
+  going = { rect: selected.getBoundingClientRect(), size: { w, h } };
   say({ is: 'held', on: true });
 }
 /** The change is made by the first movement, so that a click alone leaves none. */
@@ -259,7 +261,7 @@ function end() {
 /** The thing follows the handles: by its whole, or by the sides that `edge` names. */
 function resize(left: number, top: number, width: number, height: number) {
   take();
-  const { added, box, rect } = going!;
+  const { added, box, rect, size } = going!;
   const was = JSON.parse(going!.was!) as Was;
   if (added) {
     Object.assign(added, { w: round(width), h: round(height), x: round(was.x + left - rect.left), y: round(was.y + top - rect.top) });
@@ -269,7 +271,7 @@ function resize(left: number, top: number, width: number, height: number) {
   const element = selected!;
   // A box of HTML is given another size and lays out what is in it anew. What is drawn is scaled.
   if (element instanceof HTMLElement && !getComputedStyle(element).display.startsWith('inline')) {
-    Object.assign(change, { w: round((was.w ?? element.offsetWidth) * (width / rect.width)), h: round((was.h ?? element.offsetHeight) * (height / rect.height)) });
+    Object.assign(change, { w: round((was.w ?? size.w) * (width / rect.width)), h: round((was.h ?? size.h) * (height / rect.height)) });
   } else {
     Object.assign(change, { sx: Math.round((was.sx ?? 1) * (width / rect.width) * 100) / 100, sy: Math.round((was.sy ?? 1) * (height / rect.height) * 100) / 100 });
   }
