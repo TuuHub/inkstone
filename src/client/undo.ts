@@ -114,8 +114,9 @@ function goBack(sync: Sync, way: Way, near = false): void {
   const where = latest(sync, way, near);
   if (where === 'text') open!.editor.commands[way]();
   if (where !== 'beside') return;
-  const step = sync.steps[way]();
-  if (!step) return;
+  const step = sync.steps[way](near ? open?.post : undefined);
+  // Others had written over it, and it is off the list now: then the one before it.
+  if (!step) { goBack(sync, way, near); return; }
   if (step === 'waits') { say(t('Offline, cannot undo'), { bad: true }); return; }
   hushSteps();
   const what = nameOf(sync, step);

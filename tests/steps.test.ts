@@ -70,6 +70,25 @@ test('what somebody else has changed since stays theirs', async () => {
   expect(post()).toMatchObject({ excerpt: 'Theirs', featured: false });
 });
 
+test('whoever goes back in one post changes nothing in another, also where there is nothing left to go back over', async () => {
+  const { tab, sync, id, post, next } = await begin();
+  const other = sync.createPost({ title: 'Other' });
+  const said = sync.createRemark({ post: other, body: other, text: 'Say more', asks: null });
+  await settled(tab);
+  await next();
+  sync.update('post', id, { featured: true });
+  await next();
+  sync.update('remark', said, { closed: 'left' });
+  await next();
+  sync.update('remark', said, { closed: 'done' }, true);
+  expect(sync.steps.undo(other)).toBeNull();
+  expect(post().featured).toBe(true);
+  expect(sync.steps.undo()).not.toBeNull();
+  expect(post().featured).toBe(false);
+  expect(sync.steps.redo(other)).toBeNull();
+  expect(post().featured).toBe(false);
+});
+
 test('the button in a notice takes its own step back, and leaves none', async () => {
   const { sync, id, post, next } = await begin();
   sync.update('post', id, { featured: true });
