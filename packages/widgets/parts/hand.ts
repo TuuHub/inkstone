@@ -438,11 +438,12 @@ function type(node: Text) {
   input.style.font = `${look.fontWeight} ${node.parentElement instanceof SVGElement ? box.height * 0.78 : parseFloat(look.fontSize)}px ${look.fontFamily}`;
   const element = node.parentElement!;
   const texts = () => [...element.childNodes].filter((one): one is Text => one.nodeType === Node.TEXT_NODE);
-  const index = texts().indexOf(node);
+  const [index, many] = [texts().indexOf(node), texts().length];
   const done = (keep: boolean) => {
     if (typing !== input) return;
     // The widget may have put other words there since. With nothing there to write in, what was typed stays where it is.
-    const there = node.isConnected ? node : element.isConnected ? texts()[index] : undefined;
+    // With fewer or more of them than there were, another may stand in its place.
+    const there = node.isConnected ? node : element.isConnected && texts().length === many ? texts()[index] : undefined;
     stuck = keep && input.value !== words && !there;
     if (stuck) return tell();
     typing = null;
