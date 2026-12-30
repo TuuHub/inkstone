@@ -92,6 +92,29 @@ function joined(map: Y.Map<unknown>, { code, id }: Standing): Board {
   return { ...joinLive(map, boardCode({ ...boardFrom(code), id })), id };
 }
 
+/**
+ * A thing named twice in one change is named once, with all that was said of it
+ * in its order: what is asked before anything is written has to see what is
+ * written. `now`: what is there, of which one that is taken away and put again
+ * keeps nothing.
+ */
+function together(said: unknown, now: Board): unknown {
+  const items = (said as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return said;
+  const all = new Map<unknown, unknown>();
+  for (const [at, one] of (items as ({ id?: unknown; gone?: unknown } | null)[]).entries()) {
+    const id = typeof one?.id === 'string' ? one.id : at;
+    const had = all.get(id) as { gone?: unknown } | undefined;
+    if (!had || one?.gone === true) all.set(id, one);
+    else if (had.gone !== true) all.set(id, { ...had, ...one });
+    else {
+      const there = now.items.find((item) => item.id === id);
+      all.set(id, { ...Object.fromEntries(Object.keys(there ?? {}).map((key) => [key, null])), ...one });
+    }
+  }
+  return { ...(said as object), items: [...all.values()] };
+}
+
 /** What a change says, as `patchBoard` takes it, or what is wrong with it. */
 function patched(before: Board, said: unknown): Board {
   const not = (): never => { throw new BoardError('board is {"items":[…]}, with only what is to be other than it is'); };
@@ -289,7 +312,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;
         const drawn = spelled(said, live);
-        const meant = against(knew ?? {}, live, drawn.said);
+        const meant = against(knew ?? {}, live, together(drawn.said, live));
         if (Object.keys(meant.clashed).length) {
           // It has been told how that stands, and its next change is made on it.
           const all = { ...latest() };
