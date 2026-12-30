@@ -298,7 +298,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         type: [of('add_file', 'type'), 'add_file'],
         name: [of('add_file', 'name'), 'add_file'],
         shows: [string('What a picture shows, for whoever cannot see it.'), 'add_file', 'crop_picture'],
-        link: [string('A page to make a card of.'), 'make_link_card'],
+        link: [string('A page to make a card of, or music to play.'), 'make_link_card'],
         code: [string('A widget: all of its code, React (JSX) or HTML. guide of read says how. To change one, make it again and use the new address.'), 'make_widget'],
         title: [string('With code: what it is, in a few words, in the language of the text.'), 'make_widget'],
         picture: [string('Address of a picture to cut a part from. The whole one stays.'), 'crop_picture'],

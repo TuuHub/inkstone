@@ -1789,6 +1789,9 @@
    "properties": {
     "markdown": {
      "type": "string"
+    },
+    "player": {
+     "type": "string"
     }
    },
    "required": [

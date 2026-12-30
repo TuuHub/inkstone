@@ -449,6 +449,66 @@ test('what was copied to be quoted is a quote with its source, and one step back
   await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
 });
 
+test('a link to music is its player, also when somebody has to be asked where it leads', async ({ inside: page }) => {
+  let hold = Promise.withResolvers<void>();
+  await page.route('**/api/player?*', async (route) => {
+    await hold.promise;
+    const known = new URL(route.request().url()).searchParams.get('url') === 'https://163cn.tv/Rain01';
+    await route.fulfill({ json: { player: known ? { src: 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66', w: null, h: 86 } : null } });
+  });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  const clear = async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await expect(text.locator('iframe')).toHaveCount(0); };
+  const frame = text.locator('.ed-embed iframe');
+  await text.click();
+  // A sentence of the app's, with an address that says enough.
+  await paste('分享阿湖的单曲《Rain》: https://y.music.163.com/m/song?id=1&userid=2 (来自@网易云音乐)');
+  await expect(frame).toHaveAttribute('src', 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text).toContainText('分享阿湖的单曲');
+  await clear();
+
+  // A short one is a link until the answer is there. Whoever goes on writing is not disturbed.
+  await paste('分享阿湖的单曲《Rain》: https://163cn.tv/Rain01 (来自@网易云音乐)');
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('It rai');
+  hold.resolve();
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.type('ned.');
+  await expect(text.locator('p').last()).toHaveText('It rained.');
+  await expect(text).not.toContainText('163cn.tv');
+  await clear();
+
+  // One undo gives back what was pasted.
+  await paste('https://163cn.tv/Rain01');
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await clear();
+
+  // Nothing comes over what was written beside it, and an address without a player stays a link.
+  hold = Promise.withResolvers<void>();
+  await paste('https://163cn.tv/Rain01');
+  await page.keyboard.type(' is rain.');
+  await page.keyboard.press('Enter');
+  await paste('https://163cn.tv/Nobody');
+  const answers = Promise.all(['Rain01', 'Nobody'].map((name) => page.waitForResponse((answer) => answer.url().endsWith(name))));
+  hold.resolve();
+  await answers;
+  await expect(text.locator('p')).toHaveText(['https://163cn.tv/Rain01 is rain.', 'https://163cn.tv/Nobody']);
+  await expect(text.locator('a')).toHaveCount(2);
+  await expect(frame).toHaveCount(0);
+});
+
 test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);

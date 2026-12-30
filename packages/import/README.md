@@ -108,7 +108,7 @@ how the addresses of the old site's own files begin, which go when the old site 
 | `readMarkdown(path, text)`, `readPage(path, html)` | One file |
 | `readFront(text)` | What stands on top of a file, and the rest |
 | `layOut(posts)` | Folders as notes that lie under one another, as in Obsidian and Notion |
-| `embedOf(address)` | What to frame for an address: YouTube, Vimeo, Bilibili, Spotify, CodePen, Figma and more |
+| `embedOf(address)` | What to frame for an address: YouTube, Vimeo, Bilibili, Spotify, SoundCloud, NetEase and QQ Music, CodePen, Figma and more |
 | `unzip(blob)` | A zip, also one from a Windows that writes names in its own country's letters |
 
 It comes from [Inkstone](https://github.com/TuuHub/inkstone), where it brings whole blogs

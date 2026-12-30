@@ -584,11 +584,11 @@ export interface Operations {
     note: string;
   }>;
 
-  /** Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture. */
+  /** Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture. A film, song or playlist that can play in place comes with the Markdown of its player too. */
   make_link_card(input: {
     /** The page. */
     url: string;
-  }, how?: How): Promise<{ markdown: string }>;
+  }, how?: How): Promise<{ markdown: string; player?: string }>;
 
   /** Reads a post out: what is not made yet, or only the stretches named. This spends the owner's money, so ask before you do, with the cost from read_speech. With out, readers of a post that is published get the reading, once it is whole. Waits until it is done. */
   make_speech(input: {
