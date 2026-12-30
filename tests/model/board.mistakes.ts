@@ -32,6 +32,12 @@ export default {
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (want.has(cell.id) || cell.id === drawing', wrong: 'if (want.size || cell.id === drawing', finds: 'the-canvas-shows-the-board' },
     // What the other did is taken back with one's own.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'trackedOrigins: new Set([HAND])', wrong: "trackedOrigins: new Set([HAND, 'theirs'])", finds: 'taking-back-takes-ones-own' },
+    // A turn by the handle is not heard of, and is gone when the board is opened again.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: "'cell:change:angle', ", wrong: '', finds: 'the-canvas-shows-the-board' },
+    // A drag of a handle writes all of each thing as it was when it began.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'what-one-did-stays' },
+    // Taking back what a finger moved takes back what the other moved meanwhile.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (following) since.delete(name);\n    else if', wrong: 'if', finds: 'only-ones-own-is-taken-back' },
     // It could not be made, and nobody tries again.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },

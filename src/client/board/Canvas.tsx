@@ -469,7 +469,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         move: (from, to) => { hand.move(from, to); look(); },
       });
       const tools = keepTools(stage, at, () => inHand.current, (one) => drawn.current(one));
-      const fingers = keepFingers(stage, at, [FARTHEST, CLOSEST]);
+      const fingers = keepFingers(stage, at, [FARTHEST, CLOSEST], hand.mark);
       const unwatch = place.watch((said) => {
         try { join(said); mine.came(said); } catch (error) { onWrong(error as Error); }
       });

@@ -16,12 +16,40 @@ import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/boa
 const HAND = Symbol('hand');
 /** No more often than this while something is dragged. */
 const BEAT_MS = 30;
+/** What of a cell says where it is. */
+const PLACED = ['position', 'size', 'angle', 'source', 'target'] as const;
+type Placed = (typeof PLACED)[number];
 
 /** How far from its number in the list a thing lies on the graph, as board-draw.ts puts it there: frames under all, and lines under what they join. */
 const layerOf = (kind: string): number => (kind === 'frame' ? -10_000 : kind === 'line' ? -5000 : 0);
 const zOf = (cell: Cell): number => (cell.getZIndex() ?? 0) - layerOf(itemOf(cell).kind);
 /** Puts these on top of what lies under `from`, keeping which of them lies on which. */
 export const raise = (cells: Cell[], from: number): void => cells.toSorted((a, b) => zOf(a) - zOf(b)).forEach((cell, index) => cell.setZIndex(from + index + layerOf(itemOf(cell).kind)));
+
+/**
+ * What a drag of a handle makes of several things, step after step. `was`: they
+ * as they were when it began. What it gives for `next`, made out of those, is
+ * what to draw, where they are `now`: only what the drag has changed is taken
+ * from it, so that what others changed meanwhile stays.
+ */
+export function gesture(was: readonly Item[]): (next: readonly Item[], now: readonly Item[]) => Item[] {
+  const before = new Map(was.map((item) => [item.id, item as unknown as Record<string, unknown>]));
+  /** By thing, the fields the drag has changed: put back where they began, they are still its own. */
+  const own = new Map<string, Set<string>>();
+  return (next, now) => {
+    const made = new Map(next.map((item) => [item.id, item as unknown as Record<string, unknown>]));
+    return now.flatMap((item) => {
+      const [from, to] = [before.get(item.id), made.get(item.id)];
+      if (!from || !to) return [];
+      const fields = own.get(item.id) ?? new Set();
+      own.set(item.id, fields);
+      for (const field of new Set([...Object.keys(from), ...Object.keys(to)])) if (JSON.stringify(from[field]) !== JSON.stringify(to[field])) fields.add(field);
+      const out = { ...item } as unknown as Record<string, unknown>;
+      for (const field of fields) if (to[field] === undefined) delete out[field]; else out[field] = to[field];
+      return [out as unknown as Item];
+    });
+  };
+}
 
 export interface Live {
   /** Writes what was done and is not written yet. */
@@ -34,6 +62,8 @@ export interface Live {
   move: (from: { id: string; row: number }, to: { id: string; row: number }) => void;
   undo: () => void;
   redo: () => void;
+  /** From now on what is moved here is remembered. Gives what takes that back, and nothing that others did. */
+  mark: () => () => void;
   /** The number above those of all the things. */
   top: () => number;
   stop: () => void;
@@ -226,13 +256,33 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     touched.add(cell.id);
     soon();
   };
+  /** Since `mark`: where each thing stood before it was first moved here, by thing and by what of it. */
+  let since: Map<string, { cell: Cell; key: Placed; was: unknown }> | null = null;
+  const noted = PLACED.map((key) => [`cell:change:${key}`, ({ cell, previous }: { cell: Cell; previous: unknown }) => {
+    if (!since) return;
+    const name = `${cell.id} ${key}`;
+    // What another has put elsewhere is theirs from then on.
+    if (following) since.delete(name);
+    else if (!since.has(name)) since.set(name, { cell, key, was: previous });
+  }] as const);
+  const mark = () => {
+    since = new Map();
+    return () => {
+      const all = [...since?.values() ?? []];
+      // Putting them back is not remembered, and what is moved after it is.
+      since = null;
+      for (const { cell, key, was } of all) if (graph.getCellById(cell.id) === cell) cell.setProp(key, (was ?? 0) as never);
+      since = new Map();
+    };
+  };
   const added = (args: { cell: Cell }) => {
     if (!following && held && args.cell.isEdge()) drawing = args.cell.id;
     touch(args);
   };
-  const events = ['cell:removed', 'cell:change:position', 'cell:change:size', 'cell:change:data', 'cell:change:zIndex', 'cell:change:source', 'cell:change:target'];
+  const events = ['cell:removed', 'cell:change:position', 'cell:change:size', 'cell:change:angle', 'cell:change:data', 'cell:change:zIndex', 'cell:change:source', 'cell:change:target'];
   graph.on('cell:added', added);
   for (const event of events) graph.on(event, touch);
+  for (const [event, heard] of noted) graph.on(event, heard);
   const down = () => { held = true; };
   const up = () => {
     if (!held) return;
@@ -287,6 +337,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     },
     undo: () => take(() => undo.undo()),
     redo: () => take(() => undo.redo()),
+    mark,
     top: () => Math.max(-1, ...graph.getCells().map(zOf)) + 1,
     stop: () => {
       drawing = null;
@@ -296,6 +347,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       undo.destroy();
       graph.off('cell:added', added);
       for (const event of events) graph.off(event, touch);
+      for (const [event, heard] of noted) graph.off(event, heard);
       area.removeEventListener('pointerdown', down, true);
       removeEventListener('pointerup', up, true);
       removeEventListener('pointercancel', up, true);
