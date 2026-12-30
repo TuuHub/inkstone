@@ -93,4 +93,8 @@ test('backups that a change to the plan takes are asked about, and those that go
   const drive = { copies: there } as never;
   expect(losesCopies({ ...plan, copies: [], drive }, { every: 'week' })).toBe(true);
   expect(losesCopies({ ...plan, copies: [], drive: { copies: there.slice(1) } as never }, { every: 'week' })).toBe(false);
+  // Two of one day: a drive keeps the oldest of all as long as it may keep more than the days there are.
+  const twice = ['2026-01-12T12:02:00.000Z', '2026-01-12T12:01:00.000Z'].map((when) => ({ id: when, at: when }));
+  expect(losesCopies({ ...plan, copies: [], drive: { copies: twice } as never }, { keep: 1 })).toBe(true);
+  expect(losesCopies({ ...plan, copies: [], drive: { copies: twice } as never }, { keep: 2 })).toBe(false);
 });

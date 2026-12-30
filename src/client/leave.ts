@@ -47,13 +47,13 @@ const HOUR_MS = 3_600_000;
 const CLOCKS = Array.from({ length: 26 * 4 + 1 }, (_, at) => at / 4 - 12);
 /** The days since a Monday long ago. */
 const dayOf = (at: string, ahead: number) => Math.floor((Date.parse(at) + ahead * HOUR_MS) / (24 * HOUR_MS)) + 3;
-/** Which of the copies go with a plan, the last one first. Here it counts them, and in a drive the last one of each day or week stays, for so many of those: server/backup.ts and server/drive.ts. */
+/** Which of the copies go with a plan, the last one first. Here it counts them, and in a drive the last one of each day or week stays, for so many of those, and the oldest of all while there is room: server/backup.ts and server/drive.ts. */
 function goneBy({ every, keep }: Plan, { copies, drive }: Pick<Backups, 'copies' | 'drive'>, ahead: number): string[] {
   if (every === 'off' || keep === null) return [];
   const times = new Set<number>();
-  const there = (drive?.copies ?? []).filter(({ at }) => {
+  const there = (drive?.copies ?? []).filter(({ at }, nth, all) => {
     const time = Math.floor(dayOf(at, ahead) / (every === 'week' ? 7 : 1));
-    if (times.has(time) || times.size >= keep) return true;
+    if (times.size >= keep || (times.has(time) && nth < all.length - 1)) return true;
     times.add(time);
     return false;
   });
