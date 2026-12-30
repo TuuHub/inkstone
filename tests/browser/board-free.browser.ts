@@ -3,7 +3,7 @@
 
 import type { WebSocketRoute } from '@playwright/test';
 
-import { add, begin, cardOf, close, dialogOf, drag, lines, thing, things, writing } from './drawing.ts';
+import { add, agentOf, begin, close, dialogOf, drag, lines, open, thing, things, writing } from './drawing.ts';
 import { expect, test, type Page } from './page.ts';
 
 const paths = (page: Page) => dialogOf(page).locator('.ink-path');
@@ -332,35 +332,21 @@ test('code that is put in or changed while the board is away stays in its dialog
   await expect(code.getByRole('textbox', { name: 'Code' })).toHaveValue('<p>Two</p>');
 });
 
-test('words that find no room to be put back stay in their field', async ({ inside: page, context }) => {
+test('words that find no room to be put back stay in their field', async ({ inside: page }) => {
   test.slow();
-  await ready(page);
-  await page.keyboard.press('t');
-  await page.mouse.click(300, 200);
-  await page.keyboard.type('Mine');
-  await page.keyboard.press('Escape');
-  // As many as a board holds, with the words.
-  // A picture is taken apart into 1500 pieces at most.
-  for (const [pieces, all] of [[1500, 1501], [499, 2000]] as const) {
-    await paste(page, `<svg viewBox="0 0 2000 1000">${Array.from({ length: pieces }, (_, at) => `<rect x="${(at % 50) * 4}" y="${400 + Math.floor(at / 50) * 4}" width="2" height="2" fill="#111"/>`).join('')}</svg>`);
-    await expect(things(page)).toHaveCount(all, { timeout: 90_000 });
-  }
-  await page.mouse.click(40, 700);
-  await page.mouse.dblclick(300, 200);
+  // An agent draws as many as a board holds, and takes the words away for one more while they are written on.
+  const agent = await agentOf(page);
+  const dots = Array.from({ length: 1999 }, (_, at) => ({ id: `d${at}`, kind: 'box', x: (at % 50) * 8, y: 200 + Math.floor(at / 50) * 8, w: 4, h: 4 }));
+  const { markdown } = await agent('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'mine', kind: 'text', x: 0, y: 0, w: 200, h: 40, text: 'Mine' }, ...dots] }), title: 'Plan' });
+  const { id: post } = await agent('write', { title: 'Full', markdown: `Before.\n\n${String(markdown)}` });
+  await page.goto(`/p/${String(post)}`);
+  await open(page);
+  await expect(things(page)).toHaveCount(2000, { timeout: 60_000 });
+  await thing(page, 'Mine').dblclick({ force: true });
   await expect(writing(page)).toBeFocused();
   await writing(page).fill('Mine, and more');
 
-  // Elsewhere, the words are taken away and their place is filled.
-  const other = await context.newPage();
-  await other.goto(page.url());
-  await cardOf(other).hover();
-  await cardOf(other).getByRole('button', { name: 'Edit', exact: true }).click();
-  await expect(things(other)).toHaveCount(2000, { timeout: 60_000 });
-  await things(other).filter({ hasText: 'Mine' }).click({ force: true });
-  await other.keyboard.press('Delete');
-  await expect(things(other)).toHaveCount(1999);
-  await paste(other, '<svg viewBox="0 0 10 10"><rect width="2" height="2" fill="#111"/></svg>');
-  await expect(things(other)).toHaveCount(2000);
+  expect(await agent('write', { post, why: 'Room', board: { items: [{ id: 'mine', gone: true }, { id: 'more', kind: 'box', x: 600, y: 0, w: 4, h: 4 }] } })).toMatchObject({ changed: true });
   await expect(thing(page, 'Mine')).toHaveCount(0, { timeout: 60_000 });
 
   await dialogOf(page).locator('.hand-stage').focus();
