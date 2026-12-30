@@ -112,9 +112,16 @@ export const posts = (house: House) => {
     // What agents changed that nobody has looked at yet, all of it, one agent's, or what that one did for one matter: kept, taken back, or how the text was without it.
     .post('/posts/:id/keep', writes, written, inside, async (c) => {
       const { by, why } = await sent<{ by: string; why: string }>(c);
-      unread.keep(c.req.param('id'), one(by), one(why));
+      const kept = unread.keep(c.req.param('id'), one(by), one(why));
       agreed(c, one(by));
-      return done();
+      return json({ kept });
+    })
+    .post('/posts/:id/unkeep', writes, written, inside, async (c) => {
+      const id = c.req.param('id');
+      const whose = unread.unkeep(id, String((await sent<{ kept: string }>(c)).kept ?? ''));
+      // Nobody has agreed to that any more, so what waits for its time waits for them again.
+      for (const by of whose) schedule.doubt(id, by);
+      return whose.length ? done() : no(404, 'gone');
     })
     .post('/posts/:id/take-back', writes, written, inside, async (c) => {
       const { by, why } = await sent<{ by: string; why: string }>(c);

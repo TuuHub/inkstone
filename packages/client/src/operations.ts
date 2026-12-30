@@ -1049,6 +1049,8 @@ export interface Operations {
     full_width_signs?: boolean;
     /** The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them. */
     floating_tools?: boolean;
+    /** What agents changed is marked in the text by itself, until the owner keeps or reverts it. */
+    agent_changes?: boolean;
     /** Remind the owner when somebody asks to join a post or space. */
     join_reminders?: boolean;
     /** Which other reminders they receive while away: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
@@ -1080,6 +1082,7 @@ export interface Operations {
     smart_punctuation: boolean;
     full_width_signs: boolean;
     floating_tools: boolean;
+    agent_changes: boolean;
     join_reminders: boolean;
     reminders: ('agents' | 'comments' | 'due')[];
     shortcuts: {

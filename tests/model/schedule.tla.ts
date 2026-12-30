@@ -19,6 +19,8 @@ let mayPublish = true;
 /** Whether what is written has been seen by somebody who may publish. */
 let isSeen = true;
 let isHeld = false;
+/** Whether the owner has taken back that it was seen, since it was last looked at. */
+let isDoubted = false;
 /** Whether the owner has taken it back, or chosen another time. */
 let isTakenBack = false;
 let isRightLost = false;
@@ -28,6 +30,7 @@ let tookSeen = true;
 let wentUnseen = false;
 let wentUnasked = false;
 let wentWithoutRight = false;
+let wentDoubted = false;
 
 export const begin = () => {
   if (phase !== 'idle' || due !== 'now') return;
@@ -41,18 +44,20 @@ export const look = () => {
     return;
   }
   tookSeen = isSeen;
+  isDoubted = false;
   phase = 'asking';
 };
 /** Others have answered. In between anybody may have done anything. */
 export const leave = () => {
   if (phase !== 'asking') return;
   phase = 'over';
-  if (due !== 'now' || !mayPublish) return;
+  if (due !== 'now' || !mayPublish || isDoubted) return;
   phase = 'out';
   due = 'none';
   wentUnseen = !tookSeen;
   wentUnasked = isTakenBack;
   wentWithoutRight = isRightLost;
+  wentDoubted = isDoubted;
 };
 
 export const agentWrites = () => {
@@ -62,6 +67,14 @@ export const agentWrites = () => {
 export const ownerAgrees = () => {
   isSeen = true;
   isHeld = false;
+  isDoubted = false;
+};
+/** What they agreed to is to be looked at again. */
+export const ownerDoubts = () => {
+  if (due === 'none') return;
+  isSeen = false;
+  isHeld = true;
+  isDoubted = true;
 };
 export const ownerCancels = () => {
   if (due === 'none') return;
@@ -82,5 +95,6 @@ export const rightIsLost = () => {
 };
 
 export const nothingUnseenGoesOut = () => !wentUnseen;
+export const nothingDoubtedGoesOut = () => !wentDoubted;
 export const nothingUnaskedGoesOut = () => !wentUnasked;
 export const nothingGoesOutWithoutRight = () => !wentWithoutRight;
