@@ -117,7 +117,11 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
   };
   const giveOut = async () => {
     if (!await sure(t('Update the published post?'), t('Update'), t('Readers hear it at once'), undefined, 'main')) return;
-    await api.readOut(body).then(() => { say(t('Readers have it now')); askAgain(ask.reading(body)); }, failed);
+    await api.readOut(body).then(({ ok }) => {
+      // Not when it was unpublished meanwhile.
+      if (ok) say(t('Readers have it now')); else failed();
+      askAgain(ask.reading(body));
+    }, failed);
   };
 
   if (!ready && !parts.some(({ url }) => url)) {

@@ -190,6 +190,11 @@ describe('how sure somebody has to be', () => {
     });
     expect([...new Set(unasked)].toSorted()).toEqual(Object.keys(ELSEWHERE).toSorted());
   });
+  test('and more where more is lost than usual', async () => {
+    // Signing out asks nothing as a rule. What has not reached the server yet is lost with it.
+    expect(await Bun.file('src/client/settings/Account.tsx').text()).toMatch(/if \(waits && !await sureForGood\([^\n]*\) return;/u);
+    expect(await Bun.file('src/client/Wants.tsx').text()).toContain('comes.forGood ? sureForGood(');
+  });
 });
 
 test('what the bar over chosen words holds', async () => {

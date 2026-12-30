@@ -263,7 +263,7 @@ function Asked({ remark }: { remark: Remark }) {
 }
 
 /** Whether what was written may go: a key or a tap is enough to close it, and nothing has a copy. */
-const letsGo = async (text: string): Promise<boolean> => !text.trim() || sure(t('Discard the comment?'), t('Discard'));
+const letsGo = async (writes: boolean): Promise<boolean> => !writes || sure(t('Discard the comment?'), t('Discard'));
 
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
 function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
@@ -290,14 +290,15 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
     onSend(text.trim());
     setText('');
   };
+  const unsent = Boolean(text.trim()) && text !== start;
   const quit = async () => {
-    if (text !== start && !await letsGo(text)) return;
+    if (!await letsGo(unsent)) return;
     setText('');
     field.current?.blur();
     onQuit?.();
   };
   return (
-    <form className="remark-field" data-full={text.trim() ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
+    <form className="remark-field" data-full={text.trim() ? '' : undefined} data-unsent={unsent ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
       <textarea
         ref={field}
         rows={1}
@@ -673,6 +674,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
+  /** What is written in it goes with it, be it an answer or a comment that is changed. */
+  const leave = (then: () => void) => void letsGo(Boolean(sheet.current?.querySelector('[data-unsent]'))).then((yes) => { if (yes) then(); });
   const halt = () => {
     const text = editor && scrollerOf(editor.view.dom);
     if (!text) return;
@@ -685,7 +688,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-top">
         {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
         {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
-        <Button icon="close" label={t('Collapse')} onClick={() => void letsGo(sheet.current?.querySelector<HTMLTextAreaElement>('.dock-foot textarea')?.value ?? '').then((yes) => { if (yes) quit(); })} />
+        <Button icon="close" label={t('Collapse')} onClick={() => leave(quit)} />
       </div>
       {!draft && <div key={thread!.first.id} className="dock-said"><Talk thread={thread!} active lost={lost} whole face={FACE} /></div>}
       {ends?.offer && (
@@ -697,9 +700,9 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-foot">
         {!draft && order.length > 1 && (
           <div className="dock-way">
-            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
+            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => leave(() => onActive(order[index - 1]!.first.id))} />
             <span>{index + 1} / {order.length}</span>
-            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
+            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => leave(() => onActive(order[index + 1]!.first.id))} />
           </div>
         )}
         {draft ? <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={quit} /> : <Reply key={thread!.first.id} thread={thread!} />}

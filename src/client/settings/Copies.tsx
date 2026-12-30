@@ -5,7 +5,7 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { download } from '../actions.ts';
-import { ask, heard } from '../answers.ts';
+import { ask, copiesIn, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -155,8 +155,7 @@ export function Backups() {
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
   /** Fewer than there are: the next one takes the others along. */
   const keepOnly = async (n: number | null) => {
-    const most = Math.max(copies.length, drive?.copies.length ?? 0);
-    if (n !== null && most > n && !await sureForGood(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
+    if (n !== null && copiesIn(data) > n && !await sureForGood(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
     plan({ keep: n });
   };
   const newKey = async () => {

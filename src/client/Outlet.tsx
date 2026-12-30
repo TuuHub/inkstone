@@ -5,6 +5,7 @@
 import * as React from 'react';
 
 import { relay, t } from '#core/shared/words.ts';
+import { answers, ask } from './answers.ts';
 import { api, Refused, type Generator, type Outlet, type OutletForm, type SiteLinks } from './api.ts';
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
@@ -75,14 +76,25 @@ function Connect({ space, outlet, ghost, onDone, onLeave }: { space: string; out
   );
 }
 
+const calledBy = (address: string | null | undefined) => address?.replace(/^https?:\/\/(?:github\.com\/)?/u, '') ?? '';
+
 export function OutletRow({ space, links: { outlet, ghost }, onLinks }: { space: string; links: Pick<SiteLinks, 'outlet' | 'ghost'>; onLinks: () => void }) {
   const [open, setOpen] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const address = outlet?.address ?? ghost;
-  const called = address?.replace(/^https?:\/\/(?:github\.com\/)?/u, '') ?? '';
+  const called = calledBy(address);
   const drop = ghost ? t('Disconnect Ghost?') : t('Disconnect the repository?');
   const send = async () => {
-    if (!await sure(t('Send all posts?'), t('Send'), t('Everything published here is written to {name}', { name: called }), undefined, 'main')) return;
+    // Another page may have connected something else while it was asked: then that is asked about.
+    for (let [to, now] = ['', called]; to !== now;) {
+      to = now;
+      if (!await sure(t('Send all posts?'), t('Send'), t('Everything published here is written to {name}', { name: to }), undefined, 'main')) return;
+      const all = await answers.fetchQuery({ ...ask.sites, staleTime: 0 }).catch(() => null);
+      const there = all?.find((one) => one.space === space);
+      if (!there) return failed();
+      now = calledBy(there.outlet?.address ?? there.ghost);
+      if (!now) return;
+    }
     setSending(true);
     await api.sendAll(space).then(({ sent, error }) => (error ? say(relay(error), { bad: true }) : say(t('{n} post sent|{n} posts sent', { n: sent }))), failed);
     setSending(false);

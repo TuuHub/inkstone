@@ -2601,6 +2601,35 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toBeFocused();
   });
 
+  test('what is written in the sheet does not go with it unasked', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const [sheet, asked] = [page.locator('.dock'), page.locator('.dialog-sure')];
+    const open = () => textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).tap();
+    await open();
+    await sheet.getByRole('textbox', { name: 'Reply' }).fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+    await asked.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(sheet.getByRole('textbox', { name: 'Reply' })).toHaveValue('One port for each part.');
+    await sheet.getByRole('button', { name: 'Reply' }).tap();
+    // One that is there already and is being changed, and not before it is.
+    const said = sheet.locator('.dock-said');
+    await said.getByText('One port for each part.').tap();
+    await said.getByRole('button', { name: 'More' }).last().tap();
+    await page.getByRole('menuitem', { name: 'Edit' }).tap();
+    const field = said.getByRole('textbox', { name: 'Comment' });
+    await field.fill('Two ports.');
+    for (const way of ['Next', 'Collapse']) {
+      await sheet.getByRole('button', { name: way }).tap();
+      await asked.getByRole('button', { name: 'Cancel' }).tap();
+      await expect(field).toHaveValue('Two ports.');
+    }
+    await field.fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(asked).toHaveCount(0);
+  });
+
   test('with the last of what was said done, the sheet goes and the page stays', async ({ inside: page }) => {
     await page.goto('/p/demo-build');
     const sheet = page.locator('.dock');
@@ -4922,6 +4951,93 @@ test('what nothing brings back takes one more step, and a comment that is being 
   await field.press('Escape');
   await sayYes(page, 'Discard');
   await expect(field).toHaveCount(0);
+});
+
+test('what an agent asks for is asked of the owner by what it would do, and as hard', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/waiting');
+  await expect(page.locator('.want').first()).toBeVisible();
+  const heard = await page.evaluate(async () => {
+    const ask = async (to: string, body: object, headers = {}, method = 'POST') => (await fetch(to, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+    const { agent, key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+    await fetch(`/api/agents/${agent.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ asks: ['manage'] }) });
+    const said = [];
+    for (const [name, given] of [['connect_site', { drop_key: true }], ['set_preferences', { accent: 'blue' }]] as const) said.push(JSON.stringify(await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: given } }, { Authorization: `Bearer ${key}` })));
+    return said;
+  });
+  for (const said of heard) expect(said).toContain('waits_for_the_owner');
+  const site = page.locator('.want', { hasText: 'Change the connection of' });
+  await site.getByRole('button', { name: 'Allow' }).click();
+  await expect(asked).toContainText('The site can no longer read its posts here');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  await expect(site).toBeVisible();
+  // What is set again as easily is done with one press.
+  const likes = page.locator('.want', { hasText: 'Change your preferences' });
+  await likes.getByRole('button', { name: 'Allow' }).click();
+  await expect(likes).toHaveCount(0);
+  await expect(asked).toHaveCount(0);
+});
+
+test('fewer backups for an agent cost what they cost on their own page', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const copies = (n: number) => page.route('**/api/backups', (route) => route.fulfill({ json: { every: 'day', keep: 14, copies: Array.from({ length: n }, (_, at) => ({ name: `${at}.db`, bytes: 1, at: new Date(Date.UTC(2026, 0, 1 + at)).toISOString() })), since: 1, restores: false, drive: null } }));
+  let yes = 0;
+  await page.route('**/api/wants/*/yes', (route) => { yes += 1; return route.fulfill({ json: { done: true } }); });
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    const server = line.connectToServer();
+    server.onMessage((message) => {
+      const said = typeof message === 'string' ? JSON.parse(message) as { type: string } : null;
+      line.send(said?.type === 'wants' ? JSON.stringify({ ...said, wants: [{ id: 'fewer', agent: 'AI', what: 'set_backups', given: { keep: 3 }, post: null, at: new Date().toISOString() }] }) : message);
+    });
+  });
+  await copies(5);
+  await page.goto('/waiting');
+  const allow = page.locator('.want', { hasText: 'Change the backups' }).getByRole('button', { name: 'Allow' });
+  await allow.click();
+  await expect(asked).toContainText('Older backups are deleted');
+  await expect(asked.getByRole('button', { name: 'Allow' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(yes).toBe(0);
+  // There are no more than may stay, so nothing goes.
+  await page.unroute('**/api/backups');
+  await copies(2);
+  await allow.click();
+  await expect.poll(() => yes).toBe(1);
+  await expect(asked).toHaveCount(0);
+});
+
+test('all posts go where the question said, and a reading that did not go out is not said to have', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let there = 'https://github.com/ada/first';
+  let sent = 0;
+  await page.route('**/api/sites', async (route) => {
+    const { sites } = await (await route.fetch()).json() as { sites: object[] };
+    await route.fulfill({ json: { sites: sites.map((site) => ({ ...site, outlet: { address: there, branch: 'main', generator: 'hugo', place: 'content/{slug}.md', front: '' } })) } });
+  });
+  await page.route('**/api/sites/*/outlet', (route) => { sent += 1; return route.fulfill({ json: { sent: 3, error: null } }); });
+  await page.goto('/settings/sites');
+  await page.getByRole('button', { name: 'Send all posts' }).first().click();
+  await expect(asked).toContainText('written to ada/first');
+  there = 'https://github.com/ada/second';
+  await sayYes(page, 'Send');
+  await expect(asked).toContainText('written to ada/second');
+  expect(sent).toBe(0);
+  await sayYes(page, 'Send');
+  await expect(page.locator('.note').last()).toContainText('3 posts sent');
+  expect(sent).toBe(1);
+
+  await page.route('**/api/speech/of/*', async (route) => {
+    const one = await (await route.fetch()).json() as { parts: object[] };
+    await route.fulfill({ json: { ...one, parts: one.parts.map((part) => ({ ...part, stand: 'made', url: '/none.mp3', seconds: 1 })), left: { ...(one as { left?: object }).left, parts: 0 }, making: null, whole: true, readers: 'other', trouble: null } });
+  });
+  await page.route('**/api/speech/out/*', (route) => route.fulfill({ json: { ok: false } }));
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('group', { name: 'Side panel' }).getByRole('button', { name: 'Speech' }).click();
+  await page.getByRole('button', { name: 'Update post' }).click();
+  await sayYes(page, 'Update');
+  await expect(page.locator('.note').last()).toContainText('Failed');
+  await expect(page.getByText('Readers have it now')).toHaveCount(0);
 });
 
 test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {

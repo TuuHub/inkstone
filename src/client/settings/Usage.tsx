@@ -50,7 +50,7 @@ function Free({ use: { advice, trash } }: { use: Use }) {
   };
   const shrink = async () => {
     const { files } = advice.pictures;
-    if (!await sure(t('Compress {n} picture?|Compress {n} pictures?', { n: files }), t('Compress'), t('The smaller ones replace the originals, which are not kept'), undefined, 'main')) return;
+    if (!await sure(t('Compress {n} picture?|Compress {n} pictures?', { n: files }), t('Compress'), t('Smaller pictures replace the originals, which are not kept'), undefined, 'main')) return;
     await api.shrinkPictures().then((next) => heard(ask.storage, next), failed);
   };
   const large = advice.large.flatMap((one) => { const post = posts.find(({ id }) => id === one.post); return post ? [{ ...one, post }] : []; });
