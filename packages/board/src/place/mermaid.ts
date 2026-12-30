@@ -92,9 +92,10 @@ export function flowchart(source: string, before: Board | null): Flowchart {
   const unnamed = (id: string) => /^subGraph\d+$/u.test(id) && !text.includes(id);
   /** The frames there that are spoken for: by an id of this flowchart, or by one that keeps its number. */
   const met = new Set<string>([...model.vertices.map(({ id }) => id), ...model.subgraphs.map(({ id }) => id).filter((id) => !unnamed(id))]);
-  for (const { id, title } of model.subgraphs) {
+  for (const { id, title, labelType } of model.subgraphs) {
     if (!unnamed(id)) continue;
-    const old = before?.items.find((item) => item.kind === 'frame' && item.text === title.trim() && !met.has(item.id))?.id;
+    const said = words(title, labelType, () => undefined);
+    const old = before?.items.find((item) => item.kind === 'frame' && (item.text ?? '') === said && !met.has(item.id))?.id;
     if (old) met.add(old);
     let next = old ?? id;
     for (let at = 0; !old && there.has(next); at += 1) next = taken.has(`subGraph${at}`) ? next : `subGraph${at}`;

@@ -1267,6 +1267,11 @@ export class Agents {
           if (!current || !may(current, 'write')) throw new Mistake('The owner does not let you do that.', 'refused');
           return this.owns(this.post(input, current));
         },
+        shown: (input) => {
+          const current = this.currentAgent(agent.id);
+          if (!current || !may(current, 'read')) throw new Mistake('The owner does not let you do that.', 'refused');
+          return this.post(input, current);
+        },
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
         reader: {

@@ -136,7 +136,7 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
         const is = own(stop, {});
         const at = is.offset ?? '0';
         const colour = is['stop-color'] ?? '#000';
-        const seen = Number(is['stop-opacity'] ?? 1);
+        const seen = Number(is['stop-opacity'] ?? 1) * Number(share ?? 1);
         return `${seen < 1 ? `color-mix(in srgb, ${colour} ${round(seen * 100)}%, transparent)` : colour} ${round(at.endsWith('%') ? Number.parseFloat(at) : Number(at) * 100)}%`;
       });
       if (!tag || !/^(?:linear|radial)Gradient$/iu.test(tag.name) || stops.length < 2) { left.add(tag?.name ?? 'url()'); return stops[0]?.replace(/ [\d.]+%$/u, '') ?? without; }
@@ -304,8 +304,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
         if (!to) return;
         const at = times(now, [1, 0, 0, 1, of('x'), of('y')]);
         const { id: _, ...rest } = to.at;
-        // A symbol is a window of its own, as large as whoever uses it says.
-        const size = Object.fromEntries(['width', 'height'].flatMap((name) => (tag.at[name] === undefined ? [] : [[name, tag.at[name]!]])));
+        // A symbol is a window of its own, as large as whoever uses it says. Nothing else is sized by that.
+        const size = Object.fromEntries((to.name === 'symbol' || to.name === 'svg' ? ['width', 'height'] : []).flatMap((name) => (tag.at[name] === undefined ? [] : [[name, tag.at[name]!]])));
         walk({ name: to.name === 'symbol' ? 'svg' : to.name, at: { ...rest, ...size }, inside: to.inside }, style, at, opacity, group ?? `${prefix}-use-${items.length + 1}`, deep + 1);
         return;
       }

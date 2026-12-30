@@ -278,6 +278,12 @@ test('a frame with a name of its own is not taken for one that was given none', 
   expect(frames).toHaveLength(2);
 });
 
+test('a frame that was given no name is found again by its words as they are shown', () => {
+  const mermaid = 'flowchart TD\nsubgraph "A &amp; <i>B</i>"\n  a\nend';
+  const { board } = changed(changed(made({ mermaid }).board, { mermaid, arrange: true }).board, { mermaid, arrange: true });
+  expect(nodes(board).filter((node) => node.kind === 'frame')).toHaveLength(1);
+});
+
 test('a frame that was given no name is not one whose id a thing of the same flowchart has', () => {
   const there = made({ items: [{ id: 'f', kind: 'frame', x: 0, y: 0, text: 'The same' }] }).board;
   const { board } = changed(there, { mermaid: 'flowchart TD\nsubgraph The same\n  a\nend\nf[Other] --> a' });

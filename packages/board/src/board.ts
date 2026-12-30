@@ -239,6 +239,9 @@ function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): { i
   }
   const [text = '', ...over] = pieces(String(out.text ?? ''));
   if (over.length) out.text = text;
+  // Code that one wrote while the other made another kind of thing of it would go without a word: it stays what it is written on.
+  const coded = [mine, theirs].find((one): one is Node & { code: string } => one.kind === 'html' && !same((one as Node).code, before!.code));
+  if (coded && out.kind !== 'html') Object.assign(out, { kind: 'html', code: coded.code });
   // Both together can be nothing, as when one made a line of what the other sized.
   try { return { item: itemFrom(out, parts), over }; } catch { return { item: mine, over: [] }; }
 }
@@ -273,7 +276,7 @@ function movedIn(was: Item[], now: Item[]): Set<string> {
 
 type Spot = [number, number];
 /** The words of a line whose end is gone, by themselves where the line was. `nodes`: what its ends were, wherever that is still known. */
-function adrift({ id, from, to, text, tone }: Line, nodes: ReadonlyMap<string, Item>): Item {
+export function adrift({ id, from, to, text, tone }: Line, nodes: ReadonlyMap<string, Item>): Item {
   const at = (end: End): Spot | null => {
     if (typeof end !== 'string') return end;
     const node = nodes.get(end) as Node | undefined;
@@ -300,11 +303,15 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   const known = { ...base.parts, ...theirs.parts, ...mine.parts, ...parts };
   const out: Item[] = [];
   const taken = new Set([...was.keys(), ...my.keys(), ...their.keys()]);
+  /** What went on from what was full. */
+  const further: Item[] = [];
   for (const item of theirs.items) {
     const [before, now] = [was.get(item.id), my.get(item.id)];
     if (!now) { if (!before) out.push(item); } else if (!before) out.push(now); else {
       const both = joined(before, now, item, known);
-      out.push(both.item, ...goesOn(both.item, both.over, taken));
+      const more = goesOn(both.item, both.over, taken);
+      further.push(...more);
+      out.push(both.item, ...more);
     }
   }
   // What only I have: what I put in, and what I changed that they took away, with the lines that hold on to it.
@@ -326,13 +333,15 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   }
   // A line goes with its end, and not the words that either wrote on it: those stay by themselves.
   const nodes = new Set(out.filter((item) => item.kind !== 'line').map((item) => item.id));
-  const ever = new Map([...theirs.items, ...mine.items, ...base.items].map((item) => [item.id, item]));
-  for (const line of [...mine.items, ...theirs.items]) {
+  const ever = new Map([...base.items, ...theirs.items, ...mine.items, ...out].map((item) => [item.id, item]));
+  for (const line of [...mine.items, ...theirs.items, ...further]) {
     if (line.kind !== 'line' || !line.text || line.text === was.get(line.id)?.text) continue;
     const at = out.findIndex((one) => one.id === line.id);
     const now = (at < 0 ? line : out[at]!) as Line;
     if (now.kind !== 'line' || [now.from, now.to].every((end) => typeof end !== 'string' || nodes.has(end))) continue;
-    out.splice(at < 0 ? out.length : at, at < 0 ? 0 : 1, adrift(now, ever));
+    const alone = adrift(now, ever) as Node;
+    // Not all on one spot.
+    out.splice(at < 0 ? out.length : at, at < 0 ? 0 : 1, { ...alone, y: Math.min(FAR, alone.y + (further.indexOf(line) + 1) * (alone.h + 24)) });
   }
   // A definition stays as long as something is of it.
   for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;

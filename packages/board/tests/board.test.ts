@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { partHtml } from './drawn.ts';
-import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item, aligned, freeSpot } from '../src/board.ts';
+import { boardCode, boardFrom, mergeBoards, patchBoard, type Board, type Item, type Node, aligned, freeSpot } from '../src/board.ts';
 import { codeIn, kindOf, widgetMaker } from '../../widgets/src/index.ts';
 
 const code = (...items: object[]) => JSON.stringify({ board: 1, items });
@@ -93,6 +93,27 @@ test('one that I changed while it was taken away stays, with the line that holds
   const mine = patchBoard(BOARD, code({ id: 'b', x: 320 }));
   const theirs = patchBoard(BOARD, code({ id: 'b', gone: true }));
   expect(mergeBoards(BOARD, mine, theirs).items.map((item) => item.id).toSorted()).toEqual(['a', 'ab', 'b']);
+});
+
+test('all that two wrote on a line whose ends went stays, near where the line was', () => {
+  const things = [{ id: 'a', kind: 'card', x: 0, y: 0 }, { id: 'b', kind: 'card', x: 300, y: 0 }, { id: 'c', kind: 'card', x: 600, y: 0 }];
+  const base = boardFrom(code(...things, { id: 'l', kind: 'line', from: 'a', to: 'b' }));
+  const mine = patchBoard(base, code({ id: 'b', gone: true }, { id: 'l', to: 'c', text: 'm'.repeat(6000) }, { id: 'a', x: 1000 }));
+  const theirs = patchBoard(base, code({ id: 'c', gone: true }, { id: 'l', text: 't'.repeat(6000) }));
+  const { items } = mergeBoards(base, mine, theirs);
+  const words = items.map(({ text = '' }) => text).join('');
+  expect([words.split('m').length, words.split('t').length]).toEqual([6001, 6001]);
+  const alone = items.filter(({ kind }) => kind === 'text') as Node[];
+  expect(new Set(alone.map(({ x, y }) => `${x} ${y}`)).size).toBe(2);
+  // Between where the two are by now, or were last.
+  expect(alone[0]!.x).toBeGreaterThan(600);
+});
+
+test('code that one wrote stays where the other made another kind of thing of it', () => {
+  const base = boardFrom(code({ id: 'h', kind: 'html', x: 0, y: 0, code: '<p>One</p>' }));
+  const [wrote, turned] = [patchBoard(base, code({ id: 'h', code: '<p>Two</p>' })), patchBoard(base, code({ id: 'h', kind: 'card', code: null, text: 'Card' }))];
+  for (const both of [mergeBoards(base, wrote, turned), mergeBoards(base, turned, wrote)]) expect(both.items[0]).toMatchObject({ kind: 'html', code: '<p>Two</p>' });
+  expect(mergeBoards(base, base, turned).items[0]).toMatchObject({ kind: 'card', text: 'Card' });
 });
 
 test('an agent changes what it names, and all else stays', () => {

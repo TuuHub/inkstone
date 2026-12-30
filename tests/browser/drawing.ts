@@ -55,3 +55,16 @@ export const pasteWords = (page: Page, words: string) => dialogOf(page).locator(
   data.setData('text/plain', said);
   hand.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
 }, words);
+
+/** An agent that may write. Gives how it calls on the server, and what it is answered. */
+export async function agentOf(page: Page): Promise<(name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>> {
+  const ask = (to: string, body: object, key = '') => page.evaluate(async ([to, body, key]) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(key ? { Authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify(body) })).json(), [to, body, key] as const);
+  const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null }) as { key: string };
+  const said = async (name: string, args: Record<string, unknown>) => (await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, key) as { result: { content: { text: string }[] } }).result.content[0]!.text;
+  return async (name, args) => {
+    const first = await said(name, args);
+    // Where the owner has conventions, it is told them before anything is written.
+    const version = /conventions_version: \W+(\w+)/u.exec(first)?.[1];
+    return JSON.parse(version ? await said(name, { ...args, conventions_version: version }) : first) as Record<string, unknown>;
+  };
+}

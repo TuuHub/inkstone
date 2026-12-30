@@ -215,7 +215,8 @@ test('a board is measured with the letters it is written in, also the heavier on
   await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'heading', x: 0, y: 0, w: 240, text: '四个页面' }, { id: 'b', kind: 'person', x: 0, y: 100, w: 196, text: '王芳' }] });
   const frame = page.frameLocator('iframe[data-widget]');
   await expect(frame.locator('.x6-node')).toHaveCount(2);
-  expect(await frame.locator(':root').evaluate(() => [document.fonts.check("550 14px 'Chinese Fitted'", '王芳'), document.fonts.check("650 14px 'Chinese Fitted'", '四个页面')])).toEqual([true, true]);
+  // By themselves: asked for a weight that is not there, the browser says yes to another.
+  expect(await frame.locator(':root').evaluate(() => [...document.fonts].filter(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded').map(({ weight }) => weight))).toEqual(expect.arrayContaining(['500 599', '600 1000']));
   await context.close();
 });
 
