@@ -123,3 +123,9 @@ test('a chart is drawn in colours of the interface, whatever was made of its wor
   }
   for (const text of ['', 'radar', 'bars: x', 'scatter\na | b', 'line\nx | y']) expect(partHtml({ kind: 'chart', text })).toContain('ink-plotted');
 });
+
+test('a value that cannot be read is said within the plot, wherever the others lie', () => {
+  for (const text of ['a: 100\nb: ?\nc: 110', 'a: -100\nb: ?\nc: -90', 'a: ?', 'a: 1\nb: ?\nc: -1']) {
+    for (const kind of ['bars', 'trend']) for (const [, at] of drawn(kind, text).matchAll(/<b style="--at:(-?[\d.]+)">/gu)) expect([text, kind, Number(at) >= 0 && Number(at) <= 1]).toEqual([text, kind, true]);
+  }
+});
