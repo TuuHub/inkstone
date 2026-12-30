@@ -609,16 +609,16 @@ test('a name given to how the text is now goes to that, also where it was anothe
   await expect.poll(names).toEqual(['With the rain', 'First draft']);
 });
 
-/** An agent changes two words in one line of the first post. */
-const letAgentChange = (page: Page) => page.evaluate(async () => {
+/** An agent changes something: two words in one line of the first post, if nothing else is said. */
+const letAgentChange = (page: Page, given = { post: 'demo-start', find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }) => page.evaluate(async ({ post, ...edit }) => {
   const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
   const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
   const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-  // Two in one line. What it is told first is how things are written here.
-  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  // What it is told first is how things are written here.
+  const change = { post, edits: [edit] };
   const told = JSON.stringify(await call(change));
   await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
-});
+}, given);
 
 test('what an agent changed is marked in the text by itself, and what one writes oneself is not', async ({ inside: page }) => {
   await letAgentChange(page);
@@ -666,20 +666,18 @@ test('who does not want them marked by themselves turns that off, and still sees
   await expect(textOf(page).locator('.ed-put')).toHaveText(['was', 'they']);
 });
 
-test('where changes are only marked, blocks stay drawn and the text can be opened as Markdown', async ({ inside: page }) => {
+test('where changes are marked, blocks stay drawn but for those that were changed, and the text can be opened as Markdown', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
   const drawn = textOf(page).locator('.ed-source');
-  await page.goto('/p/demo-recipe');
-  await expect(textOf(page)).toContainText('with the lid on');
-  const before = await drawn.count();
-  expect(before).toBeGreaterThan(0);
-  await expect(textOf(page).locator('.ed-put').first()).toBeAttached();
-  await expect(drawn).toHaveCount(before);
+  await expect(drawn).toHaveCount(5);
+  await letAgentChange(page, { post: 'demo-books', find: 'At twenty', replace: 'At thirty' });
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
+  await expect(drawn).toHaveCount(4);
   await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Show changes' }).click();
   await expect(page.locator('ins.ed-here')).toBeInViewport();
-  await expect(drawn).toHaveCount(before);
-  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Collapse' }).click();
+  await expect(drawn).toHaveCount(4);
   await page.reload();
-  await expect(textOf(page).locator('.ed-put').first()).toBeAttached();
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
   await page.keyboard.press("ControlOrMeta+'");
   await expect(sourceOf(page)).toBeVisible();
 });
