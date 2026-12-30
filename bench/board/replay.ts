@@ -56,9 +56,18 @@ export function recorder(port: number, server: string, keep: (entry: Kept) => vo
       const headers = new Headers(request.headers);
       headers.delete('host');
       if (calls.length) headers.set('accept-encoding', 'identity');
-      const response = await fetch(server + pathname + search, { method: request.method, headers, body, redirect: 'manual', decompress: false });
-      if (!calls.length) return response;
-      const text = await response.text();
+      const pass = () => fetch(server + pathname + search, { method: request.method, headers, body, redirect: 'manual', decompress: false });
+      if (!calls.length) return pass();
+      let response: Response;
+      let text: string;
+      try {
+        response = await pass();
+        text = await response.text();
+      } catch (error) {
+        // No tool answered, so none is made again. It is told of all the same.
+        for (const call of calls) keep({ n: call.n, outside: `${call.params!.name} was not answered (${(error as Error).message})` });
+        return new Response('The server did not answer', { status: 502 });
+      }
       const replies = [await Promise.try(() => JSON.parse(text) as Reply | Reply[]).catch(() => ({ error: text }))].flat() as Reply[];
       for (const call of calls) {
         const reply = replies.find((one) => one.id === call.id) ?? replies[0]!;
@@ -140,8 +149,13 @@ export type Otherwise = 'refused now' | 'taken now' | 'another answer';
 /** Some answers are no error and still say that nothing was done: the conventions are asked for first, or somebody else wrote there. */
 const taken = ({ error, answer }: Answer) => !error && (answer.startsWith('{') || !answer.includes('Nothing was written'));
 
-/** When it was is never the same, and is nothing to tell of. */
-const plain = (text: string) => text.replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/gu, 'then');
+/** By what a server calls its own times: `at`, `updated_at`, `createdAt`. */
+const WHEN = /(?:^at|^timestamp|^until|_at|At)$/u;
+/** When it was is never the same, and is nothing to tell of. A time in the words of a board or a text is somebody's, and stays. */
+const plain = (answer: string): string => {
+  const said = read(answer);
+  return typeof said === 'string' ? answer : JSON.stringify(said, (name, value: unknown) => (WHEN.test(name) && typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/u.test(value) ? 'then' : value));
+};
 
 /** How the answer of now is another than that of then, once what only has another name is put right. */
 export function otherwise(known: Known, was: Answer, now: Answer): Otherwise | null {

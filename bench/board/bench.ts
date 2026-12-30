@@ -132,6 +132,8 @@ const brief = ({ origin, key, posts }: Run, head: string, all: [Task, string][])
 async function serve(port: number, out: string, served: Task[]): Promise<void> {
   const origin = `http://localhost:${port}`;
   if (await fetch(origin).then(() => true, () => false)) throw new Error(`Something answers at ${origin} already`);
+  // What was drawn and kept there is all that is left of a run.
+  if (existsSync(join(out, 'run.json'))) throw new Error(`${out} holds a run already`);
   const { run, server } = await demo(out, served, freePort(), origin);
   const kept = join(out, 'calls.jsonl');
   const titles = Object.fromEntries(served.map((task) => [task.id, task.title]));

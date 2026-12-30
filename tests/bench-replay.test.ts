@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { again, byTask, learn, type Kept, type Said } from '../bench/board/replay.ts';
+import { again, byTask, learn, otherwise, recorder, type Kept, type Said } from '../bench/board/replay.ts';
 
 const said = (n: number, name: string, input: Record<string, unknown>, answer: unknown, error = false): Said => ({ n, task: null, name, input, error, answer: typeof answer === 'string' ? answer : JSON.stringify(answer) });
 
@@ -69,3 +72,45 @@ test('a call that is answered otherwise now is told of, and so is one that does 
   // `a` is the agent's own name for an item, and stays in what is asked after.
   expect(made.said[3]!.input.board).toEqual({ items: [{ id: 'b', text: 'a' }] });
 });
+
+test('when the server says it was is nothing to tell of, and a time somebody wrote is', () => {
+  const now = (answer: unknown, then: unknown) => otherwise(new Map(), { error: false, answer: JSON.stringify(answer) }, { error: false, answer: JSON.stringify(then) });
+  const [one, two] = ['2026-01-01T10:00:00.000Z', '2026-01-02T10:00:00.000Z'];
+  const times = (at: string) => ({ updated_at: at, scheduled: { at }, comments: [{ at, replies: [] }], agents: [{ createdAt: at }] });
+  expect(now(times(one), times(two))).toBeNull();
+  expect(now({ items: [{ id: 'a', kind: 'rect', text: one }] }, { items: [{ id: 'a', kind: 'rect', text: two }] })).toBe('another answer');
+  expect(now({ updated_at: one, markdown: `Due ${one}` }, { updated_at: two, markdown: `Due ${two}` })).toBe('another answer');
+});
+
+test('a call that could not be passed on is written down, as one that no tool did', async () => {
+  // A port that was just given back: nothing listens there.
+  const gone = Bun.serve({ port: 0, fetch: () => new Response() });
+  const at = `http://localhost:${gone.port}`;
+  await gone.stop(true);
+  const kept: Kept[] = [];
+  const proxy = recorder(0, at, (entry) => { kept.push(entry); });
+  try {
+    const response = await fetch(`http://localhost:${proxy.port}/mcp`, { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: {} } }) });
+    expect(response.status).toBe(502);
+    expect(kept).toEqual([{ n: 1, outside: expect.stringContaining('write was not answered') }]);
+  } finally {
+    await proxy.stop(true);
+  }
+});
+
+test('a folder that holds a run is not served into again', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'ink-bench-'));
+  try {
+    writeFileSync(join(dir, 'run.json'), '{}');
+    writeFileSync(join(dir, 'calls.jsonl'), 'kept\n');
+    const free = Bun.serve({ port: 0, fetch: () => new Response() });
+    const { port } = free;
+    await free.stop(true);
+    const served = Bun.spawn([process.execPath, 'bench/board/bench.ts', 'serve', '--port', String(port), '--out', dir], { cwd: join(import.meta.dir, '..'), stdout: 'ignore', stderr: 'pipe', timeout: 30_000 });
+    expect(await new Response(served.stderr).text()).toContain('holds a run already');
+    expect(await served.exited).not.toBe(0);
+    expect(readFileSync(join(dir, 'calls.jsonl'), 'utf8')).toBe('kept\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 40_000);
