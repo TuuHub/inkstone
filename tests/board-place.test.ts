@@ -257,6 +257,24 @@ test('all is laid out anew only when that is asked for outright', () => {
   expect(lines(board)[0]).toMatchObject({ fromSide: 'bottom', toSide: 'top' });
 });
 
+test('what lies on what lies on another goes with both, whichever is said first', () => {
+  const messy = boardFrom(JSON.stringify({ board: 1, items: [
+    { id: 'tag', kind: 'tag', x: 530, y: 530, w: 40, h: 16, text: 't' }, { id: 'inner', kind: 'box', x: 520, y: 520, w: 100, h: 60 }, { id: 'outer', kind: 'box', x: 500, y: 500, w: 200, h: 150 },
+    { id: 'other', kind: 'card', x: 0, y: 0, text: 'O' },
+  ] }));
+  const { board } = changed(messy, { arrange: true });
+  const [tag, inner, outer] = ['tag', 'inner', 'outer'].map((id) => of(board, id)) as [Node, Node, Node];
+  expect([tag.x - inner.x, tag.y - inner.y, inner.x - outer.x, inner.y - outer.y]).toEqual([10, 10, 20, 20]);
+});
+
+test('a frame with a name of its own is not taken for one that was given none', () => {
+  const there = made({ items: [{ id: 'f', kind: 'frame', x: 0, y: 0, text: 'The same' }] }).board;
+  const { board } = changed(there, { mermaid: 'flowchart TD\nsubgraph The same\n  a\nend\nsubgraph f [The same]\n  b\nend' });
+  const frames = nodes(board).filter((node) => node.kind === 'frame').map((frame) => frame.id);
+  expect(new Set(frames).size).toBe(2);
+  expect(frames).toHaveLength(2);
+});
+
 test('frames drawn around things that are there hold them where they are, or are left out and said to be', () => {
   const { board } = made({ mermaid: 'flowchart LR\n a --> b --> c --> d' });
   const grouped = changed(board, { mermaid: 'flowchart LR\n subgraph one [Prepare]\n  a\n  b\n end\n subgraph two [Model]\n  c\n  d\n end' });

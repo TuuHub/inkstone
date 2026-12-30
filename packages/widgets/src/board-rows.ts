@@ -4,7 +4,7 @@
 // whoever wrote it has it.
 
 /** A line of a checklist that says whether it is done: `[ ] x`, `- [x] x`. */
-export const MARKED = /^\s*(?:[-*+]\s+)?\[([ xX]?)\]\s*(.*)$/u;
+export const MARKED = /^\s*(?:[-*+]\s+)?\[([ xX]?)\]\s*(.*?)\r?$/u;
 const BOX = /^(\s*(?:[-*+]\s+)?\[)([ xX]?)\]/u;
 
 export const ROWED: ReadonlySet<string> = new Set(['kanban', 'list', 'checklist']);

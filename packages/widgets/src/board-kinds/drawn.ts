@@ -25,7 +25,8 @@ export const DRAWINGS: Record<Drawn, (item: Pick<Node, 'text' | 'w' | 'h' | 'd' 
   },
 };
 
-export const DRAWN_ABOUT = [
-  'Drawing. For anything that is no component: a map, a floor plan, a logo, a poster, a scene, a machine, a character. Shorter for a whole picture: give it as `svg`, below, and it becomes these.',
+/** `svg`: whether one is taken apart where this is read. */
+export const drawnAbout = (svg: boolean): string => [
+  `Drawing. For anything that is no component: a map, a floor plan, a logo, a poster, a scene, a machine, a character.${svg ? ' Shorter for a whole picture: give it as `svg`, below, and it becomes these.' : ''}`,
   '`box` (120×80) and `oval` (120×80): plain, words of `text` in the middle. `path`: an outline, `d` as in SVG, in points from its own corner; `view` `[w,h]` is the size `d` was drawn at, where `w` and `h` are to be other than that.',
 ].join('\n');
