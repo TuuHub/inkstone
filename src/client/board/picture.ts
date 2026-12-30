@@ -84,6 +84,10 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
   };
   const found = await boards();
   const id = found.find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
+  /** The names other boards have been seen to stand under, beside this one. */
+  const others = new Set(found.filter((board) => board.id !== id).map((board) => board.name));
+  /** Blocks that came in the very change that took the last of this board's out: it was moved, and may say something else by then. */
+  let moved: Y.XmlElement[] = [];
   doc.transact(() => {
     for (const board of found) {
       // One that cannot go by the id it says is begun at once: it is known by this one from now on.
@@ -95,7 +99,7 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
   const find = async () => {
     // Moved, one of several is another element while the others are still the same.
     if (there().length) return (elements = [...new Set([...elements, ...widgetsIn(text).filter((element) => nameIn(element) === known)])]);
-    return (elements = (await boards()).filter((board) => board.id === id && isLast(board.code)).map((board) => board.element));
+    return (elements = (await boards()).filter((board) => board.id === id && (isLast(board.code) || (moved.includes(board.element) && !others.has(board.name)))).map((board) => board.element));
   };
   /**
    * Whether this is the picture the map was last brought together with, which
@@ -159,9 +163,19 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       // Also once nobody listens any more: a picture that is still owed is to hold it too.
       tell = came;
       // Without a line it cannot be read. The next change to the text asks again, and so does the next picture.
-      const heard = () => void look().catch(() => undefined);
+      const tellOf = () => void look().catch(() => undefined);
+      const heard = (_: unknown, { beforeState }: Y.Transaction) => {
+        // Before anything else looks for them, which lets go of those that are gone.
+        const all = widgetsIn(text);
+        if (elements.length && elements.every((element) => element._item!.deleted)) moved = all.filter(({ _item }) => _item!.id.clock >= (beforeState.get(_item!.id.client) ?? 0));
+        else {
+          const mine = new Set([known, ...elements.map(nameIn)]);
+          for (const element of all) if (!mine.has(nameIn(element))) others.add(nameIn(element) ?? '');
+        }
+        tellOf();
+      };
       text.observeDeep(heard);
-      heard();
+      tellOf();
       return () => text.unobserveDeep(heard);
     },
   };

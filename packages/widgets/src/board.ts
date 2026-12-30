@@ -274,6 +274,21 @@ function movedIn(was: Item[], now: Item[]): Set<string> {
   return moved;
 }
 
+type Spot = [number, number];
+/** The words of a line whose end is gone, by themselves where the line was. `nodes`: what its ends were, wherever that is still known. */
+function adrift({ id, from, to, text, tone }: Line, nodes: ReadonlyMap<string, Item>): Item {
+  const at = (end: End): Spot | null => {
+    if (typeof end !== 'string') return end;
+    const node = nodes.get(end) as Node | undefined;
+    return node && node.kind !== 'line' ? [node.x + node.w / 2, node.y + node.h / 2] : null;
+  };
+  const [a, b] = [at(from), at(to)];
+  const [x, y] = a && b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : a ?? b ?? [0, 0];
+  const [w, h] = SIZES.text;
+  const within = (value: number) => Math.round(Math.max(-FAR, Math.min(FAR, value)));
+  return { id, kind: 'text', x: within(x - w / 2), y: within(y - h / 2), w, h, text: text!, ...(tone ? { tone } : {}) };
+}
+
 /** Two changed one board. What I changed is mine, down to the field, and all else is as they have it. */
 export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   const was = new Map(base.items.map((item) => [item.id, item]));
@@ -311,6 +326,16 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     const [taken] = out.splice(at, 1);
     const under = mine.items.slice(0, index).findLast((one) => out.some((other) => other.id === one.id));
     out.splice(under ? out.findIndex((one) => one.id === under.id) + 1 : 0, 0, taken!);
+  }
+  // A line goes with its end, and not the words that either wrote on it: those stay by themselves.
+  const nodes = new Set(out.filter((item) => item.kind !== 'line').map((item) => item.id));
+  const ever = new Map([...theirs.items, ...mine.items, ...base.items].map((item) => [item.id, item]));
+  for (const line of [...mine.items, ...theirs.items]) {
+    if (line.kind !== 'line' || !line.text || line.text === was.get(line.id)?.text) continue;
+    const at = out.findIndex((one) => one.id === line.id);
+    const now = (at < 0 ? line : out[at]!) as Line;
+    if (now.kind !== 'line' || [now.from, now.to].every((end) => typeof end !== 'string' || nodes.has(end))) continue;
+    out.splice(at < 0 ? out.length : at, at < 0 ? 0 : 1, adrift(now, ever));
   }
   // A definition stays as long as something is of it.
   for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;

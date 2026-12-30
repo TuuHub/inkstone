@@ -7,10 +7,10 @@ import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
 import { mergeKept } from '#merge/words.ts';
-import { moveRow, readLive, writeLive } from '#widgets/board-live.ts';
+import { moveRow, readLive, takenBack, writeLive } from '#widgets/board-live.ts';
 import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#widgets/board-draw.ts';
 import { fits, type Box } from '#widgets/board-routes.ts';
-import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
+import { itemFrom, PARTS, WORDS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
 
 /** Where what is done here comes from. */
 const HAND = Symbol('hand');
@@ -51,6 +51,11 @@ export function gesture(was: readonly Item[]): (next: readonly Item[], now: read
   };
 }
 
+/** Whether a board reads this as a thing. One that it does not is gone for whoever reads the board next. Words are read as far as a thing holds any (board-live.ts). */
+const reads = (item: Item, parts: Board['parts']): boolean => {
+  try { itemFrom({ ...item, text: item.text?.slice(0, WORDS) }, parts); return true; } catch { return false; }
+};
+
 export interface Live {
   /** Writes what was done and is not written yet. */
   flush: () => void;
@@ -77,6 +82,8 @@ interface Asked {
   /** The components the board brings are others now. */
   parted: (parts: Board['parts']) => void;
   can: (undo: boolean, redo: boolean) => void;
+  /** What was done would have left a thing that no board takes, further out than anything can be, say. None of it is done. */
+  refused: () => void;
   /** What the map says could not be drawn. */
   failed: (error: Error) => void;
 }
@@ -105,6 +112,9 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   let held = false;
   /** The ways of the lines were left as they were while a hand was on the board. */
   let left = false;
+  /** The step or drag that was said to go too far, once. */
+  let told: string | null = null;
+  let running = '';
 
   /** Where each thing stood when no hand was on it last. */
   let stood = new Map<string, Box>();
@@ -135,11 +145,15 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     /** New ones, and those brought to the front. */
     const raised: [z: number, id: string][] = [];
     let changed = false;
+    /** What each of these said before, and which of them are to be on the board. */
+    const before: [id: string, was: Record<string, unknown> | undefined][] = [];
+    const said: string[] = [];
     for (const id of touched) {
       if (id === drawing) continue;
       touched.delete(id);
       const cell = graph.getCellById(id);
       const was = had.get(id);
+      before.push([id, was]);
       if (!cell) {
         if (was) changed = items.delete(id) || changed;
         had.delete(id);
@@ -150,24 +164,40 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       const fields = [...new Set([...Object.keys(was ?? {}), ...Object.keys(now)])].filter((field) => JSON.stringify(was?.[field]) !== JSON.stringify(now[field]));
       had.set(id, now);
       const current = items.get(id);
-      // Taken away by somebody else meanwhile, it is not brought back by being moved.
-      if (!fields.length || (was && !current)) continue;
+      if (!fields.length) continue;
+      // Taken away by somebody else meanwhile, it is not brought back by being moved. Should they bring it back, it is as they have it.
+      if (was && !current) { seen.delete(id); continue; }
       const item = { ...current, id } as unknown as Record<string, unknown>;
       for (const field of fields) if (field !== 'z') { if (now[field] === undefined) delete item[field]; else item[field] = now[field]; }
       // What another wrote in it since it was last looked at stays beside what was written here.
       if (was && fields.includes('text')) item.text = mergeKept(String(was.text ?? ''), String(now.text ?? ''), current?.text ?? '').text || undefined;
       items.set(id, item as unknown as Item);
+      said.push(id);
       if (fields.includes('z')) raised.push([now.z as number, id]);
-      seen.delete(id);
       changed = true;
     }
+    // Here all that changes the board goes through, by whatever way it was done. All of it or none.
+    if (said.some((id) => !reads(items.get(id)!, board.parts))) {
+      for (const [id, was] of before) {
+        if (was) had.set(id, was); else had.delete(id);
+        // A hand that is still on it may bring it back: it is looked at again when it lets go, and nothing is drawn under it.
+        if (held) touched.add(id); else seen.delete(id);
+      }
+      if (held) return;
+      if (!running || told !== running) asked.refused();
+      told = running;
+      // As the board has it.
+      follows();
+      return;
+    }
+    for (const id of said) seen.delete(id);
     if (!changed) return;
     last = performance.now();
     // What moved may have brought two lines onto one another, or a thing over the words of one.
-    const before = following;
+    const already = following;
     following = true;
     if (!tidy(graph, pulled)) left = true;
-    following = before;
+    following = already;
     const lifted = new Set(raised.map(([, id]) => id));
     const list = [
       ...board.items.flatMap(({ id }) => (lifted.has(id) || !items.has(id) ? [] : [items.get(id)!])),
@@ -220,7 +250,8 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
         if (seen.get(item.id) !== said) redraw(cell, item);
       }
       seen.set(item.id, said);
-      had.set(item.id, record(graph.getCellById(item.id)!));
+      // What was done here and is not written yet stays to be seen as done.
+      if (!touched.has(item.id)) had.set(item.id, record(graph.getCellById(item.id)!));
     }
   };
   const follows = () => {
@@ -289,7 +320,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
     held = false;
     // After the graph has heard of it too.
     window.setTimeout(() => {
-      if (drawing || left) { drawing = null; flush(); }
+      if (drawing || left || touched.size) { drawing = null; flush(); }
       loosen();
       if (!left) return;
       left = false;
@@ -309,7 +340,6 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   // Deep: the words of each item are a text of their own in there.
   map.observeDeep(heard);
 
-  let running = '';
   const step = (run = '') => {
     flush();
     if (!run || run !== running) undo.stopCapturing();
@@ -317,7 +347,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   };
   const take = (back: () => void) => {
     step();
-    back();
+    takenBack(map, back);
     follows();
     undo.stopCapturing();
     // What others have written over since is not taken back, and may leave nothing to take.

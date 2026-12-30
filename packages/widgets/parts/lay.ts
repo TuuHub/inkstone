@@ -21,6 +21,8 @@ export interface Laid {
   off(): void;
   /** What the widget wrote there, whatever is shown now. */
   written(node: Text): string;
+  /** Says that a change of the words in this place is about these, whatever they say by now. */
+  take(node: Text): void;
   /** Those whose thing is not to be found. */
   lost(): Change[];
   /** Somebody is about to change things: shown as large as it is drawn. */
@@ -34,6 +36,14 @@ declare global {
 const GEO = ['d', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'width', 'height', 'points', 'href'];
 const AGAIN = 300;
 type Drawn = HTMLElement | SVGElement;
+
+/** What stands side by side in a value, `calc(1px + 2%)` as one. */
+const parts = (value: string): string[] => (value === 'none' ? [] : value.match(/(?:[^\s(]|\([^)]*\))+/gu) ?? []);
+/** Moved on from where the widget itself moved it: what is in the middle of something is often half of itself further up. */
+const shifted = (from: string, dx: number, dy: number): string => {
+  const [x, y = '0px', ...z] = parts(from);
+  return x === undefined ? `${dx}px ${dy}px` : [`calc(${x} + ${dx}px)`, `calc(${y} + ${dy}px)`, ...z].join(' ');
+};
 
 function create(): Laid {
   let list: Change[] = window.__changes?.list ?? [];
@@ -188,10 +198,13 @@ function create(): Laid {
       } else if (change.op === 'box') {
         if (change.dx || change.dy) {
           if (getComputedStyle(element).display === 'inline') set(element, 'display', 'inline-block');
-          set(element, 'translate', `${change.dx}px ${change.dy}px`);
+          set(element, 'translate', shifted(getComputedStyle(element).translate, change.dx, change.dy));
         }
         if (change.w !== undefined && change.h !== undefined) { set(element, 'width', `${change.w}px`); set(element, 'height', `${change.h}px`); set(element, 'box-sizing', 'border-box'); set(element, 'flex', 'none'); }
-        if (change.sx !== undefined) set(element, 'scale', `${change.sx} ${change.sy ?? change.sx}`);
+        if (change.sx !== undefined) {
+          const [x = 1, y = x] = parts(getComputedStyle(element).scale).map(Number);
+          set(element, 'scale', `${x * change.sx} ${y * (change.sy ?? change.sx)}`);
+        }
       } else if (change.op === 'color') set(element, change.prop, change.value);
       else set(element, 'display', 'none');
     }
@@ -217,6 +230,7 @@ function create(): Laid {
     apply,
     off: () => { observer.disconnect(); off(); },
     written: (node) => originals.get(node) ?? node.data,
+    take: (node) => { taken.add(node); },
     lost: () => lost,
     hold: () => { held = true; scale(); },
   };
