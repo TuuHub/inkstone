@@ -18,7 +18,7 @@ function copyOut(text: string): Promise<void> {
   const area = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
   area.style.cssText = 'position:fixed;inset:0 auto auto 0;opacity:0';
   // What is open keeps the focus inside itself, so it goes in there.
-  (last?.closest('[role=dialog], [popover]') ?? document.body).append(area);
+  (last?.closest('dialog, [role=dialog], [popover]') ?? document.body).append(area);
   area.select();
   const went = document.execCommand('copy');
   area.remove();

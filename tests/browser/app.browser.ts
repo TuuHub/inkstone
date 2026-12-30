@@ -5,7 +5,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 
 import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
-import { copied, expect, FRONT, letCopy, test, textOf } from './page.ts';
+import { copied, expect, FRONT, letCopy, quiet, test, textOf } from './page.ts';
 
 test('a copy that is gone leads back to the first page', async ({ inside: page }) => {
   await page.context().clearCookies();
@@ -1918,7 +1918,10 @@ for (const [on, device] of [['a phone', { viewport: { width: 375, height: 700 },
       look();
     });
     const many = await rows.count();
+    // Approval updates the list immediately, then refreshes it from the server.
+    const refreshed = page.waitForResponse((response) => isIn && new URL(response.url()).pathname === '/api/people');
     await rows.nth(1).getByRole('button', { name: 'Approve' }).click();
+    expect((await refreshed).ok()).toBe(true);
     await expect(panel.getByRole('button', { name: 'lou Edit' })).toBeInViewport();
     await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
     // Those who still wait come before those who are in.
@@ -5620,4 +5623,97 @@ test('keeping published status can be tried again just for the posts that were r
   expect(asked[2]).not.toBe(asked[0]);
   expect(asked.some((url) => url.endsWith('/birch/adopt'))).toBe(false);
   expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
+});
+
+test('an address opens the form for a problem, once', async ({ inside: page }) => {
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await expect(page.locator('.sheet .entry').first()).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/u);
+  await page.reload();
+  await expect(page.locator('.side')).toBeVisible();
+  await expect(form).toHaveCount(0);
+});
+
+test('a long report can be copied inside its dialog without the clipboard API', async ({ inside: page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, 'clipboard'); });
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  const what = '长'.repeat(1000);
+  await form.getByRole('textbox').fill(what);
+  await page.evaluate(() => {
+    document.execCommand = () => {
+      const text = document.querySelector<HTMLTextAreaElement>('dialog textarea[readonly]');
+      document.title = text?.value === '长'.repeat(1000) ? 'Copied inside' : 'Outside';
+      return Boolean(text);
+    };
+    window.open = () => null;
+  });
+  await form.getByRole('button', { name: 'Continue on GitHub' }).click();
+  await expect(page).toHaveTitle('Copied inside');
+  await expect(form.getByRole('textbox')).toHaveValue(what);
+});
+
+test('it opens for whoever is not let into the first site too', async ({ inside: page }) => {
+  await page.route('**/api/library?*', async (route) => {
+    const answer = await route.fetch(), all = await answer.json() as { records: { model: string; record: { id: string } }[] };
+    await route.fulfill({ response: answer, json: { ...all, records: all.records.filter(({ model, record }) => model !== 'space' || record.id !== 'default') } });
+  });
+  await page.goto('/robots.txt');
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) await new Promise((done) => { indexedDB.deleteDatabase(name!).onsuccess = done; });
+  });
+  await page.goto('/report');
+  await expect(page.locator('.side')).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await quiet(page);
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/s\/[\w-]+$/u);
+  await expect(form).toHaveCount(0);
+});
+
+test('a problem is reported without an account, and nothing goes that was not shown', async ({ inside: page }) => {
+  const sent: object[] = [];
+  let status = 502;
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true, runsOn: 'Docker, files on disk' } }); });
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/api/report', async (route) => {
+    sent.push(route.request().postDataJSON() as object);
+    await pending.promise;
+    await route.fulfill({ status, json: {} });
+  });
+  // What the browser knows of this library it was told the time before.
+  for (let n = 0; n < 2; n += 1) { await page.goto('/tags'); await expect(page.getByRole('heading', { name: 'Tags' }).first()).toBeVisible(); await quiet(page); }
+  await page.locator('.side').getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'Report a problem' }).click();
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  const send = form.getByRole('button', { name: 'Send' });
+  await expect(send).toBeDisabled();
+  await form.getByRole('textbox').fill('It turns and turns');
+  await expect(form.getByText('We receive your report and publish it on GitHub. Leave out names and secrets.')).toBeVisible();
+  await expect(form.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
+  await expect(form.getByText('Docker, files on disk')).toBeVisible();
+  const device = await form.getByText(/, \d+x\d+ at 1, /u).textContent();
+  expect(device).toMatch(/^(?:Chrome|Firefox|Safari) \d+, .+, \d+x\d+ at 1, pointer, en$/u);
+  // There is no log in a demo.
+  await expect(form.getByRole('button', { name: 'Log' })).toHaveCount(0);
+  await send.click();
+  await expect(form.getByRole('textbox')).not.toBeEditable();
+  await expect(form.getByRole('button', { name: 'Continue on GitHub' })).toBeDisabled();
+  pending.resolve();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByRole('textbox')).toBeEditable();
+  await expect(form.getByRole('textbox')).toHaveValue('It turns and turns');
+  await form.getByRole('button', { name: 'Device' }).click();
+  await expect(form.getByText(device!)).toHaveCount(0);
+  status = 200;
+  await send.click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText('Sent. It will be public on GitHub soon')).toBeVisible();
+  const where = (...more: string[]) => expect.stringMatching(new RegExp(`^${['Inkstone \\S+', ...more].join('\n')}$`, 'u'));
+  expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '' })));
 });

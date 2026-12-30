@@ -19,6 +19,7 @@ import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
 import { ahead, compact, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '#merge/yjs.ts';
 import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
+import { fault, note, warn } from '../log.ts';
 import { renewSoon, staysNew } from './renew.ts';
 import { Steps } from './steps.ts';
 
@@ -1295,6 +1296,7 @@ export class Sync {
     const begun = this.begin();
     socket.onopen = () => void begun.then(() => this.recall()).then(() => {
       if (this.socket !== socket || socket.readyState !== WebSocket.OPEN) return;
+      note('connected');
       const rev = [...this.meta.values()].reduce((last, meta) => Math.max(last, meta.rev), 0);
       socket.send(JSON.stringify({ type: 'hello', ...(this.old ? { sync: 0, db: '' } : { sync: this.lastSync, db: this.db }), blocks: BLOCKS, run: this.run, rev, reach: this.reach, many: true, ...this.known() }));
     });
@@ -1304,7 +1306,7 @@ export class Sync {
       if (typeof data === 'string') this.hear(JSON.parse(data) as FromServer);
       else for (const frame of readBodies(new Uint8Array(data as ArrayBuffer))) this.hearBody(frame);
     };
-    socket.onclose = () => this.lost(socket);
+    socket.onclose = ({ code }) => this.lost(socket, code);
     this.expect();
   }
 
@@ -1343,8 +1345,10 @@ export class Sync {
     }, this.patience);
   }
 
-  private lost(socket: WebSocket): void {
+  private lost(socket: WebSocket, code?: number): void {
     if (this.socket !== socket) return;
+    // Those that never came about would fill it.
+    if (this.greeted) warn('connection lost', code);
     this.socket = null;
     clearTimeout(this.watch);
     this.watch = undefined;
@@ -1444,6 +1448,7 @@ export class Sync {
         }
         if (late?.model === 'post' && late.op === 'create' && ['gone', 'may', 'space'].includes(message.reason)) this.shutPosts([late.record]);
         const tx = this.settle(message.tx);
+        warn('change refused', message.reason, tx?.op, tx?.model, tx?.record);
         if (tx && message.reason === 'may' && (tx.op === 'update' || tx.model === 'remark')) this.handBack(tx);
         if (tx) this.without(tx, message.reason);
         this.changed(...MODELS);
@@ -1873,7 +1878,7 @@ function take(doc: Y.Doc, update: Uint8Array): void {
   try {
     Y.applyUpdate(doc, update, REMOTE);
   } catch (error) {
-    console.error('A change could not be read:', error);
+    fault('A change could not be read', error);
   }
 }
 

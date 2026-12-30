@@ -11,7 +11,7 @@ import { words } from './words.ts';
 const SHOWN_MS = 2000;
 
 /** With `children` they give way to “Copied” and the button keeps its width; without, only its sign changes. */
-export function CopyButton({ text, icon = 'copy', children, ...rest }: { text: string | (() => string); /** `null` for words alone. */ icon?: IconName | null } & Omit<React.ComponentProps<typeof Button>, 'icon' | 'onClick'>) {
+export function CopyButton({ text, icon = 'copy', children, ...rest }: { text: string | (() => string | Promise<string>); /** `null` for words alone. */ icon?: IconName | null } & Omit<React.ComponentProps<typeof Button>, 'icon' | 'onClick'>) {
   const [went, setWent] = React.useState<{ well: boolean; at: number } | null>(null);
   React.useEffect(() => {
     if (!went) return undefined;
@@ -21,7 +21,8 @@ export function CopyButton({ text, icon = 'copy', children, ...rest }: { text: s
   }, [went]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(typeof text === 'string' ? text : text());
+      const value = typeof text === 'string' ? text : text();
+      await navigator.clipboard.writeText(typeof value === 'string' ? value : await value);
       setWent({ well: true, at: performance.now() });
     } catch {
       setWent({ well: false, at: performance.now() });

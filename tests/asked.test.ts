@@ -145,7 +145,7 @@ describe('how sure somebody has to be', () => {
       'openNote', 'joinNote', 'askNote', 'sayOnNote', 'changeOnNote',
     ],
     // A panel or a form was opened for it, says what comes of it, and is its question.
-    'said': ['publish', 'schedule', 'unschedule', 'retry', 'share', 'shareAll', 'shareWith', 'invite', 'letIn', 'addAgent', 'addWay', 'addListener', 'connectOutlet', 'connectBucket', 'connectDrive', 'setPassword', 'setSpeechKey', 'setModelKey', 'setPhotoKey'],
+    'said': ['report', 'publish', 'schedule', 'unschedule', 'retry', 'share', 'shareAll', 'shareWith', 'invite', 'letIn', 'addAgent', 'addWay', 'addListener', 'connectOutlet', 'connectBucket', 'connectDrive', 'setPassword', 'setSpeechKey', 'setModelKey', 'setPhotoKey'],
     // It takes something away, or readers or another place have it at once: `sure`.
     'asks': [
       'dropPassword', 'removePasskey', 'signOutDevice', 'logout', 'dropDemo', 'dropWay', 'dropListener', 'removePerson', 'removeAgent', 'forgetSite', 'dropSiteKey', 'leaveOutlet', 'leaveDrive', 'newDriveKey',

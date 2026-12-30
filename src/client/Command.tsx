@@ -22,6 +22,7 @@ import { prefer, prefs } from './prefs.ts';
 import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
+import { openReport } from './Report.tsx';
 import { openShortcuts } from './Shortcuts.tsx';
 import { hitOf, readied } from './search.ts';
 import { beginSmash, endSmash, isSmashing } from './smash.ts';
@@ -103,6 +104,7 @@ export function Command({ onClose }: { onClose: () => void }) {
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
+    { id: 'report', name: 'comment', label: t('Report a problem'), words: 'report problem bug feedback issue fankui wenti 反馈 问题', run: () => openReport() },
     // One that is turned on right here needs no way to where that could be done too.
     ...findSettings(world, query).filter(({ name }) => name !== t('Markdown mode')).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     // What a space is like is on a panel of its own, which its menu opens.

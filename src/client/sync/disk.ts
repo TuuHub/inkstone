@@ -4,6 +4,7 @@
 import { fromBase64, toBase64 } from 'lib0/buffer';
 
 import type { Packed } from '#core/shared/packs.ts';
+import { fault } from '../log.ts';
 import { changeOf, partOf, type Snapshot, type SyncAction, type Tx } from '#core/shared/protocol.ts';
 
 /** `begun`: when it was first written. Its writer may have gone on with it since, which does not put it behind what came after it. */
@@ -104,7 +105,7 @@ export class Disk {
     const disk = new Disk(await Disk.reach(factory, name), factory, shelf, name);
     await disk.openDoor();
     // Without room for them they stay where they are, and the app opens all the same.
-    await disk.takeLate().catch((error: unknown) => console.error('Left for the next time:', error));
+    await disk.takeLate().catch((error: unknown) => fault('Left for the next time', error));
     return disk;
   }
 
@@ -182,7 +183,7 @@ export class Disk {
     };
     // Behind those that wait, so that the order stays.
     if (!this.waiting.length) {
-      try { return await go(); } catch (error) { console.error('Not kept in this browser yet:', error); }
+      try { return await go(); } catch (error) { fault('Not kept in this browser yet', error); }
     }
     await new Promise<void>((resolve) => {
       this.waiting.push(() => go().then(resolve));
@@ -250,7 +251,7 @@ export class Disk {
       const tx = this.door.transaction(LATE, 'readwrite');
       for (const [key, row] of over) { tx.objectStore(LATE).put(row, key); this.putLate.add(key); }
       tx.commit();
-    } catch (error) { console.error('Not put by on the way out:', error); }
+    } catch (error) { fault('Not put by on the way out', error); }
   }
   /** Whether it had room for it. */
   private shelve(key: string, row: Late): boolean {

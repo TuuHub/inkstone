@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from '@tanstack/react-router';
+import { Navigate, Outlet, useLocation } from '@tanstack/react-router';
 import * as React from 'react';
 import type * as Y from 'yjs';
 
@@ -21,6 +21,7 @@ import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
 import { cameBy, onWay, pass } from './pass.ts';
+import { closeReport, openReport } from './Report.tsx';
 import { go, leaveDocs, leaveSettings, leaveTo, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
@@ -126,7 +127,9 @@ export function App() {
 
   // Not everybody is let into the first site, which is where the app opens.
   const spaces = useSpaces();
-  const lost = route.page === 'posts' && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
+  // The form stands over a list they may see, and once it is closed they go where they belong.
+  const reporting = useLocation({ select: ({ pathname }) => pathname === '/report' });
+  const lost = route.page === 'posts' && !reporting && spaces.length > 0 && !spaces.some(({ id }) => id === route.space);
   React.useEffect(() => {
     if (!lost) return;
     // Whoever was invited to one post alone came to write in that.
@@ -247,6 +250,13 @@ pages.tag.update({
 });
 pages.templates.update({ component: () => <Templates sideOpen={useSide()} /> });
 pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
+pages.report.update({
+  component: () => {
+    React.useEffect(() => { openReport(); return closeReport; }, []);
+    const spaces = useSpaces();
+    return <List space={spaces.length > 0 && !spaces.some(({ id }) => id === MAIN) ? spaces[0]!.id : MAIN} shelf="all" />;
+  },
+});
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
 pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });
 pages.settings.update({ component: () => <Settings {...pages.settings.useParams()} sideOpen={useSide()} /> });
@@ -254,7 +264,7 @@ pages.settings.update({ component: () => <Settings {...pages.settings.useParams(
 const Failed = () => (
   <>
     <Head sideOpen={useSide()}>{null}</Head>
-    <div className="blank"><p>{t('Did not load')}</p><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div>
+    <div className="blank"><p>{t('Did not load')}</p><div className="blank-ways"><Button onClick={() => openReport(true)}>{t('Report a problem')}</Button><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div></div>
   </>
 );
 for (const page of Object.values(pages)) page.update({ errorComponent: Failed });

@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { MAIN, type Post } from '#core/shared/model.ts';
 import { spoken } from '#core/shared/words.ts';
-import { note } from './log.ts';
+import { note, warn } from './log.ts';
 import { goesFurther, passes, passing, passingUnlessSaid, readied, stepped, type Way } from './pass.ts';
 
 /** The parts the list of posts comes in, each at an address of its own. */
@@ -43,6 +43,8 @@ export const pages = {
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
   templates: createRoute({ getParentRoute, path: '/templates' }),
   trash: createRoute({ getParentRoute, path: '/trash' }),
+  /** The list, with the form for a problem over it. */
+  report: createRoute({ getParentRoute, path: '/report' }),
   docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
   /** The same in one language, whatever the browser's is. */
   told: createRoute({ getParentRoute, path: '/docs/$tongue/$doc' }),
@@ -71,7 +73,7 @@ function stepPast(event: PopStateEvent): void {
   const index = (event.state as { __TSR_index?: number } | null)?.__TSR_index;
   if (index === undefined || !goneAt(window.location.pathname)) return;
   event.stopImmediatePropagation();
-  note('nothing there any more');
+  warn('nothing there any more');
   goesFurther();
   let next = index - 1;
   while (next > 0 && trail[next] !== undefined && goneAt(trail[next]!)) next -= 1;
@@ -192,6 +194,9 @@ export const showFirst = (post: string | undefined): void => { shownFirst = post
 export const isShownFirst = (post: string | null): boolean => post !== null && post === shownFirst;
 /** The place on a page, for one that is long enough to have any. */
 export const useHash = (): string => useLocation({ select: ({ hash }) => hash });
+
+/** Off the address of the form, once it is closed: whoever reloads or steps back is not asked again. */
+export const leaveReport = (): void => { if (router.history.location.pathname === '/report') go(to.shelf(), 'replace'); };
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };

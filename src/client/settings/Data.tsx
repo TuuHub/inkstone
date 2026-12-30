@@ -12,6 +12,7 @@ import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { sure } from '#ui/Over.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
+import { deviceNow } from '../device.ts';
 import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
@@ -210,7 +211,7 @@ function Runs() {
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
         </Row>
       )}
-      {!demo && <Row name={t('Log')} icon="ordered"><CopyButton kind="plain" icon={null} text={logText}>{t('Copy')}</CopyButton></Row>}
+      {!demo && <Row name={t('Log')} icon="ordered"><CopyButton kind="plain" icon={null} text={async () => `Inkstone ${data?.now ?? ''}, ${await deviceNow()}\n\n${logText()}`}>{t('Copy')}</CopyButton></Row>}
     </Group>
   </>);
 }

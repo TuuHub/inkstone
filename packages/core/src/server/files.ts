@@ -217,6 +217,9 @@ export class Files {
   // --- Where they lie ------------------------------------------------------------
 
   /** The bucket new files go to. One chosen in the app goes before the environment's. */
+  /** What kind of place new ones go to. */
+  get kept(): Ground['kind'] | 'bucket' { return this.used ? 'bucket' : this.ground.kind; }
+
   private get used(): BucketRow | null {
     return this.db.query<BucketRow, []>('SELECT * FROM buckets WHERE used = 1').get() ?? (this.fixed && { ...this.fixed, id: idOf(this.fixed), used: 1 });
   }

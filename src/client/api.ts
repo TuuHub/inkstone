@@ -14,8 +14,10 @@ import type { LinkFace } from '#text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
 import type { Sum, Use } from '#core/shared/usage.ts';
+import type { Report } from '#core/shared/report.ts';
 import type { Version } from '#core/shared/version.ts';
 import type { Room } from './Reach.tsx';
+import { warn } from './log.ts';
 import type { Made } from './widgets.ts';
 
 export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string; /** They were invited, and have not said who they are. */ isNew: boolean }
@@ -57,6 +59,10 @@ export interface Me {
 export interface Library extends Me {
   directives: DirectiveGrammar;
   code: Record<string, CodeRule>;
+  /** Whether a problem can be reported from here. */
+  reports: boolean;
+  /** How its server runs. Only the owner is told. */
+  runsOn?: string;
   /** Whether the site shows pieces of a text on request. */
   previews: boolean;
   /** Whether a question about how to write something can be put to a model. */
@@ -170,6 +176,9 @@ export const beforeAsking = (work: () => void): void => { first = work; };
 
 async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store', keepalive = false): Promise<T> {
   first();
+  const since = performance.now();
+  // What is asked for may be words, and these two have names of somebody's own in them.
+  const tell = (how: string | number) => warn(method, `/api/${path.replace(/\?.*$/u, '').replace(/^(widgets|backups)\/.*/u, '$1/…')}`, how, `after ${Math.round(performance.now() - since)} ms`);
   const response = await fetch(`/api/${path}`, {
     method,
     signal,
@@ -177,7 +186,8 @@ async function ask<T>(method: string, path: string, body?: unknown, signal?: Abo
     keepalive,
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
-  });
+  }).catch((error: unknown) => { if (!signal?.aborted) tell('no answer'); throw error; });
+  if (!response.ok) tell(response.status);
   return answerOf<T>(response);
 }
 /** What was answered, or nothing where there is nothing to say. One that broke off on its way is no answer: whoever took it for an empty one would show that, and keep it. */
@@ -412,6 +422,7 @@ export const api = {
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
+  report: (report: Report) => post('report', report),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   modelSettings: () => get<ModelSettings>('model/settings'),
   chooseModel: (set: object) => ask<ModelSettings>('PATCH', 'model/settings', set),
