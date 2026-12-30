@@ -214,8 +214,11 @@ function Runs() {
             ? (
               <>
                 <Button kind={offered || manual ? 'quiet' : 'plain'} onClick={() => void window.open(newer.url, '_blank', 'noopener')}>{offered || manual ? newer.version : t('{version} is out', { version: newer.version })}<Icon name="out" /></Button>
-                {manual && <Button kind="plain" aria-expanded={show} onClick={() => setShow(!show)}>{t('How to update')}</Button>}
-                {offered && <Button kind="plain" disabled={under || sending} onClick={() => void update()}>{under || sending ? t('Updating') : t('Update')}</Button>}
+                {(offered || manual) && (
+                  <Button kind="plain" aria-expanded={manual ? show : undefined} disabled={under || sending} onClick={() => { if (manual) setShow(!show); else void update(); }}>
+                    {manual ? t('How to update') : under || sending ? t('Updating') : t('Update')}
+                  </Button>
+                )}
               </>
             )
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
@@ -229,10 +232,10 @@ function Runs() {
               ? t('Set the new image in your compose file or hosting panel, then redeploy')
               : t('Check out the release tag, install dependencies, rebuild and restart the server')}</p>
           <div>
+            <Button onClick={() => openDoc('server', tellIn(toldIn)('From the settings'))}>{t('Set up updates')}</Button>
             <CopyButton kind="plain" text={manual === 'docker' ? `ghcr.io/tuuhub/inkstone:${newer.version}` : manual === 'source' ? `v${newer.version}` : newer.version}>
               {manual === 'docker' ? t('Copy image name') : manual === 'source' ? t('Copy release tag') : t('Copy version')}
             </CopyButton>
-            <Button onClick={() => openDoc('server', tellIn(toldIn)('From the settings'))}>{t('Set up updates')}</Button>
           </div>
         </div>
       </Unfold>}

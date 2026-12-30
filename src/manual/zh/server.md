@@ -52,7 +52,7 @@ UPDATE_HOOK=/data/update
 
 在 Dokploy 上，如果部署地址接受 POST 请求并会拉取新镜像，就把它填入 `UPDATE_HOOK`。如果面板固定了镜像版本，先粘贴新镜像名再重新部署。直接重新部署旧标签仍会得到旧版本。部署令牌只放在服务器上。
 
-从源码运行的，切换到复制的发布标签，运行 `bun install --frozen-lockfile` 和 `bun run build`，再重启服务。从源码部署到 Cloudflare 的，安装依赖后运行 `bun run deploy`。也可以用部署钩子触发这些步骤。
+从源码运行的，先执行 `git fetch --tags origin`，切换到复制的发布标签，运行 `bun install --frozen-lockfile` 和 `bun run build`，再重启服务。从源码部署到 Cloudflare 的，安装依赖后运行 `bun run deploy`。也可以用部署钩子触发这些步骤。
 
 **其他平台**：`UPDATE_HOOK` 填一个地址，收到 POST 请求后开始更新。也可以填一个文件路径：Inkstone 会把新版本号写进去，你的脚本完成后执行 `touch <路径>.done`。
 

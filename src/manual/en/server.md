@@ -52,7 +52,7 @@ A separate container does the update, and restores the previous version if the n
 
 On Dokploy, use the service’s deployment webhook as `UPDATE_HOOK` if it accepts a POST and pulls the new image. If the panel pins the image, paste the new image name there and redeploy. A rebuild of the same fixed tag keeps the old version. Keep deploy tokens on the server.
 
-From source, check out the copied tag, run `bun install --frozen-lockfile` and `bun run build`, then restart the service. For Cloudflare from source, run `bun run deploy` after installing. A deployment pipeline can do these steps when called by a hook.
+From source, run `git fetch --tags origin`, check out the copied tag, run `bun install --frozen-lockfile` and `bun run build`, then restart the service. For Cloudflare from source, run `bun run deploy` after installing. A deployment pipeline can do these steps when called by a hook.
 
 **Anywhere else**, set `UPDATE_HOOK` to an address that starts an update when it receives a POST request. It can also be the path of a file: Inkstone writes the new version number to it, and your script runs `touch <path>.done` when it has finished.
 
