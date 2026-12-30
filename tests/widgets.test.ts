@@ -440,6 +440,14 @@ test('a line whose end an agent makes a line is not dropped with words it was ne
   expect(now().ab.text).toBe('Mine');
 });
 
+test('a line made into a card keeps its words, whatever becomes of its ends', async () => {
+  const { post, canvas, now, name } = await boardPost('Line to card', [card('a', 0), card('b', 300), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'ab', 'Mine'));
+  expect((await change(post, { items: [{ id: 'b', gone: true }, { id: 'ab', kind: 'card', x: 600, y: 0 }] })).error).toBeUndefined();
+  expect(now().ab).toMatchObject({ kind: 'card', text: 'Mine' });
+});
+
 test('a thing named twice in one change is guarded by all that is said of it', async () => {
   const { post, canvas, now, name } = await boardPost('Named twice', [card('a', 0), card('b', 300), card('c', 600), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }]);
   await tool('read', { post, widget: name });

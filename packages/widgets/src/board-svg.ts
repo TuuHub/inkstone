@@ -117,7 +117,11 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
     // What is said of it and what stands in it is gone through each time it is drawn, so also what was handed down.
     // Letters that are said against those around them are worked out here, and handed down as that.
     const letters = out['font-size'];
-    if (letters !== undefined && letters !== handed['font-size']) out['font-size'] = String(lettersOf(letters, Number.parseFloat(handed['font-size'] ?? '') || 16));
+    if (letters !== undefined && letters !== handed['font-size']) {
+      // Read through as often as it is drawn, however little comes of it.
+      spend(letters.length);
+      out['font-size'] = String(lettersOf(letters, Number.parseFloat(handed['font-size'] ?? '') || 16));
+    }
     spend(Object.values(out).reduce((sum, value) => sum + value.length + 1, 0) + tag.inside.reduce((sum, one) => sum + (typeof one === 'string' ? one.length : 1), 0));
     return out;
   };

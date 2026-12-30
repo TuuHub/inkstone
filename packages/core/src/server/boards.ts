@@ -176,8 +176,10 @@ function against(knew: Known, now: Board, said: unknown): { said: unknown; told:
   // A line goes with what it joined, and what is written on it goes along.
   const named = new Map((next as { id?: unknown }[]).map((item) => [item?.id, item as { gone?: unknown; kind?: unknown; from?: unknown; to?: unknown }]));
   for (const line of now.items) {
-    if (line.kind !== 'line' || named.get(line.id)?.gone === true) continue;
-    const { from = (line as Line).from, to = (line as Line).to } = named.get(line.id) ?? {};
+    const after = named.get(line.id);
+    // Only what is still a line once all of it is done: one made into something else keeps its words.
+    if (line.kind !== 'line' || after?.gone === true || (after?.kind ?? 'line') !== 'line') continue;
+    const { from = (line as Line).from, to = (line as Line).to } = after ?? {};
     const theirs = line.text ?? '';
     // Taken away, or made a line itself, it is nothing a line can hold on to.
     const goes = (end: End) => typeof end === 'string' && (named.get(end)?.gone === true || named.get(end)?.kind === 'line');
