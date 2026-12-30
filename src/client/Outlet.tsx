@@ -10,7 +10,7 @@ import { api, Refused, type Generator, type Outlet, type OutletForm, type SiteLi
 import { SetRow as Row, Tabs } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
 import { sure } from '#ui/Over.tsx';
-import { Button, say, Unfold } from './ui/ui.tsx';
+import { Button, say, SENDS, Unfold, useSends } from './ui/ui.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
 type Host = 'repository' | 'ghost';
@@ -37,8 +37,8 @@ function Connect({ space, outlet, ghost, onDone, onLeave }: { space: string; out
       </label>
     );
   };
-  const connect = async (event: React.FormEvent) => {
-    event.preventDefault();
+  const connect = async () => {
+    if (busy) return;
     setBusy(true);
     setTrouble(null);
     try {
@@ -51,8 +51,9 @@ function Connect({ space, outlet, ghost, onDone, onLeave }: { space: string; out
       setBusy(false);
     }
   };
+  const sends = useSends(() => void connect());
   return (
-    <form className="set-key" ref={showWhole} onSubmit={(event) => void connect(event)}>
+    <form className="set-key" ref={showWhole} onSubmit={(event) => { event.preventDefault(); void connect(); }} onKeyDown={sends.onKeyDown}>
       {!connected && <Tabs label={t('Repository or Ghost')} value={host} options={Object.entries(HOSTS) as [Host, string][]} onChange={(next) => { setHost(next); setTrouble(null); }} />}
       {field('address', host === 'ghost' ? t('Address') : t('Repository'), { autoFocus: !connected, inputMode: 'url', placeholder: host === 'ghost' ? 'https://example.com' : 'https://github.com/ada/blog' })}
       {field('key', host === 'ghost' ? 'Admin API key' : t('Access token'), { type: 'password', autoComplete: 'new-password', placeholder: connected ? t('Unchanged') : '' })}
@@ -70,7 +71,7 @@ function Connect({ space, outlet, ghost, onDone, onLeave }: { space: string; out
       )}
       <div>
         <Button type="button" disabled={busy} onClick={onLeave}>{t('Cancel')}</Button>
-        <Button kind="main" type="submit" disabled={busy}>{busy ? t('Testing') : connected ? t('Save') : t('Connect@bucket')}</Button>
+        <Button kind="main" type="submit" shortcut={SENDS} asKeys={sends.asKeys} disabled={busy}>{busy ? t('Testing') : connected ? t('Save') : t('Connect@bucket')}</Button>
       </div>
     </form>
   );

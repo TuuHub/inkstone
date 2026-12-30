@@ -18,6 +18,7 @@ export * from './Picker.tsx';
 export * from './Pics.tsx';
 export * from './Rows.tsx';
 export * from './Segments.tsx';
+export * from './Sends.ts';
 export * from './sheet.ts';
 export * from './Slide.tsx';
 export * from './Switch.tsx';

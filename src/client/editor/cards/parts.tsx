@@ -171,8 +171,8 @@ export function useAtOnce(field: React.RefObject<HTMLElement | null>, always = f
 export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload }: {
   icon: React.ReactNode;
   placeholder: string;
-  /** Says what is wrong with it, if anything. */
-  onDone: (address: string) => string | null;
+  /** Says what is wrong with it, if anything. It may have to ask somebody first. */
+  onDone: (address: string) => string | null | Promise<string | null>;
   onCancel: () => void;
   busy?: boolean;
   /** A file from this device will do as well. */
@@ -181,14 +181,17 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
   const [value, setValue] = React.useState('');
   const files = React.useRef<HTMLInputElement>(null);
   const [bad, setBad] = React.useState<string | null>(null);
+  const [asking, setAsking] = React.useState(false);
   const input = React.useRef<HTMLInputElement>(null);
   useAtOnce(input);
   const done = (text: string) => {
     const address = text.trim();
-    if (!address) return;
+    if (!address || asking) return;
     const full = /^[a-z][\w+.-]*:/iu.test(address) ? address : `https://${address}`;
     const wrong = URL.parse(full)?.hostname.includes('.') ? onDone(full) : t('Not a link');
-    setBad(wrong);
+    if (!(wrong instanceof Promise)) { setBad(wrong); return; }
+    setAsking(true);
+    void wrong.then((said) => { setAsking(false); setBad(said); });
   };
   return (
     <div className="song-field" contentEditable={false}>
@@ -222,7 +225,7 @@ export function AddressField({ icon, placeholder, onDone, onCancel, busy, upload
           // The system's file window takes the focus too, and gives it back.
           onBlur={() => { if (!value.trim() && document.hasFocus()) onCancel(); }}
         />
-        {busy && <span className="spinner" role="status" aria-label={t('Reading')} />}
+        {(busy || asking) && <span className="spinner" role="status" aria-label={t('Reading')} />}
         {upload && (
           <>
             <Button icon="upload" kind="plain" onMouseDown={(event) => event.preventDefault()} onClick={() => files.current?.click()}>{t('Upload')}</Button>

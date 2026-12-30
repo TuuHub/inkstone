@@ -6,14 +6,12 @@ import type { CSSProperties } from 'react';
 
 import { tellsState, type Post, type Space } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
-import { postMenu } from './actions.ts';
 import { Icon } from '#ui/icons.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { StandingMark, useStanding } from './parts.tsx';
 import { Link, to } from './route.ts';
-import { rowKeys } from './shortcuts.ts';
+import { rowMenu, usePostRow, useRowLabel } from './rows.ts';
 import { byHeight, drag, notesIn, place, useDrop } from './spaces.tsx';
-import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop, signOf } from './ui/ui.tsx';
 import { useNeeds, Waiting } from './Waiting.tsx';
 
@@ -40,9 +38,11 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
   const world = useWorld();
   const standing = useStanding(post);
   const needs = useNeeds().get(post.id) ?? [];
-  const drop = useDrop((id, where) => void place(world, id, post, where), byHeight);
+  const drop = useDrop((ids, where) => void place(world, ids, post, where), byHeight);
+  const does = usePostRow(post);
+  const label = useRowLabel(post);
   return (
-    <div className="entry chapter" style={{ '--depth': depth } as CSSProperties} {...drop} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+    <div className="entry chapter" style={{ '--depth': depth } as CSSProperties} {...drop} {...does}>
       <span className="chapter-number">{number}</span>
       <h3 className="entry-title">
         <Link data-over data-whole to={to.post(post.id)} lang={post.lang} onDragStart={(event) => drag(event, post)}>{titleOf(post)}</Link>
@@ -55,8 +55,8 @@ function Chapter({ post, space, number, depth }: { post: Post; space: Space; num
         {tellsState(space) && <StandingMark post={post} known={standing === 'live'} />}
       </div>
       <span className="entry-more">
-        <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-          {(close) => <Menu items={postMenu(world, post)} onDone={close} />}
+        <Pop label={label} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+          {(close) => <Menu items={rowMenu(world, post)} onDone={close} />}
         </Pop>
       </span>
     </div>

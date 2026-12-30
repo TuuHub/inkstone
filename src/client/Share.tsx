@@ -53,21 +53,24 @@ export async function takeBack(person: Member, place: string, returns = false): 
   await api.lend(place, person.id, null).then(() => askAgain(ask.people), failed);
 }
 
-/** Somebody who has the link and asks to be let in. */
-function Asks({ knock }: { knock: Knock }) {
+/** Somebody who has the link and asks to be let in. They stand where they will once they are. */
+function Asks({ knock, onAnswer }: { knock: Knock; onAnswer: (knock: Knock, may: Permission | null) => Promise<void> }) {
   const [level, setLevel] = React.useState<Permission>('write');
   const [busy, setBusy] = React.useState(false);
-  const answer = (may: Permission | null) => { setBusy(true); void answerKnock(knock.id, may).finally(() => setBusy(false)); };
+  const answer = (may: Permission | null) => { setBusy(true); void onAnswer(knock, may).finally(() => setBusy(false)); };
   return (
-    <li className="lend-one">
+    <li className="lend-one lend-knock" aria-label={t('{name} asks to join', { name: knock.name })}>
       <Portrait look={knock.avatar} size={24} />
-      <span className="lend-name">{knock.name}</span>
+      <LentName name={knock.name} />
       <LentLevel value={level} label={knock.name} onChange={setLevel} />
       <Button icon="close" label={t('Refuse')} disabled={busy} onClick={() => answer(null)} />
       <Button kind="plain" disabled={busy} onClick={() => answer(level)}>{t('Approve')}</Button>
     </li>
   );
 }
+
+/** Whoever has a long name keeps what is said of them. */
+const LentName = ({ name, note }: { name: string; note?: string }) => <span className="lend-name"><span>{name}</span>{note && <small>{note}</small>}</span>;
 
 /** Who sees it, and one more. For the owner alone, as only they let anybody in. */
 function WithPeople({ place, space, shared, sees }: { place: string; /** The one it stands in. */ space: string; shared: Shared | null; sees: (person: Member) => boolean }) {
@@ -80,9 +83,18 @@ function WithPeople({ place, space, shared, sees }: { place: string; /** The one
   const [wrong, setWrong] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [made, setMade] = React.useState<{ id: string; link: string } | null>(null);
-  const knocks = useKnocks().filter((knock) => knock.place === place);
+  const waiting = useKnocks().filter((knock) => knock.place === place);
+  // They no longer wait before the answer says who they are. Until then their row stays, or the list would jump twice.
+  const [answered, setAnswered] = React.useState<Knock[]>([]);
+  const knocks = [...waiting, ...answered.filter(({ id }) => !waiting.some((knock) => knock.id === id))].sort((a, b) => (a.at < b.at ? -1 : 1));
+  const answer = async (knock: Knock, may: Permission | null) => {
+    setAnswered((all) => [...all, knock]);
+    await answerKnock(knock.id, may);
+    setAnswered((all) => all.filter(({ id }) => id !== knock.id));
+  };
   const all = people.data ?? [];
-  const here = all.filter(sees);
+  // Whoever came last stands first, under the owner: who asked stays where they are when they are let in.
+  const here = all.filter(sees).reverse();
   const words = who.trim().toLowerCase();
   // Until they have come in by it. Over the list, where it is seen however long that is.
   const sent = made && here.find((person) => person.id === made.id && !person.seenAt);
@@ -112,7 +124,6 @@ function WithPeople({ place, space, shared, sees }: { place: string; /** The one
 
   return (
     <>
-      {knocks.length > 0 && <ul className="lend-knocks" aria-label={t('Requests to join')}>{knocks.map((knock) => <Asks key={knock.id} knock={knock} />)}</ul>}
       <form className="lend-ask field" onSubmit={submit} noValidate>
         <input value={who} placeholder={t('Invite by name or email')} aria-label={t('Name or email')} aria-invalid={wrong ? true : undefined} maxLength={120} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => { setWrong(''); setWho(event.target.value); }} />
         {words && <LentLevel value={level} label={t('Permission')} onChange={setLevel} />}
@@ -121,13 +132,14 @@ function WithPeople({ place, space, shared, sees }: { place: string; /** The one
       {wrong && <p role="alert">{wrong}</p>}
       {others.length > 0 && (
         <ul className="lend-found" aria-label={t('People')}>
-          {others.slice(0, 4).map((person) => <li key={person.id}><button type="button" className="lend-one" disabled={busy} onClick={() => invite(person.id)}><ByMark by={person.id} size={24} /><span className="lend-name">{calledOf(person)}</span></button></li>)}
+          {others.slice(0, 4).map((person) => <li key={person.id}><button type="button" className="lend-one" disabled={busy} onClick={() => invite(person.id)}><ByMark by={person.id} size={24} /><LentName name={calledOf(person)} /></button></li>)}
         </ul>
       )}
       {sent && <div className="lend-made"><b>{t('Send this link to {name}', { name: calledOf(sent) })}</b><Handed link={made!.link} /></div>}
       <NoAnswer to={people} />
       <ul className="lend-people">
-        <li><div className="lend-one"><ByMark by={OWNER} size={24} /><span className="lend-name">{library.person?.name}</span><span className="lend-fixed">{t('Owner')}</span></div></li>
+        <li><div className="lend-one"><ByMark by={OWNER} size={24} /><LentName name={library.person?.name ?? ''} /><span className="lend-fixed">{t('Owner')}</span></div></li>
+        {knocks.map((knock) => <Asks key={knock.id} knock={knock} onAnswer={answer} />)}
         {here.map((person) => {
           const lent = person.places[place];
           const more: MenuItem[] = [
@@ -139,7 +151,7 @@ function WithPeople({ place, space, shared, sees }: { place: string; /** The one
             <li key={person.id}>
               <div className="lend-one" data-tip={place !== space && seesSpace(person, space) ? t('Sees the whole space') : undefined}>
                 <ByMark by={person.id} size={24} />
-                <span className="lend-name">{calledOf(person)}{note && <span>{note}</span>}</span>
+                <LentName name={calledOf(person)} note={note} />
                 {lent ? <LentLevel value={lent.may} label={calledOf(person)} more={more} onChange={(may) => change(person, may)} /> : <span className="lend-fixed">{person.without.length && person.spaces?.length !== 0 ? t('Custom@may') : PERSON_MAY[levelIn(person, space)]}</span>}
               </div>
             </li>

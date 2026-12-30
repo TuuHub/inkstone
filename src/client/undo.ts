@@ -31,22 +31,24 @@ export const bare = <R extends { id: string; createdAt: string; updatedAt: strin
  * `along`: what goes with it. `last`: what else is to change once it is certain. `back`: after it was brought back.
  * `again`: asked just before it goes, says how to make it anew.
  */
-export function remove(sync: Sync, model: Model, id: string, { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
-  note('deleted', model, id, along.length > 0 && `and ${along.length} under it`);
+export function remove(sync: Sync, model: Model, which: string | string[], { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
+  const ids = [which].flat();
+  const [id] = ids;
+  note('deleted', model, ids.join(' '), along.length > 0 && `and ${along.length} under it`);
   let shut = () => {};
   const record = model === 'space' ? sync.spaces.find((space) => space.id === id) : model === 'block' ? sync.blocks.find((block) => block.id === id) : undefined;
   let anew: (() => void) | null = null;
-  const held = sync.hold(model, [id, ...along], () => {
+  const held = sync.hold(model, [...ids, ...along], () => {
     anew = again?.() ?? (record ? () => { if (model === 'space') { const { says: _, shared: __, ...rest } = bare(record) as Record<string, unknown>; sync.createSpace(rest); } else sync.createBlock(bare(record) as object); } : null);
     last?.();
-    sync.remove(model, id);
+    for (const one of ids) sync.remove(model, one);
     shut();
   });
   const step = sync.steps.add(() => {
     if (held.back()) { shut(); back?.(); return true; }
     if (model === 'post') {
       if (sync.status === 'offline') return false;
-      void api.bringBack(id).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
+      void Promise.all(ids.map((one) => api.bringBack(one))).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
       return true;
     }
     if (!anew) return false;

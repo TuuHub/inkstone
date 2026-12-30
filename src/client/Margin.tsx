@@ -19,7 +19,7 @@ import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES, useGrown } from './parts.tsx';
 import { frameOf, scrollerOf } from './scroll.ts';
 import { sure } from '#ui/Over.tsx';
-import { Ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+import { Ago, Button, composing, fadeOut, Menu, Pop, say, SENDS, useLatest, useSends, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
@@ -299,6 +299,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
     field.current?.blur();
     onQuit?.();
   };
+  const sends = useSends(done);
   return (
     <form className="remark-field" data-full={text.trim() ? '' : undefined} data-unsent={unsent ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
       <textarea
@@ -311,7 +312,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (composing(event)) return;
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(); }
+          sends.onKeyDown(event);
           // The same press would close the question it opens.
           if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); void quit(); }
           // As one calls somebody anywhere else.
@@ -323,7 +324,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
         <div className="remark-send">
           {ask && <Whom ask={ask} open={choosing} onOpen={(open) => { setChoosing(open); if (!open) field.current?.focus({ preventScroll: true }); }} />}
           {nameless && <input ref={caller} value={name} aria-label={t('Your name')} placeholder={t('Your name')} maxLength={40} autoComplete="name" onChange={(event) => setName(event.target.value)} />}
-          <Button type="submit" kind="main" disabled={!text.trim()}>{send}</Button>
+          <Button type="submit" kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={!text.trim()}>{send}</Button>
         </div>
       )}
     </form>

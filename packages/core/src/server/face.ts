@@ -13,7 +13,7 @@ import { readSays, type Heard } from './says.ts';
 const TIMEOUT = 6_000;
 const LIMIT = 512 * 1024;
 const HOPS = 4;
-const AS = 'Mozilla/5.0 (compatible; Inkstone)';
+export const AS = 'Mozilla/5.0 (compatible; Inkstone)';
 
 /** Addresses that are not out in the world. */
 export function isInside(address: string): boolean {

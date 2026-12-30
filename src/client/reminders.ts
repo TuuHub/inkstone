@@ -45,12 +45,14 @@ export function watchHere(sync: Sync): void {
   let told = 0;
   const look = () => {
     const now = Date.now();
-    const is = document.visibilityState === 'visible' && now - touched < STAY_MS;
+    const is = document.visibilityState === 'visible' && document.hasFocus() && now - touched < STAY_MS;
     if (is ? now - told < AGAIN_MS : told === 0) return;
     if (sync.tellAwake({ is, ...whence() })) told = is ? now : 0;
   };
   const touch = () => { touched = Date.now(); look(); };
   for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) window.addEventListener(event, touch, { passive: true, capture: true });
+  window.addEventListener('blur', look);
+  window.addEventListener('focus', touch);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touch(); else look(); });
   window.setInterval(look, 5_000);
   // Whoever tapped a reminder is brought here, where the app is open already.

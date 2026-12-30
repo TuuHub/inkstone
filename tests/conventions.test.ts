@@ -75,6 +75,11 @@ test('there are none until somebody writes some, and then nothing is written wit
   // Where it goes is what counts, not where it was.
   expect((await wren.use('write', { post: 'Elsewhere', space: 'Diary' })).said).toStartWith('Nothing was written yet.');
 
+  // Of several, each counts, and none is touched before.
+  expect((await wren.use('write', { posts: ['Elsewhere', post], excerpt: 'Wet.' })).said).toStartWith('Nothing was written yet.');
+  expect(titled('Elsewhere').excerpt).toBe('');
+  expect((await wren.use('write', { posts: ['Elsewhere', post], excerpt: 'Wet.', conventions_version: version })).data).toHaveLength(2);
+
   // Written on, it has to be read again.
   line('note-rules', 'Tags are in English.');
   const again = await wren.use('write', { post, title: 'Tuesday, wet', conventions_version: version });

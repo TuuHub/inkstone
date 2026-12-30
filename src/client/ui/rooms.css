@@ -40,13 +40,14 @@
 .room-row { position: relative; min-height: var(--size-l); }
 @media (hover: none) { .room-row { min-height: var(--size-finger); } .room-list[data-tells] .room-row { padding-block: var(--space-2); } }
 @media (hover: hover) {
-  :root:not([data-keyed]) :is(.room-row, .room-head:not(:has(.side-naming))):hover, .room-others a:hover { background: var(--hover); }
+  :root:not([data-keyed]) :is(.room-row:not([data-chosen]), .room-head:not(:has(.side-naming))):hover, .room-others a:hover { background: var(--hover); }
   /* What can be done with a space is there for whoever comes to it. */
   .room-does { opacity: 0; }
   .room:is(:hover, :focus-within) .room-does, .room-does:has([aria-expanded='true']) { opacity: 1; }
 }
-:is(.room-row, .room-head):is([data-opened], :has(a:focus-visible, [aria-expanded='true'])) { background: var(--hover); }
-.room-row:active { background: var(--press); }
+:is(.room-row:not([data-chosen]), .room-head):is([data-opened], :has(a:focus-visible, [aria-expanded='true'])) { background: var(--hover); }
+.room-row:not([data-chosen]):active { background: var(--press); }
+.room-row[data-chosen]:has(a:focus-visible) { box-shadow: var(--shadow-focus); }
 .room-row[data-drop='in'] { background: var(--press); box-shadow: var(--shadow-focus); }
 .room-mark { display: grid; flex: none; place-content: center; width: var(--mark); height: 20px; font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .room-row .dot { --icon: 14px; flex: none; }
