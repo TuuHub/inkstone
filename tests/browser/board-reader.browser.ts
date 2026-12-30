@@ -244,3 +244,30 @@ test('a board is put over the window by a press on it, and not by one somewhere 
   await expect(page.locator('dialog')).toHaveCount(1);
   await context.close();
 });
+
+test('a board says it is drawn once it is, and not when its page has only loaded', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  // What finds the ways of the lines comes after the page has loaded, and late here.
+  await context.addInitScript(() => {
+    const late = <Of extends unknown[], Made>(real: (...of: Of) => Promise<Made>) => async (...of: Of) => { await new Promise((done) => setTimeout(done, 3000)); return real(...of); };
+    WebAssembly.instantiate = late(WebAssembly.instantiate.bind(WebAssembly)) as typeof WebAssembly.instantiate;
+    WebAssembly.instantiateStreaming = late(WebAssembly.instantiateStreaming.bind(WebAssembly));
+  });
+  await context.addInitScript(() => { addEventListener('message', ({ data }) => { if (data?.is === 'drawn') document.documentElement.dataset.drawn = String(Date.now()); }); });
+  const page = await context.newPage();
+  await published(inside, page);
+  await expect(page.locator('html')).toHaveAttribute('data-drawn', /\d/u);
+  expect(await page.frameLocator('iframe[data-widget]').locator('.x6-node').count()).toBeGreaterThan(0);
+  await context.close();
+});
+
+test('a link of what runs on a board opens, as one of a widget in a text does', async ({ inside, browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  await context.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Out' }));
+  const page = await context.newPage();
+  await published(inside, page, { board: 1, items: [{ id: 'h', kind: 'html', x: 0, y: 0, w: 300, h: 120, code: '<div><a href="https://example.test/out">Go out</a></div>' }] });
+  const opened = context.waitForEvent('page');
+  await page.frameLocator('iframe[data-widget]').frameLocator('iframe').getByText('Go out').click();
+  expect((await opened).url()).toBe('https://example.test/out');
+  await context.close();
+});

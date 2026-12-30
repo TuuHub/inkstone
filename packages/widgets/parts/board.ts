@@ -16,6 +16,10 @@ import { boardChanges, wordChanges } from '../src/board-changes.ts';
 import { around, astryxCss, BOARD_CSS, draw, letters, shapes } from '../src/board-draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
 import { loadWays } from '../src/board-ways.ts';
+import { SANDBOX } from '../src/room.ts';
+
+// Said before the page has loaded: this one says itself when it has drawn (frame.ts).
+(window as unknown as { __draws?: true }).__draws = true;
 
 const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
 const root = document.documentElement;
@@ -78,7 +82,8 @@ const frames = new Set<HTMLIFrameElement>();
 const theme = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ type: 'inkstone-widget', theme: root.dataset.theme }, '*');
 const fill = (place: HTMLElement, item: Node) => {
   const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', 'allow-scripts');
+  // As a widget in a text is let: its links open in a window of their own.
+  frame.setAttribute('sandbox', SANDBOX);
   frame.title = item.text ?? '';
   frame.srcdoc = pages[item.id] ?? '';
   frames.add(frame);
@@ -322,6 +327,8 @@ void (async () => {
   });
   // It may have been said before the letters had come.
   if (asked !== undefined) ask(asked);
+  // Now it is there to be seen, with what is marked on it.
+  if (!measuring) tell('drawn');
   let [wide, high] = [innerWidth, innerHeight];
   const again = () => {
     if (innerWidth === wide && (!large || innerHeight === high)) return;
