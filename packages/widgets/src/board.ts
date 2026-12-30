@@ -117,7 +117,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
  * Which board each of a text's is, in the order they stand: what its code says,
  * and otherwise the name of its file, without the ending. Where a later one says
  * the id of another but is not the same, as a copy that was then changed, it is
- * a board of its own and goes by its file. Each id holds one shared map, so two
+ * a board of its own and goes by its file, with a number where that is taken. Each id holds one shared map, so two
  * boards never stand for one.
  */
 export function boardIds(boards: readonly { code: string; name: string }[]): string[] {
@@ -125,7 +125,8 @@ export function boardIds(boards: readonly { code: string; name: string }[]): str
   return boards.map(({ code, name }) => {
     const file = name.replace(/\.\w+$/u, '');
     let id = boardFrom(code).id ?? file;
-    if (held.has(id) && held.get(id) !== code) id = file;
+    // Another may say the name of this file as its id.
+    for (let at = 1; held.has(id) && held.get(id) !== code; at += 1) id = at === 1 ? file : `${file}-${at}`;
     held.set(id, code);
     return id;
   });

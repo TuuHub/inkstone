@@ -507,6 +507,20 @@ test('taking back one agent\'s change takes it out of the picture too, whatever 
   expect(boardFrom(JSON.stringify(await tool('read', { post, widget: name }))).items.map((item) => item.text)).toEqual(['A', 'Theirs']);
 });
 
+test('a board that says the id another goes by stays apart from it', async () => {
+  const bare = await tool('attach', { code: JSON.stringify({ board: 1, items: [card('a', 0, { text: 'Bare' })] }), title: 'Bare' });
+  const file = String(bare.address).split('/').at(-1)!.split('.')[0]!;
+  const named = await tool('attach', { code: JSON.stringify({ board: 1, id: file, items: [card('a', 0, { text: 'Named' })] }), title: 'Named' });
+  for (const [first, second] of [[named, bare], [bare, named]]) {
+    const post = String((await tool('write', { title: 'Alike', markdown: `${first!.markdown}\n\n${second!.markdown}` })).id);
+    const was = await srcs(post);
+    expect((await change(post, { id: file, items: [card('n', 300)] })).error).toBeUndefined();
+    const now = await srcs(post);
+    expect(now[1]).toBe(was[1]!);
+    expect(now[0]).not.toBe(was[0]!);
+  }
+});
+
 test('two boards of one text that say one id stay two', async () => {
   const one = (text: string) => tool('attach', { code: JSON.stringify({ board: 1, id: 'plan', items: [card('a', 0, { text })] }), title: text });
   const [before, after] = [await one('Before'), await one('After')];
