@@ -129,3 +129,7 @@ test('a value that cannot be read is said within the plot, wherever the others l
     for (const kind of ['bars', 'trend']) for (const [, at] of drawn(kind, text).matchAll(/<b style="--at:(-?[\d.]+)">/gu)) expect([text, kind, Number(at) >= 0 && Number(at) <= 1]).toEqual([text, kind, true]);
   }
 });
+
+test('a first row without numbers is a row of a chart, and not the names of its series', () => {
+  for (const none of ['- | -', '— | ?', 'N/A | n/a', '无 | –']) expect(plotRead(`line\nJan | ${none}\nFeb | 20 | 30`)).toMatchObject({ names: ['', ''], rows: [{ label: 'Jan', values: [null, null] }, { label: 'Feb' }] });
+});
