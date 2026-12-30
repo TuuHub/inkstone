@@ -438,6 +438,29 @@ test('a shape that is drawn by its outline is painted with a gradient as a box i
   }
 });
 
+test('what a board that is being replaced says is wrong is not said of the one that comes', async ({ inside: page }) => {
+  const card = (text: string) => JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  await inText(page, card('Before'));
+  const widget = textOf(page).locator('.ed-widget').last();
+  await expect(widget.frameLocator('iframe').getByText('Before')).toBeVisible();
+  // What comes is slow, so that both are there a while.
+  let come = () => {};
+  const waits = new Promise<void>((done) => { come = done; });
+  const old = (await widget.locator('iframe').getAttribute('src'))!.split('#')[0]!;
+  await page.route((url) => url.pathname.startsWith('/widget/') && !url.pathname.endsWith('.js') && !old.endsWith(url.pathname) && !url.search, async (route) => { await waits; await route.continue(); });
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await widget.getByRole('button', { name: 'Code' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(card('After'));
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(widget.locator('iframe[data-next]')).toHaveCount(1);
+  await widget.locator('iframe:not([data-next])').contentFrame().locator(':root').evaluate(() => { parent.postMessage({ type: 'inkstone-widget', is: 'error', message: 'Old trouble' }, '*'); });
+  await expect(widget.getByText('Old trouble')).toBeVisible();
+  come();
+  await expect(widget.locator('iframe')).toHaveCount(1);
+  await expect(widget.frameLocator('iframe').getByText('After')).toBeVisible();
+  await expect(widget.getByText('Old trouble')).toHaveCount(0);
+});
+
 test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page }) => {
   await letCopy(page);
   const card = (text: string) => JSON.stringify({ board: 1, id: 'plan', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });

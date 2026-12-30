@@ -212,7 +212,8 @@ function WidgetView(props: NodeViewProps) {
   const card = useCard(props);
   const [start] = React.useState(() => (src ? undefined : handed.shift()));
   const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null; board?: string } | null>(null);
-  const [wrong, setWrong] = React.useState<Wrong | null>(null);
+  // By which frame said so: of a board there are two for a while, and what the one says is not said of the other.
+  const [troubles, setTroubles] = React.useState<Readonly<Record<string, Wrong>>>({});
   const { sync } = useWorld();
   const frame = React.useRef<HTMLIFrameElement>(null);
   const name = widgetName(src);
@@ -225,6 +226,7 @@ function WidgetView(props: NodeViewProps) {
   const [on, setOn] = React.useState(name);
   const board = boards.includes(on ?? '');
   if (on !== name && (!board || !on)) setOn(name);
+  const wrong = troubles[on ?? ''] ?? null;
   const next = board && on && name && name !== on ? name : null;
   const before = useRoom(next ? `/media/${on}` : src, card.live);
   const [drawn, setDrawn] = React.useState<string | null>(null);
@@ -247,8 +249,6 @@ function WidgetView(props: NodeViewProps) {
     return () => { current = false; };
   }, [earlier, name]);
   const against = earlier && was?.name === earlier ? was.code : null;
-
-  React.useEffect(() => setWrong(null), [src]);
 
   /** The words it stands between, which say what it is about. */
   const around = () => {
@@ -310,7 +310,7 @@ function WidgetView(props: NodeViewProps) {
             height={height}
             sizes={next && one === on ? before : sizes}
             against={against}
-            onTrouble={(message, line) => setWrong((first) => first ?? { message, line })}
+            onTrouble={(message, line) => setTroubles((had) => (had[one!] ? had : { ...had, [one!]: { message, line } }))}
             onBoard={() => setBoards((had) => (had.includes(one!) ? had : [...had, one!]))}
             onDrawn={() => setDrawn(one)}
           />
