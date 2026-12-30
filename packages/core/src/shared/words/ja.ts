@@ -1193,7 +1193,7 @@ export const ja = {
   'Check the name or email': '名前またはメールアドレスを確認してください',
   '{name} sees it already': '{name}さんはすでに閲覧できます',
   'Sees the whole space': 'スペース全体を閲覧可能',
-  'Not here yet': 'リンクは未使用',
+  'Not here yet': '未参加',
   'Anyone with the link@who': 'リンクを知っている人',
   'No spaces': 'スペースなし',
   '{n} shared': '{n}件を共有中',

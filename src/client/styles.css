@@ -375,7 +375,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
 @supports (animation-timeline: scroll(self inline)) {
   .head .tabs, .sites > div, .prose table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
-  .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
+  :is(.side-scroll, .lend-people) { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
@@ -2842,25 +2842,31 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 :is(.lend, .lend-all) p { margin-top: var(--space-2); color: var(--ink-3); }
 :is(.lend, .lend-all) [role='alert'] { color: var(--danger); }
 /* One field. How far, and the button for it, are in it once there is somebody to invite. */
-.lend-ask { --in: calc(var(--h) - 2 * var(--space-1)); display: flex; align-items: center; gap: var(--space-1); padding-block: 0; }
+.lend-ask { --h: 40px; --in: calc(var(--h) - 2 * var(--space-1)); font: var(--font-row); display: flex; align-items: center; gap: var(--space-1); padding-block: 0; }
 .lend-ask input { flex: 1; min-width: 0; height: var(--h); }
 .lend-ask .button { --h: var(--in); }
 .lend-ask:has(.button) { padding-right: var(--space-1); }
-.lend-may { flex: none; padding: 0 var(--space-1) 0 var(--space-2); color: var(--ink-2); }
+/* All of it is written in one size, that of a name. */
+:is(.lend, .lend-all) .button { --h: calc(var(--size-l) * var(--grow)); }
+.lend-may { --sides: var(--space-2); flex: none; color: var(--ink-2); }
+/* What stands at the end of a row ends where the field does, by what is seen of it. */
+:is(.lend-people, .lend-link) .lend-may:last-child { margin-right: calc(-1 * var(--sides)); padding-right: var(--space-1); }
 .lend-may .icon { color: var(--ink-3); }
 .lend-found { margin-top: var(--space-1); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .lend-found button:is(:hover, :focus-visible) { background: var(--hover); }
-.lend-people { max-height: min(320px, 45vh); margin-top: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
+/* Half a row more than fits says that there are others. What is pressed at the end of a row is not cut off by the edge. */
+.lend-people { max-height: min(340px, 45vh); margin: var(--space-2) calc(-1 * var(--space-2)) 0; padding-inline: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
 .lend-one { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; font: var(--font-row); }
-.lend-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lend-name > span:not(.ask) { margin-left: var(--space-2); color: var(--ink-3); }
-.lend-what { display: flex; align-items: center; gap: var(--space-half); }
-.lend-fixed { flex: none; padding-right: var(--space-1); color: var(--ink-3); }
+.lend-name { display: flex; flex: 1; gap: var(--space-2); min-width: 0; white-space: nowrap; }
+.lend-name > span { overflow: hidden; text-overflow: ellipsis; }
+.lend-name > small { flex: none; color: var(--ink-3); font: inherit; }
+.lend-what { align-items: center; gap: var(--space-half); }
+.lend-fixed { flex: none; color: var(--ink-3); }
 /* As wide as a face, so that the names begin at one place. */
 .lend-mark { --icon: 18px; display: grid; flex: none; place-items: center; width: 24px; color: var(--ink-2); }
 .lend-made { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-top: var(--space-2); padding: var(--space-3); border-radius: var(--radius-card); background: var(--hover); }
-.lend-made b { font-weight: 550; }
+.lend-made b { font: var(--font-row); font-weight: 550; }
 .lend-made p { margin: 0; }
 .lend-made .set-copy { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-half) var(--space-half) var(--space-half) var(--space-3); border-radius: max(var(--radius-s), calc(var(--radius-card) - var(--space-3))); background: var(--raise); }
 .lend-made .set-copy > span { display: none; }
@@ -2868,15 +2874,18 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-link { margin-top: var(--space-2); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
 /* What belongs to the link stands under its name. */
 .lend-turn { padding-left: calc(24px + var(--space-3)); }
-.lend-turn .switch { flex: none; margin-right: var(--space-1); }
+.lend-turn .switch { flex: none; }
 .lend-code { --sides: var(--space-2); font-weight: 550; letter-spacing: 0.08em; text-transform: uppercase; }
 .lend-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); }
 .lend-foot .button:first-child { --sides: var(--space-2); margin-left: calc(var(--sides) * -1); color: var(--ink-2); }
-/* Who stands at the door comes before who is in. */
-.lend-knocks { margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: var(--hair) solid var(--line); }
-.lend-knocks .lend-one { gap: var(--space-2); }
-.lend-knocks .lend-name { padding-left: var(--space-1); }
+/* What is done with somebody who asks stands closer together than what is known of them. */
+.lend-knock .button { margin-inline: calc(-1 * var(--space-1)); }
+.lend-knock .button:last-child { margin-right: 0; }
 .lend-asked { min-width: 18px; margin-left: var(--space-half); padding: 0 var(--space-1); border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); font: 550 11px/18px var(--sans); text-align: center; }
+@media (max-width: 860px) and (pointer: coarse) {
+  :is(.lend, .lend-all) .button { --h: var(--size-finger); }
+  .lend-ask { --h: var(--size-end); }
+}
 .head-told { flex: none; color: var(--ink-3); }
 
 /* --- The manual ----------------------------------------------------------------------------------- */
