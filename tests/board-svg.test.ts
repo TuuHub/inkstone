@@ -135,3 +135,11 @@ test('words styled within a line are said to be drawn plainer', () => {
   expect(items.map((one) => one.text)).toEqual(['ABC']);
   expect(notes.join()).toContain('words styled within a line');
 });
+
+test('a picture within the picture, and a symbol that is used, show what they hold in their own place and size', () => {
+  const square = '<rect width="10" height="10" fill="red"/>';
+  expect(made(`<svg x="100" y="50" width="40" height="40" viewBox="0 0 10 10">${square}</svg>`).items.map(box)).toEqual([[100, 50, 40, 40]]);
+  expect(made(`<svg x="100" y="50">${square}</svg>`).items.map(box)).toEqual([[100, 50, 10, 10]]);
+  expect(made(`<symbol id="s" viewBox="0 0 10 10">${square}</symbol><use href="#s" x="100" y="50" width="40" height="40"/>`).items.map(box)).toEqual([[100, 50, 40, 40]]);
+  expect(made(`<defs><g id="g">${square}</g></defs><use href="#g" x="100" y="50" width="40" height="40"/>`).items.map(box)).toEqual([[100, 50, 10, 10]]);
+});
