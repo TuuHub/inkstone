@@ -147,7 +147,7 @@ const ofText = (step: string) => /[↑↓↵⌫]|Esc/u.test(step) || !/[⌘⌥]/
 const isField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement && (target.isContentEditable || target.matches('input:not([type="checkbox"], [type="radio"]), textarea, select'));
 /** Something is open over the page, and the keys are its own. */
-const isOver = () => document.querySelector('dialog[open], .hang') !== null;
+export const isOver = () => document.querySelector('dialog[open], .hang') !== null;
 
 // --- What the keys are about --------------------------------------------------------------
 

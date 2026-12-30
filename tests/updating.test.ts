@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { BUILD, lastRun, TooNew } from '#core/server/db.ts';
+import { BUILD, lastRun, prepare, TooNew } from '#core/server/db.ts';
 import { goBackBefore, keepBefore } from '#core/server/earlier.ts';
 import { Live } from '#core/server/live.ts';
 import { openDatabase, readConfig } from '#core/server/machine.ts';
@@ -182,4 +182,9 @@ test('a page of a later version is sent for the one that runs', async () => {
     });
     expect(said).toEqual({ type: 'old' });
   } finally { place.stop(); }
+});
+
+test('nothing is made in a library that the name of the build does not tell of', () => {
+  // Where the build is the same none of it is looked at again, so what is made has to be part of that name.
+  expect(prepare.toString()).not.toMatch(/CREATE/u);
 });

@@ -55,7 +55,8 @@ function atTheEdge(...[config, given = {}]: Parameters<typeof start>): ReturnTyp
         const server_ = ws.data.socket as { client: unknown };
         server_.client = { world, got: (message: string | Uint8Array) => { ws.send(message); }, ended: (code: number, reason: string) => { ws.close(code, reason); } };
       },
-      message(ws, message) { void world.said(ws.data.socket as never, typeof message === 'string' ? message : new Uint8Array(message)); },
+      // Such a test knows nothing of resting, and looks for what it wrote at once.
+      message(ws, message) { void world.said(ws.data.socket as never, typeof message === 'string' ? message : new Uint8Array(message)); if (typeof message !== 'string') void world.said(ws.data.socket as never, '{"type":"now"}'); },
       close(ws, code, reason) { const at = ws.data.socket as { closed: boolean }; if (!at.closed) { at.closed = true; void world.closedBy(at as never, code, reason); } },
     },
   });

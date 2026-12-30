@@ -129,6 +129,9 @@ jobs:
       # What a release has for Cloudflare, in the runtime it has there.
       - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
         run: bun tests/edge-walk.ts
+      # And what each thing takes there of what a day has for nothing.
+      - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        run: bun tests/edge-cost.ts
 
   browser:
     needs: seen

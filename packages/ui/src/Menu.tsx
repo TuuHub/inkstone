@@ -78,6 +78,8 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
   /** Where the pointer last was on the row whose menu is open beside it, and how near to that menu it has come since. */
   const left = React.useRef<(At & { away: number }) | null>(null);
   const last = React.useRef<At>({ x: 0, y: 0 });
+  /** The menu beside a row was opened with a key, and the pointer comes from anywhere. */
+  const byKey = React.useRef(false);
   const passed = React.useRef<{ item: MenuItem; row: HTMLElement } | null>(null);
   const timer = React.useRef(0);
   React.useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -118,10 +120,17 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
         if (beside?.id === item.id) {
           window.clearTimeout(timer.current);
           left.current = { ...now, away: Infinity };
+          byKey.current = false;
           return;
         }
         if (!moved(event)) return;
         last.current = now;
+        // Then only the row it rests on is meant, and none that it passes.
+        if (beside && byKey.current) {
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => { byKey.current = false; mean(item, row); }, REST_MS);
+          return;
+        }
         // On the way over to the menu beside it, a hand crosses the rows between. As long as it comes nearer, they are not meant.
         const box = left.current && root.current!.parentElement!.querySelector('.menu-beside')?.getBoundingClientRect();
         if (box && isOnWay(left.current!, now, box)) {
@@ -137,7 +146,7 @@ export function Menu({ items, onDone, many }: { items: MenuItem[]; onDone: () =>
       }}
       onClick={(event) => {
         window.clearTimeout(timer.current);
-        if (item.more) { setBeside({ id: item.id, row: event.currentTarget }); return; }
+        if (item.more) { byKey.current = event.detail === 0; setBeside({ id: item.id, row: event.currentTarget }); return; }
         if (item.checked === undefined || !(item.many ?? many)) onDone();
         item.run?.();
       }}

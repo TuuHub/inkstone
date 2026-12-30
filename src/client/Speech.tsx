@@ -21,7 +21,7 @@ const FEW = 6;
 /** In words, with what the service itself said about it. */
 export function troubleOf({ kind, said }: Trouble): string {
   const words = {
-    key: t('The service rejected the API token'), missing: t('No speech service is set up'), limit: t('The monthly limit is reached'), busy: t('The service is busy. Try again later'),
+    key: t('The service rejected the API token'), missing: t('No speech service is set up'), limit: t('The monthly limit is reached'), full: t('Storage full'), busy: t('The service is busy. Try again later'),
     inside: t('This address is inside the server’s own network'), unreachable: t('The speech service does not answer'), strayed: t('The reading differs from the text. Try again'), demo: t('The demo only plays ready-made readings. Connect a speech service to read any text'), other: t('The speech could not be generated'),
   }[kind];
   return said ? t('{what}: {why}', { what: words, why: said }) : words;
