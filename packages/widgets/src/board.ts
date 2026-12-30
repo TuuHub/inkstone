@@ -150,10 +150,16 @@ function parsed(code: string): { id?: string; items: unknown[]; parts: NonNullab
   return { ...(typeof id === 'string' && /^[\w-]{1,64}$/u.test(id) ? { id } : {}), items: said.items, parts };
 }
 
-/** What is whole in a list: no id twice, and no line to what is not there. */
-function whole(items: Item[], parts: NonNullable<Board['parts']>, id?: string): Board {
-  if (items.length > MOST) throw new BoardError(`A board holds ${MOST} items at most`);
-  if (items.filter((item) => item.kind === 'html').length > MOST_HTML) throw new BoardError(`A board holds ${MOST_HTML} html items at most`);
+const htmlIn = (items: readonly Item[]) => items.filter((item) => item.kind === 'html').length;
+
+/**
+ * What is whole in a list: no id twice, and no line to what is not there.
+ * `before`: what was on the board already. Where two put in more between them
+ * than a board holds, it stays, and can be taken away again but not added to.
+ */
+function whole(items: Item[], parts: NonNullable<Board['parts']>, id?: string, before: readonly Item[] = []): Board {
+  if (items.length > Math.max(MOST, before.length)) throw new BoardError(`A board holds ${MOST} items at most`);
+  if (htmlIn(items) > Math.max(MOST_HTML, htmlIn(before))) throw new BoardError(`A board holds ${MOST_HTML} html items at most`);
   const ids = new Set<string>();
   for (const { id } of items) {
     if (ids.has(id)) throw new BoardError(`Two items have the id "${id}"`);
@@ -194,15 +200,33 @@ export function patchBoard(before: Board, code: string): Board {
     if (item.gone === true) items.delete(item.id);
     else items.set(item.id, itemFrom(Object.fromEntries(Object.entries({ ...items.get(item.id), ...item }).filter(([, value]) => value !== null)), parts));
   }
-  return whole([...items.values()], parts, before.id ?? said.id);
+  return whole([...items.values()], parts, before.id ?? said.id, before.items);
 }
 
 /** Said the same, in whatever order it was said. */
 const inOrder = (value: unknown) => JSON.stringify(value, (_key, part: unknown) => (plain(part) ? Object.fromEntries(Object.entries(part).toSorted(([a], [b]) => (a < b ? -1 : 1))) : part));
 const same = (a: unknown, b: unknown) => a === b || inOrder(a) === inOrder(b);
 
-/** One item that two changed, field by field: what I changed of it is mine, and the rest is as they have it. */
-function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): Item {
+/** The words in pieces that one thing each can hold, broken between lines where they can be. */
+function pieces(text: string): string[] {
+  const all: string[] = [];
+  let rest = text;
+  while (rest.length > WORDS) {
+    const line = rest.lastIndexOf('\n', WORDS);
+    let at = line > 0 ? line : WORDS;
+    // Not between the two halves of one sign.
+    if (line <= 0 && /[\uD800-\uDBFF]/u.test(rest[at - 1]!)) at -= 1;
+    all.push(rest.slice(0, at));
+    rest = rest.slice(line > 0 ? at + 1 : at);
+  }
+  return [...all, rest];
+}
+
+/**
+ * One item that two changed, field by field: what I changed of it is mine, and the rest is as they have it.
+ * `over`: words of both that it cannot hold.
+ */
+function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): { item: Item; over: string[] } {
   const out = { ...theirs } as unknown as Record<string, unknown>;
   const [before, now] = [was, mine] as unknown as Record<string, unknown>[];
   for (const key of new Set([...Object.keys(before!), ...Object.keys(now!)])) {
@@ -212,8 +236,21 @@ function joined(was: Item, mine: Item, theirs: Item, parts: Board['parts']): Ite
     else if (now![key] === undefined) delete out[key];
     else out[key] = now![key];
   }
+  const [text = '', ...over] = pieces(String(out.text ?? ''));
+  if (over.length) out.text = text;
   // Both together can be nothing, as when one made a line of what the other sized.
-  try { return itemFrom(out, parts); } catch { return mine; }
+  try { return { item: itemFrom(out, parts), over }; } catch { return { item: mine, over: [] }; }
+}
+
+/** What goes on from an item that is full, as another of its kind just below it, or a second line beside a line. */
+function goesOn(from: Item, over: string[], taken: Set<string>): Item[] {
+  let count = 1;
+  return over.map((text, index) => {
+    let id = from.id;
+    while (taken.has(id)) id = `${from.id.slice(0, 70)}-${count += 1}`;
+    taken.add(id);
+    return from.kind === 'line' ? { ...from, id, text } : { ...(from as Node), id, text, y: Math.min(FAR, (from as Node).y + (index + 1) * ((from as Node).h + 24)) };
+  });
 }
 
 /** Of the ids both orders have, those that stand elsewhere than they did: all but the longest run still in order. */
@@ -246,9 +283,13 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   // Every definition there was, for the items: one may have taken away what the other put an item of in.
   const known = { ...base.parts, ...theirs.parts, ...mine.parts, ...parts };
   const out: Item[] = [];
+  const taken = new Set([...was.keys(), ...my.keys(), ...their.keys()]);
   for (const item of theirs.items) {
     const [before, now] = [was.get(item.id), my.get(item.id)];
-    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, known) : now);
+    if (!now) { if (!before) out.push(item); } else if (!before) out.push(now); else {
+      const both = joined(before, now, item, known);
+      out.push(both.item, ...goesOn(both.item, both.over, taken));
+    }
   }
   // What only I have: what I put in, and what I changed that they took away, with the lines that hold on to it.
   const kept = new Set<string>();
@@ -269,7 +310,8 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
   }
   // A definition stays as long as something is of it.
   for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
-  return whole(out, parts, base.id ?? theirs.id ?? mine.id);
+  // Each held no more than a board does: what both put in can be more, and none of it is dropped.
+  return whole(out, parts, base.id ?? theirs.id ?? mine.id, out);
 }
 
 /** About how many lines of `wide` points the words come to: nothing here can measure them. */
