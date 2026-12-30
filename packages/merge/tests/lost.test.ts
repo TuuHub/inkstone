@@ -111,6 +111,18 @@ test('two who move one thing at once lose no words to one another', () => {
   for (const [one, other] of [[10, 20], [true, false], [[1, 2], [3, 4]]]) expect(twice('a', one, other)).toEqual([none, none]);
 });
 
+test('a number said of what another threw out meanwhile is a loss', () => {
+  const start = new Y.Doc();
+  start.getMap('things').set('a', new Y.Map([['x', 1]]));
+  const [mine, theirs] = [new Y.Doc(), new Y.Doc()].map((doc) => { Y.applyUpdate(doc, Y.encodeStateAsUpdate(start)); return doc; }) as [Y.Doc, Y.Doc];
+  const seen = Y.encodeStateVector(start);
+  (mine.getMap('things').get('a') as Y.Map<number>).set('x', 2);
+  theirs.getMap('things').delete('a');
+  const [moved, dropped] = [mine, theirs].map((doc) => Y.encodeStateAsUpdate(doc, seen)) as [Uint8Array, Uint8Array];
+  expect(bring(mine, dropped)).toMatchObject({ gone: true, own: true });
+  expect(bring(theirs, moved)).toMatchObject({ unborn: true });
+});
+
 test('words that two put under one name at once are a loss, and so are two levels of one heading', () => {
   const lost = (all: ReturnType<typeof twice>) => all.some(({ gone }) => gone) && all.some(({ unborn }) => unborn);
   expect(lost(twice('a', 'mine', 'theirs'))).toBe(true);

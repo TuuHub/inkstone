@@ -459,6 +459,13 @@ test('what a board that is being replaced says is wrong is not said of the one t
   await expect(widget.locator('iframe')).toHaveCount(1);
   await expect(widget.frameLocator('iframe').getByText('After')).toBeVisible();
   await expect(widget.getByText('Old trouble')).toHaveCount(0);
+  // Back to what it was, it is a frame that has said nothing yet.
+  await textOf(page).getByRole('paragraph').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(widget.locator(`iframe[src^="${old}"]:not([data-next])`)).toHaveCount(1);
+  await expect(widget.locator('iframe')).toHaveCount(1);
+  await expect(widget.frameLocator('iframe').getByText('Before')).toBeVisible();
+  await expect(widget.getByText('Old trouble')).toHaveCount(0);
 });
 
 test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page }) => {
@@ -478,4 +485,24 @@ test('of two boards that say one id the second is named to whoever is asked as t
   await page.getByRole('textbox', { name: 'Code or description' }).fill('Make it red');
   await page.getByRole('button', { name: 'Copy for an agent' }).click();
   await expect.poll(() => copied(page)).toContain(`about the board \`${file}\``);
+});
+
+test('where another board of the text cannot be read, whoever is asked is told of no name rather than of a wrong one', async ({ inside: page }) => {
+  await letCopy(page);
+  const card = (text: string) => JSON.stringify({ board: 1, id: 'twice', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  const widgets = textOf(page).locator('.ed-widget');
+  const there = await widgets.count();
+  await inText(page, card('First'));
+  await expect(widgets.nth(there).frameLocator('iframe').getByText('First')).toBeVisible();
+  await inText(page, card('Second'));
+  const second = widgets.nth(there + 1);
+  await expect(second.frameLocator('iframe').getByText('Second')).toBeVisible();
+  const first = /\/widget\/([a-f0-9]+\.\w+)/u.exec((await widgets.nth(there).locator('iframe').getAttribute('src'))!)![1]!;
+  await page.route(`**/api/widgets/${first}`, (route) => route.fulfill({ status: 500, body: '' }));
+  await second.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await second.getByRole('button', { name: 'Describe the change' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill('Make it red');
+  await page.getByRole('button', { name: 'Copy for an agent' }).click();
+  await expect.poll(() => copied(page)).toContain('Make it red');
+  expect(await copied(page)).not.toContain('`twice`');
 });
