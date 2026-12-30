@@ -304,7 +304,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const { state } = store.body(body);
       const doc = store.docFrom(state);
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
-      // Also where nothing is written: what it is told then says how the board stands.
+      // After every wait, as what comes next is gone through anew then. Also where nothing is written: what it is told says how the board stands.
       still?.();
       const board = pick(standing(doc, texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
@@ -348,7 +348,6 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         // What others did while it was made is in the text by now: look again.
         continue;
       }
-      still?.();
       const old = board.places.map((node) => String(node.getAttribute('src')));
       // From here on nothing waits, so nobody comes between. Beginning the map is apart from
       // the change itself: taking that back leaves the board begun, with all that people did.
