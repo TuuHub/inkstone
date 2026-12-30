@@ -174,14 +174,19 @@ test('asked once more, several it wanted deleted are still the same ones, whatev
   await call('POST', `wants/${mine().find(({ post }) => post === first)!.id}/yes`);
   expect(at.store.get('post', first)).toBeNull();
   expect(await ask()).toMatchObject([{ deleted: true }, { waits_for_the_owner: true }]);
-  // Another is called that now. It was never asked about.
+  // Another is called that now. It was never asked about, and is not after a restart either.
   const later = await make('Sleet');
   expect(await ask()).toMatchObject([{ deleted: true }, { waits_for_the_owner: true }]);
-  await until(() => mine().length === 1);
-  await call('POST', `wants/${mine()[0]!.id}/yes`);
-  expect(await ask()).toMatchObject([{ deleted: true }, { deleted: true }]);
-  expect(at.store.get('post', later)).not.toBeNull();
   owner.close();
+  at.stop();
+  await at.start();
+  expect(await ask()).toMatchObject([{ deleted: true }, { waits_for_the_owner: true }]);
+  const wait = waitingFor('Bittern')!;
+  expect(wait.post).toBe(second);
+  await call('POST', `wants/${wait.id}/yes`);
+  expect(await ask()).toMatchObject([{ deleted: true }, { deleted: true }]);
+  expect(waitingFor('Bittern')).toBeUndefined();
+  expect(at.store.get('post', later)).not.toBeNull();
 });
 
 test('keys are kept from the screen, and all goes with the agent', async () => {

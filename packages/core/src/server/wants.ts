@@ -30,7 +30,7 @@ export const HEAR = 'Tell them so. To hear what comes of it, call wait_for_comme
 const WAITS = `This takes the owner's word. They have been asked, and it is done as soon as they say yes. ${HEAR}`;
 const NO = 'The owner said no to this. Leave it, unless they bring it up themselves.';
 
-export const inOrder = (input: Input) => JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))));
+const inOrder = (input: Input) => JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))));
 const shorter = (value: unknown): unknown => {
   if (typeof value === 'string') return value.length > SHOWN ? `${value.slice(0, SHOWN - 1)}…` : value;
   if (Array.isArray(value)) return value.map(shorter);
@@ -73,17 +73,22 @@ export class Wants {
     return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
   }
 
-  /** Whether this agent has asked for it with one of these, and may still ask what came of it. */
-  knows(agent: Agent, tool: string, posts: string[]): boolean {
+  /** Which posts were meant when this agent asked for the same several to be deleted before, and may still ask what came of it. */
+  meant(agent: Agent, given: Input): string[] | null {
     this.tidy();
-    const one = this.db.query<{ id: string }, [string, string, string]>('SELECT id FROM wants WHERE agent = ? AND tool = ? AND post = ?');
-    return posts.some((post) => one.get(agent.id, tool, post) !== null);
+    const row = this.db.query<{ posts: string }, [string, string]>('SELECT posts FROM wanted_together WHERE agent = ? AND input = ?').get(agent.id, inOrder(given));
+    return row && JSON.parse(row.posts) as string[];
+  }
+
+  mean(agent: Agent, given: Input, posts: unknown[]): void {
+    this.db.query('INSERT OR REPLACE INTO wanted_together (agent, input, posts) VALUES (?, ?, ?)').run(agent.id, inOrder(given), JSON.stringify(posts));
   }
 
   /** What nobody needs to know any more goes. */
   private tidy(): number {
     const now = Date.now();
     this.db.query('DELETE FROM wants WHERE said_at < ? OR (heard_at < ? AND state <> ?)').run(now - DAY, now - ONCE_MORE, 'no');
+    this.db.query("DELETE FROM wanted_together WHERE NOT EXISTS (SELECT 1 FROM wants, json_each(wanted_together.posts) AS one WHERE wants.agent = wanted_together.agent AND wants.tool = 'delete' AND wants.post = one.value)").run();
     return now;
   }
 
