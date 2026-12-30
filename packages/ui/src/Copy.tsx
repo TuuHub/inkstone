@@ -5,6 +5,7 @@ import * as React from 'react';
 
 import { Button } from './Button.tsx';
 import { Icon, type IconName } from './icons.tsx';
+import { say } from './Notes.tsx';
 import { words } from './words.ts';
 
 const SHOWN_MS = 2000;
@@ -25,6 +26,7 @@ export function CopyButton({ text, icon = 'copy', children, ...rest }: { text: s
       setWent({ well: true, at: performance.now() });
     } catch {
       setWent({ well: false, at: performance.now() });
+      say(words.failed, { bad: true });
     }
   };
   const sign = went && !went.well ? 'warn' : went && !children ? 'check' : icon;
