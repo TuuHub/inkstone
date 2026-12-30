@@ -382,6 +382,22 @@ test('words that are written while the board is away stay in their field, and ar
   await expect(writing(page)).toHaveValue('Mine, and more');
 });
 
+test('words that nothing has put down yet are not closed over unasked where the device goes back', async ({ inside: page }) => {
+  const away = await takeAway(page);
+  await page.reload();
+  await ready(page);
+  await page.keyboard.press('t');
+  await page.mouse.click(300, 200);
+  await page.keyboard.type('Mine');
+  await away();
+  await expect(writing(page)).toBeFocused();
+  // As the back gesture of a phone asks a dialog to close: the field is not left before it.
+  await dialogOf(page).evaluate((dialog) => dialog.dispatchEvent(new Event('cancel', { cancelable: true })));
+  await expect(page.getByText('Leave without saving?')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).last().click();
+  await expect(writing(page)).toHaveValue('Mine');
+});
+
 test('code that is put in or changed while the board is away stays in its dialog', async ({ inside: page }) => {
   const away = await takeAway(page);
   await page.reload();
