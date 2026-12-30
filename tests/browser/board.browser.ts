@@ -656,7 +656,10 @@ test('a second pointer ends nothing that the first is drawing', async ({ inside:
 
 test('a button of the board is pressed by the space bar, and Vector on the shelf gives the pencil', async ({ inside: page }) => {
   await begin(page);
-  await dialogOf(page).getByRole('button', { name: 'Add', exact: true }).focus();
+  // It is off until the board is there: a click waits for that, but the focus does not.
+  const plus = dialogOf(page).getByRole('button', { name: 'Add', exact: true });
+  await expect(plus).toBeEnabled();
+  await plus.focus();
   await page.keyboard.press('Space');
   const shelf = page.getByRole('dialog', { name: 'Add' });
   await expect(shelf).toBeVisible();

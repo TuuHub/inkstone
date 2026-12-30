@@ -355,10 +355,14 @@ test.describe(() => {
     await onlyWith(context);
     const held: (() => void)[] = [];
     await context.route('**/faces/face-han.css', async (route) => { await new Promise<void>((done) => { held.push(done); }); await route.continue(); });
+    const others = await textOf(page).locator('.ed-widget').count();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await inText(page, JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: '雨雨雨' }] }));
     const widget = textOf(page).locator('.ed-widget').last();
     const frame = widget.frameLocator('iframe').first();
+    // It stands in the text once its height is known, or was waited for in vain. How long its letters are waited for counts from there.
+    await expect(textOf(page).locator('.ed-widget')).toHaveCount(others + 1);
+    await expect(widget.locator('iframe')).toHaveCount(1);
     await expect(frame.locator('.x6-node')).toHaveCount(1, { timeout: 8000 });
     const node = await frame.locator('.x6-node').elementHandle();
     // Longer than the page waits for one it measures.
