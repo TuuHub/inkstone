@@ -289,7 +289,7 @@ test('the bar over what is held stands over its middle', async ({ inside: page }
 
 // --- What runs in the frame, in a page of its own ------------------------------------------
 
-interface Said { is: string; stuck?: boolean; changes?: { list: { op: string; value?: string; to?: string }[] } }
+interface Said { is: string; stuck?: boolean; lost?: number; changes?: { list: { op: string; value?: string; to?: string }[] } }
 /** On what takes hold of things, which lies over all of it. */
 async function press(page: Page, words: string, twice = false): Promise<void> {
   const box = (await page.getByText(words).boundingBox())!;
@@ -309,7 +309,9 @@ async function held(page: Page, body: string): Promise<() => Promise<Said[]>> {
   return heard;
 }
 const ask = (page: Page, what: Record<string, unknown>) => page.evaluate((what) => new Promise<void>((done) => { postMessage({ type: 'inkstone-hand', ...what }, '*'); setTimeout(done, 50); }), what);
-const listOf = async (heard: () => Promise<Said[]>) => (await heard()).filter(({ is }) => is === 'state').at(-1)!.changes!.list;
+/** How all stands, as it was last said. */
+const stateOf = async (heard: () => Promise<Said[]>) => (await heard()).filter(({ is }) => is === 'state').at(-1)!;
+const listOf = async (heard: () => Promise<Said[]>) => (await stateOf(heard)).changes!.list;
 
 test('words that are all there is can be written in, and the key for saving takes them along', async ({ page }) => {
   const heard = await held(page, '<p>Hello</p>');
@@ -474,17 +476,18 @@ test('what is typed goes into the words that the widget put there meanwhile, and
   await page.locator('input').fill('4');
   await page.keyboard.press('Enter');
   await expect(words).toHaveText('4');
-  expect((await heard()).at(-1)).toMatchObject({ lost: 0, stuck: false });
+  await expect.poll(() => stateOf(heard)).toMatchObject({ lost: 0, stuck: false, changes: { list: [{ to: '4' }] } });
   await press(page, '4', true);
   await words.evaluate((element) => { element.remove(); });
   await page.locator('input').fill('Not lost');
   await page.keyboard.press('Enter');
   await expect(page.locator('input')).toHaveValue('Not lost');
-  await expect.poll(async () => (await heard()).at(-1)!.stuck).toBe(true);
+  await expect.poll(async () => (await stateOf(heard)).stuck).toBe(true);
   // Nor does it go when all is saved: the page around is told of it first.
   await page.keyboard.press('Control+s');
   await expect(page.locator('input')).toHaveValue('Not lost');
-  await expect.poll(async () => (await heard()).slice(-2)).toMatchObject([{ is: 'state', stuck: true }, { is: 'save' }]);
+  await expect.poll(async () => (await heard()).at(-1)!.is).toBe('save');
+  expect((await stateOf(heard)).stuck).toBe(true);
   await page.locator('input').focus();
   await page.keyboard.press('Escape');
   await expect(page.locator('input')).toHaveCount(0);
