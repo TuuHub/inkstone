@@ -36,6 +36,10 @@ test('edits make one text into the other, and leave alone what stays', () => {
   expect(edits('Todo\nCover', 'Todo\nCover\nNew')).toEqual([{ at: 10, gone: 0, put: '\nNew' }]);
   // Written on, only the new words come.
   expect(edits('Ship it', 'Ship it now')).toEqual([{ at: 7, gone: 0, put: ' now' }]);
+  // A line that is another now takes no words of the line written on beside it.
+  expect(edits('Ship it\nOld', 'Ship it now\nNew')).toEqual([{ at: 7, gone: 4, put: '\nNew' }, { at: 7, gone: 0, put: ' now' }]);
+  expect(edits('Old\nShip it', 'New\nShip it now')).toEqual([{ at: 11, gone: 0, put: ' now' }, { at: 0, gone: 3, put: 'New' }]);
+  expect(done('Old\nShip it\nGone', '\nShip it now\nHere')).toBe('\nShip it now\nHere');
 });
 
 test('where neither may lose a word, both stand', () => {
