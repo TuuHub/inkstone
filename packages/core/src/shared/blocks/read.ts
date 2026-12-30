@@ -135,7 +135,8 @@ export function readLines(source: string, block: Pick<BlockFields, 'name' | 'lin
 
 // --- Quotes -------------------------------------------------------------------------
 
-const HEAD = /^\s*\[!([a-z][a-z0-9-]*)((?:\s+[a-z][a-z0-9-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s\]]+))*)\s*\]\s*/iu;
+// A value ends where a blank or the bracket follows. What reads as one in quotes is not a bare one too, so there is one way to read a line.
+const HEAD = /^\s*\[!([a-z][a-z0-9-]*)((?:\s+[a-z][a-z0-9-]*\s*=\s*(?:(?:"[^"]*"|'[^']*')(?=[\s\]])|(?!(?:"[^"]*"|'[^']*')[\s\]])[^\s\]]+))*)\s*\]\s*/iu;
 const DASH = /^\s*(?:—+|–|--)\s*(\S.*)$/u;
 
 const isBreak = (node: JSONContent) => node.type === 'hardBreak' || (node.type === 'text' && node.text === '\n');

@@ -87,3 +87,16 @@ export function onScroll(node: Element, then: () => void): () => void {
   for (const one of all) one.addEventListener('scroll', then, { passive: true });
   return () => { for (const one of all) one.removeEventListener('scroll', then); };
 }
+
+/** Does something to a text that nobody asked for, without moving the lines that are being read. */
+export function hold(text: Element, change: () => void): void {
+  const scroller = scrollerOf(text);
+  const { top } = frameOf(text);
+  // At the beginning there is nothing above that could push them away.
+  const first = scroller.scrollTop > 0 ? [...text.children].find((block) => block.getBoundingClientRect().bottom > top) : undefined;
+  const was = first?.getBoundingClientRect().top ?? 0;
+  change();
+  if (!first?.isConnected) return;
+  const off = first.getBoundingClientRect().top - was;
+  if (Math.abs(off) >= 1) scroller.scrollTop += off;
+}

@@ -8,7 +8,7 @@ import { oldBlog } from './old-blog.ts';
 
 type Answers = (address: URL, method: string, headers: Headers) => Promise<Response | null>;
 
-/** A server that anybody writes on asks nothing of any address they name: only of these. `own` answers for what is here. */
+/** A server that anybody writes on asks nothing of any address they name: only of these hosts or URLs, `.a.example` for all that end so. `own` answers for what is here. */
 export function onlyTo(hosts: string[], ...own: Answers[]): void {
   const real = globalThis.fetch;
   globalThis.fetch = Object.assign(async (input: string | URL | Request, init?: RequestInit) => {
@@ -16,7 +16,7 @@ export function onlyTo(hosts: string[], ...own: Answers[]): void {
     // `askOut` calls the number that a name stood for, and gives the name beside it.
     const name = (init as { tls?: { serverName?: string } } | undefined)?.tls?.serverName;
     if (name) address.hostname = name;
-    if (address.protocol === 'https:' && hosts.includes(address.host)) return real(input, { ...init, redirect: 'manual' });
+    if (address.protocol === 'https:' && hosts.some((host) => (host.startsWith('.') ? address.host.endsWith(host) : address.host === host || address.href === host))) return real(input, { ...init, redirect: 'manual' });
     for (const one of own) {
       const answer = await one(address, init?.method ?? (input instanceof Request ? input.method : 'GET'), new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined)));
       if (answer) return answer;

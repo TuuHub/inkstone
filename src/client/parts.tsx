@@ -15,7 +15,7 @@ import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from '#ui/Segments.tsx';
-import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, CopyButton, day, Menu, moment, Pop, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -160,8 +160,10 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [bad, setBad] = React.useState<string | null>(null);
-  const save = () => {
-    if (draft === null) { onLeave?.(); return; }
+  const save = (field: HTMLInputElement) => {
+    // What is to be pasted is often fetched in another window: the caret is still in here then.
+    const left = () => { if (document.activeElement !== field) onLeave?.(); };
+    if (draft === null) { left(); return; }
     const checked = check ? check(draft.trim()) : { good: draft.trim() };
     if ('bad' in checked) {
       setBad(checked.bad);
@@ -169,7 +171,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
     }
     if (checked.good !== value) onSave(checked.good);
     setDraft(null);
-    onLeave?.();
+    left();
   };
   return (
     <span className="line" data-bad={bad ? '' : undefined}>
@@ -185,7 +187,7 @@ export function Line({ value, onSave, label, placeholder, prefix, lang, check, a
         autoComplete="off" data-1p-ignore=""
         autoFocus={autoFocus}
         onChange={(event) => { setBad(null); setDraft(event.target.value); }}
-        onBlur={save}
+        onBlur={(event) => save(event.currentTarget)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter') event.currentTarget.blur();
@@ -422,7 +424,7 @@ export function Copied({ name, text }: { name: string; text: string }) {
     <div className="set-copy">
       <span>{name}</span>
       <code>{text}</code>
-      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+      <CopyButton label={t('Copy {name}', { name })} text={text} />
     </div>
   );
 }

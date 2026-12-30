@@ -26,7 +26,7 @@ import { Area, Group, Line, SetRow as Row, Tabs } from './parts.tsx';
 import { go, Link, to } from './route.ts';
 import { isDark, onDark, useKept } from './theme.ts';
 import { sure } from '#ui/Over.tsx';
-import { Button, Dialog, Menu, Pop, say } from './ui/ui.tsx';
+import { Button, Dialog, Menu, Pop, say, SENDS, useSends } from './ui/ui.tsx';
 import { remove as letGo, undoing } from './undo.ts';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
@@ -101,15 +101,16 @@ function Wish({ file, placeholder, onMade, children }: { file?: string; placehol
   };
   const nothing = !bad && !wish.trim();
   const send = () => { if (nothing || working) return; if (library.asks) void make(); else copy(); };
+  const sends = useSends(send);
   return (
-    <div className="wish" data-working={working || undefined} onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); send(); } }}>
+    <div className="wish" data-working={working || undefined} onKeyDown={sends.onKeyDown}>
       <Area lines label={t('Description')} placeholder={placeholder} value={wish} onChange={(next) => { setWish(next); setCopied(false); }} />
       {bad?.trouble.slice(0, 3).map((one, index) => <p key={index} className="code-bad" role="status">{lineOf(one)}</p>)}
       <div>
         {children}
         <span role="status">{copied && t('Copied, paste the answer here')}</span>
         {library.asks && <Button icon="copy" label={t('Copy for an agent')} disabled={nothing} onClick={copy} />}
-        <Button kind="main" disabled={nothing || working} onClick={send}>{!library.asks ? t('Copy for an agent') : working ? t('Generating') : bad ? t('Fix') : file ? t('Change@block') : t('Generate')}</Button>
+        <Button kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={nothing || working} onClick={send}>{!library.asks ? t('Copy for an agent') : working ? t('Generating') : bad ? t('Fix') : file ? t('Change@block') : t('Generate')}</Button>
       </div>
     </div>
   );
@@ -369,6 +370,10 @@ function One({ name }: { name: string }) {
     letGo(sync, 'block', record.id, { said: kept ? t('Restored') : undefined, back: () => { if (!kept) go(to.settings('blocks', name)); } });
     if (!kept) go(to.settings('blocks'));
   };
+  const renew = async () => {
+    if (!await sure(t('Update {n} published post?|Update {n} published posts?', { n: waiting }), t('Update'), t('Readers see it at once'), undefined, 'main')) return;
+    await api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed);
+  };
   const save = () => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([writeBlock(block)], { type: 'text/html' }));
@@ -387,7 +392,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} post|Update {n} posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void renew()}>{t('Update {n} post|Update {n} posts', { n: waiting })}</Button>}
         <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => setAsCode(view === 'code')} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (

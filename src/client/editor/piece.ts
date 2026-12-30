@@ -239,8 +239,8 @@ export class PieceView {
       root.style.colorScheme = theme;
     } else if ('frame' in this.answer) {
       const address = URL.parse(this.answer.frame.replaceAll('{theme}', theme));
-      // A page of the app's own would share its session.
-      if (!address || address.origin === location.origin) return;
+      // A page of the app's own would share its session, and what is no page at all would run in it.
+      if (!address || !/^https?:$/u.test(address.protocol) || address.origin === location.origin) return;
       this.frame.style.colorScheme = theme;
       if (this.answer.height) this.frame.style.height = `${this.answer.height}px`;
       if (this.frame.src !== address.href) this.frame.src = address.href;
@@ -249,7 +249,15 @@ export class PieceView {
 
   private size(height: number): void {
     const tall = Math.ceil(height);
-    if (!this.frame || !tall) return;
+    if (!this.frame) return;
+    if (!tall) {
+      // Nothing came of it but the reason, which stands under the source.
+      if (this.answer?.problem) {
+        this.frame.style.height = '0';
+        this.dom.dataset.state = 'plain' satisfies PieceState;
+      }
+      return;
+    }
     this.frame.style.height = `${tall}px`;
     this.dom.dataset.state = 'shown' satisfies PieceState;
     if (tall === this.tall) return;

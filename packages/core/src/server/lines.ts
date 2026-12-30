@@ -125,6 +125,13 @@ export class Letters {
     if ((wait.had.get(from) ?? 0) === parts - 1) wait.had.set(from, parts);
   }
 
+  /** Tells whoever looks at a text what is about to come into it. Once it has, they are told again, and only then how far the text is: until then it is of no revision. */
+  early(body: string, data: Uint8Array, by: string, from: Line): void {
+    const post = postOfBody(body);
+    const there = this.lines.at(post);
+    if (there.size > 1 || !there.has(from)) this.tell([{ post, frame: writeBody({ kind: BODY.update, body, rev: 0, by, data }), but: [from] }], there);
+  }
+
   /**
    * A line that was just told how far each text is. What came before that is for it to ask for: written in by somebody
    * who was away, a text is brought together there, and is not to be added to first.
@@ -152,7 +159,9 @@ export class Letters {
     for (const line of had) if (this.lines.has(line)) this.catchUp(line, body);
     this.waits.delete(body);
     this.waits.set(body, nothing(wait.by));
-    return [{ post, frame: inOne(body, wait), but: [...this.lines.at(post), ...had] }];
+    // Where all have it already, as where all who are connected look at it, it is not put together for nobody.
+    let frame: Uint8Array | undefined;
+    return [{ post, get frame() { return frame ??= inOne(body, wait); }, but: [...this.lines.at(post), ...had] }];
   }
   /** A text that nothing came into meanwhile is quiet again. */
   private turn(): void {

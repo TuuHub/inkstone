@@ -5,9 +5,10 @@ import { Hono } from 'hono';
 import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
 import { NEW_SETTINGS, SETTINGS } from '../../shared/model.ts';
+import { runsOn } from '../report.ts';
 import { json, no, sent, type Env } from './door.ts';
 
-export const login = ({ config, store, auth, people, models, whoIs, atEdge }: House) => {
+export const login = ({ config, store, auth, people, models, files, whoIs, atEdge }: House) => {
   const letIn = (request: Request, person: string) => json({ ok: true }, 200, { 'Set-Cookie': auth.startSession(request, person) });
 
   /** The first one in most likely writes in the language they browse in. */
@@ -37,6 +38,8 @@ export const login = ({ config, store, auth, people, models, whoIs, atEdge }: Ho
           code: config.code,
           previews: Boolean(config.preview),
           asks: Boolean(models.now),
+          reports: Boolean(config.reports),
+          ...(me.id === OWNER ? { runsOn: runsOn({ config, files, atEdge }) } : {}),
           songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           draft: config.draft,

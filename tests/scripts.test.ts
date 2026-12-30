@@ -1,6 +1,6 @@
 // The operations over HTTP, each by its own name. The verbs agents have for them are in verbs.test.ts.
 
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -142,6 +142,37 @@ test('all of it can be fetched, as far as the key sees, until the key is gone', 
   expect((await fetch(`${at.origin}/takeout/none`)).status).toBe(404);
 });
 
+test('version operations follow the current space of the post they belong to', async () => {
+  const keeper = await script('Version keeper', { may: 'publish' });
+  const writer = await script('Version writer', { may: 'write', spaces: ['default'] });
+  const { data: { id: post } } = await keeper.ask('/create_post', { title: 'Moving draft', markdown: 'Before.' });
+  expect((await keeper.ask('/edit_post', { post, edits: [{ find: 'Before.', replace: 'After.' }] })).data.changed).toBe(true);
+  const { data: { versions } } = await keeper.ask('/list_versions', { post });
+  const { version } = versions[0];
+  const aliases = spyOn(at.up!.app.store, 'postsBySlug');
+  try {
+    expect(await writer.ask('/read_version', { version })).toMatchObject({ status: 200, data: { markdown: 'Before.' } });
+    expect(aliases).not.toHaveBeenCalled();
+  } finally {
+    aliases.mockRestore();
+  }
+  expect(await writer.ask('/read_version', { version, post: 'Moving draft' })).toMatchObject({ status: 200, data: { markdown: 'Before.' } });
+  const { data: { id: other } } = await keeper.ask('/create_post', { title: 'Other draft' });
+  expect(await writer.ask('/read_version', { version, post: other })).toMatchObject({ status: 400, data: { error: 'invalid' } });
+
+  expect((await keeper.ask('/save_space', { name: 'Version archive', kind: 'notes' })).status).toBe(200);
+  expect((await keeper.ask('/set_post', { post, space: 'Version archive' })).status).toBe(200);
+  for (const [path, input] of [
+    ['/read_version', { version }],
+    ['/restore_version', { version }],
+    ['/name_version', { version, name: 'Earlier' }],
+  ] as const) {
+    expect(await writer.ask(path, input)).toMatchObject({ status: 404, data: { error: 'missing' } });
+  }
+  expect((await keeper.ask('/read_post', { post })).data.markdown).toBe('After.');
+  expect((await keeper.ask('/list_versions', { post })).data.versions).toEqual(versions);
+});
+
 test('a post brought from elsewhere counts as out, and only what changed can be asked for', async () => {
   const finn = await script('Finn', { may: 'publish' });
   await finn.ask('/create_post', { title: 'Old', slug: 'old', markdown: 'Old words.' });
@@ -200,4 +231,23 @@ test('what an agent is told at first is never cut off, however many blocks there
   expect(many).toContain('list_blocks says how these are written');
   expect(many).toContain('a-place-to-go-to-');
   expect(many).toMatch(/ and \d+ more\.$/u);
+});
+
+test('a publisher whose permission changes during preparation cannot finish the release', async () => {
+  const { releases, auth, store } = at.up!.app as App;
+  const publisher = await script('Publisher in review', { may: 'publish' });
+  const { data: { id: post } } = await publisher.ask('/create_post', { title: 'Still private', slug: 'still-private', markdown: 'Waiting for review.' });
+  await publisher.ask('/set_post', { post, published_at: '2020-02-02T00:00:00.000Z' });
+  const ready = spyOn(releases, 'ready').mockImplementation(async () => {
+    auth.allowAgent(publisher.id, { may: 'write', spaces: null });
+  });
+  try {
+    for (const extra of [{}, { already_out: true }, { at: new Date(Date.now() + 60_000).toISOString() }]) {
+      auth.allowAgent(publisher.id, { may: 'publish', spaces: null });
+      const answer = await publisher.ask('/publish_post', { post, ...extra });
+      expect(answer.status).toBe(404);
+      expect(store.get('post', post)).toMatchObject({ live: null, due: null });
+    }
+    expect(ready).toHaveBeenCalledTimes(3);
+  } finally { ready.mockRestore(); }
 });

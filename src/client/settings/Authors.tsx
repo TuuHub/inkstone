@@ -64,9 +64,10 @@ export function Authors() {
     .filter(({ id, name }) => name && !authors.some(({ person }) => person === id));
   const remove = async (author: Author) => {
     const by = posts.filter((post) => post.authors?.includes(author.id));
-    if (by.length && !await sure(t('Remove {name}?', { name: author.name }), t('Remove'), t('{n} post is by them|{n} posts are by them', { n: by.length }))) return;
-    for (const post of by) sync.update('post', post.id, { authors: post.authors.filter((id) => id !== author.id) });
-    save(authors.filter(({ id }) => id !== author.id));
+    if (!await sure(t('Remove {name}?', { name: author.name || t('Author') }), t('Remove'), by.length ? t('{n} post is by them|{n} posts are by them', { n: by.length }) : undefined)) return;
+    // As they are now, and not as they were when it was asked.
+    for (const post of sync.posts) if (post.authors?.includes(author.id)) sync.update('post', post.id, { authors: post.authors.filter((id) => id !== author.id) });
+    save(sync.settings.authors.filter(({ id }) => id !== author.id));
   };
   const tail = here.length ? (
     <Pop label={t('Add author')} placement="bottom-end" button={(props) => <Button icon="plus" {...props}>{t('Add author')}</Button>}>

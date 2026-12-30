@@ -157,7 +157,7 @@ parent.postMessage('inkstone:ready', editor);
 }
 ```
 
-`kind` 是 `due`、`comment`、`agent`、`late`（未能按时发布）或 `test`。`title` 和 `body` 用那个人在 Inkstone 里选的语言写。
+`kind` 是 `due`、`comment`、`agent`、`person`（加入申请）、`late`（未能按时发布）或 `test`。`title` 和 `body` 用那个人在 Inkstone 里选的语言写。
 
 ## 朗读
 

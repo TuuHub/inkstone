@@ -106,7 +106,7 @@ test('nothing outside their spaces or above their level answers', async () => {
     expect((await writer('GET', path)).status).toBe(404);
     expect((await reader('GET', path)).status).toBe(200);
   }
-  for (const what of ['publish', 'draft', 'share', 'unpublish', 'put-back', 'adopt', 'keep', 'take-back', 'dismiss', 'without']) {
+  for (const what of ['publish', 'draft', 'share', 'unpublish', 'put-back', 'adopt', 'keep', 'unkeep', 'take-back', 'dismiss', 'without']) {
     expect((await editor('POST', `posts/post-secret/${what}`, {})).status).toBe(404);
     expect((await reader('POST', `posts/post-secret/${what}`, {})).status).toBe(what === 'without' ? 200 : 403);
   }
@@ -251,6 +251,15 @@ test('over the socket a person hears, reads and changes only what is theirs', as
   const bad = tx('post', 'update', 'post-secret', { title: 'x' });
   theirs.send(bad);
   expect(await until(() => theirs.heard.find((message) => message.type === 'refused'))).toEqual({ type: 'refused', tx: bad.id, reason: 'gone' });
+
+  const invalid = tx('post', 'unknown' as Tx['op'], 'post-theirs', { title: 'x' });
+  const beforeInvalid = store.last();
+  expect(people.trouble(people.member(id)!, invalid)).toBe('op');
+  theirs.send(invalid);
+  expect(await until(() => theirs.heard.find((message) => message.type === 'refused' && message.tx === invalid.id))).toEqual({ type: 'refused', tx: invalid.id, reason: 'op' });
+  expect(store.apply(invalid)).toEqual({ refused: 'op' });
+  expect(store.get('post', 'post-theirs')!.title).toBe('光');
+  expect(store.last()).toBe(beforeInvalid);
 
   // Deleted things they never knew of are not spoken of either.
   store.apply(tx('post', 'create', 'post-passing', { space: 'space-secret' }));
@@ -525,7 +534,7 @@ test('somebody is invited to one post by name, and sees that post and nothing ar
   for (const space of ['shared-notes', 'space-secret', MAIN]) expect(ask('post', 'create', 'post-made', { space })).toBe('space');
   expect(ask('tag', 'update', 'tag-secret', { name: 'x' })).toBe('gone');
   expect(ask('tag', 'update', 'tag-known', { name: 'x' })).toBe('may');
-  for (const [path, answer] of [['posts/post-lent/share', 403], ['posts/post-lent/publish', 403], ['posts/post-lent/keep', 403], ['posts/post-lent/without', 403], ['posts/post-below/draft', 404]] as const) expect((await them('POST', path, {})).status).toBe(answer);
+  for (const [path, answer] of [['posts/post-lent/share', 403], ['posts/post-lent/publish', 403], ['posts/post-lent/keep', 403], ['posts/post-lent/unkeep', 403], ['posts/post-lent/without', 403], ['posts/post-below/draft', 404]] as const) expect((await them('POST', path, {})).status).toBe(answer);
   for (const path of ['people', 'agents', 'sites', 'posts/post-lent/parts']) expect((await them('GET', path)).status).toBe(403);
   expect((await them('POST', 'places/post-lent/people', { who: '别人' })).status).toBe(403);
 

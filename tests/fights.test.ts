@@ -293,6 +293,69 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Clear.', unread: null });
 });
 
+test('where one wrote over another, both go back together, and a third stays', async () => {
+  const [ada, ben, cleo, dan] = [as('Ada'), as('Ben'), as('Cleo'), as('Dan')];
+  const id = await begin(ada, { title: 'Broth', markdown: 'Bones.\n\nPatience.' });
+  unread.keep(id);
+  for (const [agent, find, replace] of [[ben, 'Bones.', 'Bones, roasted.'], [cleo, 'Bones, roasted.', 'Bones, smoked for long.'], [dan, 'Patience.', 'Patience, and salt.']] as const) {
+    await agent('read_post', { post: id });
+    await agent('edit_post', { post: id, edits: [{ find, replace }] });
+  }
+  const [Ben, Cleo, Dan] = unread.parts(id).map(({ by }) => by) as [string, string, string];
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(app.texts.toMarkdown(app.texts.read(store.doc(id)))).toBe('Bones.\n\nPatience, and salt.');
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Nobody is nobody, and not everybody.
+  unread.takeBack(id, 'owner', []);
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Also what one of them had emptied before the other filled it.
+  const before = { name: 'Somebody', url: '' };
+  const has = (shareImageBy: typeof before | null) => { store.set('post', id, { shareImageBy }); return post(id)!; };
+  const steps = [before, null, { name: 'Another', url: '' }];
+  for (const [at, by] of [[0, Ben], [1, Cleo]] as const) unread.noteFields(has(steps[at]!), { shareImageBy: steps[at + 1] }, by);
+  has(steps[2]!);
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(post(id)).toMatchObject({ shareImageBy: before });
+});
+
+test('a yes to what an agent did can be taken back, and then it goes on as if nobody had said it', async () => {
+  const [ada, ben, cleo] = [as('Ada'), as('Ben'), as('Cleo')];
+  const id = await begin(ada, { title: 'Broth', excerpt: 'Hot.', markdown: 'First bones.\n\nThen patience.' });
+  unread.keep(id);
+  for (const agent of [ben, cleo]) await agent('read_post', { post: id });
+  await ben('edit_post', { post: id, edits: [{ find: 'First bones.', replace: 'First bones, roasted.' }] });
+  await ben('set_post', { post: id, title: 'Good broth' });
+  await cleo('read_post', { post: id });
+  await cleo('set_post', { post: id, title: 'Good broth, slowly' });
+  const before = [post(id).unread, unread.parts(id)];
+  const Cleo = post(id).unread.by[1];
+  const kept = unread.keep(id, Cleo)!;
+  expect(post(id).unread.by).toHaveLength(1);
+  expect(unread.unkeep(id, 'another')).toEqual([]);
+  expect(unread.unkeep(id, '')).toEqual([]);
+  expect(unread.unkeep(id, kept)).toEqual([Cleo]);
+  expect([post(id).unread, unread.parts(id)]).toEqual(before);
+  // Once.
+  expect(unread.unkeep(id, kept)).toEqual([]);
+
+  // What it went on from is taken back while it is kept: then it is told without that, as anywhere else.
+  const again = unread.keep(id, Cleo)!;
+  unread.takeBack(id);
+  expect(post(id)).toMatchObject({ title: 'Broth, slowly', unread: null });
+  unread.unkeep(id, again);
+  unread.takeBack(id);
+  expect(post(id)).toMatchObject({ title: 'Broth', unread: null });
+  expect(app.texts.toMarkdown(app.texts.read(store.doc(id)))).toBe('First bones.\n\nThen patience.');
+
+  // After a day it is not kept for that any longer.
+  await ben('set_post', { post: id, excerpt: 'Clear.' });
+  const late = unread.keep(id)!;
+  store.db.query("UPDATE agent_edits SET kept = '2020' || substr(kept, 5) WHERE kept = ?").run(late);
+  store.sweep();
+  expect(store.db.query("SELECT count(*) AS n FROM agent_edits WHERE post = ? AND kept LIKE '2020%'").get(id)).toEqual({ n: 0 });
+  expect(unread.unkeep(id, `2020${late.slice(4)}`)).toEqual([]);
+});
+
 test('what one did for one matter goes back in every post at once, and the rest of it stays', async () => {
   const [ada, ben] = [as('Ada'), as('Ben')];
   const ids = [await begin(ada, { title: 'Stock', markdown: 'Bones.' }), await begin(ada, { title: 'Roast', markdown: 'Bones.' }), await begin(ada, { title: 'Bread', markdown: 'Flour.' })];

@@ -36,6 +36,10 @@ test('a place has one address, and the address leads there', () => {
   }
 });
 
+test('the form for a problem has an address, with the list behind it', () => {
+  expect(at('/report')).toEqual({ page: 'posts', space: 'default', shelf: 'all' });
+});
+
 test('an address from before, or half of one, leads to what comes nearest', () => {
   expect(at('/settings')).toMatchObject({ page: 'settings', section: null });
   for (const [old, now] of [['languages', 'write'], ['features', 'site'], ['authors', 'site'], ['sites', 'site'], ['people', 'team'], ['agents', 'team'], ['storage', 'data'], ['transfer', 'data'], ['import', 'data'], ['nothing', 'look']]) {

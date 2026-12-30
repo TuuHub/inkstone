@@ -7,7 +7,7 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { api } from './api.ts';
+import { api, Refused } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
 import { note } from './log.ts';
 import { FIELD_NAMES } from './names.ts';
@@ -31,22 +31,24 @@ export const bare = <R extends { id: string; createdAt: string; updatedAt: strin
  * `along`: what goes with it. `last`: what else is to change once it is certain. `back`: after it was brought back.
  * `again`: asked just before it goes, says how to make it anew.
  */
-export function remove(sync: Sync, model: Model, id: string, { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
-  note('deleted', model, id, along.length > 0 && `and ${along.length} under it`);
+export function remove(sync: Sync, model: Model, which: string | string[], { along = [], last, back, again, said = t('Deleted') }: { along?: string[]; last?: () => void; back?: () => void; again?: () => () => void; said?: string } = {}): void {
+  const ids = [which].flat();
+  const [id] = ids;
+  note('deleted', model, ids.join(' '), along.length > 0 && `and ${along.length} under it`);
   let shut = () => {};
   const record = model === 'space' ? sync.spaces.find((space) => space.id === id) : model === 'block' ? sync.blocks.find((block) => block.id === id) : undefined;
   let anew: (() => void) | null = null;
-  const held = sync.hold(model, [id, ...along], () => {
+  const held = sync.hold(model, [...ids, ...along], () => {
     anew = again?.() ?? (record ? () => { if (model === 'space') { const { says: _, shared: __, ...rest } = bare(record) as Record<string, unknown>; sync.createSpace(rest); } else sync.createBlock(bare(record) as object); } : null);
     last?.();
-    sync.remove(model, id);
+    for (const one of ids) sync.remove(model, one);
     shut();
   });
   const step = sync.steps.add(() => {
     if (held.back()) { shut(); back?.(); return true; }
     if (model === 'post') {
-      if (sync.status === 'offline') return false;
-      void api.bringBack(id).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
+      if (sync.status === 'offline') return 'waits';
+      void Promise.all(ids.map((one) => api.bringBack(one))).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
       return true;
     }
     if (!anew) return false;
@@ -54,6 +56,26 @@ export function remove(sync: Sync, model: Model, id: string, { along = [], last,
     return true;
   });
   shut = say(said, { icon: 'trash', action: { label: t('Undo'), run: () => { if (held.back()) { sync.steps.drop(step); back?.(); } } }, onGone: held.done });
+}
+
+/** Says that what agents did in these posts was kept, and how to have it looked over again. */
+export function keeping(sync: Sync, all: { post: string; kept: string | null }[]): void {
+  const done = all.flatMap(({ post, kept }) => (kept ? [{ post, kept }] : []));
+  if (done.length) unkeeping(sync, done, t('Kept@changes'), { icon: 'check' });
+}
+
+function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: string, how: { icon: 'check' } | { bad: true }): void {
+  const back = async () => {
+    const went = await Promise.allSettled(all.map(({ post, kept }) => api.unkeep(post, kept)));
+    const failed = went.map((one) => (one.status === 'rejected' ? one.reason as unknown : null));
+    // The server has none of it any more, so asking again helps nobody.
+    const isOver = (error: unknown) => error instanceof Refused && error.status === 404;
+    const left = all.filter((_, index) => failed[index] !== null && !isOver(failed[index]));
+    if (left.length) unkeeping(sync, left, t('Failed, try again'), { bad: true });
+    else if (failed.some(isOver)) say(t('Too late to undo'), { bad: true });
+  };
+  const step = sync.steps.add(() => { if (sync.status === 'offline') return 'waits'; void back(); return true; }, all.length === 1 ? all[0]!.post : undefined, 'bad' in how);
+  say(said, { ...how, action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); void back(); } } });
 }
 
 // --- In the order it was done -----------------------------------------------------------
@@ -70,6 +92,9 @@ const AT = 'inkstone:at';
 const historyOf = (editor: Editor | null) => (editor && !editor.isDestroyed ? (yUndoPluginKey.getState(editor.state) as { undoManager?: History } | undefined)?.undoManager : undefined);
 const topOf = (editor: Editor | null, way: Way) => historyOf(editor)?.[way === 'undo' ? 'undoStack' : 'redoStack'].at(-1);
 
+/** When it was made: long ago, where that is not known. */
+const madeAt = (item: Item | undefined) => Number(item?.meta.get(AT) ?? 0);
+
 /** The text that is open, for ⌘Z to know what was written in it, and when. */
 let open: { editor: Editor; post: string } | null = null;
 
@@ -78,7 +103,7 @@ function latest(sync: Sync, way: Way, near = false): 'text' | 'beside' | null {
   const step = sync.steps.last(way, near ? open?.post : undefined);
   const top = topOf(open?.editor ?? null, way);
   if (!step) return top ? 'text' : null;
-  return top && Number(top.meta.get(AT) ?? 0) > step.at ? 'text' : 'beside';
+  return madeAt(top) > step.at ? 'text' : 'beside';
 }
 
 /** What a step was about, in a few words. */
@@ -94,8 +119,10 @@ function goBack(sync: Sync, way: Way, near = false): void {
   const where = latest(sync, way, near);
   if (where === 'text') open!.editor.commands[way]();
   if (where !== 'beside') return;
-  const step = sync.steps[way]();
-  if (!step) return;
+  const step = sync.steps[way](near ? open?.post : undefined, madeAt(topOf(open?.editor ?? null, way)));
+  // Others had written over it, and it is off the list now: then the one before it, which can be in the text.
+  if (!step) { goBack(sync, way, near); return; }
+  if (step === 'waits') { say(t('Offline, cannot undo'), { bad: true }); return; }
   hushSteps();
   const what = nameOf(sync, step);
   say(what ? t(way === 'undo' ? 'Undone: {what}' : 'Redone: {what}', { what }) : t(way === 'undo' ? 'Undone' : 'Redone'));

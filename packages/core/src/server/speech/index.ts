@@ -27,6 +27,9 @@ import type { Texts } from '../text.ts';
 type Wish = Required<Said>;
 
 /** What stops a reading here, besides whoever reads. */
+/** So many bytes of sound at most. */
+const A_SECOND = 20_000;
+
 class SpeechTrouble extends Error {
   constructor(readonly kind: Trouble['kind'], readonly said?: string) { super(said ?? kind); }
 }
@@ -72,7 +75,10 @@ export class Speech {
     const row = this.db.query<{ trouble: string }, [string]>('SELECT trouble FROM speech_troubles WHERE body = ?').get(body);
     return row && JSON.parse(row.trouble) as Trouble;
   }
-  private fail(body: string, trouble: Trouble): void { this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
+  /** How often something went wrong, so that what was begun before does not take back what was said since. */
+  /** What went wrong last with each text. */
+  private fails = new Map<string, Trouble>();
+  private fail(body: string, trouble: Trouble): void { this.fails.set(body, trouble); this.db.query('INSERT OR REPLACE INTO speech_troubles (body, trouble) VALUES (?, ?)').run(body, JSON.stringify(trouble)); }
   private forgive(): void { this.db.query('DELETE FROM speech_troubles').run(); }
 
   // --- What was chosen --------------------------------------------------------------
@@ -103,9 +109,10 @@ export class Speech {
     if (typeof input.address === 'string') input = { ...input, address: input.address.trim().replace(/\/+$/u, '') };
     const read = readChoice(input);
     if ('bad' in read) return read.bad;
-    const { choice } = this;
     const { address } = read.set;
     if (address && !this.config.ready && !await this.config.speech.mayAsk(address)) return 'inside';
+    // Read after the address was looked up: something else may have been chosen meanwhile.
+    const { choice } = this;
     const next = withChoice(choice, read.set);
     this.db.transaction(() => {
       this.db.query('DELETE FROM speech').run();
@@ -225,21 +232,26 @@ export class Speech {
       if (limit && about !== null && this.spent.cost + about > limit) throw new SpeechTrouble('limit');
       const secret = this.key(wish.maker);
       if (!secret && wish.maker !== 'custom') throw new SpeechTrouble('missing');
-      const { mp3, seconds } = await this.speak(wish, secret);
-      const cost = priceOf(wish.maker, wish.model, seconds);
-      const at = new Date().toISOString();
-      // Paid for, wherever it ends up.
-      this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
-      const name = await this.keep(mp3);
-      this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
-      return { key, name, seconds };
+      // Before it is paid for. Nothing else may take that room meanwhile, or it would have to be paid for once more.
+      const letGo = this.files.hold(secondsOf(wish.text) * A_SECOND);
+      if (!letGo) throw new SpeechTrouble('full');
+      try {
+        const { mp3, seconds } = await this.speak(wish, secret);
+        const cost = priceOf(wish.maker, wish.model, seconds);
+        const at = new Date().toISOString();
+        // Paid for, wherever it ends up.
+        this.db.query('INSERT INTO speech_spent (at, by, body, seconds, cost) VALUES (?, ?, ?, ?, ?)').run(at, by, body, seconds, cost);
+        const name = await this.keep(mp3, letGo);
+        this.db.query('INSERT INTO speech_takes (key, name, seconds, at) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET name = excluded.name, seconds = excluded.seconds, at = excluded.at').run(key, name, seconds, at);
+        return { key, name, seconds };
+      } finally { letGo(); }
     }).finally(() => this.going.delete(key));
     this.going.set(key, work);
     return work;
   }
 
-  private async keep(mp3: Uint8Array): Promise<string> {
-    const url = await this.files.keepOwn('audio/mpeg', mp3).catch(() => { throw new SpeechTrouble('other', 'The sound could not be kept'); });
+  private async keep(mp3: Uint8Array, held?: () => void): Promise<string> {
+    const url = await this.files.keepOwn('audio/mpeg', mp3, held).catch((error: Error) => { throw error.message === 'full' ? new SpeechTrouble('full') : new SpeechTrouble('other', 'The sound could not be kept'); });
     return url.slice('/media/'.length);
   }
 
@@ -369,9 +381,15 @@ export class Speech {
     if (!this.ready) { this.fail(body, { kind: 'missing' }); return Promise.resolve(); }
     this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(body);
     const { plan, wishes } = this.now(post, lang);
+    const named = (at: number) => (only ? only.includes(at) : !plan.parts[at]!.skip);
+    const lacks = wishes.map((wish) => !this.take(this.keyOf(wish)));
+    const makes = wishes.filter((_, at) => named(at) && (lacks[at] || (again && only)));
+    // All of it put together has to find room too, or what was paid for would never be heard as one.
+    const whole = lacks.some((lack, at) => lack && !plan.parts[at]!.skip && !named(at)) ? [] : wishes.filter((_, at) => !plan.parts[at]!.skip);
+    if (makes.length && !this.files.hasRoom([...makes, ...whole].reduce((sum, { text }) => sum + secondsOf(text), 0) * A_SECOND)) { this.fail(body, { kind: 'full' }); return Promise.resolve(); }
     let stop = false;
     const work = plan.parts.map(async (part, at) => {
-      if (only ? !only.includes(at) : part.skip) return;
+      if (!named(at)) return;
       const wish = wishes[at]!;
       try {
         // Another reading, only of what was named: nobody means all of it.
@@ -416,6 +434,8 @@ export class Speech {
     const known = this.wholeKey(wishes.filter((_, at) => !plan.parts[at]!.skip));
     if (!known || this.db.query('SELECT 1 FROM speech_wholes WHERE key = ?').get(known.key)) return;
     const key = `whole ${known.key}`;
+    const body = bodyId(post, lang);
+    const was = this.fails.get(body);
     const work = this.going.get(key) ?? this.inTurn(async () => {
       const sounds = await Promise.all(known.takes.map(async ({ name }) => {
         const file = await this.files.open(name);
@@ -430,7 +450,13 @@ export class Speech {
       this.db.query('INSERT INTO speech_wholes (key, name, seconds, parts) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO NOTHING').run(known.key, await this.keep(mp3), seconds, JSON.stringify(times));
     }).finally(() => this.going.delete(key));
     this.going.set(key, work);
-    await work;
+    try {
+      await work;
+      if (was === this.fails.get(body)) this.db.query('DELETE FROM speech_troubles WHERE body = ?').run(body);
+    } catch (error) {
+      if (!(error instanceof SpeechTrouble)) throw error;
+      this.fail(body, this.asTrouble(error));
+    }
   }
 
   /** What goes out with a text: all of it as it stands, or nothing. Half a reading, or one of other words, helps nobody. */

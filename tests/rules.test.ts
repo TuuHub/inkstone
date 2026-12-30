@@ -30,6 +30,15 @@ const RULES: Record<string, Rule> = {
     bad: ['<button type="button" title={t(\'Undo\')}>', '<span\n  onClick={() => go()}\n  title="x">'],
     good: ['<iframe title="Preview" />', '<SetRow title={t(\'Theme\')}>', '<button {...tip(t(\'Undo\'))}><Dialog title="x" />'],
   },
+  'a button that copies by itself': {
+    in: ['src/client/**/*.tsx', 'packages/{ui,widgets,tiptap}/src/**/*.tsx'],
+    finds: /onClick=\{(?:(?!\/>|<[A-Za-z/])[\s\S]){0,600}?clipboard\.writeText/gu,
+    why: 'A line at the bottom of the page is missed there, and lies in the dark under a dialog. `CopyButton` of packages/ui says on the button itself that it was copied.',
+    // Calling an agent over says at length what to do next, and a page of the manual has one for all its code until the app is there.
+    left: 2,
+    bad: ['<Button onClick={() => {\n  void navigator.clipboard.writeText(link);\n}} />', '<Button icon="copy" onClick={() => void navigator.clipboard.writeText(link)} />'],
+    good: ['<CopyButton text={link} />', '<Button onClick={() => go()} />\nnavigator.clipboard.writeText(link)', 'const copy = () => navigator.clipboard.writeText(prompt());'],
+  },
   'the browser’s own calendar': {
     in: APP,
     finds: /type="(?:date|time|datetime-local|month|week)"/gu,
@@ -147,6 +156,13 @@ const RULES: Record<string, Rule> = {
     why: 'It says of all that is gone from the text that it was taken out by this one, also of words nobody has read yet, and they are lost without a word. Use `changeIn` of packages/merge.',
     bad: ['Y.encodeStateAsUpdate(doc, before)', 'write(body, Y.encodeStateAsUpdate(this.without(post, body)!, now), by)'],
     good: ['listen({ data: Y.encodeStateAsUpdate(doc), all: true })', 'changeIn(doc, () => write(doc, next))'],
+  },
+  'an image that takes something from beside node_modules': {
+    in: ['Dockerfile', '*/Dockerfile'],
+    finds: /^COPY --from=build (?:--\S+ )*\/(?:app\/)?[^/\s]+ /gmu,
+    why: 'Docker reads the whole folder that a thing stands in and keeps the list in memory: beside node_modules that was 50 MB for each build on a server. Move it to /made first.',
+    bad: ['COPY --from=build /app/dist dist', 'COPY --from=build --chown=bun:bun /data /data'],
+    good: ['COPY --from=build /made/dist dist', 'COPY --from=build /app/build/previews .', 'COPY --from=drives / /usr/local/'],
   },
 };
 

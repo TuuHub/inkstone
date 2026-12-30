@@ -8,7 +8,13 @@ Press `/` on an empty line, or the + beside it: pictures, galleries, video, audi
 
 What you never use can be left out in **Settings, Appearance, Sidebar and menus**. Typing its name after the slash still finds it.
 
-Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player.
+Files can be dropped or pasted straight into the text. A link to a video, pasted on an empty line, becomes its player. So does one to a song, a playlist or a podcast, also as an app shares it. `⌘Z` gives the link back. These sites are known:
+
+- Video: YouTube, Vimeo, Bilibili, Tencent Video, Douyin, TikTok, AcFun, TED, Loom.
+- Music: Spotify, Apple Music, NetEase Cloud Music, QQ Music (songs only), SoundCloud, KKBOX, Amazon Music (albums), TIDAL, Deezer, Bandcamp.
+- Podcasts: Xiaoyuzhou, Apple Podcasts, Spotify, NetEase Cloud Music, Ximalaya (single episodes).
+
+Xiaoyuzhou has no player for other sites, so an episode becomes an audio card with its cover, and its title links to the episode.
 
 Text copied from Word, Google Docs or a web page keeps its titles, lists, tables, footnotes and pictures. Text without any formatting is looked at as well: rows with tabs between them become a table, lines with bullets such as • a list, and JSON or the tree of a folder a code block. Lines that a PDF has broken are paragraphs again. `⇧⌘V` pastes it as it is. A whole text pasted into the title of an empty post gives its first line to the title and the rest to the text.
 
@@ -177,7 +183,7 @@ On a computer the floating tools are away too, as the shortcuts and `/` do the s
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. **Restore defaults** comes up beside what you have changed, and can be undone. There is also:
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
-- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+- **Show**: the word count, what agents changed, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. With **Agent changes** off, nothing is marked in the text until you press the notice. Without the floating tools there are still the shortcuts and `/`.
 - **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
@@ -194,7 +200,7 @@ Open a post again and the caret is where you last edited it, with the page scrol
 
 ## Go back to an earlier version
 
-`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings and what was deleted, in the order you did it. On a phone, **Undo** is in the menu at the top. To go further back, press the cloud at the top left and open **Version history**: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. Pick one to see the text as it was then, with what came in and what went marked in it; the arrows at the bottom go from one changed line to the next, and the switch beside them hides the marks. To keep one for good, press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Press **Restore** to go back to one; how the text is now is kept as a version too.
+`⌘Z` takes a step back, `⌘⇧Z` takes it again: in the text, and also for the cover, tags, properties, spaces, settings, resolved comments, suggestions you accepted or rejected, changes you kept and what was deleted, in the order you did it. What you deleted or kept is not taken again by `⌘⇧Z`: delete or keep it once more. On a phone, **Undo** is in the menu at the top. To go further back, press the cloud at the top left and open **Version history**: Inkstone keeps a version every two minutes while you write, and one before anybody else changes the text or much of it is deleted. What you wrote in one go is one entry; the arrow beside it opens the versions in it. After a day, those made every two minutes are thinned out to one in ten. Pick one to see the text as it was then, with what came in and what went marked in it; the arrows at the bottom go from one changed line to the next, and the switch beside them hides the marks. To keep one for good, press the pencil to name it; that works for the text as it is now too. It also lists covers, titles, tags and other properties that were removed or changed. Press **Restore** to go back to one; how the text is now is kept as a version too.
 
 ## Bring back what you deleted
 
@@ -212,7 +218,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. Press what it says, and the changes are marked in the text and listed by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
+What an agent changed is marked in the text as soon as you open the post: what came in is coloured, what went is struck out. What you write yourself is not marked. A notice at the foot says who it was, and after a few seconds draws back to a face in the corner: press it to have the notice again. Press what the notice says to go through the changes, listed by agent: how much each added and took out, and which properties. **Collapse** takes the marks out of the text until something else is changed. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 

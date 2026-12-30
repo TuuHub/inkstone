@@ -27,6 +27,7 @@ export const BLOCKS = 13;
 
 type Fields = Record<string, unknown>;
 export type Op = 'create' | 'update' | 'delete';
+export const isOp = (op: unknown): op is Op => op === 'create' || op === 'update' || op === 'delete';
 
 export interface Tx {
   /**
@@ -138,9 +139,12 @@ export type FromClient =
    * this revision or is now, but for those that it `lacks`, and need not hear of them. `many`: it knows BODY.many.
    */
   | { type: 'hello'; sync: number; db: string; blocks: number; run?: string; rev?: number; reach?: string; whole?: number; lacks?: string[]; many?: boolean }
+  /** Is anybody there? From a page that somebody looks at it says that they still do. Always these very letters: at the edge it is answered without waking anybody. */
   | { type: 'ping' }
+  /** What was typed goes to the disk without waiting for more: somebody wants something of it. */
+  | { type: 'now' }
   | ({ type: 'here' } & Whereabouts)
-  /** Whether somebody looks at the page, said again while they do, and by which clock and in which language they live. */
+  /** Whether somebody looks at the page, for as long as pings follow, and by which clock and in which language they live. */
   | { type: 'awake'; is: boolean; zone: string; tongue: string }
   | { type: 'tx'; tx: Tx };
 
@@ -150,7 +154,8 @@ interface All { type: 'all'; db: string; run: string; sync: number; records: Sna
 export type Beginning = Omit<All, 'bodies' | 'gone'> & { reach: string };
 
 export type FromServer =
-  | { type: 'you'; you: You }
+  /** `counted`: what is typed is to come in fewer pieces, and a `now` once its writer rests, as each of them counts there. */
+  | { type: 'you'; you: You; counted?: true }
   /** They may not write in this text, or not any more. What they wrote in it has not been taken. */
   | { type: 'barred'; body: string }
   | All
@@ -166,6 +171,8 @@ export type FromServer =
   | { type: 'presence'; presence: Presence }
   /** `line` is one page of theirs: somebody can have two. */
   | ({ type: 'here'; line: string; by: string } & Whereabouts)
+  /** The same of another page of their own, where `counted`: it is to see each letter as well. */
+  | { type: 'beside'; line: string; body: string | null }
   | { type: 'agents'; agents: AgentState[] }
   /** How the person at this screen likes it, on every screen of theirs. */
   | { type: 'prefs'; prefs: Prefs }
@@ -175,6 +182,9 @@ export type FromServer =
   | { type: 'knocks'; knocks: Knock[] }
   /** The deleted posts they could have back, the latest first, whenever that changes. */
   | { type: 'trash'; trash: Thrown[] };
+
+export const PING = '{"type":"ping"}';
+export const PONG = '{"type":"pong"}';
 
 export const BODY = {
   /** Browser: here is what I have (a state vector). */
@@ -200,7 +210,7 @@ export interface BodyFrame {
   body: string;
   /** The browser's own count, sent back in the ack. `update` from the server: 1 where that is all there is to the text. */
   number: number;
-  /** The text's revision on the server. */
+  /** The text's revision on the server. `update` from the server: 0 for what is not on the disk there yet, and is said again once it is. */
   rev: number;
   /** Who made the change. In one from a browser: when it was written, if that was a while ago. */
   by: string;

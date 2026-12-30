@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import type { Offer } from '#core/server/agents.ts';
 import type { App } from '#core/server/app.ts';
-import { verbs, type Verb } from '#core/server/verbs.ts';
+import { cameTo, verbs, type Verb } from '#core/server/verbs.ts';
 import { guideFor } from '#core/shared/blocks/guide.ts';
 import { widgetGuide } from '#core/shared/text/widget-guide.ts';
 import { Place } from './fakes.ts';
@@ -72,7 +72,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   how_to_make_a_widget: [['read', { guide: 'widget' }]],
   create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }], ['write', { title: 'T', from: 'f', kept_as: 'snippet' }]],
   edit_post: [['write', { post: 'p', lang: 'en', edits: [], markdown: 'M', version: 'v', why: 'w' }]],
-  set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }]],
+  set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }], ['write', { posts: ['p', 'q'], archived: true }]],
   suggest_edits: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', instead: 'b', text: 'c' }] }]],
   add_comment: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', text: 'c' }] }], ['comment', { to: 'c', text: 'Yes.' }]],
   resolve_comment: [['comment', { to: 'c', done: true, text: 'Done.' }]],
@@ -86,7 +86,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   restore_version: [['undo', { post: 'p', to: 3 }]],
   name_version: [['undo', { post: 'p', name: 'n', lang: 'en' }], ['undo', { to: 3, name: 'n' }]],
   restore_post: [['undo', { deleted: 'p' }]],
-  delete: [['delete', { post: 'p', with_notes_under: true }]],
+  delete: [['delete', { post: 'p', with_notes_under: true }], ['delete', { posts: ['p', 'q'] }]],
   add_file: [['attach', { file: 'https://a.example/b.png', shows: 's', name: 'n', type: 'image/png' }], ['attach', { data: 'AA==', type: 'image/png' }]],
   make_link_card: [['attach', { link: 'https://a.example' }]],
   make_widget: [['attach', { code: '<p>', title: 't' }]],
@@ -190,6 +190,42 @@ test('a post goes by its title, where only one is called that', async () => {
   const only = await agentWith('Narrow', { may: 'write', spaces: [far] });
   expect(space).not.toBe(far);
   expect((await only.use('read', { post: 'Twice' })).no).toBe('There is no post "Twice". find shows them.');
+});
+
+test('several get the same fields, or go, in one go, and it says how far it came', async () => {
+  const wren = await agentWith('Several', { may: 'publish' });
+  await wren.use('set_up', { what: 'space', set: { name: 'Shed', kind: 'notes', sort: 'hand' } });
+  const ids: string[] = [];
+  for (const title of ['Rake', 'Spade', 'Hoe']) ids.push((await wren.use('write', { title, markdown: 'Rust.' })).id);
+  const moved = await wren.use('write', { posts: ['Rake', ids[1], ids[1], 'hoe'], space: 'Shed', why: 'Tidying' });
+  expect(moved).toHaveLength(3);
+  expect((await wren.use('find', { space: 'Shed' })).posts.map(({ title }: Any) => title).toSorted()).toEqual(['Hoe', 'Rake', 'Spade']);
+  for (const [input, said] of [
+    [{ posts: ids }, 'Say what to change'], [{ posts: ids, markdown: 'x' }, 'posts all get the same fields'], [{ posts: ids, post: 'Rake', archived: true }, 'Give post for one or posts for several'], [{ posts: [], archived: true }, 'posts is a list'],
+  ] as const) expect((await wren.use('write', input)).no).toStartWith(said);
+  // One that is not there is known before anything is done.
+  expect((await wren.use('delete', { posts: [ids[0], 'nowhere'] })).no).toStartWith('There is no post "nowhere"');
+  expect((await wren.use('find', { space: 'Shed' })).posts).toHaveLength(3);
+  await wren.use('write', { title: 'Handle', markdown: 'Ash.', space: 'Shed', under: ids[1] });
+  expect((await wren.use('delete', { posts: [ids[0], ids[1], ids[2]] })).no).toStartWith('1 of the 3 is done, but not the rest: 1 more lie under it');
+  // What goes along with one is not asked for a second time.
+  expect(await wren.use('delete', { posts: ['Handle', ids[1], ids[2]], with_notes_under: true })).toHaveLength(2);
+  expect((await wren.use('find', { space: 'Shed' })).posts).toEqual([]);
+});
+
+test('the name of one of several does not lead to another once it is gone', async () => {
+  const wren = await agentWith('Twice', { may: 'publish' });
+  const old = (await wren.use('write', { title: 'Ladder', markdown: 'Old.' })).id;
+  await wren.use('write', { post: old, archived: true });
+  const now = (await wren.use('write', { title: 'Ladder', markdown: 'New.' })).id;
+  expect(await wren.use('delete', { posts: [now, 'Ladder'] })).toHaveLength(1);
+  expect((await wren.use('read', { post: old })).title).toBe('Ladder');
+});
+
+test('what waits for the owner is not said to be done', () => {
+  expect([cameTo(3, 1, 0), cameTo(3, 0, 1), cameTo(21, 0, 20), cameTo(5, 2, 1)]).toEqual([
+    '1 of the 3 is done, but not the rest', '1 of the 3 waits for the owner\'s yes, but not the rest', '20 of the 21 wait for the owner\'s yes, but not the rest', '2 of the 5 are done and 1 of the 5 waits for the owner\'s yes, but not the rest',
+  ]);
 });
 
 test('a text and its fields are written in one go, and it says how far it came', async () => {

@@ -18,7 +18,8 @@ import { still } from '#ui/hooks.ts';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES, useGrown } from './parts.tsx';
 import { frameOf, scrollerOf } from './scroll.ts';
-import { Ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
+import { sure } from '#ui/Over.tsx';
+import { Ago, Button, composing, fadeOut, Menu, Pop, say, SENDS, useLatest, useSends, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
 
 export interface Thread { first: Remark; answers: Remark[] }
@@ -58,32 +59,41 @@ export function useShown(threads: Thread[], draft: Draft | null): Shown[] {
 
 // --- What can be done with them ------------------------------------------------------------
 
-function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
-  sync.update('remark', first.id, { closed: how });
-  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: undoing(sync, () => sync.update('remark', first.id, { closed: null })) });
+function close({ sync }: World, threads: Thread[], how: 'done' | 'left'): void {
+  const set = (closed: Remark['closed']) => { for (const { first } of threads) sync.update('remark', first.id, { closed }); };
+  set(how);
+  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: undoing(sync, () => set(null)) });
 }
 
 /** Whether it can be taken or left with a click. */
 export const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
 
-function takeWish({ sync }: World, { id, post, wish }: Remark): void {
+/** Gives back how to take it back. */
+function takeWish({ sync }: World, { id, post, wish }: Remark): () => void {
   const { field, words } = wish!;
   const before = (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
   sync.update('post', post, { [field]: words });
   sync.update('remark', id, { closed: 'taken' });
-  say(t('Changed'), { action: undoing(sync, () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); }) });
+  return () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); };
 }
 
 export function take(world: World, editor: Editor | null, all: Thread[]): void {
   const { sync } = world;
-  for (const { first } of all) if (first.wish) takeWish(world, first);
-  const threads = all.filter(({ first }) => first.edit);
-  if (!editor || !threads.length) return;
+  const backs = all.flatMap(({ first }) => (first.wish ? [takeWish(world, first)] : []));
+  const threads = editor ? all.filter(({ first }) => first.edit) : [];
   // From the end, so that what is made leaves the places before it alone.
-  const at = placesOf(editor.view);
-  const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
-  const made = takeEdits(editor.view, ids);
-  for (const id of made) sync.update('remark', id, { closed: 'taken' });
+  const at = threads.length ? placesOf(editor!.view) : undefined;
+  const ids = threads.map(({ first }) => first.id).sort((a, b) => (at!.get(b)?.from ?? 0) - (at!.get(a)?.from ?? 0));
+  const { made, back } = ids.length ? takeEdits(editor!.view, ids) : { made: [], back: null };
+  // The text remembers them with its words, so that both come back in one step.
+  for (const id of made) sync.update('remark', id, { closed: 'taken' }, back !== null);
+  if (back) backs.push(() => { if (!back()) say(t('The text has changed'), { bad: true }); });
+  else if (made.length) backs.push(() => { for (const id of made) sync.update('remark', id, { closed: null }); });
+  if (backs.length) {
+    const shut = say(t('Accepted'), { action: undoing(sync, () => { for (const one of backs.toReversed()) one(); }) });
+    // What the text remembers goes with it.
+    if (back) editor!.on('destroy', shut);
+  }
   if (made.length < ids.length) say(made.length ? t('{n} skipped, the text has changed', { n: ids.length - made.length }) : t('The text has changed'), { bad: true });
 }
 
@@ -261,6 +271,11 @@ function Asked({ remark }: { remark: Remark }) {
   );
 }
 
+/** Whether what was written may go: a key or a tap is enough to close it, and nothing has a copy. */
+const letsGo = async (writes: boolean): Promise<boolean> => !writes || sure(t('Discard the comment?'), t('Discard'));
+/** Whether something is written there that is nowhere else, be it an answer or a comment that is changed. */
+const holdsUnsent = (within: Element | null) => Boolean(within?.querySelector('[data-unsent]'));
+
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
 function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
   const { guest } = useWorld();
@@ -286,8 +301,16 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
     onSend(text.trim());
     setText('');
   };
+  const unsent = Boolean(text.trim()) && text !== start;
+  const quit = async () => {
+    if (!await letsGo(unsent)) return;
+    setText('');
+    field.current?.blur();
+    onQuit?.();
+  };
+  const sends = useSends(done);
   return (
-    <form className="remark-field" data-full={text.trim() ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
+    <form className="remark-field" data-full={text.trim() ? '' : undefined} data-unsent={unsent ? '' : undefined} onSubmit={(event) => { event.preventDefault(); done(); }}>
       <textarea
         ref={field}
         rows={1}
@@ -298,8 +321,9 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (composing(event)) return;
-          if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); done(); }
-          if (event.key === 'Escape') { event.stopPropagation(); setText(''); field.current?.blur(); onQuit?.(); }
+          sends.onKeyDown(event);
+          // The same press would close the question it opens.
+          if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); void quit(); }
           // As one calls somebody anywhere else.
           if (event.key === '@' && ask?.agents.length && /(?:^|\s)$/u.test(text.slice(0, event.currentTarget.selectionStart))) { event.preventDefault(); setChoosing(true); }
         }}
@@ -309,7 +333,7 @@ function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label:
         <div className="remark-send">
           {ask && <Whom ask={ask} open={choosing} onOpen={(open) => { setChoosing(open); if (!open) field.current?.focus({ preventScroll: true }); }} />}
           {nameless && <input ref={caller} value={name} aria-label={t('Your name')} placeholder={t('Your name')} maxLength={40} autoComplete="name" onChange={(event) => setName(event.target.value)} />}
-          <Button type="submit" kind="main" disabled={!text.trim()}>{send}</Button>
+          <Button type="submit" kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={!text.trim()}>{send}</Button>
         </div>
       )}
     </form>
@@ -323,12 +347,21 @@ function Entry({ remark, active, face, tools, waits = false, children }: Seen & 
   const [editing, setEditing] = React.useState(false);
   const mine = isMine(world, remark);
   const may = useMay(remark.post);
-  const answers = sync.remarks.filter(({ parent }) => parent === remark.id);
+  const answered = () => sync.remarks.filter(({ parent }) => parent === remark.id);
+  const answers = answered();
   // The answers go with it, and those of others are not theirs to delete.
-  const goes = may('delete') || (mine && answers.every((answer) => isMine(world, answer)));
+  const goesWith = (all: Remark[]) => may('delete') || (mine && all.every((answer) => isMine(world, answer)));
+  const goes = goesWith(answers);
+  const drop = async () => {
+    if (!await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) return;
+    // Somebody can have answered while it was asked.
+    const all = answered();
+    if (goesWith(all)) remove(sync, 'remark', remark.id, { along: all.map(({ id }) => id) });
+    else say(t('Already answered'), { bad: true });
+  };
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(goes ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => remove(sync, 'remark', remark.id, { along: answers.map(({ id }) => id) }) }] : []),
+    ...(goes ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => void drop() }] : []),
   ];
   return (
     <div className="remark-entry">
@@ -386,13 +419,22 @@ function useEnds(thread: Thread | undefined, editor: Editor | null, lost: boolea
   const offer = offers(thread);
   // A change is made by whoever may write.
   if (!may(offer ? 'write' : 'suggest')) return null;
-  const end = (then: () => void) => (event: React.MouseEvent) => { event.stopPropagation(); then(); };
+  /** The fields go with it, and what is written in them. */
+  const end = (then: (now: Thread) => void) => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!holdsUnsent(event.currentTarget.closest('.remark, .dock'))) return then(thread);
+    void letsGo(true).then((yes) => {
+      // Somebody else may have ended it while it was asked.
+      const first = world.sync.remarks.find(({ id }) => id === thread.first.id);
+      if (yes && first && !first.closed) then({ ...thread, first });
+    });
+  };
   return {
     offer,
     stuck: Boolean(thread.first.edit) && (!editor || lost),
-    drop: end(() => close(world, thread, 'left')),
-    accept: end(() => take(world, editor, [thread])),
-    done: end(() => close(world, thread, 'done')),
+    drop: end((now) => close(world, [now], 'left')),
+    accept: end((now) => take(world, editor, [now])),
+    done: end((now) => close(world, [now], 'done')),
   };
 }
 
@@ -557,7 +599,7 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
       {changes.length > 1 && may('write') && (
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
-          <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
+          <Button onClick={() => close(world, changes, 'left')}>{t('Reject all')}</Button>
           <Button kind="plain" disabled={!editor} onClick={() => take(world, editor, changes)}>{t('Accept all')}</Button>
         </div>
       )}
@@ -602,6 +644,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const thread = order[index];
   const lost = Boolean(thread?.first.start) && !at.has(thread!.first.id);
   const ends = useEnds(draft ? undefined : thread, editor, lost);
+  // By those that are there once it is known that what was written may go.
+  const step = useLatest((by: number) => { const next = order[index + by]; if (next) onActive(next.first.id); });
   const last = React.useRef(0);
   React.useEffect(() => {
     // Done with one: on to what came after it.
@@ -653,6 +697,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
+  const leave = (then: () => void) => void letsGo(holdsUnsent(sheet.current)).then((yes) => { if (yes) then(); });
   const halt = () => {
     const text = editor && scrollerOf(editor.view.dom);
     if (!text) return;
@@ -665,7 +710,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-top">
         {about ? <p className="remark-quote">{about}</p> : <b>{t(change ? 'Suggested change' : 'Comment@margin')}</b>}
         {ends && !ends.offer && <Button icon="check" onClick={ends.done}>{t('Resolve')}</Button>}
-        <Button icon="close" label={t('Collapse')} onClick={quit} />
+        <Button icon="close" label={t('Collapse')} onClick={() => leave(quit)} />
       </div>
       {!draft && <div key={thread!.first.id} className="dock-said"><Talk thread={thread!} active lost={lost} whole face={FACE} /></div>}
       {ends?.offer && (
@@ -677,9 +722,9 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-foot">
         {!draft && order.length > 1 && (
           <div className="dock-way">
-            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => onActive(order[index - 1]!.first.id)} />
+            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => leave(() => step(-1))} />
             <span>{index + 1} / {order.length}</span>
-            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => onActive(order[index + 1]!.first.id)} />
+            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => leave(() => step(1))} />
           </div>
         )}
         {draft ? <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={quit} /> : <Reply key={thread!.first.id} thread={thread!} />}

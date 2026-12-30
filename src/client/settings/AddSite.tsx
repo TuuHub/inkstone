@@ -125,12 +125,13 @@ export function AddSite() {
         if (whole && whole.posts.length) {
           const onStep = (done: number) => setStep(`${done}/${whole.posts.length}`);
           onStep(0);
-          const { posts, skipped, numbered, away } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep });
+          const { posts, skipped, numbered, away, full } = await bring(world, whole, found!.address, space, { fetchFiles: true, adopt: true, onStep });
           say(sentence([
             t('Imported {n} post|Imported {n} posts', { n: posts }),
             ...(skipped.length ? [t('Skipped: {names}', { names: listed(skipped) })] : []),
             ...(numbered.length ? [t('New address: {names}', { names: listed(numbered) })] : []),
             ...(away ? [t('{n} file still at the old site|{n} files still at the old site', { n: away })] : []),
+            ...(full ? [t('Storage full')] : []),
           ]));
         }
       }

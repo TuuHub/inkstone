@@ -19,6 +19,7 @@ import { useAllows } from './library.tsx';
 import { Area, Choose, Line, NoAnswer } from './parts.tsx';
 import { go, to } from './route.ts';
 import { money, PlayButton, troubleOf } from './Speech.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, say, useLatest } from './ui/ui.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
@@ -114,7 +115,14 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
     while (index < list.length - 1 && to >= list[index]!.seconds) { to -= list[index]!.seconds; index += 1; }
     hear(`all ${body}`, list, index, to);
   };
-  const giveOut = () => void api.readOut(body).then(() => { say(t('Readers have it now')); askAgain(ask.reading(body)); }, failed);
+  const giveOut = async () => {
+    if (!await sure(t('Update the published post?'), t('Update'), t('Readers hear it at once'), undefined, 'main')) return;
+    await api.readOut(body).then(({ ok }) => {
+      // Not when it was unpublished meanwhile.
+      if (ok) say(t('Readers have it now')); else failed();
+      askAgain(ask.reading(body));
+    }, failed);
+  };
 
   if (!ready && !parts.some(({ url }) => url)) {
     return (
@@ -158,7 +166,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
             <span>{row === 'all' ? `${clock(now)} / ${clock(total)}` : clock(total)}</span>
           </div>
         )}
-        {trouble && !making && <p className="speech-bad" role="alert">{troubleOf(trouble)}{trouble.kind === 'missing' || trouble.kind === 'key' || trouble.kind === 'limit' ? manages && <button type="button" onClick={() => go(to.settings('speech'))}>{t('Open settings')}</button> : null}</p>}
+        {trouble && !making && <p className="speech-bad" role="alert">{troubleOf(trouble)}{trouble.kind === 'missing' || trouble.kind === 'key' || trouble.kind === 'limit' ? manages && <button type="button" onClick={() => go(to.settings('speech'))}>{t('Open settings')}</button> : trouble.kind === 'full' && !left.parts && makes ? <button type="button" onClick={() => void make()}>{t('Try again')}</button> : null}</p>}
         {(left.parts > 0 || making > 0) && (
           <div className="speech-left">
             <span>{making ? t('Generating, {n} left', { n: Math.max(making, left.parts) }) : <>{t('About {time}', { time: left.seconds < 60 ? t('{n} s', { n: Math.max(1, Math.round(left.seconds)) }) : t('{n} min', { n: Math.round(left.seconds / 30) / 2 }) })}{left.cost !== null && t(', {cost}', { cost: money(left.cost) })}</>}</span>
@@ -166,7 +174,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
           </div>
         )}
         {!left.parts && !making && whole && makes && (readers === 'none' || readers === 'other') && (
-          <div className="speech-left"><span>{readers === 'none' ? t('Not in the published post yet') : t('The published post has an earlier reading')}</span><Button kind="main" onClick={giveOut}>{t('Update post')}</Button></div>
+          <div className="speech-left"><span>{readers === 'none' ? t('Not in the published post yet') : t('The published post has an earlier reading')}</span><Button kind="main" onClick={() => void giveOut()}>{t('Update post')}</Button></div>
         )}
       </div>
     </div>

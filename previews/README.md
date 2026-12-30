@@ -13,12 +13,17 @@ replaces it, and it is gone when the pull request is closed.
 3. `door.ts` lets people in, and lists what is open: the branch, how its workflows
    stand, and its preview. Traefik asks it about every request to a preview.
 
+Half an hour after somebody last used one (`SLEEP`), it is stopped, and takes no memory.
+Whoever opens it waits a few seconds until it runs again, with what was written in it.
+A tab that lies open in the background keeps none awake and wakes none: load it again.
+
 An address is called after the title, as in `draw-on-a-board-by-hand-inkstone`, and
 after the branch where the title has no Latin letters. It stays as it was first,
 also when the title is changed.
 
-One that has conflicts with main is built once they are solved, as GitHub runs
-nothing for it before.
+GitHub runs nothing for one that has conflicts with main, or that nobody pushes to.
+Under Actions, Preview, *Run workflow* builds all whose newest commit does not run,
+or those whose numbers are given.
 
 GitHub has no key to the server. What comes from a fork is not built: whoever has
 read it can push it to a branch here.
@@ -35,9 +40,10 @@ read it can push it to a branch here.
   preview never learns who opened it, and cannot use it elsewhere.
 - Removing somebody, or signing out, ends that at once.
 - Agents reach `/mcp` and `/v1` of a preview with the key of a copy, as in the demo.
-- A preview has a processor and 640 MB, writes only to memory, and is in a network
-  with nothing but the others and Traefik. It can reach the internet, and what the
-  server itself listens on. So it is for branches of people who may push here.
+- A preview has a processor and 640 MB. What it writes goes when it does, and one
+  that writes more than 512 MB is made anew. It is in a network with nothing but the
+  others and Traefik. It can reach the internet, and what the server itself listens
+  on. So it is for branches of people who may push here.
 
 ## Setting it up
 

@@ -6,6 +6,7 @@ import * as React from 'react';
 import { newLook } from '#core/shared/face/address.ts';
 import type { GuestDoor } from '#core/shared/protocol.ts';
 import { t } from '#core/shared/words.ts';
+import { lookAgain } from './again.ts';
 import { api, Refused } from './api.ts';
 import { Door, Host, Large, Mistake, NO_SECRET, Title, You } from './Door.tsx';
 import { goInside, WAITS_MS } from './guest.ts';
@@ -143,12 +144,8 @@ function Who({ of: key, door, onAgain, known }: Step & { known: boolean }) {
 
 /** It looks again and again, and goes in by itself. */
 function Waits({ door, onAgain }: Step) {
-  React.useEffect(() => {
-    const look = () => { if (document.visibilityState === 'visible') onAgain(); };
-    const timer = window.setInterval(look, WAITS_MS);
-    document.addEventListener('visibilitychange', look);
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', look); };
-  }, [onAgain]);
+  const look = useLatest(onAgain);
+  React.useEffect(() => lookAgain(look, () => WAITS_MS).stop, [look]);
   return (
     <Door ink={0.6}>
       <div className="door-ask" role="status">

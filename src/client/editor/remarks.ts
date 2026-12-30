@@ -7,7 +7,7 @@ import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type Sche
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
 
 import type { Edit } from '#core/shared/model.ts';
 import { findPlace, makePlace, type Quoted, type Range } from '#text/places.ts';
@@ -27,11 +27,12 @@ const SETTLE_MS = 200;
 /** Blocks that are their words. The others are struck out as a whole. */
 const WRITTEN = new Set(['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
 const TAKEN = 'taken';
-interface UndoItem { meta: Map<unknown, unknown> }
+interface UndoItem { meta: Map<unknown, unknown>; insertions: Parameters<typeof Y.isDeleted>[0] }
 interface UndoHistory {
   undoStack: UndoItem[];
   redoStack: UndoItem[];
   stopCapturing: () => void;
+  undo: () => void;
   on: (event: 'stack-item-popped', listen: (event: { stackItem: UndoItem; type: 'undo' | 'redo' }) => void) => void;
   off: UndoHistory['on'];
 }
@@ -133,10 +134,14 @@ export function placeHere(view: EditorView, fragment: Y.XmlFragment, picked?: Ra
   return { ...makePlace(fragment, doc, range), quote: doc.textBetween(range.from, range.to, '\n').slice(0, 2000) };
 }
 
-/** Makes the changes, as one step to undo. Gives back the ones it made. */
-export function takeEdits(view: EditorView, ids: string[]): string[] {
+/**
+ * Makes the changes, as one step to undo. Gives back the ones it made. `back` takes them back, whatever was written
+ * beside them since, and says whether it could; it is null where the text reads as before, so that there is nothing in it to undo.
+ */
+export function takeEdits(view: EditorView, ids: string[]): { made: string[]; back: (() => boolean) | null } {
   const history = historyOf(view.state);
   history?.stopCapturing();
+  const before = history?.undoStack.at(-1);
   const made: string[] = [];
   for (const id of ids) {
     const now = key.getState(view.state)!;
@@ -153,9 +158,38 @@ export function takeEdits(view: EditorView, ids: string[]): string[] {
       made.push(id);
     } catch { /* the text no longer takes it there */ }
   }
-  history?.undoStack.at(-1)?.meta.set(TAKEN, made);
   history?.stopCapturing();
-  return made;
+  const step = history?.undoStack.at(-1);
+  if (!step || step === before) return { made, back: null };
+  step.meta.set(TAKEN, made);
+  return { made, back: () => takeOut(view, step) };
+}
+
+/** Whether something was written since into a block that came with this step, which would go with it. */
+function isWrittenIn(step: UndoItem, within: Y.XmlFragment): boolean {
+  const came = (id: Y.ID) => Y.isDeleted(step.insertions, id);
+  // Letters typed right behind others become one piece with them, which begins as the step's own.
+  return within.toArray().some((block) => {
+    if (block instanceof Y.XmlElement && isWrittenIn(step, block)) return true;
+    if (!block._item || !came(block._item.id)) return false;
+    for (let item = block._start; item; item = item.right) if (!item.deleted && item.countable && !(came(item.id) && came(item.lastId))) return true;
+    return false;
+  });
+}
+
+/** Undoes this one step, and leaves those after it. Not where that would take along what was written since. */
+function takeOut(view: EditorView, step: UndoItem): boolean {
+  const history = view.isDestroyed ? undefined : historyOf(view.state);
+  const text = view.isDestroyed ? undefined : (ySyncPluginKey.getState(view.state) as { type: Y.XmlFragment } | undefined)?.type;
+  if (!history?.undoStack.includes(step) || !text || isWrittenIn(step, text)) return false;
+  const others = history.undoStack.filter((other) => other !== step);
+  const undone = history.redoStack.length;
+  history.stopCapturing();
+  // Alone: where nothing is left of it to undo, the next one would go instead.
+  history.undoStack = [step];
+  history.undo();
+  history.undoStack = others;
+  return history.redoStack.length > undone;
 }
 
 export interface RemarksOptions {

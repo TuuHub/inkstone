@@ -47,7 +47,7 @@ export class Wants {
 
   constructor(private db: Database, private auth: Auth, private tell: (wants: Want[]) => void) {
     // One that was cut short by a stop is put to the owner again.
-    db.exec("UPDATE wants SET state = 'waits' WHERE state = 'doing'");
+    db.query("UPDATE wants SET state = 'waits' WHERE state = 'doing'").run();
   }
 
   /**
@@ -73,10 +73,22 @@ export class Wants {
     return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
   }
 
+  /** Which posts were meant when this agent asked for the same several to be deleted before, and may still ask what came of it. */
+  meant(agent: Agent, given: Input): string[] | null {
+    this.tidy();
+    const row = this.db.query<{ posts: string }, [string, string]>('SELECT posts FROM wanted_together WHERE agent = ? AND input = ?').get(agent.id, inOrder(given));
+    return row && JSON.parse(row.posts) as string[];
+  }
+
+  mean(agent: Agent, given: Input, posts: unknown[]): void {
+    this.db.query('INSERT OR REPLACE INTO wanted_together (agent, input, posts) VALUES (?, ?, ?)').run(agent.id, inOrder(given), JSON.stringify(posts));
+  }
+
   /** What nobody needs to know any more goes. */
   private tidy(): number {
     const now = Date.now();
     this.db.query('DELETE FROM wants WHERE said_at < ? OR (heard_at < ? AND state <> ?)').run(now - DAY, now - ONCE_MORE, 'no');
+    this.db.query("DELETE FROM wanted_together WHERE NOT EXISTS (SELECT 1 FROM wants, json_each(wanted_together.posts) AS one WHERE wants.agent = wanted_together.agent AND wants.tool = 'delete' AND wants.post = one.value)").run();
     return now;
   }
 

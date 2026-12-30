@@ -56,7 +56,8 @@ async function shrink(file: File, edge = LONG_EDGE): Promise<{ blob: Blob; w: nu
     // An SVG has no pixels until it is drawn.
     const image = new Image();
     image.src = URL.createObjectURL(file);
-    await image.decode();
+    // What no picture can be made of is not one that failed to be sent.
+    await image.decode().catch(() => { throw said(whyNot(file, t('This picture'))); });
     return image;
   });
   const [width, height] = bitmap instanceof HTMLImageElement ? [bitmap.naturalWidth, bitmap.naturalHeight] : [bitmap.width, bitmap.height];
@@ -211,10 +212,12 @@ const said = (message: string) => Object.assign(new Error(message), { name: 'Sai
 
 const NOT_HERE = t('A demo takes no files');
 /** Said when a picture could not be sent at once. */
-export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : error instanceof Error && error.name === 'Said' ? error.message : t('Upload failed, try again'));
+export const whyNotSent = (error: unknown): string => (error instanceof Refused && error.data.error === 'demo' ? NOT_HERE : error instanceof Refused && error.data.error === 'full' ? t('Storage full') : error instanceof Error && error.name === 'Said' ? error.message : t('Upload failed, try again'));
 
 let sync: Sync | null = null;
 let sending = false;
+/** Asked while that was so: what was kept meanwhile is not among what it went to read. */
+let asked = false;
 
 export function startFiles(with_: Sync): void {
   sync = with_;
@@ -234,7 +237,8 @@ export function startFiles(with_: Sync): void {
 export const filesWaiting = async (): Promise<boolean> => (await store<Waiting[]>('readonly', (files) => files.getAll())).some(({ blob }) => blob);
 
 export async function sendWaiting(): Promise<void> {
-  if (sending || !sync) return;
+  if (!sync) return;
+  if (sending) { asked = true; return; }
   sending = true;
   let again = false;
   try {
@@ -248,7 +252,7 @@ export async function sendWaiting(): Promise<void> {
         await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));
         await settleFiles(body);
       } catch (error) {
-        if (error instanceof Refused && [400, 403, 413, 415].includes(error.status)) troubles.set(id, error.status === 413 ? t('File too large') : error.data.error === 'demo' ? NOT_HERE : t('Unsupported format'));
+        if (error instanceof Refused && [400, 403, 413, 415].includes(error.status)) troubles.set(id, error.data.error === 'full' ? t('Storage full') : error.status === 413 ? t('File too large') : error.data.error === 'demo' ? NOT_HERE : t('Unsupported format'));
         else again = true;
       }
       tell();
@@ -256,6 +260,7 @@ export async function sendWaiting(): Promise<void> {
   } finally {
     sending = false;
   }
+  if (asked) { asked = false; void sendWaiting(); }
   if (again) window.setTimeout(() => void sendWaiting(), 15_000);
 }
 

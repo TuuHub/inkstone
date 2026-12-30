@@ -7,7 +7,7 @@ import { mayAt, seesPost } from '../shared/may.ts';
 import { isPerson, isZone, OWNER, type Post } from '../shared/model.ts';
 import { gather, type Need } from '../shared/needs.ts';
 import type { Prefs } from '../shared/prefs.ts';
-import type { Knock, Want } from '../shared/protocol.ts';
+import type { Knock, SyncAction, Want } from '../shared/protocol.ts';
 import { tellIn, TONGUES, type Tongue } from '../shared/words.ts';
 import { hash, type Auth } from './auth.ts';
 import type { Database } from './db.ts';
@@ -16,18 +16,21 @@ import { chatOf, isPlace, newSecret, sendTo, tellAt } from './letters.ts';
 import type { Line } from './lines.ts';
 import type { Member, People } from './people.ts';
 import { isSubscription, Push, type Subscription } from './push.ts';
+import { FEW, packedIn } from './packed.ts';
 import { Rounds } from './rounds.ts';
 import type { Store } from './store.ts';
 
 /** Several things that change at once are looked at once. */
 const SOON_MS = 5_000;
+/** With more than this since the last look, looking is less than going through it. */
+const MANY = 200;
 /** What could not be looked at is looked at again after so long. */
 const AGAIN_MS = 60_000;
 /** Somebody who writes one comment often writes another. */
 const SETTLES_MS = 60_000;
 const HOUR = '09:00';
 /** A page says that somebody is there every half a minute. */
-const AWAKE_MS = 75_000;
+export const AWAKE_MS = 75_000;
 const MOST = 10;
 /** Of what somebody wrote, as much as a phone shows. */
 const LONG = 240;
@@ -42,6 +45,10 @@ interface Word { kind: 'due' | 'comment' | 'agent' | 'late' | 'person' | 'test';
 /** One thing there is to hear of. `ripe`: from when on. */
 interface Matter { key: string; ripe: number; wanted: boolean; group: string; say: (all: Matter[]) => Word; need?: Need }
 export interface Whence { zone: string; tongue: string }
+/** How long the log was, and who waited for the owner's word. */
+interface Seen { sync: number; asks: string }
+
+const isHeardOf = ({ model, op, set }: SyncAction): boolean => model === 'remark' || (model === 'post' && (op === 'delete' || ['asked', 'due', 'deferred', 'archivedAt', 'space'].some((field) => field in set)));
 
 const inZone = (zone: string, at: number) => {
   const part = Object.fromEntries(new Intl.DateTimeFormat('en-u-ca-gregory-nu-latn', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(at).map(({ type, value }) => [type, value]));
@@ -69,7 +76,17 @@ export function barkAt(address: string): { url: string; key: string } | null {
 
 export class Reminders {
   /** When there is something to look at, if ever. Whoever keeps the time looks here. */
-  next: number | null = null;
+  get next(): number | null { return this.due; }
+  /** Written down where it wakes up all the time, or it would have to look each time. */
+  set next(at: number | null) {
+    this.due = at;
+    if (this.kept === at) return;
+    if (packedIn(this.db).put('reminders', at ?? 0, this.seen())) this.kept = at;
+  }
+  /** What there was by then. What came later and is not in what was put by has yet to be looked at. */
+  private seen = (): Seen => ({ sync: this.store.last(), asks: [...this.wants(), ...this.knocks()].map(({ id }) => id).join() });
+  private due: number | null = null;
+  private kept: number | null = null;
   private rounds: Rounds;
   readonly push: Push;
 
@@ -85,9 +102,7 @@ export class Reminders {
       if (trouble === undefined) this.drop(way); else this.note(way, trouble);
       return trouble;
     }, reach.waits);
-    store.onActions((actions) => {
-      if (actions.some(({ model, op, set }) => model === 'remark' || (model === 'post' && (op === 'delete' || ['asked', 'due', 'deferred', 'archivedAt', 'space'].some((field) => field in set))))) this.soon();
-    });
+    store.onActions((actions) => { if (actions.some(isHeardOf)) this.soon(); });
   }
 
   get busy(): boolean { return this.rounds.busy; }
@@ -98,9 +113,19 @@ export class Reminders {
   }
 
   resume(): void {
-    this.db.exec('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)');
+    this.db.query('DELETE FROM reminders WHERE way NOT IN (SELECT id FROM ways)').run();
     this.rounds.resume();
-    this.soon();
+    // With nowhere to say anything there is nothing to look for, and what was put by is of no use.
+    if (!this.db.query('SELECT 1 FROM ways LIMIT 1').get()) return;
+    const kept = packedIn(this.db).get<Seen | null>('reminders');
+    if (kept) this.due = this.kept = kept.upTo || null;
+    if (!kept?.it || this.isBehind(kept.it)) this.soon();
+    else if (this.store.last() - kept.it.sync > FEW) packedIn(this.db).put('reminders', kept.upTo, this.seen());
+  }
+  /** Something came, and that it is to be looked at could not be put by. */
+  private isBehind({ sync, asks }: Seen): boolean {
+    const since = this.store.fewSince(sync, MANY);
+    return since === null || since.some(isHeardOf) || asks !== this.seen().asks;
   }
 
   // --- Where to ------------------------------------------------------------------
@@ -235,13 +260,14 @@ export class Reminders {
   /** Costs nothing while there is nothing to look at. */
   run(now = Date.now()): void {
     if (this.next === null || now < this.next) return;
-    this.next = null;
+    // Or what waits would be forgotten until something else comes, if this goes wrong.
+    let next: number | null = now + AGAIN_MS;
     try {
+      this.due = null;
       for (const { person } of this.db.query<{ person: string }, []>('SELECT DISTINCT person FROM ways').all()) this.lookFor(person, now);
-    } catch (error) {
-      // Or what waits would be forgotten until something else comes.
-      this.next = now + AGAIN_MS;
-      throw error;
+      next = this.due;
+    } finally {
+      this.next = next;
     }
   }
 
@@ -265,15 +291,15 @@ export class Reminders {
       const word = JSON.stringify(all[0]!.say(all));
       for (const { id } of ways) this.rounds.add(id, word);
     }
-    this.db.query('UPDATE reminded SET known = ? WHERE person = ?').run(JSON.stringify(knows), person);
-    if (next !== Infinity) this.next = Math.min(this.next ?? Infinity, next);
+    if (JSON.stringify(knows) !== JSON.stringify(known)) this.db.query('UPDATE reminded SET known = ? WHERE person = ?').run(JSON.stringify(knows), person);
+    if (next !== Infinity) this.due = Math.min(this.due ?? Infinity, next);
   }
 
   /** All that waits for them, and the days that are still to come. */
   private matters(me: Member, zone: string, say: ReturnType<typeof tellIn>, now: number): Matter[] {
     const { store, people } = this;
     const { day: today } = inZone(zone, now);
-    const { remind } = this.likes(me.id);
+    const { remind, remindJoin } = this.likes(me.id);
     const posts = store.list('post').filter((post) => seesPost(me, post));
     const notes = new Set(store.list('space').filter(({ kind }) => kind === 'notes').map(({ id }) => id));
     const nameOf = (by: string) => (!isPerson(by) ? by : by === OWNER ? this.auth.person(OWNER)?.name || store.settings.name : people.called(by)) || say('Somebody');
@@ -320,7 +346,7 @@ export class Reminders {
     if (me.id === OWNER) {
       for (const { id, place, name } of this.knocks()) {
         const about = store.get('post', place);
-        one(`knock:${id}`, true, { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
+        one(`knock:${id}`, remindJoin, { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
       }
       for (const { id, agent, what, post } of this.wants()) {
         const about = post === null ? null : store.get('post', post);

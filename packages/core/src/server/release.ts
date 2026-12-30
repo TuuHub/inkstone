@@ -16,6 +16,7 @@ import type { Config } from './config.ts';
 import type { Heading } from './headings.ts';
 import { contentOf, inPieces, type Out } from './out.ts';
 import type { Outlets } from './outlets.ts';
+import { packedIn } from './packed.ts';
 import { accessOf, type Access } from './paid.ts';
 import { looksIn } from './people.ts';
 import type { Sites } from './sites.ts';
@@ -164,6 +165,9 @@ export class Releases {
 
   /** What went out before blocks were finished here, as far as nobody has written on since. */
   private async catchUp(): Promise<void> {
+    const packed = packedIn(this.store.db);
+    // Whatever goes out from here on is finished.
+    if (packed.get('blocks')) return;
     const revisions = this.store.revisions();
     for (const { post: id, content: was } of this.store.db.query<{ post: string; content: string }, []>('SELECT post, content FROM published').all()) {
       const all = contentOf(this.store.db, id, was);
@@ -173,6 +177,7 @@ export class Releases {
       await this.ready(post);
       if (JSON.stringify(this.out.whole(id)) === all) this.out.change(id, this.composeOut(post, content.release, content.updatedAt));
     }
+    packed.put('blocks', 0, true);
   }
 
   private read(post: Post, { revisions = {}, texts = {} }: Sighting = {}): Read[] {
@@ -212,18 +217,22 @@ export class Releases {
    * `behind`: what they had is too old to be told, so they have to look again.
    * `still`: whether it is wanted yet, once everything for it is there.
    */
-  async publish(id: string, by: string, seen: Sighting = {}, still = () => true): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
+  async publish(id: string, by: string, seen: Sighting = {}, still: (post: Post) => boolean = () => true): Promise<{ release: string } | { issues: Issue[] } | { behind: true } | null> {
     const turn = this.asked += 1;
     const now = this.outgoing(id);
-    const post = now && seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
-      : now && seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
-    if (!post) return null;
+    if (!now) return null;
+    const looked = seen.fields ? { ...now, ...Object.fromEntries(Object.entries(seen.fields).filter(([key]) => isField('post', key))) }
+      : seen.sync !== undefined ? this.store.then('post', id, seen.sync) : now;
+    if (!looked) return null;
+    // What was read can supply the words, but a move gives them their place and address.
+    const post = { ...looked, id: now.id, space: now.space, slug: looked.space === now.space ? looked.slug : now.slug };
     const texts = this.read(post, seen);
     if (texts.some(({ gone }) => gone)) return { behind: true };
     await this.ready(post, texts);
-    // While others were asked it may have been moved to where nothing goes out from.
+    // While others were asked it may have moved, or the caller's permission may have changed.
     const here = this.outgoing(id);
-    if (!here || !still()) return null;
+    if (!here || !still(here)) return null;
+    if (here.space !== post.space) return { behind: true };
     // What was asked for after this and is done already has the last word. Null when that was to take it back.
     if ((this.done.get(id) ?? 0) > turn) return here.live && { release: here.live.release };
     const issues = checkPost(post, texts, this.shelf.now.grammar, this.fields(post)).filter((issue) => issue.level === 'stop');
@@ -240,11 +249,11 @@ export class Releases {
   }
 
   /** A post brought in from elsewhere that readers already have: nothing to send. */
-  async adopt(id: string, by: string): Promise<boolean> {
+  async adopt(id: string, by: string, still: (post: Post) => boolean = () => true): Promise<boolean> {
     const before = this.store.get('post', id);
     if (before) await this.ready(before);
     const post = this.store.get('post', id);
-    if (!post || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
+    if (!post || !still(post) || post.space !== before?.space || post.live || !post.slug || !post.publishedAt || this.store.kindOf(post) !== 'site') return false;
     const { release, url } = this.record(post, this.read(post), by);
     this.store.add('release', release, { post: id, space: post.space, kind: 'publish', by, url, state: 'live', error: null, liveAt: post.publishedAt });
     this.store.backdate(id, post.publishedAt);

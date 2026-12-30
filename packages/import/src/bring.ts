@@ -61,6 +61,13 @@ function settleCaption(caption: Element, page: Document): void {
   if (!words(caption) && !caption.querySelector('img')) caption.remove();
 }
 
+/** What stands in a figure that is neither its pictures nor its caption, nor in a figure of its own. */
+const beside = (box: Element, caption: Element | null): Node[] => [...box.childNodes].flatMap((node) => {
+  if (node === caption || /^(?:IMG|FIGURE)$/u.test(node.nodeName)) return [];
+  if (node.nodeType === ELEMENT && (node as Element).querySelector('img, figcaption, figure')) return beside(node as Element, caption);
+  return node.textContent?.trim() ? [node] : [];
+});
+
 function gallery(page: Document, images: HTMLImageElement[], caption: Element | null, width: string): HTMLElement {
   const row = make(page, 'div', { class: 'kg-gallery-row' });
   const said = images.map((image) => words(image.closest('figure, li, dl, .gallery-item')?.querySelector('figcaption, .gallery-caption, .blocks-gallery-item__caption')));
@@ -205,7 +212,8 @@ function liftImages(root: ParentNode, page: Document): void {
       if (!isPicture(node)) { piece.push(node); continue; }
       end();
       const image = node.nodeName === 'IMG' ? node as Element : (node as Element).querySelector('img')!;
-      const link = image.closest('a');
+      // A link around the whole line stays where it is: it cannot go into what stands in it.
+      const link = line.contains(image.closest('a')) ? image.closest('a') : null;
       const figure = make(page, 'figure', { class: `kg-card kg-image-card ${widthOf(image)}` }, link ?? image);
       let next = index + 1;
       while (isGap(nodes[next])) next += 1;
@@ -305,6 +313,18 @@ export function bring(root: HTMLElement, { mark: own = NO_MARK, keep = false }: 
     if (mark) (frame.closest('figure') ?? frame).replaceWith(make(page, 'p', {}, mark));
   }
 
+  // Words beside a picture are what is said of it, or stand under it where something is said already.
+  for (const figure of [...root.querySelectorAll('figure:not(.kg-card:not(.kg-image-card))')].reverse()) {
+    if (figure.querySelector('table, pre, blockquote, video, audio, iframe')) continue;
+    // One around nothing, or around a picture that has its own, says nothing.
+    const pictures = figure.querySelectorAll('img').length;
+    if (!pictures || (pictures === 1 && figure.querySelector('figure'))) { unwrap(figure); continue; }
+    const caption = figure.querySelector(':scope > figcaption') ?? figure.querySelector('figcaption');
+    const said = beside(figure, caption).flatMap((node) => (node.nodeName === 'FIGCAPTION' ? [...node.childNodes] : [node]));
+    if (!said.length) continue;
+    const line = make(page, caption ? 'p' : 'figcaption', {}, ...said);
+    if (caption) figure.after(line); else { figure.append(line); settleCaption(line, page); }
+  }
   // A figure is a box around one thing. Around anything but a picture, a film or a frame it says nothing.
   for (const figure of root.querySelectorAll('figure')) {
     const held = figure.querySelector('table, pre, blockquote');
@@ -313,7 +333,7 @@ export function bring(root: HTMLElement, { mark: own = NO_MARK, keep = false }: 
     if (held && !figure.querySelector('video, audio, iframe')) {
       // A block of code has a place for the name of its file.
       if (figure.matches('.kg-code-card') && caption && words(caption).length <= 100 && !caption.querySelector('a')) continue;
-      if (held.matches('table') && figure.querySelectorAll('table').length === 1 && caption && words(caption).length <= 300 && !caption.querySelector('a') && !held.querySelector('caption')) {
+      if (held.matches('table') && figure.querySelectorAll('table').length === 1 && caption && !caption.contains(held) && words(caption).length <= 300 && !caption.querySelector('a') && !held.querySelector('caption')) {
         held.prepend(make(page, 'caption', {}, words(caption)));
         caption.remove();
       } else if (caption) caption.replaceWith(make(page, 'p', {}, ...caption.childNodes));

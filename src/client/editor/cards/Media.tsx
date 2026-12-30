@@ -5,7 +5,8 @@ import * as React from 'react';
 import { aboutFile, nameAt, PAPER_ENDINGS, titleFrom, withName } from '#core/shared/attachments.ts';
 import { FILES } from '#core/shared/text/nodes.ts';
 import { AudioNode, FileNode, VideoNode, type FileFace, type FileOptions, type Width } from '#text/cards.ts';
-import { embedOf } from '#import/embeds.ts';
+import { embedOf, leadsOn } from '#import/embeds.ts';
+import { api } from '../../api.ts';
 import { musicFromAddress } from '#text/songs.ts';
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -133,6 +134,12 @@ function AudioView(props: NodeViewProps) {
             const known = embedOf(address);
             if (song) card.become({ type: 'music', attrs: song });
             else if (known) card.become({ type: 'embed', attrs: known });
+            else if (leadsOn(address)) {
+              return api.player(address).catch(() => null).then((player) => {
+                if (player) card.become(player);
+                return player ? null : t('Cannot be embedded');
+              });
+            }
             else updateAttributes({ src: address });
             return null;
           }}

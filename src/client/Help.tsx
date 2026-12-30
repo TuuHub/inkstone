@@ -11,7 +11,7 @@ import type { SlashItem } from './editor/Slash.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { useWorld } from './library.tsx';
 import { KEYS } from './shortcuts.ts';
-import { Button, composing, Dialog, isKeys, Keys, say, useMore } from './ui/ui.tsx';
+import { Button, CopyButton, composing, Dialog, isKeys, Keys, say, useMore } from './ui/ui.tsx';
 
 /** `how`: what is written, or the keys for it as they are now. */
 interface Entry { id: string; label: string; how: string | (() => string); words: string[]; icon: React.ReactNode; item?: SlashItem }
@@ -113,7 +113,7 @@ export function Help({ onClose }: { onClose: () => void }) {
                 <div key={index} className="answer-text">
                   <pre>{part.markdown}</pre>
                   <div>
-                    <Button icon="copy" label={t('Copy')} onClick={() => void navigator.clipboard.writeText(part.markdown).then(() => say(t('Copied')))} />
+                    <CopyButton label={t('Copy')} text={part.markdown} />
                     {here && <Button kind="plain" onClick={() => take(part.nodes)}>{t('Insert')}</Button>}
                   </div>
                 </div>

@@ -16,7 +16,7 @@ export function Head({ sideOpen, back: before, middle, end, children }: { sideOp
   return (
     <header className="head">
       {/* On a phone there is room for one of them. */}
-      {!(narrow && back) && !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass" onClick={openSide} />}
+      {narrow && !back && !sideOpen && !tabs && <Button icon="sidebar" label={t('Open sidebar')} className="glass" onClick={openSide} />}
       {back && <Button icon="left" label={t('Back')} shortcut={KEYS.back} className="glass" onClick={() => (typeof back === 'function' ? back() : leaveTo(back))} />}
       {children}
       {narrow && middle && <div className="head-middle">{middle}</div>}
@@ -96,11 +96,9 @@ export function useLarge(name: string): [middle: React.ReactNode, large: (node: 
   return [<Middled name={name} className="head-now" data-shown={past || undefined} aria-hidden="true" />, setNode];
 }
 
-/** What closes the sidebar. Beside the page it is put away. On a phone it covers the page, and is closed. */
+/** What closes the sidebar on a phone, where it covers the page. Beside one, the button for that stands still over both. */
 export function Hide({ onHide }: { onHide: () => void }) {
   const narrow = useMedia(NARROW);
-  if (useShell().tabs) return null;
-  return narrow
-    ? <Button icon="close" label={t('Close')} onClick={onHide} />
-    : <Button icon="sidebar" label={t('Hide sidebar')} shortcut={KEYS.side} onClick={onHide} />;
+  const { tabs } = useShell();
+  return narrow && !tabs && <Button icon="close" label={t('Close')} onClick={onHide} />;
 }

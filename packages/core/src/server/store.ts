@@ -11,12 +11,13 @@ import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
 import { pastOf, SPELL_MS, type Past } from '../shared/past.ts';
 import { blanksFor, followed, rulesOf } from '../shared/templates.ts';
-import { changeOf, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
+import { changeOf, isOp, partOf, type Op, type Snapshot, type SyncAction, type Thrown, type Tx } from '../shared/protocol.ts';
 import { BESIDE, watch, type Database, type Watched } from './db.ts';
 import { Heads } from './heads.ts';
 import { Kept, Records, type Row } from './held.ts';
 import type { Change } from './lines.ts';
 import { Mistake } from './mistake.ts';
+import { packedIn } from './packed.ts';
 import { Away, type Missed } from './missed.ts';
 
 type Fields = Record<string, unknown>;
@@ -40,6 +41,8 @@ const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 /** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
 const FRESH_MS = 24 * 60 * 60_000;
 const THINNED_MS = 10 * 60_000;
+/** For so long a yes to what an agent did can be taken back. */
+const KEPT_MS = 24 * 60 * 60_000;
 /** The name of a version is a few words. */
 const NAME_LENGTH = 80;
 /** Whoever takes out this much at once has a version from just before, however new the last one is. */
@@ -71,6 +74,9 @@ const settle = ({ asked, due }: Post, goesOut: boolean): Fields => (goesOut ? {}
 
 const unpacked = ({ state, packed }: { state: Uint8Array; packed: number | null }) => (packed ? new Uint8Array(inflateRawSync(state)) : state);
 
+/** A deleted post. */
+interface Laid extends Omit<Thrown, 'along'> { top: string }
+
 export interface VersionInfo { id: number; title: string; before: string; at: string; wrote: string | null; name: string | null; /** It is how the text is now. */ still: boolean }
 export class Store {
   private listeners = new Set<(actions: SyncAction[]) => void>();
@@ -85,6 +91,7 @@ export class Store {
 
   constructor(db: Database, private now: () => Date = () => new Date()) {
     this.db = watch(db);
+    this.db.onUndone(() => this.loose.clear());
     this.records = new Records(this.db);
     this.heads = new Heads(this.db);
     this.away = new Away(this.db);
@@ -142,7 +149,9 @@ export class Store {
 
   /** The last there ever was, also when its text went for good with its post: a page may still know of it. */
   private lastRev(): number {
-    return this.db.query<{ rev: number | null }, []>("SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT seq FROM sqlite_sequence WHERE name = 'body_updates')").get()?.rev ?? 0;
+    // No text is ever further than this, and there is one row of it.
+    const { rev } = this.db.query<{ rev: number }, []>("SELECT seq AS rev FROM sqlite_sequence WHERE name = 'body_updates'").get() ?? {};
+    return rev ?? this.db.query<{ rev: number | null }, []>("SELECT MAX(rev) AS rev FROM (SELECT rev FROM bodies UNION ALL SELECT seq FROM sqlite_sequence WHERE name = 'body_updates')").get()?.rev ?? 0;
   }
 
   onActions(listen: (actions: SyncAction[]) => void): void { this.listeners.add(listen); }
@@ -191,6 +200,11 @@ export class Store {
 
   since(sync: number): SyncAction[] {
     return this.db.query<LogRow, [number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync`).all(sync).map(toAction);
+  }
+  /** The same where it is not more than so many, or null. */
+  fewSince(sync: number, most: number): SyncAction[] | null {
+    const rows = this.db.query<LogRow, [number, number]>(`SELECT ${LOGGED} FROM log WHERE sync > ? ORDER BY sync LIMIT ?`).all(sync, most + 1);
+    return rows.length > most ? null : rows.map(toAction);
   }
   /** What came of all that happened since, for whoever was away. */
   missed(sync: number): Missed { return this.away.since(sync); }
@@ -284,7 +298,7 @@ export class Store {
    */
   apply(tx: Tx, by = OWNER, all = by === OWNER): SyncAction | { refused: string } {
     if (!TX.test(tx.id) || !ID.test(tx.record) || !isWritable(tx.model)) return { refused: 'id' };
-    if (tx.model === 'settings' && tx.op !== 'update') return { refused: 'op' };
+    if (!isOp(tx.op) || (tx.model === 'settings' && tx.op !== 'update')) return { refused: 'op' };
     const known = this.db.query<LogRow, [string]>(`SELECT ${LOGGED} FROM log WHERE tx = ?`).get(tx.id);
     if (known) return toAction(known);
     const before = this.earlier(tx.id);
@@ -445,15 +459,34 @@ export class Store {
     this.db.query('DELETE FROM late WHERE post = ?').run(id);
     for (const table of ['taken', 'taken_pieces']) this.db.query(`DELETE FROM ${table} WHERE post = ?`).run(id);
     for (const table of ['bodies', 'body_updates', 'versions', 'seen', 'words', 'leads']) this.db.query(`DELETE FROM ${table} WHERE ${TEXTS_OF}`).run(id);
+    this.loose.clear();
+    packedIn(this.db).drop('heads');
   }
 
   /** The deleted posts that can be had back, the latest first, each with those it took along. */
   trash(): Thrown[] {
-    return this.db.query<{ id: string; fields: string; by: string; at: string; along: number }, [string]>(`
-      SELECT id, fields, by, at, (SELECT COUNT(*) FROM trash AS other WHERE other.model = 'post' AND other.top = trash.id AND other.id <> trash.id) AS along
-      FROM trash WHERE model = 'post' AND id = top AND at > ? ORDER BY at DESC, rowid DESC`).all(this.tooOld())
-      .map(({ fields, ...one }) => { const { title, space, ...post } = JSON.parse(fields) as Post; return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space }; });
+    const old = this.tooOld();
+    const all = this.thrown().filter(({ at }) => at > old);
+    const along = new Map<string, number>();
+    for (const { id, top } of all) if (id !== top) along.set(top, (along.get(top) ?? 0) + 1);
+    return all.flatMap(({ id, top, by, at, title, space }) => (id === top ? [{ id, by, at, along: along.get(id) ?? 0, title, space }] : []));
   }
+  /** Every deleted post, the latest first, in as few words as whoever opens a page needs. Of one that another took along, only which that was. */
+  private thrown(): readonly Laid[] {
+    return this.laid.of('', String(this.db.turn('trash')), () => {
+      const packed = packedIn(this.db);
+      const kept = packed.get<Laid[]>('thrown');
+      if (kept) return kept.it;
+      const all = this.db.query<{ id: string; top: string; fields: string | null; by: string; at: string }, []>(`
+        SELECT id, top, CASE WHEN id = top THEN fields END AS fields, by, at FROM trash WHERE model = 'post' ORDER BY at DESC, rowid DESC`).all().map(({ fields, ...one }): Laid => {
+        const { title, space, ...post } = JSON.parse(fields ?? '{}') as Post;
+        return { ...one, title: title || Object.entries(post).find(([key, value]) => key.startsWith('title:') && value)?.[1] as string || '', space };
+      });
+      packed.put('thrown', 0, all);
+      return all;
+    });
+  }
+  private laid = new Kept<readonly Laid[]>(1);
   private tooOld = () => new Date(this.now().getTime() - TRASH_DAYS * 24 * 60 * 60_000).toISOString();
   inTrash(id: string): boolean {
     return this.db.query("SELECT 1 FROM trash WHERE model = 'post' AND id = ? AND at > ?").get(id, this.tooOld()) !== null;
@@ -530,14 +563,18 @@ export class Store {
     return true;
   }
   sweep(changed = false): void {
+    this.letGoKept();
     const old = this.db.transaction(() => this.clear('at <= ?1', this.tooOld()))();
     if (changed || old) for (const listen of this.trashListeners) listen();
   }
+  /** What agents did and somebody kept, once nobody will take that yes back any more. */
+  letGoKept(): void { this.db.query("DELETE FROM agent_edits WHERE kept <> '' AND kept < ?").run(new Date(this.now().getTime() - KEPT_MS).toISOString()); }
   private clear(which: string, value: string): number {
-    const posts = this.db.query<{ id: string }, [string]>(`SELECT id FROM trash WHERE model = 'post' AND (${which})`).all(value);
-    for (const { id } of posts) {
+    const posts = this.db.query<{ id: string; top: string }, [string]>(`SELECT id, top FROM trash WHERE model = 'post' AND (${which})`).all(value);
+    for (const { id, top } of posts) {
       this.wipe(id);
-      this.db.query("DELETE FROM trash WHERE id = ?1 OR (model = 'remark' AND fields ->> 'post' = ?1)").run(id);
+      // What was said beside it lies under the same one.
+      this.db.query("DELETE FROM trash WHERE top = ?2 AND (id = ?1 OR (model = 'remark' AND fields ->> 'post' = ?1))").run(id, top);
     }
     return posts.length;
   }
@@ -729,7 +766,7 @@ export class Store {
   revisions(): Record<string, number> { return JSON.parse(this.saidRevisions()) as Record<string, number>; }
   /** As JSON, of those posts that `isOne` says yes to, and of all texts or only of these. */
   saidRevisions(isOne: (post: string) => boolean = () => true, some?: ReadonlySet<string>): string {
-    const thrown = new Set(this.db.query<{ id: string }, []>("SELECT id FROM trash WHERE model = 'post'").all().map(({ id }) => id));
+    const thrown = new Set(this.thrown().map(({ id }) => id));
     const theirs: string[] = [];
     const { all } = this.heads;
     for (const body of some ?? all.keys()) {
@@ -768,6 +805,9 @@ export class Store {
     Y.applyUpdate(doc, state);
     return doc;
   }
+
+  /** How many updates of a text lie loose, of those that were written in since this began. */
+  private loose = new Map<string, number>();
 
   /** Texts being written in now, so that not every letter has to read the whole of one. */
   private open = new Map<string, { rev: number; doc: Y.Doc }>();
@@ -859,7 +899,9 @@ export class Store {
       const written = this.db.query<{ rev: number }, [string, Uint8Array, string | null, string | null]>(
         'INSERT INTO body_updates (body, data, by, at) VALUES (?, ?, ?, ?) RETURNING rev',
       ).get(body, data, by === 'server' ? null : by, by === 'server' ? null : new Date(Math.min(Date.parse(at) || Infinity, now.getTime())).toISOString())!.rev;
-      const loose = this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM body_updates WHERE body = ?').get(body)!.n;
+      // Counted once, or every letter would go through all those before it.
+      const loose = (this.loose.get(body) ?? this.db.query<{ n: number }, [string, number]>('SELECT COUNT(*) AS n FROM body_updates WHERE body = ? AND rev <> ?').get(body, written)!.n) + 1;
+      this.loose.set(body, loose);
       // Where one row may only be so large, a text that outgrew it stays in its parts.
       if (loose >= FOLD_AFTER) try { this.fold(body); } catch (error) { console.error('Not folded:', body, error); }
       // The log only hears that the post moved, at most once a minute.
@@ -875,16 +917,15 @@ export class Store {
   }
 
   /**
-   * The same text said another way, as when markup from an import becomes
-   * blocks. Only if nobody wrote in the meantime, and readers who had what was
-   * there have what is there now.
+   * Takes a change only if nobody wrote in the meantime. Only a restatement
+   * made by the server can stand in for a revision already out.
    */
-  restate(body: string, data: Uint8Array, rev: number): boolean {
+  restate(body: string, data: Uint8Array, rev: number, by: string): boolean {
     const post = this.get('post', postOfBody(body));
     if (!post || this.revOf(body) !== rev) return false;
-    const next = this.write(body, data, 'server');
+    const next = this.write(body, data, by);
     if (next === null) return false;
-    if (post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
+    if (by === 'server' && post.live?.bodies[body] === rev) this.set('post', post.id, { live: { ...post.live, bodies: { ...post.live.bodies, [body]: next } } });
     return true;
   }
 
@@ -898,6 +939,7 @@ export class Store {
     this.db.query('INSERT INTO bodies (body, rev, state, by, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (body) DO UPDATE SET rev = excluded.rev, state = excluded.state, by = excluded.by, at = excluded.at')
       .run(body, rev, Y.encodeStateAsUpdate(doc), last?.by ?? null, last?.at ?? null);
     this.db.query('DELETE FROM body_updates WHERE body = ? AND rev <= ?').run(body, rev);
+    this.loose.delete(body);
     doc.destroy();
   }
 

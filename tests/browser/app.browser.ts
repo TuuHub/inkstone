@@ -1,11 +1,11 @@
 // What people do most: write, find it again, put it out, look around.
 
-import type { Locator, Page, Route } from '@playwright/test';
-import type { Editor } from '@tiptap/core';
+import type { Locator, Page } from '@playwright/test';
+import type { Editor, JSONContent } from '@tiptap/core';
 
 import { CARD_THEMES } from '../../packages/core/src/shared/card.ts';
 import { SECTIONS } from '../../src/client/route.ts';
-import { copied, expect, FRONT, letCopy, test, textOf } from './page.ts';
+import { copied, expect, FRONT, letCopy, quiet, test, textOf } from './page.ts';
 
 test('a copy that is gone leads back to the first page', async ({ inside: page }) => {
   await page.context().clearCookies();
@@ -449,6 +449,78 @@ test('what was copied to be quoted is a quote with its source, and one step back
   await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
 });
 
+test('a link to music is its player, also when somebody has to be asked where it leads', async ({ inside: page }) => {
+  const EPISODE = 'https://www.xiaoyuzhoufm.com/episode/0123456789abcdef01234567';
+  let hold = Promise.withResolvers<void>();
+  await page.route('**/api/player?*', async (route) => {
+    await hold.promise;
+    const known: Record<string, object> = {
+      'https://163cn.tv/Rain01': { type: 'embed', attrs: { src: 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66', w: null, h: 86 } },
+      [EPISODE]: { type: 'audio', attrs: { src: 'https://a.example/rain.m4a', cover: '' }, content: [{ type: 'text', text: '雨 - Rain', marks: [{ type: 'link', attrs: { href: EPISODE } }] }] },
+    };
+    await route.fulfill({ json: { player: known[new URL(route.request().url()).searchParams.get('url')!] ?? null } });
+  });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  const clear = async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await expect(text.locator('iframe')).toHaveCount(0); };
+  const frame = text.locator('.ed-embed iframe');
+  await text.click();
+  // A sentence of the app's, with an address that says enough.
+  await paste('分享阿湖的单曲《Rain》: https://y.music.163.com/m/song?id=1&userid=2 (来自@网易云音乐)');
+  await expect(frame).toHaveAttribute('src', 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text).toContainText('分享阿湖的单曲');
+  await clear();
+
+  // A short one is a link until the answer is there. Whoever goes on writing is not disturbed.
+  await paste('分享阿湖的单曲《Rain》: https://163cn.tv/Rain01 (来自@网易云音乐)');
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('It rai');
+  hold.resolve();
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.type('ned.');
+  await expect(text.locator('p').last()).toHaveText('It rained.');
+  await expect(text).not.toContainText('163cn.tv');
+  await clear();
+
+  // One undo gives back what was pasted.
+  await paste('https://163cn.tv/Rain01');
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await clear();
+
+  // A podcast without a player for other pages is a sound with its name.
+  await paste(EPISODE);
+  await expect(text.locator('.ed-audio-title a')).toHaveText('雨 - Rain');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('.ed-audio')).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText(EPISODE);
+  await clear();
+
+  // Nothing comes over what was written beside it, and an address without a player stays a link.
+  hold = Promise.withResolvers<void>();
+  await paste('https://163cn.tv/Rain01');
+  await page.keyboard.type(' is rain.');
+  await page.keyboard.press('Enter');
+  await paste('https://163cn.tv/Nobody');
+  const answers = Promise.all(['Rain01', 'Nobody'].map((name) => page.waitForResponse((answer) => answer.url().endsWith(name))));
+  hold.resolve();
+  await answers;
+  await expect(text.locator('p')).toHaveText(['https://163cn.tv/Rain01 is rain.', 'https://163cn.tv/Nobody']);
+  await expect(text.locator('a')).toHaveCount(2);
+  await expect(frame).toHaveCount(0);
+});
+
 test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -559,15 +631,158 @@ test('the version history shows what one version changed, line by line, and brin
   await expect(text).toContainText('We left at seven');
 });
 
-/** An agent changes two words in one line of the first post. */
-const letAgentChange = (page: Page) => page.evaluate(async () => {
+test('a version is not named while the server lacks some of what is on the screen', async ({ inside: page }) => {
+  // The line stands, and what is written does not come through.
+  let isHeld = false;
+  await page.routeWebSocket('**/sync', (line) => {
+    const server = line.connectToServer();
+    line.onMessage((said) => { if (!isHeld || typeof said === 'string') server.send(said); });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('We left at seven.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  isHeld = true;
+  await page.keyboard.type(' It rained.');
+  const named: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'PUT' && request.url().includes('/api/versions/')) named.push(request.url()); });
+  await page.locator('.head').getByRole('button', { name: /^More/u }).click();
+  await page.getByRole('menuitem', { name: 'Version history' }).click();
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  await history.getByRole('button', { name: 'Name this version' }).click();
+  await history.getByRole('textbox', { name: 'Name this version' }).fill('With the rain');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Failed, try again')).toBeVisible({ timeout: 10_000 });
+  expect(named).toEqual([]);
+});
+
+test('a name given to how the text is now goes to that, also where it was another when the history was opened', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('We left at seven.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  const id = new URL(page.url()).pathname.split('/').at(-1)!;
+  const names = async () => ((await (await page.request.get(`/api/versions/${id}`)).json()) as { versions: { name: string | null }[] }).versions.map(({ name }) => name).filter(Boolean);
+  await page.request.put(`/api/versions/${id}`, { headers: { origin: new URL(page.url()).origin }, data: { name: 'First draft' } });
+  await page.locator('.head').getByRole('button', { name: /^More/u }).click();
+  await page.getByRole('menuitem', { name: 'Version history' }).click();
+  const history = page.getByRole('dialog', { name: 'Version history' });
+  await expect(history.getByText('First draft')).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await textOf(other).click();
+  await other.keyboard.press('ControlOrMeta+End');
+  await other.keyboard.type(' It rained.');
+  await expect(textOf(page).first()).toContainText('It rained.');
+  await history.getByRole('button', { name: /^(?:Name this version|Rename)/u }).first().click();
+  await history.getByRole('textbox', { name: 'Name this version' }).fill('With the rain');
+  await page.keyboard.press('Enter');
+  await expect.poll(names).toEqual(['With the rain', 'First draft']);
+});
+
+/** An agent changes something: two words in one line of the first post, if nothing else is said. */
+const letAgentChange = (page: Page, given = { post: 'demo-start', find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }) => page.evaluate(async ({ post, ...edit }) => {
   const ask = async (to: string, body: object, headers = {}) => (await fetch(to, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
   const { key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
   const call = (args: object) => ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: args } }, { Authorization: `Bearer ${key}` });
-  // Two in one line. What it is told first is how things are written here.
-  const change = { post: 'demo-start', edits: [{ find: 'Inkstone is where you write', replace: 'Inkstone was where they write' }] };
+  // What it is told first is how things are written here.
+  const change = { post, edits: [edit] };
   const told = JSON.stringify(await call(change));
   await call({ ...change, conventions_version: /conventions_version: \W+(\w+)/u.exec(told)?.[1] });
+}, given);
+
+test('what an agent changed is marked in the text by itself, and what one writes oneself is not', async ({ inside: page }) => {
+  await letAgentChange(page);
+  const text = textOf(page);
+  const [put, cut] = [text.locator('.ed-put'), text.locator('.ed-cut')];
+  await expect(put).toHaveText(['was', 'they']);
+  await expect(cut).toHaveText(['is', 'you']);
+  // Nobody goes through them yet, so none stands out and the notice is as it was.
+  await expect(text.locator('.ed-here')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' })).toBeVisible();
+  // In the same line, right behind theirs, and taken back again.
+  const line = text.locator('.ed-touched');
+  await line.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' So they said.');
+  await expect(line).toContainText('So they said.');
+  await expect(put).toHaveText(['was', 'they']);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(line).not.toContainText('So they said.');
+  await expect(put).toHaveText(['was', 'they']);
+  // Also once all of it has been asked for anew.
+  await page.keyboard.type(' So they said.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expect(put).toHaveText(['was', 'they']);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' }).click();
+  await expect(put).toHaveCount(0);
+  await expect(text).toContainText('Inkstone was where they write');
+});
+
+test('who does not want them marked by themselves turns that off, and still sees them when they ask', async ({ inside: page }) => {
+  await page.goto('/settings/write');
+  await page.locator('[data-name="Show"]').getByRole('button').click();
+  const saved = page.waitForResponse((answer) => answer.url().endsWith('/api/account/prefs') && answer.ok());
+  await page.getByRole('menuitemcheckbox', { name: 'Agent changes' }).click();
+  await saved;
+  const asked: string[] = [];
+  page.on('request', (request) => { if (request.url().endsWith('/without')) asked.push(request.url()); });
+  await page.goto('/p/demo-start');
+  await letAgentChange(page);
+  await expect(textOf(page)).toContainText('Inkstone was where they write');
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Keep' }).hover();
+  expect(asked).toEqual([]);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Show changes' }).click();
+  await expect(textOf(page).locator('.ed-put')).toHaveText(['was', 'they']);
+});
+
+test('where changes are marked, blocks stay drawn but for those that were changed, and the text can be opened as Markdown', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const drawn = textOf(page).locator('.ed-source');
+  await expect(drawn).toHaveCount(5);
+  await letAgentChange(page, { post: 'demo-books', find: 'At twenty', replace: 'At thirty' });
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
+  await expect(drawn).toHaveCount(4);
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Show changes' }).click();
+  await expect(page.locator('ins.ed-here')).toBeInViewport();
+  await expect(drawn).toHaveCount(4);
+  await page.reload();
+  await expect(textOf(page).locator('.ed-put')).toHaveText('thirty');
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeVisible();
+});
+
+test('the notice of what an agent changed draws back to a face after a while, and comes again', async ({ inside: page }) => {
+  await page.clock.install();
+  await page.reload();
+  await letAgentChange(page);
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const face = page.getByRole('button', { name: 'AI changed Text' });
+  // Not from under a hand.
+  await bar.getByRole('button', { name: 'Keep' }).hover();
+  await page.clock.runFor(12_000);
+  await expect(bar).toBeVisible();
+  await page.mouse.move(640, 200);
+  await page.clock.runFor(12_000);
+  await expect(face).toBeVisible();
+  await expect(bar).toHaveCount(0);
+  await expect(textOf(page).locator('.ed-put')).toHaveText(['was', 'they']);
+  // It is remembered while one goes about.
+  await page.getByRole('link', { name: 'Tags' }).click();
+  await page.goBack();
+  await expect(face).toBeVisible();
+  await face.click();
+  await expect(bar.getByRole('button', { name: 'Keep' })).toBeVisible();
+  await page.mouse.move(640, 200);
+  await page.clock.runFor(12_000);
+  await expect(face).toBeVisible();
+  // On a phone it lies over nothing, and the text would move without it.
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect(bar).toBeVisible();
+  await page.clock.runFor(12_000);
+  await expect(bar).toBeVisible();
 });
 
 test('what an agent changed can be read paragraph by paragraph, and stays that way', async ({ inside: page }) => {
@@ -836,31 +1051,38 @@ test('a block that is dragged lands on the half it is let go over, also from the
   const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
   const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim().replace(/\s+/gu, ' ') || '—').join(', '));
   await expect.poll(kinds).toBe('One, Two, Three, —, a b');
-  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number) => {
+  const drag = async (words: string, onto: import('@playwright/test').Locator, part: number, beside: number, { stays = false, gives = false } = {}) => {
     const from = (await line(words).boundingBox())!;
     await page.mouse.move(from.x + 10, from.y + from.height / 2);
     const grip = page.locator('.ed-grip');
     await expect.poll(async () => { const box = await grip.boundingBox(); return box && box.y < from.y + from.height && box.y + box.height > from.y; }).toBe(true);
-    // WebKit without a window now and then takes a press for one that carries nothing.
-    await expect(async () => {
-      await grip.hover();
-      const { x, y, width, height } = (await grip.boundingBox())!;
-      await page.mouse.down();
-      await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
-      try { await expect(page.locator('html')).toHaveAttribute('data-carried', { timeout: 1000 }); } catch (error) {
-        await page.mouse.up();
-        if (await page.getByRole('menu').or(page.locator('.hang')).count()) await page.keyboard.press('Escape');
-        throw error;
-      }
-    }).toPass();
     const to = (await onto.boundingBox())!;
+    await grip.hover();
+    const { x, y, width, height } = (await grip.boundingBox())!;
+    await page.mouse.down();
+    await page.mouse.move(x + width / 2 + 8, y + height / 2 + 8, { steps: 4 });
+    await expect(page.locator('html')).toHaveAttribute('data-carried');
     await page.mouse.move(to.x + beside, to.y + to.height * part, { steps: 8 });
-    // A thin line where it would go, and what is dragged pales behind it without a frame.
-    await expect(page.locator('html')).toHaveAttribute('data-carried', 'away');
-    expect(await page.locator('.ed-dropcursor').evaluate((element) => (element as HTMLElement).offsetHeight)).toBe(1);
-    await page.mouse.up();
+    // It goes with the pointer at once, by where it was taken, as large as it is and a little over the page. The browser draws nothing.
+    await expect(page.locator('.ed-carried')).toContainText(words);
+    const copy = (await page.locator('.ed-carried p').boundingBox())!;
+    expect(copy.width).toBeCloseTo(from.width, 0);
+    expect(copy.height).toBeCloseTo(from.height, 0);
+    expect(copy.x - from.x).toBeCloseTo(to.x + beside - (x + width / 2), 0);
+    expect(copy.y + 3 - from.y).toBeCloseTo(to.y + to.height * part - (y + height / 2), 0);
+    // Where it would go there is a line, but none where it stands. Nothing of the text gives way before it is let go.
+    await expect(page.locator('.ed-aim[data-on]')).toHaveCount(stays ? 0 : 1);
+    expect(await onto.boundingBox()).toEqual(to);
+    expect(await line(words).boundingBox()).toEqual(from);
+    if (gives) await page.keyboard.press('Escape');
+    else await page.mouse.up();
     await expect(page.locator('html')).not.toHaveAttribute('data-carried');
+    await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
+    if (gives) await page.mouse.up();
+    // Letting go is no press on the handle.
+    await expect(page.getByRole('menu')).toHaveCount(0);
   };
+  await page.evaluate(() => window.addEventListener('dragstart', () => { document.documentElement.dataset.native = ''; }));
   // Straight up from the handle, which stands in the margin.
   await drag('Three', line('One'), 0.2, -30);
   await expect.poll(kinds).toBe('Three, One, Two, —, a b');
@@ -872,11 +1094,435 @@ test('a block that is dragged lands on the half it is let go over, also from the
   await expect.poll(kinds).toBe('Three, —, One, a b, Two');
   // Put back where it was, it has not moved: what is undone is the move before.
   await page.waitForTimeout(600);
-  await drag('One', line('One'), 0.8, -30);
-  await page.waitForTimeout(100);
-  await expect(page.locator('.ed-dropcursor')).toHaveCount(0);
+  await drag('One', line('One'), 0.8, -30, { stays: true });
+  await drag('One', line('Three'), 0.2, 2, { gives: true });
+  await expect.poll(kinds).toBe('Three, —, One, a b, Two');
+  await text.focus();
   await page.keyboard.press('ControlOrMeta+z');
   await expect.poll(kinds).toBe('Two, Three, —, One, a b');
+  // What is written next goes on in it, and not in its place.
+  await drag('Three', line('Two'), 0.2, 2);
+  await page.keyboard.type('!');
+  await expect.poll(kinds).toBe('Three!, Two, —, One, a b');
+  await expect(page.locator('html')).not.toHaveAttribute('data-native');
+});
+
+test('a block that is carried past the end of what is seen goes on to the end of the text, and back to its beginning', async ({ inside: page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (let line = 1; line < 40; line++) { await page.keyboard.type(`Line ${line}`); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Line 40');
+  const line = (which: number) => text.locator('p', { hasText: new RegExp(`^Line ${which}$`, 'u') });
+  const order = () => text.locator('p').allInnerTexts();
+  const take = async (which: number) => {
+    await line(which).scrollIntoViewIfNeeded();
+    const box = (await line(which).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 14);
+    await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && Math.abs(grip.y + grip.height / 2 - box.y - 14); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+    await page.mouse.down();
+  };
+  await take(38);
+  // Out of the window, as a hand does that wants to go on.
+  await page.mouse.move(600, -40, { steps: 8 });
+  await expect(line(1)).toBeInViewport();
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  await expect.poll(() => text.evaluate((element) => element.closest('.scroll')!.scrollTop)).toBe(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).indexOf('Line 38')).toBeLessThan(3);
+  await take(2);
+  await page.mouse.move(600, 640, { steps: 8 });
+  await expect(line(40)).toBeInViewport();
+  await expect.poll(() => text.evaluate((element) => { const box = element.closest('.scroll')!; return box.scrollHeight - box.clientHeight - box.scrollTop; })).toBeLessThan(2);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).indexOf('Line 2')).toBeGreaterThan(36);
+  // Beside the text it is given up.
+  await take(39);
+  await page.mouse.move(600, 300, { steps: 4 });
+  await page.mouse.move(60, 300, { steps: 4 });
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(0);
+  const before = await order();
+  await page.mouse.up();
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  expect(await order()).toEqual(before);
+});
+
+test('a block that is carried leaves no menu behind, is not held without a press, and is where its copy falls', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  // So narrow the page itself scrolls.
+  await page.setViewportSize({ width: 820, height: 700 });
+  for (let line = 1; line < 50; line++) { await page.keyboard.type(`Line ${line}`); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Line 50');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const line = (which: number) => text.locator('p', { hasText: new RegExp(`^Line ${which}$`, 'u') });
+  const order = () => text.locator('p').allInnerTexts();
+  const grip = page.locator('.ed-grip');
+  const carried = page.locator('.ed-carried');
+  const point = async (which: number) => {
+    const box = (await line(which).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 14);
+    await expect.poll(async () => { const at = await grip.boundingBox(); return at && Math.abs(at.y + at.height / 2 - box.y - 14); }).toBeLessThan(6);
+    await grip.hover();
+    return box;
+  };
+
+  // Its menu is open, and would be about whatever stands there next.
+  await point(4);
+  await grip.click();
+  await expect(page.getByRole('menu')).toHaveCount(1);
+  const [grab, first] = [(await grip.boundingBox())!, (await line(1).boundingBox())!];
+  await page.mouse.move(grab.x + grab.width / 2, grab.y + grab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(first.x + 60, first.y + 4, { steps: 6 });
+  await expect(carried).toHaveCount(1);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(async () => (await order()).slice(0, 4)).toEqual(['Line 4', 'Line 1', 'Line 2', 'Line 3']);
+  await expect(carried).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  // A menu of the browser's own keeps to itself that the button is up again.
+  await point(3);
+  await page.evaluate(() => window.addEventListener('pointerup', (event) => event.stopImmediatePropagation(), { capture: true, once: true }));
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.mouse.move(first.x + 60, first.y + 200, { steps: 4 });
+  await expect(carried).toHaveCount(0);
+  await expect(page.locator('html')).not.toHaveAttribute('data-carried');
+  // It was a click on the handle after all.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  // A wheel goes as far as ever, and the line with the text.
+  await page.mouse.move(first.x + 60, first.y + 300);
+  await point(8);
+  await page.mouse.down();
+  await page.mouse.move(first.x + 60, 350, { steps: 6 });
+  const aim = page.locator('.ed-aim[data-on]');
+  await expect(aim).toHaveCount(1);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(400);
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => scrollY)).toBe(400);
+  await expect.poll(async () => Math.abs((await aim.boundingBox())!.y - 350)).toBeLessThan(30);
+
+  // The text goes on scrolling while it falls: where the copy is last seen, there is the block.
+  await page.evaluate(() => {
+    const seen: { copy: number; block: number }[] = [];
+    Object.assign(window, { seen });
+    const look = () => {
+      // As the picture has it: before that the text has scrolled, and the copy has yet to follow.
+      setTimeout(() => {
+        const copy = document.querySelector('.ed-carried p');
+        const block = [...document.querySelectorAll('.ed-host [contenteditable] > p')].find((one) => one.textContent === 'Line 8');
+        if (copy && block) seen.push({ copy: copy.getBoundingClientRect().top, block: block.getBoundingClientRect().top });
+        if (copy) requestAnimationFrame(look);
+      });
+    };
+    requestAnimationFrame(look);
+  });
+  await page.mouse.up();
+  for (let turn = 0; turn < 8; turn++) { await page.mouse.wheel(0, 20); await page.waitForTimeout(16); }
+  await expect(carried).toHaveCount(0);
+  expect(await page.evaluate(() => scrollY)).toBeGreaterThan(500);
+  const last = await page.evaluate(() => (window as unknown as { seen: { copy: number; block: number }[] }).seen.at(-1)!);
+  expect(Math.abs(last.copy - last.block)).toBeLessThan(4);
+});
+
+test('a block can be carried while somebody else writes, and falls without a jump', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two', 'Three']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Four');
+  await expect(page).toHaveURL(/\/p\//u);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs).toContainText('Four');
+  await page.bringToFront();
+
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim()).filter(Boolean).join(', '));
+  const three = (await text.locator('p', { hasText: 'Three' }).boundingBox())!;
+  await page.mouse.move(three.x + 10, three.y + 10);
+  await expect.poll(async () => { const box = await page.locator('.ed-grip').boundingBox(); return box && Math.abs(box.y + box.height / 2 - three.y - three.height / 2); }).toBeLessThan(6);
+  await page.locator('.ed-grip').hover();
+  await page.mouse.down();
+  const one = (await text.locator('p', { hasText: 'One' }).boundingBox())!;
+  await page.mouse.move(three.x, one.y + 4, { steps: 8 });
+  // On its way it is drawn a little ahead of the hand. Where that stops it is just there.
+  const held = await page.locator('.ed-carried').evaluate((element) => { const { x, y } = element.getBoundingClientRect(); return { x, y }; });
+  await expect.poll(() => page.locator('.ed-carried').evaluate((element) => { const { x, y } = element.getBoundingClientRect(); return [x, y].map(Math.round); })).toEqual([three.x, one.y + 4].map(Math.round));
+  expect(Math.hypot(held.x - three.x, held.y - one.y - 4)).toBeLessThan(41);
+  const aim = page.locator('.ed-aim[data-on]');
+  await expect.poll(async () => { const box = (await aim.boundingBox())!; return box.y < one.y && box.y > one.y - 20; }).toBe(true);
+  await theirs.locator('p', { hasText: 'Two' }).click();
+  await other.keyboard.press('End');
+  await other.keyboard.type(' and more');
+  await expect(text).toContainText('Two and more');
+  // The line stays with the place it is at when somebody writes above it.
+  await theirs.locator('p', { hasText: 'One' }).click({ position: { x: 1, y: 14 } });
+  await other.keyboard.press('Enter');
+  await expect.poll(() => text.locator('p', { hasText: 'One' }).boundingBox().then((box) => Math.round(box!.y - one.y))).toBeGreaterThan(20);
+  await expect(page.locator('.ed-carried')).toContainText('Three');
+  await expect(aim).toHaveCount(1);
+  // In what is carried too: that is no reason to take it out of a hand.
+  await theirs.locator('p', { hasText: 'Three' }).click();
+  await other.keyboard.press('End');
+  await other.keyboard.type('!');
+  await expect(text).toContainText('Three!');
+  await expect(page.locator('.ed-carried')).toHaveCount(1);
+  await expect(aim).toHaveCount(1);
+
+  // Where the one below is from then on, picture by picture.
+  await page.evaluate(() => {
+    const four = [...document.querySelectorAll('.ed-host p')].find((line) => line.textContent === 'Four')!;
+    const seen: number[] = [];
+    Object.assign(window, { seen });
+    const look = () => { seen.push(four.getBoundingClientRect().top); if (seen.length < 40) requestAnimationFrame(look); };
+    requestAnimationFrame(look);
+  });
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('Three!, One, Two and more, Four');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { seen: number[] }).seen.length)).toBe(40);
+  const seen = await page.evaluate(() => (window as unknown as { seen: number[] }).seen);
+  expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(4);
+  await expect(page.locator('.ed-carried, .ed-aim')).toHaveCount(0);
+});
+
+test('of two that are the same, the one in the hand is what is moved, also when somebody writes in it', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Three');
+  await expect(page).toHaveURL(/\/p\//u);
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim()).filter(Boolean).join(', '));
+  const take = async () => {
+    const one = (await text.locator('p').first().boundingBox())!;
+    await page.mouse.move(one.x + 10, one.y + 10);
+    await expect.poll(async () => { const box = await page.locator('.ed-grip').boundingBox(); return box && Math.abs(box.y + box.height / 2 - one.y - one.height / 2); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+  };
+  await take();
+  await page.locator('.ed-grip').click();
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click();
+  await expect.poll(kinds).toBe('One, One, Two, Three');
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs.locator('p', { hasText: 'One' })).toHaveCount(2);
+  await page.bringToFront();
+  await take();
+  await page.mouse.down();
+  const three = (await text.locator('p', { hasText: 'Three' }).boundingBox())!;
+  await page.mouse.move(three.x, three.y + three.height - 4, { steps: 8 });
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  await theirs.locator('p').first().click();
+  await other.keyboard.press('End');
+  await other.keyboard.type('!');
+  await expect.poll(kinds).toBe('One!, One, Two, Three');
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('One, Two, Three, One!');
+  // One that is left there and put elsewhere as well is another too.
+  await take();
+  const copies = await page.evaluate(() => /Mac/u.test(navigator.platform)) ? 'Alt' : 'Control';
+  await page.keyboard.down(copies);
+  await page.mouse.down();
+  await page.mouse.move(three.x, three.y + three.height - 4, { steps: 8 });
+  await expect(page.locator('.ed-hand')).toHaveAttribute('data-copies');
+  await page.mouse.up();
+  await page.keyboard.up(copies);
+  await expect.poll(kinds).toBe('One, Two, Three, One!, One');
+  expect(await text.evaluate((element) => { const { doc } = (element as HTMLElement & { editor: Editor }).editor.state; return new Set(doc.children).size === doc.childCount; })).toBe(true);
+});
+
+test('whatever somebody else does at once, a block in the hand or with its menu open is never taken for another', async ({ inside: page }) => {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  const text = textOf(page);
+  await text.click();
+  for (const line of ['One', 'Two', 'Three']) { await page.keyboard.type(line); await page.keyboard.press('Enter'); }
+  await page.keyboard.type('Four');
+  await expect(page).toHaveURL(/\/p\//u);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs).toContainText('Four');
+  await page.bringToFront();
+  const kinds = () => text.evaluate((element) => [...element.children].map((block) => (block as HTMLElement).innerText.trim()).filter(Boolean).join(', '));
+  const line = (words: string) => text.locator('p', { hasText: new RegExp(`^${words}$`, 'u') });
+  /** One after the other, but they come here together, as after a while without a connection. */
+  const they = (words: string, { before, more, gone, next }: { before?: string; more?: string; gone?: boolean; next?: string }) => theirs.evaluate((element, { words, before, more, gone, next }) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    const { doc: shared } = (view.state as unknown as Record<string, { doc: { transact: (work: () => void) => void } }>)['y-sync$']!;
+    const at = (words: string) => { let found = -1; view.state.doc.forEach((node, pos) => { if (node.textContent === words) found = pos; }); return found; };
+    const write = (words: string, more: string) => view.dispatch(view.state.tr.insertText(more, at(words) + 1 + words.length));
+    shared.transact(() => {
+      if (more) write(words, more);
+      if (before) view.dispatch(view.state.tr.insert(at(words + (more ?? '')), schema.nodes.paragraph!.create(null, schema.text(before))));
+      if (gone) { const pos = at(words); view.dispatch(view.state.tr.delete(pos, pos + view.state.doc.nodeAt(pos)!.nodeSize)); }
+      if (next) write(next, '?');
+    });
+  }, { words, before, more, gone, next });
+  const take = async (words: string) => {
+    const box = (await line(words).boundingBox())!;
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && Math.abs(grip.y + grip.height / 2 - box.y - box.height / 2); }).toBeLessThan(6);
+    await page.locator('.ed-grip').hover();
+  };
+  const carry = async (words: string, onto: string) => {
+    await take(words);
+    await page.mouse.down();
+    const to = (await line(onto).boundingBox())!;
+    await page.mouse.move(to.x, to.y + 4, { steps: 8 });
+    await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  };
+  // One like it comes before it while it is written in.
+  await carry('Three', 'One');
+  await they('Three', { more: '!', before: 'New' });
+  await expect.poll(kinds).toBe('One, Two, New, Three!, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(1);
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('Three!, One, Two, New, Four');
+  // It goes while the one after it is written in: nothing is left in the hand.
+  await carry('Two', 'One');
+  await they('Two', { gone: true, next: 'New' });
+  await expect.poll(kinds).toBe('Three!, One, New?, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  await expect.poll(kinds).toBe('Three!, One, New?, Four');
+  // What the menu says is done to the block it was asked of.
+  await take('One');
+  await page.locator('.ed-grip').click();
+  await they('One', { more: '!', before: 'Newer' });
+  await expect.poll(kinds).toBe('Three!, Newer, One!, New?, Four');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect.poll(kinds).toBe('Three!, Newer, New?, Four');
+  await take('Newer');
+  await page.locator('.ed-grip').click();
+  await they('Newer', { gone: true });
+  await expect.poll(kinds).toBe('Three!, New?, Four');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await kinds()).toBe('Three!, New?, Four');
+
+  // Done in a single step, it cannot be told which of them it was, and nothing is moved or taken away.
+  const inOne = (step: 'write in it and put one before it' | 'take it out and write in the next' | 'write in a film and put one before it') => theirs.evaluate((element, step) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    const { tr } = view.state;
+    const at = (words: string) => { let found = -1; tr.doc.forEach((node, pos) => { if (node.textContent === words) found = pos; }); return found; };
+    if (step === 'write in it and put one before it') {
+      tr.insertText('!', at('New?') + 5);
+      tr.insert(at('New?!'), schema.nodes.paragraph!.create(null, schema.text('Last')));
+    } else if (step === 'take it out and write in the next') {
+      tr.insertText('?', at('Four') + 5);
+      tr.delete(at('New?!'), at('New?!') + 7);
+    } else {
+      let film = -1;
+      tr.doc.forEach((node, pos) => { if (node.type.name === 'video') film = pos; });
+      tr.setNodeMarkup(film, null, { ...tr.doc.nodeAt(film)!.attrs, w: 640, h: 360 });
+      tr.insert(film, schema.nodes.video!.create({ src: '/media/other.mp4' }));
+    }
+    view.dispatch(tr);
+  }, step);
+  await carry('New\\?', 'Three!');
+  await inOne('write in it and put one before it');
+  await expect.poll(kinds).toBe('Three!, Last, New?!, Four');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  await carry('New\\?!', 'Three!');
+  await inOne('take it out and write in the next');
+  await expect.poll(kinds).toBe('Three!, Last, Four?');
+  await expect(page.locator('.ed-carried')).toHaveCount(0);
+  await page.mouse.up();
+  expect(await kinds()).toBe('Three!, Last, Four?');
+  // The same with what has no words in it, from its menu.
+  await text.evaluate((element) => {
+    const { view, schema } = (element as HTMLElement & { editor: Editor }).editor;
+    view.dispatch(view.state.tr.insert(0, schema.nodes.video!.create({ src: '/media/one.mp4' })));
+  });
+  const films = () => text.evaluate((element) => {
+    const all: string[] = [];
+    (element as HTMLElement & { editor: Editor }).editor.state.doc.forEach((node) => { if (node.type.name === 'video') all.push(node.attrs.src as string); });
+    return all.join(', ');
+  });
+  await expect(theirs.locator('.ed-video')).toHaveCount(1);
+  await text.locator('.ed-video').hover({ position: { x: 20, y: 10 } });
+  await page.locator('.ed-grip').click();
+  await inOne('write in a film and put one before it');
+  await expect.poll(films).toBe('/media/other.mp4, /media/one.mp4');
+  await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  expect(await films()).toBe('/media/other.mp4, /media/one.mp4');
+});
+
+test('what is carried is as wide as it is in what holds it, and what plays in it is not fetched anew', async ({ inside: page }) => {
+  await readBefore(page, 'demo-trip');
+  await page.goto('/p/demo-trip');
+  const text = textOf(page);
+  const carried = page.locator('.ed-carried');
+  await text.locator('.ed-figure').first().waitFor();
+  await text.evaluate((element) => {
+    const { editor } = element as HTMLElement & { editor: Editor };
+    let picture: JSONContent = {};
+    editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+    editor.commands.insertContentAt(0, { type: 'blockquote', content: [picture, { type: 'paragraph', content: [{ type: 'text', text: 'Under it' }] }] });
+  });
+  const picture = text.locator('blockquote .ed-figure img');
+  await picture.scrollIntoViewIfNeeded();
+  await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBeGreaterThan(0);
+  const at = (await picture.boundingBox())!;
+  const [x, y] = [at.x + at.width / 2, at.y + 60];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 20, { steps: 4 });
+  // It is drawn a little ahead of a hand that is on its way. What stands above the text goes when the title is left, and the text with it.
+  await expect.poll(async () => { const [now, was] = [(await carried.locator('img').boundingBox())!, (await picture.boundingBox())!]; return [now.x - was.x, now.y - was.y, now.width - was.width].map(Math.round); }).toEqual([20, 17, 0]);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(carried).toHaveCount(0);
+
+  const sound = text.locator('.ed-audio').first();
+  await sound.scrollIntoViewIfNeeded();
+  await expect(sound.locator('audio')).toHaveAttribute('src', /./u);
+  const box = (await sound.boundingBox())!;
+  await page.mouse.move(box.x + 60, box.y + 14);
+  await expect.poll(async () => { const at = await page.locator('.ed-grip').boundingBox(); return at && at.y + at.height > box.y && at.y < box.y + box.height; }).toBe(true);
+  await page.locator('.ed-grip').hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 40, box.y + 40, { steps: 4 });
+  await expect(carried.locator('.ed-audio')).toHaveCount(1);
+  await expect(carried.locator('[src]:is(audio, video)')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(carried).toHaveCount(0);
+
+  // A film held upright stands in the middle of the line, also while it is carried.
+  await text.evaluate((element) => {
+    const { editor } = element as HTMLElement & { editor: Editor };
+    editor.state.doc.descendants((node, pos) => { if (node.type.name === 'video') editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, null, { ...node.attrs, w: 360, h: 640 })); });
+  });
+  const film = text.locator('.ed-video video').first();
+  await expect(film).toHaveAttribute('data-tall');
+  await film.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+  await expect.poll(() => film.evaluate((element: HTMLVideoElement) => element.readyState)).toBeGreaterThan(1);
+  const tall = (await film.boundingBox())!;
+  await page.mouse.move(tall.x + 20, Math.max(tall.y + 14, 120));
+  await expect.poll(async () => { const grip = await page.locator('.ed-grip').boundingBox(); return grip && grip.y + grip.height > tall.y && grip.y < tall.y + 60; }).toBe(true);
+  await page.locator('.ed-grip').hover();
+  const from = (await page.locator('.ed-grip').boundingBox())!;
+  const [left, top] = [from.x + from.width / 2, from.y + from.height / 2];
+  await page.mouse.down();
+  await page.mouse.move(left + 30, top + 10, { steps: 4 });
+  await expect.poll(async () => { const [now, was] = [(await carried.locator('canvas').boundingBox())!, (await film.boundingBox())!]; return [now.x - was.x, now.width - was.width].map(Math.round); }).toEqual([30, 0]);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
 });
 
 test('Escape closes the panel that published a post, though its button is gone', async ({ inside: page }) => {
@@ -1046,6 +1692,31 @@ test.describe('with a site that draws a block in a frame', () => {
     await page.reload();
     await expect(frame).toHaveCSS('height', '128px');
   });
+
+  test('when the site makes nothing of it, its reason stands under what was written, until that is right', async ({ inside: page }) => {
+    await page.route('**/api/me', async (route) => {
+      const answer = await route.fetch();
+      const library = await answer.json() as object;
+      await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
+    });
+    await page.route('**/api/piece', (route) => route.fulfill({ json: route.request().postData()!.includes('id=1') ? { html: '<style>p { margin: 0 }</style><div></div>', problem: 'No entry 1' } : { html: '<p>One entry</p>' } }));
+    await page.evaluate(() => localStorage.removeItem('library'));
+    await page.goto('/p/demo-letter');
+    await expect(textOf(page)).toContainText('Flat 402');
+    const write = (words: string, over: boolean) => textOf(page).evaluate((text, [said, instead]) => {
+      const { view, schema } = (text as unknown as { editor: Editor }).editor;
+      view.dispatch(view.state.tr.replaceWith(0, instead ? view.state.doc.firstChild!.nodeSize : 0, schema.nodes.paragraph!.create(null, schema.text(said))));
+    }, [words, over] as const);
+    await write('[!entry id=1]', false);
+    const piece = page.locator('.ed-piece').first();
+    await expect(piece.getByText('No entry 1')).toBeInViewport();
+    await expect(piece).toHaveCSS('height', '18px');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '1');
+    await write('[!entry id=2]', true);
+    await expect(piece).toHaveAttribute('data-state', 'shown');
+    await expect(piece).not.toContainText('No entry');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '0');
+  });
 });
 
 test.describe('with a picture that is answered here', () => {
@@ -1099,6 +1770,7 @@ test('what takes the room is told by space and by post, and a large picture gets
   await page.goto('/settings/data');
   const pictures = page.locator('.set-row', { hasText: 'Large pictures' });
   await pictures.getByRole('button', { name: 'Compress' }).click();
+  await sayYes(page, 'Compress');
   await expect(page.getByText(/^Freed /u)).toBeVisible();
   await expect(pictures).toHaveCount(0);
   const space = page.locator('.use-room').first();
@@ -1138,8 +1810,19 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   const code = panel.getByRole('switch', { name: 'Access code' });
   await expect(code).toHaveCount(0);
   await letCopy(page);
+  // The button says so itself, as wide as before, and is what it was after a moment.
+  const copies = panel.getByRole('button', { name: 'Copy link', exact: true });
+  const seen = (words: string) => expect(copies.getByText(words, { exact: true }));
+  const wide = (await copies.boundingBox())!.width;
+  await seen('Copied').toHaveCSS('opacity', '0');
   const first = await copiedLink();
   expect(first).toContain('/n/');
+  await seen('Copied').toHaveCSS('opacity', '1');
+  await seen('Copy link').toHaveCSS('opacity', '0');
+  await expect(panel.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
+  expect((await copies.boundingBox())!.width).toBe(wide);
+  await seen('Copied').toHaveCSS('opacity', '0');
+  await seen('Copy link').toHaveCSS('opacity', '1');
   for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
     await link.click();
     await page.getByRole('menuitemradio', { name: level }).click();
@@ -1148,7 +1831,13 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   }
   await code.click();
   await expect(code).toBeChecked();
-  const said = (await panel.getByRole('button', { name: 'Copy Access code' }).textContent())!;
+  const copyCode = panel.getByRole('button', { name: 'Copy Access code' });
+  const said = (await copyCode.locator('.copy-words > span').first().textContent())!;
+  await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new Error('Denied')) }); });
+  await copyCode.click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Failed, try again' })).toHaveCount(1);
+  await expect(copyCode.locator('.icon')).toBeVisible();
+  await page.evaluate(() => { Reflect.deleteProperty(navigator.clipboard, 'writeText'); });
 
   // Somebody else types it, and the last letter opens the page.
   const guest = await (await browser.newContext({ locale: 'en-US' })).newPage();
@@ -1169,6 +1858,79 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await guest.goto(first);
   await expect(guest.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
   await guest.context().close();
+});
+
+for (const [on, device] of [['a phone', { viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) test.describe(`shared, on ${on}`, () => {
+  test.skip(({ browserName }) => browserName === 'firefox' && 'isMobile' in device, 'Firefox does not pretend to be a phone');
+  test.use(device);
+  test('who asks to join stands under the owner, as everybody does, and stays there once let in', async ({ inside: page }) => {
+    // The demo lets nobody ask, so what the server says of them is said here.
+    const knock = (id: string, name: string, at: string) => ({ id, place: 'demo-start', name, avatar: '/face/7.svg', at });
+    const [lou, long] = [knock('knock-1', 'lou', '2026-01-02T00:00:00Z'), knock('knock-2', 'Alexandria Montgomery-Featherstonehaugh', '2026-01-03T00:00:00Z')];
+    let say = (_: unknown[]): void => undefined;
+    await page.routeWebSocket(/\/sync/u, (line) => {
+      const server = line.connectToServer();
+      say = (knocks) => line.send(JSON.stringify({ type: 'knocks', knocks }));
+      server.onMessage((message) => { if (typeof message !== 'string' || !message.startsWith('{"type":"knocks"')) line.send(message); });
+    });
+    const person = { id: 'p_3f0c2a7e-51d4-4b86-9e13-7a2b6c8d9e10', name: 'lou', email: '', may: 'read', without: [], spaces: [], places: { 'demo-start': { may: 'write' } }, agents: false, createdAt: new Date().toISOString(), seenAt: null, waits: Number.MAX_SAFE_INTEGER };
+    let isIn = false;
+    await page.route('**/api/people', async (route) => {
+      const answer = await route.fetch(), said = await answer.json() as { people: unknown[] };
+      await route.fulfill({ response: answer, json: { ...said, people: [...said.people, ...(isIn ? [person] : [])] } });
+    });
+    await page.route('**/api/knocks/knock-1/yes', async (route) => {
+      isIn = true;
+      // They no longer wait before the answer is here.
+      say([long]);
+      await page.waitForTimeout(300);
+      await route.fulfill({ json: { person } });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).not.toBeEmpty();
+    await page.locator('.head').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Share' }).click();
+    const panel = page.getByRole('dialog', { name: 'Share' }), rows = panel.locator('.lend-people > li');
+    await expect(rows.first()).toContainText('Owner');
+    say([lou, long]);
+    await expect(rows.nth(1)).toContainText('lou');
+    await expect(rows.nth(2)).toContainText('Alexandria');
+    const looks = () => panel.evaluate((all) => {
+      const boxOf = (one: Element) => one.getBoundingClientRect();
+      const field = boxOf(all.querySelector('.lend-ask')!), list = [...all.querySelectorAll('.lend-people > li')];
+      return {
+        isUnderField: list.every((row) => boxOf(row).top >= field.bottom),
+        // One size for all that is said in the rows, and one place where names begin.
+        sizes: new Set([...all.querySelectorAll('.lend-one :is(.lend-name, .lend-name *, .lend-may, .lend-fixed, .button-plain)')].filter((one) => one.textContent).map((one) => getComputedStyle(one).fontSize)).size,
+        names: new Set(list.map((row) => Math.round(boxOf(row.querySelector('.lend-name')!).left))).size,
+        // No name is squeezed out by what can be done.
+        isRead: list.every((row) => boxOf(row.querySelector('.lend-name')!).width >= 72),
+        isWithin: all.scrollWidth <= all.clientWidth,
+      };
+    });
+    const whole = { isUnderField: true, sizes: 1, names: 1, isRead: true, isWithin: true };
+    expect(await looks()).toEqual(whole);
+
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => { const list = [...document.querySelectorAll('.lend-people > li')]; seen.add(`${list.findIndex((row) => row.textContent?.includes('lou'))} of ${list.length}`); requestAnimationFrame(look); };
+      look();
+    });
+    const many = await rows.count();
+    // Approval updates the list immediately, then refreshes it from the server.
+    const refreshed = page.waitForResponse((response) => isIn && new URL(response.url()).pathname === '/api/people');
+    await rows.nth(1).getByRole('button', { name: 'Approve' }).click();
+    expect((await refreshed).ok()).toBe(true);
+    await expect(panel.getByRole('button', { name: 'lou Edit' })).toBeInViewport();
+    await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+    // Those who still wait come before those who are in.
+    await expect(rows.nth(2)).toContainText('Not here yet');
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual([`1 of ${many}`, `2 of ${many}`]);
+    expect(await looks()).toEqual(whole);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
 });
 
 test('what stands beside a post opens', async ({ inside: page }) => {
@@ -1232,10 +1994,11 @@ test('of its address only the last part of a post can be typed, and another site
   await expect(own).toHaveValue('some-rain');
 });
 
+/** In place of the service that draws share images, which no test asks. */
+const drawCards = (page: Page) => page.context().route('https://og.tuuhub.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }));
+
 test('the share card in the properties is the picture that goes out, drawn as the site and the post say', async ({ inside: page }) => {
-  const draw = async (route: Route) => { await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"/>' }); };
-  // The app asks for some pictures itself, and its service worker for others.
-  for (const asks of [page, page.context()]) await asks.route('https://og.tuuhub.com/**', draw);
+  await drawCards(page);
   const picture = page.locator('.share-image img');
   const drawn = /og\.tuuhub\.com/u;
   const sent = async () => new URL((await picture.getAttribute('src'))!, page.url());
@@ -1303,6 +2066,39 @@ test('the name of a text in the line above stands over the middle of the text, w
   await over();
 });
 
+test('whoever presses Enter to send is shown the keys that do, on the button itself', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const said = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  const field = said.getByRole('textbox', { name: 'Reply' });
+  const button = said.getByRole('button', { name: 'Reply' });
+  const wide = async () => (await button.boundingBox())!.width;
+  const keys = button.locator('.button-keys');
+  await field.fill('One port for each part.');
+  const before = await wide();
+  await expect(keys).toHaveCSS('opacity', '0');
+  // With Shift a new line is what was meant.
+  await field.press('Shift+Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('Backspace');
+  await field.press('Enter');
+  await expect(keys).toHaveCSS('opacity', '1');
+  await expect(button.locator('.button-words')).toHaveCSS('opacity', '0');
+  expect(await wide()).toBe(before);
+  // They stay as long as the first of them is held, and go by themselves.
+  await page.keyboard.down('ControlOrMeta');
+  await page.waitForTimeout(3000);
+  await expect(button).toHaveAttribute('data-as-keys');
+  await page.keyboard.up('ControlOrMeta');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  // Who goes on writing on the next line has found out what Enter does.
+  await field.pressSequentially('And one to spare.');
+  await field.press('Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('ControlOrMeta+Enter');
+  await expect(said).toContainText('And one to spare.');
+  await expect(field).toHaveValue('');
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
@@ -1368,6 +2164,98 @@ test('nothing of the text shows through what opens over it', async ({ inside: pa
   expect(await through('.remark[data-active]')).toEqual([]);
 });
 
+test('a yes or a no to what is suggested, and a comment that is done with, go back in one step', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const cards = page.locator('.margin .remark');
+  const change = cards.filter({ hasText: 'worth saying once' });
+  const comment = cards.filter({ hasText: 'Say how the ports are given out' });
+  const come = textOf(page).locator('.ed-come', { hasText: 'took half of the time' });
+  const words = textOf(page).getByText('It was the install', { exact: false });
+  const note = page.locator('.said .note:not([data-leaving])');
+  const all = async () => { await expect(cards).toHaveCount(3); await expect(come).toBeVisible(); await expect(words.first()).toBeVisible(); };
+  const taken = async () => { await expect(change).toHaveCount(0); await expect(come).toHaveCount(0); await expect(words).toContainText('It was the install, which took half of the time.'); };
+  const inText = () => textOf(page).locator('p').last().click();
+  await all();
+
+  // With the keys, wherever the caret is.
+  for (const where of [async () => undefined, inText]) {
+    await change.getByRole('button', { name: 'Accept' }).click();
+    await taken();
+    await where();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+    await expect(note.filter({ hasText: 'Accepted' })).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await taken();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+    for (const [button, card] of [['Reject', change], ['Resolve', comment]] as const) {
+      await card.getByRole('button', { name: button }).click();
+      await expect(cards).toHaveCount(2);
+      await where();
+      await page.keyboard.press('ControlOrMeta+z');
+      await all();
+    }
+    await page.locator('.margin-top').getByRole('button', { name: 'Accept all' }).click();
+    await expect(cards).toHaveCount(1);
+    await where();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+  }
+
+  // With the button, also after something else was written, which stays.
+  await change.getByRole('button', { name: 'Accept' }).click();
+  await taken();
+  await inText();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Later words.');
+  await note.filter({ hasText: 'Accepted' }).getByRole('button', { name: 'Undo' }).click();
+  await all();
+  await expect(textOf(page)).toContainText('Later words.');
+  await page.locator('.margin-top').getByRole('button', { name: 'Reject all' }).click();
+  await expect(cards).toHaveCount(1);
+  await note.filter({ hasText: 'Rejected' }).getByRole('button', { name: 'Undo' }).click();
+  await all();
+  // The server has it like that too.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await expect(page.locator('.note[data-bad]')).toHaveCount(0);
+  await page.reload();
+  await all();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
+
+  test('what was said yes to goes back from over the sheet, which stays in reach', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const come = textOf(page).locator('.ed-come', { hasText: 'took half of the time' });
+    const sheet = page.locator('.dock');
+    const note = page.locator('.said .note', { hasText: 'Accepted' });
+    await come.tap();
+    await sheet.getByRole('button', { name: 'Accept' }).tap();
+    await expect(come).toHaveCount(0);
+    await expect(async () => { const [over, under] = [(await note.boundingBox())!, (await sheet.boundingBox())!]; expect(over.y + over.height).toBeLessThanOrEqual(under.y); }).toPass({ timeout: 5000 });
+    await note.getByRole('button', { name: 'Undo' }).tap();
+    await expect(come).toBeVisible();
+  });
+});
+
+test('what an agent did can be looked over again after it was kept', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const keep = bar.getByRole('button', { name: 'Keep', exact: true });
+  await keep.click();
+  await expect(bar).toHaveCount(0);
+  await page.locator('.said').getByRole('button', { name: 'Undo' }).click();
+  await keep.click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.said')).toContainText('Kept');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(keep).toBeVisible();
+  await expect(page.locator('.note[data-bad]')).toHaveCount(0);
+});
+
 test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {
   const { id, post } = await page.evaluate(async () => {
     const { records } = await (await fetch('/api/library?for=owner')).json() as { records: { model: string; record: { id: string; post: string; text: string; parent: string | null } }[] };
@@ -1383,6 +2271,10 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(comments).toBeChecked();
   await comments.click();
   await expect(comments).not.toBeChecked();
+  const joining = page.getByRole('switch', { name: 'Requests to join' });
+  await expect(joining).toBeChecked();
+  await joining.click();
+  await expect(joining).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
   await page.getByRole('button', { name: 'Add Webhook' }).click();
   await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');
@@ -1625,6 +2517,141 @@ test.describe('on a phone', () => {
     await expect(textOf(page)).toContainText('Hello.');
   });
 
+  test('a finger drags a block by its handle, and a picture by staying on it', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium lends its finger');
+    await readBefore(page, 'demo-trip');
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    const finger = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => finger.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const go = async (x: number, from: number, to: number) => { for (let step = 1; step <= 8; step++) await touch('touchMove', x, from + (to - from) * step / 8); };
+    const place = (block: string) => text.evaluate((element, block) => [...element.children].indexOf(element.querySelector(block)!.closest('.ProseMirror > *')!), block);
+    const lifted = page.locator('.ed-carried');
+
+    // The handle stands beside what is written in, and not over it.
+    const words = text.locator('> p').first();
+    await words.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 200));
+    await words.tap();
+    const grip = page.locator('.ed-grip');
+    await expect(grip).toBeVisible();
+    const [box, handle] = [(await words.boundingBox())!, (await grip.boundingBox())!];
+    expect(handle.x).toBeGreaterThanOrEqual(box.x + box.width);
+    const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    await touch('touchStart', x, y);
+    await go(x, y, y + box.height + 60);
+    expect((await lifted.locator('p').boundingBox())!.width).toBeCloseTo(box.width, 0);
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    expect(await text.locator('> *').first().evaluate((element) => element.tagName)).toBe('H2');
+
+    // Safari lays its keyboard over the page: just above that the text goes on, and not only behind it.
+    await words.tap();
+    await expect(grip).toBeVisible();
+    await page.evaluate(() => Object.defineProperty(window.visualViewport!, 'height', { configurable: true, get: () => 460 }));
+    const again = (await grip.boundingBox())!;
+    const [left, top, went] = [again.x + again.width / 2, again.y + again.height / 2, await page.evaluate(() => scrollY)];
+    await touch('touchStart', left, top);
+    await go(left, top, 440);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(went + 100);
+    await page.keyboard.press('Escape');
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    await page.evaluate(() => Reflect.deleteProperty(window.visualViewport!, 'height'));
+
+    const picture = text.locator('.ed-figure').first();
+    const look = async () => { await picture.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 300)); return (await picture.boundingBox())!.y + 60; };
+    const was = await place('.ed-figure');
+    // Whoever only goes by takes nothing along.
+    let at = await look();
+    const before = await page.evaluate(() => scrollY);
+    await touch('touchStart', 150, at);
+    await go(150, at, at - 120);
+    await expect(lifted).toHaveCount(0);
+    await touch('touchEnd');
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+    // It runs on for a while after the finger is gone.
+    await page.evaluate(() => new Promise<void>((done) => {
+      let [last, since] = [scrollY, performance.now()];
+      const rest = () => { if (scrollY !== last) [last, since] = [scrollY, performance.now()]; if (performance.now() - since > 200) done(); else requestAnimationFrame(rest); };
+      rest();
+    }));
+    at = await look();
+    const stood = await page.evaluate(() => scrollY);
+    await touch('touchStart', 150, at);
+    await expect(lifted).toHaveCount(1);
+    await go(150, at, at - 130);
+    expect(await page.evaluate(() => scrollY)).toBe(stood);
+    await touch('touchEnd');
+    await expect(lifted).toHaveCount(0);
+    expect(await place('.ed-figure')).toBeLessThan(was);
+  });
+
+  test('a picture that is held says what can be done with it, and not with what holds it or has come in its place', async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium lends its finger');
+    await readBefore(page, 'demo-trip');
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    await text.locator('.ed-figure').first().waitFor();
+    const put = (within: string) => text.evaluate((element, within) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      let picture: JSONContent = {};
+      editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+      editor.commands.insertContentAt(0, { type: within, content: [picture, { type: 'paragraph', content: [{ type: 'text', text: 'Under it' }] }] });
+    }, within);
+    const finger = await page.context().newCDPSession(page);
+    const hold = async (picture: Locator, meanwhile?: () => Promise<void>) => {
+      await picture.evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 300));
+      const box = (await picture.boundingBox())!;
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + 60 }] });
+      await expect(page.locator('.ed-carried')).toHaveCount(1);
+      await meanwhile?.();
+      await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(page.locator('.ed-carried')).toHaveCount(0);
+      // There is one below it to trade places with, and none above.
+      await expect(page.getByRole('menuitem', { name: 'Move up' })).toBeDisabled();
+      await expect(page.getByRole('menuitem', { name: 'Move down' })).toBeEnabled();
+      await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await expect(picture).toHaveCount(0);
+    };
+    await put('blockquote');
+    await hold(text.locator('> blockquote').first().locator('.ed-figure'));
+    await expect(text.locator('> blockquote').first()).toContainText('Under it');
+
+    await put('toggle');
+    const fold = text.locator('.ed-toggle').first();
+    if (await fold.getAttribute('data-open') === null) await fold.getByRole('button').first().tap();
+    // Somebody writes above it, and another picture is at the height of the finger.
+    await hold(fold.locator('.ed-figure'), () => text.evaluate((element) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      let picture: JSONContent = {};
+      editor.state.doc.descendants((node) => { if (node.type.name === 'figure') picture = node.toJSON() as JSONContent; });
+      editor.commands.insertContentAt(0, [picture, picture]);
+    }));
+    await expect(fold).toContainText('Under it');
+    await expect(text.locator('> *').nth(1).locator('img')).toHaveCount(1);
+  });
+
+  test('the handle is there from the first letter in an empty line', async ({ inside: page }) => {
+    const line = textOf(page).locator('p').last();
+    await textOf(page).evaluate((element) => { const { editor } = element as HTMLElement & { editor: Editor }; editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
+    await expect(line).toHaveText('');
+    await expect(page.locator('.ed-insert').getByRole('button', { name: 'Insert here' })).toBeVisible();
+    await expect(page.locator('.ed-grip')).toBeHidden();
+    // Whatever else may draw it anew: that the text is saved comes later, and not with each letter.
+    expect(await textOf(page).evaluate(async (element) => {
+      const { editor } = element as HTMLElement & { editor: Editor };
+      const seen: boolean[] = [];
+      for (let turn = 0; turn < 6; turn++) {
+        const end = editor.state.selection.from;
+        editor.view.dispatch(turn % 2 ? editor.state.tr.delete(end - 1, end) : editor.state.tr.insertText('a'));
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        seen.push(document.querySelector('.ed-grip')!.checkVisibility());
+      }
+      return seen;
+    })).toEqual([true, false, true, false, true, false]);
+  });
+
   test('a name that is too long is cut so that what is left stands in the middle of the screen', async ({ inside: page }) => {
     await page.locator('textarea.title').fill('Somewhere to write that belongs to nobody but you');
     await page.evaluate(() => window.scrollTo(0, 600));
@@ -1722,6 +2749,7 @@ test.describe('on a phone', () => {
       look();
     });
     await page.locator('.hang').getByText('Delete', { exact: true }).tap();
+    await sayYes(page, 'Delete');
     const note = page.locator('.note', { hasText: 'Moved to the trash' });
     await expect(note).toBeVisible();
     await expect(page.locator('.write-new')).toBeVisible();
@@ -1757,6 +2785,7 @@ test.describe('on a phone', () => {
     const remove = async (page: Page) => {
       await page.getByRole('button', { name: 'More', exact: true }).tap();
       await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await sayYes(page, 'Delete');
       await expect(page.getByText('Moved to the trash')).toBeVisible();
     };
     /** Every page that was there for a moment, too. */
@@ -1979,6 +3008,35 @@ test.describe('on a phone', () => {
     await words.tap();
     await words.tap();
     await expect(textOf(page)).toBeFocused();
+  });
+
+  test('what is written in the sheet does not go with it unasked', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const [sheet, asked] = [page.locator('.dock'), page.locator('.dialog-sure')];
+    const open = () => textOf(page).locator('.ed-remark', { hasText: 'they shared a port' }).tap();
+    await open();
+    await sheet.getByRole('textbox', { name: 'Reply' }).fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+    await asked.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(sheet.getByRole('textbox', { name: 'Reply' })).toHaveValue('One port for each part.');
+    await sheet.getByRole('button', { name: 'Reply' }).tap();
+    // One that is there already and is being changed, and not before it is.
+    const said = sheet.locator('.dock-said');
+    await said.getByText('One port for each part.').tap();
+    await said.getByRole('button', { name: 'More' }).last().tap();
+    await page.getByRole('menuitem', { name: 'Edit' }).tap();
+    const field = said.getByRole('textbox', { name: 'Comment' });
+    await field.fill('Two ports.');
+    for (const way of ['Resolve', 'Next', 'Collapse']) {
+      await sheet.getByRole('button', { name: way }).tap();
+      await asked.getByRole('button', { name: 'Cancel' }).tap();
+      await expect(field).toHaveValue('Two ports.');
+    }
+    await field.fill('One port for each part.');
+    await sheet.getByRole('button', { name: 'Collapse' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(asked).toHaveCount(0);
   });
 
   test('with the last of what was said done, the sheet goes and the page stays', async ({ inside: page }) => {
@@ -2286,13 +3344,13 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(shown).toHaveText('All');
   await shown.click();
   await page.getByRole('menuitemcheckbox', { name: 'Floating tools' }).click();
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await page.keyboard.press('Escape');
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
   await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await expect(asks).toHaveCount(0);
   await page.goto('/s/default');
   await expect(page.locator('.entry-title').first()).toBeVisible();
@@ -2420,8 +3478,8 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await has('Italic', 'Ctrl Shift H');
   await has('Highlight', 'Ctrl I');
   // One after the other.
-  await give('All posts', 'x', 'a');
-  await has('All posts', 'X A');
+  await give('All posts', 'q', 'a');
+  await has('All posts', 'Q A');
   await give('New post or note', 'Control+Shift+o');
   await has('New post or note', 'Ctrl Shift O');
   // The server has it all, and a browser that forgot hears it from there.
@@ -2430,7 +3488,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
 
   await page.reload();
   await has('Bold', 'Ctrl Alt B');
-  await page.keyboard.press('x');
+  await page.keyboard.press('q');
   await page.keyboard.press('a');
   await expect(page).not.toHaveURL(/settings/u);
   await page.goto('/p/demo-start');
@@ -2576,6 +3634,182 @@ test('all spaces lie side by side, are worked in there, and are the first page f
   await page.goto('/');
   await expect(page).toHaveURL(/\/spaces$/u);
   await expect(room('Recipes')).toBeVisible();
+});
+
+test.describe('the sidebar that was put away', () => {
+  // Things move here as they do for most people: at the edge of the window it once came and went for as long as the pointer lay there.
+  test.beforeEach(({ inside: page }) => page.emulateMedia({ reducedMotion: 'no-preference' }));
+  // There is one, whatever is under it.
+  const button = (page: Page) => page.getByRole('button', { name: /^(?:Open|Hide) sidebar$/u });
+  const search = (page: Page) => page.locator('.side .side-search');
+  const away = async (page: Page) => {
+    await button(page).click();
+    await page.mouse.move(700, 500);
+    await expect(button(page)).toHaveAccessibleName('Open sidebar');
+    await settled(page);
+  };
+  const settled = (page: Page) => page.evaluate(() => Promise.all(document.querySelector('.app')!.getAnimations({ subtree: true }).filter(({ timeline }) => timeline === document.timeline).map(({ finished }) => finished.catch(() => undefined))));
+  /** How often it comes out or goes while something is done. */
+  const turns = async (page: Page, run: () => Promise<unknown>) => {
+    const seen = await page.evaluateHandle(() => {
+      const watch = new MutationObserver((all) => { counted.turns += all.length; });
+      const counted = { turns: 0 };
+      watch.observe(document.querySelector('.app')!, { attributes: true, attributeFilter: ['data-peek'] });
+      return counted;
+    });
+    await run();
+    return seen.evaluate(({ turns: all }) => all);
+  };
+
+  test('comes out while the mouse is on its button, stays while it is used, and goes after that', async ({ inside: page }) => {
+    await away(page);
+    // The edge of the window does nothing, and neither does coming across the button.
+    expect(await turns(page, async () => {
+      for (const x of [1, 6]) { await page.mouse.move(x, 400); await page.waitForTimeout(600); }
+      const { x, y } = (await button(page).boundingBox())!;
+      await page.mouse.move(x + 10, y + 10);
+      await page.mouse.move(700, 500);
+      await page.waitForTimeout(400);
+    })).toBe(0);
+    expect(await turns(page, async () => {
+      await button(page).hover();
+      await expect(search(page)).toBeInViewport();
+      await page.waitForTimeout(1200);
+      // What the button does is seen, so no words lie over it.
+      await expect(page.locator('.tip')).toHaveCount(0);
+      // On the way into it, at the edge of the window beside it, and back.
+      await page.locator('.side').getByRole('link', { name: 'Drafts' }).first().hover();
+      await page.waitForTimeout(500);
+      await page.mouse.move(2, 400);
+      await page.waitForTimeout(500);
+      await button(page).hover();
+      await page.waitForTimeout(500);
+    })).toBe(1);
+    await page.mouse.move(700, 500);
+    await expect(search(page)).not.toBeInViewport();
+    // With the keys nothing comes out by itself.
+    await button(page).focus();
+    await page.waitForTimeout(400);
+    await expect(search(page)).not.toBeInViewport();
+  });
+
+  test('stays while a menu hangs from it or something is written in it, and goes with Escape', async ({ inside: page }) => {
+    await away(page);
+    await button(page).hover();
+    await page.locator('.side').getByRole('button', { name: 'Help' }).click();
+    await page.mouse.move(700, 300);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.hang')).toHaveCount(0);
+    await expect(search(page)).toBeInViewport();
+    await page.mouse.move(710, 310);
+    await expect(search(page)).not.toBeInViewport();
+    // Not again until the pointer comes anew.
+    await button(page).hover();
+    await expect(search(page)).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(search(page)).not.toBeInViewport();
+    await button(page).hover({ position: { x: 5, y: 5 } });
+    await page.waitForTimeout(400);
+    await expect(search(page)).not.toBeInViewport();
+
+    await page.goto('/settings/look');
+    await button(page).hover();
+    await search(page).getByRole('textbox').click();
+    await page.keyboard.type('date');
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    // First what is written, then the sidebar, and the settings are still open.
+    await page.keyboard.press('Escape');
+    await expect(search(page).getByRole('textbox')).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(search(page)).not.toBeInViewport();
+    await expect(button(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/settings\/look$/u);
+  });
+
+  test('is opened for good from there without moving, and by a click that waits for nothing', async ({ inside: page }) => {
+    await away(page);
+    const row = page.locator('.side').getByRole('link', { name: 'Drafts' }).first();
+    await button(page).hover();
+    await expect(search(page)).toBeInViewport();
+    await settled(page);
+    const at = (await row.boundingBox())!;
+    // Where the button is, though the sidebar lies there by now.
+    const places = row.evaluate(async (element) => {
+      const seen = new Set<string>();
+      for (const until = performance.now() + 700; performance.now() < until; await new Promise(requestAnimationFrame)) { const { x, y } = element.getBoundingClientRect(); seen.add(`${x} ${y}`); }
+      return [...seen];
+    });
+    await page.mouse.down();
+    await page.mouse.up();
+    expect(await places).toEqual([`${at.x} ${at.y}`]);
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+    await expect(button(page)).toHaveAccessibleName('Hide sidebar');
+    expect((await page.getByRole('main').boundingBox())!.x).toBeGreaterThan(at.x + at.width);
+    await away(page);
+    await button(page).click();
+    await page.mouse.move(700, 500);
+    await page.waitForTimeout(600);
+    await expect(search(page)).toBeInViewport();
+  });
+
+  test('has one button, which stays under the pointer whatever it does, and looks the same out for a look as open', async ({ inside: page }) => {
+    // Every word and sign of it that is seen, and where.
+    const looks = () => page.locator('.side').evaluate((side) => [...side.querySelectorAll('.icon, .logo, span, kbd')]
+      .filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((one) => { const { x, y, width, height } = one.getBoundingClientRect(); return [one.textContent, x, y, width, height].join(' '); }));
+    const place = (await button(page).boundingBox())!;
+    /** It is there, seen, on top and in use. */
+    const under = async (name: string) => {
+      await expect(button(page)).toHaveAccessibleName(name);
+      expect(await button(page).boundingBox()).toEqual(place);
+      await expect(button(page)).toBeFocused();
+      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds.
+      await expect.poll(() => button(page).evaluate((element) => element.matches(':hover') && element.checkVisibility({ opacityProperty: true }))).toBe(true);
+    };
+    const press = async () => { await page.mouse.down(); await page.mouse.up(); await settled(page); };
+    for (const where of ['', '/settings']) {
+      if (where) { await page.goto(where); await page.locator('.side').getByRole('button', { name: 'Settings' }).waitFor(); }
+      await page.mouse.move(700, 500);
+      await settled(page);
+      const open = await looks();
+      expect(open.length).toBeGreaterThan(5);
+      await button(page).hover();
+      await press();
+      await under('Open sidebar');
+      // Whoever has just put it away does not call it by staying there.
+      await page.mouse.move(place.x + 20, place.y + 20);
+      await page.waitForTimeout(400);
+      await expect(page.locator('.app')).not.toHaveAttribute('data-peek');
+      // What the page begins with is beside it, and not under it.
+      const first = await page.locator('.sheet > .head > *').first().boundingBox();
+      if (first) expect(first.x).toBeGreaterThanOrEqual(place.x + place.width);
+      await page.mouse.move(700, 500);
+      await button(page).hover();
+      await expect(page.locator('.app')).toHaveAttribute('data-peek');
+      await expect.poll(looks).toEqual(open);
+      await under('Open sidebar');
+      await press();
+      await under('Hide sidebar');
+      expect(await looks()).toEqual(open);
+      await press();
+      await under('Open sidebar');
+      await press();
+      await under('Hide sidebar');
+    }
+    // Over all the spaces it is the same one.
+    await page.goto('/spaces');
+    await expect(button(page)).toHaveCount(1);
+    expect(await button(page).boundingBox()).toEqual(place);
+    await button(page).click();
+    await expect(search(page)).toBeInViewport();
+    await under('Hide sidebar');
+  });
 });
 
 test('what nobody needs is unticked in the settings: rows of the sidebar and of the insert menu', async ({ inside: page }) => {
@@ -2959,6 +4193,55 @@ test('a pointer on its way to the menu beside a row does not lose it', async ({ 
   await expect(entry).not.toHaveAttribute('data-opened');
 });
 
+test('a menu beside a row that a key opened waits for the pointer', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  await more.click();
+  await page.keyboard.press('Shift+E');
+  const pdf = page.getByRole('menuitem', { name: 'PDF', exact: true });
+  await expect(page.locator('.menu-beside[data-placed]')).toBeVisible();
+  // From the button that opened it, over the rows that lie between.
+  const [from, to] = [(await more.boundingBox())!, (await pdf.boundingBox())!];
+  const [x, y, toX, toY] = [from.x + from.width / 2, from.y + from.height / 2, to.x + 30, to.y + to.height / 2];
+  for (let step = 1; step <= 20; step += 1) await page.mouse.move(x + ((toX - x) * step) / 20, y + ((toY - y) * step) / 20);
+  await expect(pdf).toBeFocused();
+  const saved = page.waitForEvent('download');
+  await page.mouse.click(toX, toY);
+  expect((await saved).suggestedFilename()).toMatch(/\.pdf$/u);
+});
+
+test('whoever clicks anywhere under a text and types writes, and presses no shortcut', async ({ inside: page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('c');
+  await expect(page.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
+  await page.keyboard.type('A day out');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('We left early.');
+  const { pathname } = new URL(page.url());
+  const text = (await textOf(page).boundingBox())!;
+  const desk = (await page.locator('.desk').boundingBox())!;
+  const low = desk.y + desk.height - 60;
+  // Far under the last line, and beside where the lines are.
+  for (const [x, words] of [[text.x + 200, 'A good day.'], [desk.x + 12, 'Home by dark.']] as const) {
+    await page.keyboard.press('Escape');
+    await expect(textOf(page)).not.toBeFocused();
+    await page.mouse.click(x, low);
+    await expect(textOf(page)).toBeFocused();
+    await page.keyboard.type(words);
+    await expect(textOf(page).locator(':scope > :last-child')).toHaveText(words);
+  }
+  expect(new URL(page.url()).pathname).toBe(pathname);
+  // In its Markdown too.
+  await page.keyboard.press("ControlOrMeta+'");
+  await expect(sourceOf(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.mouse.click(text.x + 200, low);
+  await expect(sourceOf(page)).toBeFocused();
+  await page.keyboard.type(' At last.');
+  await expect(sourceOf(page)).toContainText('Home by dark. At last.');
+});
+
 test('what a sign means is said beside it, and the next one at once', async ({ inside: page }) => {
   await page.goto('/all');
   const tip = page.getByRole('tooltip');
@@ -3171,8 +4454,11 @@ test('what happened here lately can be copied, without a word that was written',
   await letCopy(page);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
-  await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
-  await expect(page.getByText('Copied')).toBeVisible();
+  const copies = page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' });
+  // As far from the side of the card as any button at the end of a row.
+  expect(await copies.evaluate((button) => button.closest('.set-row')!.getBoundingClientRect().right - button.getBoundingClientRect().right)).toBe(10);
+  await copies.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
   const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
@@ -3238,6 +4524,79 @@ test('addresses that follow from that of the posts, and a key few need, wait unt
   await page.getByPlaceholder('Search settings').fill('draft preview');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-name="Draft preview"]')).toHaveAttribute('data-found', '');
+});
+
+test('a switch that asks for an address is turned off by one press, and says on until the address is there', async ({ inside: page }) => {
+  await page.goto('/settings/site');
+  const turn = page.getByRole('switch', { name: 'Deploy after publishing' });
+  const field = page.getByRole('textbox', { name: 'Deploy hook' });
+  await turn.click();
+  await expect(field).toBeFocused();
+  // Pressed and not let go yet, nothing has happened.
+  await turn.hover();
+  await page.mouse.down();
+  await expect(field).toBeFocused();
+  await expect(turn).toBeChecked();
+  await page.mouse.up();
+  await expect(turn).not.toBeChecked();
+  await expect(field).toHaveCount(0);
+  // Turned off, it does not send what was typed before.
+  const sent: string[] = [];
+  page.on('request', (request) => { if (request.method() === 'PATCH') sent.push(request.url()); });
+  await turn.click();
+  await field.fill('https://example.com/first');
+  await turn.click();
+  await expect(field).toHaveCount(0);
+  await expect(turn).not.toBeChecked();
+  expect(sent).toEqual([]);
+  // Whoever fetches the address in another window finds the field as it was, though it hears that it was left.
+  await turn.click();
+  await field.evaluate((element) => element.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  await expect(field).toBeFocused();
+  // Left without an address, it is off.
+  await page.getByRole('heading', { name: 'Share images' }).click();
+  await expect(turn).not.toBeChecked();
+  await expect(field).toHaveCount(0);
+  await turn.click();
+  await field.fill('https://example.com/hook');
+  await turn.evaluate((element) => {
+    const said: (string | null)[] = [];
+    Object.assign(window, { said });
+    new MutationObserver(() => said.push(element.getAttribute('aria-checked'))).observe(element, { attributes: true, attributeFilter: ['aria-checked'] });
+  });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-name="Deploy after publishing"]')).toContainText('example.com');
+  await expect(turn).toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([]);
+  expect(sent).toHaveLength(1);
+});
+
+test('what a switch in the settings opens comes and goes little by little', async ({ inside: page }) => {
+  await drawCards(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  /** How far what is under it moves at most from one frame to the next, of the whole way. */
+  const leap = (name: string, below: string) => page.evaluate(async ([name, below]) => {
+    const turn = document.querySelector<HTMLElement>(`[role="switch"][aria-label="${name}"]`)!;
+    const under = document.querySelector(below!)!;
+    const at = () => under.getBoundingClientRect().top - turn.getBoundingClientRect().top;
+    const tops = [at()];
+    turn.click();
+    for (const until = performance.now() + 600; performance.now() < until;) { await new Promise(requestAnimationFrame); tops.push(at()); }
+    const way = Math.abs(tops.at(-1)! - tops[0]!);
+    const moves = tops.slice(1).map((top, n) => Math.abs(top - tops[n]!)).filter(Boolean);
+    // It slows down, so the last step is a small one.
+    return { way, last: moves.at(-1)!, leap: Math.max(...tops.slice(1).map((top, n) => Math.abs(top - tops[n]!))) / way };
+  }, [name, below]);
+  await page.goto('/settings/site');
+  for (const [name, below] of [['Deploy after publishing', '[data-name="Share images"]'], ['Share images', '[data-name="Share images"] + *']] as const) {
+    await expect(page.getByRole('switch', { name })).toBeVisible();
+    for (const _ of ['one way', 'and back']) {
+      const seen = await leap(name, below);
+      expect(seen.way, name).toBeGreaterThan(40);
+      expect(seen.leap, name).toBeLessThan(0.7);
+      expect(seen.last, name).toBeLessThan(4);
+    }
+  }
 });
 
 /** As if the owner had set one up. The demo keeps nobody's key. */
@@ -3452,25 +4811,31 @@ test.describe('with a model', () => {
     await page.keyboard.press('End');
     await page.keyboard.type(' And more.');
     await expect(now).toHaveAttribute('data-behind', 'true');
-    // What the model would lay beside it, by one who goes by its name and is gone again.
+    // What the model would lay beside it, by one who goes by its name and is gone again once its answer is there.
+    const seen = Promise.withResolvers<void>();
     await page.route('**/api/posts/*/translate', async (route) => {
-      const marks = await page.evaluate(async () => {
+      const id = await page.evaluate(async () => {
         const post = async (path: string, body: object, headers = {}) => (await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) })).json() as Promise<any>;
         const { agent, key } = await post('/api/agents', { name: 'AI', may: 'publish', spaces: null });
         const call = async (name: string, args: object) => JSON.parse((await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { 'Authorization': `Bearer ${key}` })).result.content[0].text);
         const { markdown } = await call('read_post', { post: 'demo-start', lang: 'zh' });
         const [first] = markdown.split('\n\n');
         await call('suggest_edits', { post: 'demo-start', lang: 'zh', edits: [{ find: first, replace: `${first}还有。` }] });
-        await fetch(`/api/agents/${agent.id}`, { method: 'DELETE' });
-        return 'made.from.this';
+        return agent.id as string;
       });
-      await route.fulfill({ json: { done: 'suggested', places: 1, marks } });
+      await seen.promise;
+      await page.evaluate((agent) => fetch(`/api/agents/${agent}`, { method: 'DELETE' }), id);
+      await route.fulfill({ json: { done: 'suggested', places: 1, marks: 'made.from.this' } });
     });
     await now.click();
     await page.getByText('中文', { exact: true }).click();
     const line = page.getByRole('region', { name: 'Translation' });
     await line.getByRole('button', { name: 'Have AI update it' }).click();
     await expect(line).toContainText('AI suggests 1 change');
+    // Nobody can say yes before it is known what they were made from, whoever else has come meanwhile.
+    await expect.poll(() => page.evaluate(async () => (await (await fetch('/api/agents')).json() as { agents: unknown[] }).agents.length)).toBe(1);
+    await expect(line.getByRole('button', { name: 'Accept all' })).toBeDisabled();
+    seen.resolve();
     await line.getByRole('button', { name: 'Accept all' }).click();
     await expect(textOf(page)).toContainText('还有。');
     // From now on it is held against what the answer said it was made from, which here is nothing the original has.
@@ -3657,10 +5022,14 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   const number = line.locator('.ed-nth');
   // Right after a letter the editor takes no notice of a key that only moves the caret, and then hears of it a moment later.
   const still = () => page.waitForTimeout(100);
+  // Home has been heard of once the caret is at the start for the editor too: on a busy machine the next key can be there first.
+  const home = async () => {
+    await page.keyboard.press('Home');
+    await expect.poll(() => text.evaluate((element) => (element as unknown as { editor: Editor }).editor.state.selection.$head.parentOffset)).toBe(0);
+  };
   const said = () => line.evaluate((element) => { const copy = element.cloneNode(true) as Element; for (const one of copy.querySelectorAll('.ed-nth')) one.remove(); return copy.textContent; });
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await expect(number).toContainText('2/2');
   await page.keyboard.type('Water fell.');
@@ -3674,14 +5043,13 @@ test('a sentence can be said in several ways, and readers get the one that is sh
   expect(await said()).toBe('Water fell. Cold water. Nobody was out.');
 
   await still();
-  await page.keyboard.press('Home');
-  await still();
+  await home();
   await page.keyboard.press('ControlOrMeta+Shift+Enter');
   await page.keyboard.type('The sky leaked.');
   await expect(number).toContainText('3/3');
   await still();
   await page.keyboard.press('Shift+Home');
-  await still();
+  await expect.poll(() => text.evaluate((element) => { const { $from, empty } = (element as unknown as { editor: Editor }).editor.state.selection; return [$from.parentOffset, empty]; })).toEqual([0, false]);
   // Deleted, by whichever key, it is only this one that goes.
   await page.keyboard.press('Alt+Backspace');
   await expect(number).toContainText('2/2');
@@ -3754,6 +5122,45 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await page.waitForTimeout(100);
   await page.keyboard.press('ControlOrMeta+Backspace');
   await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
+});
+
+/** To what is asked before something goes. */
+const sayYes = (page: Page, what: string) => page.locator('.dialog-sure').getByRole('button', { name: what, exact: true }).click();
+
+test('a letter that was meant for a text takes nothing away', async ({ inside: page }) => {
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  const asked = page.locator('.dialog-sure');
+  const notes = page.locator('.note');
+  const undo = () => notes.last().getByRole('button', { name: 'Undo' }).click();
+  // Written with the caret nowhere: the first letter asks, and the blank after it says no.
+  for (const [key, title] of [['a', 'Archive “Walden”?'], ['ControlOrMeta+Backspace', 'Delete “Walden”?']] as const) {
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press(key);
+    await expect(asked.getByRole('heading')).toHaveText(title);
+    await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press(' ');
+    await expect(asked).toHaveCount(0);
+    await expect(notes).toHaveCount(0);
+    await expect(page).toHaveURL(/demo-lake$/u);
+  }
+  // What is little seen says what it was, and can be had back.
+  for (const [key, first, second] of [['p', 'Pinned', 'Unpinned'], ['u', 'Now unlisted', 'Now public']] as const) {
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await undo();
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(second);
+  }
+  // Meant, it is done, and its page is left.
+  await page.keyboard.press('a');
+  await sayYes(page, 'Archive');
+  await expect(notes.last()).toContainText('Archived');
+  await expect(page).not.toHaveURL(/demo-lake/u);
+  await undo();
+  await expect(page.locator('.entry a[href="/p/demo-lake"]').first()).toBeVisible();
 });
 
 /** With the caret in a text, by the keys. */
@@ -3936,6 +5343,236 @@ test('one key shows the text as Markdown, and brings it back with what was done 
   await expect(text.getByText('It stopped.')).toHaveCount(0);
 });
 
+test('what nothing brings back takes one more step, and a comment that is being written is not lost by a key', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('ControlOrMeta+Backspace');
+  // It is kept in the trash, so one press is enough.
+  await expect(asked.getByRole('switch')).toHaveCount(0);
+  await sayYes(page, 'Delete');
+  await expect(page.locator('.note').last()).toContainText('trash');
+  await page.goto('/trash');
+  await page.getByRole('button', { name: 'Empty', exact: true }).click();
+  const empty = asked.getByRole('button', { name: 'Empty', exact: true });
+  await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await expect(empty).toBeDisabled();
+  await asked.getByText('I know this cannot be undone').click();
+  await empty.click();
+  await expect(page.getByText('Trash is empty')).toBeVisible();
+
+  // What an agent asks for is one press from done, so what it would take away asks as well.
+  await page.goto('/waiting');
+  const want = page.locator('.want', { hasText: 'Delete “' });
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await expect(asked).toContainText('Kept in the trash');
+  await page.keyboard.press(' ');
+  await expect(asked).toHaveCount(0);
+  await want.getByRole('button', { name: 'Delete' }).click();
+  await sayYes(page, 'Delete');
+  await expect(want).toHaveCount(0);
+
+  await page.goto('/p/demo-start');
+  const text = textOf(page);
+  await text.locator('p').first().click({ clickCount: 3 });
+  await page.keyboard.press('ControlOrMeta+Alt+m');
+  const field = page.getByRole('textbox', { name: 'Comment', exact: true });
+  await field.fill('Say what the weather was.');
+  await field.press('Escape');
+  await expect(asked.getByRole('heading')).toHaveText('Discard the comment?');
+  await page.keyboard.press('Escape');
+  await expect(asked).toHaveCount(0);
+  await expect(field).toHaveValue('Say what the weather was.');
+  await expect(field).toBeFocused();
+  await field.press('Escape');
+  await sayYes(page, 'Discard');
+  await expect(field).toHaveCount(0);
+});
+
+test('what an agent asks for is asked of the owner by what it would do, and as hard', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  await page.goto('/waiting');
+  await expect(page.locator('.want').first()).toBeVisible();
+  const heard = await page.evaluate(async () => {
+    const ask = async (to: string, body: object, headers = {}, method = 'POST') => (await fetch(to, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })).json();
+    const { agent, key } = await ask('/api/agents', { name: 'AI', may: 'write', spaces: null });
+    await fetch(`/api/agents/${agent.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ asks: ['manage'] }) });
+    const said = [];
+    for (const [name, given] of [['connect_site', { drop_key: true }], ['set_preferences', { accent: 'blue' }]] as const) said.push(JSON.stringify(await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: given } }, { Authorization: `Bearer ${key}` })));
+    return said;
+  });
+  for (const said of heard) expect(said).toContain('waits_for_the_owner');
+  const site = page.locator('.want', { hasText: 'Change the connection of' });
+  await site.getByRole('button', { name: 'Allow' }).click();
+  await expect(asked).toContainText('The site can no longer read its posts here');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  await expect(site).toBeVisible();
+  // What is set again as easily is done with one press.
+  const likes = page.locator('.want', { hasText: 'Change your preferences' });
+  await likes.getByRole('button', { name: 'Allow' }).click();
+  await expect(likes).toHaveCount(0);
+  await expect(asked).toHaveCount(0);
+});
+
+test('fewer backups for an agent cost what they cost on their own page', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const copies = (n: number) => page.route('**/api/backups', (route) => route.fulfill({ json: { every: 'day', keep: 14, copies: Array.from({ length: n }, (_, at) => ({ name: `${at}.db`, bytes: 1, at: new Date(Date.UTC(2026, 0, 1 + at)).toISOString() })), since: 1, restores: false, drive: null } }));
+  let yes = 0;
+  await page.route('**/api/wants/*/yes', (route) => { yes += 1; return route.fulfill({ json: { done: true } }); });
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    const server = line.connectToServer();
+    server.onMessage((message) => {
+      const said = typeof message === 'string' ? JSON.parse(message) as { type: string } : null;
+      line.send(said?.type === 'wants' ? JSON.stringify({ ...said, wants: [{ id: 'fewer', agent: 'AI', what: 'set_backups', given: { keep: 3 }, post: null, at: new Date().toISOString() }] }) : message);
+    });
+  });
+  await copies(5);
+  await page.goto('/waiting');
+  const allow = page.locator('.want', { hasText: 'Change the backups' }).getByRole('button', { name: 'Allow' });
+  await allow.click();
+  await expect(asked).toContainText('Older backups are deleted');
+  await expect(asked.getByRole('button', { name: 'Allow' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(yes).toBe(0);
+  // There are no more than may stay, so nothing goes.
+  await page.unroute('**/api/backups');
+  await copies(2);
+  await allow.click();
+  await expect.poll(() => yes).toBe(1);
+  await expect(asked).toHaveCount(0);
+});
+
+test('backups that a drive would let go are asked about', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const at = (day: number) => new Date(Date.UTC(2026, 0, 5 + day, 3)).toISOString();
+  const plan = { every: 'day', keep: 14, copies: [], since: 1, restores: false, drive: { kinds: ['webdav'], drive: { kind: 'webdav', folder: 'Inkstone', at: 'dav.example' }, busy: null, last: at(4), trouble: null, copies: [4, 3, 2, 1, 0].map((day) => ({ id: String(day), at: at(day) })), keySafe: false } };
+  const set: unknown[] = [];
+  await page.route('**/api/backups', (route) => {
+    if (route.request().method() === 'PATCH') set.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...plan, ...Object.assign({}, ...set) } });
+  });
+  await page.goto('/settings/data');
+  const often = page.getByRole('group', { name: 'Back up' }).or(page.getByRole('tablist', { name: 'Back up' })).or(page.getByRole('radiogroup', { name: 'Back up' })).first();
+  await often.getByText('Weekly').click();
+  // A drive keeps one of each week from then on.
+  await expect(asked).toContainText('Older backups are deleted');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(set).toEqual([]);
+  await often.getByText('Off').click();
+  await expect.poll(() => set).toEqual([{ every: 'off' }]);
+});
+
+test('what has not reached the server yet is asked about before somebody signs out, and is still there when they do not', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let cut = false;
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    if (cut) return void line.close();
+    const server = line.connectToServer();
+    line.onMessage((message) => { if (!cut) server.send(message); });
+  });
+  await page.goto('/p/demo-lake');
+  await textOf(page).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  cut = true;
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' Nobody has this yet.');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  // It is written down here before the page goes.
+  await page.waitForTimeout(1000);
+  await page.goto('/settings/account');
+  await page.locator('.set-row', { hasText: 'This device' }).getByRole('button', { name: 'Sign out' }).click();
+  await expect(asked).toContainText('Unsynced changes will be lost');
+  await expect(asked.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  cut = false;
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+});
+
+test('all posts go where the question said, and a reading that did not go out is not said to have', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let there = 'https://github.com/ada/first';
+  let sent = 0;
+  await page.route('**/api/sites', async (route) => {
+    const { sites } = await (await route.fetch()).json() as { sites: object[] };
+    await route.fulfill({ json: { sites: sites.map((site) => ({ ...site, outlet: { address: there, branch: 'main', generator: 'hugo', place: 'content/{slug}.md', front: '' } })) } });
+  });
+  await page.route('**/api/sites/*/outlet', (route) => { sent += 1; return route.fulfill({ json: { sent: 3, error: null } }); });
+  await page.goto('/settings/sites');
+  await page.getByRole('button', { name: 'Send all posts' }).first().click();
+  await expect(asked).toContainText('written to ada/first');
+  there = 'https://github.com/ada/second';
+  await sayYes(page, 'Send');
+  await expect(asked).toContainText('written to ada/second');
+  expect(sent).toBe(0);
+  await sayYes(page, 'Send');
+  await expect(page.locator('.note').last()).toContainText('3 posts sent');
+  expect(sent).toBe(1);
+
+  await page.route('**/api/speech/of/*', async (route) => {
+    const one = await (await route.fetch()).json() as { parts: object[] };
+    await route.fulfill({ json: { ...one, parts: one.parts.map((part) => ({ ...part, stand: 'made', url: '/none.mp3', seconds: 1 })), left: { ...(one as { left?: object }).left, parts: 0 }, making: null, whole: true, readers: 'other', trouble: null } });
+  });
+  await page.route('**/api/speech/out/*', (route) => route.fulfill({ json: { ok: false } }));
+  await page.goto('/p/demo-start');
+  await page.locator('.head').getByRole('button', { name: 'Show side panel' }).click();
+  await page.getByRole('group', { name: 'Side panel' }).getByRole('button', { name: 'Speech' }).click();
+  await page.getByRole('button', { name: 'Update post' }).click();
+  await sayYes(page, 'Update');
+  await expect(page.locator('.note').last()).toContainText('Failed');
+  await expect(page.getByText('Readers have it now')).toHaveCount(0);
+});
+
+test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {
+  const origin = new URL(page.url()).origin;
+  const asked = page.locator('.dialog-sure');
+  // It goes out while the question stands there: what readers have is not put away.
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  await page.keyboard.press('a');
+  await expect(asked).toBeVisible();
+  expect((await page.request.post('/api/posts/demo-lake/publish', { headers: { origin }, data: {} })).status()).toBeLessThan(300);
+  await expect(page.getByRole('button', { name: 'Update', exact: true, includeHidden: true })).toBeAttached();
+  await sayYes(page, 'Archive');
+  await expect(page.locator('.note').last()).toContainText('Unpublish it first');
+  await expect(page).toHaveURL(/demo-lake$/u);
+  // Another author comes in from another page: they stay.
+  await page.goto('/settings/sites');
+  const listed = (of: Page) => of.locator('.writer');
+  const add = async (of: Page, there: number) => {
+    await expect(listed(of)).toHaveCount(there);
+    await of.getByRole('button', { name: 'Add author' }).click();
+    const else_ = of.getByRole('menuitem', { name: 'Someone else' });
+    if (await else_.isVisible()) await else_.click();
+    await expect(listed(of)).toHaveCount(there + 1);
+  };
+  await expect(page.getByRole('button', { name: 'Add author' })).toBeVisible();
+  const had = await listed(page).count();
+  await add(page, had);
+  const other = await context.newPage();
+  await other.goto('/settings/sites');
+  await listed(page).last().getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(asked).toBeVisible();
+  await add(other, had + 1);
+  await expect(listed(page)).toHaveCount(had + 2);
+  await sayYes(page, 'Remove');
+  await expect(listed(page)).toHaveCount(had + 1);
+  await expect(listed(other)).toHaveCount(had + 1);
+  await other.close();
+  // Only what those did who were named is taken back.
+  await page.goto('/p/demo-books');
+  await page.getByRole('region', { name: 'Agent changes' }).getByRole('button', { name: 'Revert' }).click();
+  const named = (await asked.getByRole('heading').textContent())!;
+  const sent = page.waitForRequest(/\/take-back$/u);
+  await sayYes(page, 'Revert');
+  const { by } = (await sent).postDataJSON() as { by: string[] };
+  expect(by.length).toBeGreaterThan(0);
+  for (const one of by) expect(named).toContain(one);
+});
+
 test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).toHaveURL(/\/p\/(?!demo-start)/u);
@@ -3986,4 +5623,122 @@ test('a word is composed in it too', async ({ inside: page, browserName }) => {
   await expect.poll(() => linesIn(page)).toEqual(['- a雨天']);
   await page.keyboard.press("ControlOrMeta+'");
   await expect(textOf(page).locator('li')).toHaveText('a雨天');
+});
+
+test('keeping published status can be tried again just for the posts that were refused', async ({ inside: page }) => {
+  const asked: string[] = [];
+  await page.route('**/api/posts/*/adopt', async (route) => {
+    asked.push(route.request().url());
+    if (asked.length === 2) await route.fulfill({ json: { ok: false } });
+    else await route.continue();
+  });
+  const posts = ['birch', 'white-willow'].map((name) => ({
+    id: name, slug: name, title: name, type: 'post', html: '<p>By the river.</p>', status: 'published', visibility: 'public', published_at: '2020-02-02T00:00:00.000Z',
+  }));
+  await page.goto('/settings/data');
+  await page.getByRole('button', { name: 'Ghost' }).waitFor();
+  await page.locator('input[type=file]').first().setInputFiles({ name: 'posts.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ db: [{ data: { posts } }] })) });
+  await page.getByRole('button', { name: /^Import/u }).last().click();
+  await expect(page.getByText('Could not keep published status')).toBeVisible();
+  await expect(page.getByText('Imported 2 posts')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Imported 2 posts')).toBeVisible();
+  expect(asked).toHaveLength(3);
+  expect(asked[2]).toBe(asked[1]);
+  expect(asked[2]).not.toBe(asked[0]);
+  expect(asked.some((url) => url.endsWith('/birch/adopt'))).toBe(false);
+  expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
+});
+
+test('an address opens the form for a problem, once', async ({ inside: page }) => {
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await expect(page.locator('.sheet .entry').first()).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/u);
+  await page.reload();
+  await expect(page.locator('.side')).toBeVisible();
+  await expect(form).toHaveCount(0);
+});
+
+test('a long report can be copied inside its dialog without the clipboard API', async ({ inside: page }) => {
+  await page.addInitScript(() => { Reflect.deleteProperty(Navigator.prototype, 'clipboard'); });
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  const what = '长'.repeat(1000);
+  await form.getByRole('textbox').fill(what);
+  await page.evaluate(() => {
+    document.execCommand = () => {
+      const text = document.querySelector<HTMLTextAreaElement>('dialog textarea[readonly]');
+      document.title = text?.value === '长'.repeat(1000) ? 'Copied inside' : 'Outside';
+      return Boolean(text);
+    };
+    window.open = () => null;
+  });
+  await form.getByRole('button', { name: 'Continue on GitHub' }).click();
+  await expect(page).toHaveTitle('Copied inside');
+  await expect(form.getByRole('textbox')).toHaveValue(what);
+});
+
+test('it opens for whoever is not let into the first site too', async ({ inside: page }) => {
+  await page.route('**/api/library?*', async (route) => {
+    const answer = await route.fetch(), all = await answer.json() as { records: { model: string; record: { id: string } }[] };
+    await route.fulfill({ response: answer, json: { ...all, records: all.records.filter(({ model, record }) => model !== 'space' || record.id !== 'default') } });
+  });
+  await page.goto('/robots.txt');
+  await page.evaluate(async () => {
+    for (const { name } of await indexedDB.databases()) await new Promise((done) => { indexedDB.deleteDatabase(name!).onsuccess = done; });
+  });
+  await page.goto('/report');
+  await expect(page.locator('.side')).toBeVisible();
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await quiet(page);
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/\/s\/[\w-]+$/u);
+  await expect(form).toHaveCount(0);
+});
+
+test('a problem is reported without an account, and nothing goes that was not shown', async ({ inside: page }) => {
+  const sent: object[] = [];
+  let status = 502;
+  await page.route('**/api/me', async (route) => { const answer = await route.fetch(); await route.fulfill({ response: answer, json: { ...await answer.json() as object, reports: true, runsOn: 'Docker, files on disk' } }); });
+  const pending = Promise.withResolvers<void>();
+  await page.route('**/api/report', async (route) => {
+    sent.push(route.request().postDataJSON() as object);
+    await pending.promise;
+    await route.fulfill({ status, json: {} });
+  });
+  // What the browser knows of this library it was told the time before.
+  for (let n = 0; n < 2; n += 1) { await page.goto('/tags'); await expect(page.getByRole('heading', { name: 'Tags' }).first()).toBeVisible(); await quiet(page); }
+  await page.locator('.side').getByRole('button', { name: 'Help' }).click();
+  await page.getByRole('menuitem', { name: 'Report a problem' }).click();
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  const send = form.getByRole('button', { name: 'Send' });
+  await expect(send).toBeDisabled();
+  await form.getByRole('textbox').fill('It turns and turns');
+  await expect(form.getByText('We receive your report and publish it on GitHub. Leave out names and secrets.')).toBeVisible();
+  await expect(form.getByRole('link', { name: 'Privacy policy' })).toBeVisible();
+  await expect(form.getByText('Docker, files on disk')).toBeVisible();
+  const device = await form.getByText(/, \d+x\d+ at 1, /u).textContent();
+  expect(device).toMatch(/^(?:Chrome|Firefox|Safari) \d+, .+, \d+x\d+ at 1, pointer, en$/u);
+  // There is no log in a demo.
+  await expect(form.getByRole('button', { name: 'Log' })).toHaveCount(0);
+  await send.click();
+  await expect(form.getByRole('textbox')).not.toBeEditable();
+  await expect(form.getByRole('button', { name: 'Continue on GitHub' })).toBeDisabled();
+  pending.resolve();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByRole('textbox')).toBeEditable();
+  await expect(form.getByRole('textbox')).toHaveValue('It turns and turns');
+  await form.getByRole('button', { name: 'Device' }).click();
+  await expect(form.getByText(device!)).toHaveCount(0);
+  status = 200;
+  await send.click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText('Sent. It will be public on GitHub soon')).toBeVisible();
+  const where = (...more: string[]) => expect.stringMatching(new RegExp(`^${['Inkstone \\S+', ...more].join('\n')}$`, 'u'));
+  expect(sent).toEqual([where('Device: .+', 'Server: Docker, files on disk'), where('Server: Docker, files on disk')].map((one) => ({ what: 'It turns and turns', where: one, log: '' })));
 });

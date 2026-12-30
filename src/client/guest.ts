@@ -10,6 +10,7 @@ import { NEW_REMARK, NEW_SETTINGS, type Block, type Post, type Remark, type Rema
 import type { Asks, GuestDoor, GuestNote, GuestRemark } from '#core/shared/protocol.ts';
 import { findPlace, makePlace } from '#text/places.ts';
 import { t } from '#core/shared/words.ts';
+import { lookAgain, type Again } from './again.ts';
 import { api, Refused, songsFrom, type GuestLibrary, type Inside } from './api.ts';
 import { makeReader, type World } from './library.tsx';
 import { forgetPrefs } from './prefs.ts';
@@ -61,9 +62,12 @@ export class GuestRoom {
   private told = '';
   private theirs: GuestRemark[] = [];
   private waiting = new Map<string, Remark>();
+  /** What sends one of these, and which of them are on their way. */
+  private sends = new Map<string, () => void>();
+  private sending = new Set<string>();
   private listeners = new Set<() => void>();
 
-  private stop = () => undefined as void;
+  private again: Again | null = null;
 
   private constructor(readonly key: string, /** As it was asked for. */ private asked: string, private schema: Schema) {}
 
@@ -75,16 +79,12 @@ export class GuestRoom {
     const room = new GuestRoom(key, page, reader.schema);
     room.blocks = seen.library.blocks;
     room.take(seen);
-    const again = () => { if (document.visibilityState === 'visible') void room.look(); };
-    let since = 0;
-    const timer = window.setInterval(() => { since += WAITS_MS; if (room.knocked === 'waits' || since >= AGAIN_MS) { since = 0; again(); } }, WAITS_MS);
-    document.addEventListener('visibilitychange', again);
-    room.stop = () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', again); };
+    room.again = lookAgain(() => void room.look(), () => (room.knocked === 'waits' ? WAITS_MS : AGAIN_MS));
     return { ...reader, host: reader.hostOf(room.blocks), library: { ...seen.library, origin: window.location.origin } as unknown as World['library'], sync: room as unknown as Sync, glimpses: null as never, others: null, guest: room };
   }
 
   /** On to another page: nothing more is asked about this one. */
-  leave(): void { this.stop(); }
+  leave(): void { this.again?.stop(); }
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -126,6 +126,7 @@ export class GuestRoom {
       this.doc.transact(() => updateYFragment(this.doc, this.doc.getXmlFragment('default'), node, { mapping: new Map(), isOMark: new Map() } as never));
     }
     this.tell();
+    this.again?.came();
   }
 
   private async look(): Promise<void> {
@@ -160,7 +161,27 @@ export class GuestRoom {
     const now = new Date().toISOString();
     this.waiting.set(id, { ...NEW_REMARK, heard: null, id, post: NOTE, body: NOTE, parent, start, end, quote, text, by: 'guest', guest: { id: 'me', name: this.name ?? '' }, createdAt: now, updatedAt: now });
     this.tell();
-    const send = () => void this.run(() => api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text }), send, () => this.waiting.delete(id));
+    /** As the server has it, once it has it. */
+    let said = text;
+    const send = () => {
+      // Taken back meanwhile: the offer to try again may still be on the screen.
+      if (!this.waiting.has(id) || this.sending.has(id)) return;
+      this.sending.add(id);
+      void this.run(async () => {
+        try {
+          await api.sayOnNote(this.key, this.asked, { id, name: this.name, parent, at, quote, text });
+          // What was done to it while it was on its way.
+          for (let now = this.waiting.get(id); now && now.text !== said; now = this.waiting.get(id)) {
+            await api.changeOnNote(this.key, this.asked, id, now.text);
+            said = now.text;
+          }
+        } catch (error) {
+          if (this.waiting.has(id)) throw error;
+        } finally { this.sending.delete(id); }
+        if (!this.waiting.has(id)) void this.run(() => this.away(id, false));
+      }, send, () => { if (!this.sending.has(id)) { this.waiting.delete(id); this.sends.delete(id); } });
+    };
+    this.sends.set(id, send);
     send();
     return id;
   }
@@ -168,14 +189,26 @@ export class GuestRoom {
   update(_model: 'remark', id: string, { text }: Partial<RemarkFields>): void {
     if (text === undefined) return;
     this.theirs = this.theirs.map((remark) => (remark.id === id ? { ...remark, text } : remark));
+    const waits = this.waiting.get(id);
+    if (waits) this.waiting.set(id, { ...waits, text });
     this.tell();
-    void this.run(() => api.changeOnNote(this.key, this.asked, id, text));
+    if (waits) this.sends.get(id)!();
+    else void this.run(() => api.changeOnNote(this.key, this.asked, id, text));
   }
 
   remove(_model: 'remark', id: string): void {
+    // One whose answer was lost is here twice: as the server has it, and as it still waits.
+    this.waiting.delete(id);
+    const isThere = this.theirs.some((remark) => remark.id === id);
     this.theirs = this.theirs.filter((remark) => remark.id !== id);
     this.tell();
-    void this.run(() => api.removeOnNote(this.key, this.asked, id));
+    // One that is on its way is taken back once it is there.
+    if (!this.sending.has(id)) void this.run(() => this.away(id, isThere));
+  }
+
+  /** `isThere`: whether the server has shown it. One that never came to it is away as it is. */
+  private async away(id: string, isThere: boolean): Promise<void> {
+    try { await api.removeOnNote(this.key, this.asked, id); } catch (error) { if (isThere || !(error instanceof Refused && error.data.error === 'theirs')) throw error; }
   }
 
   private async run(work: () => Promise<unknown>, again?: () => void, over?: () => void): Promise<void> {

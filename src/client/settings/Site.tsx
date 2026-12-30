@@ -16,7 +16,7 @@ import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { homeUrl, siteName, usePosts, useSettings, useWorld } from '../library.tsx';
+import { homeUrl, siteName, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
 import { Notices } from '../Notices.tsx';
@@ -120,25 +120,41 @@ function About({ space, links }: { space: Space; links: SiteLinks | undefined })
 /** A site that is built anew is told by calling an address of its own. */
 function Deploys({ space, links, onLinks }: { space: string; links: SiteLinks | undefined; onLinks: () => void }) {
   const [typing, setTyping] = React.useState(false);
+  /** An address the server has, though its answer to who has what is still on its way. */
+  const [sent, setSent] = React.useState(false);
+  const field = React.useRef<HTMLInputElement>(null);
+  /** Turned off again, it forgets what was typed. */
+  const wanted = React.useRef(false);
   const on = Boolean(links?.hook);
+  if (on && sent) setSent(false);
   // Given to the server from outside, it cannot be taken away in here.
   const fixed = on && !links?.own.hook;
-  const save = (hook: string) => void api.setHook(space, hook).then(() => { setTyping(false); onLinks(); }, (error: unknown) => (error instanceof Refused && error.message === 'inside' ? say(t('Only the owner can use this address'), { bad: true }) : failed()));
+  // Not `autoFocus`: opened again while it was closing, the field is the same one.
+  React.useLayoutEffect(() => { if (typing) field.current?.focus(); }, [typing]);
+  const save = (hook: string) => {
+    setTyping(false);
+    setSent(Boolean(hook));
+    void api.setHook(space, hook).then(onLinks, (error: unknown) => {
+      setSent(false);
+      if (error instanceof Refused && error.message === 'inside') say(t('Only the owner can use this address'), { bad: true }); else failed();
+    });
+  };
   const turn = async () => {
-    if (!on) setTyping(!typing);
+    if (sent) return;
+    if (!on) { wanted.current = !typing; setTyping(!typing); }
     else if (await sure(t('Turn off deploys?'), t('Turn off'), t('The address is forgotten'))) save('');
   };
   return (
     <>
       <Row name={t('Deploy after publishing')} icon="loop">
         {on && <span className="set-aside">{links!.hook}</span>}
-        {fixed ? <span className="set-aside">{t('Set by the server')}</span> : <Switch label={t('Deploy after publishing')} on={on || typing} onChange={() => void turn()} />}
+        {fixed ? <span className="set-aside">{t('Set by the server')}</span> : <Switch keepsCaret label={t('Deploy after publishing')} on={on || typing || sent} onChange={() => void turn()} />}
       </Row>
-      {typing && !on && (
-        <Row name={t('Deploy hook')}>
-          <Line label={t('Deploy hook')} placeholder="https://" value="" autoFocus check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={save} onLeave={() => setTyping(false)} />
+      <Unfold open={typing && !on}>
+        <Row name={t('Deploy hook')} icon="link">
+          <Line ref={field} label={t('Deploy hook')} placeholder="https://" value="" check={(text) => (!text || isAddress(text) ? { good: text } : { bad: t('Invalid address') })} onSave={(hook) => { if (wanted.current) save(hook); }} onLeave={() => setTyping(false)} />
         </Row>
-      )}
+      </Unfold>
     </>
   );
 }
@@ -178,6 +194,9 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
   const others = [...(translated ? [t('Translation address')] : []), t('Page address'), t('Draft preview')];
   const own = [space.translation, space.pages, space.draft].filter(Boolean).length;
   const place = (post: string) => set({ address: post, ...(isDated(post) && !space.zone ? { zone: zoneHere() } : {}) });
+  const forget = async () => {
+    if (await sure(t('Remove what the site has set?'), t('Remove'))) await api.forgetSite(space.id).catch(failed);
+  };
   return (
     <Group name={t('Posts@site')}>
       <Row name={t('Post address')} icon="link">
@@ -203,7 +222,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
       {says && (
         <Row name={t('Set by the site')} icon="globe">
           <span className="set-aside">{shortly(says.at)}</span>
-          <Button icon="trash" label={t('Remove {name}', { name: t('Set by the site') })} onClick={() => void api.forgetSite(space.id).catch(failed)} />
+          <Button icon="trash" label={t('Remove {name}', { name: t('Set by the site') })} onClick={() => void forget()} />
         </Row>
       )}
       {says && asked.data?.wrong && <p className="set-note set-wrong">{saidWrong(asked.data.wrong)}</p>}
@@ -259,15 +278,19 @@ function Shared({ space }: { space: Space }) {
       bare
       tail={<div className="set-tail"><Switch label={t('Share images')} on={on} onChange={(next) => set({ card: next ? CARD_SERVICE : '' })} /></div>}
     >
-      {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} onAll={() => setAll(true)} />}
-      {/* One that draws in a way of its own has nothing to choose from here. */}
-      {on && (!looks || takesCover(space)) && (
-        <div className="set-box">
-          {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
-          {takesCover(space) && <SwitchRow name={t('Title on cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
-          {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
+      <Unfold open={on} className="set-under">
+        <div>
+          {looks && <CardPicks space={space} onPick={(cardTheme) => set({ cardTheme })} onAll={() => setAll(true)} />}
+          {/* One that draws in a way of its own has nothing to choose from here. */}
+          {(!looks || takesCover(space)) && (
+            <div className="set-box">
+              {!looks && <Row name={t('Drawn by')} icon="globe"><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></Row>}
+              {takesCover(space) && <SwitchRow name={t('Title on cover')} icon="image" on={Boolean(space.cardOver)} onChange={(cardOver) => set({ cardOver })} />}
+              {looks && <OnIt space={space} onCard={(card) => set({ card })} />}
+            </div>
+          )}
         </div>
-      )}
+      </Unfold>
       {all && (
         <CardLooks space={space} onPick={(cardTheme) => set({ cardTheme })} onClose={() => setAll(false)}>
           <label className="looks-by"><span>{t('Drawn by')}</span><Line label={t('Drawn by')} value={space.card ?? ''} check={service} onSave={(card) => set({ card })} /></label>
@@ -312,13 +335,17 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
 function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLinks: () => void }) {
   const { sync } = useWorld();
   const [made, setMade] = React.useState<{ key: string; instead: boolean } | null>(null);
+  const drop = async () => {
+    if (!await sure(t('Remove the access key?'), t('Remove'), t('The site can no longer read its posts here'))) return;
+    await api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed);
+  };
   const make = () => void api.newSiteKey(space.id).then((key) => { setMade({ key, instead: links.key }); onLinks(); }, failed);
   return (
     <Group name={t('Connection')}>
       <OutletRow space={space.id} links={links} onLinks={onLinks} />
       <Row name={t('Access key@site')} icon="key">
         {links.key && !made && <span className="set-aside">{t('Set')}</span>}
-        {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed)} />}
+        {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void drop()} />}
         <Button kind="plain" onClick={make}>{links.key ? t('Replace') : t('Create')}</Button>
       </Row>
       <Unfold open={made !== null}>{made && <SiteKey siteKey={made.key} instead={made.instead} onDone={() => setMade(null)} />}</Unfold>
@@ -331,12 +358,12 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
 
 function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
   const { sync } = useWorld();
-  const posts = usePosts();
   const main = space.id === MAIN;
   const onLinks = () => askAgain(ask.sites);
-  const holds = posts.some((post) => post.space === space.id);
-  const leave = () => {
-    if (holds) { say(t('Move or delete its posts first'), { bad: true }); return; }
+  const leave = async () => {
+    const holds = () => { const some = sync.posts.some((post) => post.space === space.id); if (some) say(t('Move or delete its posts first'), { bad: true }); return some; };
+    // Asked again, for one can have come in meanwhile.
+    if (holds() || !await sure(t('Remove {name}?', { name: spaceName(space) }), t('Remove')) || holds()) return;
     go(to.settings('site'));
     remove(sync, 'space', space.id, { said: t('Removed'), back: () => go(to.settings('site', space.id)) });
   };
@@ -350,7 +377,7 @@ function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
       {main && <Authors />}
       {links && <Ties space={space} links={links} onLinks={onLinks} />}
       {links && <Notices space={space} listeners={links.notices} onLinks={onLinks} />}
-      {!main && <div className="set-end"><Button className="set-off" onClick={leave}>{t('Remove site')}</Button></div>}
+      {!main && <div className="set-end"><Button className="set-off" onClick={() => void leave()}>{t('Remove site')}</Button></div>}
     </>
   );
 }

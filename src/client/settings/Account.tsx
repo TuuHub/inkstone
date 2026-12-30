@@ -6,7 +6,7 @@ import * as React from 'react';
 import type { Author } from '#core/shared/model.ts';
 import { sentence, t } from '#core/shared/words.ts';
 import { ask, askAgain, heard } from '../answers.ts';
-import { api, Refused, type Device, type Person } from '../api.ts';
+import { api, Refused, type Device, type Passkey, type Person } from '../api.ts';
 import { FacePicker } from '../face/FacePicker.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { allows, useSettings, useWorld } from '../library.tsx';
@@ -17,8 +17,8 @@ import { forgetPrefs } from '../prefs.ts';
 import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
-import { sure } from '#ui/Over.tsx';
-import { Ago, ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
+import { Ago, ago, Button, CopyButton, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
 import { forgetHere } from '../reminders.ts';
 import { failed } from './parts.tsx';
@@ -46,7 +46,7 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
       <p>{t('Scan with the other device within 10 minutes')}</p>
       <div className="dialog-foot">
         <Button onClick={onClose}>{t('Done')}</Button>
-        <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('Copied')))}>{t('Copy link')}</Button>
+        <CopyButton kind="plain" disabled={!link} text={link}>{t('Copy link')}</CopyButton>
       </div>
     </Dialog>
   );
@@ -115,17 +115,28 @@ export function Account() {
 
   const passkeys = seen?.passkeys ?? [];
   const addKey = () => void addPasskey().then((added) => { if (added === 'had') say(t('This device has a passkey already')); else if (added) { say(t('Added')); load(); } }, failed);
-  const dropKey = (id: string) => void api.removePasskey(id).then(() => { load(); say(t('Removed')); }, failed);
+  const dropKey = async (key: Passkey) => {
+    if (await sure(t('Remove {name}?', { name: nameOf(key) || t('Passkey') }), t('Remove'), t('It no longer signs you in'))) await api.removePasskey(key.id).then(() => { load(); say(t('Removed')); }, failed);
+  };
+  const dropPassword = async () => {
+    if (await sure(t('Remove the password?'), t('Remove'), t('It no longer signs you in'))) await api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed);
+  };
 
   const devices = seen?.devices ?? [];
   // The one in hand first, then by when they were last here.
   const sorted = [...devices.filter(({ here }) => here), ...devices.filter(({ here }) => !here)];
   const others = devices.filter(({ here }) => !here);
   const shown = all || sorted.length <= SHOWN ? sorted : sorted.slice(0, SHOWN - 1);
-  const end = (gone: Device[]) => void Promise.all(gone.map(({ id }) => api.signOutDevice(id))).then(() => { load(); say(t('Signed out')); }, failed);
+  const end = async (gone: Device[]) => {
+    const [one] = gone;
+    if (!await sure(gone.length > 1 ? t('Sign out {n} other devices?', { n: gone.length }) : t('Sign out {name}?', { name: nameOf(one!) || t('Unknown device') }), t('Sign out'))) return;
+    await Promise.all(gone.map(({ id }) => api.signOutDevice(id))).then(() => { load(); say(t('Signed out')); }, failed);
+  };
   const leave = async () => {
+    // What was written just now is on its way, and no reason to ask.
+    await sync.handedOver();
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
-    if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
+    if (waits && !await sureForGood(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
     // Invited by a link that is good once, and with nothing to come back with.
     if (person && seen && !person.password && !passkeys.length && !await sure(t('Sign out?'), t('Sign out'), t('You have no way to sign in yet, so you would need a new link'))) return;
     // While they still are who they are: whoever comes next in this browser is somebody else.
@@ -152,13 +163,13 @@ export function Account() {
           <Group name={t('Sign-in')}>
             <Row name={t('Email')} icon="mail"><Line label={t('Email')} value={person.email} placeholder={t('Not set')} check={(email) => (email || !(person.password || library.owner) ? { good: email } : { bad: t('Required') })} onSave={(email) => rename({ email })} /></Row>
             <Row name={t('Password')} icon="lock">
-              {person.password && passkeys.length > 0 && <Button onClick={() => void api.dropPassword().then(() => { askAgain(ask.me); say(t('Removed')); }, failed)}>{t('Remove')}</Button>}
+              {person.password && passkeys.length > 0 && <Button onClick={() => void dropPassword()}>{t('Remove')}</Button>}
               <Button kind="plain" onClick={() => (person.email ? setDialog('password') : say(t('Fill in your email first'), { bad: true }))}>{person.password ? t('Change@password') : t('Set@password')}</Button>
             </Row>
             <Row name={t('Passkey')} icon="key">
               {passkeys.length > 0 && (
                 <Pop label={t('Passkey')} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{passkeys.length > 1 ? t('{n} passkey|{n} passkeys', { n: passkeys.length }) : nameOf(passkeys[0]!) || t('Set')}</span><Icon name="down" small /></Button>}>
-                  {(done) => <Menu onDone={done} items={passkeys.map((key) => ({ id: key.id, label: t('Remove {name}', { name: nameOf(key) || t('Passkey') }), hint: ago(key.createdAt), icon: 'trash' as const, danger: true, run: () => dropKey(key.id) }))} />}
+                  {(done) => <Menu onDone={done} items={passkeys.map((key) => ({ id: key.id, label: t('Remove {name}', { name: nameOf(key) || t('Passkey') }), hint: ago(key.createdAt), icon: 'trash' as const, danger: true, run: () => void dropKey(key) }))} />}
                 </Pop>
               )}
               <Button kind="plain" onClick={addKey}>{t('Add')}</Button>
@@ -167,12 +178,12 @@ export function Account() {
         </>
       )}
       <Comes of={known} />
-      <Group name={t('Devices')} tail={others.length > 1 && <Button onClick={() => end(others)}>{t('Sign out others')}</Button>}>
+      <Group name={t('Devices')} tail={others.length > 1 && <Button onClick={() => void end(others)}>{t('Sign out others')}</Button>}>
         {shown.map((device) => (
           <div key={device.id} className="set-row set-tall">
             <Icon name={isPhone(device) ? 'phone' : 'screen'} />
             <span className="set-who"><b>{nameOf(device) || t('Unknown device')}</b><small>{device.here ? t('This device') : device.seenAt && <Ago at={device.seenAt} />}</small></span>
-            <Button kind="plain" onClick={() => (device.here ? void leave() : end([device]))}>{t('Sign out@other')}</Button>
+            <Button kind="plain" onClick={() => void (device.here ? leave() : end([device]))}>{t('Sign out@other')}</Button>
           </div>
         ))}
         {shown.length < sorted.length && <button type="button" className="set-row" onClick={() => setAll(true)}><Icon name="more" /><span>{t('{n} more', { n: sorted.length - shown.length })}</span></button>}

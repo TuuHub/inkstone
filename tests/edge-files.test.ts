@@ -207,11 +207,11 @@ test('the way past the object answers as the object does, and as for a file in a
   }
 });
 
-test('one that goes between the two looks of the way past the object is not found, as at the object', async () => {
+test('one that goes between the two looks at a part of it, past the object, is not found, as at the object', async () => {
   const at = library();
   const name = (await at.files.keep(sent(filled(100, 12)))).url.split('/').at(-1)!;
   const head = at.r2.head.bind(at.r2);
   at.r2.head = async (key) => { const found = await head(key); at.r2.head = head; at.r2.objects.delete(key); at.db.query('DELETE FROM files').run(); return found; };
-  const answer = await edge.fetch(new Request(`${HOME}/media/${name}`), at.env as never);
+  const answer = await edge.fetch(new Request(`${HOME}/media/${name}`, { headers: { range: 'bytes=0-9' } }), at.env as never);
   expect([answer.status, answer.headers.get('cache-control')]).toEqual([404, 'no-store']);
 });

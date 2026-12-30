@@ -12,7 +12,8 @@ export * from '#ui/index.ts';
 
 speak({
   locale,
-  then: t('then'), cancel: t('Cancel'), actions: t('Actions'),
+  then: t('then'), cancel: t('Cancel'), actions: t('Actions'), known: t('I know this cannot be undone'),
+  copied: t('Copied'), failed: t('Failed, try again'),
   icon: t('Icon'), emoji: t('Other emoji'), none: t('None'),
   time: t('Time'), hour: t('Hour'), minute: t('Minute'), before: t('Earlier'), after: t('Later@dates'),
   shade: t('Shade'), hue: t('Hue'), hex: t('Hex'), dropper: t('Pick from the screen'),

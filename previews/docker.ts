@@ -2,7 +2,7 @@
 
 const VERSION = 'v1.44';
 
-export interface Container { name: string; running: boolean; /** Its own check says so. */ healthy: boolean | null; pr: number; digest: string; commit: string | null; builtAt: string | null }
+export interface Container { name: string; running: boolean; /** It was stopped, and has all that it had. */ asleep: boolean; /** Its own check says so. */ healthy: boolean | null; pr: number; digest: string; commit: string | null; builtAt: string | null }
 export interface Making { name: string; image: string; labels: Record<string, string>; env: Record<string, string>; network: string }
 
 const PR = 'inkstone.preview';
@@ -23,7 +23,7 @@ export class Docker {
     const filters = encodeURIComponent(JSON.stringify({ label: [PR] }));
     const all = await (await this.ask('GET', `/containers/json?all=true&filters=${filters}`)).json() as { Names: string[]; State: string; Status: string; Labels: Record<string, string> }[];
     return all.map(({ Names, State, Status, Labels }) => ({
-      name: Names[0]!.slice(1), running: State === 'running', healthy: Status.includes('(healthy)') ? true : Status.includes('(unhealthy)') ? false : null,
+      name: Names[0]!.slice(1), running: State === 'running', asleep: State === 'exited', healthy: Status.includes('(healthy)') ? true : Status.includes('(unhealthy)') ? false : null,
       pr: Number(Labels[PR]), digest: Labels[DIGEST] ?? '', commit: Labels[COMMIT] ?? null, builtAt: Labels[BUILT] ?? null,
     }));
   }
@@ -35,18 +35,39 @@ export class Docker {
     if (wrong) throw new Error(`Docker: pull ${image}: ${wrong}`);
   }
 
-  /** As shut in as `demo/compose.yaml` has it, and with less: what runs here has been read by nobody yet. It keeps what it writes in memory, so the disk of the machine cannot be filled. */
+  /** As shut in as `demo/compose.yaml` has it, and with less: what runs here has been read by nobody yet. What it writes is in a volume that the image asks for, and goes with it. */
   async run({ name, image, labels, env, network }: Making): Promise<void> {
     await this.ask('POST', `/containers/create?name=${name}`, {
       Image: image, Labels: labels, Env: Object.entries(env).map(([key, value]) => `${key}=${value}`),
       HostConfig: {
         NetworkMode: network, RestartPolicy: { Name: 'unless-stopped' }, Init: true,
         Memory: 640 * 1024 ** 2, MemorySwap: 640 * 1024 ** 2, NanoCpus: 1e9, PidsLimit: 256,
-        ReadonlyRootfs: true, Tmpfs: { '/tmp': 'size=64m', '/data': 'size=256m,mode=1777' },
+        ReadonlyRootfs: true, Tmpfs: { '/tmp': 'size=64m' },
         CapDrop: ['ALL'], SecurityOpt: ['no-new-privileges:true'], LogConfig: { Type: 'json-file', Config: { 'max-size': '5m', 'max-file': '1' } },
       },
     });
     await this.ask('POST', `/containers/${name}/start`);
+  }
+
+  start = async (name: string): Promise<void> => { await this.ask('POST', `/containers/${name}/start`); };
+  /** It starts again with what it has written, also when the server did in between. */
+  stop = async (name: string): Promise<void> => { await this.ask('POST', `/containers/${name}/stop?t=5`); };
+
+  /** How many bytes came to it since it was started. Its own check goes no way over the network. */
+  async heard(name: string): Promise<number> {
+    const { networks = {} } = await (await this.ask('GET', `/containers/${name}/stats?stream=false&one-shot=true`)).json() as { networks?: Record<string, { rx_bytes: number }> };
+    return Object.values(networks).reduce((sum, { rx_bytes: bytes }) => sum + bytes, 0);
+  }
+
+  /** How many bytes each has written to its volume. */
+  async written(): Promise<Map<string, number>> {
+    const filters = encodeURIComponent(JSON.stringify({ label: [PR] }));
+    const [all, { Volumes }] = await Promise.all([
+      this.ask('GET', `/containers/json?all=true&filters=${filters}`).then((answer) => answer.json() as Promise<{ Names: string[]; Mounts: { Name?: string }[] }[]>),
+      this.ask('GET', '/system/df?type=volume').then((answer) => answer.json() as Promise<{ Volumes: { Name: string; UsageData?: { Size: number } }[] | null }>),
+    ]);
+    const sizes = new Map((Volumes ?? []).map(({ Name, UsageData }) => [Name, UsageData?.Size ?? 0]));
+    return new Map(all.map(({ Names, Mounts }) => [Names[0]!.slice(1), Mounts.reduce((sum, { Name }) => sum + (sizes.get(Name ?? '') ?? 0), 0)]));
   }
 
   async remove(name: string): Promise<void> {

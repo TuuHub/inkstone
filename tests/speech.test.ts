@@ -238,6 +238,80 @@ test('the limit of the month, and what else can go wrong', async () => {
   expect((await made(id)).trouble).toBeNull();
 });
 
+test('where there is no room for it, nobody is paid to read it', async () => {
+  const id = await post('rain-full', 'Something that there is no room for.');
+  const { spent } = (await ask<SpeechSettings>('GET', 'speech')).data;
+  const { ground } = at.up!.app.files as unknown as { ground: { most?: number } };
+  ground.most = 1;
+  expect((await made(id)).trouble).toEqual({ kind: 'full' });
+  expect(mood.asked).toHaveLength(0);
+  expect((await ask<SpeechSettings>('GET', 'speech')).data.spent).toEqual(spent);
+  delete ground.most;
+  expect((await made(id)).trouble).toBeNull();
+});
+
+test('what there is no room for once it is put together is not paid for, and what could not be is put together later', async () => {
+  const id = await post('rain-whole', 'One stretch of it.\n\nAnd another one.');
+  const { files } = at.up!.app;
+  const { ground } = files as unknown as { ground: { most?: number } };
+  const lies = () => (files.all() as { size: number }[]).reduce((sum, { size }) => sum + size, 0);
+  const { left } = await look(id);
+  // For its stretches, and not for all of it as well.
+  ground.most = lies() + left.seconds * 30_000;
+  expect((await made(id)).trouble).toEqual({ kind: 'full' });
+  expect(mood.asked).toHaveLength(0);
+  // Something else took the room meanwhile.
+  delete ground.most;
+  const keeps = files.keepOwn.bind(files);
+  let kept = 0;
+  files.keepOwn = async (...given: unknown[]) => { const url = await keeps(...given); if (++kept === left.parts) ground.most = lies(); return url; };
+  const late = await made(id);
+  expect([late.left.parts, late.whole, late.trouble]).toEqual([0, null, { kind: 'full' }]);
+  files.keepOwn = keeps;
+  delete ground.most;
+  const asked = mood.asked.length;
+  await ask('POST', `speech/of/${id}`, {});
+  await until(() => !at.up!.app.busy, 'it to be put together');
+  const now = await look(id);
+  expect([Boolean(now.whole), now.trouble, mood.asked.length]).toEqual([true, null, asked]);
+});
+
+test('nothing else takes the room of what is being read, and what went wrong since is not forgotten by what was begun before', async () => {
+  const id = await post('rain-held', 'Something that takes a while to read.');
+  type Inside = { speak(...given: unknown[]): Promise<unknown>; fail(body: string, trouble: object): void; gather(post: object, lang: string): Promise<void>; db: { query(sql: string): { run(): void } } };
+  const { files, speech } = at.up!.app as unknown as { files: { all(): { size: number }[]; hasRoom(size: number): boolean; open(name: string): Promise<unknown>; ground: { most?: number; put(name: string, coming: { size: number }, type: string): Promise<void> }; onTheWay: number }; speech: Inside };
+  const { left } = await look(id);
+  const room = left.seconds * 50_000;
+  files.ground.most = files.all().reduce((sum, { size }) => sum + size, 0) + room;
+  const { speak } = speech;
+  const { open } = files;
+  const had: boolean[] = [];
+  try {
+    const { put } = files.ground;
+    let [held, most, large] = [0, 0, 0];
+    files.ground.put = async (...given) => { most = Math.max(most, files.onTheWay); large = Math.max(large, given[1].size); return put.apply(files.ground, given); };
+    speech.speak = (...given) => { held = files.onTheWay; had.push(files.hasRoom(room)); return speak.apply(speech, given); };
+    files.open = async (name) => { speech.fail(id, { kind: 'full' }); return open.call(files, name); };
+    const now = await made(id);
+    expect([had, Boolean(now.whole), now.trouble]).toEqual([[false], true, { kind: 'full' }]);
+    // While it is laid down it is on its way once, and not twice.
+    expect(most).toBeLessThanOrEqual(Math.max(held, large));
+    // What went wrong with another text says nothing of this one.
+    const other = await post('rain-beside', 'Something else that is read.');
+    delete files.ground.most;
+    files.open = open;
+    await made(other);
+    // There was no room to put it together, and now there is.
+    speech.db.query('DELETE FROM speech_wholes').run();
+    speech.fail(other, { kind: 'full' });
+    files.open = async (name) => { speech.fail(id, { kind: 'full' }); return open.call(files, name); };
+    const there = at.up!.app.store.get('post', other)!;
+    await speech.gather(there, there.lang);
+    const then = await look(other);
+    expect([Boolean(then.whole), then.trouble]).toEqual([true, null]);
+  } finally { speech.speak = speak; files.open = open; delete files.ground.most; delete (files.ground as { put?: unknown }).put; }
+});
+
 test('OpenAI reads over a line, and one that talks instead is not taken', async () => {
   await ask('PATCH', 'speech', { maker: 'openai' });
   await ask('PUT', 'speech/key/openai', { key: 'wrong' });
@@ -271,6 +345,17 @@ test('a service of one\'s own, inside only where that is allowed', async () => {
   await ask('PATCH', 'speech', { address: '' });
   expect((await ask<SpeechSettings>('GET', 'speech')).data.keys.custom).toBe(false);
   await ask('PATCH', 'speech', { maker: 'gemini' });
+});
+
+test('what is chosen while an address is looked up is not undone by it', async () => {
+  const { openDatabase } = await import('#core/server/machine.ts');
+  let answer = (_: boolean) => {};
+  const speech = new Speech(openDatabase(':memory:'), {} as never, {} as never, {} as never, { speech: { mayAsk: () => new Promise<boolean>((done) => { answer = done; }) } } as never);
+  const looked = speech.choose({ address: 'https://one.example/v1' }, true);
+  expect(await speech.choose({ style: 'slow' }, true)).toBeNull();
+  answer(true);
+  expect(await looked).toBeNull();
+  expect(speech.choice).toMatchObject({ address: 'https://one.example/v1', style: 'slow' });
 });
 
 test('readers get it with the text, and never one of other words', async () => {
