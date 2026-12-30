@@ -1,9 +1,11 @@
 // Three who change one widget on the screen, on `mergeChanges` itself: each opens it at some
 // moment, moves, colours, takes back or leaves what is there, and saves at some later one. What
 // stands in the end is, for each thing that can be changed, what the last to save made of it who
-// changed it, and nobody who left it alone has a say.
+// changed it, and nobody who left it alone has a say. A thing put in stays where on the screen it
+// was put, though each sees the widget at a width of their own.
 // Bounds: two things (a box moved, its colour), each there or not at the start and given one of
-// two values or taken back; every order in which three open and save.
+// two values or taken back; every order in which three open and save. A box each, or none, put
+// in by three who see it at three widths.
 //
 // Not here: which widget of the text it is put back into (hand-place.exhaust.ts).
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
@@ -58,6 +60,28 @@ for (const start of [[0, 0], [1, 0], [0, 1], [1, 1]] as Held[]) for (const order
     const is = said(stored);
     if (is.join() !== should.join() && !broke.has('only-what-was-changed-counts')) broke.set('only-what-was-changed-counts', `${order.join('')} from ${start}: ${JSON.stringify(does)}, stands ${is} and should ${should}`);
   }
+}
+// A widget that was never changed is as wide as the screen it is opened on, and as it was saved from then on.
+const WIDE = { a: 400, b: 800, c: 640 };
+for (const order of ORDERS) for (let put = 0; put < 8; put += 1) {
+  ways += 1;
+  let stored: Changes | null = null;
+  const began: Record<string, Changes | null> = {};
+  const should: string[] = [];
+  for (const who of order as (keyof typeof WIDE)[]) {
+    if (!(who in began)) { began[who] = stored; continue; }
+    const at = 'abc'.indexOf(who);
+    let mine = began[who]!;
+    if (put & (1 << at)) {
+      const width = mine?.width ?? WIDE[who];
+      const share = (at + 1) / 8;
+      mine = { width, list: [...mine?.list ?? [], { op: 'add', key: who, kind: 'box', text: '', x: width * share, y: width * share, w: width * share, h: width * share }] };
+      should.push(who);
+    }
+    stored = mergeChanges(began[who]!, stored, mine);
+  }
+  const is = (stored?.list ?? []).map((one) => (one.op === 'add' && [one.x, one.y, one.w, one.h].every((side) => Math.abs(side / stored!.width - ('abc'.indexOf(one.key) + 1) / 8) < 0.001) ? one.key : '?'));
+  if (is.toSorted().join() !== should.toSorted().join() && !broke.has('put-in-stays-where-it-was-put')) broke.set('put-in-stays-where-it-was-put', `${order.join('')}, ${put}: ${JSON.stringify(stored)}`);
 }
 console.log(`${ways} ways, ${broke.size} rules broken`);
 for (const [rule, how] of broke) console.log(`${rule}: ${how}`);

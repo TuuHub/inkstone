@@ -333,3 +333,44 @@ test('a change is laid over what a script draws soon after it was looked for, an
   await page.evaluate(() => new Promise<void>((done) => { setTimeout(() => { document.body.innerHTML = '<p id="late">Gone</p>'; done(); }, 50); }));
   await expect(page.locator('#late')).toBeHidden();
 });
+
+test('a box of HTML is as large as it was dragged, however often the pointer said so', async ({ page }) => {
+  await held(page, '<div style="padding:40px"><div id="box" style="width:100px;height:60px;background:#fcc">Hello</div></div>');
+  await press(page, 'Hello');
+  const handle = (await page.locator('[data-edge="se"]').boundingBox())!;
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 57, y + 33, { steps: 6 });
+  await page.mouse.up();
+  const box = (await page.locator('#box').boundingBox())!;
+  expect(Math.abs(box.width - 157)).toBeLessThan(2);
+  expect(Math.abs(box.height - 93)).toBeLessThan(2);
+});
+
+/** A page with this in it and these changes laid over it. */
+async function laidOver(page: Page, body: string, list: unknown[]): Promise<void> {
+  await page.setContent(`<!doctype html><body>${body}</body>`);
+  await page.evaluate((list) => { Object.assign(window, { __changes: { width: 640, list } }); }, list);
+  await page.addScriptTag({ path: 'dist/parts/lay.js' });
+}
+const signed = (text: string, id?: string) => ({ tag: 'p', ...(id ? { id } : {}), cls: '', geo: '', text, data: '', path: 'p:0' });
+
+test('a thing with a name of its own is known by it, whatever it says by now', async ({ page }) => {
+  await laidOver(page, '<p id="stable">New label</p>', [{ op: 'color', at: signed('Old label', 'stable'), prop: 'color', value: '#ff0000' }]);
+  await expect(page.locator('#stable')).toHaveCSS('color', 'rgb(255, 0, 0)');
+});
+
+test('what a script wrote under a change is there when the change is taken off', async ({ page }) => {
+  const at = signed('0', 'count');
+  await laidOver(page, '<p id="count" style="color: black">0</p>', [{ op: 'text', at, index: 0, from: '0', to: 'Edited' }, { op: 'color', at, prop: 'color', value: '#ff0000' }]);
+  const count = page.locator('#count');
+  await expect(count).toHaveText('Edited');
+  await count.evaluate((element) => { (element.firstChild as Text).data = '1'; element.style.color = 'blue'; });
+  // The change still lies over it.
+  await expect(count).toHaveText('Edited');
+  await expect(count).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await page.evaluate(() => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set([]));
+  await expect(count).toHaveText('1');
+  await expect(count).toHaveCSS('color', 'rgb(0, 0, 255)');
+});

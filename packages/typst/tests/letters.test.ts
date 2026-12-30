@@ -68,6 +68,22 @@ test('words drawn in an SVG have their letters too', () => {
   expect(of('<svg><text>🇯🇵</text></svg>')[1]).toBe('🇯🇵');
   // What says of itself what it shows is not drawn, inside words either.
   expect(of('<svg><text><title>비</title><desc>二</desc>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  // A tag ends where no quoted word of it goes on.
+  expect(of('<svg><text data-note=">비" data-other=\'>\'>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  // What is defined or taken from view is drawn only where something shows it.
+  expect(of('<svg><defs><text id="unused">비</text></defs><g display="none"><text>비</text></g><g style="display: none"><text>비</text></g><text>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><use href="#a"/><defs><g id="a"><text>一</text><use xlink:href="#b"/></g><text id="b">二</text><text id="c">비</text></defs></svg>')).toEqual([['inter', 'one', 'two'], '']);
+  expect(of('<svg><g display="none"><text id="a">一</text></g><use xlink:href="#a"/></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><defs><clipPath id="c"><text>一</text></clipPath></defs><rect clip-path="url(#c)"/></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><style>rect { fill: url("#p") }</style><defs><pattern id="p"><text>一</text></pattern></defs><rect/></svg>')).toEqual([['inter', 'one'], '']);
+  // Hidden itself, or used only by what is not drawn, it is not shown.
+  expect(of('<svg><defs><text id="a" display="none">비</text><use href="#b"/><text id="b">비</text></defs><use href="#a"/></svg>')).toEqual([['inter'], '']);
+  // A style sheet may show what the tag says is not.
+  expect(of('<svg><style>g { display: inline }</style><g display="none"><text>一</text></g></svg>')).toEqual([['inter', 'one'], '']);
+  // A tag that never ends is read once.
+  const before = performance.now();
+  of(`<svg><${'a'.repeat(200_000)}`, `<svg><a ${'b="" '.repeat(40_000)}`, `<svg>${'<!--'.repeat(50_000)}`);
+  expect(performance.now() - before).toBeLessThan(1000);
   // Bold, also where it is said among the other words of `font`.
   expect(of('<svg><text style="font: bold 20px \'Noto Sans SC\'">一</text></svg>')[0]).toContain('bold-one');
   expect(of('<svg><style>text { font: italic 700 20px serif }</style><text>一</text></svg>')[0]).toContain('bold-one');
