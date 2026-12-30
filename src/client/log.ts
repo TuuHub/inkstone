@@ -73,7 +73,7 @@ export function shorter(log: string, fits: (log: string) => boolean): string {
   return entries.join('\n');
 }
 
-if (typeof document !== 'undefined') {
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const [way] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   note('opened', way?.type, window.location.pathname, import.meta.url.split('/').at(-1));
   window.addEventListener('error', ({ error, message }) => noteError(error ?? new Error(message)));
