@@ -36,9 +36,14 @@ test('Chinese is set in the letters that come with the site, on every computer',
 });
 
 test('a page for readers asks for those letters only where something in it is set in them', () => {
-  const asks = (lang: string, body: string) => page(lang, { accent: '', font: 'sans' }, '', body).includes(FITTED);
+  const asks = (lang: string, body: string, font: 'sans' | 'mono' = 'sans') => page(lang, { accent: '', font }, '', body).includes(FITTED);
   for (const [lang, body] of [['zh', '<p>雨</p>'], ['zh-CN', '<p>雨</p>'], ['en', '<p>Rain is 雨</p>'], ['fr', '<p>« 雨 »</p>'], ['ja', '<a lang="zh">雨</a>'], ['ko', '<a lang="zh-CN">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, true]);
   for (const [lang, body] of [['en', '<p>“Rain” — it’s…</p>'], ['zh', '<p>Rain</p>'], ['ja', '<p>雨、かな</p>'], ['ja-JP', '<p>雨</p>'], ['ko', '<p>비 雨</p>'], ['zh-Hant', '<p>雨</p>'], ['zh-TW', '<p>雨</p>'], ['ja', '<a lang="zh-Hant">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, false]);
+  // Code is set in them after its own letters in every language, and so is all of a page in the letters of code.
+  for (const [lang, body, is] of [['ja', '<pre><code>// 雨</code></pre>', true], ['zh-Hant', '<p><code>雨</code></p>', true], ['ko', '<pre><code>a</code> 雨</pre>', true], ['ja', '<p>雨</p><pre><code>rain()</code></pre><p>雨</p>', false], ['ja', '</code><p>雨</p>', false]] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, is]);
+  expect([asks('ja', '<p>雨</p>', 'mono'), asks('ja', '<p>Rain</p>', 'mono')]).toEqual([true, false]);
+  // A letter may be written as its number.
+  for (const [body, is] of [['<p>&#38632;</p>', true], ['<p>&#x96e8;</p>', true], ['<p>&#X96E8;</p>', true], ['<p>&amp;#38632;</p>', false], ['<p>&#39;&#99999999999;</p>', false]] as const) expect([body, asks('en', body)]).toEqual([body, is]);
 });
 
 test('a language is known by its first part', () => {

@@ -161,8 +161,26 @@ test('only what has the shape of a change is taken for one', () => {
 
 test('where two changed the same thing, the person\'s own holds', () => {
   const theirs: Changes = { width: 500, list: [{ op: 'box', at: AT, dx: 1, dy: 1 }, { op: 'delete', at: { ...AT, path: 'svg:0/g:1' } }] };
-  expect(mergeChanges(theirs, moved)).toEqual({ width: 640, list: [theirs.list[1]!, ...moved.list] });
-  expect(mergeChanges(null, moved)).toBe(moved);
+  expect(mergeChanges(null, theirs, moved)).toEqual({ width: 640, list: [theirs.list[1]!, ...moved.list] });
+  expect(mergeChanges(null, null, moved)).toEqual(moved);
+});
+
+test('what a person only had from when they began is not laid over what others did since', () => {
+  const at = (dx: number): Change => ({ op: 'box', at: AT, dx, dy: 0 });
+  const red: Change = { op: 'color', at: AT, prop: 'fill', value: '#f00' };
+  const began: Changes = { width: 640, list: [at(10)] };
+  // Somebody moved it on and saved; this one only coloured it.
+  expect(mergeChanges(began, { width: 640, list: [at(20)] }, { width: 640, list: [at(10), red] })?.list).toEqual([at(20), red]);
+  // Or they took the move away, or this one did.
+  expect(mergeChanges(began, null, { width: 640, list: [at(10), red] })?.list).toEqual([red]);
+  expect(mergeChanges(began, { width: 640, list: [at(10), red] }, null)?.list).toEqual([red]);
+  expect(mergeChanges(began, { width: 640, list: [at(20)] }, began)?.list).toEqual([at(20)]);
+});
+
+test('changes that are too many to be read are not thrown away with the code they stand in', async () => {
+  const many: Changes = { width: 640, list: Array.from({ length: 2001 }, (_, n) => ({ op: 'delete' as const, at: { ...AT, path: `svg:0/g:${n}` } })) };
+  const code = withChanges('<div><p>Draft</p></div>', many);
+  expect((await widgetMaker({ read: async (file) => new TextEncoder().encode(FILES[file]) })(code)).code).toBe(code);
 });
 
 test('a page with changes brings what lays them over it, and one without brings nothing', async () => {
