@@ -1663,6 +1663,76 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await guest.context().close();
 });
 
+for (const [on, device] of [['a phone', { viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) test.describe(`shared, on ${on}`, () => {
+  test.skip(({ browserName }) => browserName === 'firefox' && 'isMobile' in device, 'Firefox does not pretend to be a phone');
+  test.use(device);
+  test('who asks to join stands under the owner, as everybody does, and stays there once let in', async ({ inside: page }) => {
+    // The demo lets nobody ask, so what the server says of them is said here.
+    const knock = (id: string, name: string, at: string) => ({ id, place: 'demo-start', name, avatar: '/face/7.svg', at });
+    const [lou, long] = [knock('knock-1', 'lou', '2026-01-02T00:00:00Z'), knock('knock-2', 'Alexandria Montgomery-Featherstonehaugh', '2026-01-03T00:00:00Z')];
+    let say = (_: unknown[]): void => undefined;
+    await page.routeWebSocket(/\/sync/u, (line) => {
+      const server = line.connectToServer();
+      say = (knocks) => line.send(JSON.stringify({ type: 'knocks', knocks }));
+      server.onMessage((message) => { if (typeof message !== 'string' || !message.startsWith('{"type":"knocks"')) line.send(message); });
+    });
+    const person = { id: 'p_3f0c2a7e-51d4-4b86-9e13-7a2b6c8d9e10', name: 'lou', email: '', may: 'read', without: [], spaces: [], places: { 'demo-start': { may: 'write' } }, agents: false, createdAt: new Date().toISOString(), seenAt: null, waits: Number.MAX_SAFE_INTEGER };
+    let isIn = false;
+    await page.route('**/api/people', async (route) => {
+      const answer = await route.fetch(), said = await answer.json() as { people: unknown[] };
+      await route.fulfill({ response: answer, json: { ...said, people: [...said.people, ...(isIn ? [person] : [])] } });
+    });
+    await page.route('**/api/knocks/knock-1/yes', async (route) => {
+      isIn = true;
+      // They no longer wait before the answer is here.
+      say([long]);
+      await page.waitForTimeout(300);
+      await route.fulfill({ json: { person } });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).not.toBeEmpty();
+    await page.locator('.head').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Share' }).click();
+    const panel = page.getByRole('dialog', { name: 'Share' }), rows = panel.locator('.lend-people > li');
+    await expect(rows.first()).toContainText('Owner');
+    say([lou, long]);
+    await expect(rows.nth(1)).toContainText('lou');
+    await expect(rows.nth(2)).toContainText('Alexandria');
+    const looks = () => panel.evaluate((all) => {
+      const boxOf = (one: Element) => one.getBoundingClientRect();
+      const field = boxOf(all.querySelector('.lend-ask')!), list = [...all.querySelectorAll('.lend-people > li')];
+      return {
+        isUnderField: list.every((row) => boxOf(row).top >= field.bottom),
+        // One size for all that is said in the rows, and one place where names begin.
+        sizes: new Set([...all.querySelectorAll('.lend-one :is(.lend-name, .lend-name *, .lend-may, .lend-fixed, .button-plain)')].filter((one) => one.textContent).map((one) => getComputedStyle(one).fontSize)).size,
+        names: new Set(list.map((row) => Math.round(boxOf(row.querySelector('.lend-name')!).left))).size,
+        // No name is squeezed out by what can be done.
+        isRead: list.every((row) => boxOf(row.querySelector('.lend-name')!).width >= 72),
+        isWithin: all.scrollWidth <= all.clientWidth,
+      };
+    });
+    const whole = { isUnderField: true, sizes: 1, names: 1, isRead: true, isWithin: true };
+    expect(await looks()).toEqual(whole);
+
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => { const list = [...document.querySelectorAll('.lend-people > li')]; seen.add(`${list.findIndex((row) => row.textContent?.includes('lou'))} of ${list.length}`); requestAnimationFrame(look); };
+      look();
+    });
+    const many = await rows.count();
+    await rows.nth(1).getByRole('button', { name: 'Approve' }).click();
+    await expect(panel.getByRole('button', { name: 'lou Edit' })).toBeInViewport();
+    await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+    // Those who still wait come before those who are in.
+    await expect(rows.nth(2)).toContainText('Not here yet');
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual([`1 of ${many}`, `2 of ${many}`]);
+    expect(await looks()).toEqual(whole);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
+});
+
 test('what stands beside a post opens', async ({ inside: page }) => {
   const head = page.locator('.head');
   // What is done with a text once is under More, and what stays beside it while it is written is in one panel.
@@ -1876,6 +1946,10 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(comments).toBeChecked();
   await comments.click();
   await expect(comments).not.toBeChecked();
+  const joining = page.getByRole('switch', { name: 'Requests to join' });
+  await expect(joining).toBeChecked();
+  await joining.click();
+  await expect(joining).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
   await page.getByRole('button', { name: 'Add Webhook' }).click();
   await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');

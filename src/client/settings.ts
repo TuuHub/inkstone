@@ -74,6 +74,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['remind', t('Reminders'), 'reminder notification notify push browser bark webhook slack discord feishu lark tixing tongzhi tuisong liulanqi 通知 推送 浏览器 飞书', t('Drafts due')],
   ['remind', t('Drafts due'), 'draft deferred due date reminder caogao daoqi gezhi 到期 搁置'],
   ['remind', t('New comments'), 'comment reply reminder pizhu huifu 批注 回复'],
+  ['remind', t('Requests to join'), 'share access request join reminder fenxiang jiaru shenqing 分享 加入 申请'],
   ['remind', t('Agent requests'), 'agent approval request reminder qingqiu pizhun 批准 同意'],
   ['site', t('Name@site'), 'site name title mingcheng 名称 名字'],
   ['site', t('Icon'), 'logo icon mark tubiao 标志'],
@@ -120,7 +121,7 @@ const ROWS: [Section, string, string, string?][] = [
 ];
 
 /** A phone has no room to choose what stands over a text, and only an icon of one's own has a badge. */
-const fits = ({ sync }: World, name: string) => (name !== t('Top bar') || !isNarrow()) && (name !== t('Tab badge') || Boolean(sync.settings.logo));
+const fits = ({ sync, library }: World, name: string) => (name !== t('Requests to join') || library.owner) && (name !== t('Top bar') || !isNarrow()) && (name !== t('Tab badge') || Boolean(sync.settings.logo));
 
 export function findSettings(world: World, query: string): Found[] {
   const words = plain(query).trim();

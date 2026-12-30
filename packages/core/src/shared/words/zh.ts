@@ -1189,7 +1189,7 @@ export const zh = {
   'Check the name or email': '请检查名字或邮箱',
   '{name} sees it already': '{name} 已有权限',
   'Sees the whole space': '可访问整个空间',
-  'Not here yet': '尚未打开链接',
+  'Not here yet': '尚未加入',
   'Anyone with the link@who': '持有链接的人',
   'No spaces': '没有空间',
   '{n} shared': '已共享 {n} 项',
