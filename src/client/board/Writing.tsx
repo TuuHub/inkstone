@@ -48,8 +48,8 @@ function looksOf(drawn: Element | null, { item, s, w, h }: Writing): Looks {
   return { size, above: 0, middle: (inner.top + inner.height / 2 - outer.top) / s, over, style: { ...style, textAlign: centred ? 'center' : 'start', color: said.color, background: 'transparent', paddingInline: side } };
 }
 
-/** `drawn`: the thing on the canvas. `onWords`: what stands in the field, as it is typed. `onDone`: it is left. */
-export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writing: Writing; drawn: Element | null; onWords: (words: string) => void; onDone: (words: string) => void; onEnd: () => void }) {
+/** `drawn`: the thing on the canvas. `onWords`: what stands in the field, as it is typed. `onDone`: it is left. `onEnd`: by a key, `escaped` by the one that gives it up. */
+export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writing: Writing; drawn: Element | null; onWords: (words: string) => void; onDone: (words: string) => void; onEnd: (escaped: boolean) => void }) {
   const field = React.useRef<HTMLTextAreaElement>(null);
   // Once: what is drawn is made see-through below, and is not to be read again after that.
   const [looks] = React.useState(() => looksOf(drawn, writing));
@@ -101,7 +101,7 @@ export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writi
         if (composing(event)) return;
         if (event.key === 'Escape' || (event.key === 'Enter' && (event.metaKey || event.ctrlKey))) {
           event.preventDefault();
-          onEnd();
+          onEnd(event.key === 'Escape');
         } else if (event.key === 'Tab' && !event.shiftKey && item.kind === 'code') {
           event.preventDefault();
           const at = event.currentTarget;

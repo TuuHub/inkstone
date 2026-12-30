@@ -1,11 +1,13 @@
 // The canvas and the shared map, kept the same by `keepLive` (client/board/live.ts): two people
 // have one board open, each on a graph of their own, and move, write in, put in, join, take away
 // and bring to the front what is on it, a hand still down or not, and take it back and do it again.
+// Some move one further out than a board takes.
 // In a second test one also turns a thing, drags a handle of all of them, or moves one by finger
 // and takes that back. They hear of each other late.
 //
 // Covers: once all is quiet each graph shows what the map says, both maps say the same, and what
 // only one of them did is as they left it; taking back takes nothing of the other's words.
+// What would leave a thing that no board takes is not done at all, and nothing goes missing for it.
 // A drag of a handle writes only what it changes (`gesture`), and a finger that takes its move
 // back takes nothing of the other's (`mark`).
 // Bounds: two people, four things, journeys of fourteen steps. The graph is X6's own, with its
@@ -51,7 +53,7 @@ function graphOf(): Graph {
 
 const BOTH = ['ada', 'lin'] as const;
 type Who = (typeof BOTH)[number];
-type Act = { op: 'move' | 'write' | 'take' | 'front' | 'finger'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear' | 'turn' | 'stretch' | 'back'; who: Who } | { op: 'beat' | 'quiet' };
+type Act = { op: 'move' | 'write' | 'take' | 'front' | 'finger'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear' | 'turn' | 'stretch' | 'back'; who: Who } | { op: 'far'; who: Who; at: number; down: boolean } | { op: 'beat' | 'quiet' };
 /** A drag of a handle of all the things, from when it began. */
 interface Held { was: Item[]; over: ReturnType<typeof gesture>; far: number }
 
@@ -73,7 +75,7 @@ function open() {
     const area = areas[who] = new Map();
     const wrong: string[] = [];
     const live = keepLive(graph, map, { addEventListener: (name: string, run: () => void) => area.set(name, run), removeEventListener: () => undefined } as never, {
-      done: () => undefined, followed: () => undefined, parted: () => undefined, can: () => undefined, failed: (error) => { wrong.push(String(error)); },
+      done: () => undefined, followed: () => undefined, parted: () => undefined, can: () => undefined, refused: () => undefined, failed: (error) => { wrong.push(String(error)); },
     });
     return [who, { doc, map, graph, live, area, wrong }];
   })) as unknown as Record<Who, { doc: Y.Doc; map: Y.Map<unknown>; graph: Graph; live: ReturnType<typeof keepLive>; area: Map<string, () => void>; wrong: string[] }>;
@@ -114,6 +116,28 @@ function act(world: World, step: Act): void {
     // Where it stood before the finger is not followed here.
     for (const id of finger.moved) world.moved.set(id, { by: new Set(BOTH), x: 0 });
     delete world.fingers[who];
+    return;
+  }
+  // One thing goes further out than a board takes, and another a little along with it, by a key or under a hand that the board is followed beneath.
+  if (step.op === 'far') {
+    live.catchUp();
+    const all = things(graph);
+    if (all.length < 2) return;
+    const [one, two] = [all[step.at % all.length]!, all[(step.at + 1) % all.length]!];
+    live.step();
+    const spots = () => (readLive(map)!.items as Node[]).filter(({ id }) => id === one.id || id === two.id).map(({ id, x, y }) => `${id} ${x} ${y}`).toSorted().join();
+    const before = spots();
+    if (step.down) area.get('pointerdown')?.();
+    one.setPosition(200_000, 0);
+    two.setPosition(two.getPosition().x + 5, two.getPosition().y);
+    live.flush();
+    if (spots() !== before) world.wrong.push(['none-of-it-goes', `${who}: ${before}, then ${spots()}`]);
+    // Followed while the hand is still on it, and then let go.
+    live.catchUp();
+    for (const run of heard.get('pointerup') ?? []) run();
+    beat();
+    // Nor does it stay out there on the canvas, which would show what the board does not say.
+    if ([one, two].some((cell) => graph.getCellById(cell.id) && (cell.getPosition().x > 100_000))) world.wrong.push(['the-canvas-shows-the-board', `${who} still has ${one.id} far out`]);
     return;
   }
   if (step.op === 'undo' || step.op === 'redo') {
@@ -176,6 +200,7 @@ function quiet(world: World): [string, string][] {
   if (ada !== lin) wrong.push(['all-sides-agree', `${ada} / ${lin}`]);
   const { items } = readLive(world.desks.ada.map)!;
   if (!world.undone) {
+    for (const id of ['a', 'b', 'c', ...world.own.ada, ...world.own.lin]) if (!world.gone.has(id) && !items.some((one) => one.id === id)) wrong.push(['nothing-goes-out-of-reach', id]);
     for (const [id, { by, x }] of world.moved) { const item = items.find((one) => one.id === id) as Node | undefined; if (by.size === 1 && !world.gone.has(id) && item?.x !== x) wrong.push(['what-one-did-stays', `${id} at ${item?.x}, put at ${x}`]); }
     for (const [word, { id }] of world.words) if (!world.gone.has(id) && !items.some(({ text }) => text?.includes(word))) wrong.push(['nothing-is-lost', `${word}: ${JSON.stringify(items.map(({ text }) => text))}`]);
   }
@@ -222,6 +247,23 @@ export const hands = test<Act, Record<string, never>, { desk: typeof desk }>({
     ...BOTH.flatMap((who) => [
       choice<Act>({ op: 'hear', who }, 6), ...(['turn', 'stretch'] as const).map((op) => choice<Act>({ op, who }, 2)), choice<Act>({ op: 'back', who }, 6),
       ...[1, 2].flatMap((at) => (['move', 'write', 'finger'] as const).map((op) => choice<Act>({ op, who, at }))),
+    ]),
+  ]),
+  act: (world, step) => { world.hosts.desk.send(step); },
+  reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
+});
+
+/** And with things that are put further out than a board takes, among all else. A test of its own, or the rest would seldom come in its order. */
+export const far = test<Act, Record<string, never>, { desk: typeof desk }>({
+  id: 'board-far',
+  maxSteps: STEPS,
+  hosts: { desk },
+  state: () => ({}),
+  choices: (w): Choice<Act>[] => (w.step >= STEPS - 1 ? [choice<Act>({ op: 'quiet' })] : [
+    choice<Act>({ op: 'beat' }, 6), choice<Act>({ op: 'quiet' }, 3),
+    ...BOTH.flatMap((who) => [
+      choice<Act>({ op: 'hear', who }, 4), ...(['put', 'link', 'down', 'up'] as const).map((op) => choice<Act>({ op, who })),
+      ...[0, 1, 2].flatMap((at) => [choice<Act>({ op: 'move', who, at }), choice<Act>({ op: 'take', who, at }), ...[false, true].map((down) => choice<Act>({ op: 'far', who, at, down }, 2))]),
     ]),
   ]),
   act: (world, step) => { world.hosts.desk.send(step); },
