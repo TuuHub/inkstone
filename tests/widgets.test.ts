@@ -150,6 +150,13 @@ test('an agent draws a board, and changes on it only what it names', async () =>
   expect((await tool('attach', { code: '{"board":1,"items":[{"id":"x","kind":"star"}]}', title: 'x' })).error).toContain('"kind" is one of');
 });
 
+test('the frame of a board asks for the Chinese letters of the site only where there is Chinese on it', async () => {
+  for (const [text, asks] of [['雨', true], ['Rain, “soon”', false]] as const) {
+    const { address } = await tool('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] }), title: 'Plan' });
+    expect([text, (await frame(address)).text.includes('/faces/face-han.css')]).toEqual([text, asks]);
+  }
+});
+
 /** A post with a board in it, and a browser that has its text open. */
 async function boardPost(title: string, items: object[]) {
   const made = await tool('attach', { code: JSON.stringify({ board: 1, items }), title: 'Plan' });
