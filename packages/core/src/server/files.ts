@@ -12,6 +12,7 @@ import { TRASH_DAYS } from '../shared/model.ts';
 import type { Kind } from '../shared/usage.ts';
 import type { Part } from '../shared/crop.ts';
 import { watch, type Database, type Watched } from './db.ts';
+import { packedIn } from './packed.ts';
 import { bucketFrom, BucketTrouble, hosted, S3, type Bucket, type BucketField, type BucketInput } from './s3.ts';
 
 const TYPES: Record<string, string> = {
@@ -50,6 +51,8 @@ const isWorth = (size: number, before: number) => size <= before * (1 - GAIN);
 /** A file nobody names may still be on its way into a text: a browser that was offline remembers it for so long. */
 const REST_MS = TRASH_DAYS * 24 * 60 * 60_000;
 export const HERE = 'here';
+/** What needs no more than the bucket says of it. A paper is taken away under its name, an SVG may run nothing, and a MOV is called an MP4: that is said in `mediaHeaders`. */
+const PLAIN = /\.(?:webp|png|jpg|gif|avif|mp3|m4a|wav|ogg|mp4|webm)$/u;
 
 export const typeOf = (name: string): string | null => {
   const ending = name.match(MEDIA_NAME)?.[1];
@@ -77,6 +80,10 @@ export interface Coming {
 /** What Inkstone stands on: a disk, or a bucket bound to it at the edge. */
 export interface Ground {
   readonly kind: 'disk' | 'r2';
+  /** How many bytes may lie there, where more would cost something. */
+  readonly most?: number;
+  /** Where anybody may read what lies there, without asking this server. No stroke at its end. */
+  readonly openAt?: string;
   /** Takes in a file of any size without holding it whole. Null when it is empty or larger than the limit. */
   take(body: ReadableStream<Uint8Array>, limit: number, length: number | null): Promise<Coming | null>;
   put(name: string, coming: Coming, type: string): Promise<void>;
@@ -126,6 +133,8 @@ export interface Storage {
   buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  /** How many there may be, where more would cost something. */
+  most?: number;
   /** How much of it is what. */
   kinds: Record<Kind, number>;
   /** How many lie somewhere other than where new ones go. */
@@ -199,7 +208,7 @@ export class Files {
   /** Another word whenever an address that readers are given may be another one. */
   changed(): string {
     const buckets = this.db.turn('buckets');
-    if (this.reach.turn !== buckets) this.reach = { turn: buckets, any: Boolean(this.fixed?.public) || this.db.query("SELECT 1 FROM buckets WHERE public IS NOT NULL AND public <> ''").get() !== null };
+    if (this.reach.turn !== buckets) this.reach = { turn: buckets, any: Boolean(this.ground.openAt || this.fixed?.public) || this.db.query("SELECT 1 FROM buckets WHERE public IS NOT NULL AND public <> ''").get() !== null };
     // Only then does it say where each of them lies.
     return this.reach.any ? `${buckets}:${this.db.turn('files')}` : `${buckets}`;
   }
@@ -228,7 +237,9 @@ export class Files {
   }
 
   private note(name: string, size: number, place: string): void {
-    this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place, new Date().toISOString());
+    const here = (file: { size: number; place: string } | null) => (file?.place === HERE ? file.size : 0);
+    const by = here({ size, place }) - here(this.db.query<{ size: number; place: string }, [string]>('SELECT size, place FROM files WHERE name = ?').get(name));
+    this.counting(by, () => this.db.query('INSERT INTO files (name, size, place, at) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET size = excluded.size, place = excluded.place').run(name, size, place, new Date().toISOString()));
   }
 
   /** What lies on the ground, as it is: the list may be missing, or be from before a picture was made smaller. */
@@ -254,7 +265,8 @@ export class Files {
 
   /** Looks again at pictures in a bucket that were being made smaller when the server stopped. `all`: at every one that may have been, as the list came out of a backup. */
   async mend(all = false): Promise<void> {
-    const unsure = this.all().filter(({ name, size, place, lean }) => place !== HERE && (lean === 'now' || (all && !lean && this.isHeavy(name, size))));
+    const those = all ? this.all() : this.db.query<FileRow, []>("SELECT name, size, place, at, lean FROM files WHERE lean = 'now'").all();
+    const unsure = those.filter(({ name, size, place, lean }) => place !== HERE && (lean === 'now' || (all && !lean && this.isHeavy(name, size))));
     for (const file of unsure) {
       const size = await this.at(file.place)?.size(file.name);
       if (typeof size === 'number') this.found(file, size);
@@ -310,32 +322,74 @@ export class Files {
     return new Response(await file.stream()).bytes();
   }
 
-  /** Something the server made, or read before it kept it. Gives its address. */
-  async keepOwn(type: string, bytes: Uint8Array): Promise<string> {
-    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT);
+  /** Something the server made, or read before it kept it. Gives its address. `held`: lets go of the room that was held for it. */
+  async keepOwn(type: string, bytes: Uint8Array, held?: () => void): Promise<string> {
+    // A few letters of code always find room, and so does what room was held for, also where it came out larger than was thought: it is paid for, and the next one is refused.
+    const kept = await this.store(type, OWN[type]!, new Headers({ 'content-length': String(bytes.length) }), new Response(bytes as Uint8Array<ArrayBuffer>).body, MEDIA_LIMIT, type.startsWith('text/'), held);
     if ('error' in kept) throw new Error(kept.error);
     return kept.url;
   }
 
-  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
+  private async store(type: string, ending: string, headers: Headers, body: ReadableStream<Uint8Array> | null, limit: number, always = false, held?: () => void): Promise<{ url: string; type: string; size: number } | { error: string; status: number }> {
     const length = headers.get('content-length');
+    const full = (size: number) => !always && !held && !this.hasRoom(size);
+    // Before it is on its way, where it says how large it is. One of just that size may be the same once more.
+    if (full(Number(length) || 0) && !this.db.query('SELECT 1 FROM files WHERE size = ? LIMIT 1').get(Number(length) || 0)) { await body?.cancel(); return { error: 'full', status: 413 }; }
     const coming = body && await this.ground.take(body, limit, length && !headers.has('content-encoding') ? Number(length) : null);
     if (!coming) return { error: 'size', status: 413 };
     try {
       const name = `${coming.hash.slice(0, 32)}.${ending}`;
       await this.dropping;
-      if (!await this.find(name)) await this.place(name, coming, this.used?.id ?? HERE);
+      if (!await this.find(name)) {
+        if (full(coming.size)) return { error: 'full', status: 413 };
+        // From here on it counts as on its way, and not twice.
+        held?.();
+        await this.place(name, coming, this.used?.id ?? HERE);
       // Whoever sends it once more means to use it.
-      else this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name);
+      } else this.counting(0, () => this.db.query('UPDATE files SET at = ? WHERE name = ?').run(new Date().toISOString(), name));
       return { url: `/media/${name}`, type, size: coming.size };
     } finally {
       await coming.drop();
     }
   }
 
+  /** Whether there is room on the ground for so many bytes more, beside those that are on their way. */
+  private fits(size: number): boolean {
+    return this.ground.most === undefined || this.lying() + this.onTheWay + size <= this.ground.most;
+  }
+  private onTheWay = 0;
+  /** Whether so many bytes more would be kept. A bucket of one's own takes what it is given. */
+  hasRoom(size: number): boolean { return Boolean(this.used) || this.fits(size); }
+
+  /** Holds room for what is yet to be made, until it is told to let go. Null where there is none. */
+  hold(size: number): (() => void) | null {
+    if (!this.hasRoom(size)) return null;
+    this.onTheWay += size;
+    let left = size;
+    return () => { this.onTheWay -= left; left = 0; };
+  }
+
+  /** How many bytes lie on the ground. Added up once, and again after any of it went. */
+  private lying(): number {
+    const packed = packedIn(this.db);
+    const known = packed.get<number>('lying');
+    if (known) return known.it;
+    const bytes = this.db.query<{ bytes: number | null }, [string]>('SELECT SUM(size) AS bytes FROM files WHERE place = ?').get(HERE)!.bytes ?? 0;
+    packed.put('lying', 0, bytes);
+    return bytes;
+  }
+  /** Does what makes it so many bytes more. What is known of it stays known, or many files one after another would each have all of them added up. */
+  private counting(by: number, work: () => void): void {
+    const known = packedIn(this.db).get<number>('lying');
+    work();
+    if (known) packedIn(this.db).put('lying', 0, known.it + by);
+  }
+
   private async place(name: string, coming: Coming, place: string, type = typeOf(name)!): Promise<void> {
-    if (place === HERE) await this.ground.put(name, coming, type);
-    else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
+    if (place === HERE) {
+      this.onTheWay += coming.size;
+      try { await this.ground.put(name, coming, type); } finally { this.onTheWay -= coming.size; }
+    } else await (this.at(place) as S3).put(name, await coming.open(), { ...coming, type });
     this.note(name, coming.size, place);
   }
 
@@ -485,10 +539,13 @@ export class Files {
     const { origin } = this;
     const said = JSON.stringify(content);
     if (!said.includes(`${origin}/media/`)) return content;
-    const open = new Map<string, string>();
+    const open = new Map<string, string>(this.ground.openAt ? [[HERE, `${this.ground.openAt}/`]] : []);
     for (const { id, public: address, prefix } of [...this.db.query<BucketRow, []>('SELECT * FROM buckets').all(), ...(this.fixed ? [{ ...this.fixed, id: idOf(this.fixed) }] : [])]) if (address) open.set(id, `${address}/${prefix}`);
     const place = this.db.query<{ place: string }, [string]>('SELECT place FROM files WHERE name = ?');
-    const baseOf = (name: string) => (open.size ? open.get(place.get(name)?.place ?? '') : undefined);
+    const baseOf = (name: string) => {
+      const at = open.size ? place.get(name)?.place : undefined;
+      return at === undefined || (at === HERE && !PLAIN.test(name)) ? undefined : open.get(at);
+    };
     const media = `${origin.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/media/([a-f0-9]{32}\\.\\w+)`;
     // In JSON, where every quote has a stroke before it.
     const whole = !this.ground.small ? said : said.replaceAll(new RegExp(`<img (?:[^<>]*? )?src=\\\\"${media}\\\\"[^<>]*>`, 'gu'), (image, name: string) => {
@@ -512,14 +569,17 @@ export class Files {
     const kinds: Storage['kinds'] = { image: 0, video: 0, audio: 0, other: 0 };
     for (const { name, size } of all) kinds[kindOf(name)] += size;
     const fixed = Boolean(used && this.fixed && !this.db.query('SELECT 1 FROM buckets WHERE used = 1').get());
+    const elsewhere = this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n;
     return {
       here: this.ground.kind,
       bucket: used && { address: used.address, region: used.region, prefix: used.prefix, key: used.key, public: used.public, fixed },
       buckets: this.known().map(({ id, address, prefix }) => ({ id, address, prefix, used: id === used?.id })),
       files: all.length,
       bytes: all.reduce((sum, { size }) => sum + size, 0),
+      // Beside what lies elsewhere it would be held against more than counts for it.
+      ...(used || elsewhere || !this.ground.most ? {} : { most: this.ground.most }),
       kinds,
-      elsewhere: this.db.query<{ n: number }, [string]>('SELECT COUNT(*) AS n FROM files WHERE place <> ?').get(used?.id ?? HERE)!.n,
+      elsewhere,
       moving: this.moving && { ...this.moving },
       failed: this.failed,
       leaning: this.leaning && { ...this.leaning },
@@ -607,6 +667,7 @@ export class Files {
     const { name, place } = file;
     const to = this.used?.id ?? HERE;
     if (place === to) return;
+    if (to === HERE && !this.fits(file.size)) throw new Error('has no room here');
     const from = this.at(place);
     const body = await from?.read(name);
     const coming = body && await this.ground.take(new Response(body).body!, Infinity, await from!.size(name));
@@ -614,6 +675,8 @@ export class Files {
     try {
       // One that was made smaller is no longer what its name was made of.
       if (file.lean === 'yes' ? coming.size !== file.size : coming.hash.slice(0, 32) !== name.slice(0, 32)) throw new Error('is not what it was');
+      // Something else may have come while it was on its way.
+      if (to === HERE && !this.fits(coming.size)) throw new Error('has no room here');
       await this.place(name, coming, to, typeIn(file));
     } finally {
       await coming.drop();

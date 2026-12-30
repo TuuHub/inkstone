@@ -5,6 +5,7 @@
 import { lead } from './addresses.ts';
 import { postsAt } from '../shared/text/posts.ts';
 import type { Database, Watched } from './db.ts';
+import { packedIn } from './packed.ts';
 import type { Published } from './release.ts';
 
 interface Listed { post: string; space: string; slug: string; /** Everything but the words. */ brief: Published; /** The posts that its words lead to. */ leads: string[] }
@@ -71,16 +72,24 @@ export class Out {
     return [...new Set(content.split(at).slice(1).map((rest) => rest.match(/^[\w-]*/u)![0]))];
   }
 
+  /** All that is out. `first`: what was put by may do, which goes with the first change to any of it. */
+  private listed(first: boolean): Listed[] {
+    const packed = packedIn(this.db);
+    const kept = packed.get<{ origin: string; all: Listed[] }>('out');
+    if (first && kept?.it.origin === this.origin) return kept.it.all;
+    const all = this.db.query<{ post: string; space: string; slug: string; content: string }, []>('SELECT post, space, slug, content FROM published ORDER BY rowid').all().map(({ content, ...row }) => {
+      const said = contentOf(this.db, row.post, content);
+      return { ...row, brief: brief(JSON.parse(said) as Published), leads: this.leadsIn(said) };
+    });
+    if (first) packed.put('out', 0, { origin: this.origin, all });
+    return all;
+  }
   private read(): void {
     const [published, addresses] = [this.db.turn('published'), this.db.turn('addresses')];
     if (this.turns.published === published && this.turns.addresses === addresses) return;
     this.anew = this.times += 1;
     if (this.turns.published !== published) {
-      const rows = this.db.query<{ post: string; space: string; slug: string; content: string }, []>('SELECT post, space, slug, content FROM published ORDER BY rowid').all();
-      this.rows = new Map(rows.map(({ content, ...row }) => {
-        const all = contentOf(this.db, row.post, content);
-        return [row.post, { ...row, brief: brief(JSON.parse(all) as Published), leads: this.leadsIn(all) }];
-      }));
+      this.rows = new Map(this.listed(this.turns.published === -1).map((row) => [row.post, row]));
     }
     this.turns = { published, addresses };
     this.isLined = false;
@@ -92,7 +101,10 @@ export class Out {
     this.read();
     if (this.isLined) return;
     this.isLined = true;
-    const all = this.db.query<{ post: string; space: string; slug: string }, []>('SELECT post, space, slug FROM addresses ORDER BY rowid').all();
+    const packed = packedIn(this.db);
+    const kept = packed.get<{ post: string; space: string; slug: string }[]>('addresses');
+    const all = kept?.it ?? this.db.query<{ post: string; space: string; slug: string }, []>('SELECT post, space, slug FROM addresses ORDER BY rowid').all();
+    if (!kept) packed.put('addresses', 0, all);
     this.had = Map.groupBy(all, ({ post }) => post);
     this.leads = new Map(all.map(({ post, space, slug }) => [`${space} ${slug}`, post]));
     this.slugs = new Map();

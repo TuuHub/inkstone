@@ -58,6 +58,8 @@ export function person(world: Edge) {
           const acks = () => line.messages.filter((m) => typeof m !== 'string' && readBody(m).kind === BODY.ack).length;
           const had = acks();
           await line.send(writeBody({ kind: BODY.update, body, number: written += 1, data: Y.encodeStateAsUpdate(doc, before) }));
+          // As a page says once its writer rests.
+          await line.send({ type: 'now' });
           await line.until(() => acks() > had, 'the writing to be put by');
           return doc;
         },

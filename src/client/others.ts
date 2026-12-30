@@ -31,6 +31,7 @@ export class Others {
 
   constructor(private sync: Sync) {
     sync.onHere((here) => this.hear(here));
+    sync.isSeen = (body) => this.in(postOfBody(body)).length > 0;
     sync.subscribe(() => {
       const up = !['starting', 'offline', 'signed-out'].includes(sync.status);
       if (up === this.up) return;

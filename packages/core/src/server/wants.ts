@@ -47,7 +47,7 @@ export class Wants {
 
   constructor(private db: Database, private auth: Auth, private tell: (wants: Want[]) => void) {
     // One that was cut short by a stop is put to the owner again.
-    db.exec("UPDATE wants SET state = 'waits' WHERE state = 'doing'");
+    db.query("UPDATE wants SET state = 'waits' WHERE state = 'doing'").run();
   }
 
   /**
