@@ -76,13 +76,17 @@ export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writi
   }, [drawn, over]);
   // Once: whatever happens to the thing meanwhile, the caret stays where the writer has it.
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const at = field.current!;
+    const at = field.current!;
+    const take = () => {
       at.focus();
       // What a thing was put down with is there to be written over, and so is a short name. More is gone on with at its end.
       if (fresh || (!LINES.has(item.kind) && !at.value.includes('\n'))) at.select();
       else at.setSelectionRange(at.value.length, at.value.length);
-    });
+    };
+    // At once: a letter that came before would be lost, or taken for a key of the canvas.
+    take();
+    // And again where what was pressed has taken it back since.
+    const frame = requestAnimationFrame(() => { if (document.activeElement !== at) take(); });
     return () => cancelAnimationFrame(frame);
   }, []);
 

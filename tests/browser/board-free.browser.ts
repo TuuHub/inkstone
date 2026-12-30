@@ -376,6 +376,23 @@ async function takeAway(page: Page): Promise<() => Promise<void>> {
   };
 }
 
+test('the first letters are not lost where they come before the next picture', async ({ inside: page }) => {
+  await ready(page);
+  // R would take up another tool, if the canvas heard it.
+  await page.keyboard.press('t');
+  await page.evaluate(() => {
+    const [draw, held] = [window.requestAnimationFrame.bind(window), [] as FrameRequestCallback[]];
+    window.requestAnimationFrame = (run) => held.push(run);
+    Object.assign(window, { goOn: () => { window.requestAnimationFrame = draw; held.forEach((run) => draw(run)); } });
+  });
+  await page.mouse.click(300, 200);
+  await page.keyboard.type('Rain');
+  await page.evaluate(() => new Promise<void>((done) => { (window as unknown as { goOn: () => void }).goOn(); requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  // Nor is what stands there by now chosen, to be written over.
+  await page.keyboard.type('y');
+  await expect(writing(page)).toHaveValue('Rainy');
+});
+
 test('words that are written while the board is away stay in their field, and are not closed over unasked', async ({ inside: page }) => {
   const away = await takeAway(page);
   await page.reload();
