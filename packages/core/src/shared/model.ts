@@ -435,6 +435,13 @@ export const TRASH_DAYS = 30;
 export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
   posts.filter((post) => post.space === space && post.under === under && !post.archivedAt && !post.keptAs).sort(byPlace);
 
+/** Those of a row after these were put before or after one of them, or at its end. By their ids: one that was changed meanwhile is another object. */
+export function placed(row: readonly Post[], going: readonly Post[], target: string, where: 'before' | 'in' | 'after'): Post[] {
+  const goes = new Set(going.map(({ id }) => id));
+  const rest = row.filter(({ id }) => !goes.has(id));
+  return rest.toSpliced(where === 'in' ? rest.length : rest.findIndex(({ id }) => id === target) + (where === 'after' ? 1 : 0), 0, ...going);
+}
+
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
   const near = posts.filter((post) => post.under === id);

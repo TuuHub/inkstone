@@ -30,7 +30,7 @@ export const HEAR = 'Tell them so. To hear what comes of it, call wait_for_comme
 const WAITS = `This takes the owner's word. They have been asked, and it is done as soon as they say yes. ${HEAR}`;
 const NO = 'The owner said no to this. Leave it, unless they bring it up themselves.';
 
-const inOrder = (input: Input) => JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))));
+export const inOrder = (input: Input) => JSON.stringify(Object.fromEntries(Object.entries(input).sort(([a], [b]) => (a < b ? -1 : 1))));
 const shorter = (value: unknown): unknown => {
   if (typeof value === 'string') return value.length > SHOWN ? `${value.slice(0, SHOWN - 1)}…` : value;
   if (Array.isArray(value)) return value.map(shorter);
@@ -71,6 +71,13 @@ export class Wants {
       this.changed();
     }
     return { text: JSON.stringify({ done: false, waits_for_the_owner: true, message: WAITS }, null, 2), bad: false, state: 'waits' };
+  }
+
+  /** Whether this agent has asked for it with one of these, and may still ask what came of it. */
+  knows(agent: Agent, tool: string, posts: string[]): boolean {
+    this.tidy();
+    const one = this.db.query<{ id: string }, [string, string, string]>('SELECT id FROM wants WHERE agent = ? AND tool = ? AND post = ?');
+    return posts.some((post) => one.get(agent.id, tool, post) !== null);
   }
 
   /** What nobody needs to know any more goes. */

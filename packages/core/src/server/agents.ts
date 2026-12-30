@@ -57,7 +57,7 @@ import { Seen } from './seen.ts';
 import { BY, flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
 import { cameTo, canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
-import { HEAR, type Said, type Wants } from './wants.ts';
+import { HEAR, inOrder, type Said, type Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
 export interface Message { id?: string | number | null; method?: string; params?: Input }
@@ -191,6 +191,8 @@ const DUE_TROUBLE = {
 
 export class Agents {
   private seen: Seen;
+  /** Which were meant when an agent asked for several to be deleted, until it has heard what came of all. */
+  private meant = new Map<string, { agent: Agent; posts: string[] }>();
 
   constructor(
     private store: Store,
@@ -1262,12 +1264,19 @@ export class Agents {
   }
 
   /** Several by their ids, each once, before any of them is touched: the name of one that is gone may lead to another. */
-  private each(input: Input, agent: Agent): Input {
+  private each(verb: string, input: Input, agent: Agent): Input {
     if (!Array.isArray(input.posts)) return input;
+    for (const [asked, { agent: who, posts }] of this.meant) if (!this.wants.knows(who, 'delete', posts)) this.meant.delete(asked);
+    // Asked once more what came of it: those the owner said yes to are gone by now, and their names may be others'.
+    const key = `${agent.id} ${inOrder(input)}`;
+    const before = verb === 'delete' ? this.meant.get(key) : undefined;
+    if (before) return { ...input, posts: before.posts };
     const all = this.posts(agent);
     const found = [...new Map(input.posts.map((post) => this.post({ post }, agent)).map((post) => [post.id, post])).values()];
     // With what lies under one goes what was named from there.
-    return { ...input, posts: (input.with_notes_under === true ? topmost(all, found) : found).map(({ id }) => id) };
+    const posts = (input.with_notes_under === true ? topmost(all, found) : found).map(({ id }) => id);
+    if (verb === 'delete') this.meant.set(key, { agent, posts });
+    return { ...input, posts };
   }
 
   /** Gives it back, unless its text is for the owner alone to change, since every agent goes by it. */
@@ -1439,7 +1448,7 @@ export class Agents {
       const several = input.posts !== undefined;
       let steps: Step[];
       try {
-        steps = verb.steps(several ? this.each(input, agent) : input);
+        steps = verb.steps(several ? this.each(name, input, agent) : input);
       } catch (trouble) {
         throw trouble instanceof Mistake ? new Mistake(inVerbs(trouble.message), trouble.why) : trouble;
       }

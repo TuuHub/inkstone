@@ -221,6 +221,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 /* Those chosen together, wherever they lie. */
 [data-chosen] > .side-row, .side-row[data-chosen], .room-row[data-chosen] { background: var(--chosen); color: var(--ink); }
 .entry[data-chosen]::before { background: var(--chosen); opacity: 1; }
+.entry[data-chosen]:has(.entry-title > a:focus-visible)::before { box-shadow: var(--shadow-focus); }
 /* Next to one another they are one piece. */
 .entry[data-chosen] + .entry[data-chosen]::before { border-top-left-radius: 0; border-top-right-radius: 0; }
 .entry[data-chosen]:has(+ .entry[data-chosen])::before { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }

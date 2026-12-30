@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { fromTheTop, topmost, type Post } from '#core/shared/model.ts';
+import { fromTheTop, placed, topmost, type Post } from '#core/shared/model.ts';
 import { lyingIn } from '../src/client/chosen.ts';
 
 test('those chosen lie in the order of the list, each once', () => {
@@ -25,4 +25,10 @@ test('what lies under one that was chosen goes along with it, and not by itself'
   expect(ids([page!, book!, other!])).toEqual(['book', 'other']);
   expect(ids([part!, page!])).toEqual(['part']);
   expect(ids([page!, other!])).toEqual(['page', 'other']);
+});
+
+test('one that was changed while it was asked is not put there twice', () => {
+  const [d, a, e, b] = ['d', 'a', 'e', 'b'].map((id) => ({ id }) as Post);
+  const ids = (where: 'before' | 'in' | 'after') => placed([d!, { ...a! }, e!], [a!, b!], 'd', where).map(({ id }) => id).join('');
+  expect([ids('before'), ids('after'), ids('in')]).toEqual(['abde', 'dabe', 'deab']);
 });

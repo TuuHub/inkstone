@@ -161,6 +161,29 @@ test('it hears what came of a deletion though the post is gone', async () => {
   owner.close();
 });
 
+test('asked once more, several it wanted deleted are still the same ones, whatever has their names by then', async () => {
+  const bittern = await agentWith('Bittern', { asks: ['delete'] });
+  const make = async (title: string, more = {}) => (await bittern.use('create_post', { title, ...more })).data.id as string;
+  const [first, second] = [await make('Sleet'), await make('Thaw')];
+  const both = { posts: ['Sleet', second] };
+  const ask = async () => JSON.parse((await bittern.use('delete', both)).said!) as object[];
+  expect(await ask()).toMatchObject([{ waits_for_the_owner: true }, { waits_for_the_owner: true }]);
+  const owner = await page();
+  const mine = () => owner.wants()?.filter(({ agent }) => agent === 'Bittern') ?? [];
+  await until(() => mine().length === 2);
+  await call('POST', `wants/${mine().find(({ post }) => post === first)!.id}/yes`);
+  expect(at.store.get('post', first)).toBeNull();
+  expect(await ask()).toMatchObject([{ deleted: true }, { waits_for_the_owner: true }]);
+  // Another is called that now. It was never asked about.
+  const later = await make('Sleet');
+  expect(await ask()).toMatchObject([{ deleted: true }, { waits_for_the_owner: true }]);
+  await until(() => mine().length === 1);
+  await call('POST', `wants/${mine()[0]!.id}/yes`);
+  expect(await ask()).toMatchObject([{ deleted: true }, { deleted: true }]);
+  expect(at.store.get('post', later)).not.toBeNull();
+  owner.close();
+});
+
 test('keys are kept from the screen, and all goes with the agent', async () => {
   const crow = await agentWith('Crow', { asks: ['manage'] });
   await crow.use('connect_storage', { endpoint: 'https://bucket.example.com', bucket: 'b', key: 'AKIA', secret: 'hush' });

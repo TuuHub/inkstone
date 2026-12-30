@@ -148,3 +148,20 @@ test('what readers have is not deleted with others, and it says why', async ({ i
   await expect(rows(page)).toHaveCount(4);
   await expect(bar(page)).toContainText('2 selected');
 });
+
+test('which of those chosen has the focus is seen, in a list and where all spaces are laid out', async ({ inside: page }) => {
+  const ring = (one: Element, of?: string) => getComputedStyle(one, of).boxShadow;
+  await page.goto('/spaces');
+  const row = (id: string) => page.locator(`.room-row[data-post="${id}"]`);
+  for (const id of [MEETING, SHAPES]) await row(id).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await page.keyboard.press('Tab');
+  await row(MEETING).locator('h3 > a').focus();
+  expect(await row(MEETING).evaluate(ring)).not.toBe('none');
+  expect(await row(SHAPES).evaluate(ring)).toBe('none');
+  await page.goto('/s/demo-notes');
+  for (const at of [0, 1]) await rows(page).nth(at).click({ modifiers: ['ControlOrMeta', 'Shift'] });
+  await page.keyboard.press('Tab');
+  await rows(page).nth(0).locator('.entry-title > a').focus();
+  expect(await rows(page).nth(0).evaluate(ring, '::before')).not.toBe('none');
+  expect(await rows(page).nth(1).evaluate(ring, '::before')).toBe('none');
+});

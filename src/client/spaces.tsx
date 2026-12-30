@@ -3,7 +3,7 @@
 
 import * as React from 'react';
 
-import { below, fromTheTop, hasSteps, isByHand, isLent, MAIN, notesIn, topmost, type Post, type Space } from '#core/shared/model.ts';
+import { below, fromTheTop, hasSteps, isByHand, isLent, MAIN, notesIn, placed, topmost, type Post, type Space } from '#core/shared/model.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { freeName, nameTaken } from '#core/shared/spaces.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
@@ -93,11 +93,11 @@ export async function place(world: World, ids: string[], target: Post, where: Wh
   const going = topmost(sync.posts, ids.flatMap((id) => sync.posts.find((other) => other.id === id) ?? []));
   if (!going.length || !going.every((post) => mayGo(world, post, target.space, target)) || !await isMeant(world, going, target.space)) return;
   const under = where === 'in' ? target.id : target.under;
-  const row = notesIn(sync.posts, target.space, under).filter((other) => !going.includes(other));
-  row.splice(where === 'in' ? row.length : row.findIndex((other) => other.id === target.id) + (where === 'after' ? 1 : 0), 0, ...going);
+  const goes = new Set(going.map(({ id }) => id));
+  const row = placed(notesIn(sync.posts, target.space, under), going, target.id, where);
   const inside = going.filter(({ space }) => space !== target.space).flatMap(({ id }) => below(sync.posts, id));
   row.forEach((other, index) => {
-    if (going.includes(other)) sync.update('post', other.id, { ...(other.space === target.space ? {} : { space: target.space }), under, order: index + 1 });
+    if (goes.has(other.id)) sync.update('post', other.id, { ...(other.space === target.space ? {} : { space: target.space }), under, order: index + 1 });
     else if (other.order !== index + 1) sync.update('post', other.id, { order: index + 1 });
   });
   if (inside.length) sync.steps.along(inside.map(standing));
@@ -147,7 +147,7 @@ export async function moveTo(world: World, posts: Post[], space: Space): Promise
   // Where things lie under one another, what lies under one of them comes along. One by itself also goes from under another to the top.
   const going = (isByHand(space) ? topmost(sync.posts, posts) : posts).filter((post) => post.space !== space.id || (posts.length === 1 && post.under));
   if (!going.length || !going.every((post) => mayGo(world, post, space.id)) || !await isMeant(world, going, space.id)) return;
-  const inside = going.flatMap(({ id }) => below(sync.posts, id)).filter((post) => !going.includes(post));
+  const inside = going.flatMap(({ id }) => below(sync.posts, id)).filter(({ id }) => !going.some((post) => post.id === id));
   const last = lastIn(world, space.id);
   const tops = fromTheTop(sync.posts, going);
   for (const post of tops) sync.update('post', post.id, { space: space.id, under: '', order: last + going.indexOf(post) });
