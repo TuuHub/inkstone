@@ -284,7 +284,10 @@ async function score(folders: string[]): Promise<void> {
       mkdirSync(join(dir, 'shots'), { recursive: true });
       const measure = async (name: string, task: Task, from: 'boards' | 'first') => {
         const { found, png } = await scorer.score(task, boardsOf(dir, from, task.id));
-        if (png) writeFileSync(join(dir, 'shots', `${name}.png`), png);
+        const shot = join(dir, 'shots', `${name}.png`);
+        // Without a board there is no picture, and one from before would be taken for it.
+        if (png) writeFileSync(shot, png);
+        else rmSync(shot, { force: true });
         runs.push({ dir, task: name, passed: CHECKS.every((check) => found[check]?.length === 0), found });
       };
       const followed = runOf(dir).followed !== undefined;

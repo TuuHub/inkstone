@@ -59,7 +59,12 @@ test.describe('a run of the drawing benchmark', () => {
     mkdirSync(join(run, 'boards'), { recursive: true });
     const posts = { [given!.id]: 'a', [other!.id]: 'b' };
     writeFileSync(join(run, 'run.json'), JSON.stringify({ origin: '', key: '', posts, followed: 0, followedUp: [given!.id] }));
+    // A picture of a board that is there no more would be taken for what was scored.
+    const shot = join(run, 'shots', `${given!.id}.png`);
+    mkdirSync(join(run, 'shots'));
+    writeFileSync(shot, 'of before');
     await bench('score', run);
+    expect(existsSync(shot)).toBe(false);
     const { runs } = JSON.parse(readFileSync(join(run, 'report.json'), 'utf8')) as Report;
     expect(runs.map((one) => one.task).toSorted()).toEqual([given!.id, `${given!.id}+then`, other!.id].toSorted());
   });
