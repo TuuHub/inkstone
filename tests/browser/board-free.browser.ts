@@ -226,3 +226,42 @@ test('Tab puts in no more than the field takes, and a line is written on after a
   await expect(lines(page)).toHaveCount(1);
   await expect(writing(page)).toBeFocused();
 });
+
+test('a press on the shelf that is taken away drags nothing', async ({ inside: page }) => {
+  await ready(page);
+  await dialogOf(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const shelf = page.getByRole('dialog', { name: 'Add' });
+  await shelf.getByRole('button', { name: 'Content', exact: true }).click();
+  await shelf.getByRole('button', { name: 'Card', exact: true }).evaluate((button) => {
+    const say = (name: string, x: number, on: EventTarget) => on.dispatchEvent(new PointerEvent(name, { bubbles: true, pointerId: 7, pointerType: 'pen', button: 0, clientX: x, clientY: 100 }));
+    say('pointerdown', 100, button);
+    say('pointercancel', 100, window);
+    say('pointermove', 300, window);
+  });
+  await expect(shelf).toBeVisible();
+});
+
+test('a second finger on another handle neither moves nor ends the drag of the first', async ({ inside: page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chromium can be told where fingers are.');
+  await ready(page);
+  for (const at of [0, 1]) {
+    await page.keyboard.press('r');
+    await drag(page, [300 + at * 200, 200], [400 + at * 200, 300]);
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [id: number, x: number, y: number][]) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
+  const wide = () => look(page, 'W').inputValue().then(Number);
+  await expect.poll(wide).toBe(300);
+  await touch('touchStart', [[0, 600, 300]]);
+  await touch('touchMove', [[0, 650, 300]]);
+  await expect.poll(wide).toBeCloseTo(350, 0);
+  await touch('touchStart', [[0, 650, 300], [1, 300, 200]]);
+  await touch('touchMove', [[0, 650, 300], [1, 200, 150]]);
+  // The second is lifted, which a move without it says, and the first goes on.
+  await touch('touchMove', [[0, 700, 300]]);
+  await touch('touchEnd', []);
+  await expect.poll(wide).toBeCloseTo(400, 0);
+});
