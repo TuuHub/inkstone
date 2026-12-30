@@ -124,6 +124,8 @@ export function Account() {
   const shown = all || sorted.length <= SHOWN ? sorted : sorted.slice(0, SHOWN - 1);
   const end = (gone: Device[]) => void Promise.all(gone.map(({ id }) => api.signOutDevice(id))).then(() => { load(); say(t('Signed out')); }, failed);
   const leave = async () => {
+    // What was written just now is on its way, and no reason to ask.
+    await sync.handedOver();
     const waits = sync.status !== 'synced' || (await Promise.all([sync.unsent(), filesWaiting()]).catch(() => [true])).some(Boolean);
     if (waits && !await sure(t('Sign out?'), t('Sign out'), t('Unsynced changes will be lost'))) return;
     // Invited by a link that is good once, and with nothing to come back with.

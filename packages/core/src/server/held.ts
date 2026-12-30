@@ -4,6 +4,7 @@
 import { NEW, type ModelName, type Models } from '../shared/model.ts';
 import type { Snapshot } from '../shared/protocol.ts';
 import type { Watched } from './db.ts';
+import { packedIn } from './packed.ts';
 
 type Fields = Record<string, unknown>;
 export interface Row { model: ModelName; id: string; fields: string; created_at: string; updated_at: string }
@@ -41,10 +42,33 @@ export class Records {
       this.turn = this.db.turn('records');
       this.anew += 1;
       this.kinds = new Map();
-      for (const row of this.db.query<Row, []>('SELECT * FROM records').all()) this.of(this.kinds, row.model).byId.set(row.id, toRecord(row));
+      for (const row of this.anew === 1 ? this.first() : this.db.query<Row, []>('SELECT * FROM records').all()) this.of(this.kinds, row.model).byId.set(row.id, toRecord(row));
       for (const kind of this.kinds.values()) kind.inOrder = [...kind.byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
     }
     return this.of(this.kinds, model);
+  }
+  /**
+   * All of them, the first time: as they were put by, with what the log says was changed since. Every change to one
+   * is in the log. Later on something may be half done.
+   */
+  private first(): Iterable<Row> {
+    const all = () => this.db.query<Row, []>('SELECT * FROM records').all();
+    const { counted } = this.db;
+    if (!counted) return all();
+    const packed = packedIn(this.db);
+    const kept = packed.get<Row[]>('records');
+    const upTo = this.db.query<{ sync: number | null }, []>('SELECT MAX(sync) AS sync FROM log').get()?.sync ?? 0;
+    const late = kept && kept.upTo <= upTo ? this.db.query<{ model: ModelName; record: string; op: string }, [number]>('SELECT model, record, op FROM log WHERE sync > ? ORDER BY sync').all(kept.upTo) : null;
+    const rows = new Map((late ? kept!.it : all()).map((row) => [`${row.model}/${row.id}`, row]));
+    // One that was made again comes last, as it does in the table.
+    for (const { model, record, op } of late ?? []) if (op !== 'update') rows.delete(`${model}/${record}`);
+    for (const key of new Set(late?.map(({ model, record }) => `${model}/${record}`))) {
+      const [model, id] = [key.slice(0, key.indexOf('/')) as ModelName, key.slice(key.indexOf('/') + 1)];
+      const row = this.row(model, id);
+      if (row) rows.set(key, row); else rows.delete(key);
+    }
+    packed.put('records', upTo, [...rows.values()], late?.length);
+    return rows.values();
   }
   private of(kinds: Map<ModelName, Kind>, model: ModelName): Kind {
     const there = kinds.get(model);
@@ -79,6 +103,8 @@ export class Records {
   // --- Changes. What was read before one is still right after it. ---
 
   private then(write: () => void, held: () => void): void {
+    // What is read for the first time after this may miss it.
+    if (!this.kinds) this.kind('settings');
     const isCurrent = this.kinds !== null && this.turn === this.db.turn('records');
     write();
     if (!isCurrent) return;

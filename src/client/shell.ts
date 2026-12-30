@@ -10,6 +10,7 @@ export interface Shell {
   tabs: boolean;
   /** On a phone with that bar: back to the sidebar, where this page was opened from it. */
   back?: () => void;
+  /** On a phone. In a wide window it has a button of its own. */
   openSide: () => void;
   openCommand: () => void;
   /** How to write what: every mark a text can hold. */

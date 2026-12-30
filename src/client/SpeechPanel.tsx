@@ -158,7 +158,7 @@ export function SpeechPanel({ post, lang, editor }: { post: Post; lang: string; 
             <span>{row === 'all' ? `${clock(now)} / ${clock(total)}` : clock(total)}</span>
           </div>
         )}
-        {trouble && !making && <p className="speech-bad" role="alert">{troubleOf(trouble)}{trouble.kind === 'missing' || trouble.kind === 'key' || trouble.kind === 'limit' ? manages && <button type="button" onClick={() => go(to.settings('speech'))}>{t('Open settings')}</button> : null}</p>}
+        {trouble && !making && <p className="speech-bad" role="alert">{troubleOf(trouble)}{trouble.kind === 'missing' || trouble.kind === 'key' || trouble.kind === 'limit' ? manages && <button type="button" onClick={() => go(to.settings('speech'))}>{t('Open settings')}</button> : trouble.kind === 'full' && !left.parts && makes ? <button type="button" onClick={() => void make()}>{t('Try again')}</button> : null}</p>}
         {(left.parts > 0 || making > 0) && (
           <div className="speech-left">
             <span>{making ? t('Generating, {n} left', { n: Math.max(making, left.parts) }) : <>{t('About {time}', { time: left.seconds < 60 ? t('{n} s', { n: Math.max(1, Math.round(left.seconds)) }) : t('{n} min', { n: Math.round(left.seconds / 30) / 2 }) })}{left.cost !== null && t(', {cost}', { cost: money(left.cost) })}</>}</span>

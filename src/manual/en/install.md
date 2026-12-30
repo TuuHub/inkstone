@@ -49,9 +49,23 @@ R2, where your pictures go, has to be [switched on](https://dash.cloudflare.com/
 
 One upload can be 100 MB at most, or 200 MB on a Business plan. That is Cloudflare's limit.
 
+### What it costs
+
+Nothing. Cloudflare's free tier carries three people who write for four hours each and 15,000 pages read, all in one day, and about half of it is left then. What else runs in your account shares it.
+
+Should a day's share ever be used up, Inkstone rests until 00:00 UTC and says so. On the free plan no bill comes of it. What you write in a page that is open stays in your browser until then, and goes up by itself.
+
+Only R2, where the files are, could cost anything: beyond 10 GB, or beyond what it lets be done in a month for nothing, which is ten million files read and about a million put there. On the free plan a day has no requests for that many readers. Inkstone takes no more files once it has 10 GB. If you would rather pay for more, or something else in your account needs some of the room, set [`MEDIA_GB`](server.md#settings-from-outside).
+
 ### An address of your own
 
 Do this before you add passkeys: they belong to one address. In the Cloudflare dashboard, open your Worker, then **Settings**. Add the address as a custom domain, and a variable named `ORIGIN` with the whole of it, such as `https://write.example.com`.
+
+### Pictures from an address of their own
+
+Only worth it for a site with many readers: each picture they look at is a request, and this takes all of those off the day's share. In the Cloudflare dashboard, open the bucket under R2, then **Settings**, and connect a custom domain such as `media.example.com`. Then add a variable named `MEDIA_URL` with `https://media.example.com` to your Worker. Published posts load their pictures, films and sound from there from then on. PDFs and SVGs still come through Inkstone.
+
+A file you throw out may still open at that address for a while, as Cloudflare keeps copies near your readers.
 
 ### From the command line
 

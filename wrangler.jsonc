@@ -15,9 +15,17 @@
     "binding": "ASSETS",
     "html_handling": "none",
     "not_found_handling": "none",
-    // All there is in dist but /assets, which nobody has to wait for the app for. That is not said with "!/assets/*":
-    // what is missing there would then never come to the app, and be kept for a year as missing.
-    "run_worker_first": ["/index.html", "/faces/*", "/favicon.ico", "/files.json", "/icon*", "/licences.txt", "/parts/*", "/speech.js", "/sw.js", "/theme.js", "/widgets.js"]
+    // Only the page, which says what it may reach. What else is in dist goes out by itself, with what _headers says of
+    // it, and is not counted. What is missing there still comes to the app: said with "!/assets/*" it never would, and
+    // would be kept for a year as missing.
+    // After a "!" is what whoever looks for a way into some other program asks for, all day long. None of it is here,
+    // and that much is said without the Worker, for nothing. What it does not name is told so in edge.ts.
+    "run_worker_first": [
+      "/index.html",
+      "!/wp-*", "!/*.php", "!/*.aspx", "!/*.asp", "!/*.jsp", "!/*.cgi", "!/cgi-bin/*",
+      "!/.env*", "!/.git*", "!/.aws/*", "!/.ssh/*", "!/.vscode/*", "!/.svn/*", "!/.DS_Store",
+      "!/*.env", "!/*.sql", "!/*.bak", "!/*.ini"
+    ]
   },
   "durable_objects": { "bindings": [{ "name": "INKSTONE", "class_name": "Inkstone" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inkstone"] }],
