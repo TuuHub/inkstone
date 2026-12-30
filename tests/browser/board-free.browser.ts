@@ -1,7 +1,7 @@
 // Whatever is no component: drawn by hand, looked after in figures and colours,
 // taken from SVG piece by piece, and held together in groups.
 
-import { begin, close, dialogOf, drag, things, writing } from './drawing.ts';
+import { add, begin, close, dialogOf, drag, lines, thing, things, writing } from './drawing.ts';
 import { expect, test, type Page } from './page.ts';
 
 const paths = (page: Page) => dialogOf(page).locator('.ink-path');
@@ -139,4 +139,90 @@ test('the points of an outline are moved, put in, made round and taken out', asy
   await page.keyboard.press('Escape');
   await expect(points).toHaveCount(0);
   await expect(paths(page)).toHaveCount(1);
+});
+
+const look = (page: Page, name: string) => dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name, exact: true });
+const refusal = (page: Page) => page.getByRole('status').getByText('Limit reached').first();
+
+test('what would be more than a board holds is not put on it, and code that cannot go there stays in its dialog', async ({ inside: page }) => {
+  await ready(page);
+  const code = page.getByRole('dialog', { name: 'Code' });
+  const html = async () => {
+    await add(page, 'HTML');
+    await code.getByRole('textbox', { name: 'Code' }).fill('<p>One</p>');
+    await code.getByRole('button', { name: 'Insert', exact: true }).click();
+  };
+  await html();
+  await expect(things(page)).toHaveCount(1);
+  await page.mouse.click(40, 700);
+  // Five doublings, and then one at a time.
+  for (let many = 1; many < 32; many *= 2) {
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('ControlOrMeta+d');
+    await expect(things(page)).toHaveCount(many * 2);
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(refusal(page)).toBeVisible();
+  await expect(things(page)).toHaveCount(32);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Escape');
+  await dialogOf(page).getByRole('button', { name: 'Fit the window' }).click();
+  await things(page).last().click({ force: true });
+  for (let more = 33; more <= 50; more += 1) await page.keyboard.press('ControlOrMeta+d');
+  await expect(things(page)).toHaveCount(50);
+  await page.keyboard.press('ControlOrMeta+d');
+  await html();
+  await expect(code.getByRole('textbox', { name: 'Code' })).toHaveValue('<p>One</p>');
+  await expect(code.getByText('Limit reached').first()).toBeVisible();
+  await code.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(things(page)).toHaveCount(50);
+});
+
+test('sizing several as one takes none of them further out than a board takes', async ({ inside: page }) => {
+  await ready(page);
+  for (const [at, top] of [[1, 0], [2, 1100]] as const) {
+    await page.keyboard.press('r');
+    await drag(page, [300 + at * 150, 200], [400 + at * 150, 300]);
+    await look(page, 'X').fill('0');
+    await look(page, 'Y').fill(String(top));
+    await look(page, 'Y').press('Enter');
+    await page.mouse.click(40, 700);
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  await expect(look(page, 'H')).toHaveValue('1200');
+  await look(page, 'W').fill('10000');
+  await look(page, 'W').press('Enter');
+  await expect(refusal(page)).toBeVisible();
+  await expect(things(page)).toHaveCount(2);
+  await expect(look(page, 'H')).toHaveValue('1200');
+  await look(page, 'W').fill('200');
+  await look(page, 'W').press('Enter');
+  await expect(look(page, 'H')).toHaveValue('2400');
+});
+
+test('Tab puts in no more than the field takes, and a line is written on after a box was ticked', async ({ inside: page }) => {
+  await ready(page);
+  await add(page, 'Code');
+  await writing(page).fill('x'.repeat(9999));
+  await writing(page).evaluate((field: HTMLTextAreaElement) => field.setSelectionRange(0, 0));
+  await page.keyboard.press('Tab');
+  await expect(writing(page)).toHaveValue('x'.repeat(9999));
+  await writing(page).fill('');
+  await page.keyboard.press('Escape');
+  await add(page, 'Checklist');
+  await writing(page).fill('[ ] milk');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(40, 700);
+  await page.keyboard.press('l');
+  await drag(page, [200, 650], [600, 650]);
+  await page.mouse.click(40, 700);
+  const tick = (await thing(page, 'milk').locator('.astryx-checkbox-indicator').boundingBox())!;
+  await page.mouse.click(tick.x + tick.width / 2, tick.y + tick.height / 2);
+  await expect(thing(page, 'milk').locator('li')).toHaveAttribute('data-done', '');
+  await page.mouse.click(40, 700);
+  await page.mouse.dblclick(400, 650);
+  await expect(lines(page)).toHaveCount(1);
+  await expect(writing(page)).toBeFocused();
 });

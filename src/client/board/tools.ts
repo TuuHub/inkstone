@@ -3,7 +3,7 @@
 
 import type { Graph } from '@antv/x6';
 
-import { OUTLINE, type Item, type Node } from '#widgets/board.ts';
+import { boardFrom, OUTLINE, type Item, type Node } from '#widgets/board.ts';
 
 export const TOOLS = ['select', 'box', 'oval', 'line', 'pencil', 'text'] as const;
 export type Tool = (typeof TOOLS)[number];
@@ -48,6 +48,12 @@ export function strokeOf(points: readonly Point[], near: number): ReturnType<typ
     const outline = outlineOf(thinned(points, by));
     if (outline.d.length <= OUTLINE) return outline;
   }
+}
+
+/** Whether a board holds things of all these kinds at once, as its reader counts them: it would not read one that holds more. */
+export function holds(kinds: readonly string[]): boolean {
+  const items = kinds.map((kind, at) => ({ id: `${at}`, x: 0, y: 0, ...(kind === 'html' ? { kind, code: '.' } : { kind: 'box' }) }));
+  try { boardFrom(JSON.stringify({ board: 1, items })); return true; } catch { return false; }
 }
 
 /** What is drawn, and is to be put on the board. A `text` is to be written in. */

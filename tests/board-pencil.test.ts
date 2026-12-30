@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { keepTools, strokeOf, thinned, type Made } from '../src/client/board/tools.ts';
+import { holds, keepTools, strokeOf, thinned, type Made } from '../src/client/board/tools.ts';
 import { itemFrom } from '#widgets/board.ts';
 
 test('a line of the hand that doubles back keeps how far it went', () => {
@@ -38,4 +38,11 @@ test('a line that was being drawn when the canvas was taken down is not finished
   } finally {
     if (had) Object.defineProperty(globalThis, 'document', had); else delete (globalThis as { document?: unknown }).document;
   }
+});
+
+test('a board holds no more than its reader takes', () => {
+  expect(holds(Array(2000).fill('box'))).toBe(true);
+  expect(holds(Array(2001).fill('line'))).toBe(false);
+  expect(holds(Array(50).fill('html'))).toBe(true);
+  expect(holds(Array(51).fill('html'))).toBe(false);
 });
