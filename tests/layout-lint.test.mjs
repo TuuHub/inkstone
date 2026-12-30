@@ -23,12 +23,15 @@ test('an observer must not feed measured height straight back to layout', () => 
     valid: [
       'new ResizeObserver(() => { seen.current = element.offsetHeight; })',
       'new ResizeObserver(() => { box.style.height = box.clientWidth + "px"; })',
-      'new ResizeObserver(boundedResize(() => this.size(page.body.getBoundingClientRect().height)))',
+      'new ResizeObserver(boundedResize(() => page.body.getBoundingClientRect().height, h => this.size(h)))',
+      'function observe(callback) { setHeight(box.offsetHeight); return new ResizeObserver(callback); }',
+      'new ResizeObserver(() => { if (frame.style.height !== given) frame.style.height = given; })',
       'new ResizeObserver(() => log("setSize(element.offsetHeight)"))',
     ],
     invalid: [
       'new ResizeObserver(() => this.size(page.body.getBoundingClientRect().height))',
       'new ResizeObserver(([entry]) => setHeight(Math.ceil(entry.contentRect.height)))',
+      'new ResizeObserver(() => { box.style.height = box.scrollHeight + "px"; })',
       'const fit = () => { const h = box.scrollHeight; frame.style.height = h + "px"; }; new ResizeObserver(fit)',
     ].map((code) => ({ code, errors: 1 })),
   });

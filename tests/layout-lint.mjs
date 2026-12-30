@@ -28,7 +28,7 @@ function feedsHeight(body, keys) {
   let writes = false;
   function visit(node) {
     if (!node || (reads && writes)) return;
-    if (node.type === 'MemberExpression' && node !== node.parent?.left && /^(?:height|offsetHeight|clientHeight|scrollHeight)$/u.test(nameOf(node))) reads = true;
+    if (node.type === 'MemberExpression' && nameOf(node.object) !== 'style' && !(node.parent?.type === 'AssignmentExpression' && node === node.parent.left) && /^(?:height|offsetHeight|clientHeight|scrollHeight)$/u.test(nameOf(node))) reads = true;
     if (node.type === 'AssignmentExpression' && nameOf(node.left) === 'height' && nameOf(node.left.object) === 'style') writes = true;
     if (node.type === 'CallExpression' && /^(?:set[A-Z].*|resize|size|\w*Height)$/u.test(nameOf(node.callee))) writes = true;
     for (const key of keys[node.type] ?? []) {
@@ -48,8 +48,11 @@ const heights = {
         let callback = node.arguments[0];
         if (callback?.type === 'Identifier') {
           for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
-            const def = scope.set.get(callback.name)?.defs[0]?.node;
-            if (def) { callback = def.init ?? def; break; }
+            const def = scope.set.get(callback.name)?.defs[0];
+            if (!def) continue;
+            if (def.type === 'Variable') callback = def.node.init;
+            else if (def.type === 'FunctionName') callback = def.node;
+            break;
           }
         }
         if (!callback?.body || !feedsHeight(callback.body, context.sourceCode.visitorKeys)) return;

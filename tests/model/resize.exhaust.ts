@@ -1,31 +1,25 @@
-// A preview can grow with the frame it is in, or alternate between two heights.
-// For each sequence of busy and quiet frames, a burst ends and a later resize is heard.
-const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
-const { boundedResize } = await import(`${root}/src/client/editor/resize.ts`) as typeof import('../../src/client/editor/resize.ts');
-const frames = new Map<number, FrameRequestCallback>();
-let id = 0;
-globalThis.requestAnimationFrame = (fn) => { frames.set(++id, fn); return id; };
-globalThis.cancelAnimationFrame = (key) => { frames.delete(key); };
-const tick = () => {
-  const callbacks = [...frames.values()];
-  frames.clear();
-  for (const callback of callbacks) callback(0);
-};
+// A preview can grow with the frame it is in or alternate between two heights.
+// At each paint an independent change can take the place of the frame's own feedback.
+import { boundedResize } from '../../src/client/editor/resize.ts';
+
 const wrong = new Set<string>();
-for (let sequence = 0; sequence < 4096; sequence++) {
-  frames.clear();
-  let heard = 0;
-  const resize = boundedResize(() => { heard++; });
-  let run = 0;
-  for (let i = 0; i < 12; i++) {
-    tick();
-    if (!(sequence & (1 << i))) { run = 0; continue; }
-    const before = heard;
+for (const feedback of [(h: number) => h + 24, (h: number) => h === 140 ? 260 : 140]) {
+  for (let sequence = 0; sequence < 4096; sequence++) {
+    let height = 140;
+    let applied = 0;
+    const resize = boundedResize(() => height, (next) => { applied = next; height = feedback(next); });
+    for (let i = 0; i < 12; i++) {
+      const independent = sequence & (1 << i);
+      if (independent) height = 1000 + i;
+      resize();
+      if (independent && applied !== 1000 + i) wrong.add('final-height-is-missed');
+    }
+    // After the last change there is only the effect of the frame itself.
+    for (let i = 0; i < 12; i++) resize();
+    const last = applied;
     resize();
-    run++;
-    if (run === 1 && heard === before) wrong.add('later-content-is-missed');
-    if (run === 12 && heard === before + 1) wrong.add('resize-never-stops');
+    if (applied !== last) wrong.add('resize-never-stops');
   }
 }
-console.log(`4096 resize sequences, ${wrong.size} wrong`, [...wrong]);
+console.log(`8192 resize sequences, ${wrong.size} wrong`, [...wrong]);
 process.exit(wrong.size ? 1 : 0);
