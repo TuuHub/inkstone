@@ -196,7 +196,7 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await expect(lineOf('Done')).toHaveText(['Plan']);
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').locator('.ink-kanban li')).toHaveText(['Ship', 'Draft', 'Review', 'Plan']);
 
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('[ ] milk\n[x] eggs');
   await page.keyboard.press('Escape');
   await nowhere(page);
@@ -225,6 +225,32 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await page.mouse.move(150, 620);
   await pasteWords(page, '| Town | Sky |\n| --- | :-: |\n| Oslo | grey |');
   await expect(thing(page, 'Oslo').locator('td, th')).toHaveText(['Town', 'Sky', 'Oslo', 'grey']);
+});
+
+test('a chart becomes another over its bar, and a list gets boxes to tick and loses them', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Chart', 'Charts');
+  await writing(page).fill('bars: Trips\nMon: 3\nTue: 5');
+  await page.keyboard.press('Escape');
+  await expect(thing(page, 'Trips').locator('.ink-plot-bars')).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Bar chart', exact: true })).toBeChecked();
+  await page.getByRole('menuitemradio', { name: 'Pie chart' }).click();
+  await expect(thing(page, 'Trips').locator('.ink-plot-pie .ink-legend')).toHaveText('Mon3Tue5');
+
+  await nowhere(page);
+  await add(page, 'List');
+  await writing(page).fill('Shop\nmilk\neggs');
+  await page.keyboard.press('Escape');
+  const boxes = thing(page, 'milk').locator('.astryx-checkbox-indicator');
+  await expect(boxes).toHaveCount(0);
+  const toggle = bar(page).getByRole('button', { name: 'Checkboxes' });
+  await toggle.click();
+  await expect(boxes).toHaveCount(2);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(boxes).toHaveCount(0);
+  await expect(thing(page, 'milk').locator('li')).toHaveText(['milk', 'eggs']);
 });
 
 test('a file that cannot be used says so', async ({ inside: page }) => {
@@ -328,7 +354,7 @@ test.describe('by touch', () => {
   test('a box is ticked and a card dragged by finger', async ({ inside: page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can be told where fingers are.');
     await begin(page);
-    await add(page, 'Checklist');
+    await add(page, 'List');
     await writing(page).fill('[ ] milk\n[ ] eggs');
     await page.keyboard.press('Escape');
     await page.touchscreen.tap(200, 700);
@@ -367,7 +393,7 @@ test.describe('by touch', () => {
 
   test('the shelf of components keeps each to its own place', async ({ inside: page }) => {
     await begin(page);
-    for (const group of ['Content', 'Interface', 'Flows']) {
+    for (const group of ['Shapes', 'Content', 'Charts', 'Interface', 'Flows']) {
       await press(page, 'Add');
       await shelf(page).getByRole('button', { name: group, exact: true }).click();
       // The names of the groups are all to be read.

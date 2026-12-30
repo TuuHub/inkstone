@@ -120,17 +120,10 @@ export function dressed(item: Looks): { classes: string; style: string } {
 
 /** The rules of the above. */
 export const LOOKS_CSS: string[] = [
-  // Only the words of a box keep off its edge: a dot has no room for that, and would be drawn wide.
   // What is drawn free reaches over its box, as a thick edge or a long word does, and is no less seen for it.
   '.inkboard foreignObject{overflow:visible}',
   '.inkboard .ink-part:is(:has(>.ink-free),.ink-own-lines){overflow:visible;contain:none}',
-  '.inkboard .ink-free{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:0;text-align:center;color:var(--ink)}',
-  '.inkboard :is(.ink-box,.ink-oval){--own-fill:color-mix(in oklab,var(--wash,var(--ink)) 14%,var(--raise));border:0 solid var(--own-stroke,transparent);border-radius:var(--own-radius,0);background:var(--own-fill)}',
-  '.inkboard .ink-own-fill>:is(.ink-box,.ink-oval){--own-fill:inherit}',
-  '.inkboard .ink-own-stroke>:is(.ink-box,.ink-oval){border-width:var(--own-width,1px)}',
-  '.inkboard .ink-oval{border-radius:50%}',
-  '.inkboard .ink-part .ink-free>p{padding:0 var(--space-2);color:inherit;overflow-wrap:anywhere;font:inherit}',
-  '.inkboard .ink-path{display:block}',
+  '.inkboard .ink-free{position:relative;display:block;min-height:0}',
   '.inkboard .ink-path>svg{display:block;width:100%;height:100%;overflow:visible}',
 
   '.inkboard .ink-own-fill>.ink-shape{--fill:var(--own-fill)}.inkboard .ink-own-stroke>.ink-shape{--edge:var(--own-stroke)}',
@@ -139,10 +132,10 @@ export const LOOKS_CSS: string[] = [
   '.inkboard .ink-own-width>:not(.ink-free,.ink-text,.ink-heading){--hair:var(--own-width);border-width:var(--own-width)}',
   '.inkboard .ink-own-radius>:not(.ink-free,.ink-oval){border-radius:var(--own-radius)}',
   '.inkboard .ink-own-dash>:not(.ink-path){border-style:dashed}',
-  '.inkboard .ink-part.ink-own-color :is(p,h2,h3,span,b,strong,.ink-text,.ink-heading,.ink-free){color:var(--own-color)}',
-  '.inkboard .ink-part.ink-own-size :is(.ink-text,.ink-heading,.ink-free,.ink-shape>p,h3,p){font-size:var(--own-size);line-height:1.2}',
-  '.inkboard .ink-part.ink-own-weight :is(.ink-text,.ink-heading,.ink-free,.ink-shape>p,h3){font-weight:var(--own-weight)}',
-  '.inkboard .ink-part.ink-own-font :is(.ink-text,.ink-heading,.ink-free,p,h3){font-family:var(--own-font)}',
+  '.inkboard .ink-part.ink-own-color :is(p,h2,h3,span,b,strong,.ink-text,.ink-heading){color:var(--own-color)}',
+  '.inkboard .ink-part.ink-own-size :is(.ink-text,.ink-heading,.ink-shape>p,h3,p){font-size:var(--own-size);line-height:1.2}',
+  '.inkboard .ink-part.ink-own-weight :is(.ink-text,.ink-heading,.ink-shape>p,h3){font-weight:var(--own-weight)}',
+  '.inkboard .ink-part.ink-own-font :is(.ink-text,.ink-heading,p,h3){font-family:var(--own-font)}',
   '.inkboard .ink-part.ink-own-align>*{text-align:var(--own-align)}',
   // From the side it is told, or on both alike, whatever its box is taken to be.
   '.inkboard .ink-own-lines>*{white-space:pre;overflow-wrap:normal;align-items:flex-start}',

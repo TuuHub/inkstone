@@ -4,7 +4,6 @@
 import { Graph, routerPresets, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
 import { ASTRYX_CSS } from './board-kinds/astryx.tsx';
-import { CHARTS_CSS } from './board-kinds/charts.ts';
 import { CONTENT_CSS } from './board-kinds/content.ts';
 import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
@@ -65,7 +64,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
-  ...ASTRYX_CSS, ...SHAPES_CSS, ...CONTENT_CSS, ...CHARTS_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
+  ...ASTRYX_CSS, ...SHAPES_CSS, ...CONTENT_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------
@@ -81,7 +80,7 @@ const heights = new Map<string, number>();
 /** How tall it has to be at this width for all that is in it. */
 function fitted(item: Node, parts: Board['parts']): number {
   if (item.kind === 'html' || item.kind === 'frame' || isFree(item)) return item.h;
-  const key = JSON.stringify([item.kind, item.w, item.text, item.fontSize, item.fontWeight, item.font, item.strokeWidth]);
+  const key = JSON.stringify([item.kind, item.w, item.text, item.fontSize, item.fontWeight, item.font, item.strokeWidth, item.radius]);
   let need = heights.get(key);
   if (need === undefined) {
     const trial = document.createElement('div');
@@ -278,7 +277,8 @@ function found(graph: Graph, lines: readonly Line[], boxes: ReadonlyMap<string, 
 export function tidy(graph: Graph, pulled?: ReadonlySet<string>): boolean {
   const boxes = new Map<string, Box>(graph.getNodes().map((node) => {
     const [{ x, y }, { width: w, height: h }] = [node.getPosition(), node.getSize()];
-    return [node.id, { x, y, w, h, kind: node.getData<Node>().kind }];
+    const { kind, radius } = node.getData<Node>();
+    return [node.id, { x, y, w, h, kind, radius }];
   }));
   const edges = graph.getEdges().toSorted((a, b) => placeOf(a) - placeOf(b));
   const lines = edges.map((edge) => itemOf(edge) as Line);

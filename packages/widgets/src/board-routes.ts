@@ -4,7 +4,7 @@
 
 import type { End, Line, Side } from './board.ts';
 
-export interface Box { x: number; y: number; w: number; h: number; kind?: string }
+export interface Box { x: number; y: number; w: number; h: number; kind?: string; radius?: number | undefined }
 export interface Point { x: number; y: number }
 /** By which side an end takes hold, and how far along it from the middle. */
 export interface Hold { side: Side; by: number }

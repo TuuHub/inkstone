@@ -71,7 +71,7 @@ test('sixty of them, joined any way, do not lie on one another', () => {
   // Deterministic, so that a failure can be seen again.
   let seed = 7;
   const next = (most: number) => (seed = (seed * 48_271) % 2_147_483_647) % most;
-  const kinds = ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'card', 'note', 'stat', 'person', 'list', 'checklist', 'callout'];
+  const kinds = ['box', 'oval', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'card', 'note', 'stat', 'person', 'list', 'chart', 'callout'];
   const items: Said[] = Array.from({ length: 60 }, (_, at) => ({ id: `n${at}`, kind: kinds[next(kinds.length)]!, text: `${'word '.repeat(1 + next(12))}\n${'second '.repeat(next(5))}` }));
   for (let at = 0; at < 70; at += 1) items.push({ id: `l${at}`, kind: 'line', from: `n${next(60)}`, to: `n${next(60)}` });
   for (const layout of LAYOUTS) {
@@ -97,7 +97,7 @@ test('long words, in Chinese and in English, have room in every kind that has wo
   }
   // A button's label is one line, so it is as wide as that.
   expect(of(board, 'button-english').w).toBeGreaterThan(800);
-  expect(sized('rect', '', {}, { w: 90 })).toEqual({ w: 90, h: 72 });
+  expect(sized('box', '', {}, { w: 90 })).toEqual({ w: 90, h: 72 });
 });
 
 test('what says which frame it is in is inside it, and frames are as large as they need to be', () => {
@@ -135,7 +135,8 @@ test('a mermaid flowchart is drawn, under its ids, and what a board has nothing 
     '  linkStyle 0 stroke:red',
   ].join('\n') });
   tidy(board);
-  expect(nodes(board).map(({ id, kind }) => [id, kind]).sort()).toEqual([['api', 'hexagon'], ['back', 'frame'], ['cache', 'cylinder'], ['data', 'frame'], ['db', 'cylinder'], ['logs', 'rect'], ['ui', 'terminal'], ['web', 'frame']]);
+  expect(nodes(board).map(({ id, kind }) => [id, kind]).sort()).toEqual([['api', 'hexagon'], ['back', 'frame'], ['cache', 'cylinder'], ['data', 'frame'], ['db', 'cylinder'], ['logs', 'box'], ['ui', 'box'], ['web', 'frame']]);
+  expect([of(board, 'logs').radius, of(board, 'ui').radius]).toEqual([undefined, 48]);
   expect(of(board, 'web').text).toBe('Web 前端');
   expect([within(of(board, 'data'), of(board, 'back')), within(of(board, 'db'), of(board, 'data')), within(of(board, 'ui'), of(board, 'web'))]).toEqual([true, true, true]);
   expect(lines(board).map(({ id, from, to, text, head }) => [id, from, to, text, head])).toEqual([

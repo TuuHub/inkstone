@@ -13,12 +13,12 @@ const rows = (made: string, tag: string) => [...made.matchAll(new RegExp(`<${tag
 const words = (made: string) => [...`>${made}<`.matchAll(/>([^<>]*)(?=<)/gu)].map(([, said]) => said).join('');
 const titles = (made: string) => rows(made, 'h3').map(words);
 
-test('a checklist has a title where its first line is not marked, and ticks what is done', () => {
-  const made = html('checklist', 'Launch\n[x] Write\n- [ ] Review\nPublish\n\n[X] Tell');
+test('a list with boxes has a title where its first line is not marked, and ticks what is done', () => {
+  const made = html('list', 'Launch\n[x] Write\n- [ ] Review\nPublish\n\n[X] Tell');
   expect(titles(made)).toEqual(['Launch']);
   expect(rows(made, 'li').map((row) => [words(row), row.includes('data-checked="checked"')]))
     .toEqual([['Write', true], ['Review', false], ['Publish', false], ['Tell', true]]);
-  expect(titles(html('checklist', '[x] a'))).toEqual([]);
+  expect(titles(html('list', '[x] a'))).toEqual([]);
 });
 
 test('a table takes markdown, and every row has as many cells as the longest', () => {

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 import { gradientOf, isColour } from '../src/board-looks.ts';
 import { partHtml } from './drawn.ts';
-import { boardFrom, type Node } from '../src/board.ts';
+import { boardFrom, isFree, type Node } from '../src/board.ts';
 
 const item = (more: object) => boardFrom(JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'box', x: 0, y: 0, ...more }] })).items[0] as Node;
 
@@ -34,5 +34,12 @@ test('an outline is drawn with its colours, stretched to its box, and one of nei
 test('nothing that is said of how a thing looks becomes a tag, also where it was never looked at', () => {
   const bad = '"><img src=x onerror=alert(1)>';
   const said = { kind: 'path', d: bad, w: bad, h: bad, view: [bad, bad], fill: bad, stroke: bad, strokeWidth: bad, strokeDash: bad, shadow: `0 0 0 ${bad}`, color: bad, opacity: bad, tone: bad, radius: bad, rotate: bad } as unknown as Node;
-  for (const kind of ['path', 'box', 'oval', 'text', 'card', 'table', 'chart', 'steps', 'pie', 'callout', 'note', 'code', 'formula', 'class']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
+  for (const kind of ['path', 'box', 'oval', 'text', 'card', 'table', 'chart', 'steps', 'callout', 'note', 'code', 'formula', 'class']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
+});
+
+test('a box is a bare shape until it says something, which it then has room for', () => {
+  for (const kind of ['box', 'oval']) {
+    expect([isFree(item({ kind })), isFree(item({ kind, text: 'a' })), isFree(item({ kind, text: 'a', wrap: false })), isFree(item({ kind, text: 'a', group: 'g' }))]).toEqual([true, false, true, true]);
+    expect(partHtml(item({ kind }))).not.toContain('<p>');
+  }
 });

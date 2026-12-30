@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { FLOWS, FLOWS_ABOUT, FLOWS_CSS } from '../src/board-kinds/flows.ts';
+import { FLOWS_ABOUT, FLOWS_CSS } from '../src/board-kinds/flows.ts';
 import { partHtml } from './drawn.ts';
 import { GROUPS, SIZES } from '../src/board.ts';
 
@@ -63,29 +63,4 @@ test('a thing is put in the quarter it says, and no words are lost', () => {
   expect(quarters('A\nB\n@3 early\nC\nD\n@1 one\n@2二\n@4 four\n＠1 again\nmore\n@1st')).toEqual([['A', 'one', 'again', 'more', '@1st'], ['B', '二'], ['C', 'early'], ['D', 'four']]);
   // A quarter can go without a name, and what stands after the four names with no number goes in the last.
   expect(quarters('A\n\nC\nD\nloose')).toEqual([['A'], [''], ['C'], ['D', 'loose']]);
-});
-
-test('a funnel is as wide at each stage as its number', () => {
-  const widths = (text: string) => all(drawn('funnel', text), /width:([\d.]+)%/gu).map(Number);
-  expect(widths('Seen: 2,000\nTried：1k\nPaid: $500\nNone: 0')).toEqual([100, 50, 25, 0]);
-  expect(widths('看过: 2万\n付费: 5000')).toEqual([100, 25]);
-  // A letter after the number is a unit only when it stands alone.
-  expect(widths('Far: 10 km\nNear: 5 m²\nAt: 2 metres')).toEqual([100, 50, 20]);
-  // Without numbers it still narrows, and a colon that no number follows is part of the name.
-  expect(widths('A\nB\nC')).toEqual([100, 70, 40]);
-  expect(drawn('funnel', 'Note: soon')).toContain('<p>Note: soon</p>');
-  expect(drawn('funnel', 'Step 2: sign up: 40%')).toContain('<p>Step 2: sign up</p><i style="width:100.0%;opacity:1.00"></i><b>40%</b>');
-  for (const text of [`a: ${'9'.repeat(400)}\nb: 1`, 'a: -5\nb: -1', 'a: 0', '']) for (const width of widths(text)) expect(width >= 0 && width <= 100).toBe(true);
-  expect(FLOWS.funnel('', [], '')).toContain('<li>');
-});
-
-test('a funnel takes a first line without a number for its title, where later ones have one', () => {
-  const html = drawn('funnel', '本季每一步还剩多少\n线索: 3200 条\n签约: 96 家');
-  expect(html).toContain('<div class="ink-chart"><h3>本季每一步还剩多少</h3><ol class="ink-funnel">');
-  expect(all(html, /<p>([^<]*)<\/p>/gu)).toEqual(['线索', '签约']);
-  const timed = drawn('funnel', '14:00 到 14:50 的转化\nSeen: 90\nPaid: 9');
-  expect(timed).toContain('<h3>14:00 到 14:50 的转化</h3>');
-  expect(all(timed, /width:([\d.]+)%/gu)).toEqual(['100.0', '10.0']);
-  // With no number anywhere, every line is a stage, and a single one is too.
-  for (const text of ['A\nB', 'Only', 'A: 1\nB']) expect(drawn('funnel', text)).not.toContain('<h3>');
 });

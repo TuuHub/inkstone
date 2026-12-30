@@ -181,7 +181,7 @@ test('what was taken away or put down is taken back with its words', () => {
 test('two who write first in a thing that had no words lose neither', () => {
   const { mine, theirs, map, pass, say } = two();
   mine.transact(() => joinLive(map(mine), code));
-  say(mine, { id: 'e', kind: 'rect', x: 0, y: 200 });
+  say(mine, { id: 'e', kind: 'box', x: 0, y: 200 });
   pass();
   say(mine, { id: 'e', text: 'mine' });
   say(theirs, { id: 'e', text: 'theirs' });

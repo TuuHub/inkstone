@@ -9,21 +9,18 @@ import { LINE_LOOKS, looksFrom, type Looks } from './board-looks.ts';
 
 /** The components every board has, by what they are for. A board can bring more of its own, and \`html\` runs anything. */
 export const GROUPS = {
-  drawing: ['box', 'oval', 'path'],
-  shapes: ['rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'frame'],
-  content: ['heading', 'text', 'note', 'card', 'list', 'checklist', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
-  charts: ['bars', 'trend', 'pie', 'chart', 'progress', 'stat'],
-  flows: ['steps', 'timeline', 'kanban', 'quadrant', 'funnel'],
+  shapes: ['box', 'oval', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'actor', 'path', 'frame'],
+  content: ['heading', 'text', 'note', 'card', 'list', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'image', 'qr', 'tag', 'person'],
+  charts: ['chart', 'progress', 'stat'],
+  flows: ['steps', 'timeline', 'kanban', 'quadrant'],
   interface: ['button', 'segments', 'switch', 'field'],
 } as const;
 export type Group = keyof typeof GROUPS;
 export type Part = (typeof GROUPS)[Group][number];
 export const PARTS: readonly Part[] = Object.values(GROUPS).flat();
 /** Those a family of its own draws (board-kinds/). */
-export type Drawn = (typeof GROUPS)['drawing'][number];
-export type Shape = Exclude<(typeof GROUPS)['shapes'][number], 'frame'> | 'note';
-export type Content = 'checklist' | 'table' | 'class' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
-export type Chart = 'bars' | 'trend' | 'pie' | 'progress' | 'chart';
+export type Shape = Exclude<(typeof GROUPS)['shapes'][number], 'path' | 'frame'> | 'note';
+export type Content = 'table' | 'class' | 'code' | 'formula' | 'quote' | 'qr' | 'image';
 export type Flow = (typeof GROUPS)['flows'][number];
 export const TONES = ['gray', 'blue', 'green', 'yellow', 'orange', 'red'] as const;
 export type Tone = (typeof TONES)[number];
@@ -47,14 +44,14 @@ export interface Board { board: 1; id?: string; parts?: Record<string, Custom>; 
 
 /** How large one is that does not say: as large as it is in the interface. */
 export const SIZES: Record<Part | 'html', [number, number]> = {
-  box: [120, 80], oval: [120, 80], path: [120, 80],
+  path: [120, 80],
   card: [240, 94], button: [120, 32], tag: [88, 24], list: [240, 128], segments: [240, 32], switch: [220, 48], field: [240, 56],
   callout: [280, 54], stat: [160, 94], person: [220, 56], text: [200, 24], heading: [240, 32], frame: [360, 240], html: [360, 220],
-  rect: [160, 72], rounded: [160, 72], terminal: [160, 56], ellipse: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
+  box: [160, 72], oval: [160, 96], diamond: [160, 112], parallelogram: [176, 72],
   hexagon: [176, 80], cylinder: [144, 104], document: [160, 96], actor: [64, 112], note: [176, 176],
-  checklist: [240, 136], table: [360, 160], class: [220, 120], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],
-  bars: [320, 200], trend: [320, 200], pie: [320, 200], chart: [440, 300], progress: [280, 72],
-  steps: [480, 80], timeline: [280, 208], kanban: [240, 240], quadrant: [400, 320], funnel: [280, 200],
+  table: [360, 160], class: [220, 120], code: [360, 160], formula: [280, 72], quote: [280, 88], qr: [144, 144], image: [320, 200],
+  chart: [440, 300], progress: [280, 72],
+  steps: [480, 80], timeline: [280, 208], kanban: [240, 240], quadrant: [400, 320],
 };
 /** How far inside its box the middle of a side of one is, where a line takes hold: of a shape that leans. */
 export const INSET: Partial<Record<Part, number>> = { parallelogram: 8 };
@@ -71,8 +68,8 @@ export const WORDS = 10_000;
 /** And that of an outline. */
 export const OUTLINE = 50_000;
 const isOutline = (d: unknown): d is string => typeof d === 'string' && d.length <= OUTLINE && /^\s*[Mm][\d\s,.eE+\-MmLlHhVvCcSsQqTtAaZz]*$/u.test(d);
-/** Drawn free: put on one another as whoever draws likes, and no larger for what is in it. */
-export const isFree = (item: Item): boolean => (GROUPS.drawing as readonly string[]).includes(item.kind) || (item as Node).wrap === false || (item as Node).group !== undefined;
+/** Drawn free: put on one another as whoever draws likes, and no larger for what is in it. A box or an oval is, until it says something. */
+export const isFree = (item: Item): boolean => item.kind === 'path' || ((item.kind === 'box' || item.kind === 'oval') && !item.text) || (item as Node).wrap === false || (item as Node).group !== undefined;
 
 export class BoardError extends Error {}
 
@@ -276,8 +273,8 @@ function rows(text: string, wide: number): number {
 /** About how tall a thing is drawn: one that shows its words line by line grows with them (board-draw.ts). */
 function tall({ kind, w, h, text = '' }: Node): number {
   if (kind === 'kanban') return Math.max(h, 44 + text.split('\n').slice(1).filter((line) => line.trim()).reduce((all, card) => all + 22 + 20 * rows(card, w - 40), 0));
-  if (kind === 'table' || kind === 'list' || kind === 'checklist' || kind === 'timeline') return Math.max(h, 16 + 30 * rows(text, w - 40));
-  if (kind === 'note' || kind === 'card' || kind === 'text' || kind === 'rect' || kind === 'rounded') return Math.max(h, 4 + 20 * rows(text, w - 24));
+  if (kind === 'table' || kind === 'list' || kind === 'timeline') return Math.max(h, 16 + 30 * rows(text, w - 40));
+  if (kind === 'note' || kind === 'card' || kind === 'text' || kind === 'box') return Math.max(h, 4 + 20 * rows(text, w - 24));
   return h;
 }
 

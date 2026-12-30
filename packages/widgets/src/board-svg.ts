@@ -158,7 +158,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
       const wide = edge.strokeWidth ?? 0;
       const [cx, cy] = put(now, bx + bw / 2, by + bh / 2);
       const [nw, nh] = [bw * how.sx + wide, bh * how.sy + wide];
-      add({ kind, x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh }, tag.at.id, { fill, ...edge, ...looks, ...(how.turn ? { rotate: how.turn } : {}), ...more });
+      // A box has an edge unless it is told that it has none.
+      add({ kind, x: cx - nw / 2, y: cy - nh / 2, w: nw, h: nh }, tag.at.id, { fill, ...(stroke === 'none' ? { stroke } : edge), ...looks, ...(how.turn ? { rotate: how.turn } : {}), ...more });
       return true;
     };
     const drawn = (d: string) => {

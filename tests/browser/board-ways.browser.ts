@@ -13,7 +13,7 @@ test.use({ serviceWorkers: 'block' });
 const BOARD = {
   board: 1,
   items: [
-    ...['One', 'Two', 'Three', 'Four', 'Five'].map((text, at) => ({ id: `n${at}`, kind: 'rect', x: 0, y: at * 120, text })),
+    ...['One', 'Two', 'Three', 'Four', 'Five'].map((text, at) => ({ id: `n${at}`, kind: 'box', x: 0, y: at * 120, text })),
     ...[0, 1, 2].map((at) => ({ id: `l${at}`, kind: 'line', from: `n${at}`, to: `n${at + 2}`, fromSide: 'right', toSide: 'right' })),
     { id: 'back', kind: 'line', from: 'n4', to: 'n0' },
   ],

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { moved, rowsOf, tableFrom, ticked, type Splice } from '../src/board-rows.ts';
+import { moved, rowsOf, tableFrom, ticked, withBoxes, type Splice } from '../src/board-rows.ts';
 import { boardCode, boardFrom } from '../src/board.ts';
 import { joinLive, liveName, moveRow, readLive, signedBy, signLive } from '../src/board-live.ts';
 
@@ -16,8 +16,10 @@ function move(kind: string, from: string, row: number, to: string | null, before
 test('the rows are the lines that are drawn as rows', () => {
   expect(rowsOf('kanban', 'Todo\nDraft\n\nShip')).toEqual([1, 3]);
   expect(rowsOf('list', 'Todo\nDraft\n\nShip')).toEqual([1, 2, 3]);
-  expect(rowsOf('checklist', 'Shop\n[ ] milk')).toEqual([1]);
-  expect(rowsOf('checklist', '[ ] milk\n[x] eggs')).toEqual([0, 1]);
+  expect(rowsOf('list', 'Shop\n[ ] milk')).toEqual([1]);
+  expect(rowsOf('list', '[ ] milk\n[x] eggs')).toEqual([0, 1]);
+  // One box is enough for the lines that say nothing to be no rows.
+  expect(rowsOf('list', 'Shop\nbread\n\n[ ] milk')).toEqual([1, 3]);
 });
 
 test('a row goes where it is put, and the other lines stay as they were written', () => {
@@ -27,16 +29,25 @@ test('a row goes where it is put, and the other lines stay as they were written'
   expect(move('kanban', 'Todo\nA\nB', 1, 'Done\nC', 1)).toEqual(['Todo\nA', 'Done\nC\nB']);
   expect(move('kanban', 'Todo\nA', 0, 'Done', 0)).toEqual(['Todo', 'Done\nA']);
   expect(move('kanban', 'Todo\nA', 0, '', 0)).toEqual(['Todo', '\nA']);
-  // A checklist with no name is given none by what comes to stand first.
-  expect(move('checklist', '[ ] eggs\nmilk', 0, null, 2)).toBe('[ ] milk\n[ ] eggs');
-  expect(move('checklist', '[x] a\nb\n[ ] c', 0, null, 3)).toBe('[ ] b\n[ ] c\n[x] a');
-  expect(move('checklist', '[ ] a', 0, '', 0)).toEqual(['', '[ ] a']);
+  // A list of boxes with no name is given none by what comes to stand first.
+  expect(move('list', '[ ] eggs\nmilk', 0, null, 2)).toBe('[ ] milk\n[ ] eggs');
+  expect(move('list', '[x] a\nb\n[ ] c', 0, null, 3)).toBe('[ ] b\n[ ] c\n[x] a');
+  expect(move('list', '[ ] a', 0, '', 0)).toEqual(['', '[ ] a']);
+  // The last box that is taken away leaves one behind, and among rows without boxes it has none.
+  expect(move('list', 'Shop\n[ ] milk\nbread', 0, 'Later\neggs', 1)).toEqual(['Shop\n[ ] bread', 'Later\neggs\nmilk']);
 });
 
 test('a box is ticked and ticked no more, however its line was written', () => {
   expect(ticked('Shop\n- [ ] milk\nbread', 0)).toBe('Shop\n- [x] milk\nbread');
   expect(ticked('Shop\n- [x] milk\nbread', 0)).toBe('Shop\n- [ ] milk\nbread');
   expect(ticked('Shop\n- [ ] milk\nbread', 1)).toBe('Shop\n- [ ] milk\n[x] bread');
+});
+
+test('a list is given its boxes and loses them, and its rows and its name stay what they were', () => {
+  expect(withBoxes('Shop\nmilk\n\nbread', true)).toBe('Shop\n[ ] milk\n\n[ ] bread');
+  expect(withBoxes('Shop\n[x] milk\nbread', true)).toBe('Shop\n[x] milk\n[ ] bread');
+  expect(withBoxes('Shop\n- [x] milk\nbread', false)).toBe('Shop\nmilk\nbread');
+  expect(withBoxes('[ ] milk\n[x] eggs', false)).toBe('\nmilk\neggs');
 });
 
 test('what was copied as a table is one, and what is only indented or has bars in it is not', () => {

@@ -377,7 +377,7 @@ const said = (page: Page, words: string) => dialogOf(page).getByRole('status').g
 
 test('what two write on one thing at once all stays, and each takes back only their own words', async ({ inside: page, browser, baseURL }) => {
   await begin(page);
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('Todo\nCover');
   await page.keyboard.press('Escape');
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('Cover')).toBeVisible();

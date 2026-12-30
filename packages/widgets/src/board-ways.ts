@@ -49,6 +49,8 @@ export const waysReady = (): boolean => AvoidLib.avoidLib !== undefined;
 
 const within = (a: Box, b: Box) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
 const across = (side: Side) => side === 'left' || side === 'right';
+/** How round the corners of a box are that says nothing of it: --radius-s. */
+const CORNER = 8;
 const insetOf = (box: Box) => INSET[box.kind as Part] ?? 0;
 
 /** Where the middle of a side is, as parts of the width and the height. */
@@ -65,10 +67,12 @@ function inward(box: Box, side: Side, by: number): number {
   const [along, deep] = across(side) ? [box.h, box.w] : [box.w, box.h];
   const part = Math.min(1, Math.abs(by) / (along / 2));
   if (box.kind === 'diamond') return (part * deep) / 2;
-  if (box.kind === 'ellipse') return ((1 - Math.sqrt(1 - part * part)) * deep) / 2;
+  if (box.kind === 'oval') return ((1 - Math.sqrt(1 - part * part)) * deep) / 2;
+  if (box.kind === 'box') {
+    const round = Math.min(box.radius ?? CORNER, box.h / 2, box.w / 2);
+    return round - Math.sqrt(Math.max(0, round ** 2 - Math.max(0, Math.abs(by) - along / 2 + round) ** 2));
+  }
   if (!across(side)) return 0;
-  // Its ends are half circles.
-  if (box.kind === 'terminal') return box.h / 2 - Math.sqrt(Math.max(0, (box.h / 2) ** 2 - by * by));
   // Its sides go to a point, 20px on.
   if (box.kind === 'hexagon') return part * 20;
   // It leans 16px from foot to head.

@@ -26,6 +26,8 @@ const heard = new Map<string, Set<() => void>>();
 Object.assign(globalThis, {
   addEventListener: (name: string, run: () => void) => { heard.set(name, (heard.get(name) ?? new Set()).add(run)); },
   removeEventListener: (name: string, run: () => void) => { heard.get(name)?.delete(run); },
+  // Every thing is as tall as it says.
+  document: { createElement: () => ({ style: {}, offsetHeight: 0, remove: () => undefined }), body: { append: () => undefined } },
   window: { setTimeout: (run: () => void) => { waits.set(count += 1, run); return count; }, clearTimeout: (id: number) => { waits.delete(id); } },
 });
 const beat = () => { const due = [...waits]; for (const [id, run] of due) if (waits.delete(id)) run(); return due.length > 0; };

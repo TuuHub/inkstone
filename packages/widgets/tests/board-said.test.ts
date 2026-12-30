@@ -17,9 +17,9 @@ test('a card that was added, taken away, written over or moved is named', () => 
 });
 
 test('things and lines that came and went are named, and one only moved says so', () => {
-  const draft = { id: 'a', kind: 'rect', x: 0, y: 0, text: 'Draft' };
-  const before = board([draft, { id: 'b', kind: 'rect', x: 0, y: 200, text: 'Ship' }, { id: 'l', kind: 'line', from: 'a', to: 'b' }]);
-  const after = board([{ ...draft, x: 40 }, { id: 'c', kind: 'rect', x: 0, y: 400, text: 'Review' }]);
+  const draft = { id: 'a', kind: 'box', x: 0, y: 0, text: 'Draft' };
+  const before = board([draft, { id: 'b', kind: 'box', x: 0, y: 200, text: 'Ship' }, { id: 'l', kind: 'line', from: 'a', to: 'b' }]);
+  const after = board([{ ...draft, x: 40 }, { id: 'c', kind: 'box', x: 0, y: 400, text: 'Review' }]);
   expect(boardSaid(before, after)).toEqual([
     { kind: 'moved', words: 'Draft' }, { kind: 'added', words: 'Review' },
     { kind: 'removed', words: 'Ship' }, { kind: 'removed', words: 'Draft → Ship' },

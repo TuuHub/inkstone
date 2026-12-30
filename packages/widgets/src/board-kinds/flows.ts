@@ -1,29 +1,10 @@
-import { escaped, split, tint, TONED, type Draw } from './kind.ts';
+import { escaped, tint, TONED, type Draw } from './kind.ts';
 import type { Flow } from '../board.ts';
 
 /** The lines that say something, without the room around them. */
 const said = (lines: string[]) => lines.map((line) => line.trim()).filter(Boolean);
 /** At least one of them, so that a thing with no words yet still shows what it is. */
 const some = <T>(all: T[], none: T) => (all.length ? all : [none]);
-
-/** A number at the start of what follows a colon: `1,200`, `$3.5k`, `40%`, `2万`. */
-const COUNT = /^[^\d.+-]{0,3}(-?(?:\d[\d,]*(?:\.\d+)?|\.\d+))(?:([kmb])(?![\p{L}\p{N}])|\s*([万亿]))?/iu;
-const TIMES: Record<string, number> = { k: 1e3, m: 1e6, b: 1e9, 万: 1e4, 亿: 1e8 };
-
-/** `label: number`, by the last colon. Without a number all of it is the label. */
-function stage(line: string): { label: string; count: string; value: number | null } {
-  const [label = '', count = ''] = split(line) ?? [];
-  const found = COUNT.exec(count);
-  const value = found ? Number(found[1]!.replaceAll(',', '')) * (TIMES[(found[2] ?? found[3] ?? '').toLowerCase()] ?? 1) : NaN;
-  return Number.isFinite(value) ? { label, count, value: Math.max(0, value) } : { label: line, count: '', value: null };
-}
-
-/** A first line without a number is the title, where later ones have one. */
-export function funnelRead(text: string) {
-  const stages = said(text.split('\n')).map(stage);
-  const title = stages.length > 1 && stages[0]!.value === null && stages.some((one) => one.value !== null) ? stages.shift()!.label : '';
-  return { title, stages };
-}
 
 /** `when | what`, one event a line. As with a chart: a first line that is no event is the title, where the rest say when. */
 export function timelineRead(text: string) {
@@ -69,24 +50,12 @@ export const FLOWS: Record<Exclude<Flow, 'steps' | 'kanban'>, Draw> = {
     const { names, quarters } = quadrantRead(text);
     return `<div class="ink-quadrant">${quarters.map((things, at) => `<section>${names[at] ? `<h3>${escaped(names[at])}</h3>` : ''}${things.length ? `<ul>${things.map((thing) => `<li>${escaped(thing)}</li>`).join('')}</ul>` : ''}</section>`).join('')}</div>`;
   },
-
-  funnel: (_first, _rest, text) => {
-    const read = funnelRead(text);
-    const stages = some(read.stages, stage(''));
-    const counted = stages.some((one) => one.value !== null);
-    const most = stages.reduce((all, one) => Math.max(all, one.value ?? 0), 0);
-    return `<div class="ink-chart">${read.title ? `<h3>${escaped(read.title)}</h3>` : ''}<ol class="ink-funnel">${stages.map(({ label, count, value }, at) => {
-      // With no number anywhere it still narrows, evenly.
-      const share = counted ? (value ?? 0) / (most || 1) : 1 - (at * 0.6) / Math.max(1, stages.length - 1);
-      return `<li><p>${escaped(label)}</p><i style="width:${(share * 100).toFixed(1)}%;opacity:${(1 - (at * 0.5) / Math.max(1, stages.length - 1)).toFixed(2)}"></i><b>${escaped(count)}</b></li>`;
-    }).join('')}</ol></div>`;
-  },
 };
 
 // No positions and no transforms: Safari draws those astray inside a canvas that is zoomed.
 export const FLOWS_CSS: string[] = [
-  '.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant),.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant) :is(ul,li){min-width:0;margin:0;padding:0;list-style:none;overflow-wrap:anywhere}',
-  '.inkboard :is(.ink-timeline,.ink-funnel,.ink-quadrant) p{color:var(--ink)}',
+  '.inkboard :is(.ink-timeline,.ink-quadrant),.inkboard :is(.ink-timeline,.ink-quadrant) :is(ul,li){min-width:0;margin:0;padding:0;list-style:none;overflow-wrap:anywhere}',
+  '.inkboard :is(.ink-timeline,.ink-quadrant) p{color:var(--ink)}',
 
   '.inkboard .ink-titled{display:flex;flex-direction:column;justify-content:center;gap:var(--space-2)}',
   '.inkboard .ink-timeline{display:grid;grid-template-columns:var(--space-3) minmax(0,1fr);align-content:center;column-gap:var(--space-2)}',
@@ -111,14 +80,6 @@ export const FLOWS_CSS: string[] = [
   '.inkboard .ink-quadrant h3{padding:0 calc(var(--space-2) + var(--hair))}',
   '.inkboard .ink-quadrant ul{display:flex;flex-wrap:wrap;align-content:flex-start;gap:var(--space-1)}',
   '.inkboard .ink-quadrant li{padding:var(--space-half) var(--space-2);border:var(--hair) solid var(--line-2);border-radius:var(--radius-xs);background:var(--raise);font:var(--font-note)}',
-
-  // Names, bars and numbers each have a column: nothing is written across a bar, however narrow it is.
-  '.inkboard .ink-funnel{display:grid;grid-template-columns:fit-content(40%) minmax(0,1fr) fit-content(45%);grid-auto-rows:1fr;column-gap:var(--space-2);row-gap:var(--space-half);flex:1 0 auto}',
-  '.inkboard .ink-funnel li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;min-height:var(--size-l)}',
-  '.inkboard .ink-funnel li>:is(p,b){align-self:center;min-width:0}',
-  '.inkboard .ink-funnel p{text-align:end}',
-  '.inkboard .ink-funnel i{justify-self:center;min-width:var(--space-half);border-radius:var(--radius-s);background:var(--data)}',
-  '.inkboard .ink-funnel b{font-weight:var(--weight-strong);font-variant-numeric:tabular-nums}',
 ];
 /** What agents are told: how large each is and what it makes of its `text`. */
 export const FLOWS_ABOUT = [
@@ -126,5 +87,4 @@ export const FLOWS_ABOUT = [
   'timeline (280x208): one event per line, "when | what", down a vertical line; a line without "|" has no date, and a first one without it is the title where later ones have it.',
   'kanban (240x240): one column of a kanban board. The first line is its name, shown with the count; each other line is a card. Put several side by side for a board.',
   'quadrant (400x320): a 2x2 matrix. The first four lines name the quarters (top left, top right, bottom left, bottom right); then "@1 thing" puts a thing in quarter 1, up to "@4".',
-  'funnel (280x200): one stage per line, "label: number", largest first; each bar is as wide as its number, with the label on its left and the number on its right. A first line without a number is the title where later ones have one.',
 ].join('\n');

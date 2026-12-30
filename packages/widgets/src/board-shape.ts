@@ -20,7 +20,7 @@ const LETTERS: Record<string, number> = { heading: 20, text: 14, box: 14, oval: 
 /** What of its looks grows with it, `by` so much. */
 function grown(item: Item, by: number): Looks {
   const { fontSize = item.text ? LETTERS[item.kind] : undefined, radius, strokeDash, shadow } = item as Node;
-  // An outline has an edge without its being said (board-kinds/drawn.ts).
+  // An outline has an edge without its being said (board-kinds/outline.ts).
   const strokeWidth = item.strokeWidth ?? (item.kind === 'path' && ((item as Node).fill ?? 'none') === 'none' ? 2 : item.stroke && item.kind === 'path' ? 1 : undefined);
   const [x, y, blur, ...colour] = shadow?.split(' ') ?? [];
   return {

@@ -9,7 +9,7 @@ import { boardFrom } from '#widgets/board.ts';
 import { Place } from './fakes.ts';
 
 const board = (items: object[]) => boardFrom(JSON.stringify({ board: 1, items }));
-const rect = (id: string, x: number, y: number, more: object = {}) => ({ id, kind: 'rect', x, y, text: id, ...more });
+const rect = (id: string, x: number, y: number, more: object = {}) => ({ id, kind: 'box', x, y, text: id, ...more });
 const line = (id: string, from: string, to: string, more: object = {}) => ({ id, kind: 'line', from, to, ...more });
 const notes = (items: object[]) => boardNotes(board(items));
 
@@ -34,7 +34,7 @@ test('lines that lie on each other, words with no room, rows with no number and 
   // Going there and back is set apart by the drawing.
   expect(notes([rect('a', 0, 0), rect('b', 400, 0), line('one', 'a', 'b'), line('two', 'b', 'a')])).toEqual([]);
   expect(notes([rect('a', 0, 0), rect('b', 190, 0), line('l', 'a', 'b', { text: '修改后再提交' })])[0]).toContain('The words of line "l" need about');
-  expect(notes([{ id: 'c', kind: 'bars', x: 0, y: 0, text: 'Q3: 2.4万\nQ4 目标 30000' }])).toEqual(['"c": no number can be read in the row "Q4 目标 30000", which shows "—": write "label: number".']);
+  expect(notes([{ id: 'c', kind: 'chart', x: 0, y: 0, text: 'Q3: 2.4万\nQ4 目标 30000' }])).toEqual(['"c": no number can be read in the row "Q4 目标 30000", which shows "—": write "label: number", or a number in each cell.']);
   expect(notes([{ id: 'f', kind: 'formula', x: 0, y: 0, text: '\\frac{a}{b' }])[0]).toContain('does not parse');
   expect(notes([rect('a', 0, 0), rect('b', 1400, 0)])[0]).toContain('The board is 1560 wide');
   expect(notes(Array.from({ length: 30 }, (_, at) => rect(`n${at}`, 0, 0))).at(-1)).toMatch(/^And \d+ more like these\.$/u);
@@ -83,7 +83,7 @@ test('words of one line printed over those of another are said, where the drawin
 });
 
 test('a picture of several code points is measured as one for its height too', () => {
-  const high = (text: string) => standing({ id: 'c', kind: 'rect', x: 0, y: 0, w: 160, h: 0, text }).h;
+  const high = (text: string) => standing({ id: 'c', kind: 'box', x: 0, y: 0, w: 160, h: 0, text }).h;
   // A family of seven code points is one picture on the page, and so is one with a tone of skin.
   expect(high('👨‍👩‍👧‍👦'.repeat(6))).toBe(high('😀'.repeat(6)));
   expect(high('👍🏽❤️'.repeat(3))).toBe(high('😀'.repeat(6)));
@@ -92,7 +92,7 @@ test('a picture of several code points is measured as one for its height too', (
 test('a field that nothing is made of is refused by its name', () => {
   expect(() => checkChange({ items: [{ id: 'a', txt: 'no' }] }, JSON.stringify({ board: 1, items: [rect('a', 0, 0)] }))).toThrow('Item "a" has no "txt". It has: id, kind, x, y, w, h, text, tone, fill, stroke,');
   expect(() => checkChange({ items: [{ id: 'l', x: 4 }] }, JSON.stringify({ board: 1, items: [rect('a', 0, 0), line('l', 'a', 'a')] }))).toThrow('Line "l" has no "x"');
-  expect(() => checkedCode('{"board":1,"items":[{"id":"a","kind":"rect","x":0,"y":0,"label":"no","colour":"red"}]}')).toThrow('Item "a" has no "label", "colour"');
+  expect(() => checkedCode('{"board":1,"items":[{"id":"a","kind":"box","x":0,"y":0,"label":"no","colour":"red"}]}')).toThrow('Item "a" has no "label", "colour"');
   expect(() => checkedCode('{"board":1,"itms":[],"items":[]}')).toThrow('A board has no "itms"');
   expect(checkChange({ items: [{ id: 'nope', gone: true }] }, JSON.stringify({ board: 1, items: [] }))).toEqual(['There was no item "nope" to take away.']);
 });

@@ -4,16 +4,14 @@ import type { Shape } from '../board.ts';
 /** A piece of an outline, stretched to whatever place it is given. What is filled closes itself; only what is said is drawn. */
 const piece = (box: string, path: string) => `<svg viewBox="${box}" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`;
 /** One shape: what draws it, and the words on top. */
-const shape = (name: string, drawn = ''): Draw => (_first, _rest, text) => `<div class="ink-shape ink-${name}">${drawn}<p>${lined(text.split('\n'))}</p></div>`;
+const shape = (name: string, drawn = ''): Draw => (_first, _rest, text) => `<div class="ink-shape ink-${name}">${drawn}${text ? `<p>${lined(text.split('\n'))}</p>` : ''}</div>`;
 // Where the slanted ends keep their size at any width, `i` is the paper with the lines along its top and foot, and each end is a piece of its own.
 const slanted = (name: string, left: string, right: string) => shape(`slanted ink-${name}`, `<i></i>${piece('0 0 1 2', left)}${piece('0 0 1 2', right)}`);
 
 /** What flows and diagrams are made of. */
 export const SHAPES: Record<Shape, Draw> = {
-  rect: shape('rect'),
-  rounded: shape('rounded'),
-  terminal: shape('terminal'),
-  ellipse: shape('ellipse'),
+  box: shape('box'),
+  oval: shape('oval'),
   diamond: shape('diamond', piece('0 0 2 2', 'M1 0L2 1L1 2L0 1Z')),
   parallelogram: slanted('parallelogram', 'M1 0L0 2', 'M1 0L0 2'),
   hexagon: slanted('hexagon', 'M1 0L0 1L1 2', 'M0 0L1 1L0 2'),
@@ -30,16 +28,16 @@ export const SHAPES_CSS: string[] = [
   '.inkboard .ink-shape{--fill:var(--raise);--edge:var(--line-2);--half:calc(var(--hair) / 2);position:relative;display:flex;flex-direction:column;justify-content:center;padding:var(--space-2) var(--space-3);text-align:center}',
   `.inkboard ${TONED}>.ink-shape{--fill:${tint(8)};--edge:${tint(36)}}`,
   '.inkboard .ink-part .ink-shape>p{position:relative;min-width:0;color:var(--ink);overflow-wrap:anywhere;text-wrap:balance}',
-  '.inkboard :is(.ink-rect,.ink-rounded,.ink-terminal,.ink-ellipse){border:var(--hair) solid var(--edge);background:var(--fill)}',
-  '.inkboard .ink-rect{border-radius:var(--radius-s)}',
-  '.inkboard .ink-rounded{border-radius:var(--radius-l)}',
-  // No rounder than this, however tall its words make it: they would stand outside its ends.
-  '.inkboard .ink-terminal{padding-inline:min(var(--space-6),20%);border-radius:var(--space-12)}',
-  '.inkboard .ink-ellipse{border-radius:50%}',
+  '.inkboard :is(.ink-box,.ink-oval){border:var(--hair) solid var(--edge);background:var(--fill)}',
+  // The rounder it is, the further its words keep from its ends: up to those of a pill.
+  '.inkboard .ink-box{padding-inline:max(var(--space-3),min(var(--own-radius,0px) / 2,var(--space-6),20%));border-radius:var(--radius-s)}',
+  '.inkboard .ink-oval{border-radius:50%}',
+  // With nothing to say it is as small as it was drawn.
+  '.inkboard :is(.ink-box,.ink-oval):not(:has(>p)){min-height:0;padding:0}',
   // The words get a share of the width and of the height that lies inside the outline, and the shape is as tall as that takes.
-  '.inkboard :is(.ink-ellipse,.ink-diamond){display:grid;grid-template-columns:minmax(0,1fr);padding:0}',
-  '.inkboard :is(.ink-ellipse,.ink-diamond)>p{grid-row:2;align-self:center;justify-self:center}',
-  '.inkboard .ink-ellipse{grid-template-rows:17fr 66fr 17fr}.inkboard .ink-ellipse>p{width:72%}',
+  '.inkboard :is(.ink-oval,.ink-diamond):has(>p){display:grid;grid-template-columns:minmax(0,1fr);padding:0}',
+  '.inkboard :is(.ink-oval,.ink-diamond)>p{grid-row:2;align-self:center;justify-self:center}',
+  '.inkboard .ink-oval:has(>p){grid-template-rows:17fr 66fr 17fr}.inkboard .ink-oval>p{width:72%}',
   '.inkboard .ink-diamond{grid-template-rows:30fr 40fr 30fr}.inkboard .ink-diamond>p{width:58%}',
   '.inkboard .ink-shape>svg{position:absolute;overflow:visible;fill:var(--fill);stroke:var(--edge);stroke-width:var(--hair)}',
   '.inkboard .ink-shape>svg>*{vector-effect:non-scaling-stroke}',
@@ -82,10 +80,12 @@ export const SHAPES_CSS: string[] = [
 /** What agents are told: how large each is and what it makes of its `text`. */
 export const SHAPES_ABOUT = [
   'Shapes. Each shows all of `text`, centred, every line break kept; a long one makes the shape taller. No `text`: the bare shape.',
-  'rect 160x72: a box. rounded 160x72: a box with round corners. terminal 160x56: a pill, where a flow starts or ends.',
-  'ellipse 160x96. diamond 160x112: a decision; only the middle holds words, keep them short.',
+  'box 160x72: `radius` rounds its corners: 16 for a step, 48 for a pill, where a flow starts or ends. oval 160x96. Either without `text` is a bare shape, which may lie on others.',
+  'diamond 160x112: a decision; only the middle holds words, keep them short.',
   'parallelogram 176x72: input or output. hexagon 176x80: preparation.',
   'cylinder 144x104: a database. document 160x96: a box with a wavy bottom.',
   'actor 64x112: a stick figure, `text` is the name under it.',
   'note 176x176: a sticky note; yellow without a tone.',
+  'path 120x80: any outline, `d` as in SVG, in points from its own corner; `view` `[w,h]` is the size `d` was drawn at, where `w` and `h` are to be other than that.',
+  'For a map, a floor plan, a logo, a poster, a scene, a machine or a character, give the whole picture as `svg`, below: it becomes these.',
 ].join('\n');

@@ -72,7 +72,7 @@ const every = [...new Set(texts)];
 const rows = (kind: string, text: string) => { const lines = text.split('\n'); return rowsOf(kind, text).map((at) => lines[at]!.replace(/^\s*(?:[-*+]\s+)?\[[ xX]?\]\s*/u, '').trim()); };
 const spliced = (text: string, all: { at: number; gone: number; put: string }[]) => all.reduce((now, { at, gone, put }) => now.slice(0, at) + put + now.slice(at + gone), text);
 let drags = 0;
-for (const kind of ['kanban', 'list', 'checklist']) {
+for (const kind of ['kanban', 'list']) {
   for (const text of every) {
     const had = rows(kind, text);
     for (let row = 0; row < had.length; row += 1) {

@@ -74,7 +74,7 @@ function Paint({ label, value, none, among, onChange }: { label: string; value: 
 }
 
 /** The words of these are their own, and can be set as any words are. */
-const WORDED: ReadonlySet<string> = new Set(['text', 'heading', 'box', 'oval', 'rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'note', 'card', 'callout']);
+const WORDED: ReadonlySet<string> = new Set(['text', 'heading', 'box', 'oval', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'note', 'card', 'callout']);
 
 /** `items`: what is chosen. `area`: what several take up together. `drawn`: the first of them on the stage. */
 export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items: Item[]; area: Area | null; drawn: Element | null; stage: Element; onArea: (to: Area, run: string) => void; onChange: (change: Change, run: string) => void }) {
@@ -99,7 +99,7 @@ export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items
           <Figure label={t('W@size')} value={node.w} least={1} most={20_000} onChange={(w) => set({ w })} />
           <Figure label={t('H@size')} value={node.h} least={1} most={20_000} onChange={(h) => set({ h })} />
           <Figure label={t('Rotation')} value={node.rotate ?? 0} least={-360} most={360} units="°" onChange={(rotate) => set({ rotate: rotate || undefined })} />
-          {['box', 'rect', 'rounded', 'card', 'image', 'note'].includes(first.kind) && <Figure label={t('Corner')} value={node.radius ?? (figures ? Number.parseFloat(getComputedStyle(figures).borderTopLeftRadius) || 0 : 0)} least={0} most={1000} onChange={(radius) => set({ radius })} />}
+          {['box', 'card', 'image', 'note'].includes(first.kind) && <Figure label={t('Corner')} value={node.radius ?? (figures ? Number.parseFloat(getComputedStyle(figures).borderTopLeftRadius) || 0 : 0)} least={0} most={1000} onChange={(radius) => set({ radius })} />}
         </div>
       )}
       {area && (

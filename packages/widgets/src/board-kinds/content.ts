@@ -4,19 +4,20 @@ import { isSource } from '../../../core/src/shared/blocks/safe.ts';
 import { codeHtml } from '../../../core/src/shared/text/code.ts';
 import { MATHS } from '../../../text/src/maths-style.ts';
 import { byTemml } from '../../../text/src/temml.ts';
-import { MARKED, rowsOf } from '../board-rows.ts';
+import { isTicked, MARKED, rowsOf } from '../board-rows.ts';
 import type { Content } from '../board.ts';
 import { escaped, lined, tint, TONED, type Draw } from './kind.ts';
 
-/** A first line without a mark is the title; each other line that says something is a thing to do. */
-export function checklistRead(text: string) {
+/** The first line is the title. Where a line begins with a box, `[ ]` or `[x]`, every row has one, and the first is a row too if it does. */
+export function listRead(text: string) {
   const lines = text.split('\n');
-  const title = MARKED.test(lines[0]!) ? '' : lines[0]!.trim();
-  const items = rowsOf('checklist', text).map((at) => lines[at]!).map((line) => {
+  const boxes = isTicked('list', text);
+  const title = boxes && MARKED.test(lines[0]!) ? '' : lines[0]!.trim();
+  const items = rowsOf('list', text).map((at) => lines[at]!).map((line) => {
     const [, mark = '', said = line] = MARKED.exec(line) ?? [];
     return { done: Boolean(mark.trim()), said: said.trim() };
   });
-  return { title, items };
+  return { title, boxes, items };
 }
 
 /** The cells of a row, written with or without a `|` at its ends. `\|` is the sign itself. */
@@ -107,7 +108,7 @@ const image: Draw = (first, rest) => {
 };
 
 /** What a text holds, on a board. */
-export const CONTENT: Record<Exclude<Content, 'checklist' | 'table' | 'quote'>, Draw> = { class: entity, code, formula, qr, image };
+export const CONTENT: Record<Exclude<Content, 'table' | 'quote'>, Draw> = { class: entity, code, formula, qr, image };
 
 /** The colours of code, the same as in an article (core/src/server/reader.ts). */
 const COLOURS: Record<string, string> = {

@@ -172,7 +172,7 @@ test('on a phone a finger on a board goes down the page, two bring it nearer, an
 // The buttons that bring it nearer float over the foot of the window.
 test('a board that has the window to itself lies clear of the buttons on it', async ({ inside: page }) => {
   // As wide for its height as the window, so that all of it reaches into the corners.
-  const corners = { board: 1, items: [{ id: 'a', kind: 'rect', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'rect', x: 608, y: 528, text: 'Last' }] };
+  const corners = { board: 1, items: [{ id: 'a', kind: 'box', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'box', x: 608, y: 528, text: 'Last' }] };
   const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(corners), title: 'Corners' } });
   expect(made.status(), await made.text()).toBe(201);
   const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');

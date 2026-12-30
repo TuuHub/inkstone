@@ -22,12 +22,12 @@ export interface Flowchart {
   notes: string[];
 }
 
-/** The kind each shape of mermaid's is drawn as, by every name it goes by. */
-const KINDS: [Part, string][] = [
-  ['rect', 'square rect proc process rectangle squareRect fr-rect subprocess subproc framed-rectangle subroutine'],
-  ['rounded', 'round rounded event roundedRect state'],
-  ['terminal', 'stadium terminal pill'],
-  ['ellipse', 'circle circ ellipse doublecircle dbl-circ double-circle'],
+/** The kind each shape of mermaid's is drawn as, by every name it goes by, and how round its corners are. */
+const KINDS: [Part, string, number?][] = [
+  ['box', 'square rect proc process rectangle squareRect fr-rect subprocess subproc framed-rectangle subroutine'],
+  ['box', 'round rounded event roundedRect state', 16],
+  ['box', 'stadium terminal pill', 48],
+  ['oval', 'circle circ ellipse doublecircle dbl-circ double-circle'],
   ['diamond', 'diamond diam decision question'],
   ['hexagon', 'hexagon hex prepare'],
   ['cylinder', 'cylinder cyl db database'],
@@ -36,7 +36,7 @@ const KINDS: [Part, string][] = [
   ['note', 'note brace comment brace-l brace-r braces'],
   ['text', 'text'],
 ];
-const KIND = new Map(KINDS.flatMap(([kind, names]) => names.split(' ').map((name) => [name, kind] as const)));
+const KIND = new Map(KINDS.flatMap(([kind, names, radius]) => names.split(' ').map((name) => [name, { kind, radius }] as const)));
 const DIRS: Record<string, Dir> = { TB: 'TB', TD: 'TB', BT: 'BT', LR: 'LR', RL: 'RL' };
 
 /** As long as a flowchart can be. A thousand nodes take about half of it, and what is much longer holds up the server only to be refused. */
@@ -120,14 +120,14 @@ export function flowchart(source: string, before: Board | null): Flowchart {
     if (classes.some((one) => one !== 'clickable')) dropped.add('class');
     if (vertex.img) dropped.add('images');
     if (vertex.icon) dropped.add('icons');
-    const kind = shape ? KIND.get(shape) : undefined;
-    if (shape && !kind) boxes.push(id);
+    const drawn = shape ? KIND.get(shape) : undefined;
+    if (shape && !drawn) boxes.push(id);
     const label = words(vertex.text, labelType, () => dropped.add('formatting in labels'));
     // One that is on the board already and only named here stays as it is.
     const bare = !shape && vertex.text === id;
     const known = there.has(id);
     if (known && bare) { items.push({ id }); continue; }
-    items.push({ id, ...(known && !shape ? {} : { kind: kind ?? 'rect' }), text: label || id });
+    items.push({ id, ...(known && !shape ? {} : { kind: drawn?.kind ?? 'box', ...(drawn?.radius ? { radius: drawn.radius } : known ? { radius: null } : {}) }), text: label || id });
   }
   if (boxes.length) notes.push(`Boxes stand for ${named(boxes)}: the board has no such shape.`);
   for (const item of items) { const frame = parent.get(item.id as string); if (frame) item.in = frame; }

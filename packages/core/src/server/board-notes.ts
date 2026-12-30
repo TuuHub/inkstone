@@ -88,8 +88,8 @@ export const lines = (said: string[], width: number, scale = 1) => said.reduce((
 
 /** A thing as it will stand: no smaller than its words ask. */
 export function standing(item: Node): Box {
-  if (isFree(item)) return { x: item.x, y: item.y, w: item.w, h: item.h, kind: item.kind };
-  return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(tall(item.kind, item.text ?? '', item.w))), kind: item.kind };
+  const { x, y, w, h, kind, text = '', radius } = item;
+  return { x, y, w, h: isFree(item) ? h : Math.max(h, Math.ceil(tall(kind, text, w, radius))), kind, radius };
 }
 
 // --- What would look wrong -------------------------------------------------------------------------
@@ -217,7 +217,7 @@ function* wrong(board: Board): Generator<string> {
   }
 
   for (const item of nodes) {
-    for (const row of unreadRows(item.kind, item.text ?? '')) yield `"${item.id}": no number can be read in the row "${row.slice(0, 60)}", which shows "—": write "label: number".`;
+    for (const row of unreadRows(item.kind, item.text ?? '')) yield `"${item.id}": no number can be read in the row "${row.slice(0, 60)}", which shows "—": write "label: number", or a number in each cell.`;
     if (item.kind === 'formula' && item.text?.trim() && byTemml(item.text.trim(), true) === null) yield `"${item.id}": the formula does not parse and is shown as written.`;
   }
 

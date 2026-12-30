@@ -14,7 +14,8 @@ import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
 import { astryxCss, BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
-import { tableFrom, ticked } from '#widgets/board-rows.ts';
+import { retyped } from '#widgets/board-kinds/charts.ts';
+import { tableFrom, ticked, withBoxes } from '#widgets/board-rows.ts';
 import { bent, pointGone, scaled, strokesOf, type Stroke } from '#widgets/board-shape.ts';
 import { fromSvg, type Tag } from '#widgets/board-svg.ts';
 import { loadWays } from '#widgets/board-ways.ts';
@@ -116,8 +117,10 @@ const SLIP = 24;
 /** The ends a held line is taken elsewhere by: dots, as an arrowhead would say which way it points. */
 const END = { attrs: { d: 'M -5 0 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0 Z', fill: 'var(--raise)', stroke: 'var(--accent)', 'stroke-width': 1.5 } };
 
+/** How round a step of a flow is, where what it comes after says nothing of it. */
+const STEP = 16;
 const TOOL_ICONS = { select: 'pointer', box: 'square', oval: 'oval', line: 'slant', pencil: 'pencil', text: 'type' } as const;
-const toolNames = (): Record<Tool, string> => ({ select: t('Select'), box: t('Plain box'), oval: t('Oval'), line: t('Line'), pencil: t('Pencil'), text: t('Text') });
+const toolNames = (): Record<Tool, string> => ({ select: t('Select'), box: t('Rectangle'), oval: t('Oval'), line: t('Line'), pencil: t('Pencil'), text: t('Text') });
 
 /** Where words are written in a thing: over it, or for a line in the middle of it. */
 function boxOf(at: Graph, cell: Cell): Box {
@@ -222,6 +225,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       copies: copyable(cells).length > 0,
       things: items.length - lines.length,
       shapes: items.every((item) => SHAPES.includes(item.kind)),
+      words: items.length === 1 && (items[0]!.kind === 'chart' || items[0]!.kind === 'list') ? { [items[0]!.kind]: items[0]!.text ?? '' } : {},
       line: lines.length === items.length ? { dashed: Boolean(lines[0]!.dashed), head: lines[0]!.head !== false } : null,
     });
   }, []);
@@ -540,9 +544,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         const [dx, dy] = [to.x - from.x - from.width / 2, to.y - from.y - from.height / 2];
         const [out, down] = [Math.abs(dx) - from.width / 2, Math.abs(dy) - from.height / 2];
         if (Math.max(out, down) * at.zoom() < SLIP) return void edge.remove();
-        const was = source.getData<Node>().kind;
+        const { kind: was, radius } = source.getData<Node>();
         // What a flow goes on with is another of the same, but after its start and after a question a step.
-        const kind = SHAPES.includes(was) && was !== 'diamond' && was !== 'terminal' ? was : 'rounded';
+        const kind = SHAPES.includes(was) && was !== 'diamond' ? was : 'box';
+        const round = kind !== 'box' ? {} : was === 'box' && radius !== undefined && radius * 2 < from.height ? { radius } : was === 'box' && radius === undefined ? {} : { radius: STEP };
         const [w, h] = sizeOf(kind);
         const across = out > down;
         const side: Side = across ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
@@ -550,7 +555,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         const snap = (value: number, size: number, level: number) => (Math.abs(value - level) < 40 ? level - size / 2 : Math.round((value - size / 2) / 10) * 10);
         const x = across ? Math.round((dx > 0 ? to.x : to.x - w) / 10) * 10 : snap(to.x, w, from.x + from.width / 2);
         const y = across ? snap(to.y, h, from.y + from.height / 2) : Math.round((dy > 0 ? to.y : to.y - h) / 10) * 10;
-        const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h }, hand.top()));
+        const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h, ...round }, hand.top()));
         edge.setTarget({ cell: node.id, port: side });
         redraw(edge, itemOf(edge));
         // Once the graph is done with the press, which chooses what it began on.
@@ -786,6 +791,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   }), (error: Error) => say(error.message, { bad: true }));
 
   const reshape = (kind: string) => step(() => { for (const cell of chosen()) redraw(cell, { ...itemOf(cell), kind } as Item); });
+  /** The words of what is chosen, made into others. */
+  const reword = (into: (words: string) => string) => step(() => { for (const cell of chosen()) { const item = itemOf(cell); redraw(cell, { ...item, text: into(item.text ?? '') }); } });
   const restyle = (change: { dashed?: boolean; head?: boolean }) => step(() => {
     for (const cell of chosen()) {
       const { dashed, head, ...item } = itemOf(cell) as Line;
@@ -993,7 +1000,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {picked && stage && !writing && (
           <Pick
             picked={picked} stage={stage} parts={parts}
-            onTone={tone} onShape={reshape} onLine={restyle} onAlign={align}
+            onTone={tone} onShape={reshape} onPlot={(type) => reword((words) => retyped(words, type))} onBoxes={(on) => reword((words) => withBoxes(words, on))} onLine={restyle} onAlign={align}
             onCode={() => { const item = itemOf(graph.current!.getCellById(picked.html!)) as Node; setCoding({ item, code: item.code! }); }}
             onInside={() => goInside(itemOf(graph.current!.getCellById(picked.html!)) as Node)}
             onGroup={grouped}

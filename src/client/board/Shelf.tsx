@@ -17,7 +17,7 @@ const SLOP = 5;
 export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: Board['parts']; onPick: () => void; onDrag?: (event: PointerEvent) => void }) {
   const name = kind === 'html' ? 'HTML' : nameFor(kind);
   const [w, h] = sizeOf(kind, parts);
-  const [wide, high] = [Math.min(w, 200), Math.min(h, 148)];
+  const [wide, high] = [Math.min(w, 200), Math.min(h, 160)];
   const press = (event: React.PointerEvent) => {
     // A finger scrolls what these lie in.
     if (!onDrag || event.pointerType === 'touch' || event.button !== 0) return;
@@ -36,7 +36,7 @@ export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: B
       {kind === 'html'
         ? <span className="ink-shelf-code">{'</>'} HTML</span>
         // A large one is drawn smaller to begin with, so that its words can still be read.
-        : <div inert style={{ width: wide, height: high, zoom: Math.min(1, 150 / wide, 104 / high) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
+        : <div inert style={{ width: wide, height: high, zoom: Math.min(1, 150 / wide, 104 / high) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name, w: wide, h: high }, parts) }} />}
       <button type="button" aria-label={name} data-tip={name} draggable={false} onPointerDown={press} onClick={onPick} />
     </div>
   );
@@ -55,8 +55,8 @@ export function Shelf({ anchor, parts, group, onGroup, onClose, onPick, onDrag }
     <Hang anchor={anchor} placement="right-start" label={t('Add')} className="ink-shelf" onClose={onClose}>
       <Segments label={t('Add')} value={group} options={groupNames()} onChange={onGroup} />
       <div className="inkboard">
-        {[...GROUPS[group], ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => (
-          // What asks for a file or for code cannot be put down before it has it.
+        {[...GROUPS[group].filter((kind) => kind !== 'path'), ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => (
+          // An outline is drawn and not chosen. What asks for a file or for code cannot be put down before it has it.
           <Choice key={kind} kind={kind} parts={parts} onPick={() => onPick(kind)} onDrag={kind === 'html' || kind === 'image' ? undefined : (event) => onDrag(kind, event)} />
         ))}
       </div>

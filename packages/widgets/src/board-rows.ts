@@ -3,26 +3,30 @@
 // done with one by hand is done to its line, and every other line stays as
 // whoever wrote it has it.
 
-/** A line of a checklist that says whether it is done: `[ ] x`, `- [x] x`. */
+/** A line of a list that says whether it is done: `[ ] x`, `- [x] x`. */
 export const MARKED = /^\s*(?:[-*+]\s+)?\[([ xX]?)\]\s*(.*)$/u;
 const BOX = /^(\s*(?:[-*+]\s+)?\[)([ xX]?)\]/u;
 
-export const ROWED: ReadonlySet<string> = new Set(['kanban', 'list', 'checklist']);
+export const ROWED: ReadonlySet<string> = new Set(['kanban', 'list']);
 
-/** Whether the first line names the thing and is none of its rows. */
-const titled = (kind: string, lines: string[]) => kind !== 'checklist' || (!MARKED.test(lines[0]!) && lines[0]!.trim() !== '');
+/** Whether the rows of a list have boxes to tick: one line that has one is enough, and every row has one then. */
+export const isTicked = (kind: string, text: string): boolean => kind === 'list' && text.split('\n').some((line) => MARKED.test(line));
+
+/** Whether the first line names the thing and is none of its rows. Where there are boxes, one without a name begins with a box. */
+const titled = (boxes: boolean, lines: string[]) => !boxes || (!MARKED.test(lines[0]!) && lines[0]!.trim() !== '');
 
 /** Which lines of the words are drawn as rows, in the order they are drawn (board-kinds). */
 export function rowsOf(kind: string, text: string): number[] {
   const lines = text.split('\n');
-  const first = titled(kind, lines) ? 1 : 0;
-  return lines.flatMap((line, at) => (at < first || (kind !== 'list' && !line.trim()) ? [] : [at]));
+  const boxes = isTicked(kind, text);
+  const first = titled(boxes, lines) ? 1 : 0;
+  return lines.flatMap((line, at) => (at < first || ((kind !== 'list' || boxes) && !line.trim()) ? [] : [at]));
 }
 
-/** The words with one box of a checklist ticked, or ticked no more. */
+/** The words with one box of a list ticked, or ticked no more. */
 export function ticked(text: string, row: number): string {
   const lines = text.split('\n');
-  const at = rowsOf('checklist', text)[row];
+  const at = isTicked('list', text) ? rowsOf('list', text)[row] : undefined;
   if (at === undefined) return text;
   const line = lines[at]!;
   const box = BOX.exec(line);
@@ -34,6 +38,16 @@ export function ticked(text: string, row: number): string {
 export interface Splice { at: number; gone: number; put: string }
 const startOf = (lines: string[], line: number) => lines.slice(0, line).reduce((all, one) => all + one.length + 1, 0);
 
+/** The words of a list with a box to tick before each of its rows, or with none. */
+export function withBoxes(text: string, on: boolean): string {
+  const lines = text.split('\n');
+  const rows = new Set(rowsOf('list', text).filter((at) => lines[at]!.trim()));
+  if (on) return lines.map((line, at) => (rows.has(at) && !MARKED.test(line) ? `[ ] ${line.trim()}` : line)).join('\n');
+  const plain = lines.map((line) => MARKED.exec(line)?.[2] ?? line).join('\n');
+  // Its first row would be taken for its name.
+  return rows.has(0) ? `\n${plain}` : plain;
+}
+
 /** Takes a row out, and says what it was. */
 function cut(kind: string, text: string, row: number): { splices: Splice[]; line: string } | null {
   const lines = text.split('\n');
@@ -42,10 +56,14 @@ function cut(kind: string, text: string, row: number): { splices: Splice[]; line
   const line = lines[at]!;
   const last = at === lines.length - 1;
   const splices: Splice[] = [{ at: startOf(lines, at) - (last && at ? 1 : 0), gone: line.length + (last && !at ? 0 : 1), put: '' }];
-  // A checklist with no name keeps none: what comes to stand first is still a row.
-  if (kind === 'checklist' && !titled(kind, lines)) {
+  if (isTicked(kind, text)) {
+    const named = titled(true, lines);
     const rest = lines.toSpliced(at, 1);
-    if (rest[0]?.trim() && !MARKED.test(rest[0])) splices.push({ at: 0, gone: 0, put: '[ ] ' });
+    const next = rest.findIndex((one, index) => index >= (named ? 1 : 0) && one.trim() !== '');
+    // Nothing is left but empty lines, which would be rows where there are no boxes.
+    if (next < 0) { const name = named ? lines[0]!.length : 0; return { splices: [{ at: name, gone: text.length - name, put: '' }], line }; }
+    // What comes to stand first is still a row and no name, and the rows keep their boxes when the last line that said so is gone.
+    if (!MARKED.test(rest[next]!) && (!named || !rest.some((one) => MARKED.test(one)))) splices.push({ at: startOf(rest, next), gone: 0, put: '[ ] ' });
   }
   return { splices, line };
 }
@@ -55,11 +73,13 @@ function place(kind: string, text: string, row: number, line: string): Splice {
   const lines = text.split('\n');
   const rows = rowsOf(kind, text);
   const before = rows[row];
-  const nameless = kind === 'checklist' && !titled(kind, lines);
-  const said = (nameless || (kind === 'checklist' && !text)) && !MARKED.test(line) ? `[ ] ${line.trim()}` : line;
+  const boxes = isTicked(kind, text);
+  const nameless = boxes && !titled(boxes, lines);
+  // Among rows without boxes it has none either, or all of them would get one.
+  const said = nameless && !MARKED.test(line) ? `[ ] ${line.trim()}` : kind === 'list' && !boxes && rows.length ? MARKED.exec(line)?.[2] ?? line : line;
   if (before !== undefined) return { at: startOf(lines, before), gone: 0, put: `${said}\n` };
   // Nothing at all is there: a column and a list are named by their first line, which the row is not.
-  if (!text) return { at: 0, gone: 0, put: kind === 'checklist' ? said : `\n${said}` };
+  if (!text) return { at: 0, gone: 0, put: isTicked(kind, said) ? said : `\n${said}` };
   const after = rows.at(-1) ?? (nameless ? lines.length - 1 : 0);
   return { at: startOf(lines, after) + lines[after]!.length, gone: 0, put: `\n${said}` };
 }

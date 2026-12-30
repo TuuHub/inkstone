@@ -24,8 +24,8 @@ import { Fragment, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { SIZES, type Tone } from '../board.ts';
-import { read, step } from './charts.ts';
-import { checklistRead, columns, quoteRead, tableRows } from './content.ts';
+import { progressRead } from './charts.ts';
+import { columns, listRead, quoteRead, tableRows } from './content.ts';
 import { stepsRead } from './flows.ts';
 import { tint, TONED, type Draw } from './kind.ts';
 
@@ -43,14 +43,11 @@ function card(first: string, rest: string[]) {
   return <Card className="ink-card ink-about"><Title>{first}</Title>{rest.length > 0 && <Words lines={rest} />}</Card>;
 }
 
-function list(first: string, rest: string[]) {
-  return <Card className="ink-card ink-list"><List hasDividers header={first ? <Title>{first}</Title> : undefined}>{rest.map((line, at) => <ListItem key={at} label={line} />)}</List></Card>;
-}
-
-function checklist(text: string) {
-  const { title, items } = checklistRead(text);
+function list(text: string) {
+  const { title, boxes, items } = listRead(text);
+  if (!boxes) return <Card className="ink-card ink-list"><List hasDividers header={title ? <Title>{title}</Title> : undefined}>{items.map(({ said }, at) => <ListItem key={at} label={said} />)}</List></Card>;
   return (
-    <Card className="ink-card ink-checklist">
+    <Card className="ink-card ink-list ink-ticks">
       <List header={title ? <Title>{title}</Title> : undefined}>
         {items.map(({ done, said }, at) => <ListItem key={at} align="first-line" data-done={done ? '' : undefined} startContent={<CheckboxIndicator size="sm" state={done ? 'checked' : 'unchecked'} />} label={said} />)}
       </List>
@@ -75,7 +72,7 @@ function table(text: string, width = SIZES.table[0]) {
 }
 
 function progress(text: string) {
-  const { title, data } = read(text, step);
+  const { title, data } = progressRead(text);
   return (
     <Card className="ink-card ink-progress">
       {title && <Title>{title}</Title>}
@@ -103,8 +100,8 @@ function kanban(first: string, rest: string[]) {
 }
 
 const DRAWN = {
-  card, list, kanban,
-  checklist: (_first, _rest, text) => checklist(text),
+  card, kanban,
+  list: (_first, _rest, text) => list(text),
   table: (_first, _rest, text, width) => table(text, width),
   progress: (_first, _rest, text) => progress(text),
   steps: (_first, _rest, text) => steps(text),
@@ -185,9 +182,9 @@ export const ASTRYX_CSS: string[] = [
   '@container (width < 96px){.inkboard .astryx-step>div:last-child{padding-inline:var(--space-half)}.inkboard .astryx-step>div:last-child>div{flex-direction:column;align-items:center;gap:var(--space-1);text-align:center}}',
   '.inkboard .ink-part>.astryx-segmented-control{width:100%}',
   '.inkboard .ink-part>.astryx-field{display:flex;flex-direction:column;justify-content:center}.inkboard .ink-part .astryx-text-input{height:auto;min-height:var(--size-l)}.inkboard .astryx-text-input>span{height:auto;padding-block:1px;white-space:normal;overflow-wrap:anywhere}',
-  '.inkboard .ink-list,.inkboard .ink-checklist{justify-content:flex-start;padding:var(--space-2)}.inkboard :is(.ink-list,.ink-checklist):has(h3){padding-top:var(--space-4)}.inkboard .ink-across{padding-block:calc(var(--space-3) - var(--hair))}',
-  '.inkboard .ink-list h3,.inkboard .ink-checklist h3{padding:0 var(--space-2)}',
-  '.inkboard .ink-checklist li[data-done]{--color-text-primary:var(--ink-3)}',
+  '.inkboard .ink-list{justify-content:flex-start;padding:var(--space-2)}.inkboard .ink-list:has(h3){padding-top:var(--space-4)}.inkboard .ink-across{padding-block:calc(var(--space-3) - var(--hair))}',
+  '.inkboard .ink-list h3{padding:0 var(--space-2)}',
+  '.inkboard .ink-ticks li[data-done]{--color-text-primary:var(--ink-3)}',
   '.inkboard .ink-table{display:grid;justify-content:stretch;padding:0;overflow:hidden}',
   '.inkboard .ink-table :is(.astryx-table-scroll-wrapper,.astryx-table-scroll-wrapper>div,table){height:100%}',
   '.inkboard .ink-table table{width:100%;min-width:0;table-layout:fixed}',

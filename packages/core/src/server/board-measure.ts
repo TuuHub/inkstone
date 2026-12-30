@@ -3,10 +3,9 @@
 // breaks them, and what each kind has around its words is what its styles say (widgets/src/board-kinds/).
 // tests/browser/board-layout.browser.ts holds this to what is drawn.
 
-import { fit, LABELS, longest, read, step } from '../../../widgets/src/board-kinds/charts.ts';
-import { checklistRead, columns, partsOf, quoteRead, tableRows } from '../../../widgets/src/board-kinds/content.ts';
-import { funnelRead, quadrantRead, timelineRead } from '../../../widgets/src/board-kinds/flows.ts';
-import { legendOf, plotRead } from '../../../widgets/src/board-kinds/plot-read.ts';
+import { chartRead, leastHigh, legendOf, progressRead } from '../../../widgets/src/board-kinds/charts.ts';
+import { columns, listRead, partsOf, quoteRead, tableRows } from '../../../widgets/src/board-kinds/content.ts';
+import { quadrantRead, timelineRead } from '../../../widgets/src/board-kinds/flows.ts';
 import { isPicture, lengthOf, taking } from '../../../widgets/src/board-routes.ts';
 import type { Part } from '../../../widgets/src/board.ts';
 
@@ -87,27 +86,19 @@ const slope = (most: number) => (w: number) => 2 * Math.min(most, w / 5);
 
 /** The title of a chart, and the gap under it. */
 const chartTitle = (title: string, w: number) => (title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 8 : 0);
-/** Columns, and their labels below in one line, or in two where one does not fit and the columns are not too narrow for that. */
-function plot(all: string[], w: number): number {
-  const { title, data } = read(all.join('\n'));
-  const each = (w - 34) / Math.max(1, data.length);
-  const labels = data.map((one) => one.label).filter(Boolean);
-  const ticks = !labels.length ? 0 : each < fit(LABELS, Math.max(...labels.map((label) => longest(label) + 4))) || labels.every((label) => across(label, { size: 12 }) <= each) ? 24 : 44;
-  return 34 + chartTitle(title, w) + 64 + ticks;
-}
+/** What a box with corners so round takes from its words, on both sides together, its edges with it. */
+export const cornered = (w: number, radius = 0): number => 2 + 2 * Math.max(12, Math.min(radius / 2, 24, w / 5));
 
 /** By kind, how tall it has to be for these lines of words at this width. A kind that is not here keeps the height it has. */
-const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
-  rect: shape(() => 26, 18),
-  rounded: shape(() => 26, 18),
-  terminal: shape((w) => slope(24)(w) + 2, 18),
+const TALL: Partial<Record<Part, (all: string[], w: number, radius?: number) => number>> = {
+  box: (all, w, radius) => shape(() => cornered(w, radius), 18)(all, w),
   parallelogram: shape(slope(20), 18),
   hexagon: shape(slope(24), 18),
   cylinder: shape(() => 24, 44),
   document: shape(() => 24, 28),
   note: shape(() => 32, 32),
   // A share of the width and of the height lies inside the outline.
-  ellipse: (all, w) => (lines(all, (w - 2) * 0.72, { anywhere: true }) * 20) / 0.66,
+  oval: (all, w) => (lines(all, (w - 2) * 0.72, { anywhere: true }) * 20) / 0.66,
   diamond: (all, w) => (lines(all, w * 0.58, { anywhere: true }) * 20) / 0.4,
   // What the name needs below the figure, it has above it too.
   actor: (all, w) => Math.max(112, 56 + 2 * lines(all, w, { anywhere: true }) * 20),
@@ -119,10 +110,10 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
   stat: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 29, anywhere: true }) * 36 + lines(rest, w - 34, { anywhere: true }) * 20,
   person: ([first = '', ...rest], w) => 18 + Math.max(36, (lines([first], w - 78, { anywhere: true }) + lines(rest, w - 78, { size: 12, anywhere: true })) * 20),
   // A title, then rows with a line between them.
-  list: ([first = '', ...rest], w) => rest.reduce((sum, row) => sum + Math.max(1, lines([row], w - 34, { anywhere: true })) * 20 + 17, 17 + (first ? 16 + lines([first], w - 34, { bold: true, anywhere: true }) * 20 : 0)),
-  checklist: (all, w) => {
-    const { title, items } = checklistRead(all.join('\n'));
+  list: (all, w) => {
+    const { title, boxes, items } = listRead(all.join('\n'));
     const heading = title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 16 : 0;
+    if (!boxes) return items.reduce((sum, { said }) => sum + Math.max(1, lines([said], w - 34, { anywhere: true })) * 20 + 17, 17 + heading);
     return items.reduce((sum, { said }) => sum + Math.max(1, lines([said], w - 62, { anywhere: true })) * 20 + 18, 18 + heading - (items.length ? 2 : 0));
   },
   class: (all, w) => partsOf(all.join('\n')).reduce((sum, part, at) => sum + 17 + lines(part, w - 34, { bold: !at, anywhere: true }) * 20, 1),
@@ -146,36 +137,22 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
     const height = rows.reduce((sum, [when, what]) => sum + Math.max(1, lines([when], dates, { even: true, anywhere: true }), lines([what], room, { anywhere: true })) * 20 + 12, -12);
     return height + (title ? lines([title], w, { bold: true }) * 20 + 8 : 0);
   },
-  // Rows of one height, the tallest.
-  funnel: (all, w) => {
-    const { title, stages } = funnelRead(all.join('\n'));
-    const column = (said: string[], share: number, bold: boolean) => Math.min((w - 34) * share, Math.max(14, ...said.map((one) => across(one, { bold }))));
-    const names = column(stages.map(({ label }) => label), 0.4, false);
-    const counts = column(stages.map(({ count }) => count), 0.45, true);
-    const row = Math.max(32, ...stages.map(({ label, count }) => 20 * Math.max(lines([label], names, { anywhere: true }), lines([count], counts, { anywhere: true }))));
-    return 34 + Math.max(1, stages.length) * (row + 2) - 2 + chartTitle(title, w);
-  },
   progress: (all, w) => {
-    const { title, data } = read(all.join('\n'), step);
+    const { title, data } = progressRead(all.join('\n'));
     const rows = data.reduce((sum, one) => sum + lines([one.label], w - 46 - Math.min((w - 34) / 2, across(one.said, { size: 12, even: true })), { anywhere: true }) * 20 + 24, -12);
     return 34 + (title ? lines([title], w - 34, { bold: true, anywhere: true }) * 20 + 12 : 0) + (data.length ? rows : 8);
   },
-  // A ring, with its names beside it.
-  pie: (all, w) => {
-    const { title, data } = read(all.join('\n'));
-    const inside = w - 34;
-    // In a narrow one the ring is small, and the names get the room.
-    const list = inside < 240 ? inside - 56 : inside - Math.min(192, inside * 0.4) - 16;
-    const names = data.reduce((sum, one) => sum + Math.max(1, lines([one.label], list - 24 - Math.min(list * 0.6, across(one.said, { size: 12, even: true })), { size: 12, anywhere: true })) * 20, 0);
-    return 34 + chartTitle(title, w) + Math.max(64, names);
-  },
   // Its drawing takes what is left, and that is never less than this.
   chart: (all, w) => {
-    const read = plotRead(all.join('\n'));
-    return 34 + 120 + chartTitle(read.title, w) + (legendOf(read).length ? 28 : 0);
+    const read = chartRead(all.join('\n'));
+    const around = 34 + chartTitle(read.title, w) + (legendOf(read).length ? 28 : 0);
+    if (read.type !== 'pie') return around + leastHigh(read);
+    // A ring with its names beside it. In a narrow one the ring is small, and the names get the room.
+    const inside = w - 34;
+    const list = inside < 240 ? inside - 56 : inside - Math.min(192, inside * 0.4) - 16;
+    const names = read.rows.reduce((sum, { label, said }) => sum + Math.max(1, lines([label], list - 24 - Math.min(list * 0.6, across(said[0]!, { size: 12, even: true })), { size: 12, anywhere: true })) * 20, 0);
+    return around + Math.max(64, names);
   },
-  bars: plot,
-  trend: plot,
   table: (all, w) => {
     const rows = tableRows(all.join('\n'));
     if (!rows.length) return 0;
@@ -222,6 +199,6 @@ const TALL: Partial<Record<Part, (all: string[], w: number) => number>> = {
 };
 
 /** How tall a thing of this kind has to be for its words at this width; 0 where its words say nothing of that. */
-export function tall(kind: string, text: string, width: number): number {
-  return text && Object.hasOwn(TALL, kind) ? TALL[kind as Part]!(text.split('\n'), width) : 0;
+export function tall(kind: string, text: string, width: number, radius?: number): number {
+  return text && Object.hasOwn(TALL, kind) ? TALL[kind as Part]!(text.split('\n'), width, radius) : 0;
 }

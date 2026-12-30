@@ -61,7 +61,7 @@ test('what is small is drawn as small as it is', async ({ inside: page }) => {
   await ready(page);
   await paste(page, '<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><circle cx="50" cy="50" r="3" fill="#111"/><rect x="90" y="50" width="5" height="9" stroke="#f00"/></svg>');
   await expect(things(page)).toHaveCount(3);
-  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-free')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-shape')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
   expect(drawn).toEqual([[6, 6], [6, 10]]);
 });
 
