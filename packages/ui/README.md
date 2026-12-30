@@ -45,6 +45,7 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | | |
 | --- | --- |
 | `Button`, `Switch`, `Segments`, `Choose` | Pressing, and choosing one of several: side by side while they are few, behind a button when they are not |
+| `useSends` | A field of several lines and the button beside it: ⌘↵ sends, and after a bare Enter the button says so, with its keys in the place of its words |
 | `Pop`, `Hang` | Something that hangs on a button, or on any place in the page |
 | `Menu`, `Picker` | What can be done, with its keys, and a list that is searched while somebody types |
 | `Dialog`, `sure`, `pickDay` | A window over the page, a question before what cannot be taken back, a day |

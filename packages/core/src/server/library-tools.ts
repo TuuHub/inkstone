@@ -9,7 +9,6 @@ import { authorLook } from '../shared/face/address.ts';
 import { below, hasSteps, isByHand, MAIN, OWNER, slugify, TRASH_DAYS, type Author, type Models, type Post, type SettingsFields, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import { cutOf, cutThere, measuresAt, measuresIn } from '../shared/pictures.ts';
 import { builtIns } from '../shared/templates.ts';
-import type { LinkFace } from '../../../text/src/cards.ts';
 import { USUAL } from '../shared/keys.ts';
 import { may } from '../shared/may.ts';
 import { LEADINGS, REMINDS, SIZES, type Prefs } from '../shared/prefs.ts';
@@ -23,6 +22,7 @@ import { faceOf, fetchOut, leadsOut } from './face.ts';
 import { asNamed, type Files, type Refusal } from './files.ts';
 import { Mistake, missing } from './mistake.ts';
 import { searchModels } from './outside.ts';
+import { playerAt } from './players.ts';
 import type { Notices } from './notices.ts';
 import type { Outlets } from './outlets.ts';
 import { looksIn } from './people.ts';
@@ -143,7 +143,8 @@ const LIKES = {
   full_width_signs: ['wide', flag('Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
   agent_changes: ['marks', flag('What agents changed is marked in the text by itself, until the owner keeps or reverts it.')],
-  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
+  join_reminders: ['remindJoin', flag('Remind the owner when somebody asks to join a post or space.')],
+  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'Which other reminders they receive while away: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
   shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
@@ -532,15 +533,17 @@ export function libraryTools({ store, sites, outlets, notices, files, texts, con
     } satisfies Tool] : []),
     {
       name: 'make_link_card',
-      description: 'Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture.',
+      description: 'Looks at a page and gives the Markdown of a card that links to it, with its title, a line about it and its picture. A film, song or playlist that can play in place comes with the Markdown of its player too.',
       needs: 'read',
       outside: true,
       properties: { url: string('The page.') },
       required: ['url'],
       run: async (input) => {
-        const face: LinkFace | null = await faceOf(String(input.url), store.settings.languages, (at) => sites.keyAt(at));
-        if (!face) throw new Mistake('That page does not say anything about itself. A plain link will do.');
-        return { markdown: texts.blockMarkdown({ type: 'bookmark', attrs: { url: String(input.url), ...face } }) };
+        const url = String(input.url);
+        const [face, plays] = await Promise.all([faceOf(url, store.settings.languages, (at) => sites.keyAt(at)), playerAt(url)]);
+        const player = plays && texts.blockMarkdown({ ...plays });
+        if (!face && !player) throw new Mistake('That page does not say anything about itself. A plain link will do.');
+        return { markdown: face ? texts.blockMarkdown({ type: 'bookmark', attrs: { url, ...face } }) : player!, ...(player ? { player } : {}) };
       },
     },
     ...(music ? [{

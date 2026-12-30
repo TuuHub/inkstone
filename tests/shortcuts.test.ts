@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { holders, KEY_NAMES, keysClash, keyTrouble, ownKeysTrouble, USUAL } from '#core/shared/keys.ts';
+import { holders, KEY_NAMES, keysClash, keysFor, keyTrouble, ownKeysTrouble, USUAL } from '#core/shared/keys.ts';
 import { heldIn, ofMenu, pressed, stepOf } from '#ui/keys.ts';
 import { KEYS, keysOf, PARTS } from '../src/client/shortcuts.ts';
 
@@ -70,6 +70,15 @@ describe('keys of one\'s own', () => {
     expect(holders('pin', 'G', {})).toEqual(['all', 'spaces', 'waiting', 'drafts', 'published', 'tags', 'settings']);
     expect(holders('all', 'P X', {})).toEqual(['pin']);
     expect([keysClash({ bold: '⌘I' }), keysClash({ bold: '⌘I', italic: '⌘B' }), keysClash({ link: '⌘⌥K', commands: '⌘⌥K' })]).toEqual([['bold', 'italic'], null, null]);
+  });
+  test('one that came later leaves its keys to whoever gave them to something else before', () => {
+    for (const own of [{ archive: 'X' }, { all: 'X A' }]) {
+      expect(keysFor('choose', own)).toBe('');
+      expect([keysClash(own), keysClash({ ...own, bold: '⌘⌥B' })]).toEqual([null, null]);
+    }
+    expect([keysFor('choose', {}), keysFor('choose', { archive: '⇧A' }), keysFor('choose', { archive: 'X', choose: 'Q' })]).toEqual(['X', 'X', 'Q']);
+    // Of the others none gives way by itself.
+    expect(keysClash({ archive: 'P' })).toEqual(['pin', 'archive']);
   });
   test('nothing else is kept', () => {
     for (const good of [{}, { bold: '⌘⌥B', italic: null }]) expect(ownKeysTrouble(good)).toBeNull();

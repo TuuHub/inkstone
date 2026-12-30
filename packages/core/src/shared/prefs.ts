@@ -58,6 +58,8 @@ export interface Prefs {
   asks: boolean;
   /** What they are reminded of while they are not looking: a draft whose day has come, a comment, an agent that asks for a yes. */
   remind: Remind[];
+  /** Only the owner can answer requests to join. */
+  remindJoin: boolean;
   /** Keys chosen instead of the usual ones, by what they do. */
   keys: OwnKeys;
   /** Who a new post is by. Null for whoever comes first. */
@@ -93,7 +95,7 @@ export const NEW_PREFS: Prefs = {
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', markdown: false, count: true, spell: true, quotes: true, wide: true,
-  tools: true, marks: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
+  tools: true, marks: true, asks: true, remind: ['due', 'comments', 'agents'], remindJoin: true, keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };
@@ -126,7 +128,7 @@ export const PREFS: Record<keyof Prefs, Check> = {
   font: one(null, 'sans', 'serif', 'kai', 'mono'),
   size: within(SIZES), leading: within(LEADINGS), width: one('narrow', 'regular', 'wide'), indent: yes, spaced: yes,
   focus: one('off', 'typewriter', 'sentence', 'paragraph'), markdown: yes, count: yes, spell: yes, quotes: yes, wide: yes,
-  tools: yes, marks: yes, asks: yes, remind: { is: `any of ${REMINDS.join(', ')}`, good: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every((each) => REMINDS.includes(each as Remind)) }, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, maths: one('tex', 'typst'), stacked: yes, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
+  tools: yes, marks: yes, asks: yes, remindJoin: yes, remind: { is: `any of ${REMINDS.join(', ')}`, good: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every((each) => REMINDS.includes(each as Remind)) }, keys: { is: (value) => ownKeysTrouble(value)!, good: (value) => !ownKeysTrouble(value) }, folds: names(MOST_FOLDS, 128), recent: names(MOST_RECENT, 128), code: { is: 'a language, or null', good: (value) => value === null || (typeof value === 'string' && /^[\w#+.-]{1,40}$/u.test(value)) }, maths: one('tex', 'typst'), stacked: yes, sheet: { is: 'a page setup, or null', good: isSetup }, desk: screen, touch: screen,
   author: { is: 'the id of an author, or null', good: (value) => value === null || (typeof value === 'string' && value.length > 0 && value.length <= 40) },
 };
 

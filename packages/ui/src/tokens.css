@@ -22,6 +22,8 @@
   --accent: var(--ink);
   --on-accent: var(--page);
   --accent-soft: color-mix(in oklab, var(--accent) 10%, transparent);
+  /* One of several that were chosen together. */
+  --chosen: color-mix(in oklab, var(--accent) 11%, transparent);
   /* A pencil line under words somebody has something to say about. */
   --remark: light-dark(#d9a21b, #d3a94a);
   --added: light-dark(#3c7350, #93c3a0);
