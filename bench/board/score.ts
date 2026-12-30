@@ -80,7 +80,8 @@ interface Drawn {
     /** What stands first in a timeline of dates and has none. */
     undated: string | null;
   }[];
-  lines: { id: string; points: [number, number][]; label: { said: string; box: Box } | null }[];
+  /** `shown`: whether the line itself is to be seen, its words aside. */
+  lines: { id: string; shown: boolean; points: [number, number][]; label: { said: string; box: Box } | null }[];
 }
 
 /** Runs in the page, so it takes nothing from around it. */
@@ -99,7 +100,7 @@ function measure(): Drawn {
     const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const said = text.textContent!.trim();
-      if (!said || !text.parentElement!.checkVisibility({ visibilityProperty: true })) continue;
+      if (!said || !text.parentElement!.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       const at = boxOf(range.getBoundingClientRect());
@@ -118,12 +119,20 @@ function measure(): Drawn {
     }
     // A shape may be painted beside the box its words are in.
     const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
-    const paint = [...cell.querySelectorAll('*')].filter((element) => {
+    const painted = [...cell.querySelectorAll('*')].filter((element) => {
       if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
       const style = getComputedStyle(element);
       if (element instanceof SVGGeometryElement) return !none(style.stroke) || !none(style.fill);
       return element instanceof HTMLElement && (!none(style.backgroundColor) || (['Top', 'Right', 'Bottom', 'Left'] as const).some((side) => parseFloat(style[`border${side}Width`]) > 0 && !none(style[`border${side}Color`])));
-    }).map((element) => boxOf(element.getBoundingClientRect())).filter((at) => at.w || at.h);
+    });
+    const paint = painted.map((element) => boxOf(element.getBoundingClientRect())).filter((at) => at.w || at.h);
+    // A colour that is partly seen through says so last, after a `/` or as the fourth of `rgba`.
+    const opaque = (colour: string) => !none(colour) && Number(/(?:\/|rgba\([^)]*,) ?([\d.]+)\)$/u.exec(colour)?.[1] ?? 1) >= 1;
+    const solid = painted.some((element) => {
+      for (let at: Element | null = element; at && at !== cell; at = at.parentElement) if (Number(getComputedStyle(at).opacity) < 1) return false;
+      const style = getComputedStyle(element);
+      return element instanceof SVGGeometryElement ? opaque(style.fill) && Number(style.fillOpacity) >= 1 : opaque(style.backgroundColor) || style.backgroundImage !== 'none';
+    });
     const framed = paint.some((at) => Math.abs(at.x - box.x) <= 1 && Math.abs(at.y - box.y) <= 1 && Math.abs(at.x + at.w - box.x - box.w) <= 1 && Math.abs(at.y + at.h - box.y - box.h) <= 1);
     const all = [...paint, ...words.map((word) => word.box)];
     const [left, top] = [Math.min(...all.map((at) => at.x)), Math.min(...all.map((at) => at.y))];
@@ -131,7 +140,7 @@ function measure(): Drawn {
     const input = holder.querySelector('.astryx-text-input');
     const first = holder.querySelector('.ink-timeline.ink-dated>li:first-child');
     const undated = first && !first.querySelector('b')!.textContent!.trim() ? first.querySelector('p')!.textContent!.trim() : null;
-    return { id: cell.getAttribute('data-cell-id')!, box, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
+    return { id: cell.getAttribute('data-cell-id')!, box, tall: holder.height.baseVal.value, solid, seen, framed, words, clipped: [...clipped], input: input ? boxOf(input.getBoundingClientRect()) : null, undated };
   });
   const lines = [...document.querySelectorAll('.x6-edge[data-cell-id]')].map((cell) => {
     const path = cell.querySelector<SVGPathElement>('path.ink-line')!;
@@ -142,7 +151,9 @@ function measure(): Drawn {
       return [point.x, point.y];
     });
     const label = cell.querySelector('.x6-edge-label');
-    return { id: cell.getAttribute('data-cell-id')!, points, label: label ? { said: label.textContent!.trim(), box: boxOf(label.getBoundingClientRect()) } : null };
+    const { stroke, strokeWidth, strokeOpacity } = getComputedStyle(path);
+    const shown = path.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && stroke !== 'none' && stroke !== 'transparent' && !/(?:\/|rgba\([^)]*,) ?0\)$/u.test(stroke) && parseFloat(strokeWidth) > 0 && Number(strokeOpacity) > 0;
+    return { id: cell.getAttribute('data-cell-id')!, shown, points, label: label ? { said: label.textContent!.trim(), box: boxOf(label.getBoundingClientRect()) } : null };
   });
   return { nodes, lines };
 }
@@ -236,6 +247,21 @@ function alongside(own: [number, number][], words: Box, other: [number, number][
   });
   return most >= 10;
 }
+/** Where a box lies to the oval that goes round another: all in it, all out of it, or across its edge. */
+function within(box: Box, oval: Box): 'in' | 'out' | 'across' {
+  const [rx, ry] = [oval.w / 2, oval.h / 2];
+  const off = (x: number, y: number) => Math.hypot((x - oval.x - rx) / rx, (y - oval.y - ry) / ry);
+  // The box of words has room above and below its letters, so its edges may reach a little over.
+  const [left, top, right, foot] = [box.x + 2, box.y + 2, box.x + box.w - 2, box.y + box.h - 2];
+  if ([off(left, top), off(right, top), off(left, foot), off(right, foot)].every((far) => far <= 1)) return 'in';
+  const near = (value: number, from: number, to: number) => Math.min(to, Math.max(from, value));
+  return off(near(oval.x + rx, left, right), near(oval.y + ry, top, foot)) >= 1 ? 'out' : 'across';
+}
+/** Whether the oval of one lies all inside that of another. */
+const ringed = (inner: Box, outer: Box) => Array.from({ length: 32 }, (_, at) => at * Math.PI / 16).every((turn) => {
+  const [x, y] = [inner.x + inner.w / 2 + Math.cos(turn) * inner.w / 2, inner.y + inner.h / 2 + Math.sin(turn) * inner.h / 2];
+  return Math.hypot((x - outer.x - outer.w / 2) / (outer.w / 2), (y - outer.y - outer.h / 2) / (outer.h / 2)) <= 1.02;
+});
 const pairs = <T>(all: T[]): [T, T][] => all.flatMap((one, at) => all.slice(at + 1).map((other): [T, T] => [one, other]));
 
 /** Digits in a circle, or with a full stop of their own. Made plain, they would run into the number beside them. */
@@ -257,7 +283,7 @@ const read = (words: Words[]) => words.reduce<{ said: string; box: Box }[]>((all
 /** A number is not found inside a longer one. */
 const has = (text: string, word: Word): boolean => [word].flat().some((one) => {
   const sought = plain(one);
-  return new RegExp(`${/^\d/u.test(sought) ? '(?<!\\d|\\d\\.)' : ''}${sought.replace(/[$()*+.?[\\\]^{|}]/gu, '\\$&')}${/\d$/u.test(sought) ? '(?!\\d)' : ''}`, 'u').test(text);
+  return new RegExp(`${/^\d/u.test(sought) ? '(?<!\\d|\\d\\.)' : ''}${sought.replace(/[$()*+.?[\\\]^{|}]/gu, '\\$&')}${/\d$/u.test(sought) ? '(?!\\d)' : ''}${/\d$/u.test(sought) && !/^(?:19|20)\d\d$/u.test(sought) ? '(?!\\.\\d)' : ''}`, 'u').test(text);
 });
 
 /** What a board is to show once the follow-up is done to it: what that asks, and the words of the first drawing that it leaves. */
@@ -279,12 +305,32 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
   const things = nodes.filter(({ id }) => kind(id) !== 'frame');
   const frames = nodes.filter(({ id }) => kind(id) === 'frame');
   const titles = frames.flatMap(({ id, words }) => words.map((word) => ({ id, box: word.box })));
+  // A line nobody sees joins nothing and is in the way of nothing. Its words are judged all the same.
+  const strokes = lines.filter((one) => one.shown);
   const joins = (id: string, node: string) => line(id).from === node || line(id).to === node;
+
+  // What is painted later lies on top.
+  const depth = new Map(board.items.map((item, at) => [item.id, at]));
+  /** A plain oval, which can stand for a set or a ring and not for a thing of its own. */
+  const round = (id: string) => !(items.get(id) as Node).rotate && (kind(id) === 'oval' || (kind(id) === 'ellipse' && !said.get(id)));
+  const bare = (id: string) => kind(id) === 'text' || kind(id) === 'heading';
+  /** Whether the words of one can be read with an oval there: none across its edge, and none under it. */
+  const readable = (one: Drawn['nodes'][number], oval: Drawn['nodes'][number]) => one.words.every((word) => {
+    const where = within(word.box, oval.box);
+    return where === 'out' || (where === 'in' && (depth.get(one.id)! > depth.get(oval.id)! || !oval.solid));
+  });
+  /** Lying on each other as circles of a Venn diagram do, rings around one middle, and the words in them. */
+  const meant = (a: Drawn['nodes'][number], b: Drawn['nodes'][number]): boolean => {
+    const [under, over] = depth.get(a.id)! < depth.get(b.id)! ? [a, b] : [b, a];
+    if (round(a.id) && round(b.id)) return (!over.solid || ringed(over.box, under.box)) && readable(a, b) && readable(b, a);
+    const [words, oval] = bare(a.id) ? [a, b] : [b, a];
+    return bare(words.id) && round(oval.id) && readable(words, oval) && !words.words.some((one) => oval.words.some((other) => meet(one.box, other.box)));
+  };
 
   const overlap = pairs(nodes).flatMap(([a, b]) => {
     if (!meet(a.box, b.box)) return [];
     const [frame, other] = kind(a.id) === 'frame' && holds(a.box, b.box) ? [a, b] : kind(b.id) === 'frame' && holds(b.box, a.box) ? [b, a] : [];
-    if (!frame) return [`${a.id} and ${b.id} overlap`];
+    if (!frame) return meant(a, b) ? [] : [`${a.id} and ${b.id} overlap`];
     if (frame.words.some((word) => meet(word.box, other!.box))) return [`${other!.id} covers the title of ${frame.id}`];
     return touches(frame.box, other!.box) ? [`${other!.id} touches the edge of ${frame.id}`] : [];
   });
@@ -294,11 +340,11 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     // A field at its own size is 2px taller than that already.
     // One line in the least shape that holds it changes nothing that is to be seen. Should it then meet another, that is told as such.
     const oneLine = words.length > 0 && Math.max(...words.map((word) => word.box.y + word.box.h)) - Math.min(...words.map((word) => word.box.y)) <= 24;
-    const grown = (SHAPED.has(item.kind) || sized.has(id)) && box.h > item.h + 4 && !(oneLine && box.h <= ONE_LINE) ? [`${id} had to grow from ${item.h} to ${Math.round(box.h)} for its words`] : [];
+    const grown = (SHAPED.has(item.kind) || sized.has(id)) && tall > item.h + 4 && !(oneLine && tall <= ONE_LINE) ? [`${id} had to grow from ${item.h} to ${Math.round(tall)} for its words`] : [];
     return [...grown, ...cut.map((words) => `${id}: "${words}" is cut off`)];
   });
 
-  const through = lines.flatMap(({ id, points }) => [
+  const through = strokes.flatMap(({ id, points }) => [
     // Along its edge is through it too. A corner that is brushed is not.
     ...[...things, ...titles].filter((node) => !joins(id, node.id) && inside(points, node.box, 1) > 4).map((node) => `line ${id} runs through ${node.id}`),
     // Under a thing at its own end it cannot be seen, nor the arrow it may end in. A side may lie 8px inside the box.
@@ -313,24 +359,24 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
       ...[...things, ...titles].filter((node) => meet(node.box, own.box)).map((node) => node.id),
       ...lines.filter((other, index) => index !== at && other.label && meet(other.label.box, own.box)).map((other) => `the label of ${other.id}`),
       // What is painted later lies on top of it.
-      ...lines.slice(at + 1).filter((other) => inside(other.points, own.box, -1) > 1).map((other) => `line ${other.id}`),
+      ...lines.slice(at + 1).filter((other) => other.shown && inside(other.points, own.box, -1) > 1).map((other) => `line ${other.id}`),
     ];
     // What was painted before lies under the words, and is hidden where they name it as much as their own.
-    const between = lines.slice(0, at).filter((other) => alongside(points, own.box, other.points)).map((other) => `line ${other.id}`);
+    const between = lines.slice(0, at).filter((other) => other.shown && alongside(points, own.box, other.points)).map((other) => `line ${other.id}`);
     return [
       ...(by.length ? [`the label "${own.said}" of ${id} is covered by ${by.join(', ')}`] : []),
       ...(between.length ? [`the label "${own.said}" of ${id} lies across ${between.join(', ')} too, which runs beside its own`] : []),
     ];
   });
 
-  const lying = pairs(lines).flatMap(([a, b]) => {
+  const lying = pairs(strokes).flatMap(([a, b]) => {
     const [one, other] = [line(a.id), line(b.id)];
     // Two that fork from one thing, or meet in one, may go a way together.
     if ((JSON.stringify(one.from) === JSON.stringify(other.from)) !== (JSON.stringify(one.to) === JSON.stringify(other.to))) return [];
     return along(a.points, b.points) > 16 ? [`lines ${a.id} and ${b.id} lie on each other`] : [];
   });
 
-  const knotted = lines.flatMap(({ id, points, label: own }) => {
+  const knotted = strokes.flatMap(({ id, points, label: own }) => {
     // What lies under its own words, or under what it joins, is not seen.
     const over = [...(own ? [own.box] : []), ...things.filter((node) => joins(id, node.id)).map((node) => node.box)];
     return knots(points).some((point) => !over.some((box) => inside([point], box, 0))) ? [`line ${id} doubles back on itself`] : [];
@@ -379,7 +425,7 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
   const words = task.words.filter((word) => !has(written, word)).map((word) => `"${[word].flat()[0]}" is not to be seen`);
 
   const named = new Set((task.links ?? []).flat().flatMap((word) => saying(word).map(({ id }) => id)));
-  const ways = lines.map(({ id }) => line(id)).flatMap(({ from, to, head }) => {
+  const ways = strokes.map(({ id }) => line(id)).flatMap(({ from, to, head }) => {
     if (typeof from !== 'string' || typeof to !== 'string') return [];
     return head === false ? [[from, to], [to, from]] as const : [[from, to]] as const;
   });
@@ -389,8 +435,10 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
     const seen = new Set(queue);
     for (const at of queue) {
       for (const [one, next] of ways) {
-        if (one !== at || seen.has(next)) continue;
-        if (targets.has(next)) return true;
+        if (one !== at) continue;
+        // Before what was seen is left out: where one name is part of the other, the target is among the first.
+        if (next !== at && targets.has(next)) return true;
+        if (seen.has(next)) continue;
         seen.add(next);
         if (!named.has(next)) queue.push(next);
       }

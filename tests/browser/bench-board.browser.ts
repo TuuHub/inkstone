@@ -185,6 +185,66 @@ test.describe('the scorer of boards', () => {
     expect(await wrong(task, [code(changedBoard.filter((item) => item.id !== 'b' && item.id !== 'ab' && item.id !== 'bc'))])).toEqual({ words: ['"审批" is not to be seen'] });
   });
 
+  test('words that cannot be seen are not there', async () => {
+    const task = { ...TASK, words: ['隐形'] };
+    expect(await wrong(task, [code([...CLEAN, node('d', 640, 0, '隐形')])])).toEqual({});
+    expect(await wrong(task, [code([...CLEAN, node('d', 640, 0, '隐形', { opacity: 0 })])])).toEqual({ words: ['"隐形" is not to be seen'] });
+  });
+
+  test('a line nobody sees connects nothing and runs through nothing', async () => {
+    for (const unseen of [{ opacity: 0 }, { stroke: 'transparent' }, { stroke: 'none' }, { strokeWidth: 0 }]) {
+      expect([unseen, await wrong(TASK, [code(changed('bc', unseen))])]).toEqual([unseen, { links: ['no line from 审批 to 打款'] }]);
+    }
+    expect(await found(node('d', 640, 0, ''), line('l', [600, 36], [840, 36], { opacity: 0 }))).toEqual({});
+  });
+
+  test('a number is not found in one with more places, but a year is in a date', async () => {
+    const seen = (words: string[]) => wrong({ ...TASK, words }, [code([...CLEAN, node('d', 640, 0, '订单 120.5 单\n2027.03.01')])]);
+    expect(await seen(['120.5', '2027'])).toEqual({});
+    expect(await seen(['120'])).toEqual({ words: ['"120" is not to be seen'] });
+  });
+
+  test('a shape that is turned has not grown', async () => {
+    for (const rotate of [0, 90, 30]) expect(await found(node('d', 720, 440, '', { rotate }))).toEqual({});
+  });
+
+  // The one name is part of the other, so that both ends go by the first.
+  test('a line into the thing a connection names is seen, though its name has that of the other in it', async () => {
+    const task = { ...TASK, links: [['患者', '患者小程序']] };
+    const two = [...CLEAN, node('d', 720, 0, '患者'), node('e', 720, 232, '患者小程序')];
+    expect(await wrong(task, [code([...two, line('de', 'd', 'e')])])).toEqual({});
+    expect(await wrong(task, [code(two)])).toEqual({ links: ['no line from 患者 to 患者小程序'] });
+    expect(await wrong(task, [code([...two, line('ed', 'e', 'd')])])).toEqual({ links: ['no line from 患者 to 患者小程序'] });
+  });
+
+  /** A circle of this radius about a point, and words with no ground about one. */
+  const ring = (id: string, x: number, y: number, r: number, more: object = {}): Said => node(id, x - r, y - r, '', { kind: 'oval', w: r * 2, h: r * 2, ...more });
+  const label = (id: string, x: number, y: number, text: string): Said => ({ id, kind: 'text', x: x - 30, y: y - 12, w: 60, h: 24, text });
+  const overlaps = async (...items: Said[]) => (await wrong({ ...TASK, words: [], links: [], unlinked: [], inside: {}, order: undefined, tones: {}, seed: undefined }, [code(items)])).overlap ?? [];
+
+  test('circles of a Venn diagram that show one another, with words in their parts, lie on each other on purpose', async () => {
+    const see = { opacity: 0.5 };
+    expect(await overlaps(ring('a', 200, 200, 150, see), ring('b', 380, 200, 150, see), label('l', 110, 200, '热爱'), label('r', 470, 200, '擅长'), label('m', 290, 200, '热情'))).toEqual([]);
+    expect(await overlaps(ring('a', 200, 200, 150, { fill: 'none' }), ring('b', 380, 200, 150, { fill: 'rgba(0, 0, 255, 0.2)' }))).toEqual([]);
+    // Painted solid, the one hides a part of the other.
+    expect(await overlaps(ring('a', 200, 200, 150), ring('b', 380, 200, 150))).toEqual(['a and b overlap']);
+    expect(await overlaps(ring('a', 200, 200, 150, see), ring('b', 380, 200, 150, see), label('m', 350, 200, '压在线上'))).toEqual(['a and m overlap']);
+  });
+
+  test('rings around one middle lie on each other on purpose, but not over words or one another whole', async () => {
+    const rings = [ring('a', 300, 300, 240), ring('b', 300, 300, 160), ring('c', 300, 300, 80, { text: 'Why' })];
+    expect(await overlaps(...rings, label('x', 300, 100, 'What'), label('y', 300, 180, 'How'))).toEqual([]);
+    expect(await overlaps(...rings.toReversed())).toEqual(['c and b overlap', 'c and a overlap', 'b and a overlap']);
+    expect(await overlaps(ring('a', 300, 300, 240, { text: 'What' }), ring('b', 300, 300, 80))).toEqual(['a and b overlap']);
+    expect(await overlaps(ring('a', 300, 300, 240), label('x', 300, 60, 'What'))).toEqual(['a and x overlap']);
+  });
+
+  test('things with words on a ground of their own still overlap', async () => {
+    expect(await overlaps(node('a', 0, 0, '甲'), node('b', 80, 40, '乙'))).toEqual(['a and b overlap']);
+    expect(await overlaps(node('a', 0, 0, '甲', { kind: 'ellipse' }), node('b', 120, 0, '乙', { kind: 'ellipse' }))).toEqual(['a and b overlap']);
+    expect(await overlaps(ring('a', 200, 200, 150), node('b', 160, 180, '乙', { w: 80, h: 40 }))).toEqual(['a and b overlap']);
+  });
+
   test('no board, one that cannot be read, an empty one', async () => {
     for (const codes of [[], ['{"board":1,"items":[{"id":"a"}]}'], [code([])]]) {
       const { found } = await scorer.score(TASK, codes);
