@@ -1,5 +1,7 @@
 import type { Mistakes } from '../models.ts';
 
+const WIDGETS = 'packages/core/src/server/widgets.ts';
+const DRAWN = 'packages/board/src/drawn.ts';
 const LIVE = 'packages/board/src/live.ts';
 const BOARD = 'packages/board/src/board.ts';
 const ROWS = 'packages/board/src/rows.ts';
@@ -12,6 +14,13 @@ const PIECES = 'packages/board/src/place/svg.ts';
 
 export default {
   mistakes: [
+    // The one that comes last is given to everybody, whoever sent it.
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: ' WHERE drew <> excluded.drew`', wrong: '`', finds: 'it-is-what-was-drawn-first-of-it-now' },
+    // What an earlier version drew is taken for what this one draws.
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: 'if (drew && drawn && (said as { drew?: unknown }).drew !== drew) return false;', wrong: '', finds: 'it-is-what-was-drawn-first-of-it-now' },
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: "${anew ? ', sizes = NULL' : ''}", wrong: '', finds: 'it-is-as-tall-as-it-now-is' },
+    { model: 'board-safe.fuzz.ts', file: DRAWN, right: "if (called.startsWith('on') || called === 'srcdoc') return false;", wrong: '', finds: 'nothing-in-a-drawing-runs' },
+    { model: 'board-safe.fuzz.ts', file: DRAWN, right: 'read.childNodes.length !== 1 || ', wrong: '', finds: 'a-drawing-ends-where-it-began' },
     // One put between two others gets the number of the lower, and lies wherever its id puts it.
     { model: 'board-order.proof.ts', file: LIVE, right: 'Number.isFinite(top) ? Math.floor(top) + 1 : 0;', wrong: 'Number.isFinite(top) ? Math.floor(top) : 0;', finds: 'TheyLieAsGiven' },
     // Two with one number are both given another, each time the board is written.

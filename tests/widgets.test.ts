@@ -17,7 +17,7 @@ const PARTS = {
 };
 writeFileSync(join(dist, 'parts/index.json'), JSON.stringify(PARTS));
 writeFileSync(join(dist, 'parts/icons.json'), JSON.stringify({ names: { Heart: 'heart', Moon: 'moon' }, nodes: { heart: [['path', { d: 'M1 1' }]], moon: [['path', { d: 'M2 2' }]] } }));
-for (const name of [...Object.keys(PARTS), 'lay', 'hand', 'board']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
+for (const name of [...Object.keys(PARTS), 'lay', 'hand', 'board', 'drawn']) writeFileSync(join(dist, `parts/${name}.js`), `/* ${name} */`);
 
 const { BLOCKS } = await import('#core/shared/protocol.ts');
 const { withRoom } = await import('#core/shared/text/widgets.ts');
@@ -506,6 +506,31 @@ test('an agent makes one, puts it in a text, and readers get it at its height', 
   // A look at it later is enough: nothing has to be published again.
   await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDTHS.map(() => 70) });
   expect(await read('out')).toContain('height:70px');
+});
+
+test('what a browser drew of a board is what readers get, and what draws it stays to be asked for', async () => {
+  const code = JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: 'window.__pages=</script>' }, { id: 'h', kind: 'html', x: 300, y: 0, code: '<p>Runs</p>' }] });
+  const { src } = await make(code, 'Drawn');
+  const name = String(src).split('/').at(-1)!;
+  const before = (await frame(src)).text;
+  const drew = before.match(/<script src="([^"]*)"><\/script><\/body>/u)![1]!;
+  const drawing = { html: '<div class="x6-graph">$& as drawn</div>', all: { x: 0, y: 0, width: 9, height: 9 }, drew };
+  const send = async (more: object) => (await call(`/api/widgets/${name}`, 'PUT', { sizes: WIDTHS.map(() => 80), drawing: { ...drawing, ...more } })).status;
+
+  // Of what another version drew nothing is taken, not even how tall it is.
+  expect(await send({ drew: '/widget/other.js' })).toBe(400);
+  expect((await (await call('/api/widgets')).json() as { waiting: string[] }).waiting).toContain(name);
+  expect(await send({})).toBe(200);
+  const { text, headers } = await frame(src);
+  expect(text).toContain('<div class="inkboard"><div class="x6-graph">$&amp; as drawn</div></div>');
+  expect(text).not.toContain(drew);
+  expect(text).not.toContain('window.__board=');
+  expect(text).toMatch(/window\.__shown\(\{"x":0,"y":0,"width":9,"height":9\},\{"h":"[^<]*Runs/u);
+  expect(headers.get('content-security-policy')).toStartWith('sandbox ');
+  expect((await frame(`${src}?whole`)).text).toBe(before);
+  // The first stays.
+  expect(await send({ html: '<div>another</div>' })).toBe(200);
+  expect((await frame(src)).text).toBe(text);
 });
 
 test('a page from before widgets is not given a text that may hold one', () => { expect(BLOCKS).toBeGreaterThan(5); });

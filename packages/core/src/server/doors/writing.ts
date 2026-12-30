@@ -139,8 +139,8 @@ export const writing = ({ config, store, texts, sites, songs, shelf, releases, f
       return code === null ? no(404) : json({ code });
     })
     .put('/widgets/:name', writes, async (c) => {
-      const { sizes } = await sent<{ sizes: number[] }>(c);
-      return widgets.measured(c.req.param('name'), sizes) ? done() : no(400, 'sizes');
+      const { sizes, drawing } = await sent<{ sizes: number[]; drawing: object }>(c);
+      return await widgets.measured(c.req.param('name'), sizes, drawing) ? done() : no(400, 'sizes');
     })
     // One piece of a text as the site draws it.
     .post('/piece', reads, async (c) => {

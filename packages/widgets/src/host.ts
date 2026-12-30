@@ -9,10 +9,13 @@ export { codeIn, kindOf, runs, titleOf, type Kind } from './code.ts';
 export { roomFor, SANDBOX, WIDTHS } from './room.ts';
 
 export type Light = 'light' | 'dark';
-type Said = { type?: string; is?: 'here' | 'drawn' | 'size' | 'error' | 'large' | 'close'; board?: boolean; height?: number; fills?: boolean; active?: boolean; message?: string; line?: number };
+type Said = { type?: string; is?: 'here' | 'drawn' | 'whole' | 'drawing' | 'size' | 'error' | 'large' | 'close'; board?: boolean; height?: number; fills?: boolean; active?: boolean; message?: string; line?: number; drawing?: unknown };
 
 const TALK = 'inkstone-widget';
 const RUNAWAY = { gap: 150, ms: 2500 };
+
+/** The page of a board that draws it, in place of the one with what was drawn (core/src/server/widgets.ts). */
+const whole = (address: string) => { const [page, said] = address.split('#'); return `${page}?whole${said ? `#${said}` : ''}`; };
 
 export interface Held {
   light(now: Light): void;
@@ -40,6 +43,8 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble, onBoard, onDr
   let width = frame.clientWidth;
   const given = frame.style.height;
   let before: string | null = null;
+  /** The page that draws has been asked for. */
+  let drawing = false;
   const show = () => {
     // Else a browser paints a ground behind it that is not the page's.
     frame.style.colorScheme = now;
@@ -67,6 +72,8 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble, onBoard, onDr
     if (source !== frame.contentWindow || data?.type !== TALK) return;
     if (data.board) onBoard?.();
     if (data.is === 'here') show();
+    // Put there without a step that Back would go through.
+    else if (data.is === 'whole') { if (before !== null && !drawing) { drawing = true; frame.contentWindow?.location.replace(whole(frame.src)); } }
     else if (data.is === 'drawn') onDrawn?.();
     // Only on a press in it, or a widget could put itself over the page whenever it liked. A press anywhere makes the page
     // active, and only one in the frame gives it the focus, which it has lost once one is over the window: so one at a time.
@@ -110,7 +117,8 @@ function openLarge(from: HTMLIFrameElement, light: Light, earlier: string | null
   frame.style.cssText = `display:block;width:100%;height:100%;max-width:none;margin:0;border:0;border-radius:0;color-scheme:${light}`;
   const [page, said] = from.src.split('#');
   const lang = new URLSearchParams(said).get('lang');
-  frame.src = `${page}#large&theme=${light}${lang ? `&lang=${lang}` : ''}`;
+  const address = `${page}#large&theme=${light}${lang ? `&lang=${lang}` : ''}`;
+  frame.src = earlier === null ? address : whole(address);
   const hear = ({ source, data }: MessageEvent<Said | null>) => {
     if (source !== frame.contentWindow || data?.type !== TALK) return;
     if (data.is === 'here' && earlier !== null) frame.contentWindow?.postMessage({ type: TALK, held: earlier }, '*');
@@ -208,20 +216,23 @@ async function heightAt(room: number, ask: (height: number) => Promise<Size>, st
 
 /**
  * Looks at a widget where nobody sees it. `page`: its address. How tall it is at
- * each width, or nothing when it takes what it is given.
+ * each width, or nothing when it takes what it is given. `onDrawing`: gets what a
+ * board drew, which another page can show as it is. Null where it cannot.
  */
-export async function measure(page: string, widths: readonly number[] = WIDTHS): Promise<number[]> {
+export async function measure(page: string, widths: readonly number[] = WIDTHS, onDrawing: (drawing: unknown) => void = () => undefined): Promise<number[]> {
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('aria-hidden', 'true');
   frame.tabIndex = -1;
   frame.style.cssText = 'position:fixed;top:0;left:0;border:0;visibility:hidden;pointer-events:none;z-index:-1';
   let answer: ((size: Size) => void) | null = null;
-  let begun = () => {};
-  const here = new Promise<void>((done) => { begun = done; });
+  let [begun, drew] = [(_board: boolean) => {}, () => {}];
+  const here = new Promise<boolean>((done) => { begun = done; });
+  const drawing = new Promise<void>((done) => { drew = done; });
   const hear = ({ source, data }: MessageEvent<Said | null>) => {
     if (source !== frame.contentWindow || data?.type !== TALK) return;
-    if (data.is === 'here') begun();
+    if (data.is === 'here') begun(data.board === true);
+    if (data.is === 'drawing') { onDrawing(data.drawing); drew(); }
     if (data.is === 'size') answer?.({ height: Math.ceil(data.height ?? 0), fills: data.fills === true });
   };
   addEventListener('message', hear);
@@ -245,7 +256,9 @@ export async function measure(page: string, widths: readonly number[] = WIDTHS):
     frame.style.height = `${Math.round((usual * 9) / 16)}px`;
     frame.src = `${page}#measure`;
     document.body.append(frame);
-    await Promise.race([here, late]);
+    const board = await Promise.race([here, late]);
+    // It waits for its letters, and has no height until it is drawn. One that was made before this was said never says it.
+    if (board) await Promise.race([drawing, new Promise((done) => { setTimeout(done, PATIENCE / 2); })]);
     const one = await at(usual);
     if (one.height === null) return [];
     const all: number[] = [];

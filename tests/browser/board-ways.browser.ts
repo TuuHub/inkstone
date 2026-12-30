@@ -114,7 +114,9 @@ test('lines stay clear of the things and of one another when a thing is moved: i
   await readable(picture);
 
   // And what a reader is given, on a page that is not the app.
-  const code = await picture.evaluate(() => JSON.stringify((window as unknown as { __board: unknown }).__board));
+  // The picture has only what was drawn in it. What was written is kept beside it.
+  const name = new URL((await card.locator('iframe:not([data-next])').getAttribute('src'))!, page.url()).pathname.split('/').at(-1)!;
+  const { code } = await (await page.request.get(`/api/widgets/${name}`)).json() as { code: string };
   const origin = new URL(page.url()).origin;
   const made = await page.request.post('/api/widgets', { headers: { origin }, data: { code, title: 'Ways' } });
   expect(made.status(), await made.text()).toBe(201);

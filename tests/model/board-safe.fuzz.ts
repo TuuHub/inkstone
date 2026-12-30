@@ -4,6 +4,9 @@
 // from elsewhere or gets out of its attribute, and what was read is read again as the same.
 // The same for pictures given as SVG (`fromSvg`), all of which has to be a board, and none of
 // which holds up whoever takes it apart, however its copies and its styles are put together.
+// And what a browser says it drew of a board (`drawnFrom`), which stands in the page readers get:
+// put together at random, what is let in runs nothing, leads nowhere but where a link may, and ends
+// where it began, so that the page after it is still the page's.
 //
 // Not here: an `html` item, which runs in a frame of its own (tests/browser/board.browser.ts).
 import { parseFragment } from 'parse5';
@@ -13,6 +16,7 @@ const { boardCode, BoardError, boardFrom, PARTS, TONES } = await import(`${root}
 // As the app and the page of a reader have it: held to what a block may put on a page.
 await import(`${root}/packages/core/src/shared/board.ts`);
 const { partHtml } = await import(`${root}/packages/board/src/parts.ts`) as typeof import('#board/parts.ts');
+const { drawnFrom } = await import(`${root}/packages/board/src/drawn.ts`) as typeof import('#board/drawn.ts');
 const { pieces } = await import(`${root}/packages/board/src/place/svg.ts`) as typeof import('#board/place/svg.ts');
 
 let seed = Number(process.env.SEED ?? 1) * 7919;
@@ -95,6 +99,33 @@ for (let run = 0; run < 24; run += 1) {
   if (took > 5000) { note('a-picture-holds-nothing-up', `${Math.round(took)} ms for ${svg}`); break; }
 }
 
-console.log(`${read} boards read and drawn, ${refused} refused, ${taken} pictures taken apart; ${broke.size} rules broken`);
+const OPENS = ['div', 'svg', 'g', 'foreignObject', 'p', 'table', 'td', 'math', 'mi', 'annotation-xml', 'b', 'a', 'select', 'title', 'textarea', 'style', 'noscript', 'template', 'desc', 'h3', 'li', 'svg:script'];
+const tree = (deep: number): string => {
+  if (!deep || !next(4)) return word();
+  const tag = pick(OPENS);
+  const said = Array.from({ length: next(3) }, () => ` ${pick(['class', 'href', 'xlink:href', 'src', 'style', 'onclick', 'ONLOAD', 'srcdoc', 'data-runs', 'formaction'])}=${pick(['"', "'"])}${pick([...BAD, ' java\nscript:ran()', 'data:text/html,<script>ran()</script>', 'https://example.com', '#a'])}"`).join('');
+  return `<${tag}${said}>${Array.from({ length: next(3) }, () => tree(deep - 1)).join('')}${next(6) ? `</${tag}>` : ''}`;
+};
+let letIn = 0;
+for (let run = 0; run < 40_000; run += 1) {
+  const said = next(6) ? `<div>${tree(4)}${tree(3)}</div>` : `<div>${pick(PLAIN)}</div>${pick(BAD)}`;
+  const drawn = drawnFrom({ html: said, all: { x: 0, y: 0, width: 1, height: 1 } });
+  if (!drawn) continue;
+  letIn += 1;
+  const [box, after, more] = (parseFragment(`<div class="inkboard">${drawn.html}</div><script>after()</script>`) as Tag).childNodes!;
+  if (more || after?.tagName !== 'script' || box?.childNodes?.length !== 1 || box.childNodes[0]!.tagName !== 'div') note('a-drawing-ends-where-it-began', said);
+  const through = (node: Tag) => {
+    if (node.tagName && /^(?:script|iframe|object|embed|link|meta|base|form|style|template|set|animate)$/iu.test(node.tagName)) note('nothing-in-a-drawing-runs', `<${node.tagName}> of ${said}`);
+    for (const { name, value } of node.attrs ?? []) {
+      if (/^on|^srcdoc$/iu.test(name)) note('nothing-in-a-drawing-runs', `${name} of ${said}`);
+      // As an address is read: without what cannot be seen in it.
+      if (/^(?:href|src|formaction)$/iu.test(name) && /^(?:javascript|data:text|vbscript)/iu.test(value.replace(/[\0- ]/gu, ''))) note('nothing-in-a-drawing-runs', `${name}=${value} of ${said}`);
+    }
+    for (const child of node.childNodes ?? []) through(child);
+  };
+  through(box!);
+}
+
+console.log(`${letIn} drawings let in; ${read} boards read and drawn, ${refused} refused, ${taken} pictures taken apart; ${broke.size} rules broken`);
 for (const [rule, said] of broke) console.log(`${rule}: ${said.slice(0, 900)}`);
-process.exit(broke.size || !read || !taken ? 1 : 0);
+process.exit(broke.size || !read || !taken || !letIn ? 1 : 0);

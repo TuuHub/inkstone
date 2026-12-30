@@ -4,6 +4,8 @@
 //
 //   frame   { is: 'here', board? }                read, and can be shown
 //           { is: 'drawn', board? }               loaded, letters and all
+//           { is: 'whole' }                       a board that was drawn before, asked what changed: only the page that draws can say
+//           { is: 'drawing', drawing }            a board that is only measured: what it drew, to be kept
 //           { is: 'size', height, fills?, active? }
 //           { is: 'error', message, line? }
 //           { is: 'large' } { is: 'close' }       a board that asks for the whole window, and to leave it

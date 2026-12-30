@@ -4,10 +4,11 @@
 // from it is kept beside it and answers at `/widget/….jsx`, for frames only.
 // Nothing in it can reach the site it stands on: the frame has no origin.
 
+import { drawnFrom, type Drawn, type Reach } from '../../../board/src/drawn.ts';
 import type { Ask } from '../../../widgets/src/bring.ts';
 import type { Kind } from '../../../widgets/src/code.ts';
 import { renew } from '../../../widgets/src/frame.ts';
-import { policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
+import { drawerOf, drawnPage, policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
 import type { Note } from '../../../widgets/src/notes.ts';
 import { fitted } from '../shared/fitted.ts';
 import { NO_PAGES, type Pages } from './app.ts';
@@ -70,7 +71,10 @@ export class Widgets {
   async make(said: string, title = '', before = ''): Promise<Widget> {
     const { page, code, kind, title: called, notes } = await this.write(said, title, before);
     const name = (await this.files.keepOwn(TYPES[kind], new TextEncoder().encode(code))).replace('/media/', '');
-    this.db.query(`INSERT INTO widgets (name, page, title, notes) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET page = excluded.page, notes = excluded.notes`).run(name, page, called, JSON.stringify(notes));
+    // A board that something else draws from now on is drawn otherwise, and may be of another height: a browser has to look again.
+    const was = this.row(name);
+    const anew = was && drawerOf(was.page) !== drawerOf(page);
+    this.db.query(`INSERT INTO widgets (name, page, title, notes) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET page = excluded.page, notes = excluded.notes${anew ? ', sizes = NULL' : ''}`).run(name, page, called, JSON.stringify(notes));
     return this.describe(name, this.row(name)!);
   }
 
@@ -99,15 +103,37 @@ export class Widgets {
   /** Those no browser has looked at yet, as an agent makes them. */
   waiting = (): string[] => this.db.query<{ name: string }, []>('SELECT name FROM widgets WHERE sizes IS NULL').all().map(({ name }) => name);
 
-  measured(src: string, sizes: unknown): boolean {
+  /**
+   * What a browser found that looked at one: how tall it is, and of a board also what was drawn, and by what.
+   * The first drawing stays: whoever may write somewhere may send one, and another person's board is not theirs to change.
+   */
+  async measured(src: string, sizes: unknown, said?: unknown): Promise<boolean> {
     const name = this.nameIn(src);
+    const drawn = drawnFrom(said);
+    const shows = drawn && await this.write.part('drawn');
     if (!name || !Array.isArray(sizes) || sizes.length > 12 || !sizes.every((one) => Number.isInteger(one) && one > 0 && one < 20_000)) return false;
-    return this.db.query('UPDATE widgets SET sizes = ? WHERE name = ?').run(JSON.stringify(sizes), name).changes > 0;
+    // It looked at a page that has been made anew since. The next one looks again.
+    const drew = drawerOf(this.row(name)?.page ?? '');
+    if (drew && drawn && (said as { drew?: unknown }).drew !== drew) return false;
+    return this.db.transaction(() => {
+      if (drew && drawn && shows) {
+        this.db.query(`INSERT INTO drawings (name, drew, shows, html, reach) VALUES (?, ?, ?, ?, ?)
+          ON CONFLICT (name) DO UPDATE SET drew = excluded.drew, shows = excluded.shows, html = excluded.html, reach = excluded.reach WHERE drew <> excluded.drew`).run(name, drew, shows, drawn.html, JSON.stringify(drawn.all));
+      }
+      return this.db.query('UPDATE widgets SET sizes = ? WHERE name = ?').run(JSON.stringify(sizes), name).changes > 0;
+    })();
   }
 
   known(name: string): number[] | null {
     const sizes = this.db.query<{ sizes: string | null }, [string]>('SELECT sizes FROM widgets WHERE name = ?').get(name)?.sizes;
     return sizes ? JSON.parse(sizes) as number[] : null;
+  }
+
+  /** The page of a board with what was drawn of it in it. Null where nobody has drawn it as it is drawn now. */
+  private drawn(name: string, page: string): string | null {
+    const drew = drawerOf(page);
+    const kept = drew && this.db.query<{ shows: string; html: string; reach: string }, [string, string]>('SELECT shows, html, reach FROM drawings WHERE name = ? AND drew = ?').get(name, drew);
+    return kept ? drawnPage(page, { html: kept.html, all: JSON.parse(kept.reach) as Reach } satisfies Drawn, kept.shows) : null;
   }
 
   /** `/widget/…`: the page for a frame, or a script such a page asks for. */
@@ -127,13 +153,15 @@ export class Widgets {
     const row = NAME.test(name) ? await this.find(name) : null;
     if (!row) return nothing();
     // For whoever puts the frame there and wants to know how much room it takes.
-    if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
+    const asked = new URL(request.url).searchParams;
+    if (asked.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     // Somebody is about to change it on the screen: with what takes hold of things in it.
-    const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
+    const hand = asked.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
     // A board is set in the letters of the site (tokens.css). It is given how the site asks for Chinese ones, and does it itself before it measures any: only on a computer
-    // without its own, and where there is Chinese on the board or on what it is held against (widgets/parts/board.ts).
-    const board = row.page.includes('<div class="inkboard"></div>');
-    const shown = board ? renew(row.page).replace('<head>', () => `<head><script>window.__chinese=${fitted.toString()}</script>`) : renew(row.page);
+    // without its own, and where there is Chinese on the board or on what it is held against (board/page/view.ts).
+    // Readers get what was drawn of it. `whole`: with what draws it, to be looked at for the first time or held against how it was.
+    const page = renew((asked.has('whole') ? null : this.drawn(name, row.page)) ?? row.page);
+    const shown = drawerOf(row.page) ? page.replace('<head>', () => `<head><script>window.__chinese=${fitted.toString()}</script>`) : page;
     return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
