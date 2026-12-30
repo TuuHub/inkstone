@@ -1,10 +1,12 @@
 // Chinese letters that come with the site: Noto Sans SC, cut to the weights of
 // PingFang (src/parts/fitted.ts). Every computer is set in them, whatever it has
 // of its own, so that a text reads the same everywhere. What stands after them
-// in `--sans` (tokens.css) is only there until they have come.
+// in `--sans` (tokens.css) is there until they have come, and on an iPhone, which
+// is set in its own letters as every other app on it is, for good.
 
 /** Asks for them. The pages of the reader and `theme.js` have it written into them, so all that it uses stands in it, and nothing in it has a name of its own: a tool that keeps names would add a call to itself. */
 export function fitted(): void {
+  if (CSS.supports('-webkit-touch-callout', 'none')) return;
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.href = '/faces/face-han.css';
