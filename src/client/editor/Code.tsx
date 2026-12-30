@@ -13,7 +13,7 @@ import { codeInfo, withLanguage, withName } from '#text/info.ts';
 import { languageOf, LANGUAGES, languageTitle } from '#core/shared/text/languages.ts';
 import { CodeNode } from '#text/nodes.ts';
 import { t } from '#core/shared/words.ts';
-import { Button, Picker, Pop, say } from '../ui/ui.tsx';
+import { Button, CopyButton, Picker, Pop } from '../ui/ui.tsx';
 
 // --- Colours --------------------------------------------------------------------------
 
@@ -129,7 +129,7 @@ function CodeView({ node, editor, extension, getPos, updateAttributes, selected 
           )
           : <span className="ed-code-kind">{said}</span>}
         {live && !name && !naming && <Button className="ed-code-add" icon="file" label={t('File name')} onMouseDown={(event) => event.preventDefault()} onClick={() => setNaming(true)} />}
-        <Button icon="copy" label={t('Copy')} onMouseDown={(event) => event.preventDefault()} onClick={() => void navigator.clipboard.writeText(code).then(() => say(t('Copied')))} />
+        <CopyButton label={t('Copy')} onMouseDown={(event) => event.preventDefault()} text={code} />
       </div>
       {lines > 1 && <div className="ed-code-lines" contentEditable={false} aria-hidden="true">{Array.from({ length: lines }, (_, index) => index + 1).join('\n')}</div>}
       <pre spellCheck={false}><NodeViewContent<'code'> as="code" /></pre>

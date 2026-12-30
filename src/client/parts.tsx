@@ -15,7 +15,7 @@ import { useLastRelease, useNews, useRoom, useToday, useWorld } from './library.
 import { prefs } from './prefs.ts';
 import type { Shelf } from './route.ts';
 import { Segments } from '#ui/Segments.tsx';
-import { Button, day, Menu, moment, Pop, say, type MenuItem } from './ui/ui.tsx';
+import { Button, CopyButton, day, Menu, moment, Pop, type MenuItem } from './ui/ui.tsx';
 
 export const SHELF_NAMES: Record<Shelf, string> = { all: t('All posts'), waiting: t('For you'), drafts: t('Drafts'), deferred: t('Deferred'), published: t('Published'), pages: t('Pages'), unlisted: t('Unlisted'), archived: t('Archived') };
 /** What stands in a part of the list. What was put away is only among its own. */
@@ -424,7 +424,7 @@ export function Copied({ name, text }: { name: string; text: string }) {
     <div className="set-copy">
       <span>{name}</span>
       <code>{text}</code>
-      <Button icon="copy" label={t('Copy {name}', { name })} onClick={() => void navigator.clipboard.writeText(text).then(() => say(t('Copied')))} />
+      <CopyButton label={t('Copy {name}', { name })} text={text} />
     </div>
   );
 }

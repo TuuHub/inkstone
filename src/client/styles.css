@@ -945,7 +945,7 @@ a.use:hover { background: var(--hover); }
 .invite { display: grid; gap: var(--space-4); margin-top: var(--space-2); }
 .invite { grid-template-columns: minmax(0, 1fr); }
 :is(.invite, .agent-link) .set-copy { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
-:is(.invite, .agent-link) .set-copy > span { display: none; }
+:is(.invite, .agent-link) .set-copy > span:first-child { display: none; }
 :is(.invite, .agent-link) .set-copy .button { padding: 0; }
 .invite-end { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-1); }
 .invite label { display: grid; gap: var(--space-2); color: var(--ink-2); }
@@ -1055,10 +1055,10 @@ a.use:hover { background: var(--hover); }
 .set-key .set-check { display: flex; align-items: center; gap: 8px; }
 .set-check input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
 .set-key > .set-copy { gap: 12px; align-items: center; }
-.set-copy > span { flex: none; width: 60px; color: var(--ink-3); }
+.set-copy > span:first-child { flex: none; width: 60px; color: var(--ink-3); }
 .set-copy code { flex: 1; min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
 /* Somebody may write it down, so all of it shows. */
-.drive-key .set-copy > span { width: auto; }
+.drive-key .set-copy > span:first-child { width: auto; }
 .drive-key .set-copy code { overflow: visible; overflow-wrap: anywhere; white-space: normal; }
 
 /* The door: the stone on the left, what it asks on the right. When it opens, the
@@ -2903,13 +2903,14 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 .lend-made b { font: var(--font-row); font-weight: 550; }
 .lend-made p { margin: 0; }
 .lend-made .set-copy { display: flex; align-items: center; gap: var(--space-1); padding: var(--space-half) var(--space-half) var(--space-half) var(--space-3); border-radius: max(var(--radius-s), calc(var(--radius-card) - var(--space-3))); background: var(--raise); }
-.lend-made .set-copy > span { display: none; }
+.lend-made .set-copy > span:first-child { display: none; }
 .lend-made .set-copy code { flex: 1; min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; }
 .lend-link { margin-top: var(--space-2); padding-top: var(--space-1); border-top: var(--hair) solid var(--line); }
 /* What belongs to the link stands under its name. */
 .lend-turn { padding-left: calc(24px + var(--space-3)); }
 .lend-turn .switch { flex: none; }
 .lend-code { --sides: var(--space-2); font-weight: 550; letter-spacing: 0.08em; text-transform: uppercase; }
+.lend-code .copy-words > :last-child { letter-spacing: normal; text-transform: none; }
 .lend-foot { display: flex; align-items: center; justify-content: space-between; margin-top: var(--space-2); }
 .lend-foot .button:first-child { --sides: var(--space-2); margin-left: calc(var(--sides) * -1); color: var(--ink-2); }
 /* What is done with somebody who asks stands closer together than what is known of them. */

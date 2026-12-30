@@ -18,7 +18,7 @@ import { forgetOffline } from '../sync/offline.ts';
 import { filesWaiting } from '../sync/files.ts';
 import { late } from '../sync/renew.ts';
 import { sure } from '#ui/Over.tsx';
-import { Ago, ago, Button, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
+import { Ago, ago, Button, CopyButton, Dialog, Menu, Pop, say } from '../ui/ui.tsx';
 import { linkCheck, newAuthor } from './Authors.tsx';
 import { forgetHere } from '../reminders.ts';
 import { failed } from './parts.tsx';
@@ -46,7 +46,7 @@ function LinkDialog({ onClose }: { onClose: () => void }) {
       <p>{t('Scan with the other device within 10 minutes')}</p>
       <div className="dialog-foot">
         <Button onClick={onClose}>{t('Done')}</Button>
-        <Button kind="plain" icon="copy" disabled={!link} onClick={() => void navigator.clipboard.writeText(link).then(() => say(t('Copied')))}>{t('Copy link')}</Button>
+        <CopyButton kind="plain" disabled={!link} text={link}>{t('Copy link')}</CopyButton>
       </div>
     </Dialog>
   );

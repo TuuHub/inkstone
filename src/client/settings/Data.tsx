@@ -19,7 +19,7 @@ import type { Imported, Shelf } from '../outside/import.ts';
 import { Comes, Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late, renewSoon } from '../sync/renew.ts';
-import { Button, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
+import { Button, CopyButton, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
 import { failed } from './parts.tsx';
 import { Backups } from './Copies.tsx';
@@ -196,7 +196,6 @@ function Runs() {
     if (!newer || !await sure(t('Update to {version}?', { version: newer.version }), t('Update'), about, undefined, 'main')) return;
     await api.update().then((next) => heard(ask.runs, next), failed);
   };
-  const copy = () => void deviceNow().then((device) => navigator.clipboard.writeText(`Inkstone ${data?.now ?? ''}, ${device}\n\n${logText()}`)).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
   return (data || !demo) && (<>
     <Comes of={asked} />
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
@@ -212,7 +211,7 @@ function Runs() {
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
         </Row>
       )}
-      {!demo && <Row name={t('Log')} icon="ordered"><Button kind="plain" onClick={copy}>{t('Copy')}</Button></Row>}
+      {!demo && <Row name={t('Log')} icon="ordered"><CopyButton kind="plain" icon={null} text={async () => `Inkstone ${data?.now ?? ''}, ${await deviceNow()}\n\n${logText()}`}>{t('Copy')}</CopyButton></Row>}
     </Group>
   </>);
 }

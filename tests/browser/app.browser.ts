@@ -1716,8 +1716,19 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   const code = panel.getByRole('switch', { name: 'Access code' });
   await expect(code).toHaveCount(0);
   await letCopy(page);
+  // The button says so itself, as wide as before, and is what it was after a moment.
+  const copies = panel.getByRole('button', { name: 'Copy link', exact: true });
+  const seen = (words: string) => expect(copies.getByText(words, { exact: true }));
+  const wide = (await copies.boundingBox())!.width;
+  await seen('Copied').toHaveCSS('opacity', '0');
   const first = await copiedLink();
   expect(first).toContain('/n/');
+  await seen('Copied').toHaveCSS('opacity', '1');
+  await seen('Copy link').toHaveCSS('opacity', '0');
+  await expect(panel.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
+  expect((await copies.boundingBox())!.width).toBe(wide);
+  await seen('Copied').toHaveCSS('opacity', '0');
+  await seen('Copy link').toHaveCSS('opacity', '1');
   for (const level of ['Read', 'Edit', 'Needs approval', 'Comment']) {
     await link.click();
     await page.getByRole('menuitemradio', { name: level }).click();
@@ -1726,7 +1737,13 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   }
   await code.click();
   await expect(code).toBeChecked();
-  const said = (await panel.getByRole('button', { name: 'Copy Access code' }).textContent())!;
+  const copyCode = panel.getByRole('button', { name: 'Copy Access code' });
+  const said = (await copyCode.locator('.copy-words > span').first().textContent())!;
+  await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new Error('Denied')) }); });
+  await copyCode.click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Failed, try again' })).toHaveCount(1);
+  await expect(copyCode.locator('.icon')).toBeVisible();
+  await page.evaluate(() => { Reflect.deleteProperty(navigator.clipboard, 'writeText'); });
 
   // Somebody else types it, and the last letter opens the page.
   const guest = await (await browser.newContext({ locale: 'en-US' })).newPage();
@@ -4217,8 +4234,11 @@ test('what happened here lately can be copied, without a word that was written',
   await letCopy(page);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
-  await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
-  await expect(page.getByText('Copied')).toBeVisible();
+  const copies = page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' });
+  // As far from the side of the card as any button at the end of a row.
+  expect(await copies.evaluate((button) => button.closest('.set-row')!.getBoundingClientRect().right - button.getBoundingClientRect().right)).toBe(10);
+  await copies.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
   const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
   expect(log).toMatch(/ error TypeError No … here/u);
