@@ -9,7 +9,7 @@ import type { Kind } from '../../../widgets/src/code.ts';
 import { renew } from '../../../widgets/src/frame.ts';
 import { policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
 import type { Note } from '../../../widgets/src/notes.ts';
-import { CHINESE } from '../../../widgets/src/room.ts';
+import { fitted } from '../shared/fitted.ts';
 import { NO_PAGES, type Pages } from './app.ts';
 import type { Database } from './db.ts';
 import { fetchOut } from './face.ts';
@@ -130,12 +130,10 @@ export class Widgets {
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     // Somebody is about to change it on the screen: with what takes hold of things in it.
     const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
-    // A board is set in the letters of the site (tokens.css), which a page of its own has to ask for before anything on it is measured. One without Chinese has none to ask for,
-    // and is told where they are: what it is held against may have some.
+    // A board is set in the letters of the site (tokens.css). It is given how the site asks for Chinese ones, and does it itself before it measures any: only on a computer
+    // without its own, and where there is Chinese on the board or on what it is held against (widgets/parts/board.ts).
     const board = row.page.includes('<div class="inkboard"></div>');
-    const faces = `${this.origin}/faces/`;
-    const letters = CHINESE.test(row.page) ? `<link rel="stylesheet" href="${faces}face-han.css">` : `<meta name="inkstone-faces" content="${faces}">`;
-    const shown = board ? renew(row.page).replace('<head>', `<head>${letters}`) : renew(row.page);
+    const shown = board ? renew(row.page).replace('<head>', () => `<head><script>window.__chinese=${fitted.toString()}</script>`) : renew(row.page);
     return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',

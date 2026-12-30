@@ -3,7 +3,7 @@
 
 import type { FrameLocator } from '@playwright/test';
 
-import { expect, test, textOf, type Page } from './page.ts';
+import { expect, onlyWith, test, textOf, type Page } from './page.ts';
 
 const BOARD = {
   board: 1,
@@ -190,6 +190,7 @@ test('a board that has the window to itself lies clear of the buttons on it', as
 
 test('a board is measured with the letters it is written in, also the heavier ones of titles and names', async ({ inside, browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  await onlyWith(context);
   // The files for headings and names come later than the one for plain words.
   await context.route(/\/assets\/font-fitted-(?!380)\d+-.*\.woff2$/u, async (route) => { await new Promise((done) => setTimeout(done, 2000)); await route.continue(); });
   const page = await context.newPage();
@@ -272,8 +273,9 @@ test('a link of what runs on a board opens, as one of a widget in a text does', 
   await context.close();
 });
 
-test('a board held against one that alone had Chinese asks for those letters, and is drawn though they never come', async ({ inside, browser, baseURL }) => {
+test('on a computer without Chinese letters, a board held against one that alone had Chinese asks for ours, and is drawn though they never come', async ({ inside, browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  await onlyWith(context);
   const page = await context.newPage();
   const sheets: string[] = [];
   page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css')) sheets.push(request.url()); });
@@ -300,6 +302,21 @@ test('a board held against one that alone had Chinese asks for those letters, an
   await hold(card('雪'));
   await expect(frame.locator('.ink-words-was del')).toHaveText('雪', { timeout: 8000 });
   await context.close();
+});
+
+test('a board asks for the Chinese letters of the site only where the computer has none', async ({ inside, browser, baseURL }) => {
+  for (const [font, sheets] of [['PingFang SC', 0], ['', 1]] as const) {
+    const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    await onlyWith(context, font);
+    const page = await context.newPage();
+    const asked: string[] = [];
+    // The page around it asks too: only what the frame wants is counted.
+    page.on('request', (request) => { if (request.url().endsWith('/faces/face-han.css') && request.frame().parentFrame()) asked.push(request.url()); });
+    await published(inside, page, { board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: '雨' }] });
+    await expect(page.frameLocator('iframe[data-widget]').locator('.x6-node')).toHaveCount(1);
+    expect([font, asked.length]).toEqual([font, sheets]);
+    await context.close();
+  }
 });
 
 test('what is brought near on a board over the window is gone about with the arrows too', async ({ inside: page }) => {

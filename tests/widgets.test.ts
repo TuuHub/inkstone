@@ -26,6 +26,7 @@ const { changesIn, withoutChanges } = await import('#widgets/changes.ts');
 const { designWidget } = await import('#core/server/ask.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
+const { fitted } = await import('#core/shared/fitted.ts');
 const { Texts } = await import('#core/server/text.ts');
 const { boardFrom, boardCode } = await import('#widgets/board.ts');
 const { joinLive, liveName, readLive, tookLive, writeLive } = await import('#widgets/board-live.ts');
@@ -150,11 +151,11 @@ test('an agent draws a board, and changes on it only what it names', async () =>
   expect((await tool('attach', { code: '{"board":1,"items":[{"id":"x","kind":"star"}]}', title: 'x' })).error).toContain('"kind" is one of');
 });
 
-test('the frame of a board asks for the Chinese letters of the site only where there is Chinese on it', async () => {
-  for (const [text, asks] of [['雨', true], ['Rain, “soon”', false]] as const) {
-    const { address } = await tool('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] }), title: 'Plan' });
-    expect([text, (await frame(address)).text.includes('/faces/face-han.css')]).toEqual([text, asks]);
-  }
+test('the frame of a board knows how the site asks for its Chinese letters, and does not do it unasked', async () => {
+  const { address } = await tool('attach', { code: JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: '雨' }] }), title: 'Plan' });
+  const { text } = await frame(address);
+  expect(text).toContain(`<head><script>window.__chinese=${fitted.toString()}</script>`);
+  expect(text).not.toMatch(/<link[^>]*face-han/u);
 });
 
 /** A post with a board in it, and a browser that has its text open. */

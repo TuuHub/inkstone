@@ -44,7 +44,8 @@ em:lang(ja):not(${BOLD}){font-weight:500}:root[data-font=kai] em:lang(ja){font-s
 /** PingFang by its weights: Chrome otherwise takes Medium for anything over 400 (tokens.css). */
 const pingfang = (family: string, of: 'SC' | 'TC') => ([['Regular', '300 499'], ['Medium', '500 599'], ['Semibold', '600 900']] as const).map(([name, weights]) => `@font-face{font-family:'${family}';src:local('PingFang${of}-${name}'),local('PingFang ${of} ${name}');font-weight:${weights};unicode-range:U+3000-30FF,U+3400-4DBF,U+4E00-9FFF,U+FF00-FFEF}`).join('');
 /** Chinese as it is set in the editor, where what only stands still can also keep its commas past the end of a line. */
-const CHINESE = `:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}p:lang(zh){hanging-punctuation:allow-end}`;
+const CHINESE = `${pingfang('Chinese Gothic', 'SC')}
+:root:lang(zh){line-break:strict;text-autospace:normal}:is(pre,code,kbd):lang(zh){text-autospace:no-autospace}p:lang(zh){hanging-punctuation:allow-end}`;
 /**
  * The last two characters of a paragraph stay on one line, so that none is left
  * on the last one alone. `text-wrap: pretty` would do it too, but Safari's own
@@ -68,10 +69,10 @@ const LETTERS = `${pingfang('Traditional Gothic', 'TC')}
 [lang|=ko]{word-break:keep-all;overflow-wrap:break-word}em:lang(ko){font-synthesis-style:none}em:lang(ko):not(${BOLD}){font-weight:500}em${JOINED}{font-weight:600;font-synthesis-style:none}
 :root${JOINED} :is(h1,h2,h3,.prose>*){letter-spacing:0}
 :root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) h1{line-height:1.5}:root:is(:lang(ar),:lang(fa),:lang(hi),:lang(bn),:lang(ta),:lang(th)) :where(.prose) :is(h2,h3){line-height:1.6}
-ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Fitted',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
+ul.posts a:lang(zh){font-family:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif}ul.posts a${HANT}{font-family:'Inter Variable','Traditional Gothic',-apple-system,'PingFang TC','Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei',sans-serif}ul.posts a${JOINED}{font-family:'Inter Variable',-apple-system,${SCRIPTS},sans-serif}ul.posts a:lang(ko){font-family:'Inter Variable',-apple-system,'Apple SD Gothic Neo','Noto Sans CJK KR','Noto Sans KR','Malgun Gothic',sans-serif}`;
 const STYLE = `
 :root{color-scheme:light dark;--page:light-dark(#fefefd,#191918);--ink:light-dark(#262523,#e8e6e2);--ink-2:light-dark(#5c5954,#a8a59e);--ink-3:light-dark(#6e6b65,#908d83);--line:light-dark(rgb(38 37 35/.16),rgb(255 253 249/.16));--fill:light-dark(rgb(38 37 35/.045),rgb(255 253 249/.05));--accent:var(--ink);--on-accent:var(--page);--hair:1px;--long:704px;
---sans:'Inter Variable','Chinese Fitted',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace,'Chinese Fitted';--writing:var(--sans)}
+--sans:'Inter Variable','Chinese Gothic',-apple-system,'PingFang SC','HarmonyOS Sans SC','Noto Sans CJK SC','Noto Sans SC','Microsoft YaHei','Chinese Fitted',sans-serif;--code:ui-monospace,'SF Mono','JetBrains Mono',Menlo,Consolas,monospace,'Chinese Fitted';--writing:var(--sans)}
 :root:lang(ja){--sans:'Inter Variable','Japanese Gothic',-apple-system,'Hiragino Sans','Noto Sans CJK JP','Noto Sans JP','Yu Gothic UI',Meiryo,sans-serif}
 @media(min-resolution:2dppx){:root{--hair:.5px;--line:light-dark(rgb(38 37 35/.2),rgb(255 253 249/.2))}}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -133,7 +134,7 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 /** The same in the page itself, before anything of it is drawn. */
 export const FITTED = `(${fitted.toString()})()`;
 
-/** Of what is in Han letters, that in these languages is set in others than ours. */
+/** Of what is in Han letters, that in these languages is never set in ours. */
 const OTHERS = '(?:ja|ko|ar|fa|he|hi|bn|ta|th|zh-(?:hant|tw|hk|mo))';
 const [IN_OTHERS, NAMED] = [new RegExp(`^${OTHERS}(?:-|$)`, 'iu'), new RegExp(`\\slang="(?!${OTHERS}[-"])zh[-"]`, 'iu')];
 const HAN = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
@@ -142,7 +143,7 @@ const spelled = (html: string) => html.replace(/&#(?:x([\da-f]+)|(\d+))/giu, (sa
   const code = hex ? parseInt(hex, 16) : Number(ten);
   return code <= 0x10ffff ? String.fromCodePoint(code) : said;
 });
-/** Code is set in ours after its own letters, in every language. */
+/** Code names ours after its own letters, in every language. */
 const isInCode = (html: string) => {
   let deep = 0;
   return html.split(/(<\/?(?:pre|code)\b)/iu).some((piece, index) => {
@@ -150,7 +151,7 @@ const isInCode = (html: string) => {
     return deep > 0 && HAN.test(piece);
   });
 };
-/** Whether any of it is set in the Chinese letters that come with the site: a list of them is long, and nobody is to fetch it for nothing. */
+/** Whether any of it would be set in the Chinese letters that come with the site, on a computer without its own: a list of them is long, and nobody is to fetch it for nothing. */
 const isFitted = (lang: string, font: Look['font'], body: string) => {
   const said = spelled(body);
   return HAN.test(said) && (!IN_OTHERS.test(lang) || font === 'mono' || isInCode(said)) || NAMED.test(body);

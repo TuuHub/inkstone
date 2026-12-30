@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import pLimit from 'p-limit';
 
 import { follow, mergeText } from '../../../../merge/src/index.ts';
 import { offered, speak, SpeechError, type Wish as Said } from '../../../../speech/src/makers.ts';
@@ -17,7 +18,6 @@ import {
   type Audio, type Choice, type Reading, type SpeechSettings, type Spoken, type Trouble,
 } from '../../shared/speech.ts';
 import { beginningOf } from '../../shared/speech-begins.ts';
-import { limited } from '../../../../speech/src/limit.ts';
 import type { Config } from '../config.ts';
 import type { Database } from '../db.ts';
 import type { Files } from '../files.ts';
@@ -60,7 +60,7 @@ const says = ({ own, style, skip }: Kept) => own !== undefined || Boolean(style)
 export class Speech {
   private going = new Map<string, Promise<unknown>>();
   /** No more than a few at once: makers turn away whoever asks for all of it together. */
-  private inTurn = limited(AT_ONCE);
+  private inTurn = pLimit(AT_ONCE);
   private looking = new Map<Maker, Promise<void>>();
   /** Texts being made at a post's own wish once it went out. */
   private following = 0;
