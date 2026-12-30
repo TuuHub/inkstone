@@ -48,11 +48,13 @@ const isMeasure = (value: unknown): boolean => typeof value === 'number' || type
 const isPlace = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean =>
   parentSub !== null && !(parent instanceof Y.XmlElement || parent instanceof Y.XmlText) && content instanceof Y.ContentAny && content.arr.every(isMeasure);
 
+/** Yjs keeps a `bigint`, which JSON has no way to write. */
+const saying = ({ arr }: Y.ContentAny): string => JSON.stringify(arr, (_, value: unknown) => (typeof value === 'bigint' ? `${value}n` : value));
 /** Whether what now stands under its name says the same as it did: one that gave way to its like took nothing with it. */
 const stands = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean => {
   if (parentSub === null || !(content instanceof Y.ContentAny)) return false;
   const now = (parent as Y.AbstractType<unknown>)._map.get(parentSub);
-  return Boolean(now && !now.deleted && now.content instanceof Y.ContentAny && JSON.stringify(now.content.arr) === JSON.stringify(content.arr));
+  return Boolean(now && !now.deleted && now.content instanceof Y.ContentAny && saying(now.content) === saying(content));
 };
 
 /** Whether one of a writer's structs that lie in these spans is so. They are in order, and there can be very many. */
