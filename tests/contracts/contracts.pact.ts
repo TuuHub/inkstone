@@ -16,7 +16,7 @@ import { inkstone as site } from '../../packages/site/src/index.ts';
 import { NEW_POST } from '../../packages/core/src/shared/model.ts';
 import { Place } from '../fakes.ts';
 
-const { boolean, eachLike, fromProviderState, integer, iso8601DateTimeWithMillis: time, like, regex, string } = MatchersV3;
+const { boolean, eachLike, integer, iso8601DateTimeWithMillis: time, like, regex, string } = MatchersV3;
 
 const KEPT = join(import.meta.dir, 'pacts');
 const MADE = join(import.meta.dir, '../../build/pacts');
@@ -25,7 +25,11 @@ mkdirSync(MADE, { recursive: true });
 const pactOf = (consumer: string) => new PactV4({ consumer, provider: 'inkstone', dir: MADE, logLevel: 'error' });
 /** The key is only known once there is an Inkstone, which puts its own in. */
 const KEY = 'ink_example';
-const keyed = { Authorization: fromProviderState('Bearer ${key}', `Bearer ${KEY}`) };
+/** Exactly this is sent here, and to a real one what it has in its place. `fromProviderState` would take any text for it. */
+const instead = (value: string, expression: string) => ({
+  value, expression, 'pact:matcher:type': 'regex', regex: `^${value}$`, 'pact:generator:type': 'ProviderState', type: 'String',
+}) as unknown as ReturnType<typeof regex>;
+const keyed = { Authorization: instead(`Bearer ${KEY}`, 'Bearer ${key}') };
 
 describe('a script', () => {
   const pact = pactOf('inkstone-client');
@@ -77,7 +81,7 @@ describe('a site', () => {
   const pact = pactOf('inkstone-site');
   const asks = (given: string, path: string, query: Record<string, string>, status: number, answer: object | null, use: (ink: ReturnType<typeof site>) => Promise<unknown>) => {
     // What stands in an address may be known only once there is an Inkstone, as a key is.
-    const where = path.startsWith('drafts/') ? fromProviderState('/api/site/drafts/${draft}', `/api/site/${path}`) : `/api/site/${path}`;
+    const where = path.startsWith('drafts/') ? instead(`/api/site/${path}`, '/api/site/drafts/${draft}') : `/api/site/${path}`;
     return pact.addInteraction().given(given).uponReceiving(`${path}${Object.keys(query).map((name) => `?${name}`).join('')}, where ${given}`)
       .withRequest('GET', where, (request) => { request.headers(keyed).query(query); })
       .willRespondWith(status, (response) => { if (answer) response.jsonBody(answer); })

@@ -35,7 +35,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -44,7 +45,8 @@
             "combine": "AND",
             "matchers": [
               {
-                "match": "type"
+                "match": "regex",
+                "regex": "^/api/site/drafts/closed$"
               }
             ]
           }
@@ -94,7 +96,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -103,7 +106,8 @@
             "combine": "AND",
             "matchers": [
               {
-                "match": "type"
+                "match": "regex",
+                "regex": "^/api/site/drafts/open$"
               }
             ]
           }
@@ -498,7 +502,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -540,7 +545,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -886,7 +892,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -1280,7 +1287,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -1322,7 +1330,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -1716,7 +1725,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
@@ -2124,7 +2134,8 @@
               "combine": "AND",
               "matchers": [
                 {
-                  "match": "type"
+                  "match": "regex",
+                  "regex": "^Bearer ink_example$"
                 }
               ]
             }
