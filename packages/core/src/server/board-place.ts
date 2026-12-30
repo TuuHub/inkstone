@@ -148,11 +148,11 @@ const give = (plan: Plan, id: string, more: Said) => {
   Object.assign(plan.all.get(id)!.now, more);
 };
 
-/** The frame that lies most closely around a thing, of those on the board. */
-function framing(one: One, nodes: One[], parts: Board['parts']): string | undefined {
+/** The frame that lies most closely around a thing, of those on the board that `may` hold it. */
+function framing(one: One, nodes: One[], parts: Board['parts'], may: (id: string) => boolean): string | undefined {
   const box = boxOf(one, parts);
   const size = ({ w, h }: Box) => w * h;
-  return nodes.filter((other) => other !== one && other.now.kind === 'frame' && covers(boxOf(other, parts), box) && size(boxOf(other, parts)) > size(box))
+  return nodes.filter((other) => other !== one && other.now.kind === 'frame' && may(other.id) && covers(boxOf(other, parts), box) && size(boxOf(other, parts)) > size(box))
     .sort((a, b) => size(boxOf(a, parts)) - size(boxOf(b, parts)))[0]?.id;
 }
 
@@ -161,11 +161,13 @@ function whole(plan: Plan, nodes: One[], arrange: boolean): void {
   const { all, parts } = plan;
   const old = nodes.filter((one) => one.was && one.was.kind !== 'line');
   const corner = old.length ? around(old.map((one) => boxOf(one, parts))) : { x: 0, y: 0 };
-  const within = new Map<string, string>();
+  /** Which frame each is in, by what is said first: where it stands does not put a frame into one that is said to be in it. */
+  const within = new Map(nodes.flatMap((one) => (one.in === undefined ? [] : [[one.id, one.in] as const])));
+  const holds = (outer: string, id: string) => { for (let up: string | undefined = id; up !== undefined; up = within.get(up)) if (up === outer) return true; return false; };
   /** What was put wholly on another, as a tag on a card, goes with it. */
   const on = new Map<string, { id: string; dx: number; dy: number }>();
   for (const one of nodes) {
-    const frame = one.in ?? (arrange && one.was ? framing(one, nodes, parts) : undefined);
+    const frame = one.in ?? (arrange && one.was ? framing(one, nodes, parts, (id) => !holds(one.id, id)) : undefined);
     if (frame !== undefined) within.set(one.id, frame);
     if (!arrange || !one.was || one.now.kind === 'frame' || one.in !== undefined) continue;
     const box = boxOf(one, parts);
