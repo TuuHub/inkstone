@@ -132,6 +132,8 @@ const brief = ({ origin, key, posts }: Run, head: string, all: [Task, string][])
 async function serve(port: number, out: string, served: Task[]): Promise<void> {
   const origin = `http://localhost:${port}`;
   if (await fetch(origin).then(() => true, () => false)) throw new Error(`Something answers at ${origin} already`);
+  // What was drawn and kept there is all that is left of a run.
+  if (existsSync(join(out, 'run.json'))) throw new Error(`${out} holds a run already`);
   const { run, server } = await demo(out, served, freePort(), origin);
   const kept = join(out, 'calls.jsonl');
   const titles = Object.fromEntries(served.map((task) => [task.id, task.title]));
@@ -282,7 +284,10 @@ async function score(folders: string[]): Promise<void> {
       mkdirSync(join(dir, 'shots'), { recursive: true });
       const measure = async (name: string, task: Task, from: 'boards' | 'first') => {
         const { found, png } = await scorer.score(task, boardsOf(dir, from, task.id));
-        if (png) writeFileSync(join(dir, 'shots', `${name}.png`), png);
+        const shot = join(dir, 'shots', `${name}.png`);
+        // Without a board there is no picture, and one from before would be taken for it.
+        if (png) writeFileSync(shot, png);
+        else rmSync(shot, { force: true });
         runs.push({ dir, task: name, passed: CHECKS.every((check) => found[check]?.length === 0), found });
       };
       const followed = runOf(dir).followed !== undefined;

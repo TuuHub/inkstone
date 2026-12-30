@@ -52,3 +52,11 @@ test('a follow-up is asked for its own words and those of the first drawing that
   };
   expect(followUp(task)).toEqual({ id: 't', title: 't', set: undefined, loose: undefined, ask: '改', words: ['男士快剪', '134天', '39'], absent: ['35', '父', '¥59'] });
 });
+
+test('what was to be in a frame is to be in it still after a follow-up, but for what that takes out or moves', () => {
+  const task: Task & { then: Then } = {
+    id: 't', title: 't', ask: '画', words: ['甲', '乙', '丙'], inside: { 左: ['甲', '乙', '丙'], 旧: ['甲'] },
+    then: { ask: '改', words: ['丁'], absent: ['丙'], gone: ['旧'], inside: { 右: ['乙'], 左: ['丁'] } },
+  };
+  expect(followUp(task).inside).toEqual({ 左: ['甲', '丁'], 右: ['乙'] });
+});
