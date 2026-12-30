@@ -359,8 +359,8 @@ export const api = {
   /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
   keep: (id: string, by?: string, why?: string) => post(`posts/${id}/keep`, { by, why }),
-  /** `last`: the page is about to close. */
-  takeBack: (id: string, by?: string, why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
+  /** `by`: of one, or of several together. `last`: the page is about to close. */
+  takeBack: (id: string, by?: string | string[], why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
   without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 

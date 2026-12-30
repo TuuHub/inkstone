@@ -293,6 +293,23 @@ test('of several agents, one is kept or taken back and the others stay', async (
   expect(post(id)).toMatchObject({ title: 'Broth', excerpt: 'Clear.', unread: null });
 });
 
+test('where one wrote over another, both go back together, and a third stays', async () => {
+  const [ada, ben, cleo, dan] = [as('Ada'), as('Ben'), as('Cleo'), as('Dan')];
+  const id = await begin(ada, { title: 'Broth', markdown: 'Bones.\n\nPatience.' });
+  unread.keep(id);
+  for (const [agent, find, replace] of [[ben, 'Bones.', 'Bones, roasted.'], [cleo, 'Bones, roasted.', 'Bones, smoked for long.'], [dan, 'Patience.', 'Patience, and salt.']] as const) {
+    await agent('read_post', { post: id });
+    await agent('edit_post', { post: id, edits: [{ find, replace }] });
+  }
+  const [Ben, Cleo, Dan] = unread.parts(id).map(({ by }) => by) as [string, string, string];
+  unread.takeBack(id, 'owner', [Ben, Cleo]);
+  expect(app.texts.toMarkdown(app.texts.read(store.doc(id)))).toBe('Bones.\n\nPatience, and salt.');
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+  // Nobody is nobody, and not everybody.
+  unread.takeBack(id, 'owner', []);
+  expect(post(id).unread).toMatchObject({ by: [Dan] });
+});
+
 test('what one did for one matter goes back in every post at once, and the rest of it stays', async () => {
   const [ada, ben] = [as('Ada'), as('Ben')];
   const ids = [await begin(ada, { title: 'Stock', markdown: 'Bones.' }), await begin(ada, { title: 'Roast', markdown: 'Bones.' }), await begin(ada, { title: 'Bread', markdown: 'Flour.' })];

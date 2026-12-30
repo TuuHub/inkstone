@@ -15,6 +15,9 @@ const isTold = (field: string) => !field.startsWith('madeFrom:');
 interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string }
 type FieldChange = Record<string, { from: unknown; to: unknown }>;
 
+/** One agent, or several whose changes go together. */
+type Whose = string | readonly string[];
+
 const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
@@ -24,10 +27,10 @@ const less = (key: string, value: unknown, { from, to }: { from: unknown; to: un
 export class UnreadEdits {
   constructor(private store: Store) {}
 
-  /** `by`: only this agent's. `why`: only what it did for that. */
-  private rows(post: string, by?: string, why?: string): Row[] {
+  /** `by`: only this agent's, or these ones'. `why`: only what it did for that. */
+  private rows(post: string, by?: Whose, why?: string): Row[] {
     const rows = this.store.db.query<Row, [string]>('SELECT * FROM agent_edits WHERE post = ? ORDER BY id').all(post);
-    return rows.filter((row) => (by === undefined || row.by === by) && (why === undefined || row.why === why));
+    return rows.filter((row) => (by === undefined || [by].flat().includes(row.by)) && (why === undefined || row.why === why));
   }
 
   private tell(post: string): void {
@@ -79,7 +82,7 @@ export class UnreadEdits {
   without(post: string, body: string, by?: string, why?: string): Y.Doc | null { return this.undoing(post, body, by, why)?.doc ?? null; }
 
   /** The same, and the change that takes it there from how it stands. */
-  private undoing(post: string, body: string, by?: string, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
+  private undoing(post: string, body: string, by?: Whose, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
     const rows = this.rows(post, by, why).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
@@ -96,14 +99,15 @@ export class UnreadEdits {
     return { doc, change };
   }
 
-  keep(post: string, whose?: string, why?: string): void {
+  keep(post: string, whose?: Whose, why?: string): void {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return;
     this.store.db.transaction(() => { for (const { id } of rows) this.store.db.query('DELETE FROM agent_edits WHERE id = ?').run(id); })();
     this.tell(post);
   }
 
-  takeBack(post: string, by = 'owner', whose?: string, why?: string): void {
+  /** Of several at once, for where one wrote over another it is only together that nothing of them stays. */
+  takeBack(post: string, by = 'owner', whose?: Whose, why?: string): void {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return;
     for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {

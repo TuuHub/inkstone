@@ -4919,7 +4919,9 @@ test('what happened while it was asked counts, and not how it was before', async
   const named = (await asked.getByRole('heading').textContent())!;
   const sent = page.waitForRequest(/\/take-back$/u);
   await sayYes(page, 'Revert');
-  expect(named).toContain((((await sent).postDataJSON()) as { by: string }).by);
+  const { by } = (await sent).postDataJSON() as { by: string[] };
+  expect(by.length).toBeGreaterThan(0);
+  for (const one of by) expect(named).toContain(one);
 });
 
 test('others write on while somebody has it as Markdown, and neither loses a word', async ({ inside: page, context }) => {

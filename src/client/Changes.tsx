@@ -155,9 +155,8 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const made = becameOf(post) || whys.join(' · ');
   const revert = async () => {
     const { by } = unread;
-    if (!await sureToRevert(by)) return;
     // Only of those that were named: another may have written while it was asked.
-    run((async () => { for (const one of by) await api.takeBack(post.id, one); })(), t('Reverted'));
+    if (await sureToRevert(by)) run(api.takeBack(post.id, by), t('Reverted'));
   };
   const decide = (
     <>

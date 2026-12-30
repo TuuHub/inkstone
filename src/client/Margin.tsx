@@ -327,9 +327,14 @@ function Entry({ remark, active, face, tools, waits = false, children }: Seen & 
   const answered = () => sync.remarks.filter(({ parent }) => parent === remark.id);
   const answers = answered();
   // The answers go with it, and those of others are not theirs to delete.
-  const goes = may('delete') || (mine && answers.every((answer) => isMine(world, answer)));
+  const goesWith = (all: Remark[]) => may('delete') || (mine && all.every((answer) => isMine(world, answer)));
+  const goes = goesWith(answers);
   const drop = async () => {
-    if (await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) remove(sync, 'remark', remark.id, { along: answered().map(({ id }) => id) });
+    if (!await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) return;
+    // Somebody can have answered while it was asked.
+    const all = answered();
+    if (goesWith(all)) remove(sync, 'remark', remark.id, { along: all.map(({ id }) => id) });
+    else say(t('Already answered'), { bad: true });
   };
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
