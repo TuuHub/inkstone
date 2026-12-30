@@ -64,10 +64,11 @@ test('what it reads meanwhile is not taken for what it wrote on', async () => {
   const read = readBoard(boards, 'post-turns', 'b', reader);
   await settle();
   await finish();
-  // It is told that somebody wrote where it would, or both stand there.
-  await changed.catch(() => {});
+  const said = await changed.then(() => '', (error: unknown) => String(error));
   await read;
-  expect(card()).toContain('Salt');
+  // It is told that somebody wrote where it would, and nothing of its own is written; or both stand there.
+  if (said) expect([said.includes('Salt'), card()]).toEqual([true, 'Rice\nSalt']);
+  else expect([card().includes('Salt'), card().includes('Beans')]).toEqual([true, true]);
 });
 
 test('what an earlier change learns is not taken for what the next one was written on', async () => {
@@ -80,9 +81,10 @@ test('what an earlier change learns is not taken for what the next one was writt
   const second = change('Rice\nPeas');
   await settle();
   await finish();
-  await first.catch(() => {});
-  await second.catch(() => {});
-  expect(card()).toContain('Salt');
+  await first;
+  const said = await second.then(() => '', (error: unknown) => String(error));
+  if (said) expect([said.includes('Salt'), card().includes('Salt'), card().includes('Beans'), card().includes('Peas')]).toEqual([true, true, true, false]);
+  else expect([card().includes('Salt'), card().includes('Peas')]).toEqual([true, true]);
 });
 
 test('a board with more words than are kept of one is still changed once it was read', async () => {

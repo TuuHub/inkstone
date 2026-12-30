@@ -405,6 +405,22 @@ test('taking an agent\'s change back keeps what a person wrote on what the agent
   expect(now().left).toBeUndefined();
 });
 
+test('taking an agent\'s change back keeps the code a person wrote in the html it put there', async () => {
+  const { post, canvas, now } = await boardPost('Coded on', [card('a', 0)]);
+  await change(post, { items: [{ id: 'h', kind: 'html', x: 300, y: 0, code: '<p>Theirs</p>' }] });
+  await canvas((items) => items.map((item) => (item.id === 'h' ? { ...item, code: '<p>Mine</p>' } : item)));
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(now().h?.code).toBe('<p>Mine</p>');
+});
+
+test('a card that was read and has since become html is not taken away unseen', async () => {
+  const { post, canvas, now, name } = await boardPost('Became code', [card('a', 0)]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => items.map((item) => ({ ...item, kind: 'html', code: '<p>Mine</p>' })));
+  expect((await change(post, { items: [{ id: 'a', gone: true }] })).error).toContain('<p>Mine</p>');
+  expect(now().a.code).toBe('<p>Mine</p>');
+});
+
 test('a write to a board is answered with the words as they now stand, and with what will look wrong on it', async () => {
   const { post, canvas, now, name } = await boardPost('Both said', [column('todo', 0, 'Todo'), { id: 'below', kind: 'card', x: 0, y: 320, text: 'Below' }]);
   await tool('read', { post, widget: name });
