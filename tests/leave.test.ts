@@ -32,7 +32,7 @@ const TAKES: Record<string, string> = {
   connect_site: 'site="" hook="" repository="" send_all stop_notifying="one" drop_key | space site hook repository repository_key branch generator place front notify try_notifying new_key',
   connect_storage: 'shrink | endpoint bucket key secret region folder public here again move',
   set_settings: 'authors=[{"id":"li"}] | name logo logo_is_ink accent languages translate authors font music credits comments',
-  set_preferences: '| accent tab_badge opens dates help_buttons sidebar_hides insert_menu_hides bar_hides post_list font text_size line_height line_width indent space_between_scripts focus markdown_mode length spelling smart_punctuation full_width_signs floating_tools reminders shortcuts author',
+  set_preferences: '| accent tab_badge opens dates help_buttons sidebar_hides insert_menu_hides bar_hides post_list font text_size line_height line_width indent space_between_scripts focus markdown_mode length spelling smart_punctuation full_width_signs floating_tools agent_changes join_reminders reminders shortcuts author',
   set_backups: 'keep=1 every="week" | every keep now',
   make_speech: 'out | post lang parts again',
   set_speech: '| model voice style pronunciation reads make_on_publish player try',
