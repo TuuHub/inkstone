@@ -40,8 +40,11 @@ export async function begin(page: Page): Promise<void> {
 }
 export const cardOf = (page: Page) => textOf(page).locator('.ed-widget').last();
 export const open = async (page: Page) => {
-  await cardOf(page).hover();
-  await cardOf(page).getByRole('button', { name: 'Edit', exact: true }).click();
+  // Until all of the page is there, it can move away from under the pointer.
+  await expect(async () => {
+    await cardOf(page).hover();
+    await cardOf(page).getByRole('button', { name: 'Edit', exact: true }).click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(dialogOf(page)).toBeVisible();
 };
 export const close = async (page: Page) => {

@@ -48,8 +48,11 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
     const draw = () => {
       frame = 0;
       if (!last) return;
-      const now = graph.clientToLocal(last.clientX, last.clientY);
-      onChange(over(does(from, now.x - begun.x, now.y - begun.y, last, was), items()), run);
+      const how = last;
+      // Drawn once: let go of, it does not do again what was taken back meanwhile.
+      last = null;
+      const now = graph.clientToLocal(how.clientX, how.clientY);
+      onChange(over(does(from, now.x - begun.x, now.y - begun.y, how, was), items()), run);
     };
     // Many things take a while to be drawn anew: once for each time that is shown.
     const move = (next: PointerEvent) => { last = next; frame ||= requestAnimationFrame(draw); };

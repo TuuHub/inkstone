@@ -88,13 +88,16 @@ const MADE = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{8,}(?:-[\da-f]{8}
 /** Those of a text. A date or another long number fits the shape too, and is somebody's words, unless it stands where only the server writes: `version`. */
 const madeIn = (text: string, sure = false): string[] => (text.match(MADE) ?? []).filter((one) => sure || !/^[\d-]+$/u.test(one));
 
+/** A title as the server looks for it (core/server/agents.ts). */
+const titled = (title: string) => title.toLowerCase().replace(/[《》〈〉「」『』“”"]/gu, '').replace(/\s+/gu, ' ').trim();
+
 /**
  * Each call with its task: the post it names, by id or title. One that names
  * none, such as `attach`, is of the task whose call first uses what it gave.
  */
 export function byTask(all: Kept[], posts: Record<string, string>, titles: Record<string, string>): Kept[] {
-  const named = new Map(Object.entries(posts).flatMap(([task, post]) => [[post, task], [titles[task] ?? task, task]]));
-  const out = all.map((one) => ('name' in one ? { ...one, task: named.get(String(one.input.post)) ?? null } : one));
+  const named = new Map(Object.entries(posts).flatMap(([task, post]) => [[post, task], [titled(titles[task] ?? task), task]]));
+  const out = all.map((one) => ('name' in one ? { ...one, task: named.get(String(one.input.post)) ?? named.get(titled(String(one.input.post))) ?? null } : one));
   // From the last: what a call gave may be used by one that is itself placed only by a later one.
   for (const [at, one] of [...out.entries()].reverse()) {
     if (!('name' in one) || one.task) continue;

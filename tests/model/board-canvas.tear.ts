@@ -148,11 +148,15 @@ function act(world: World, step: Act): void {
       const cell = world.desks[one].graph.getCellById(id ?? '') as CellNode | null;
       world.desks[one].live.step();
       cell?.setPosition(x + BOTH.indexOf(one), 0);
+      cell?.setSize(200 + BOTH.indexOf(one), 90);
       world.desks[one].live.flush();
     }
     if (id) world.moved.set(id, { by: new Set(BOTH), x });
     act(world, { op: 'hear', who });
     act(world, { op: 'undo', who });
+    // It is as large as somebody made it, and not as one that says nothing of it.
+    const now = readLive(map)!.items.find((item) => item.id === id) as Node | undefined;
+    if (now && ![100, 200, 201].includes(now.w)) world.wrong.push(['taking-back-takes-ones-own', `${id} is ${now.w} wide, which nobody made it`]);
     return;
   }
   // One thing goes further out than a board takes, and another a little along with it, by a key or under a hand that the board is followed beneath.
