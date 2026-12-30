@@ -207,7 +207,7 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
     const pages: Record<string, string> = {};
     for (const item of all.items) {
       if (item.kind !== 'html') continue;
-      if (isBoard(item.code!)) throw new WidgetError(`Item "${item.id}": a board does not go on a board`);
+      if (isBoard(codeIn(item.code!))) throw new WidgetError(`Item "${item.id}": a board does not go on a board`);
       const made = await make(item.code!);
       pages[item.id] = made.page;
       notes.push(...made.notes);

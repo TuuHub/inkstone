@@ -8,15 +8,20 @@ import { FLOWS_ABOUT } from './board-kinds/flows.ts';
 import { SHAPES_ABOUT } from './board-kinds/shapes.ts';
 
 /** What differs where whoever makes the board finds places for what is written without (core/src/shared/text/widget-guide.ts). */
-export interface Places { example: string; items: string; added: string }
+export interface Places { example: string; items: string; added: string; /** False where nothing takes an SVG apart. */ svg?: false }
 /** As this package makes boards: what is written is where it says it is. */
 const BY_HAND: Places = {
-  example: `\`{"board":1,"items":[{"id":"draft","kind":"card","x":0,"y":0,"text":"Draft\nBy Friday","tone":"blue"},{"id":"go","kind":"button","x":340,"y":24,"text":"Publish"},{"id":"l1","kind":"line","from":"draft","to":"go"}]}\``,
+  example: `\`{"board":1,"items":[{"id":"draft","kind":"card","x":0,"y":0,"text":"Draft\\nBy Friday","tone":"blue"},{"id":"go","kind":"button","x":340,"y":24,"text":"Publish"},{"id":"l1","kind":"line","from":"draft","to":"go"}]}\``,
   items: `- Each item has an \`id\` of its own and a \`kind\`. A later item lies on an earlier one. All but lines have \`x\` and \`y\`, their upper left corner, and may have \`w\` and \`h\`; one grows taller for its words. Leave 60 or more between things, and line them up by their middles.`,
   added: 'a new one is added',
+  svg: false,
 };
 
-export const guideWith = ({ example, items, added }: Places = BY_HAND): string => `A widget is one piece of an article that moves or can be played with: a chart to hover over, a slider that shows what a number does, a small drawing that explains something. It is made for one place in one text. You write its code; that is turned into a page of its own and shown in a frame, on any site.
+/** What is said of an SVG, where one is taken apart into items. */
+const DRAWING = `- Anything at all that can be drawn: \`"svg": "<svg viewBox=…>…</svg>"\` beside or instead of \`items\`. Each shape and each word in it becomes an item of its own that the person can move, colour and rewrite, by the \`id\` it has there, and each \`<g>\` a group. Shapes, paths, text, gradients, transforms, \`<use>\` and arrowheads are taken; clips, masks and filters are not. Prefer it to an \`html\` item, in which nothing can be taken hold of.
+`;
+
+export const guideWith = ({ example, items, added, svg }: Places = BY_HAND): string => `A widget is one piece of an article that moves or can be played with: a chart to hover over, a slider that shows what a number does, a small drawing that explains something. It is made for one place in one text. You write its code; that is turned into a page of its own and shown in a frame, on any site.
 
 ## What to write
 
@@ -49,12 +54,11 @@ For what is laid out in space, such as a flow, a plan, a map of ideas, a screen 
 ${example}
 
 ${items}
-- \`text\` is the words, its lines split by \`\n\`. What each kind makes of them, and how large it is: These come from the interface: \`card\` a title, then what it says (240 by 94). \`button\` (120 by 32) and \`tag\` (88 by 24) their label. \`list\` a title, then a row a line (240 by 120). \`segments\` one choice a line, the first chosen (240 by 32). \`switch\` what it turns on (220 by 48). \`field\` its label, then what is filled in (240 by 56). \`callout\` what to take note of (280 by 54). \`stat\` a number, then what it counts (160 by 94). \`person\` a name, then what they do (220 by 56). \`text\` words alone (200 by 24). \`heading\` (240 by 32). \`frame\` a titled area behind what belongs together; what lies wholly in it moves with it (360 by 240).
+- \`text\` is the words, its lines split by \`\\n\`. What each kind makes of them, and how large it is: These come from the interface: \`card\` a title, then what it says (240 by 94). \`button\` (120 by 32) and \`tag\` (88 by 24) their label. \`list\` a title, then a row a line (240 by 120). \`segments\` one choice a line, the first chosen (240 by 32). \`switch\` what it turns on (220 by 48). \`field\` its label, then what is filled in (240 by 56). \`callout\` what to take note of (280 by 54). \`stat\` a number, then what it counts (160 by 94). \`person\` a name, then what they do (220 by 56). \`text\` words alone (200 by 24). \`heading\` (240 by 32). \`frame\` a titled area behind what belongs together; what lies wholly in it moves with it (360 by 240).
 ${[DRAWN_ABOUT, SHAPES_ABOUT, CONTENT_ABOUT, CHARTS_ABOUT, FLOWS_ABOUT].join('\n')}
 - \`tone\` is \`gray\`, \`blue\`, \`green\`, \`yellow\`, \`orange\` or \`red\`, used for a meaning and left out otherwise. A component then looks like the rest of what the person uses.
 - What is drawn and is no component looks as you say, and any item can: \`fill\` (a CSS colour, \`none\` or \`linear-gradient(90deg, #fff, #000)\`), \`stroke\`, \`strokeWidth\`, \`strokeDash\` (\`"6 4"\`), \`radius\`, \`opacity\`, \`shadow\` (\`"0 4 16 rgb(0 0 0 / 0.2)"\`), \`rotate\` in degrees, \`color\`, \`fontSize\`, \`fontWeight\`, \`font\` (\`sans\`, \`serif\`, \`mono\`), \`align\`, \`"wrap": false\`, and \`group\`, a name that those taken hold of together share. Later items lie on earlier ones.
-- Anything at all that can be drawn: \`"svg": "<svg viewBox=…>…</svg>"\` beside or instead of \`items\`. Each shape and each word in it becomes an item of its own that the person can move, colour and rewrite, by the \`id\` it has there, and each \`<g>\` a group. Shapes, paths, text, gradients, transforms, \`<use>\` and arrowheads are taken; clips, masks and filters are not. Prefer it to an \`html\` item, in which nothing can be taken hold of.
-- A \`line\` has \`from\` and \`to\`, each an item's \`id\` or a point \`[x, y]\`, and may have \`text\`, \`fromSide\` and \`toSide\` (\`top\`, \`right\`, \`bottom\`, \`left\`), \`"head": false\` for no arrow, and \`"dashed": true\`. Give the sides to a line that goes back, so that it does not run along the one that came.
+${svg === false ? '' : DRAWING}- A \`line\` has \`from\` and \`to\`, each an item's \`id\` or a point \`[x, y]\`, and may have \`text\`, \`fromSide\` and \`toSide\` (\`top\`, \`right\`, \`bottom\`, \`left\`), \`"head": false\` for no arrow, and \`"dashed": true\`. Give the sides to a line that goes back, so that it does not run along the one that came.
 - A component the board needs and does not have is brought by the board: \`"parts":{"price":{"html":"<div class=\\"ink-card\\"><h3>{title}</h3><p>{body}</p></div>","w":200,"h":96}}\`, then \`{"id":"a","kind":"price",…}\`. \`{title}\` is the first line of \`text\` and \`{body}\` the others. It is HTML without scripts; style it with the classes \`ink-card\`, \`button\`, \`chip\`, \`row\`, \`field\` and the variables of the interface, such as \`var(--ink-2)\` and \`var(--radius-m)\`. The person can add more of it from the canvas.
 - An \`html\` item has \`code\`, HTML or a component as above, for what none of the kinds above can be: something to play with, a drawing of your own.
 

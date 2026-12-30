@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 
-import { changesIn, codeIn, kindOf, makeWidget, mergeChanges, withChanges, withoutChanges, type Change, type Changes, policyFor, renew, roomFor, runs, titleOf, WidgetError, widgetMaker, WIDTHS } from '../src/index.ts';
+import { changesIn, codeIn, GUIDE, kindOf, makeWidget, mergeChanges, withChanges, withoutChanges, type Change, type Changes, policyFor, renew, roomFor, runs, titleOf, WidgetError, widgetMaker, WIDTHS } from '../src/index.ts';
+import { boardFrom } from '../src/board.ts';
+import { guideWith } from '../src/guide.ts';
 
 const COUNTER = `import { useState } from 'react';
 import { Heart, Moon as Night } from 'lucide-react';
@@ -184,4 +186,21 @@ test('a comment is only taken for changes where it is the last line by itself', 
   const from = performance.now();
   expect(withoutChanges(long)).toBe(long);
   expect(performance.now() - from).toBeLessThan(200);
+});
+
+test('a board does not go on a board, however its code is written', async () => {
+  const make = widgetMaker({ read: async (file) => new TextEncoder().encode(FILES[file]) });
+  const inner = JSON.stringify({ board: 1, items: [] });
+  for (const code of [inner, `\`\`\`json\n${inner}\n\`\`\``, `Here:\n\n\`\`\`\r\n${inner}\r\n\`\`\``]) {
+    expect((await wrong(make(JSON.stringify({ board: 1, items: [{ id: 'in', kind: 'html', x: 0, y: 0, code }] })))).message).toBe('Item "in": a board does not go on a board');
+  }
+});
+
+test('the guide shows a board that can be taken as it stands, and offers only what is taken', async () => {
+  const [, example] = /\n`(\{"board".*\})`\n/u.exec(GUIDE)!;
+  expect(boardFrom(example!).items).toHaveLength(3);
+  expect(GUIDE).toContain('lines split by `\\n`');
+  // Nothing here takes an SVG apart, which the server does.
+  expect(GUIDE).not.toContain('"svg"');
+  expect(guideWith({ example: '', items: '', added: '' })).toContain('"svg": ');
 });
