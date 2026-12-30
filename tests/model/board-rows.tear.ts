@@ -3,7 +3,8 @@
 // takes some out and ticks them. What is written shows here late.
 //
 // Covers: a press or a drag does what it does to the row that was pressed, or to nothing; a box
-// that another ticked meanwhile is not unticked again.
+// that another ticked meanwhile is not unticked again; a row that is moved goes where it was let
+// go, and no other goes anywhere.
 // Bounds: one list of up to six rows with words of their own, journeys of eight steps. The graph
 // and the page are stand-ins that draw each row twenty high; what a tick and a move do to the
 // words is that of widgets/board-rows.ts.
@@ -27,7 +28,7 @@ const linesOf = (text: string) => { const lines = text.split('\n'); return rowsO
 const words = (line: string) => line.slice(4);
 const done = (line: string) => line.startsWith('[x]');
 
-type Act = { op: 'press' | 'drag' | 'add' | 'take' | 'tick'; at: number } | { op: 'show' | 'release' };
+type Act = { op: 'press' | 'drag' | 'add' | 'take' | 'tick' | 'release'; at: number } | { op: 'show' };
 
 function open() {
   heard.clear();
@@ -63,8 +64,15 @@ function open() {
     move: (from, to) => {
       only(linesOf(world.said)[from.row] ?? '', 'moved');
       const all = moved('checklist', { text: world.said, row: from.row }, { text: world.said, row: to.row }, true);
-      for (const { at, gone, put } of all?.from ?? []) world.said = world.said.slice(0, at) + put + world.said.slice(at + gone);
+      if (!all) return;
+      const before = linesOf(world.said).map(words);
+      // Taken out, and then put in: in one list both are done to the same words.
+      for (const { at, gone, put } of [...all.from, ...all.to]) world.said = world.said.slice(0, at) + put + world.said.slice(at + gone);
       world.shown = world.said;
+      const [one] = before.splice(from.row, 1);
+      before.splice(to.row > from.row ? to.row - 1 : to.row, 0, one!);
+      const after = linesOf(world.said).map(words);
+      if (after.join() !== before.join()) world.wrong.push(['a-moved-row-goes-where-it-was-let-go', `${after.join()}, not ${before.join()}`]);
     },
   });
   return world;
@@ -92,7 +100,8 @@ function act(world: World, step: Act): void {
     }
     case 'release': {
       if (!world.held) break;
-      heard.get('pointerup')!({ clientX: 60, clientY: world.held.drag ? 0 : world.held.y });
+      // What was dragged is let go before any of the rows, or after the last.
+      heard.get('pointerup')!({ clientX: 60, clientY: world.held.drag ? step.at * HIGH + 1 : world.held.y });
       world.held = null;
       break;
     }
@@ -112,7 +121,7 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
   hosts: { desk },
   state: () => ({}),
   choices: (): Choice<Act>[] => [
-    choice<Act>({ op: 'show' }, 4), choice<Act>({ op: 'release' }, 6),
+    choice<Act>({ op: 'show' }, 4), ...[0, 1, 2, 3].map((at) => choice<Act>({ op: 'release', at }, 2)),
     ...[0, 1, 2].flatMap((at) => (['press', 'drag', 'add', 'take', 'tick'] as const).map((op) => choice<Act>({ op, at }, 2))),
   ],
   act: (world, step) => { world.hosts.desk.send(step); },
