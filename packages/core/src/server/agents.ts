@@ -1263,7 +1263,15 @@ export class Agents {
         post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
-        reader: { knows: (body) => { const had = this.seen.boards(agent.id, body); return (board) => had.get(board) ?? null; }, saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words) },
+        reader: {
+          knows: (body) => {
+            const had = this.seen.boards(agent.id, body);
+            // What it last read of a board says more than the code it once wrote for it.
+            return (board, file) => { const [drawn, read] = [this.seen.drawn(agent.id, file), had.get(board)]; return drawn || read ? { ...drawn, ...read } : null; };
+          },
+          saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words),
+        },
+        drew: (file, words) => this.seen.drew(agent.id, file, words),
       }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),

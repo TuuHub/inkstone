@@ -3,8 +3,10 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { changeBoard, readBoard, type Reader, type Words } from '#core/server/boards.ts';
+import { changeBoard, readBoard, type Known, type Reader } from '#core/server/boards.ts';
+import { BESIDE } from '#core/server/db.ts';
 import { openDatabase } from '#core/server/machine.ts';
+import { Seen } from '#core/server/seen.ts';
 import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
 import type { Widgets } from '#core/server/widgets.ts';
@@ -36,7 +38,7 @@ function open() {
     node.setAttribute('src', keep(code).src);
     texts.fragment(first).push([node]);
   })!, 'owner');
-  let known: Words | null = null;
+  let known: Known | null = null;
   const reader: Reader = { knows: () => { const at = known; return () => at; }, saw: (_, __, words) => { known = words; } };
   /** The owner writes in the card. */
   const owner = (text: string) => {
@@ -81,4 +83,26 @@ test('what an earlier change learns is not taken for what the next one was writt
   await first.catch(() => {});
   await second.catch(() => {});
   expect(card()).toContain('Salt');
+});
+
+test('a board with more words than are kept of one is still changed once it was read', async () => {
+  const { boards, owner, finish, card } = open();
+  // Room for a sum of each, and not for the words.
+  const db = Object.assign(openDatabase(':memory:'), { most: BESIDE + 100 });
+  const seen = new Seen(db);
+  const reader: Reader = { knows: (body) => { const had = seen.boards('wren', body); return (board) => had.get(board) ?? null; }, saw: (body, board, words) => { seen.sawBoard('wren', body, board, words); } };
+  const change = async (text: string) => {
+    const under = changeBoard(boards, 'post-turns', 'b', { items: [{ id: 'c', text }] }, 'wren', undefined, reader);
+    const said = under.then(() => '', (error: unknown) => String(error));
+    await finish();
+    return said;
+  };
+  owner('Rice\n'.repeat(40));
+  await readBoard(boards, 'post-turns', 'b', reader);
+  expect(seen.boards('wren', 'post-turns').get('b')!.c!.text).toEqual({ sum: expect.any(String) });
+  expect(await change('Beans\n'.repeat(40))).toBe('');
+  owner('Salt\n'.repeat(40));
+  expect(await change('Peas')).toContain('Salt');
+  expect(await change('Peas')).toBe('');
+  expect(card()).toBe('Peas');
 });

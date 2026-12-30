@@ -409,7 +409,7 @@ export interface Operations {
     block?: string;
   }, how?: How): Promise<{ deleted: boolean; can_be_restored_for_days?: number }>;
 
-  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind and is placed for you without x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones nothing is written and you are told what stands there. "covers" lists what the change made overlap. */
+  /** Changes a board that stands in a post, also while people are on it, and they see it at once. board is {"items":[…]} with only what is to be other than it is: an item with a known id changes in the fields named, null takes one back to how it is without, a new one needs kind and is placed for you without x and y, {"id":"…","gone":true} takes one away. With "id" beside items, which board, where a post has several. Read it first, with read_widget and post: words are written on top of what you read, and what others wrote since stays. "now" in the answer is how those stand; where both rewrote the same ones, or you would replace words you have not read, nothing is written and you are told what stands there. "covers" lists what the change made overlap. */
   edit_board(input: {
     /** The post it stands in: its id, its slug, or its title. */
     post: string;

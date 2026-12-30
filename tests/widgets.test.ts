@@ -302,6 +302,44 @@ const column = (id: string, x: number, ...lines: string[]) => ({ id, kind: 'kanb
 const wordsOn = (now: () => Record<string, any>, id: string) => String(now()[id]?.text ?? '').split('\n');
 const write = (items: any[], id: string, text: string) => items.map((item) => (item.id === id ? { ...item, text } : item));
 
+test('an agent neither rewrites nor takes away words it was never shown, and is told them', async () => {
+  const { post, now, name, arrived } = await boardPost('Unread', [card('a', 0, { text: 'Rice\nSalt' }), card('b', 300), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }, { id: 'h', kind: 'html', x: 600, y: 0, code: '<p>Kept</p>' }]);
+  const bo = app.auth.addAgent('Cy', 'write')!.key;
+  const says = async (verb: string, args: object) => {
+    const { result } = await (await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) })).json() as { result: { content: { text: string }[]; isError?: boolean } };
+    return { refused: Boolean(result.isError), said: result.content[0]!.text };
+  };
+  const does = (items: object[]) => says('write', { post, board: { items } });
+  for (const [items, told] of [
+    [[{ id: 'a', text: 'Rice' }], 'Salt'],
+    [[{ id: 'b', gone: true }], 'Then'],
+    [[{ id: 'h', kind: 'card' }], 'Kept'],
+  ] as const) {
+    expect(await does([...items])).toMatchObject({ refused: true, said: expect.stringContaining(told) });
+  }
+  expect(arrived).toHaveLength(0);
+  // What leaves the words alone, and what is new, needs no reading.
+  expect((await does([{ id: 'a', x: 8 }, { id: 'n', kind: 'card', text: 'New' }])).refused).toBe(false);
+  // Told how it stands, the same again goes through.
+  expect((await does([{ id: 'a', text: 'Rice' }])).refused).toBe(false);
+  expect((await does([{ id: 'b', gone: true }])).refused).toBe(false);
+  expect(Object.keys(now()).toSorted()).toEqual(['a', 'h', 'n']);
+  // Read by the address the text has for it, the code is as good as read.
+  const eve = app.auth.addAgent('Eve', 'write')!.key;
+  const asks = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${eve}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.json() as Promise<{ result: { isError?: boolean } }>);
+  const [address] = await srcs(post);
+  await asks('read', { widget: address });
+  expect((await asks('write', { post, board: { items: [{ id: 'a', text: 'Barley' }] } })).result.isError).toBeFalsy();
+  expect(now().a.text).toBe('Barley');
+  expect(name).toBeTruthy();
+});
+
+test('an agent writes on a board it has just drawn without reading it first', async () => {
+  const { post, now } = await boardPost('Just drawn', [card('a', 0), card('b', 300)]);
+  expect((await change(post, { items: [{ id: 'a', text: 'Then' }, { id: 'b', gone: true }] })).error).toBeUndefined();
+  expect(Object.keys(now())).toEqual(['a']);
+});
+
 test('an agent writes on top of what it read: what a person wrote since stays, and where both rewrote a word it is told', async () => {
   const { post, canvas, now, name } = await boardPost('Together', [column('todo', 0, 'Todo', 'Cover'), { id: 'n', kind: 'note', x: 300, y: 0, text: 'Out on 15 May' }]);
   await tool('read', { post, widget: name });
@@ -460,8 +498,9 @@ test('taking back one agent\'s change takes it out of the picture too, whatever 
   const { post, src, name } = await boardPost('Taken back', [card('a', 0), card('b', 300)]);
   await change(post, { items: [{ id: 'a', text: 'Mine' }] });
   const bo = app.auth.addAgent('Bo', 'write')!.key;
-  const said = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: { post, why: 'Also', board: { items: [{ id: 'b', text: 'Theirs' }] } } } };
-  await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify(said) });
+  const says = (params: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }) });
+  await says({ name: 'read', arguments: { post, widget: name } });
+  await says({ name: 'write', arguments: { post, why: 'Also', board: { items: [{ id: 'b', text: 'Theirs' }] } } });
   expect((await tool('undo', { post, by: 'Ada' })).error).toBeUndefined();
   const kept = (await boardAt(src())).items.map((item) => item.text);
   expect(kept).toEqual(['A', 'Theirs']);

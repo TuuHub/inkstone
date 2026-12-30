@@ -3,18 +3,20 @@
 // same document as the text: a change goes into that map field by field, so what
 // is not named stays theirs, and it reaches every open canvas as one update
 // together with the new picture in the text. Words are written on top of what
-// the agent last had before it, so that it drops none that it has not seen.
+// the agent last had before it, so that it drops none that it has not seen: of
+// an item it was never shown, it neither rewrites nor takes away the words.
 
 import * as Y from 'yjs';
 
 import { mergeText } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
-import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item } from '../../../widgets/src/board.ts';
+import { boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../widgets/src/board.ts';
 import { joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
 import { placed, spelled } from './board-place.ts';
 import { Mistake, missing } from './mistake.ts';
+import { sumOf } from './seen.ts';
 import type { Store } from './store.ts';
 import type { Texts } from './text.ts';
 import type { Widgets } from './widgets.ts';
@@ -23,14 +25,19 @@ export interface Boards { store: Store; texts: Texts; widgets: Widgets }
 
 /** What people write on the things of a board, by the thing. */
 export type Words = Record<string, { text?: string; code?: string }>;
+/** The same as it is remembered: of a board with too many words to keep, only a sum of each. */
+export type Known = Record<string, { text?: string | { sum: string }; code?: string | { sum: string } }>;
 /** What one agent last had before it of the words on a board. */
 export interface Reader {
-  /** Of each board of a text, as it is this moment: what the agent learns later is not in it. */
-  knows: (body: string) => (board: string) => Words | null;
-  saw: (body: string, board: string, words: Words) => void;
+  /**
+   * Of each board of a text, as it is this moment: what the agent learns later is
+   * not in it. `file`: the picture that stands there, whose code it may have written itself.
+   */
+  knows: (body: string) => (board: string, file: string) => Known | null;
+  saw: (body: string, board: string, words: Known) => void;
 }
 const WRITTEN = ['text', 'code'] as const;
-const wordsOf = (board: Board): Words => Object.fromEntries(board.items.map((item) => [item.id, { text: item.text ?? '', ...('code' in item && item.code ? { code: item.code } : {}) }]));
+export const wordsOf = (board: Board): Words => Object.fromEntries(board.items.map((item) => [item.id, { text: item.text ?? '', ...('code' in item && item.code ? { code: item.code } : {}) }]));
 
 /** One board of a text, and each place it stands in. */
 interface Standing { id: string; code: string; title: string; places: Y.XmlElement[] }
@@ -108,25 +115,33 @@ function patched(before: Board, said: unknown): Board {
  * same words nothing is written. `told`: what stands there now and is other than
  * what the agent said, for it to hear. `clashed`: what stood in the way.
  */
-function against(knew: Words, now: Board, said: unknown): { said: unknown; told: Words; clashed: Words } {
+function against(knew: Known, now: Board, said: unknown): { said: unknown; told: Words; clashed: Words } {
   const [told, clashed]: [Words, Words] = [{}, {}];
   const items = (said as { items?: unknown } | null)?.items;
   if (!Array.isArray(items)) return { said, told, clashed };
   const there = new Map(now.items.map((item) => [item.id, item as Item & { code?: string }]));
+  /** What it was shown of a field, where it was. */
+  const shown = (id: string, field: (typeof WRITTEN)[number]) => (Object.hasOwn(knew, id) ? knew[id]![field] : undefined);
+  /** Whether it has not been shown what stands there now, so that it may not know what it would drop. */
+  const unseen = (id: string, field: (typeof WRITTEN)[number], theirs: string) => {
+    const was = shown(id, field);
+    if (was === undefined) return theirs !== '';
+    return typeof was === 'string' ? was !== theirs : was.sum !== sumOf(theirs).sum;
+  };
   const next = items.map((one: unknown) => {
     const { id } = (one ?? {}) as { id?: unknown };
     const current = typeof id === 'string' ? there.get(id) : undefined;
-    if (!current || !Object.hasOwn(knew, current.id)) return one;
+    if (!current) return one;
     const item = { ...(one as Record<string, unknown>) };
     for (const field of WRITTEN) {
-      const was = knew[current.id]![field];
       const theirs = current[field] ?? '';
-      if (was === undefined || was === theirs) continue;
-      // Taken away, it would take along what the agent never saw.
-      if (item.gone === true) { (clashed[current.id] ??= {})[field] = theirs; continue; }
+      if (!unseen(current.id, field, theirs)) continue;
+      // Taken away, or made a thing that has no code, it would take along what the agent never saw.
+      if (item.gone === true || (field === 'code' && item.kind !== undefined && item.kind !== 'html')) { (clashed[current.id] ??= {})[field] = theirs; continue; }
       const mine = item[field] === null ? '' : item[field];
       if (typeof mine !== 'string' || mine === theirs) continue;
-      const merged = mergeText(was, mine, theirs, { lines: true });
+      const was = shown(current.id, field);
+      const merged = typeof was === 'string' ? mergeText(was, mine, theirs, { lines: true }) : null;
       if (merged === null) (clashed[current.id] ??= {})[field] = theirs;
       else if (merged !== mine) {
         item[field] = merged || null;
@@ -135,12 +150,20 @@ function against(knew: Words, now: Board, said: unknown): { said: unknown; told:
     }
     return item;
   });
+  // A line goes with what it joined, and what is written on it goes along.
+  const named = new Map((next as { id?: unknown }[]).map((item) => [item?.id, item as { gone?: unknown; from?: unknown; to?: unknown }]));
+  for (const line of now.items) {
+    if (line.kind !== 'line' || named.get(line.id)?.gone === true) continue;
+    const { from = (line as Line).from, to = (line as Line).to } = named.get(line.id) ?? {};
+    const theirs = line.text ?? '';
+    if ([from, to].some((end) => typeof end === 'string' && named.get(end)?.gone === true) && unseen(line.id, 'text', theirs)) (clashed[line.id] ??= {}).text = theirs;
+  }
   return { said: { ...(said as object), items: next }, told, clashed };
 }
 
 /** What the agent has before it now: what it knew, and what it has just said or been told. */
-function learned(knew: Words | null, said: unknown): Words {
-  const all: Words = { ...knew };
+function learned(knew: Known | null, said: unknown): Known {
+  const all: Known = { ...knew };
   for (const item of ((said as { items?: unknown }).items ?? []) as Record<string, unknown>[]) {
     const id = item.id as string;
     if (item.gone === true) { delete all[id]; continue; }
@@ -149,7 +172,7 @@ function learned(knew: Words | null, said: unknown): Words {
   return all;
 }
 
-const sayClash = (clashed: Words): string => `Somebody else wrote there since you read it, where you would write. Nothing was written. It now says: ${JSON.stringify(clashed)}. Send your change again with theirs in it`;
+const sayClash = (clashed: Words): string => `You have not read what stands where you would write, or somebody else has written there since. Nothing was written. It now says: ${JSON.stringify(clashed)}. Send your change again with theirs in it`;
 
 /** As short as it can be said: without the sizes that every one of a kind has. */
 const short = (board: Board): string => boardCode({
@@ -256,9 +279,10 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
       const board = pick(standing(texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
-      const knew = said === null ? null : had?.(board.id) ?? null;
+      const file = nameOf(board.places[0]!);
+      const knew = said === null ? null : had?.(board.id, file) ?? null;
       // Changes it sent before this one may have told it more by now: that is added to, never written on.
-      const latest = () => reader?.knows(body)(board.id) ?? null;
+      const latest = () => reader?.knows(body)(board.id, file) ?? null;
       const work = () => {
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;

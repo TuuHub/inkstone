@@ -3,7 +3,7 @@
 
 import { createHash } from 'node:crypto';
 
-import type { Words } from './boards.ts';
+import type { Known } from './boards.ts';
 import { BESIDE, type Database } from './db.ts';
 
 const KEPT = 20;
@@ -14,6 +14,9 @@ const LISTED = 1000;
 /** `since`: the fields that it was shown later than the rest. */
 interface Look { at: string; sync: number; since: Record<string, number> }
 const of = (fields: string[], sync: number) => Object.fromEntries(fields.map((field) => [field, sync]));
+/** Stands for words where they are not kept: enough to tell whether they are still the same. */
+export const sumOf = (words: string) => ({ sum: createHash('sha256').update(words).digest('hex').slice(0, 16) });
+const sums = (words: Known): Known => Object.fromEntries(Object.entries(words).map(([id, fields]) => [id, Object.fromEntries(Object.entries(fields).map(([field, had]) => [field, typeof had === 'string' ? sumOf(had) : had]))]));
 
 /** What each agent last had before it of a text, and of the fields of a record. */
 export class Seen {
@@ -70,16 +73,28 @@ export class Seen {
   looked = (agent: string, id: string): Look | null => this.kept(agent, `${id}:fields`);
 
   /** The words it last had before it on each board of a text. */
-  boards(agent: string, body: string): Map<string, Words | null> {
+  boards(agent: string, body: string): Map<string, Known | null> {
     const from = `${body}:board:`;
     // All that begin so: `;` comes right after `:`.
     const rows = this.db.query<{ body: string; blocks: string }, [string, string, string]>('SELECT body, blocks FROM seen WHERE agent = ? AND body >= ? AND body < ?').all(agent, from, `${body}:board;`);
-    return new Map(rows.map((row) => [row.body.slice(from.length), JSON.parse(row.blocks) as Words | null]));
+    return new Map(rows.map((row) => [row.body.slice(from.length), JSON.parse(row.blocks) as Known | null]));
   }
-  sawBoard(agent: string, body: string, board: string, words: Words): void {
-    // Where a row holds no more, the board is taken as never read.
+  sawBoard(agent: string, body: string, board: string, words: Known): void {
+    this.words(agent, `${body}:board:${board}`, words);
+  }
+
+  /** The words of a board whose code it wrote or read, by the file that code is kept in. */
+  drawn = (agent: string, file: string): Known | null => this.kept(agent, `drawn:${file}`);
+  drew(agent: string, file: string, words: Known): void {
+    this.words(agent, `drawn:${file}`, words);
+  }
+
+  private words(agent: string, what: string, words: Known): void {
+    // Where a row holds no more, sums stand for the words: a board that large can still be changed.
     const most = (this.db.most ?? Infinity) - BESIDE;
-    this.put(agent, `${body}:board:${board}`, new TextEncoder().encode(JSON.stringify(words)).length > most ? null as never : words);
+    const fits = (value: Known) => new TextEncoder().encode(JSON.stringify(value)).length <= most;
+    const short = fits(words) ? words : sums(words);
+    this.put(agent, what, fits(short) ? short : null as never);
   }
 
   /** These were in a list it was shown. */
