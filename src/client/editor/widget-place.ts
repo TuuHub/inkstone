@@ -28,12 +28,17 @@ function widgets(editor: Editor, at: number): Found[] {
 export function widgetPlace(text: () => Editor, at: number): (own: string) => Found | null {
   const title = String(text().state.doc.nodeAt(at)?.attrs.title ?? '');
   const followed = whereabouts({ get state() { return text().state; } }, at);
+  const node = text().state.doc.nodeAt(at);
+  const first = node ? widgetName(String(node.attrs.src)) : null;
+  // A copy that stood here from the start is called the same, so that name does not say which one was opened.
+  const copied = widgets(text(), at).filter((one) => one.name === first).length > 1;
   return (own) => {
     const all = widgets(text(), at);
     const pos = followed();
     const there = all.find((one) => one.pos === pos);
     if (there?.name === own) return there;
     // One put in place of another in a single step may be left what stood for it. Its name tells them apart.
-    return all.find((one) => one.name === own) ?? (there?.title === title ? there : null);
+    const named = copied && own === first ? undefined : all.find((one) => one.name === own);
+    return named ?? (there?.title === title ? there : null);
   };
 }

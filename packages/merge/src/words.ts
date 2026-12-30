@@ -96,15 +96,20 @@ export function edits(was: string, now: string): Edit[] {
   for (const { from, to, put } of spots(a, b, false)) {
     const start = upTo(from);
     const words = to - from === put.length ? put.map((next, index) => [inWords(a[from + index]!), inWords(next)] as const) : null;
-    if (words?.every(([old, next]) => alike(old, next))) {
+    if (words) {
+      // Each pair by itself: one that is another line now says nothing about the one beside it.
       let begin = start;
-      for (const [old, next] of words) {
-        let [token, offset] = [0, begin];
-        for (const spot of spots(old, next, false)) {
-          while (token < spot.from) offset += old[token++]!.length;
-          found.push({ at: offset, gone: old.slice(spot.from, spot.to).join('').length, put: spot.put.join('') });
+      for (const [index, [old, next]] of words.entries()) {
+        const long = a[from + index]!.length;
+        if (!alike(old, next)) found.push({ at: begin, gone: long, put: put[index]! });
+        else {
+          let [token, offset] = [0, begin];
+          for (const spot of spots(old, next, false)) {
+            while (token < spot.from) offset += old[token++]!.length;
+            found.push({ at: offset, gone: old.slice(spot.from, spot.to).join('').length, put: spot.put.join('') });
+          }
         }
-        begin += old.join('').length;
+        begin += long;
       }
     } else found.push({ at: start, gone: upTo(to) - start, put: put.join('') });
   }
