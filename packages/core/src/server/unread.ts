@@ -26,6 +26,7 @@ const docOf = (...updates: Uint8Array[]): Y.Doc => {
   for (const update of updates) Y.applyUpdate(doc, update);
   return doc;
 };
+const codeOf = (item: Item | undefined): string => (item && 'code' in item ? item.code ?? '' : '');
 /** The things of a board by their id, as a state of the document has them. */
 const thingsOf = (doc: Y.Doc, name: string): Map<string, Item> => new Map(readLive(doc.getMap(name))?.items.map((item) => [item.id, item]));
 
@@ -45,7 +46,7 @@ function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
     for (const [id, item] of did) {
       const [then, made, stands] = [was.get(id), item.text ?? '', words.get(id)];
       if (stands === undefined) continue;
-      if (!then) { if (stands !== made) written.add(id); }
+      if (!then) { if (stands !== made || codeOf(current.get(id)) !== codeOf(item)) written.add(id); }
       else if ((then.text ?? '') !== made) words.set(id, mergeKept(made, then.text ?? '', stands).text);
     }
   }

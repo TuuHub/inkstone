@@ -2,7 +2,8 @@
 // put together at random, out of what has broken such things before, are read (`boardFrom`),
 // drawn (`partHtml`) and taken in as a browser does: nothing in them runs, leads away, fetches
 // from elsewhere or gets out of its attribute, and what was read is read again as the same.
-// The same for pictures given as SVG (`fromSvg`), all of which has to be a board.
+// The same for pictures given as SVG (`fromSvg`), all of which has to be a board, and none of
+// which holds up whoever takes it apart, however its copies and its styles are put together.
 //
 // Not here: an `html` item, which runs in a frame of its own (tests/browser/board.browser.ts).
 import { parseFragment } from 'parse5';
@@ -79,6 +80,19 @@ for (let run = 0; run < 4000; run += 1) {
   try {
     for (const one of boardFrom(JSON.stringify({ board: 1, items })).items) if (one.kind !== 'line') look(parseFragment(partHtml(one as never)) as Tag, JSON.stringify(one));
   } catch (error) { note('a-picture-is-a-board', `${String(error)} of ${svg}`); }
+}
+
+/** Groups that draw one another again, and themselves, and long runs that nothing closes. */
+const copies = () => Array.from({ length: 20 + next(6) }, (_, at) => `<g id="c${at}">${at ? Array.from({ length: 2 }, () => `<use href="#c${next(8) ? at - 1 : next(at + 1)}"/>`).join('') : '<rect width="1" height="1"/>'}</g>`).join('');
+const run_ = () => pick(['a', 'a(', '/*', ' ', '1 ', 'url(#a ', '{', '<tspan>a</tspan>', '<g>', '<a>']).repeat(20_000 + next(20_000));
+const long = () => { const said = run_(); if (/^<[ga]>/u.test(said)) return said; return pick([`<style>${said}</style>`, `<rect width="9" height="9" transform="${said}" fill="${said}"/>`, `<g stroke="red" stroke-dasharray="${said}">${'<rect width="9" height="9"/>'.repeat(1500)}</g>`, `<text>${said}</text>`]); };
+for (let run = 0; run < 24; run += 1) {
+  const svg = `<svg viewBox="0 0 100 100">${run % 2 ? copies() : long()}<rect width="9" height="9"/></svg>`;
+  const began = performance.now();
+  // Refused is as good, if it is soon and said in words.
+  try { pieces(svg, { y: 0, taken: new Set() }); } catch (error) { if (!(error instanceof BoardError)) note('it-is-refused-in-words', `${String(error)} of ${svg}`); }
+  const took = performance.now() - began;
+  if (took > 5000) { note('a-picture-holds-nothing-up', `${Math.round(took)} ms for ${svg}`); break; }
 }
 
 console.log(`${read} boards read and drawn, ${refused} refused, ${taken} pictures taken apart; ${broke.size} rules broken`);

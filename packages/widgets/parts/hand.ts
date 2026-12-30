@@ -13,7 +13,7 @@
 //           { type, do: 'color', what: 'fill' | 'ink', value }
 //           { type, do: 'add', kind: 'text' | 'box' | 'arrow', text }
 
-import type { Change } from '../src/changes.ts';
+import { asChanges, LONGEST, type Change } from '../src/changes.ts';
 import { lay } from './lay.ts';
 
 const TALK = 'inkstone-hand';
@@ -82,7 +82,9 @@ let serial = 0;
 const root = () => document.body.querySelector<HTMLElement>(':scope > *:not(script):not(style)') ?? document.body;
 const addedKey = (element: Element | null) => (element as HTMLElement | null)?.dataset?.inkstoneAdd;
 const addedOf = (element: Element) => laid.list.find((one): one is Added => one.op === 'add' && one.key === addedKey(element));
-const remember = () => { history.push(JSON.stringify(laid.list)); ahead = []; };
+/** What is being given a colour, for as long as nothing else is done. */
+let colouring: { of: Drawn; what: string } | null = null;
+const remember = () => { history.push(JSON.stringify(laid.list)); ahead = []; colouring = null; };
 const say = (what: Record<string, unknown>) => parent.postMessage({ type: TALK, ...what }, '*');
 const isArrow = (element: Element) => addedOf(element)?.kind === 'arrow';
 const round = (value: number) => Math.round(value * 10) / 10;
@@ -93,7 +95,9 @@ const opened = document.createElement('style');
 opened.textContent = '*{pointer-events:auto!important}';
 const clear = (color: string) => !color || color === 'none' || color === 'transparent' || /rgba\([^)]*,\s*0\)$/u.test(color);
 function seen(element: Element): element is Drawn {
-  if (element === document.body || element === document.documentElement || element === root() || layer.contains(element) || element.localName === 'svg') return false;
+  if (element === document.body || element === document.documentElement || layer.contains(element) || element.localName === 'svg') return false;
+  // What holds all of it is no thing of its own. One paragraph that is all there is, is.
+  if (element === root() && (element.id === 'root' || ![...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()))) return false;
   // What lies under nearly all of it is the ground it is drawn on.
   const size = element.getBoundingClientRect();
   if (size.width * size.height > innerWidth * innerHeight * 0.75) return false;
@@ -167,7 +171,6 @@ function frame() {
   const box = selected.getBoundingClientRect();
   Object.assign(proxy.style, { display: 'block', left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px` });
 }
-let colouring: { of: Drawn; what: string } | null = null;
 function select(element: Drawn | null) {
   colouring = null;
   selected = element;
@@ -432,9 +435,16 @@ function type(node: Text) {
     frame();
     tell();
   };
+  // What stands around the words counts too: more than this would not be read again.
+  input.maxLength = LONGEST - (node.data.length - node.data.trim().length);
   input.addEventListener('keydown', (event) => {
     event.stopPropagation();
     if (event.isComposing) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      done(true);
+      say({ is: 'save' });
+    }
     if (event.key === 'Enter') done(true);
     if (event.key === 'Escape') done(false);
   });
@@ -536,8 +546,15 @@ const commands: Record<string, (asked: Asked) => void> = {
   },
 };
 
+/** The page around takes only what can be read again. What would be left out is undone here, where it is seen. */
+function fit() {
+  const read = asChanges({ width: laid.width, list: laid.list });
+  const last = read && read.list.length === laid.list.length ? undefined : history.pop();
+  if (last) { laid.set(JSON.parse(last) as Change[]); selected = null; colouring = null; frame(); }
+}
 let last = '';
 function tell() {
+  fit();
   const at = selected?.getBoundingClientRect();
   const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
   const said = JSON.stringify(state);

@@ -16,6 +16,8 @@ export const isParts = (type: Plot): boolean => type === 'pie' || type === 'funn
 interface Datum { label: string; said: string; value: number | null }
 /** What stands for a number that could not be read: never 0, which would be taken for one. */
 export const NONE = '—';
+/** What stands where there is no number, which names no series. */
+const EMPTY = /^(?:[-—–−?？/]*|n\/?a|无|無)$/iu;
 
 function datum(line: string): Datum | null {
   const [label, after] = split(line) ?? [];
@@ -66,7 +68,7 @@ export function chartRead(text: string): Read {
   const [first = [], ...others] = table;
   // One cell short of the rest, its corner was left empty. Else it says the names where none of what it has is a number, or all are years.
   const short = others.length > 0 && first.length === many && others.some((row) => row.length > many);
-  const headed = short || (others.length > 0 && (first.slice(1).every((cell) => amount(cell) === null) || first.slice(1).every((cell) => /^(?:19|20)\d\d年?$/u.test(cell))));
+  const headed = short || (others.length > 0 && ((first.slice(1).every((cell) => amount(cell) === null) && !first.slice(1).every((cell) => EMPTY.test(cell))) || first.slice(1).every((cell) => /^(?:19|20)\d\d年?$/u.test(cell))));
   const names = !headed ? [] : short ? first : first.slice(1);
   return {
     type, title, names: Array.from({ length: many }, (_, at) => names[at] ?? ''),

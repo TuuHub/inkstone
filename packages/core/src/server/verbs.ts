@@ -92,6 +92,11 @@ function plans(offers: Map<string, Offer>): Plan[] {
   const LANG = [of('read_post', 'lang'), 'read_post', 'write'] as const;
   const places = Object.keys(PLACES).filter((place) => has(PLACES[place]!.name));
   const setups = Object.keys(SETUP).filter((what) => has(SETUP[what]!.set));
+  /** A board without the fields that only give their kind: its description names them already, and they are there for the types of a script. */
+  const board = (): object => {
+    const { properties = {}, ...whole } = of('edit_board', 'board') as { properties?: Record<string, { description?: string }> };
+    return { ...whole, properties: Object.fromEntries(Object.entries(properties).filter(([, field]) => field.description)) };
+  };
   const takes = (what: string) => [...Object.keys(offers.get(SETUP[what]!.set)!.schema.properties).filter((name) => name !== SETUP[what]!.one), ...(what === 'block' && has('redraw_blocks') ? ['redraw'] : [])];
 
   return [
@@ -167,7 +172,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
         lang: [...LANG],
         markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
-        board: [of('edit_board', 'board'), 'edit_board'],
+        board: [board(), 'edit_board'],
         version: [string('With markdown: the version read or your last write gave. What others wrote stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],

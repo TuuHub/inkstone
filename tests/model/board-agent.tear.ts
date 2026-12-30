@@ -4,6 +4,8 @@
 // an agent loses its right or the other one writes meanwhile; the owner looks at the text without
 // what they did, takes it back or keeps it.
 //
+// An agent may also write over a card or take it away without having read it.
+//
 // Covers: no word that the owner wrote is gone, whatever agents change or whoever takes it back;
 // none stands twice; an agent that may not any more writes nothing; the picture in the text holds
 // what an agent wrote; what one agent did and nobody else touched is gone once it is taken back; the
@@ -11,13 +13,11 @@
 // Bounds: two cards to begin with, two agents, journeys of sixteen steps.
 // Not here: the canvas and what two people do on it (board.tear.ts), when the canvas takes a picture
 // (board-picture.tear.ts), making the picture itself, the tools an agent calls (tests/widgets.test.ts).
-// An agent that sends a change before it has heard of what it asked for earlier: that one is taken
-// as written on the answer to it, and may replace what the owner wrote in the same card meanwhile.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
 
-import { changeBoard, readBoard, refreshBoards, type Reader, type Words } from '#core/server/boards.ts';
+import { changeBoard, readBoard, refreshBoards, type Known, type Reader } from '#core/server/boards.ts';
 import { pictureBoards } from '#core/server/board-before.ts';
 import { openDatabase } from '#core/server/machine.ts';
 import { Mistake } from '#core/server/mistake.ts';
@@ -36,7 +36,7 @@ type Act =
   | { op: 'type'; at: number }
   | { op: 'made' }
   | { op: 'read' | 'add' | 'revoke'; who: Agent }
-  | { op: 'append' | 'remove'; who: Agent; at: number }
+  | { op: 'append' | 'remove' | 'blind' | 'drop'; who: Agent; at: number }
   | { op: 'take' | 'keep' | 'view'; whose: Agent | null };
 
 const POST = 'post-board';
@@ -72,8 +72,8 @@ function open() {
     texts.fragment(doc).push([node]);
   })!;
   store.write(POST, made, 'owner');
-  const known = new Map<Agent, Words>();
-  const reader = (who: Agent): Reader => ({ knew: () => known.get(who) ?? null, saw: (_, __, words) => { known.set(who, words); } });
+  const known = new Map<Agent, Known>();
+  const reader = (who: Agent): Reader => ({ knows: () => { const at = known.get(who) ?? null; return () => at; }, saw: (_, __, words) => { known.set(who, words); } });
   return {
     db, store, codes, texts, widgets, keep, waiting, reader, known,
     unread: new UnreadEdits(store),
@@ -89,8 +89,6 @@ function open() {
     had: new Map<Agent, Set<string>>(),
     wrong: [] as [string, string][],
     busy: new Set<Promise<unknown>>(),
-    /** Who has asked for something and not heard of it yet, and how often. */
-    asking: new Map<Agent, number>(),
   };
 }
 type World = ReturnType<typeof open>;
@@ -108,21 +106,14 @@ const words = (items: Item[]) => items.flatMap(({ text }) => wordsIn(text));
 const next = (world: World, letter: string) => `${letter}${String(world.count += 1).padStart(3, '0')}`;
 
 /** What an agent asks for, which may have to wait for a picture. */
-function start(world: World, work: () => Promise<unknown>, after: () => void = () => {}): void {
-  const under = work().catch((error: unknown) => { if (!(error instanceof Mistake)) world.wrong.push(['it-does-not-break', String(error)]); }).finally(after);
+function start(world: World, work: () => Promise<unknown>): void {
+  const under = work().catch((error: unknown) => { if (!(error instanceof Mistake)) world.wrong.push(['it-does-not-break', String(error)]); });
   world.busy.add(under);
   void under.then(() => world.busy.delete(under));
 }
 
-/** Counts what is asked for, and gives what to do once it is answered. */
-function waits(world: World, who: Agent): () => void {
-  world.asking.set(who, (world.asking.get(who) ?? 0) + 1);
-  return () => { world.asking.set(who, world.asking.get(who)! - 1); };
-}
-
 function ask(world: World, who: Agent, items: object[], word: string | null, gone: string[]): void {
   const still = () => { if (world.had.has(who)) throw new Mistake('You may not any more.'); };
-  const heard = waits(world, who);
   start(world, async () => {
     const { own } = await changeBoard(world.boards, POST, 'b', { items }, who, still, world.reader(who));
     if (!own) return;
@@ -132,7 +123,7 @@ function ask(world: World, who: Agent, items: object[], word: string | null, gon
       if (!words(boardFrom(pictured(world)).items).includes(word)) world.wrong.push(['the-picture-holds-the-change', `${word}: ${pictured(world)}`]);
     }
     for (const lost of gone) if (world.mine.has(lost)) world.given.add(lost);
-  }, heard);
+  });
 }
 
 async function move(world: World, act: Act): Promise<void> {
@@ -183,23 +174,33 @@ async function move(world: World, act: Act): Promise<void> {
   }
   const { who } = act;
   if (act.op === 'revoke') { if (!world.had.has(who)) world.had.set(who, new Set(words(board(world)))); return; }
-  if (act.op === 'read') { if (!world.had.has(who)) start(world, () => readBoard(world.boards, POST, 'b', world.reader(who)), waits(world, who)); return; }
-  if (world.asking.get(who)) return;
+  if (act.op === 'read') { if (!world.had.has(who)) start(world, () => readBoard(world.boards, POST, 'b', world.reader(who))); return; }
   if (act.op === 'add') {
     const word = next(world, who[0]!);
     world.by.set(word, who);
     ask(world, who, [{ id: `n${word}`, kind: 'card', x: 0, y: 200 + world.count * 2, text: word }], word, []);
     return;
   }
-  // Only what it has read does it write on or take away.
   if (!('at' in act)) return;
+  // What it has not been shown it may still name, by an id it was told of: it says nothing of the words there.
+  if (act.op === 'blind' || act.op === 'drop') {
+    const unseen = board(world).filter(({ id }) => !Object.hasOwn(world.known.get(who) ?? {}, id));
+    const card = unseen[act.at % (unseen.length || 1)];
+    if (!card) return;
+    if (act.op === 'drop') { ask(world, who, [{ id: card.id, gone: true }], null, []); return; }
+    const word = next(world, who[0]!);
+    world.by.set(word, who);
+    ask(world, who, [{ id: card.id, text: word }], word, []);
+    return;
+  }
+  // What it has read it writes on or takes away, with that in what it sends.
   const had = Object.entries(world.known.get(who) ?? {});
   const [id, was] = had[act.at % (had.length || 1)] ?? [];
   if (!id || !board(world).some((item) => item.id === id)) return;
-  if (act.op === 'remove') { ask(world, who, [{ id, gone: true }], null, wordsIn(was!.text)); return; }
+  if (act.op === 'remove') { ask(world, who, [{ id, gone: true }], null, wordsIn(was!.text as string)); return; }
   const word = next(world, who[0]!);
   world.by.set(word, who);
-  ask(world, who, [{ id, text: `${was!.text ?? ''}\n${word}` }], word, []);
+  ask(world, who, [{ id, text: `${(was!.text ?? '') as string}\n${word}` }], word, []);
 }
 
 function glance(world: World): [string, string][] {
@@ -235,6 +236,8 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
       choice<Act>({ op: 'read', who }, 8),
       choice<Act>({ op: 'add', who }, 3),
       choice<Act>({ op: 'revoke', who }),
+      choice<Act>({ op: 'blind', who, at: 0 }),
+      choice<Act>({ op: 'drop', who, at: 0 }),
       ...[0, 1].flatMap((at) => [choice<Act>({ op: 'append', who, at }, 5), choice<Act>({ op: 'remove', who, at })]),
     ]),
     ...[...AGENTS, null].flatMap((whose) => [choice<Act>({ op: 'take', whose }, 2), choice<Act>({ op: 'keep', whose }), choice<Act>({ op: 'view', whose })]),

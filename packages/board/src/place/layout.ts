@@ -147,9 +147,19 @@ function evened(boxes: Map<string, Box>, members: Thing[], dir: Exclude<Dir, 'gr
  * levels, each end counts as the frame there that holds it.
  */
 export function layOut(things: readonly Thing[], links: readonly Link[], root?: Dir): Map<string, Box> {
-  const byId = new Map(things.map((one) => [one.id, one]));
+  // What is said to be in itself, through others or not, is taken out there, or the walks up would not end.
+  const parents = new Map(things.map((one) => [one.id, one.parent]));
+  for (const { id } of things) {
+    const seen = new Set([id]);
+    for (let up = parents.get(id); up !== undefined; up = parents.get(up)) {
+      if (seen.has(up)) { parents.delete(id); break; }
+      seen.add(up);
+    }
+  }
+  const held = things.map((one) => ({ ...one, parent: parents.get(one.id) }));
+  const byId = new Map(held.map((one) => [one.id, one]));
   const inside = new Map<string | undefined, Thing[]>();
-  for (const one of things) inside.set(one.parent, [...inside.get(one.parent) ?? [], { ...one }]);
+  for (const one of held) inside.set(one.parent, [...inside.get(one.parent) ?? [], { ...one }]);
   /** Of what an end is in, the one that lies right in `level`. */
   const at = (id: string, level: string | undefined): string | null => {
     for (let one = byId.get(id); one; one = one.parent === undefined ? undefined : byId.get(one.parent)) if (one.parent === level) return one.id;

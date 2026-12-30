@@ -175,6 +175,35 @@ test('what is not a flowchart, or does not parse, is refused with what the parse
   expect(() => flowchart('flowchart TD\n A-->B', null)).not.toThrow();
 });
 
+test('two frames of one name, drawn again from the same flowchart, stay two', () => {
+  const mermaid = 'flowchart TD\nsubgraph The same\n  a\nend\nsubgraph The same\n  b\nend';
+  const { board } = changed(made({ mermaid }).board, { mermaid, arrange: true });
+  const frames = nodes(board).filter((node) => node.kind === 'frame').map((frame) => standing(frame));
+  expect(frames).toHaveLength(2);
+  expect(['a', 'b'].map((id) => frames.findIndex((frame) => within(standing(of(board, id)), frame)))).toEqual([0, 1]);
+});
+
+test('a box that comes by the id a line has takes it, and the line is drawn under another', () => {
+  const { board } = changed(made({ mermaid: 'flowchart TD\n  a --> b' }).board, { mermaid: 'flowchart TD\n  a --> b\n  a-b[Extra]' });
+  expect(of(board, 'a-b')).toMatchObject({ kind: 'box', text: 'Extra' });
+  expect(lines(board).map(({ from, to }) => [from, to])).toEqual([['a', 'b']]);
+});
+
+test('words set large are given the room they take, and nothing comes to lie on them', () => {
+  const large = card('a', 'Hello\nand welcome', { fontSize: 100 });
+  const { board, notes } = made({ layout: 'down', items: [large, card('b', 'Below'), line('a', 'b')] });
+  // Two lines of 120 points each, and more where one is broken.
+  expect(of(board, 'a').h).toBeGreaterThan(240);
+  tidy(board);
+  expect(notes).toEqual([]);
+});
+
+test('a frame said to be in one that lies inside it is arranged, not broken on', () => {
+  const { board } = made({ items: [{ id: 'outer', kind: 'frame', x: 0, y: 0, w: 600, h: 500 }, { id: 'inner', kind: 'frame', x: 50, y: 50, w: 300, h: 250 }] });
+  const after = changed(board, { arrange: true, items: [{ id: 'outer', in: 'inner' }] }).board;
+  expect(within(standing(of(after, 'outer')), standing(of(after, 'inner')))).toBe(true);
+});
+
 test('what has a place is not moved, and what is new goes near what it joins, where there is room', () => {
   const first = boardFrom(JSON.stringify({ board: 1, items: [
     { id: 'a', kind: 'card', x: 17, y: 3, text: 'A' }, { id: 'b', kind: 'card', x: 17, y: 200, text: 'B' },

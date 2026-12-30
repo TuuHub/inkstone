@@ -115,6 +115,10 @@ test('a chart of several series reads its type, its title, and the names of the 
   expect(chartRead('rows\nEast | 3\nWest | 4')).toMatchObject({ names: [''], rows: [{ label: 'East' }, { label: 'West' }] });
 });
 
+test('a first row without numbers is a row of a chart, and not the names of its series', () => {
+  for (const none of ['- | -', '— | ?', 'N/A | n/a', '无 | –']) expect(chartRead(`line\nJan | ${none}\nFeb | 20 | 30`)).toMatchObject({ names: ['', ''], rows: [{ label: 'Jan', values: [null, null] }, { label: 'Feb' }] });
+});
+
 test('a chart is made into another type with its title and all of its numbers', () => {
   const same = (text: string, type: (typeof PLOTS)[number]) => expect(chartRead(retyped(text, type))).toEqual({ ...chartRead(text), type });
   for (const text of ['bars: Sales\nA: 1\nB: 2', 'bars\nA: 1', 'Sales\nA: 1', 'A: 1\nB: 2', 'line: T\n | A | B\nx | 1 | 2', 'pie\nSpend\nA: 3']) for (const type of PLOTS) same(text, type);

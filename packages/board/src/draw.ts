@@ -11,7 +11,7 @@ import { PLOT_CSS } from './kinds/plot.ts';
 import { SHAPES_CSS } from './kinds/shapes.ts';
 import { LOOKS_CSS } from './looks.ts';
 import { partHtml } from './parts.ts';
-import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, type Holds, type Point } from './routes.ts';
+import { holds, labelPlace, labelSize, lengthOf, samplesOf, wrapped, type Box, type Hold, type Holds, type Point } from './routes.ts';
 import { MOST_WAYS, ways, waysReady } from './ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
@@ -69,10 +69,11 @@ export const BOARD_CSS = [
 // --- How tall -------------------------------------------------------------------------------------
 
 /** Waits for the letters of these words, in each weight a board is written in: each is a file of its own. A thing is measured by them, and what was measured is kept. */
-export const letters = (written: string): Promise<unknown> => Promise.all([
+export const letters = (written: string): Promise<unknown> => Promise.allSettled([
   document.fonts.load("450 14px 'Inter Variable'"),
-  ...[450, 550, 650].map((weight) => document.fonts.load(`${weight} 14px 'Chinese Fitted'`, written)),
-]).catch(() => undefined);
+  // Those of the computer by their weights, or else ours. Where one is not there the others are still waited for.
+  ...[450, 550, 650].flatMap((weight) => ['Chinese Gothic', 'Chinese Fitted'].map((name) => document.fonts.load(`${weight} 14px '${name}'`, written))),
+]);
 
 /** What was measured, as long as the same parts are drawn. */
 const heights = new Map<string, number>();
@@ -302,10 +303,10 @@ export function tidy(graph: Graph, pulled?: ReadonlySet<string>): boolean {
   if (!edges.some((edge) => edge.getData<Line>().text)) return true;
   const views = edges.map((edge) => graph.findViewByCell(edge) as EdgeView | null);
   /** Points along each line, close together: the words of one are not put where another runs. */
-  const runs = edges.length > MANY ? [] : views.map((view) => {
-    if (!view) return [];
-    const steps = Math.max(1, Math.ceil(view.getConnectionLength() / 4));
-    return Array.from({ length: steps + 1 }, (_, at) => view.getPointAtRatio(at / steps) as Point);
+  const cut = edges.length > MANY ? [] : samplesOf(views.map((view) => view?.getConnectionLength() ?? 0));
+  const runs = cut.map((steps, of) => {
+    const view = views[of];
+    return view ? Array.from({ length: steps + 1 }, (_, at) => view.getPointAtRatio(at / steps) as Point) : [];
   });
   edges.forEach((edge, at) => {
     const item = edge.getData<Line>();

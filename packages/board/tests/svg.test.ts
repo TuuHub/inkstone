@@ -62,3 +62,62 @@ test('a size that no browser takes is passed over, and the rest of the picture i
   const { items } = made('<text x="5" y="20" font-size="-1">one</text><rect width="10" height="10" fill="red"/>');
   expect(items.map(({ kind }) => kind)).toEqual(['text', 'box']);
 });
+
+/** Far longer than any of these takes, and far shorter than what they took when each was gone through again and again. */
+const SOON = 2000;
+
+test('a small picture holds nothing up, however it is put together', () => {
+  // Each draws the one before twice.
+  const twice = `<g id="a0"><rect width="1" height="1"/></g>${Array.from({ length: 19 }, (_, at) => `<g id="a${at + 1}"><use href="#a${at}"/><use href="#a${at}"/></g>`).join('')}`;
+  const rect = '<rect width="10" height="10"/>';
+  const heavy = {
+    'copies of copies': twice,
+    'copies of one that names itself': `<g id="a"><use href="#a"/><use href="#a"/></g>${rect}`,
+    'a style without braces': `<style>${'a'.repeat(200_000)}</style>${rect}`,
+    'comments that are never closed': `<style>${'/*'.repeat(200_000)}</style>${rect}`,
+    'one rule for very many names': `<style>${'a,'.repeat(20_000)}a{${Array.from({ length: 5000 }, (_, at) => `p${at}:1`).join(';')}}</style>${rect}`,
+    'a turn that is one long word': `<rect width="10" height="10" transform="${'a'.repeat(200_000)}"/>`,
+    'turns that are never closed': `<rect width="10" height="10" transform="${'a('.repeat(100_000)}"/>`,
+    'a paint that is never closed': `<rect width="10" height="10" fill="url(#a${' '.repeat(200_000)}"/>`,
+    'a long inherited dash': `<g stroke="red" stroke-dasharray="${'1 '.repeat(100_000)}">${rect.repeat(2000)}</g>`,
+    'many in a group of many': `<g>${rect}${rect}</g>`.repeat(5000),
+  };
+  for (const [name, inside] of Object.entries(heavy)) {
+    const began = performance.now();
+    try { made(inside); } catch (error) { expect(String(error)).toContain('Nothing in this SVG'); }
+    expect([name, performance.now() - began < SOON]).toEqual([name, true]);
+  }
+  expect(made(`${rect}${twice}`).notes.join()).toContain('drawn over and over');
+});
+
+test('a path that cannot be read is passed over, and the rest of the picture is taken', () => {
+  const { items, notes } = made('<path d="M0 0 L1e999 1"/><rect width="10" height="10"/>');
+  expect(items.map(({ kind }) => kind)).toEqual(['box']);
+  expect(notes.join()).toContain('a path that cannot be read');
+});
+
+test('a rule for an id is stronger than one for a class, and that than one for a tag, in whatever order', () => {
+  for (const css of ['#r{fill:red}.c{fill:green}rect{fill:blue}', 'rect{fill:blue}.c{fill:green}#r{fill:red}']) {
+    const { items } = made(`<style>${css}</style><rect id="r" class="c" width="10" height="10"/><rect id="s" class="c" width="10" height="10"/><rect id="t" width="10" height="10"/>`);
+    expect(items.map(({ fill }) => fill)).toEqual(['red', 'green', 'blue']);
+  }
+});
+
+test('a piece of words has the letters it says, and else those around it', () => {
+  const { items } = made('<text font-size="10">small<tspan x="0" y="80" font-size="30" font-weight="bold" font-family="monospace">large</tspan><tspan x="0" y="120" font-size="2em">twice</tspan></text>');
+  expect((items as (Node & { font?: string })[]).map(({ fontSize, fontWeight, font }) => [fontSize, fontWeight, font])).toEqual([[10, 400, undefined], [30, 700, 'mono'], [20, 400, undefined]]);
+});
+
+test('a picture whose window is of another shape than what it shows stands in it as a browser puts it', () => {
+  const at = (more: string) => box(made('<rect width="100" height="100"/>', {}, `viewBox="0 0 100 100" ${more}`).items[0]!);
+  expect(at('width="100" height="50"')).toEqual([25, 0, 50, 50]);
+  expect(at('width="100" height="50" preserveAspectRatio="xMaxYMid meet"')).toEqual([50, 0, 50, 50]);
+  expect(at('width="100" height="50" preserveAspectRatio="none"')).toEqual([0, 0, 100, 50]);
+  expect(at('width="100%" height="50"')).toEqual([0, 0, 100, 100]);
+  expect(at('width="100"')).toEqual([0, 0, 100, 100]);
+});
+
+test('a picture nested without end is refused in words', () => {
+  for (const tag of ['<g>', '<a>', '<tspan>']) expect(() => made(`<rect width="1" height="1"/>${tag.repeat(10_000)}`)).toThrow('nested too deep');
+  expect(made(`${'<g>'.repeat(30)}<rect width="1" height="1"/>${'</g>'.repeat(30)}`).items).toHaveLength(1);
+});

@@ -54,6 +54,7 @@ test('what was copied as a table is one, and what is only indented or has bars i
   expect(tableFrom('Name\tCount\nApples\t3\n')).toEqual({ text: 'Name | Count\nApples | 3', rows: 2, columns: 2 });
   expect(tableFrom('a\t"two\nlines"\t|\nc\t\te')).toEqual({ text: 'a | two lines | \\|\nc |  | e', rows: 2, columns: 3 });
   expect(tableFrom('\tb\nc\td')!.text).toBe('|  | b |\nc | d');
+  expect(tableFrom('a\t"two\nlines"\nc\td')).toEqual({ text: 'a | two lines\nc | d', rows: 2, columns: 2 });
   expect(tableFrom('| A | B |\n|:--|--:|\n| 1 | 2 |')).toEqual({ text: '| A | B |\n|:--|--:|\n| 1 | 2 |', rows: 2, columns: 2 });
   for (const words of ['one line\twith a tab', 'if (a) {\n\treturn;\n}', '\tfirst\n\tsecond', 'ls | wc\ndone | now', 'Dear all,\n\nSee you.']) expect(tableFrom(words)).toBeNull();
 });

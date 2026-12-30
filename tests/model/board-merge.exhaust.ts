@@ -62,6 +62,18 @@ for (const [does, mine] of made('mine')) {
   }
 }
 
+// --- A kind of one's own, whose definition one of them takes away ------------------------------------
+
+const priced = { price: { html: '<b>{title}</b>' } };
+const bare = boardFrom(JSON.stringify({ board: 1, parts: priced, items: [] }));
+const dropped = boardFrom(JSON.stringify({ board: 1, items: [] }));
+const added = boardFrom(JSON.stringify({ board: 1, parts: priced, items: [{ id: 'p', kind: 'price', x: 0, y: 0, text: 'Tea' }] }));
+for (const [does, mine, theirs] of [['I put one in, they take the definition away', added, dropped], ['they put one in, I take the definition away', dropped, added]] as const) {
+  try { if (!of(boardFrom(boardCode(mergeBoards(bare, mine, theirs))), 'p')) note('what-one-put-in-is-there', () => does); } catch (error) { note('what-comes-of-it-is-a-board', () => `${does}: ${String(error)}`); }
+}
+// Where nothing is of that kind, it goes.
+if (mergeBoards(bare, bare, dropped).parts) note('what-is-taken-is-gone', () => 'a definition that nothing is of');
+
 // --- A row that is dragged -------------------------------------------------------------------------
 
 const LINES = ['', 'a', 'b', '[ ] c', '- [x] d', '  '];

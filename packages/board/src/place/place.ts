@@ -9,7 +9,7 @@ import { BoardError, boardFrom, FAR, isBoard, LAYOUTS, MOST, sizeOf, type Board,
 import { facing, fits, labelSize, type Box } from '../routes.ts';
 import { along, GAP, head, joinedBy, layOut, near, PAD, room, sidesOf, way, type Dir, type Link, type Thing } from './layout.ts';
 import { flowchart, type Flowchart } from './mermaid.ts';
-import { boardSaid, long, standing } from './notes.ts';
+import { boardSaid, larger, long, standing } from './notes.ts';
 import { sized } from './size.ts';
 import { pieces } from './svg.ts';
 
@@ -50,7 +50,7 @@ export function spelled(given: unknown, before: Board | null): { said: unknown; 
   if (!Array.isArray(items)) return { said, chart: null };
   const chart = flowchart(said.mermaid, before);
   const own = new Map(items.filter(plain).map((item) => [item.id, item]));
-  const drawn = chart.items.map((item) => { const more = own.get(item.id); own.delete(item.id); return { ...item, ...more }; });
+  const drawn = chart.items.map((item) => { if (item.gone) return item; const more = own.get(item.id); own.delete(item.id); return { ...item, ...more }; });
   const { mermaid: _, ...rest } = said;
   return { said: { ...rest, items: [...drawn, ...items.filter((item) => !plain(item) || own.has(item.id))] }, chart };
 }
@@ -62,8 +62,8 @@ const isNode = ({ now }: One) => typeof now.kind === 'string' && now.kind !== 'l
 const hasPlace = ({ now }: One) => now.x !== undefined || now.y !== undefined;
 const boxOf = ({ now }: One, parts: Board['parts']): Box => {
   const [wide, high] = sizeOf(String(now.kind), parts);
-  const { x = 0, y = 0, w = wide, h = high, text } = now as Partial<Node>;
-  return standing({ id: '', kind: String(now.kind), x: Number(x), y: Number(y), w: Number(w), h: Number(h), ...(typeof text === 'string' ? { text } : {}) });
+  const { x = 0, y = 0, w = wide, h = high, text, fontSize } = now as Partial<Node>;
+  return standing({ id: '', kind: String(now.kind), x: Number(x), y: Number(y), w: Number(w), h: Number(h), ...(typeof text === 'string' ? { text } : {}), ...(typeof fontSize === 'number' ? { fontSize } : {}) });
 };
 const named = (ids: string[]) => `${ids.slice(0, 5).map((id) => `"${id}"`).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`;
 const covers = (a: Box, b: Box) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
@@ -121,11 +121,11 @@ function after(items: unknown[], before: Board | null): Map<string, One> {
 
 /** A thing as the layout takes it: with the size its words ask for. */
 function thing(one: One, parts: Board['parts'], held: boolean, dir: Dir | undefined, within: string | undefined): Thing {
-  const { kind, text, w, h } = one.now as Partial<Node>;
+  const { kind, text, w, h, fontSize } = one.now as Partial<Node>;
   const words = typeof text === 'string' ? text : '';
   const given = { ...(typeof w === 'number' ? { w } : {}), ...(typeof h === 'number' ? { h } : {}) };
   // A frame with things in it is as large as they ask.
-  const size = kind === 'frame' && held ? { w: given.w ?? 0, h: given.h ?? 0 } : sized(String(kind), words, parts, given);
+  const size = kind === 'frame' && held ? { w: given.w ?? 0, h: given.h ?? 0 } : sized(String(kind), words, parts, given, larger(fontSize));
   const own = one.layout ? DIR[one.layout] : dir;
   return { id: one.id, kind: String(kind), ...size, ...(words ? { text: words } : {}), ...(within === undefined ? {} : { parent: within }), ...(own ? { dir: own } : {}) };
 }
@@ -147,11 +147,11 @@ const give = (plan: Plan, id: string, more: Said) => {
   Object.assign(plan.all.get(id)!.now, more);
 };
 
-/** The frame that lies most closely around a thing, of those on the board. */
-function framing(one: One, nodes: One[], parts: Board['parts']): string | undefined {
+/** The frame that lies most closely around a thing, of those on the board that `may` hold it. */
+function framing(one: One, nodes: One[], parts: Board['parts'], may: (id: string) => boolean): string | undefined {
   const box = boxOf(one, parts);
   const size = ({ w, h }: Box) => w * h;
-  return nodes.filter((other) => other !== one && other.now.kind === 'frame' && covers(boxOf(other, parts), box) && size(boxOf(other, parts)) > size(box))
+  return nodes.filter((other) => other !== one && other.now.kind === 'frame' && may(other.id) && covers(boxOf(other, parts), box) && size(boxOf(other, parts)) > size(box))
     .sort((a, b) => size(boxOf(a, parts)) - size(boxOf(b, parts)))[0]?.id;
 }
 
@@ -160,11 +160,13 @@ function whole(plan: Plan, nodes: One[], arrange: boolean): void {
   const { all, parts } = plan;
   const old = nodes.filter((one) => one.was && one.was.kind !== 'line');
   const corner = old.length ? around(old.map((one) => boxOf(one, parts))) : { x: 0, y: 0 };
-  const within = new Map<string, string>();
+  /** Which frame each is in, by what is said first: where it stands does not put a frame into one that is said to be in it. */
+  const within = new Map(nodes.flatMap((one) => (one.in === undefined ? [] : [[one.id, one.in] as const])));
+  const holds = (outer: string, id: string) => { for (let up: string | undefined = id; up !== undefined; up = within.get(up)) if (up === outer) return true; return false; };
   /** What was put wholly on another, as a tag on a card, goes with it. */
   const on = new Map<string, { id: string; dx: number; dy: number }>();
   for (const one of nodes) {
-    const frame = one.in ?? (arrange && one.was ? framing(one, nodes, parts) : undefined);
+    const frame = one.in ?? (arrange && one.was ? framing(one, nodes, parts, (id) => !holds(one.id, id)) : undefined);
     if (frame !== undefined) within.set(one.id, frame);
     if (!arrange || !one.was || one.now.kind === 'frame' || one.in !== undefined) continue;
     const box = boxOf(one, parts);

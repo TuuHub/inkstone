@@ -55,9 +55,9 @@ export function Shelf({ anchor, parts, group, onGroup, onClose, onPick, onDrag }
     <Hang anchor={anchor} placement="right-start" label={t('Add')} className="ink-shelf" onClose={onClose}>
       <Segments label={t('Add')} value={group} options={groupNames()} onChange={onGroup} />
       <div className="inkboard">
-        {[...GROUPS[group].filter((kind) => kind !== 'path'), ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => (
-          // An outline is drawn and not chosen. What asks for a file or for code cannot be put down before it has it.
-          <Choice key={kind} kind={kind} parts={parts} onPick={() => onPick(kind)} onDrag={kind === 'html' || kind === 'image' ? undefined : (event) => onDrag(kind, event)} />
+        {[...GROUPS[group], ...(group === 'content' ? [...Object.keys(parts ?? {}), 'html'] : [])].map((kind) => (
+          // What asks for a file, for code or for an outline cannot be put down before it has it.
+          <Choice key={kind} kind={kind} parts={parts} onPick={() => onPick(kind)} onDrag={kind === 'html' || kind === 'image' || kind === 'path' ? undefined : (event) => onDrag(kind, event)} />
         ))}
       </div>
     </Hang>

@@ -14,9 +14,18 @@ import { iconMarkup, type IconName } from '../../ui/src/icons.tsx';
 import { boardChanges, wordChanges } from '../src/changes.ts';
 import { around, BOARD_CSS, draw, letters, shapes } from '../src/draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
+import { CHINESE, SANDBOX } from '../src/room.ts';
 import { loadWays } from '../src/ways.ts';
 
-const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
+/** How far one press of an arrow goes. */
+const STEP = 80;
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
+/** How long what is held waits for its letters. */
+const PATIENCE = 4000;
+// Said before the page has loaded: this one says itself when it has drawn (widgets/src/frame.ts).
+(window as unknown as { __draws?: true }).__draws = true;
+
+const { __board: board, __pages: pages = {}, __chinese: askForChinese } = window as unknown as { __board: Board; __pages?: Record<string, string>; /** Asks for the sheet of the site's Chinese letters where the computer has none (core/src/server/widgets.ts). */ __chinese?: () => void };
 const root = document.documentElement;
 const MARGIN = 16;
 /** No nearer than so many times the size it was drawn at. */
@@ -77,7 +86,8 @@ const frames = new Set<HTMLIFrameElement>();
 const theme = (frame: HTMLIFrameElement) => frame.contentWindow?.postMessage({ type: 'inkstone-widget', theme: root.dataset.theme }, '*');
 const fill = (place: HTMLElement, item: Node) => {
   const frame = document.createElement('iframe');
-  frame.setAttribute('sandbox', 'allow-scripts');
+  // As a widget in a text is let: its links open in a window of their own.
+  frame.setAttribute('sandbox', SANDBOX);
   frame.title = item.text ?? '';
   frame.srcdoc = pages[item.id] ?? '';
   frames.add(frame);
@@ -103,9 +113,21 @@ addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; hel
 const canvas = document.createElement('div');
 box.append(canvas);
 const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
+let sheet: Promise<unknown> | undefined;
+/** The letters of these words, with the sheet of the Chinese ones first, where they need it and it is asked for. */
+const lettersOf = async (written: string) => {
+  if (CHINESE.test(written)) {
+    await (sheet ??= new Promise((done) => {
+      askForChinese?.();
+      const link = document.head.querySelector('link[href$="/face-han.css"]');
+      if (link) for (const name of ['load', 'error']) link.addEventListener(name, done); else done(undefined);
+    }));
+  }
+  await letters(written);
+};
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  await letters(board.items.map((item) => item.text ?? '').join(''));
+  await lettersOf(board.items.map((item) => item.text ?? '').join(''));
   // What finds the ways of the lines, out of the page itself. Without it they go as X6 finds them.
   // To Bun's types a .wasm is a module; here it is its bytes in words.
   const engine = AVOID as unknown as string;
@@ -312,15 +334,26 @@ void (async () => {
   }
   show();
   // The page around asks what is not as it was in an earlier one, or takes that back.
-  const ask = (code: unknown) => {
-    try { earlier = typeof code === 'string' ? boardFrom(code) : null; } catch { earlier = null; }
+  let asks = 0;
+  const ask = async (code: unknown) => {
+    const turn = (asks += 1);
+    let next: Board | null;
+    try { next = typeof code === 'string' ? boardFrom(code) : null; } catch { next = null; }
+    // What went is drawn too, and measured: its letters have to be here first, as for the first drawing, but not for ever.
+    const written = next?.items.map((item) => item.text ?? '').join('') ?? '';
+    if (CHINESE.test(written)) await Promise.race([lettersOf(written), new Promise((done) => { setTimeout(done, PATIENCE); })]);
+    // What was asked meanwhile holds.
+    if (turn !== asks) return;
+    earlier = next;
     show();
   };
   addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; held?: unknown } | null>) => {
-    if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) ask(data.held);
+    if (source === parent && data?.type === 'inkstone-widget' && data.held !== undefined) void ask(data.held);
   });
   // It may have been said before the letters had come.
-  if (asked !== undefined) ask(asked);
+  if (asked !== undefined) await ask(asked);
+  // Now it is there to be seen, with what is marked on it.
+  if (!measuring) tell('drawn');
   let [wide, high] = [innerWidth, innerHeight];
   const again = () => {
     if (innerWidth === wide && (!large || innerHeight === high)) return;
@@ -396,7 +429,15 @@ void (async () => {
       if (view.s > view.all * 1.001) fit();
       else zoom(Math.max(2, 1 / view.s), event.clientX, event.clientY);
     });
-    addEventListener('keydown', (event: KeyboardEvent) => { if (large && event.key === 'Escape') tell('close'); });
+    addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!large) return;
+      if (event.key === 'Escape') tell('close');
+      // With the window to itself an arrow goes to what lies that way. With a key held it is the browser's.
+      const way = Object.hasOwn(ARROWS, event.key) && !event.altKey && !event.ctrlKey && !event.metaKey ? ARROWS[event.key as keyof typeof ARROWS] : null;
+      if (!way) return;
+      event.preventDefault();
+      move(-way[0] * STEP, -way[1] * STEP);
+    });
   }
 
   const light = () => { for (const frame of frames) theme(frame); };

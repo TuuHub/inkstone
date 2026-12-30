@@ -43,3 +43,9 @@ test('a box is a bare shape until it says something, which it then has room for'
     expect(partHtml(item({ kind }))).not.toContain('<p>');
   }
 });
+
+test('a stop that says no place lies between those around it that do, as CSS has it', () => {
+  const places = (said: string) => gradientOf(said)!.stops.map(({ at }) => at);
+  expect(places('linear-gradient(90deg, red 60%, blue, green 80%)')).toEqual([60, 70, 80]);
+  expect(places('linear-gradient(red, blue, tan 40%, pink, gold, red)')).toEqual([0, 20, 40, 60, 80, 100]);
+});

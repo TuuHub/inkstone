@@ -68,6 +68,7 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
         <path
           d={shown.d} transform={`translate(${shown.x} ${shown.y})`}
           onPointerDown={(event) => {
+            if (event.button !== 0) return;
             const more = pointAdded(strokes, local(event));
             onHeld([more.stroke, more.index]);
             onChange(more.strokes, `point ${event.timeStamp}`);
@@ -90,6 +91,7 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
           <rect
             key={`${line} ${one}`} x={x - 4} y={y - 4} width="8" height="8" data-held={line === stroke && one === index || undefined}
             onPointerDown={(event) => {
+              if (event.button !== 0) return;
               const twice = pressed.current.at === `${line} ${one}` && event.timeStamp - pressed.current.when < TWICE_MS;
               pressed.current = { at: twice ? '' : `${line} ${one}`, when: event.timeStamp };
               onHeld([line, one]);

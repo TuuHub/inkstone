@@ -163,7 +163,7 @@ A widget runs in a frame of its own: it can neither see nor change the page arou
 A board is a drawing that people and agents work on at once. Press `/` and choose **Board**. To go back into one, double-click it, or point at it and choose **Edit**.
 
 - **Add** puts things on it, in the look of the rest of Inkstone: shapes for diagrams, sticky notes, tables, checklists, code, formulas, pictures and QR codes, charts, timelines and columns, and the buttons and fields of a screen. A box of your own HTML holds anything else.
-- Most are drawn from their words. Double-click a chart to write its numbers, a line each as `name: number`; a table has `|` between its cells.
+- Most are drawn from their words. Double-click a chart to write its numbers: for a bar, line or pie chart a line each as `name: number`, and for **Chart** a line each as `name | number`. A table has `|` between its cells.
 - Paste or drop a picture onto it, or paste text.
 - Drag to move, pull a corner to size, drag from a point at the edge of a box to another to join them, double-click to write. `Enter` starts a new line; press `Esc` or click elsewhere when you are done.
 - What you change is kept as you go, and is seen at once by whoever else has the board open, with where they are. **Undo** takes back only what you did.

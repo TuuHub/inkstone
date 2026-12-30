@@ -64,6 +64,14 @@ test('words drawn in an SVG have their letters too', () => {
   // What is not drawn asks for nothing.
   expect(of('<svg><title>二</title><!-- <text>二</text> --><text x="1"/><desc>二</desc></svg>')).toEqual([['inter'], '']);
   expect(of('<svg><text>비 😀</text></svg>')[1]).toBe('비😀');
+  // A flag is two letters that are no pictures by themselves.
+  expect(of('<svg><text>🇯🇵</text></svg>')[1]).toBe('🇯🇵');
+  // What says of itself what it shows is not drawn, inside words either.
+  expect(of('<svg><text><title>비</title><desc>二</desc>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  // Bold, also where it is said among the other words of `font`.
+  expect(of('<svg><text style="font: bold 20px \'Noto Sans SC\'">一</text></svg>')[0]).toContain('bold-one');
+  expect(of('<svg><style>text { font: italic 700 20px serif }</style><text>一</text></svg>')[0]).toContain('bold-one');
+  expect(of('<svg><text style="font: 600px serif">一</text></svg>')[0]).not.toContain('bold-one');
 });
 
 test('words Typst writes by itself have their letters too', () => {
