@@ -99,6 +99,9 @@ test('a block that shows itself what changed in it is told what stood in its pla
   expect(shown(of(['one', 'Plan']), of(['two', 'Plan']))).toEqual([{ from: 0, class: 'ed-redrawn ed-here', held: 'one' }]);
   // Block by block too, as versions are compared.
   expect(shown(of(['one', 'Plan']), of(['two', 'Plan']), null)).toEqual([{ from: 0, class: 'ed-changed', held: 'one' }]);
+  // Two of one name are each held against their own, and not against one that stayed.
+  expect(shown(of(['a', 'Plan'], ['b', 'Plan']), of(['c', 'Plan'], ['d', 'Plan']), null).map(({ held }) => held)).toEqual(['a', 'b']);
+  expect(shown(of(['a', 'Plan'], ['b', 'Plan']), of(['a', 'Plan'], ['d', 'Plan']), null).map(({ held }) => held)).toEqual(['b']);
   // What says the difference in words stands over it, and is named by both so as to be drawn again with either.
   const said = Changes.config.addProseMirrorPlugins!.call({ options: { prefix: 'ed-', deletedBlock: () => 'Deleted block', redrawn: ['card'], instead: () => null } } as never);
   const state = EditorState.create({ doc: of(['two', 'Plan']), plugins: said });

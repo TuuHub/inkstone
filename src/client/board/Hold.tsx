@@ -7,6 +7,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { scaled, turned } from '#widgets/board-shape.ts';
 import type { Area, Item, Node } from '#widgets/board.ts';
+import { gesture } from './live.ts';
 import type { Signal } from './Seen.tsx';
 
 /** Where on the frame each lies, of 1. */
@@ -32,6 +33,7 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
     handle.setPointerCapture(event.pointerId);
     const from: Area = { x: box.x, y: box.y, w: Math.max(1, box.width), h: Math.max(1, box.height) };
     const was = items();
+    const over = gesture(was);
     const begun = graph.clientToLocal(event.clientX, event.clientY);
     const run = `hold ${event.timeStamp}`;
     let [frame, last]: [number, PointerEvent | null] = [0, null];
@@ -39,7 +41,7 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
       frame = 0;
       if (!last) return;
       const now = graph.clientToLocal(last.clientX, last.clientY);
-      onChange(does(from, now.x - begun.x, now.y - begun.y, last, was), run);
+      onChange(over(does(from, now.x - begun.x, now.y - begun.y, last, was), items()), run);
     };
     // Many things take a while to be drawn anew: once for each time that is shown.
     const move = (next: Event) => { last = next as PointerEvent; frame ||= requestAnimationFrame(draw); };

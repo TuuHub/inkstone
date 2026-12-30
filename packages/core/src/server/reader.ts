@@ -136,14 +136,31 @@ export const FITTED = `(${fitted.toString()})()`;
 /** Of what is in Han letters, that in these languages is set in others than ours. */
 const OTHERS = '(?:ja|ko|ar|fa|he|hi|bn|ta|th|zh-(?:hant|tw|hk|mo))';
 const [IN_OTHERS, NAMED] = [new RegExp(`^${OTHERS}(?:-|$)`, 'iu'), new RegExp(`\\slang="(?!${OTHERS}[-"])zh[-"]`, 'iu')];
+const HAN = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
+/** A letter in HTML of a writer's own may stand there as its number. */
+const spelled = (html: string) => html.replace(/&#(?:x([\da-f]+)|(\d+))/giu, (said, hex?: string, ten?: string) => {
+  const code = hex ? parseInt(hex, 16) : Number(ten);
+  return code <= 0x10ffff ? String.fromCodePoint(code) : said;
+});
+/** Code is set in ours after its own letters, in every language. */
+const isInCode = (html: string) => {
+  let deep = 0;
+  return html.split(/(<\/?(?:pre|code)\b)/iu).some((piece, index) => {
+    if (index % 2) deep = piece[1] === '/' ? Math.max(0, deep - 1) : deep + 1;
+    return deep > 0 && HAN.test(piece);
+  });
+};
 /** Whether any of it is set in the Chinese letters that come with the site: a list of them is long, and nobody is to fetch it for nothing. */
-const isFitted = (lang: string, body: string) => (!IN_OTHERS.test(lang) && /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u.test(body)) || NAMED.test(body);
+const isFitted = (lang: string, font: Look['font'], body: string) => {
+  const said = spelled(body);
+  return HAN.test(said) && (!IN_OTHERS.test(lang) || font === 'mono' || isInCode(said)) || NAMED.test(body);
+};
 
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
 const letters = (font: Look['font'], ours: boolean) => (ours ? `<script ${AS_IT_IS}>${FITTED}</script>` : '') + [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
-<html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font, isFitted(lang, body))}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font, isFitted(lang, font, body))}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {

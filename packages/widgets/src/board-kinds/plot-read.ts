@@ -7,6 +7,9 @@ import { amount } from './kind.ts';
 
 const TYPE = new RegExp(`^\\s*(${PLOTS.join('|')})\\s*(?:[:：]\\s*(.*))?$`, 'iu');
 
+/** What stands where there is no number, which names no series. */
+const NONE = /^(?:[-—–−?？/]*|n\/?a|无|無)$/iu;
+
 /** `names`: of the series. `rows`: a label, and what each series has there, null where that is no number. */
 export interface Read { type: Plot; title: string; names: string[]; rows: { label: string; values: (number | null)[] }[] }
 
@@ -20,7 +23,7 @@ export function plotRead(text: string): Read {
   const [first = [], ...others] = table;
   // One cell short of the rest, its corner was left empty. Else it says the names where none of what it has is a number, or all are years.
   const bare = others.length > 0 && first.length === many && others.some((row) => row.length > many);
-  const headed = bare || (others.length > 0 && (first.slice(1).every((cell) => amount(cell) === null) || first.slice(1).every((cell) => /^(?:19|20)\d\d年?$/u.test(cell))));
+  const headed = bare || (others.length > 0 && (first.slice(1).every((cell) => amount(cell) === null) && !first.slice(1).every((cell) => NONE.test(cell)) || first.slice(1).every((cell) => /^(?:19|20)\d\d年?$/u.test(cell))));
   const names = !headed ? [] : bare ? first : first.slice(1);
   return {
     ...named, names: Array.from({ length: many }, (_, at) => names[at] ?? ''),

@@ -12,7 +12,7 @@ import { PLOT_CSS } from './board-kinds/plot.ts';
 import { SHAPES_CSS } from './board-kinds/shapes.ts';
 import { LOOKS_CSS } from './board-looks.ts';
 import { partHtml } from './board-parts.ts';
-import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
+import { holds, labelPlace, labelSize, lengthOf, samplesOf, wrapped, type Box, type Hold, type Holds, type Point } from './board-routes.ts';
 import { MOST_WAYS, ways, waysReady } from './board-ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
@@ -303,10 +303,10 @@ export function tidy(graph: Graph, pulled?: ReadonlySet<string>): boolean {
   if (!edges.some((edge) => edge.getData<Line>().text)) return true;
   const views = edges.map((edge) => graph.findViewByCell(edge) as EdgeView | null);
   /** Points along each line, close together: the words of one are not put where another runs. */
-  const runs = edges.length > MANY ? [] : views.map((view) => {
-    if (!view) return [];
-    const steps = Math.max(1, Math.ceil(view.getConnectionLength() / 4));
-    return Array.from({ length: steps + 1 }, (_, at) => view.getPointAtRatio(at / steps) as Point);
+  const cut = edges.length > MANY ? [] : samplesOf(views.map((view) => view?.getConnectionLength() ?? 0));
+  const runs = cut.map((steps, of) => {
+    const view = views[of];
+    return view ? Array.from({ length: steps + 1 }, (_, at) => view.getPointAtRatio(at / steps) as Point) : [];
   });
   edges.forEach((edge, at) => {
     const item = edge.getData<Line>();

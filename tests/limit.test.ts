@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { limited } from '#core/shared/limit.ts';
+import { limited } from '#speech/limit.ts';
 
 const soon = () => new Promise((done) => setTimeout(done, 1));
 

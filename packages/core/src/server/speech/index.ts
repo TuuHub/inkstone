@@ -17,7 +17,7 @@ import {
   type Audio, type Choice, type Reading, type SpeechSettings, type Spoken, type Trouble,
 } from '../../shared/speech.ts';
 import { beginningOf } from '../../shared/speech-begins.ts';
-import { limited } from '../../shared/limit.ts';
+import { limited } from '../../../../speech/src/limit.ts';
 import type { Config } from '../config.ts';
 import type { Database } from '../db.ts';
 import type { Files } from '../files.ts';

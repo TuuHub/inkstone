@@ -79,15 +79,16 @@ function broad(kind: string, text: string, usual: number): number {
 }
 
 /** The width and height of a thing: what was said of either is kept, and it is never smaller than its words. */
-export function sized(kind: string, text: string, parts: Board['parts'] = {}, given: { w?: number; h?: number } = {}): { w: number; h: number } {
+export function sized(kind: string, text: string, parts: Board['parts'] = {}, given: { w?: number; h?: number } = {}, scale = 1): { w: number; h: number } {
   const [usualW, usualH] = sizeOf(kind, parts);
   const own = !Object.hasOwn(SIZES, kind);
-  const w = given.w ?? (kind === 'html' || own ? usualW : broad(kind, text, usualW));
+  const w = given.w ?? (kind === 'html' || own ? usualW : scale === 1 ? broad(kind, text, usualW)
+    : Math.max(usualW, Math.min(WIDEST, broad(kind, text, usualW / scale) * scale)));
   const all = said(text);
   let need = 0;
   if (all.length && kind !== 'html' && kind !== 'frame') {
     // One a board brings is taken to be words in a card. The rest are measured a little narrower than they are.
-    need = own ? all.reduce((sum, line) => sum + Math.ceil((long(line) * SLACK) / Math.max(14, w - 40)), 0) * 20 + 32 : tall(kind, text, w / SLACK);
+    need = scale * (own ? all.reduce((sum, line) => sum + Math.ceil((long(line) * SLACK) / Math.max(14, w / scale - 40)), 0) * 20 + 32 : tall(kind, text, w / SLACK / scale));
   }
   return { w: Math.ceil(w), h: Math.max(given.h ?? usualH, Math.ceil(need / 8) * 8) };
 }

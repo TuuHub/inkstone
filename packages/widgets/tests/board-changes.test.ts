@@ -29,3 +29,10 @@ test('the words that went stand beside the new, and of several lines those that 
   expect(wordChanges('Same', 'Same')).toEqual({ gone: [], come: [] });
   expect(wordChanges(undefined, 'New')).toEqual({ gone: [], come: [] });
 });
+
+test('what was put on top of another that it covers is other than it was, and one that only came between them is not', () => {
+  const [a, b] = [card('a', 0), card('b', 100)];
+  const changed = (was: object[], now: object[]) => boardChanges(board(was), board(now)).changed.map((item) => item.id);
+  expect(changed([a, b], [b, a])).toEqual(['a']);
+  expect(changed([a, b], [a, card('n', 50), b])).toEqual([]);
+});

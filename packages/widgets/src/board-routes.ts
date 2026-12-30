@@ -71,8 +71,11 @@ export function holds(lines: readonly Line[], boxes: Map<string, Box>): Map<stri
     const mixed = group.some(({ end }) => end === 'from') && group.some(({ end }) => end === 'to');
     if (group.length < 2 || (!mixed && new Set(group.map(({ other }) => other)).size === group.length)) continue;
     const box = boxOf(lines[group[0]!.line]![group[0]!.end], boxes)!;
-    const step = Math.min(24, (across(group[0]!.side) ? box.h : box.w) / 4);
     const [first, ...rest] = group.toSorted((a, b) => Math.abs(a.off) - Math.abs(b.off) || a.line - b.line);
+    const side = across(group[0]!.side) ? box.h : box.w;
+    // The last of those on one hand of the middle is still on the side.
+    const later = rest.filter((one) => one.off >= first!.off).length;
+    const step = Math.min(24, side / 4, side / 2 / Math.max(1, later, rest.length - later));
     let [after, before] = [0, 0];
     for (const one of rest.toSorted((a, b) => Math.abs(a.off - first!.off) - Math.abs(b.off - first!.off) || a.line - b.line)) {
       const by = one.off >= first!.off ? (after += 1) * step : -(before += 1) * step;
@@ -154,6 +157,14 @@ const meets = (at: Point, [w, h]: [number, number], boxes: readonly Box[]) =>
   boxes.some((box) => at.x + w / 2 > box.x && at.x - w / 2 < box.x + box.w && at.y + h / 2 > box.y && at.y - h / 2 < box.y + box.h);
 const under = (at: Point, [w, h]: [number, number], others: readonly Point[]) =>
   others.some((point) => Math.abs(point.x - at.x) < w / 2 && Math.abs(point.y - at.y) < h / 2);
+
+/** As far apart as the points along a line are, and the most there are of them on one board: the words of each line are held against all of them. */
+const [APART, MOST_POINTS] = [4, 25_000];
+/** Into how many steps each line of these lengths is cut, or none where that would take too long. */
+export function samplesOf(lengths: readonly number[]): number[] {
+  const steps = lengths.map((length) => Math.max(1, Math.ceil(length / APART)));
+  return steps.reduce((sum, one) => sum + one, 0) > MOST_POINTS ? [] : steps;
+}
 
 /** Along the line, the middle first. */
 const ALONG = [0.5, 0.4, 0.6, 0.3, 0.7, 0.22, 0.78, 0.14, 0.86];

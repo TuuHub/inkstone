@@ -123,6 +123,9 @@ test('the points of an outline are moved, put in, made round and taken out', asy
   await expect(points.locator('rect')).toHaveCount(4);
   await drag(page, [box.x + 300, box.y + 200], [box.x + 360, box.y + 240]);
   await expect.poll(async () => { const { width, height } = await boxOf(page, 0); return [width, height].map(Math.round); }).toEqual([360, 240]);
+  // The other button of the mouse puts no point in.
+  await page.mouse.click(box.x + 150, box.y, { button: 'right' });
+  await expect(points.locator('rect')).toHaveCount(4);
   // On the line between two there is a point more, which goes where it is pulled.
   await drag(page, [box.x + 150, box.y], [box.x + 150, box.y - 60]);
   await expect(points.locator('rect')).toHaveCount(5);

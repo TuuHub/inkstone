@@ -133,7 +133,8 @@ const PRELUDE = String.raw`((aware, from) => {
   const board = () => (document.querySelector('body > .inkboard') ? { board: true } : {});
   addEventListener('DOMContentLoaded', () => { settle(); tell('here', board()); }, { once: true });
   if (measuring) return;
-  loaded.then(() => tell('drawn', board()));
+  /* A board is drawn later than the page is loaded, and says so itself. */
+  loaded.then(() => { if (!window.__draws) tell('drawn', board()); });
   addEventListener('load', () => {
     const sizes = new ResizeObserver(() => tell('size', { height: height(), active: touched > 0 && performance.now() - touched < 5000 }));
     const watch = () => { for (const child of document.body.children) sizes.observe(child); };

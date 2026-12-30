@@ -44,23 +44,31 @@ export function boardSaid(before: Board, after: Board): BoardChange[] {
     else if (JSON.stringify(old) !== JSON.stringify(item)) out.push({ kind: 'changed', words: on });
   }
   for (const item of before.items) if (!is.has(item.id)) out.push({ kind: 'removed', words: named(item, before) });
-  // A line of one that now stands on another went there.
-  for (const one of [...went]) {
-    const at = came.findIndex((other) => other.words === one.words && other.id !== one.id);
-    if (at < 0) continue;
+  // A line of one that now stands on another went there. No thing has one line both among those that went from it and those that came.
+  const waiting = new Map<string, number[]>();
+  came.forEach(({ words }, at) => waiting.set(words, [...(waiting.get(words) ?? []), at]));
+  const paired = new Set<object>();
+  for (const one of went) {
+    const at = waiting.get(one.words)?.shift();
+    if (at === undefined) continue;
     out.push({ kind: 'went', words: one.words, on: one.on, to: came[at]!.on });
-    came.splice(at, 1);
-    went.splice(went.indexOf(one), 1);
+    paired.add(one).add(came[at]!);
   }
   // One line for one line, on one thing, was written over.
-  for (const id of new Set(went.map((one) => one.id))) {
-    const [gone, fresh] = [went.filter((one) => one.id === id), came.filter((one) => one.id === id)];
+  const alone = (lines: typeof went) => {
+    const by = new Map<string, typeof went>();
+    for (const one of lines) if (!paired.has(one)) by.set(one.id, [...(by.get(one.id) ?? []), one]);
+    return by;
+  };
+  const [lost, got] = [alone(went), alone(came)];
+  for (const [id, gone] of lost) {
+    const fresh = got.get(id) ?? [];
     if (gone.length !== 1 || fresh.length !== 1) continue;
     const on = fresh[0]!.on === fresh[0]!.words ? {} : { on: fresh[0]!.on };
     out.push({ kind: 'changed', words: fresh[0]!.words, was: gone[0]!.words, ...on });
-    went.splice(went.indexOf(gone[0]!), 1);
-    came.splice(came.indexOf(fresh[0]!), 1);
+    paired.add(gone[0]!).add(fresh[0]!);
   }
-  out.push(...went.map(({ words, on }) => ({ kind: 'removed' as const, words, on })), ...came.map(({ words, on }) => ({ kind: 'added' as const, words, on })));
+  for (const one of went) if (!paired.has(one)) out.push({ kind: 'removed', words: one.words, on: one.on });
+  for (const one of came) if (!paired.has(one)) out.push({ kind: 'added', words: one.words, on: one.on });
   return out;
 }
