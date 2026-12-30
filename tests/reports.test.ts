@@ -27,14 +27,13 @@ test('this server hands it on, unless it was told not to', async () => {
   globalThis.fetch = (async (url: string, init: RequestInit) => { asked.push({ url, body: JSON.parse(init.body as string) }); return new Response('{}', { status }); }) as unknown as typeof fetch;
   expect(await report(configFrom({}, {}).reports, { ...one(), secret: 'x' })).toBe(200);
   expect(asked).toEqual([{ url: REPORTS, body: one() }]);
-  expect(await report(configFrom({}, { REPORTS: 'https://example.com/in' }).reports, one())).toBe(200);
-  expect(asked[1]!.url).toBe('https://example.com/in');
   status = 429;
   expect(await report(configFrom({}, {}).reports, one())).toBe(429);
   expect(await report(configFrom({}, { REPORTS: 'off' }).reports, one())).toBe(404);
   for (const said of [{}, null, { ...one(), what: ' ' }]) expect(await report(configFrom({}, {}).reports, said)).toBe(400);
-  expect(asked).toHaveLength(3);
-  expect(() => configFrom({}, { REPORTS: 'http://example.com' })).toThrow('REPORTS');
+  expect(asked).toHaveLength(2);
+  // The form promises what happens at that address alone.
+  expect(() => configFrom({}, { REPORTS: 'https://example.com' })).toThrow('REPORTS');
   globalThis.fetch = real;
 });
 
@@ -109,6 +108,7 @@ test('one that says nothing, and one GitHub does not take, hold up none behind t
 
 test('the site it was written on is not named, and an address at it is left whole for who takes that out', () => {
   expect(unnamed('blog.example/p/x by ada@blog.example, bo@mail.blog.example at https://blog.example/p/x', 'blog.example')).toBe('[site]/p/x by ada@blog.example, bo@mail.blog.example at https://[site]/p/x');
+  expect(unnamed('@blog.example', 'blog.example')).toBe('@[site]');
   expect(unnamed('at localhost', 'localhost')).toBe('at localhost');
 });
 

@@ -92,12 +92,11 @@ export function unsplashKey(env: Record<string, string | undefined>): string {
   }
 }
 
-/** Off, or an address of somebody's own. */
+/** Off or not. The form says where a report goes and what is taken out there, so there is one address. */
 function reportsFrom(said?: string): Config['reports'] {
   if (!said) return REPORTS;
   if (/^(?:off|no|false|0)$/iu.test(said)) return null;
-  if (URL.parse(said)?.protocol !== 'https:') throw new WrongSetting('REPORTS is "off", or an address that begins with https://');
-  return said;
+  throw new WrongSetting('REPORTS is "off", or not there');
 }
 
 export function configFrom(said: ConfigFile, given: Record<string, string | undefined>): Config {

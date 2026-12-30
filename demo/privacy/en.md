@@ -18,7 +18,7 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 
 - **What becomes public**, without your name, is your words, the version of Inkstone, and the details of your device, the way your server runs and the log. You can take out the last three. Pressing **Send** makes it public, and you see all of it before.
 - **What is taken out by itself** is email addresses, IP addresses, phone numbers, keys and links to other sites. We do that as it arrives, before anything is kept or public. Some may be missed, so please leave out whatever tells who you are.
-- **The log** has the ids of posts in it, but no titles and nothing you wrote.
+- **The log** has the ids of posts and the addresses of pages in it, and those can hold a name you gave to a block or a site. It has no titles and no text of your posts.
 - **Until it is public** it waits at Cloudflare, 30 days at most. Then it is an issue on GitHub.
 
 ## Who else is involved

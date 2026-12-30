@@ -14,7 +14,7 @@ export interface Report {
  * Without the address of the site it was written on, which only that site knows. Whatever else tells who or where
  * somebody is, is taken out where REPORTS leads, and an email address is left whole for that.
  */
-export const unnamed = (text: string, host: string): string => (host === 'localhost' ? text : text.replaceAll(host, (it, at: number) => (/@[\w.-]*$/u.test(text.slice(Math.max(0, at - 64), at)) ? it : '[site]')));
+export const unnamed = (text: string, host: string): string => (host === 'localhost' ? text : text.replaceAll(host, (it, at: number) => (/[\w.+-]+@[\w.-]*$/u.test(text.slice(Math.max(0, at - 64), at)) ? it : '[site]')));
 
 export const MOST = { what: 4000, where: 600, log: 24_000 } as const;
 

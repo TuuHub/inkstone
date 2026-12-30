@@ -102,7 +102,7 @@ Each of these is added or taken off with a click, and the box shows all that is 
 
 A page that did not load has the same button.
 
-To get an answer, press **Continue on GitHub** and send it from your own account. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
+To get an answer, press **Continue on GitHub** and send it from your own account. Nothing is taken out there, so read it once more before you submit it. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
 
 Beyond that, Inkstone sends no error reports by itself. With `REPORTS=off` only the form on GitHub opens here.
 
