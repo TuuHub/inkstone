@@ -214,6 +214,13 @@
   white-space: nowrap;
 }
 .button-icon { width: var(--h); padding: 0; }
+/* Read out. Not a part of what scrolls, which it could make longer. */
+.unseen.copy-said { position: fixed; }
+/* “Copied” in the place of its words, for a moment. The wider of the two holds the width open. */
+.copy-words { display: grid; justify-items: center; gap: inherit; }
+.copy-words > span { display: inline-flex; grid-area: 1 / 1; align-items: center; gap: inherit; transition: opacity var(--quick) var(--ease), scale var(--quick) var(--ease); }
+.button:not([data-copied]) .copy-words > :last-child, .button[data-copied] .copy-words > :first-child { opacity: 0; scale: 0.94; }
+.button[data-copied] > .icon { animation: appear var(--base) var(--ease); }
 /* Its keys in the place of its words, for a moment. The words hold the width open. */
 .button-words, .button-keys { display: inline-flex; align-items: center; gap: inherit; transition: opacity var(--fade-out) var(--ease), scale var(--fade-out) var(--ease); }
 .button-keys { position: absolute; inset: 0; justify-content: center; }

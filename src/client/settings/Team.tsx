@@ -19,7 +19,7 @@ import { Members } from '../People.tsx';
 import { Reach } from '../Reach.tsx';
 import { useSpaces } from '../spaces.tsx';
 import { sure } from '#ui/Over.tsx';
-import { Ago, Button, say, Unfold } from '../ui/ui.tsx';
+import { Ago, Button, CopyButton, say, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
 // --- One of them ----------------------------------------------------------------------
@@ -94,7 +94,7 @@ function Connect({ onAdded }: { onAdded: () => void }) {
     <Group name={t('Connect an agent')} about={<Ask of="agents" />}>
       <Row name={t('MCP address')} icon="link">
         <span className="set-aside">{address}</span>
-        <Button kind="plain" icon="copy" onClick={() => void navigator.clipboard.writeText(address).then(() => say(t('Copied')))}>{t('Copy')}</Button>
+        <CopyButton kind="plain" text={address}>{t('Copy')}</CopyButton>
       </Row>
       <Row name={t('Access key@agent')} icon="key">{name === null && <Button kind="plain" onClick={() => { setKey(null); setName(''); }}>{t('Create')}</Button>}</Row>
       <Unfold open={name !== null}>

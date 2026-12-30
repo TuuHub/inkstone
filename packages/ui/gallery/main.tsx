@@ -12,11 +12,11 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
+import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
-if (zh) speak({ locale: 'zh', time: '时间', hour: '时', minute: '分', before: '往前', after: '往后', then: '再按', cancel: '取消', actions: '操作', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
+if (zh) speak({ locale: 'zh', time: '时间', hour: '时', minute: '分', before: '往前', after: '往后', then: '再按', cancel: '取消', actions: '操作', copied: '已复制', failed: '操作失败，请重试', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
 const NAMES = [...new Set([...tokens.matchAll(/^ {2}--([\w-]+):/gmu)].map(([, name]) => name!))];
 const called = (start: string) => NAMES.filter((name) => name.startsWith(`${start}-`));
 const COLOURS = [...tokens.matchAll(/^ {2}--([\w-]+): (?:light-dark\((?:#|rgb)|var\(--(?:ink|page)\)|color-mix)/gmu)].map(([, name]) => name!);
@@ -84,6 +84,7 @@ function Gallery() {
         <div className="shown">
           <Button>{w('Share', '分享')}</Button><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button>
           <Button kind="danger">{w('Delete', '删除')}</Button><Button kind="main" disabled>{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} />
+          <CopyButton kind="main" icon="link" text="https://example.com">{w('Copy link', '复制链接')}</CopyButton><CopyButton label={w('Copy', '复制')} text="https://example.com" />
         </div>
         <div className="shown"><textarea className="field" rows={3} aria-label={w('Comment', '批注')} placeholder={w('Write a word and press Enter', '写几个字，按回车')} value={said} onChange={(event) => setSaid(event.target.value)} onKeyDown={sends.onKeyDown} /><Button kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={!said.trim()} onClick={() => setSaid('')}>{w('Send', '发送')}</Button></div>
       </Part>

@@ -3,6 +3,7 @@
 export * from './Button.tsx';
 export { Calendar, Clock, DayTime } from './Calendar.tsx';
 export * from './Colour.tsx';
+export * from './Copy.tsx';
 export * from './Dialog.tsx';
 export * from './Emojis.tsx';
 export * from './Glass.tsx';
