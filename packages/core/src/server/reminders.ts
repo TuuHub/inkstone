@@ -346,7 +346,7 @@ export class Reminders {
     if (me.id === OWNER) {
       for (const { id, place, name } of this.knocks()) {
         const about = store.get('post', place);
-        one(`knock:${id}`, true, { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
+        one(`knock:${id}`, remind.includes('join'), { kind: 'person', title: about ? title(about) : store.get('space', place)?.name ?? '', body: say('{name} asks to join', { name }), path: '/waiting' });
       }
       for (const { id, agent, what, post } of this.wants()) {
         const about = post === null ? null : store.get('post', post);

@@ -2908,7 +2908,8 @@
       "enum": [
        "agents",
        "comments",
-       "due"
+       "due",
+       "join"
       ]
      }
     },

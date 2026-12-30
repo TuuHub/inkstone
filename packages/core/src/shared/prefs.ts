@@ -5,7 +5,7 @@ import { ownKeysTrouble, type OwnKeys } from './keys.ts';
 import type { Font } from './model.ts';
 import { isSetup, type PageSetup } from '../../../typst/src/setup.ts';
 
-export const REMINDS = ['due', 'comments', 'agents'] as const;
+export const REMINDS = ['due', 'comments', 'agents', 'join'] as const;
 export type Remind = (typeof REMINDS)[number];
 
 export interface Prefs {
@@ -54,7 +54,7 @@ export interface Prefs {
   tools: boolean;
   /** The question marks that open the manual. */
   asks: boolean;
-  /** What they are reminded of while they are not looking: a draft whose day has come, a comment, an agent that asks for a yes. */
+  /** What they are reminded of while they are not looking: a draft whose day has come, a comment, a request to publish or join. */
   remind: Remind[];
   /** Keys chosen instead of the usual ones, by what they do. */
   keys: OwnKeys;
@@ -91,7 +91,7 @@ export const NEW_PREFS: Prefs = {
   list: 'full',
   font: null, size: 16, leading: 1.75, width: 'regular', indent: false, spaced: true,
   focus: 'off', markdown: false, count: true, spell: true, quotes: true, wide: true,
-  tools: true, asks: true, remind: ['due', 'comments', 'agents'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
+  tools: true, asks: true, remind: ['due', 'comments', 'agents', 'join'], keys: {}, author: null, folds: [], recent: [], code: null, maths: 'tex', stacked: false, sheet: null, desk: {}, touch: {},
 };
 
 export const SIZES = { least: 14, most: 22, step: 1 };

@@ -157,7 +157,7 @@ An address under [Reminders](remind.md) is told what waits for one person, signe
 }
 ```
 
-`kind` is `due`, `comment`, `agent`, `late` for a scheduled post that did not go out, or `test`. `title` and `body` are in the language that person uses Inkstone in.
+`kind` is `due`, `comment`, `agent`, `person` for a request to join, `late` for a scheduled post that did not go out, or `test`. `title` and `body` are in the language that person uses Inkstone in.
 
 ## Speech
 
