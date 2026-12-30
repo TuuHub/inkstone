@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { CHECKS, followUp, noLetters, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
 import tasks from '../../bench/board/tasks.json' with { type: 'json' };
 import { DONE, line, node, type Said } from './boards-done.ts';
-import { onlyWith } from './page.ts';
+import { LINUX, onlyWith } from './page.ts';
 import { SCENES } from './scenes-done.ts';
 
 const TASKS = tasks as unknown as Task[];
@@ -228,11 +228,13 @@ test.describe('the scorer of boards', () => {
     expect(await wrong(task, [code([...CLEAN, node('d', 640, 0, '隐形', { color: 'transparent' })])])).toEqual({ words: ['"隐形" is not to be seen'] });
   });
 
-  test('a computer without the Chinese letters a reader is shown is told of', async ({ page, context }) => {
-    expect(await noLetters(page)).toBe(false);
-    await onlyWith(context);
-    const bare = await context.newPage();
-    expect(await noLetters(bare)).toBe(true);
+  test('a computer without the Chinese letters a reader is shown is told of', async ({ browser }) => {
+    for (const [font, lacks] of [['Noto Sans CJK SC', false], ['', true]] as const) {
+      const context = await browser.newContext({ userAgent: LINUX });
+      await onlyWith(context, font);
+      expect(await noLetters(await context.newPage()), font).toBe(lacks);
+      await context.close();
+    }
   });
 
   test('a follow-up is scored on the changed board, with the words of the first drawing still there', async () => {
