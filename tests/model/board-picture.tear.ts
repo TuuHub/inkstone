@@ -277,7 +277,7 @@ export const blocks = test<Act, Record<string, never>, { desk: typeof desk }>({
 // --- Two boards that say they are one ---------------------------------------------------------------
 
 type Twin = 'first' | 'second';
-type Turn = { op: 'open' | 'take'; which: Twin } | { op: 'paste' | 'rewrite' | 'shift' } | { op: 'change' | 'close'; at: number } | { op: 'time' | 'quiet' };
+type Turn = { op: 'open' | 'take'; which: Twin } | { op: 'paste' | 'rewrite' } | { op: 'shift'; written: boolean } | { op: 'change' | 'close'; at: number } | { op: 'time' | 'quiet' };
 interface Sheet { which: Twin; id: string; picture: Picture; unwatch: () => void; closed: boolean }
 
 const WHICH = ['first', 'second'] as const;
@@ -347,9 +347,10 @@ async function turn(world: Twins, step: Turn): Promise<void> {
       break;
     }
     case 'shift': {
-      // The first is taken out and the second moved, in one change.
+      // The first is taken out and the second moved, in one change. Somebody may have written into the code of that too.
       if (world.taken.has('first') || world.taken.has('second') || !blocks.second.parent) break;
-      const next = widget(String(blocks.second.getAttribute('src')));
+      const said = JSON.parse(shown(blocks.second)) as Board;
+      const next = widget(step.written ? srcOf(JSON.stringify({ ...said, items: [...said.items, card(`second-code-${world.count += 1}`)] })) : String(blocks.second.getAttribute('src')));
       const fragment = doc.getXmlFragment('default');
       doc.transact(() => { for (const gone of [blocks.first, blocks.second]) fragment.delete(fragment.toArray().indexOf(gone), 1); fragment.push([next]); });
       blocks.second = next;
@@ -368,8 +369,7 @@ async function turn(world: Twins, step: Turn): Promise<void> {
       const sheet = sheets[step.at];
       if (!sheet || sheet.closed) break;
       sheet.closed = true;
-      sheet.unwatch();
-      void sheet.picture.close();
+      void sheet.picture.close().then(sheet.unwatch);
       break;
     }
     case 'time': clock.next(); break;
@@ -377,7 +377,7 @@ async function turn(world: Twins, step: Turn): Promise<void> {
   }
   await answered();
   // Moved and written into from elsewhere, a board that is open here is still the one block.
-  if (world.rewritten && !world.taken.has('first') && sheets.some((sheet) => sheet.which === 'first') && !sheets.some((sheet) => sheet.closed)) {
+  if (world.rewritten && !world.taken.has('first') && sheets.some((sheet) => sheet.which === 'first')) {
     const all = (doc.getXmlFragment('default').toArray() as Y.XmlElement[]).filter((element) => (JSON.parse(shown(element)) as Board).items.some((item) => item.id === 'first')).length;
     if (all !== 1) world.wrong.push(['one-board-is-left-one', `${all} blocks of the first`]);
   }
@@ -431,7 +431,7 @@ export const shifted = test<Turn, Record<string, never>, { desk: typeof pair }>(
   hosts: { desk: pair },
   state: () => ({}),
   choices: (w): Choice<Turn>[] => (w.step >= STEPS - 1 ? [choice<Turn>({ op: 'quiet' })] : [
-    choice<Turn>({ op: 'time' }, 6), choice<Turn>({ op: 'quiet' }), choice<Turn>({ op: 'paste' }, 5), choice<Turn>({ op: 'rewrite' }, 5), choice<Turn>({ op: 'shift' }, 4),
+    choice<Turn>({ op: 'time' }, 6), choice<Turn>({ op: 'quiet' }), choice<Turn>({ op: 'paste' }, 5), choice<Turn>({ op: 'rewrite' }, 5), choice<Turn>({ op: 'shift', written: false }, 2), choice<Turn>({ op: 'shift', written: true }, 4),
     choice<Turn>({ op: 'open', which: 'first' }, 6), choice<Turn>({ op: 'take', which: 'second' }),
     ...[0, 1].flatMap((at) => [choice<Turn>({ op: 'change', at }, 4), choice<Turn>({ op: 'close', at })]),
   ]),
