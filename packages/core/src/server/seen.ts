@@ -35,7 +35,8 @@ export class Seen {
   note(agent: string, body: string, blocks: string[], at = new Date().toISOString()): string {
     const text = JSON.stringify(blocks);
     const version = createHash('sha256').update(text).digest('hex').slice(0, 10);
-    this.db.query('INSERT INTO seen (agent, body, version, blocks, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET at = excluded.at').run(agent, body, version, text, at);
+    // Put anew, not only dated: of two read at one time the one noted last is the last one.
+    this.db.query('INSERT OR REPLACE INTO seen (agent, body, version, blocks, at) VALUES (?, ?, ?, ?, ?)').run(agent, body, version, text, at);
     this.db.query('DELETE FROM seen WHERE at < ? OR (agent = ? AND body = ? AND version NOT IN (SELECT version FROM seen WHERE agent = ? AND body = ? ORDER BY at DESC, rowid DESC LIMIT ?))')
       .run(new Date(Date.now() - DAYS * 86_400_000).toISOString(), agent, body, agent, body, KEPT);
     return version;
