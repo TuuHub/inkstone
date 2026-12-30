@@ -1737,7 +1737,13 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   }
   await code.click();
   await expect(code).toBeChecked();
-  const said = (await panel.getByRole('button', { name: 'Copy Access code' }).textContent())!;
+  const copyCode = panel.getByRole('button', { name: 'Copy Access code' });
+  const said = (await copyCode.locator('.copy-words > span').first().textContent())!;
+  await page.evaluate(() => { Object.defineProperty(navigator.clipboard, 'writeText', { configurable: true, value: () => Promise.reject(new Error('Denied')) }); });
+  await copyCode.click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Failed, try again' })).toHaveCount(1);
+  await expect(copyCode.locator('.icon')).toBeVisible();
+  await page.evaluate(() => { Reflect.deleteProperty(navigator.clipboard, 'writeText'); });
 
   // Somebody else types it, and the last letter opens the page.
   const guest = await (await browser.newContext({ locale: 'en-US' })).newPage();

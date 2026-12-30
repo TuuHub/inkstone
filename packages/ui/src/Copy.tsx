@@ -5,7 +5,6 @@ import * as React from 'react';
 
 import { Button } from './Button.tsx';
 import { Icon, type IconName } from './icons.tsx';
-import { say } from './Notes.tsx';
 import { words } from './words.ts';
 
 const SHOWN_MS = 2000;
@@ -19,14 +18,20 @@ export function CopyButton({ text, icon = 'copy', children, ...rest }: { text: s
     const timer = window.setTimeout(() => setWent(null), SHOWN_MS);
     return () => window.clearTimeout(timer);
   }, [went]);
-  const copy = () => void navigator.clipboard.writeText(typeof text === 'string' ? text : text()).then(() => setWent({ well: true, at: performance.now() }), () => { setWent({ well: false, at: performance.now() }); say(words.failed, { bad: true }); });
-  // With words, the ones that say so bring their own sign.
-  const sign = icon && (!went || (went.well && children) ? icon : went.well ? 'check' : 'warn');
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(typeof text === 'string' ? text : text());
+      setWent({ well: true, at: performance.now() });
+    } catch {
+      setWent({ well: false, at: performance.now() });
+    }
+  };
+  const sign = went && !went.well ? 'warn' : went && !children ? 'check' : icon;
   return (
     <>
       {/* Before the button, which may have to be the last of its row. Drawn anew for each copy, so that the second is read out too. */}
-      <span className="unseen copy-said" role="status">{went?.well && <span key={went.at}>{words.copied}</span>}</span>
-      <Button {...rest} icon={children ? undefined : sign ?? undefined} data-copied={went?.well || undefined} onClick={copy}>
+      <span className="unseen copy-said" role="status">{went && <span key={went.at}>{went.well ? words.copied : words.failed}</span>}</span>
+      <Button {...rest} icon={children ? undefined : sign ?? undefined} data-copied={went?.well || undefined} onClick={() => void copy()}>
         {children && <span className="copy-words"><span>{sign && <Icon name={sign} />}{children}</span><span aria-hidden="true">{icon && <Icon name="check" />}{words.copied}</span></span>}
       </Button>
     </>
