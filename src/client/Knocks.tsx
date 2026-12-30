@@ -7,8 +7,8 @@ import { MAIN } from '#core/shared/model.ts';
 import type { Permission } from '#core/shared/may.ts';
 import type { Knock } from '#core/shared/protocol.ts';
 import { t, titled } from '#core/shared/words.ts';
-import { ask, askAgain } from './answers.ts';
-import { api } from './api.ts';
+import { answers, ask, askAgain, heard } from './answers.ts';
+import { api, type Member } from './api.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { go, Link, to } from './route.ts';
@@ -27,8 +27,14 @@ export function useKnocks(space: string = MAIN): Knock[] {
 }
 
 /** Null turns them away. */
-export const answerKnock = (id: string, may: Permission | null): Promise<void> => (may ? api.approve(id, may) : api.decline(id))
+export const answerKnock = (id: string, may: Permission | null): Promise<void> => (may ? api.approve(id, may).then(({ person }) => isIn(person)) : api.decline(id))
   .then(() => askAgain(ask.people), () => { say(t('Failed, try again'), { bad: true }); });
+
+/** At once, without asking who is here again. Whoever is known already keeps their place among them. */
+async function isIn(person: Member): Promise<void> {
+  const all = answers.getQueryData(ask.people.queryKey);
+  if (all) await heard(ask.people, all.some(({ id }) => id === person.id) ? all.map((one) => (one.id === person.id ? person : one)) : [...all, person]);
+}
 
 function Row({ knock }: { knock: Knock }) {
   const { sync } = useWorld();
@@ -70,7 +76,7 @@ export function KnockCalls() {
       if (said.current.has(id)) continue;
       said.current.add(id);
       // Whoever looks at them already needs no telling.
-      if (Date.now() - Date.parse(at) < NEWS_MS && !document.querySelector('.lend-knocks, .knocks')) say(t('{name} asks to join', { name }), { action: { label: t('View'), run: () => go(to.shelf('waiting')) } });
+      if (Date.now() - Date.parse(at) < NEWS_MS && !document.querySelector('.lend-knock, .knocks')) say(t('{name} asks to join', { name }), { action: { label: t('View'), run: () => go(to.shelf('waiting')) } });
     }
   }, [knocks]);
   return null;

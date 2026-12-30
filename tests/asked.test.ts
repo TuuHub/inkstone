@@ -26,7 +26,7 @@ describe('settings', () => {
   test('of everybody', () => same(Object.keys(NEW_SETTINGS), ['name', 'logo', 'logoInk', 'accent', 'languages', 'translate', 'authors', 'font', 'music', 'credits', 'comments'], WHY));
   test('of a space', () => same(Object.keys(NEW_SPACE), ['name', 'icon', 'kind', 'order', 'address', 'zone', 'translation', 'pages', 'draft', 'draws', 'card', 'cardTheme', 'cardOver', 'fields'], WHY));
   test('of one person', () => same(Object.keys(NEW_PREFS), [
-    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'markdown', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'keys', 'author',
+    'accent', 'badge', 'opens', 'dates', 'hidden', 'out', 'more', 'list', 'font', 'size', 'leading', 'width', 'indent', 'spaced', 'focus', 'markdown', 'count', 'spell', 'quotes', 'wide', 'tools', 'asks', 'remind', 'remindJoin', 'keys', 'author',
     // Remembered by itself, and never asked about.
     'folds', 'recent', 'code', 'stacked', 'maths', 'sheet', 'desk', 'touch',
   ], WHY));
@@ -75,7 +75,7 @@ describe('what the privacy policy has to say', () => {
     'itunes.apple.com': 'Apple Music', 'music.apple.com': 'Apple Music', 'audio-ssl.itunes.apple.com': 'Apple Music', 'is1-ssl.mzstatic.com': 'Apple Music', 'www.youtube.com': 'YouTube', 'www.youtube-nocookie.com': 'YouTube',
   };
   /** Who only gets what a person connected or put into a text, which the policy says of all of them together. */
-  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'www.loom.com', 'codepen.io', 'www.figma.com'];
+  const CHOSEN = ['graph.microsoft.com', 'api.openai.com', 'api.anthropic.com', 'api.deepseek.com', 'openrouter.ai', 'generativelanguage.googleapis.com', 'api.day.app', 'doi.org', 'arxiv.org', 'player.vimeo.com', 'player.bilibili.com', 'open.spotify.com', 'music.163.com', 'i.y.qq.com', 'c.y.qq.com', 'soundcloud.com', 'w.soundcloud.com', 'embed.music.apple.com', 'bandcamp.com', 'v.qq.com', 'open.douyin.com', 'www.douyin.com', 'www.tiktok.com', 'www.acfun.cn', 'embed.ted.com', 'www.ted.com', 'embed.podcasts.apple.com', 'podcasts.apple.com', 'm.ximalaya.com', 'www.ximalaya.com', 'embed.tidal.com', 'tidal.com', 'widget.deezer.com', 'www.deezer.com', 'widget.kkbox.com', 'music.amazon', 'www.loom.com', 'codepen.io', 'www.figma.com'];
   /** Who is only linked to, or only named. */
   const NAMED = ['platform.openai.com', 'platform.claude.com', 'platform.deepseek.com', 'aistudio.google.com', 'github.com', 'gist.github.com', 'unsplash.com', 'tuuhub.com', 'inkstone.tuuhub.com', 'www.pexels.com', 'freesound.org', 'archive.org', 'creativecommons.org', 'twitter.com', 'vimeo.com', 'www.bilibili.com', 'www.instagram.com', 'purl.org', 'schema.org', 'wordpress.org', 'www.sitemaps.org', 'www.w3.org'];
   test('whoever is asked over the network', async () => {

@@ -6,6 +6,7 @@ import { isLent, MAIN, postOfBody } from '#core/shared/model.ts';
 import { t, titled } from '#core/shared/words.ts';
 import { lookAgain } from './again.ts';
 import { newPost, save } from './actions.ts';
+import { ChosenBar } from './ChosenBar.tsx';
 import { Command } from './Command.tsx';
 import { DocPanel, DocsPage } from './Docs.tsx';
 import { Head } from './Head.tsx';
@@ -211,7 +212,7 @@ export function App() {
           <Sidebar onHide={() => setDrawer(false)} />
         </div>
         {!narrow && side && !laid && <Edge side="left" width={width} limits={SIDE} onWidth={setWidth} onAway={() => setSide(false)} />}
-        <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /></main>
+        <main ref={sheet} className="sheet" tabIndex={-1}><Alarm /><Outlet /><ChosenBar /></main>
       </div>
       {tabs && <Tabs side={drawer} searching={command} onSide={(open) => { if (open && under && here.step === over.step + 1) router.history.back(); else setDrawer(open); }} onSearch={() => setCommand(true)} />}
       {command && <Command onClose={() => setCommand(false)} />}

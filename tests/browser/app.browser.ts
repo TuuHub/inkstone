@@ -449,6 +449,78 @@ test('what was copied to be quoted is a quote with its source, and one step back
   await expect(quote).toHaveText(['It rained.', '— Ada Lake, The Rain Reader']);
 });
 
+test('a link to music is its player, also when somebody has to be asked where it leads', async ({ inside: page }) => {
+  const EPISODE = 'https://www.xiaoyuzhoufm.com/episode/0123456789abcdef01234567';
+  let hold = Promise.withResolvers<void>();
+  await page.route('**/api/player?*', async (route) => {
+    await hold.promise;
+    const known: Record<string, object> = {
+      'https://163cn.tv/Rain01': { type: 'embed', attrs: { src: 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66', w: null, h: 86 } },
+      [EPISODE]: { type: 'audio', attrs: { src: 'https://a.example/rain.m4a', cover: '' }, content: [{ type: 'text', text: '雨 - Rain', marks: [{ type: 'link', attrs: { href: EPISODE } }] }] },
+    };
+    await route.fulfill({ json: { player: known[new URL(route.request().url()).searchParams.get('url')!] ?? null } });
+  });
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await expect(page).not.toHaveURL(/demo-start/u);
+  const text = textOf(page);
+  const paste = (words: string) => text.evaluate((at, given) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', given);
+    at.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+  }, words);
+  const clear = async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await expect(text.locator('iframe')).toHaveCount(0); };
+  const frame = text.locator('.ed-embed iframe');
+  await text.click();
+  // A sentence of the app's, with an address that says enough.
+  await paste('分享阿湖的单曲《Rain》: https://y.music.163.com/m/song?id=1&userid=2 (来自@网易云音乐)');
+  await expect(frame).toHaveAttribute('src', 'https://music.163.com/outchain/player?type=2&id=1&auto=0&height=66');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text).toContainText('分享阿湖的单曲');
+  await clear();
+
+  // A short one is a link until the answer is there. Whoever goes on writing is not disturbed.
+  await paste('分享阿湖的单曲《Rain》: https://163cn.tv/Rain01 (来自@网易云音乐)');
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('It rai');
+  hold.resolve();
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.type('ned.');
+  await expect(text.locator('p').last()).toHaveText('It rained.');
+  await expect(text).not.toContainText('163cn.tv');
+  await clear();
+
+  // One undo gives back what was pasted.
+  await paste('https://163cn.tv/Rain01');
+  await expect(frame).toHaveCount(1);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(frame).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText('https://163cn.tv/Rain01');
+  await clear();
+
+  // A podcast without a player for other pages is a sound with its name.
+  await paste(EPISODE);
+  await expect(text.locator('.ed-audio-title a')).toHaveText('雨 - Rain');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.locator('.ed-audio')).toHaveCount(0);
+  await expect(text.locator('a')).toHaveText(EPISODE);
+  await clear();
+
+  // Nothing comes over what was written beside it, and an address without a player stays a link.
+  hold = Promise.withResolvers<void>();
+  await paste('https://163cn.tv/Rain01');
+  await page.keyboard.type(' is rain.');
+  await page.keyboard.press('Enter');
+  await paste('https://163cn.tv/Nobody');
+  const answers = Promise.all(['Rain01', 'Nobody'].map((name) => page.waitForResponse((answer) => answer.url().endsWith(name))));
+  hold.resolve();
+  await answers;
+  await expect(text.locator('p')).toHaveText(['https://163cn.tv/Rain01 is rain.', 'https://163cn.tv/Nobody']);
+  await expect(text.locator('a')).toHaveCount(2);
+  await expect(frame).toHaveCount(0);
+});
+
 test('what is still to be written is marked, and said before the post goes out', async ({ inside: page }) => {
   await page.getByRole('button', { name: 'New post' }).first().click();
   await expect(page).not.toHaveURL(/demo-start/u);
@@ -1527,6 +1599,31 @@ test.describe('with a site that draws a block in a frame', () => {
     await page.reload();
     await expect(frame).toHaveCSS('height', '128px');
   });
+
+  test('when the site makes nothing of it, its reason stands under what was written, until that is right', async ({ inside: page }) => {
+    await page.route('**/api/me', async (route) => {
+      const answer = await route.fetch();
+      const library = await answer.json() as object;
+      await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
+    });
+    await page.route('**/api/piece', (route) => route.fulfill({ json: route.request().postData()!.includes('id=1') ? { html: '<style>p { margin: 0 }</style><div></div>', problem: 'No entry 1' } : { html: '<p>One entry</p>' } }));
+    await page.evaluate(() => localStorage.removeItem('library'));
+    await page.goto('/p/demo-letter');
+    await expect(textOf(page)).toContainText('Flat 402');
+    const write = (words: string, over: boolean) => textOf(page).evaluate((text, [said, instead]) => {
+      const { view, schema } = (text as unknown as { editor: Editor }).editor;
+      view.dispatch(view.state.tr.replaceWith(0, instead ? view.state.doc.firstChild!.nodeSize : 0, schema.nodes.paragraph!.create(null, schema.text(said))));
+    }, [words, over] as const);
+    await write('[!entry id=1]', false);
+    const piece = page.locator('.ed-piece').first();
+    await expect(piece.getByText('No entry 1')).toBeInViewport();
+    await expect(piece).toHaveCSS('height', '18px');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '1');
+    await write('[!entry id=2]', true);
+    await expect(piece).toHaveAttribute('data-state', 'shown');
+    await expect(piece).not.toContainText('No entry');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '0');
+  });
 });
 
 test.describe('with a picture that is answered here', () => {
@@ -1650,6 +1747,76 @@ test('a post is shared with somebody by name, and by link with a code', async ({
   await guest.goto(first);
   await expect(guest.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
   await guest.context().close();
+});
+
+for (const [on, device] of [['a phone', { viewport: { width: 375, height: 700 }, hasTouch: true, isMobile: true }], ['a computer', {}]] as const) test.describe(`shared, on ${on}`, () => {
+  test.skip(({ browserName }) => browserName === 'firefox' && 'isMobile' in device, 'Firefox does not pretend to be a phone');
+  test.use(device);
+  test('who asks to join stands under the owner, as everybody does, and stays there once let in', async ({ inside: page }) => {
+    // The demo lets nobody ask, so what the server says of them is said here.
+    const knock = (id: string, name: string, at: string) => ({ id, place: 'demo-start', name, avatar: '/face/7.svg', at });
+    const [lou, long] = [knock('knock-1', 'lou', '2026-01-02T00:00:00Z'), knock('knock-2', 'Alexandria Montgomery-Featherstonehaugh', '2026-01-03T00:00:00Z')];
+    let say = (_: unknown[]): void => undefined;
+    await page.routeWebSocket(/\/sync/u, (line) => {
+      const server = line.connectToServer();
+      say = (knocks) => line.send(JSON.stringify({ type: 'knocks', knocks }));
+      server.onMessage((message) => { if (typeof message !== 'string' || !message.startsWith('{"type":"knocks"')) line.send(message); });
+    });
+    const person = { id: 'p_3f0c2a7e-51d4-4b86-9e13-7a2b6c8d9e10', name: 'lou', email: '', may: 'read', without: [], spaces: [], places: { 'demo-start': { may: 'write' } }, agents: false, createdAt: new Date().toISOString(), seenAt: null, waits: Number.MAX_SAFE_INTEGER };
+    let isIn = false;
+    await page.route('**/api/people', async (route) => {
+      const answer = await route.fetch(), said = await answer.json() as { people: unknown[] };
+      await route.fulfill({ response: answer, json: { ...said, people: [...said.people, ...(isIn ? [person] : [])] } });
+    });
+    await page.route('**/api/knocks/knock-1/yes', async (route) => {
+      isIn = true;
+      // They no longer wait before the answer is here.
+      say([long]);
+      await page.waitForTimeout(300);
+      await route.fulfill({ json: { person } });
+    });
+    await page.goto('/p/demo-start');
+    await expect(textOf(page)).not.toBeEmpty();
+    await page.locator('.head').getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Share' }).click();
+    const panel = page.getByRole('dialog', { name: 'Share' }), rows = panel.locator('.lend-people > li');
+    await expect(rows.first()).toContainText('Owner');
+    say([lou, long]);
+    await expect(rows.nth(1)).toContainText('lou');
+    await expect(rows.nth(2)).toContainText('Alexandria');
+    const looks = () => panel.evaluate((all) => {
+      const boxOf = (one: Element) => one.getBoundingClientRect();
+      const field = boxOf(all.querySelector('.lend-ask')!), list = [...all.querySelectorAll('.lend-people > li')];
+      return {
+        isUnderField: list.every((row) => boxOf(row).top >= field.bottom),
+        // One size for all that is said in the rows, and one place where names begin.
+        sizes: new Set([...all.querySelectorAll('.lend-one :is(.lend-name, .lend-name *, .lend-may, .lend-fixed, .button-plain)')].filter((one) => one.textContent).map((one) => getComputedStyle(one).fontSize)).size,
+        names: new Set(list.map((row) => Math.round(boxOf(row.querySelector('.lend-name')!).left))).size,
+        // No name is squeezed out by what can be done.
+        isRead: list.every((row) => boxOf(row.querySelector('.lend-name')!).width >= 72),
+        isWithin: all.scrollWidth <= all.clientWidth,
+      };
+    });
+    const whole = { isUnderField: true, sizes: 1, names: 1, isRead: true, isWithin: true };
+    expect(await looks()).toEqual(whole);
+
+    await page.evaluate(() => {
+      const seen = new Set<string>();
+      Object.assign(window, { seen });
+      const look = () => { const list = [...document.querySelectorAll('.lend-people > li')]; seen.add(`${list.findIndex((row) => row.textContent?.includes('lou'))} of ${list.length}`); requestAnimationFrame(look); };
+      look();
+    });
+    const many = await rows.count();
+    await rows.nth(1).getByRole('button', { name: 'Approve' }).click();
+    await expect(panel.getByRole('button', { name: 'lou Edit' })).toBeInViewport();
+    await expect(panel.getByRole('button', { name: 'Approve' })).toHaveCount(1);
+    // Those who still wait come before those who are in.
+    await expect(rows.nth(2)).toContainText('Not here yet');
+    expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual([`1 of ${many}`, `2 of ${many}`]);
+    expect(await looks()).toEqual(whole);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+  });
 });
 
 test('what stands beside a post opens', async ({ inside: page }) => {
@@ -1785,6 +1952,39 @@ test('the name of a text in the line above stands over the middle of the text, w
   await over();
 });
 
+test('whoever presses Enter to send is shown the keys that do, on the button itself', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const said = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' });
+  const field = said.getByRole('textbox', { name: 'Reply' });
+  const button = said.getByRole('button', { name: 'Reply' });
+  const wide = async () => (await button.boundingBox())!.width;
+  const keys = button.locator('.button-keys');
+  await field.fill('One port for each part.');
+  const before = await wide();
+  await expect(keys).toHaveCSS('opacity', '0');
+  // With Shift a new line is what was meant.
+  await field.press('Shift+Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('Backspace');
+  await field.press('Enter');
+  await expect(keys).toHaveCSS('opacity', '1');
+  await expect(button.locator('.button-words')).toHaveCSS('opacity', '0');
+  expect(await wide()).toBe(before);
+  // They stay as long as the first of them is held, and go by themselves.
+  await page.keyboard.down('ControlOrMeta');
+  await page.waitForTimeout(3000);
+  await expect(button).toHaveAttribute('data-as-keys');
+  await page.keyboard.up('ControlOrMeta');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  // Who goes on writing on the next line has found out what Enter does.
+  await field.pressSequentially('And one to spare.');
+  await field.press('Enter');
+  await expect(button).not.toHaveAttribute('data-as-keys');
+  await field.press('ControlOrMeta+Enter');
+  await expect(said).toContainText('And one to spare.');
+  await expect(field).toHaveValue('');
+});
+
 test('what is said about a text stands beside it, and under its words where there is no room', async ({ inside: page }) => {
   const head = page.locator('.head');
   const words = textOf(page).locator('.ed-remark', { hasText: 'they shared a port' });
@@ -1865,6 +2065,10 @@ test('what somebody is reminded of is their choice, a demo reminds nobody, and a
   await expect(comments).toBeChecked();
   await comments.click();
   await expect(comments).not.toBeChecked();
+  const joining = page.getByRole('switch', { name: 'Requests to join' });
+  await expect(joining).toBeChecked();
+  await joining.click();
+  await expect(joining).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Drafts due' })).toBeChecked();
   await page.getByRole('button', { name: 'Add Webhook' }).click();
   await page.getByRole('textbox', { name: 'Address' }).fill('https://example.com/hook');
@@ -3037,8 +3241,8 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await has('Italic', 'Ctrl Shift H');
   await has('Highlight', 'Ctrl I');
   // One after the other.
-  await give('All posts', 'x', 'a');
-  await has('All posts', 'X A');
+  await give('All posts', 'q', 'a');
+  await has('All posts', 'Q A');
   await give('New post or note', 'Control+Shift+o');
   await has('New post or note', 'Ctrl Shift O');
   // The server has it all, and a browser that forgot hears it from there.
@@ -3047,7 +3251,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
 
   await page.reload();
   await has('Bold', 'Ctrl Alt B');
-  await page.keyboard.press('x');
+  await page.keyboard.press('q');
   await page.keyboard.press('a');
   await expect(page).not.toHaveURL(/settings/u);
   await page.goto('/p/demo-start');

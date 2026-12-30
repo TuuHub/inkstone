@@ -5,7 +5,7 @@
 export const USUAL = {
   commands: '⌘K', search: '/', guide: '?', help: '⌘/', source: "⌘'", create: 'C', side: '⌘\\',
   all: 'G A', spaces: 'G H', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
-  name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
+  choose: 'X', name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
   status: 'S', defer: 'D', pin: 'P', unlisted: 'U', move: 'M', export: '⇧E', archive: 'A', remove: '⌘⌫', find: '⌘F',
   bold: '⌘B', italic: '⌘I', underline: '⌘U', highlight: '⌘⇧H', strike: '⌘⇧X', inline: '⌘E', link: '⌘K', comment: '⌘⌥M',
   heading1: '⌘⌥2', heading2: '⌘⌥3', heading3: '⌘⌥4', bullets: '⌘⇧8', numbers: '⌘⇧9', quote: '⌘⇧B', block: '⌘⇧\\', raise: '⌥↑', lower: '⌥↓', alternative: '⌘⇧↵',
@@ -36,7 +36,14 @@ export function keyTrouble(name: KeyName, keys: string): 'none' | 'kept' | 'bare
   return isOfText(name) && !/[⌘⌥]/u.test(keys) ? 'bare' : null;
 }
 
-export const keysFor = (name: KeyName, own: OwnKeys): string => own[name] ?? USUAL[name];
+/** Those that came when people had long chosen keys of their own, which may be these. */
+const LATER: readonly KeyName[] = ['choose'];
+const isSame = (one: string, other: string) => one === other || one.startsWith(`${other} `) || other.startsWith(`${one} `);
+/** None, where one that came later would take what was given to something else. */
+export function keysFor(name: KeyName, own: OwnKeys): string {
+  const usual = USUAL[name];
+  return own[name] ?? (LATER.includes(name) && Object.values(own).some((keys) => keys && isSame(keys, usual)) ? '' : usual);
+}
 
 /** ⌘K is a link where words are chosen, and the search anywhere else. */
 const SHARED: readonly KeyName[] = ['link', 'commands'];
@@ -44,7 +51,7 @@ const SHARED: readonly KeyName[] = ['link', 'commands'];
 export const holders = (name: KeyName, keys: string, own: OwnKeys): KeyName[] => KEY_NAMES.filter((other) => {
   if (other === name || (SHARED.includes(name) && SHARED.includes(other))) return false;
   const theirs = keysFor(other, own);
-  return theirs === keys || theirs.startsWith(`${keys} `) || keys.startsWith(`${theirs} `);
+  return theirs !== '' && keys !== '' && isSame(theirs, keys);
 });
 
 /** What is wrong with a choice of them, or nothing. */

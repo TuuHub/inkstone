@@ -20,9 +20,9 @@ const { ORIGIN, PORT, ADDRESS_HEADER } = process.env;
 const key = unsplashKey(process.env);
 // Whoever tries a preview of a change reports nothing from it, and is led to GitHub.
 const config = configFrom({}, { ORIGIN, PORT, REPORTS: new URL(REPORTS).origin === ORIGIN ? '' : 'off' });
-// Songs, the names of models, what is behind a DOI, pictures, what films are called, and where problems are taken in.
+// Songs, films and podcasts, and where their short addresses lead, the names of models, what is behind a DOI, pictures, and what films are called.
 let visitors: Visitors | null = null;
-onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org', 'api.unsplash.com', 'www.youtube.com', REPORTS], elsewhere, async (address) => await visitors?.look(address) ?? null);
+onlyTo(['itunes.apple.com', 'models.dev', 'doi.org', 'api.crossref.org', 'data.crosscite.org', 'api.unsplash.com', 'www.youtube.com', 'c.y.qq.com', 'c6.y.qq.com', '163cn.tv', 'b23.tv', 'v.douyin.com', 'vm.tiktok.com', 'vt.tiktok.com', 'xima.tv', 'link.deezer.com', 'www.xiaoyuzhoufm.com', '.bandcamp.com', 'spotify.link', 'on.soundcloud.com', REPORTS], elsewhere, async (address) => await visitors?.look(address) ?? null);
 visitors = await Visitors.start(folder, config, shared(pagesFrom(join(import.meta.dir, '../dist')), config.origin), { addressIn: ADDRESS_HEADER || null }, Date.now, key ? new Relay(key) : null);
 const server = visitors.serve(config.port);
 setInterval(() => visitors.sweep(), 5 * 60_000);

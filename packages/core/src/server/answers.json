@@ -1789,6 +1789,9 @@
    "properties": {
     "markdown": {
      "type": "string"
+    },
+    "player": {
+     "type": "string"
     }
    },
    "required": [
@@ -2901,6 +2904,9 @@
     "floating_tools": {
      "type": "boolean"
     },
+    "join_reminders": {
+     "type": "boolean"
+    },
     "reminders": {
      "type": "array",
      "items": {
@@ -2946,6 +2952,12 @@
        ]
       },
       "bullets": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "choose": {
        "type": [
         "string",
         "null"
@@ -3247,6 +3259,7 @@
     "smart_punctuation",
     "full_width_signs",
     "floating_tools",
+    "join_reminders",
     "reminders",
     "shortcuts",
     "author"

@@ -195,7 +195,7 @@ function Place({ post }: { post: Post }) {
   return (
     <Trait name={t('Space')} field="space">
       <Pop label={t('Space')} button={(props) => <button type="button" className="trait-is" disabled={Boolean(post.live) || isLent(post.space)} data-tip={post.live ? t('Unpublish first') : undefined} {...props}><SpaceIcon space={space} />{spaceName(space)}</button>}>
-        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, post, other) }))} />}
+        {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === post.space, run: () => void moveTo(world, [post], other) }))} />}
       </Pop>
     </Trait>
   );

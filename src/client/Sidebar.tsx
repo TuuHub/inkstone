@@ -3,7 +3,7 @@ import * as React from 'react';
 import { authorsOf, hasSteps, isByHand, isLent, LENT, MAIN, type Post, type Space } from '#core/shared/model.ts';
 import { HOME } from '#core/shared/version.ts';
 import { t } from '#core/shared/words.ts';
-import { newPost, postMenu } from './actions.ts';
+import { newPost } from './actions.ts';
 import { api } from './api.ts';
 import { useShell } from './shell.ts';
 import { DocsList } from './Docs.tsx';
@@ -17,6 +17,7 @@ import { inShort, useNeeds } from './Waiting.tsx';
 import { useWants } from './Wants.tsx';
 import { byDay, Face, inOrder, inShelf, PostDot, SHELF_NAMES } from './parts.tsx';
 import { go, leaveSettings, Link, to, useRoute, type Place, type Section, type Shelf } from './route.ts';
+import { usePostRow } from './rows.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { forgetPlaces } from './places.ts';
 import { forgetPrefs, turn, usePrefs, useTurned } from './prefs.ts';
@@ -58,9 +59,11 @@ function Titled({ post, children }: { post: Post; children: React.ReactNode }) {
   );
 }
 
+/** By its title, with all that a row can do. */
+const Listed = ({ post, as: Tag = 'li', className }: { post: Post; as?: 'li' | 'div'; className?: string }) => <Tag className={className} {...usePostRow(post)}><Titled post={post}><PostDot post={post} /></Titled></Tag>;
+
 /** Part of what is in a space. It leads to the list, and the arrow shows the titles right here. */
 function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf: Shelf; posts: Post[]; /** Of what is no post. */ more?: number; current: boolean }) {
-  const world = useWorld();
   const key = `${space.id}:${shelf}`;
   const open = useTurned(key) && posts.length > 0;
   return (
@@ -71,11 +74,7 @@ function List({ space, shelf, posts, more = 0, current }: { space: Space; shelf:
       </div>
       <Unfold open={open}>
         <ul>
-          {inOrder(posts, hasSteps(space)).slice(0, MOST_LISTED).map((post) => (
-            <li key={post.id} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
-              <Titled post={post}><PostDot post={post} /></Titled>
-            </li>
-          ))}
+          {inOrder(posts, hasSteps(space)).slice(0, MOST_LISTED).map((post) => <Listed key={post.id} post={post} />)}
           <More n={posts.length - MOST_LISTED} to={to.shelf(shelf, space.id)} />
         </ul>
       </Unfold>
@@ -102,10 +101,11 @@ function Branch({ post, space }: { post: Post; space: Space }) {
   const posts = usePosts();
   const open = useTurned(post.id);
   const inside = posts.some((other) => other.under === post.id && !other.archivedAt);
-  const drop = useDrop((id, where) => { void place(world, id, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
+  const drop = useDrop((ids, where) => { void place(world, ids, post, where); if (where === 'in') turn([post.id], true); }, byHeight);
+  const does = usePostRow(post);
   return (
     <li>
-      <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop}>
+      <div className="side-note" {...does} {...drop}>
         <Titled post={post}><PostDot post={post} /></Titled>
         {inside && <Fold open={open} always onTurn={() => turn([post.id])} />}
         {allows(world, 'write', space.id) && <Button icon="plus" label={t('New page under it')} shortcut={KEYS.under} onClick={() => { turn([post.id], true); newPost(world, { space: space.id, under: post.id }); }} />}
@@ -117,18 +117,11 @@ function Branch({ post, space }: { post: Post; space: Space }) {
 
 /** What stays in here by its day: the latest of it, without a step in between. */
 function Latest({ space, posts }: { space: Space; posts: Post[] }) {
-  const world = useWorld();
   const mine = byDay(posts.filter((post) => !post.archivedAt));
   if (!mine.length) return null;
   return (
     <ul>
-      {mine.slice(0, MOST_LISTED).map((post) => (
-        <li key={post.id}>
-          <div className="side-note" {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
-            <Titled post={post}><PostDot post={post} /></Titled>
-          </div>
-        </li>
-      ))}
+      {mine.slice(0, MOST_LISTED).map((post) => <li key={post.id}><Listed as="div" className="side-note" post={post} /></li>)}
       <More n={mine.length - MOST_LISTED} to={to.shelf('all', space.id)} />
     </ul>
   );
@@ -155,11 +148,11 @@ function Group({ space }: { space: Space }) {
   const { hidden } = usePrefs();
   const shelves = shelvesOf(space).filter((shelf) => !hidden.includes(shelf)).filter((shelf) => shelf === 'drafts' || shelf === 'published' || shelf === at || within(shelf).length > 0 || (shelf === 'waiting' && asked > 0));
   const items = spaceMenu(world, space, { left: at !== null });
-  const drop = useDrop((id) => { const post = posts.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, () => 'in');
+  const drop = useDrop((ids) => void moveTo(world, ids.flatMap((id) => posts.find((other) => other.id === id) ?? []), space), () => 'in');
   const whole = useSpaces().filter(({ id }) => !isLent(id) && !hidden.includes(id));
   const runs = allows(world, 'manage', 'all');
   // Over all of it, as it can be long. Where it lies already there is nothing to do.
-  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, (event, id) => {
+  const sort = useDrop(([id], where) => { if (where !== 'in') arrange(world, id!, space.id, where); }, (event, id) => {
     const { top, height } = event.currentTarget.getBoundingClientRect();
     const where = event.clientY - top < height / 2 ? 'before' : 'after';
     const at = whole.findIndex((other) => other.id === space.id);
