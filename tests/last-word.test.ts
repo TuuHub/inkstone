@@ -205,6 +205,17 @@ test('a yes that is taken back while the post goes out keeps it in', async () =>
   mayPress = true;
 });
 
+test('a yes that is given again while the post goes out counts, and what is written after it waits', async () => {
+  const { go } = await twoGoing('again');
+  mayPress = false;
+  schedule.doubt('again-one', 'Press');
+  schedule.agree('again-one');
+  store.write('again-one', texts.difference(store.doc('again-one'), texts.piece('Buy this.'))!, 'Press');
+  await go();
+  expect(isOut('again-one')!.texts.en!.markdown).toContain('More.');
+  mayPress = true;
+});
+
 test('a yes that is taken back while a time is chosen holds the post at that time', async () => {
   draft('doubt-chosen');
   mayPress = false;
@@ -214,6 +225,16 @@ test('a yes that is taken back while a time is chosen holds the post at that tim
   go();
   expect(await chosen).toHaveProperty('at');
   expect(due('doubt-chosen')!.held).toEqual(['Press']);
+  schedule.cancel('doubt-chosen');
+
+  say('doubt-chosen', `More.\n\n[!music tape=${made += 1}]`);
+  const again = schedule.set('doubt-chosen', soon(), 'owner');
+  const goAgain = await isAsked();
+  schedule.doubt('doubt-chosen', 'Press');
+  schedule.agree('doubt-chosen', 'Press');
+  goAgain();
+  await again;
+  expect(due('doubt-chosen')!.held).toEqual([]);
   schedule.cancel('doubt-chosen');
   mayPress = true;
 });

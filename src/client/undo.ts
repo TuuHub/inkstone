@@ -72,7 +72,7 @@ function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: stri
     if (left.length) unkeeping(sync, left, t('Failed, try again'), { bad: true });
     else if (failed.some(isOver)) say(t('Too late to undo'), { bad: true });
   };
-  const step = sync.steps.add(() => { if (sync.status === 'offline') return 'waits'; void back(); return true; }, all.length === 1 ? all[0]!.post : undefined);
+  const step = sync.steps.add(() => { if (sync.status === 'offline') return 'waits'; void back(); return true; }, all.length === 1 ? all[0]!.post : undefined, 'bad' in how);
   say(said, { ...how, action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); void back(); } } });
 }
 

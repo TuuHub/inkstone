@@ -68,9 +68,10 @@ export class Steps {
     this.done.at(-1)?.changes.push(...changes.map((change) => ({ ...change, set: null })));
   }
 
-  /** Something that is not a change of fields, such as a post that was deleted. `post`: the one it is about. */
-  add(back: NonNullable<Step['back']>, post?: string): Step {
-    this.undone = [];
+  /** Something that is not a change of fields, such as a post that was deleted. `post`: the one it is about.
+   * `again`: it could not be undone and is put back, so that what was undone since can still be redone. */
+  add(back: NonNullable<Step['back']>, post?: string, again = false): Step {
+    if (!again) this.undone = [];
     const step: Step = { at: this.now(), changes: [], back, post };
     this.push(step);
     return step;

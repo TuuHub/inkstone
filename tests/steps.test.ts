@@ -84,8 +84,9 @@ test('the button in a notice takes its own step back, and leaves none', async ()
 
 test('what one press changed twice goes back to how it was before the first', async () => {
   const { sync, id, post, next } = await begin();
-  sync.update('post', id, { title: 'Two' });
+  sync.update('post', id, { title: 'Two', featured: true });
   sync.update('post', id, { title: 'Three' });
+  expect(sync.steps.last('undo')!.changes).toHaveLength(2);
   await next();
   sync.steps.undo();
   expect(post().title).toBe('One');

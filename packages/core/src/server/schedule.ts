@@ -89,8 +89,12 @@ export class Schedule {
 
   /** Somebody who may publish has looked at what agents did to it, or at what one of them did. */
   agree(id: string, by?: string): void {
+    const stays = (one: string) => (by === undefined ? isPerson(one) : one !== by);
+    // Also where a time is being chosen, or the post is on its way: what is changed from here on counts anew.
+    const under = [...[...this.choosing].filter(({ post }) => post === id).map((one) => one.by), ...(this.going?.post === id ? [this.going.doubted] : [])];
+    for (const names of under) for (const one of names) if (!stays(one)) names.delete(one);
     const due = this.store.get('post', id)?.due;
-    if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter((one) => (by === undefined ? isPerson(one) : one !== by)) } });
+    if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter(stays) } });
   }
 
   /** They would rather look at what this one did again. */

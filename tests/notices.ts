@@ -51,11 +51,18 @@ look();
 const asked: string[] = [];
 const answers: Record<string, number[]> = { a: [200], b: [500, 404] };
 globalThis.fetch = ((address: string) => { const [, id] = /posts\/(\w+)\/unkeep/u.exec(address)!; asked.push(id!); return Promise.resolve(new Response('{}', { status: answers[id!]!.shift() })); }) as unknown as typeof fetch;
+update('post', 'post', { title: 'Four' });
+await Bun.sleep(0);
 keeping(sync, [{ post: 'a', kept: '1' }, { post: 'b', kept: '2' }]);
-await (await notice('Kept')).press();
+const pressed = (await notice('Kept')).press();
+steps.undo();
+await pressed;
 await notice('Failed, try again');
 // With the keys as well as with the button.
 steps.undo();
 await notice('Too late to undo');
+// What was undone while the server was asked can be done again.
+steps.redo();
+titles.push(post.title);
 console.log(JSON.stringify({ titles, open, asked, left: steps.last('undo') !== undefined }));
 process.exit(0);

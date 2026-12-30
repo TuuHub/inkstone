@@ -168,10 +168,11 @@ export function takeEdits(view: EditorView, ids: string[]): { made: string[]; ba
 /** Whether something was written since into a block that came with this step, which would go with it. */
 function isWrittenIn(step: UndoItem, within: Y.XmlFragment): boolean {
   const came = (id: Y.ID) => Y.isDeleted(step.insertions, id);
+  // Letters typed right behind others become one piece with them, which begins as the step's own.
   return within.toArray().some((block) => {
     if (block instanceof Y.XmlElement && isWrittenIn(step, block)) return true;
     if (!block._item || !came(block._item.id)) return false;
-    for (let item = block._start; item; item = item.right) if (!item.deleted && item.countable && !came(item.id)) return true;
+    for (let item = block._start; item; item = item.right) if (!item.deleted && item.countable && !(came(item.id) && came(item.lastId))) return true;
     return false;
   });
 }
