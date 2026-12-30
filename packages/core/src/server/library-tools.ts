@@ -142,7 +142,8 @@ const LIKES = {
   smart_punctuation: ['quotes', flag('Straight quotes, -- and ... become what they stand for as they are typed.')],
   full_width_signs: ['wide', flag('Full-width signs count as those of Markdown: ～～ as ~~, ￥ as $.')],
   floating_tools: ['tools', flag('The bar over selected words, the + and the handle beside a line. Shortcuts and / work without them.')],
-  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'What they are reminded of while they are away, all of it: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
+  join_reminders: ['remindJoin', flag('Remind the owner when somebody asks to join a post or space.')],
+  reminders: ['remind', { type: 'array', items: { type: 'string', enum: [...REMINDS] }, description: 'Which other reminders they receive while away: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders.' }],
   shortcuts: ['keys', { type: 'object', additionalProperties: { type: ['string', 'null'] }, description: `Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: ${Object.entries(USUAL).map(([name, keys]) => `${name} ${keys}`).join(', ')}.` }],
   author: ['author', orNone('The id of who a new post is by, or null for the first of them.')],
 } satisfies Named<Prefs>;
