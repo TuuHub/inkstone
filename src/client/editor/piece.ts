@@ -223,7 +223,7 @@ export class PieceView {
     page.documentElement.lang = this.lang;
     page.body.replaceChildren(box.content);
     this.sizes?.disconnect();
-    this.sizes = new ResizeObserver(boundedResize(() => this.size(page.body.getBoundingClientRect().height)));
+    this.sizes = new ResizeObserver(boundedResize(() => page.body.getBoundingClientRect().height, (height) => this.size(height)));
     this.sizes.observe(page.body);
   }
 

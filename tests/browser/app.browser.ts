@@ -1727,10 +1727,15 @@ test.describe('with a site that draws a block in a frame', () => {
       return seen;
     });
     expect(new Set(heights.slice(-8)).size).toBe(1);
-    await frame.contentFrame().locator('body').evaluate((body) => {
-      const box = document.createElement('section');
-      box.style.height = '333px';
+    // A continuous resize that ends on a new height must leave room for all of it.
+    await frame.evaluate(async (element) => {
+      const body = (element as HTMLIFrameElement).contentDocument!.body;
+      const box = body.ownerDocument.createElement('section');
       body.replaceChildren(box);
+      for (let height = 320; height <= 333; height++) {
+        await new Promise(requestAnimationFrame);
+        box.style.height = `${height}px`;
+      }
     });
     await expect(frame).toHaveCSS('height', '333px');
   });
@@ -2154,6 +2159,20 @@ test('whoever presses Enter to send is shown the keys that do, on the button its
   await field.press('ControlOrMeta+Enter');
   await expect(said).toContainText('And one to spare.');
   await expect(field).toHaveValue('');
+});
+
+test('a reply grows when padding leaves less room for its words', async ({ inside: page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports.bind(CSS);
+    CSS.supports = ((...args: [string]) => args[0] !== 'field-sizing' && supports(...args)) as typeof CSS.supports;
+  });
+  await page.goto('/p/demo-build');
+  const reply = page.locator('.margin .remark', { hasText: 'Say how the ports are given out' }).getByRole('textbox', { name: 'Reply' });
+  await reply.fill('One port for each part. '.repeat(3));
+  await expect.poll(() => reply.evaluate((box) => box.clientHeight)).toBeGreaterThan(30);
+  const before = (await reply.boundingBox())!.height;
+  await reply.evaluate((box) => { box.parentElement!.style.paddingInline = '25%'; });
+  await expect.poll(async () => (await reply.boundingBox())!.height).toBeGreaterThan(before);
 });
 
 test('comments stay usable when the margin moves by a fraction of a pixel between measurements', async ({ inside: page }) => {
