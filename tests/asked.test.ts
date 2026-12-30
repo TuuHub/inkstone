@@ -140,7 +140,7 @@ describe('how sure somebody has to be', () => {
     'at once': [
       'useLink', 'useKey', 'loginOptions', 'login', 'loginWith', 'saveAccount', 'keepFace', 'savePrefs', 'passkeyOptions', 'addPasskey', 'loginLink', 'askedIn', 'testWay', 'testListener', 'linkFor',
       'allowPerson', 'lend', 'allowAgent', 'sayNo', 'approve', 'decline', 'dismiss', 'keep', 'restore', 'putBack', 'bringBack', 'nameVersion', 'adopt', 'restate', 'draft', 'without', 'translate',
-      'lookAt', 'feedAt', 'hearSite', 'setHook', 'newSiteKey', 'leaveBucket', 'useBucket', 'moveFiles', 'driveSignIn', 'driveKeySafe', 'copyToDrive', 'planBackups', 'linkTo',
+      'lookAt', 'feedAt', 'hearSite', 'setHook', 'newSiteKey', 'leaveBucket', 'useBucket', 'moveFiles', 'driveSignIn', 'driveKeySafe', 'copyToDrive', 'linkTo',
       'designBlock', 'makeWidget', 'designWidget', 'widgetSizes', 'chooseSpeech', 'trySpeech', 'dropTry', 'changeReading', 'read', 'chooseModel', 'testModel', 'usePhoto', 'piece', 'ask', 'takeMedia', 'keepPreview', 'keepMedia',
       'openNote', 'joinNote', 'askNote', 'sayOnNote', 'changeOnNote',
     ],
@@ -152,12 +152,11 @@ describe('how sure somebody has to be', () => {
       'removeOnNote', 'takeBack', 'unpublish', 'sayYes', 'update', 'sendAll', 'redraw', 'readOut', 'shrinkPictures',
     ],
     // Nothing brings back what somebody wrote or kept: `sureForGood`, with something to turn on first.
-    'for good': ['forget', 'emptyTrash', 'clearUnused', 'goBackTo', 'goBackToDrive'],
+    'for good': ['forget', 'emptyTrash', 'clearUnused', 'goBackTo', 'goBackToDrive', 'planBackups'],
   };
   /** What takes away by what it is given, or without a door of its own. */
   const ALSO: Partial<Record<keyof typeof GRADES, string[]>> = {
     'asks': [String.raw`\bapi\.lend\([^()]*, null\)`, String.raw`\bapi\.linkTo\([^()]*, true\)`, String.raw`\bremove\(sync,`, String.raw`\bsync\.update\('post', [\w.]+, \{ archivedAt: new`, String.raw`\bsave\(''\)`],
-    'for good': [String.raw`\bplan\(\{ keep`],
   };
   /** By the file, and where it was asked instead. */
   const ELSEWHERE: Record<string, string> = {
@@ -185,15 +184,10 @@ describe('how sure somebody has to be', () => {
     const all = (await read('src/client/**/*.{ts,tsx}')).filter(([file]) => file !== 'src/client/api.ts');
     const unasked = (['asks', 'for good'] as const).flatMap((grade) => {
       const how = grade === 'asks' ? /\bsure\w*\(/u : /\bsureForGood\(/u;
-      const takes = new RegExp([...GRADES[grade].map((door) => String.raw`\bapi\.${door}\b`), ...ALSO[grade]!].join('|'), 'gu');
+      const takes = new RegExp([...GRADES[grade].map((door) => String.raw`\bapi\.${door}\b`), ...ALSO[grade] ?? []].join('|'), 'gu');
       return all.flatMap(([file, text]) => [...text.matchAll(takes)].filter(({ index }) => !how.test(before(text, index)) && !handed(text, index, how)).map(([call]) => `${file} ${call}`));
     });
     expect([...new Set(unasked)].toSorted()).toEqual(Object.keys(ELSEWHERE).toSorted());
-  });
-  test('and more where more is lost than usual', async () => {
-    // Signing out asks nothing as a rule. What has not reached the server yet is lost with it.
-    expect(await Bun.file('src/client/settings/Account.tsx').text()).toMatch(/if \(waits && !await sureForGood\([^\n]*\) return;/u);
-    expect(await Bun.file('src/client/Wants.tsx').text()).toContain('comes.forGood ? sureForGood(');
   });
 });
 

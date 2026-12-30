@@ -7,10 +7,10 @@ import * as React from 'react';
 import { MAIN } from '#core/shared/model.ts';
 import type { Want } from '#core/shared/protocol.ts';
 import { listed, locale, relay, sentence, t, titled } from '#core/shared/words.ts';
-import { answers, ask, copiesIn } from './answers.ts';
+import { answers, ask } from './answers.ts';
 import { api } from './api.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { asksFor } from './leave.ts';
+import { asksFor, losesCopies } from './leave.ts';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { GIVEN_NAMES } from './names.ts';
 import { Link, to } from './route.ts';
@@ -99,10 +99,10 @@ function shown(value: unknown): string {
   return value === null || value === '' ? t('Not set') : typeof value === 'number' ? value.toLocaleString(locale) : text(value);
 }
 
-/** Whether as many backups may stay as there are, so that nothing goes. Not where that is not known. */
-const sparesAll = async (keep: unknown) => {
-  const plan = await answers.fetchQuery({ ...ask.backups, staleTime: 0 }).catch(() => null);
-  return plan !== null && copiesIn(plan) <= Number(keep);
+/** Whether all backups stay. Not where that is not known. */
+const sparesAll = async (given: Want['given']) => {
+  const now = await answers.fetchQuery({ ...ask.backups, staleTime: 0 }).catch(() => null);
+  return now !== null && !losesCopies(now, given);
 };
 
 function Row({ want }: { want: Want }) {
@@ -115,7 +115,7 @@ function Row({ want }: { want: Want }) {
   const go = danger ? t('Delete') : t('Allow');
   const answer = async (yes: boolean) => {
     const comes = yes ? asksFor(want, world.sync.settings.authors) : null;
-    if (comes && !(want.what === 'set_backups' && await sparesAll(want.given.keep))) {
+    if (comes && !(want.what === 'set_backups' && await sparesAll(want.given))) {
       const title = t('{what}?@want', { what: said });
       if (!await (comes.forGood ? sureForGood(title, go, comes.asks) : sure(title, go, comes.asks, undefined, danger ? 'danger' : 'main'))) return;
     }

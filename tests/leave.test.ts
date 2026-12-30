@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 import type { Offer } from '#core/server/agents.ts';
 import { ASKABLE } from '#core/shared/may.ts';
-import { asksFor } from '../src/client/leave.ts';
+import { asksFor, losesCopies } from '../src/client/leave.ts';
 import { Place } from './fakes.ts';
 
 const at = new Place();
@@ -33,7 +33,7 @@ const TAKES: Record<string, string> = {
   connect_storage: 'shrink | endpoint bucket key secret region folder public here again move',
   set_settings: 'authors=[{"id":"li"}] | name logo logo_is_ink accent languages translate authors font music credits comments',
   set_preferences: '| accent tab_badge opens dates help_buttons sidebar_hides insert_menu_hides bar_hides post_list font text_size line_height line_width indent space_between_scripts focus markdown_mode length spelling smart_punctuation full_width_signs floating_tools reminders shortcuts author',
-  set_backups: 'keep=1 | every keep now',
+  set_backups: 'keep=1 every="week" | every keep now',
   make_speech: 'out | post lang parts again',
   set_speech: '| model voice style pronunciation reads make_on_publish player try',
 };
@@ -64,5 +64,28 @@ test('and says all that comes of it', () => {
   expect(says('set_settings', { authors: [{ name: 'New' }, { id: 'li' }] })).toBe('Removed authors: Ada');
   expect(says('share_note', { open: true })).toContain('Anyone');
   expect(says('share_note', { open: true, new_link: true })).toContain('The old link stops working');
-  expect(says('share_note', { open: false, new_link: true })).toContain('ask first');
+  // Not even to ask: it leads nowhere.
+  expect(says('share_note', { open: false, new_link: true })).toContain('The old link stops working');
+  expect(says('share_note', { open: false })).toContain('ask first');
+});
+
+test('backups that a change to the plan takes are asked about, and those that go anyway are not', () => {
+  /** From a Monday on, one a day, the last one first. */
+  const days = (n: number) => Array.from({ length: n }, (_, at) => new Date(Date.UTC(2026, 0, 5 + at, 3)).toISOString()).toReversed();
+  const here = (n: number) => days(n).map((when) => ({ name: when, bytes: 1, at: when }));
+  const away = (n: number) => ({ copies: days(n).map((when) => ({ id: `drive ${when}`, at: when })) }) as never;
+  const plan = { every: 'day', keep: 14, copies: here(7), drive: null } as const;
+  expect(losesCopies(plan, { keep: 7 })).toBe(false);
+  expect(losesCopies(plan, { keep: 6 })).toBe(true);
+  expect(losesCopies(plan, { every: 'week' })).toBe(false);
+  // A drive keeps one of each week from then on.
+  const both = { ...plan, drive: away(7) };
+  expect(losesCopies(both, { every: 'week' })).toBe(true);
+  expect(losesCopies({ ...both, drive: away(1) }, { every: 'week' })).toBe(false);
+  expect(losesCopies(both, { every: 'week', keep: null })).toBe(false);
+  expect(losesCopies(both, { every: 'off', keep: 1 })).toBe(false);
+  // What was changed while there were none comes of it once there are again.
+  expect(losesCopies({ ...both, every: 'off', keep: 3 }, { every: 'day' })).toBe(true);
+  // One over is on its way out already.
+  expect(losesCopies({ ...plan, copies: here(15) }, { keep: 14 })).toBe(false);
 });

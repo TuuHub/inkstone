@@ -4,6 +4,7 @@
 import { type Author, TRASH_DAYS } from '#core/shared/model.ts';
 import type { Want } from '#core/shared/protocol.ts';
 import { listed, sentence, t } from '#core/shared/words.ts';
+import type { Backups } from './api.ts';
 
 /** What comes of it, which is said before it is done: something is taken away, or readers have it at once. `forGood`: nothing brings that back. */
 export interface Asks { asks: string; forGood?: boolean }
@@ -17,7 +18,8 @@ export function asksFor({ what, given }: Pick<Want, 'what' | 'given'>, authors: 
     case 'delete': return { asks: given.post === undefined ? '' : t('Kept in the trash for {days} days', { days: TRASH_DAYS }) };
     case 'retry_release': case 'redraw_blocks': return { asks: t('Readers see it at once') };
     case 'unpublish_post': return { asks: t('Readers can no longer open it') };
-    case 'share_note': return { asks: given.open !== true ? t('Whoever has the link has to ask first') : given.new_link === true ? t('The old link stops working. People already in stay') : t('Anyone with the link can read it') };
+    // Another link is made first, and only then is it shared or not.
+    case 'share_note': return { asks: given.new_link === true ? t('The old link stops working. People already in stay') : given.open === true ? t('Anyone with the link can read it') : t('Whoever has the link has to ask first') };
     case 'make_speech': return comes(given.out === true && t('Readers hear it at once'));
     case 'connect_site': return comes(
       emptied(given.repository) && t('The repository or Ghost is disconnected'),
@@ -28,7 +30,8 @@ export function asksFor({ what, given }: Pick<Want, 'what' | 'given'>, authors: 
       given.send_all === true && t('Everything published here is written there'),
     );
     case 'connect_storage': return comes(given.shrink === true && t('Smaller pictures replace the originals, which are not kept'));
-    case 'set_backups': return typeof given.keep === 'number' ? { asks: t('Older backups are deleted'), forGood: true } : null;
+    // Only where that does take one: see `losesCopies`.
+    case 'set_backups': return typeof given.keep === 'number' || given.every === 'day' || given.every === 'week' ? { asks: t('Older backups are deleted'), forGood: true } : null;
     case 'set_settings': {
       const { authors: stay } = given;
       const gone = Array.isArray(stay) ? authors.filter(({ id }) => !stay.some((one: { id?: unknown } | null) => one?.id === id)) : [];
@@ -36,4 +39,25 @@ export function asksFor({ what, given }: Pick<Want, 'what' | 'given'>, authors: 
     }
     default: return null;
   }
+}
+
+type Plan = Pick<Backups, 'every' | 'keep'>;
+/** The days since a Monday long ago. */
+const dayOf = (at: string) => Math.floor(Date.parse(at) / 86_400_000) + 3;
+/** Which of the copies go with a plan, the last one first. Here it counts them, and in a drive the last one of each day or week stays, for so many of those: server/backup.ts and server/drive.ts. */
+function goneBy({ every, keep }: Plan, { copies, drive }: Pick<Backups, 'copies' | 'drive'>): string[] {
+  if (every === 'off' || keep === null) return [];
+  const times = new Set<number>();
+  const there = (drive?.copies ?? []).filter(({ at }) => {
+    const time = Math.floor(dayOf(at) / (every === 'week' ? 7 : 1));
+    if (times.has(time) || times.size >= keep) return true;
+    times.add(time);
+    return false;
+  });
+  return [...copies.slice(keep).map(({ name }) => name), ...there.map(({ id }) => id)];
+}
+/** Whether a change to the plan takes copies that would have stayed. */
+export function losesCopies(now: Plan & Pick<Backups, 'copies' | 'drive'>, change: Partial<Plan>): boolean {
+  const goes = new Set(goneBy(now, now));
+  return goneBy({ every: change.every ?? now.every, keep: change.keep === undefined ? now.keep : change.keep }, now).some((one) => !goes.has(one));
 }

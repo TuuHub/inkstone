@@ -2619,7 +2619,7 @@ test.describe('on a phone', () => {
     await page.getByRole('menuitem', { name: 'Edit' }).tap();
     const field = said.getByRole('textbox', { name: 'Comment' });
     await field.fill('Two ports.');
-    for (const way of ['Next', 'Collapse']) {
+    for (const way of ['Resolve', 'Next', 'Collapse']) {
       await sheet.getByRole('button', { name: way }).tap();
       await asked.getByRole('button', { name: 'Cancel' }).tap();
       await expect(field).toHaveValue('Two ports.');
@@ -5004,6 +5004,38 @@ test('fewer backups for an agent cost what they cost on their own page', async (
   await allow.click();
   await expect.poll(() => yes).toBe(1);
   await expect(asked).toHaveCount(0);
+});
+
+test('backups that a drive would let go are asked about, and what has not reached the server yet', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  const at = (day: number) => new Date(Date.UTC(2026, 0, 5 + day, 3)).toISOString();
+  const plan = { every: 'day', keep: 14, copies: [], since: 1, restores: false, drive: { kinds: ['webdav'], drive: { kind: 'webdav', folder: 'Inkstone', at: 'dav.example' }, busy: null, last: at(4), trouble: null, copies: [4, 3, 2, 1, 0].map((day) => ({ id: String(day), at: at(day) })), keySafe: false } };
+  const set: unknown[] = [];
+  await page.route('**/api/backups', (route) => {
+    if (route.request().method() === 'PATCH') set.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...plan, ...Object.assign({}, ...set) } });
+  });
+  await page.goto('/settings/data');
+  const often = page.getByRole('group', { name: 'Back up' }).or(page.getByRole('tablist', { name: 'Back up' })).or(page.getByRole('radiogroup', { name: 'Back up' })).first();
+  await often.getByText('Weekly').click();
+  // A drive keeps one of each week from then on.
+  await expect(asked).toContainText('Older backups are deleted');
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  expect(set).toEqual([]);
+  await often.getByText('Off').click();
+  await expect.poll(() => set).toEqual([{ every: 'off' }]);
+
+  await page.goto('/settings/account');
+  const out = page.locator('.set-row', { hasText: 'This device' }).getByRole('button', { name: 'Sign out' });
+  await expect(out).toBeVisible();
+  await page.context().setOffline(true);
+  await out.click();
+  await expect(asked).toContainText('Unsynced changes will be lost');
+  await expect(asked.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+  await asked.getByRole('button', { name: 'Cancel' }).click();
+  await page.context().setOffline(false);
+  await expect(out).toBeVisible();
+  await expect(page).toHaveURL(/settings\/account$/u);
 });
 
 test('all posts go where the question said, and a reading that did not go out is not said to have', async ({ inside: page }) => {

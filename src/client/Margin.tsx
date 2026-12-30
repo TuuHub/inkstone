@@ -264,6 +264,8 @@ function Asked({ remark }: { remark: Remark }) {
 
 /** Whether what was written may go: a key or a tap is enough to close it, and nothing has a copy. */
 const letsGo = async (writes: boolean): Promise<boolean> => !writes || sure(t('Discard the comment?'), t('Discard'));
+/** Whether something is written there that is nowhere else, be it an answer or a comment that is changed. */
+const holdsUnsent = (within: Element | null) => Boolean(within?.querySelector('[data-unsent]'));
 
 /** A field that grows, sends with ⌘⏎ and gives up with Escape. */
 function Field({ label, start = '', send, onSend, onQuit, focus, ask }: { label: string; start?: string; send: string; onSend: (text: string) => void; onQuit?: () => void; focus?: boolean; ask?: Ask }) {
@@ -407,13 +409,22 @@ function useEnds(thread: Thread | undefined, editor: Editor | null, lost: boolea
   const offer = offers(thread);
   // A change is made by whoever may write.
   if (!may(offer ? 'write' : 'suggest')) return null;
-  const end = (then: () => void) => (event: React.MouseEvent) => { event.stopPropagation(); then(); };
+  /** The fields go with it, and what is written in them. */
+  const end = (then: (now: Thread) => void) => (event: React.MouseEvent) => {
+    event.stopPropagation();
+    if (!holdsUnsent(event.currentTarget.closest('.remark, .dock'))) return then(thread);
+    void letsGo(true).then((yes) => {
+      // Somebody else may have ended it while it was asked.
+      const first = world.sync.remarks.find(({ id }) => id === thread.first.id);
+      if (yes && first && !first.closed) then({ ...thread, first });
+    });
+  };
   return {
     offer,
     stuck: Boolean(thread.first.edit) && (!editor || lost),
-    drop: end(() => close(world, thread, 'left')),
-    accept: end(() => take(world, editor, [thread])),
-    done: end(() => close(world, thread, 'done')),
+    drop: end((now) => close(world, now, 'left')),
+    accept: end((now) => take(world, editor, [now])),
+    done: end((now) => close(world, now, 'done')),
   };
 }
 
@@ -623,6 +634,8 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const thread = order[index];
   const lost = Boolean(thread?.first.start) && !at.has(thread!.first.id);
   const ends = useEnds(draft ? undefined : thread, editor, lost);
+  // By those that are there once it is known that what was written may go.
+  const step = useLatest((by: number) => { const next = order[index + by]; if (next) onActive(next.first.id); });
   const last = React.useRef(0);
   React.useEffect(() => {
     // Done with one: on to what came after it.
@@ -674,8 +687,7 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
   const change = !draft && offers(thread!);
   const about = draft ? draft.quote : change ? '' : thread!.first.quote;
   const quit = () => { if (draft) onDraft(null); onClose(); };
-  /** What is written in it goes with it, be it an answer or a comment that is changed. */
-  const leave = (then: () => void) => void letsGo(Boolean(sheet.current?.querySelector('[data-unsent]'))).then((yes) => { if (yes) then(); });
+  const leave = (then: () => void) => void letsGo(holdsUnsent(sheet.current)).then((yes) => { if (yes) then(); });
   const halt = () => {
     const text = editor && scrollerOf(editor.view.dom);
     if (!text) return;
@@ -700,9 +712,9 @@ export function Dock(props: MarginProps & { onClose: () => void }) {
       <div className="dock-foot">
         {!draft && order.length > 1 && (
           <div className="dock-way">
-            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => leave(() => onActive(order[index - 1]!.first.id))} />
+            <Button icon="left" label={t('Previous')} disabled={index === 0} onClick={() => leave(() => step(-1))} />
             <span>{index + 1} / {order.length}</span>
-            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => leave(() => onActive(order[index + 1]!.first.id))} />
+            <Button icon="right" label={t('Next')} disabled={index === order.length - 1} onClick={() => leave(() => step(1))} />
           </div>
         )}
         {draft ? <Field label={t('Comment@margin')} send={t('Send')} focus ask={ask} onSend={send} onQuit={quit} /> : <Reply key={thread!.first.id} thread={thread!} />}

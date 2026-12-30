@@ -5,9 +5,10 @@ import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
 import { download } from '../actions.ts';
-import { ask, copiesIn, heard } from '../answers.ts';
+import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
+import { losesCopies } from '../leave.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Choose, Comes, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
 import { sure, sureForGood } from '#ui/Over.tsx';
@@ -146,18 +147,16 @@ export function Backups() {
   if (!data) return <Comes of={asked} />;
   const { every, keep, copies, restores, drive } = data;
   const take = (next: Plan) => void heard(ask.backups, next);
-  const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then(take, failed);
+  const plan = async (set: Partial<Pick<Plan, 'every' | 'keep'>>, title: string, action: string) => {
+    if (losesCopies(data, set) && !await sureForGood(title, action, t('Older backups are deleted'))) return;
+    await api.planBackups(set).then(take, failed);
+  };
   const goBack = async (at: string, begin: () => Promise<unknown>) => {
     if (!await sureForGood(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
     setGoing(data.since);
     begin().then(() => asked.refetch(), () => { setGoing(null); failed(); });
   };
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
-  /** Fewer than there are: the next one takes the others along. */
-  const keepOnly = async (n: number | null) => {
-    if (n !== null && copiesIn(data) > n && !await sureForGood(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
-    plan({ keep: n });
-  };
   const newKey = async () => {
     // One that is written down somewhere is worth nothing from then on.
     if (drive!.keySafe && !await sure(t('Make a new recovery key?'), t('Make'), t('The one before stops working'))) return;
@@ -169,13 +168,13 @@ export function Backups() {
   const still = working || Boolean(busy) || going !== null;
   return (
     <Group name={t('Backups')} about={<Ask of="backups" />}>
-      <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => plan({ every: next })} /></Row>
+      <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => void plan({ every: next }, t('{what}?@want', { what: t('Change the backups') }), t('Change@bucket'))} /></Row>
       <Row name={t('Keep@copies')} icon="archive">
         <Choose
           label={t('Keep@copies')}
           value={keep === null ? ALL : String(keep)}
           options={[...[...new Set([...KEEPS, ...(keep === null ? [] : [keep])])].sort((a, b) => a - b).map((n): [string, string] => [String(n), t('{n} copy|{n} copies', { n })]), [ALL, t('All@copies')]]}
-          onChange={(next) => void keepOnly(next === ALL ? null : Number(next))}
+          onChange={(next) => void plan({ keep: next === ALL ? null : Number(next) }, t('Keep {n} copy?|Keep {n} copies?', { n: Number(next) || 0 }), t('Keep'))}
         />
       </Row>
       <Row name={t('On this server')} icon="clock">

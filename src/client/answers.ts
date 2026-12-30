@@ -7,7 +7,7 @@ import { focusManager, infiniteQueryOptions, onlineManager, QueryClient, queryOp
 import * as React from 'react';
 
 import type { Photo } from '#core/shared/outside.ts';
-import { api, Refused, type Backups } from './api.ts';
+import { api, Refused } from './api.ts';
 import { useLatest } from './ui/ui.tsx';
 
 export const answers: QueryClient = new QueryClient({
@@ -156,6 +156,3 @@ export function useSettled(words: string, ms: number): string {
   }, [words, ms]);
   return settled;
 }
-
-/** How many backups there are in the place that has the most. With fewer to be kept, the oldest go. */
-export const copiesIn = ({ copies, drive }: Backups): number => Math.max(copies.length, drive?.copies.length ?? 0);
