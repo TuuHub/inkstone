@@ -1649,7 +1649,7 @@ export const zh = {
   'What happened, and what you expected': '发生了什么，原本应该怎样',
   'Device': '设备',
   'Deployment': '部署',
-  'We make it a public GitHub issue, no sensitive details.': '我们会去除敏感信息，将问题整理为公开的 GitHub issue。',
+  'We make it a public GitHub issue, no sensitive details. {at}': '我们会去除敏感信息，将问题整理为公开的 GitHub issue。{at}',
   'Privacy policy@report': '请阅读隐私政策',
   'Paste it here, it is copied': '请粘贴在这里，内容已复制',
   '{count} characters too many': '超出 {count} 个字',
