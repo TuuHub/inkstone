@@ -1,7 +1,7 @@
 // Chinese letters for a computer that has no good ones of its own, which is a
-// Linux without the fonts of Noto. Noto Sans SC is cut to the three weights in
-// which it lays down as much ink as PingFang, so that a text looks as heavy there
-// as on a Mac. Its size stays: the two are the same within a hundredth.
+// Windows or a Linux without the fonts of Noto. Noto Sans SC is cut to the three
+// weights in which it lays down as much ink as PingFang, so that a text looks as heavy
+// there as on a Mac. Its size stays: the two are the same within a hundredth.
 //
 //   bun run parts      into dist/assets and dist/faces/face-han.css, and into dist/theme.js what asks for it
 //
