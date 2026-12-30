@@ -40,6 +40,10 @@ export default {
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (said.some((id) => !reads(items.get(id)!, board.parts))) {', wrong: 'if (said.length < 0) {', finds: 'none-of-it-goes' },
     // The board is followed while the hand is still on what was not written, and it is taken for written.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (!touched.has(item.id)) had.set(', wrong: 'had.set(', finds: 'the-canvas-shows-the-board' },
+    // Taking back a move that another made at the same time leaves the thing without a place, and so without itself.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: '    takenBack(map, back);', wrong: '    back();', finds: 'taking-back-takes-ones-own' },
+    // What was written on a thing that was gone by then stays to be seen when that comes back without it.
+    { model: 'board-canvas.tear.ts', file: CANVAS, right: 'if (was && !current) { seen.delete(id); continue; }', wrong: 'if (was && !current) continue;', finds: 'the-canvas-shows-the-board' },
     // A drag of a handle writes all of each thing as it was when it began.
     { model: 'board-canvas.tear.ts', file: CANVAS, right: 'for (const field of fields) if (to[field] === undefined)', wrong: 'for (const field of Object.keys(to)) if (to[field] === undefined)', finds: 'nothing-is-lost' },
     // Taking back what a finger moved takes back what the other moved meanwhile.

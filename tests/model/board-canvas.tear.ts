@@ -2,6 +2,8 @@
 // have one board open, each on a graph of their own, and move, write in, put in, join, take away
 // and bring to the front what is on it, a hand still down or not, and take it back and do it again.
 // Some move one further out than a board takes.
+// In a test of its own one takes a thing away and brings it back while the other writes on it, or both move it at once
+// and one takes that back.
 // In a second test one also turns a thing, drags a handle of all of them, or moves one by finger
 // and takes that back. They hear of each other late.
 //
@@ -53,7 +55,7 @@ function graphOf(): Graph {
 
 const BOTH = ['ada', 'lin'] as const;
 type Who = (typeof BOTH)[number];
-type Act = { op: 'move' | 'write' | 'take' | 'front' | 'finger'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear' | 'turn' | 'stretch' | 'back'; who: Who } | { op: 'far'; who: Who; at: number; down: boolean } | { op: 'beat' | 'quiet' };
+type Act = { op: 'move' | 'write' | 'take' | 'front' | 'finger' | 'crossed' | 'both'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear' | 'turn' | 'stretch' | 'back'; who: Who } | { op: 'far'; who: Who; at: number; down: boolean } | { op: 'beat' | 'quiet' };
 /** A drag of a handle of all the things, from when it began. */
 interface Held { was: Item[]; over: ReturnType<typeof gesture>; far: number }
 
@@ -118,6 +120,41 @@ function act(world: World, step: Act): void {
     delete world.fingers[who];
     return;
   }
+  // The other takes one thing away and brings it back, and what is written on it in between is on nothing: it is gone by then, and still in sight.
+  if (step.op === 'crossed') {
+    const other = who === 'ada' ? 'lin' : 'ada';
+    live.catchUp();
+    world.desks[other].live.catchUp();
+    const cell = things(graph)[step.at % (things(graph).length || 1)];
+    if (!cell || !world.desks[other].graph.getCellById(cell.id)) return;
+    world.desks[other].live.step();
+    world.desks[other].graph.removeCell(cell.id);
+    world.desks[other].live.flush();
+    act(world, { op: 'hear', who });
+    live.step();
+    const item = itemOf(cell as Cell) as Node;
+    redraw(cell, { ...item, text: `${item.text ?? ''} unseen` });
+    live.flush();
+    world.desks[other].live.undo();
+    world.undone = true;
+    return;
+  }
+  // Both move one thing unaware of one another, and one of them takes it back.
+  if (step.op === 'both') {
+    const other = who === 'ada' ? 'lin' : 'ada';
+    const id = things(graph)[step.at % (things(graph).length || 1)]?.id;
+    const x = 2000 + (world.count += 1);
+    for (const one of [other, who] as const) {
+      const cell = world.desks[one].graph.getCellById(id ?? '') as CellNode | null;
+      world.desks[one].live.step();
+      cell?.setPosition(x + BOTH.indexOf(one), 0);
+      world.desks[one].live.flush();
+    }
+    if (id) world.moved.set(id, { by: new Set(BOTH), x });
+    act(world, { op: 'hear', who });
+    act(world, { op: 'undo', who });
+    return;
+  }
   // One thing goes further out than a board takes, and another a little along with it, by a key or under a hand that the board is followed beneath.
   if (step.op === 'far') {
     live.catchUp();
@@ -141,7 +178,9 @@ function act(world: World, step: Act): void {
     return;
   }
   if (step.op === 'undo' || step.op === 'redo') {
+    live.catchUp();
     const before = new Set(graph.getCells().map(({ id }) => id));
+    const nodes = things(graph).map(({ id }) => id);
     const had = new Set(readLive(map)!.items.flatMap(({ text }) => text?.split(' ') ?? []));
     live[step.op]();
     for (const [word, { id, by }] of world.words) {
@@ -150,6 +189,7 @@ function act(world: World, step: Act): void {
       const lost = cell ? !(cell.getData<Item>().text ?? '').includes(word) : !world.own[who].has(id);
       if (by !== who && had.has(word) && lost) world.wrong.push(['taking-back-takes-ones-own', `${who} took back ${word} of ${by}`]);
     }
+    for (const id of nodes) if (!graph.getCellById(id) && !world.own[who].has(id)) world.wrong.push(['taking-back-takes-ones-own', `${who} took ${id} away`]);
     for (const id of before) if (!graph.getCellById(id)) world.gone.add(id);
     world.undone = true;
     return;
@@ -264,6 +304,23 @@ export const far = test<Act, Record<string, never>, { desk: typeof desk }>({
     ...BOTH.flatMap((who) => [
       choice<Act>({ op: 'hear', who }, 4), ...(['put', 'link', 'down', 'up'] as const).map((op) => choice<Act>({ op, who })),
       ...[0, 1, 2].flatMap((at) => [choice<Act>({ op: 'move', who, at }), choice<Act>({ op: 'take', who, at }), ...[false, true].map((down) => choice<Act>({ op: 'far', who, at, down }, 2))]),
+    ]),
+  ]),
+  act: (world, step) => { world.hosts.desk.send(step); },
+  reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
+});
+
+/** And where one takes a thing away and brings it back at once, while the other writes on it unaware, and where both move one and one of them takes that back. A test of its own, for the same reason. */
+export const crossed = test<Act, Record<string, never>, { desk: typeof desk }>({
+  id: 'board-crossed',
+  maxSteps: STEPS,
+  hosts: { desk },
+  state: () => ({}),
+  choices: (w): Choice<Act>[] => (w.step >= STEPS - 1 ? [choice<Act>({ op: 'quiet' })] : [
+    choice<Act>({ op: 'beat' }, 6), choice<Act>({ op: 'quiet' }, 4),
+    ...BOTH.flatMap((who) => [
+      choice<Act>({ op: 'hear', who }, 6), choice<Act>({ op: 'undo', who }),
+      ...[0, 1, 2].flatMap((at) => (['move', 'write', 'crossed', 'both'] as const).map((op) => choice<Act>({ op, who, at }))),
     ]),
   ]),
   act: (world, step) => { world.hosts.desk.send(step); },

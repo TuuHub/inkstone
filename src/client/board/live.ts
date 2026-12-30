@@ -7,7 +7,7 @@ import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
 import { mergeKept } from '#merge/words.ts';
-import { moveRow, readLive, writeLive } from '#widgets/board-live.ts';
+import { moveRow, readLive, takenBack, writeLive } from '#widgets/board-live.ts';
 import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#widgets/board-draw.ts';
 import { fits, type Box } from '#widgets/board-routes.ts';
 import { itemFrom, PARTS, WORDS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
@@ -164,8 +164,9 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
       const fields = [...new Set([...Object.keys(was ?? {}), ...Object.keys(now)])].filter((field) => JSON.stringify(was?.[field]) !== JSON.stringify(now[field]));
       had.set(id, now);
       const current = items.get(id);
-      // Taken away by somebody else meanwhile, it is not brought back by being moved.
-      if (!fields.length || (was && !current)) continue;
+      if (!fields.length) continue;
+      // Taken away by somebody else meanwhile, it is not brought back by being moved. Should they bring it back, it is as they have it.
+      if (was && !current) { seen.delete(id); continue; }
       const item = { ...current, id } as unknown as Record<string, unknown>;
       for (const field of fields) if (field !== 'z') { if (now[field] === undefined) delete item[field]; else item[field] = now[field]; }
       // What another wrote in it since it was last looked at stays beside what was written here.
@@ -346,7 +347,7 @@ export function keepLive(graph: Graph, map: Y.Map<unknown>, area: HTMLElement, a
   };
   const take = (back: () => void) => {
     step();
-    back();
+    takenBack(map, back);
     follows();
     undo.stopCapturing();
     // What others have written over since is not taken back, and may leave nothing to take.
