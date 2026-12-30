@@ -199,3 +199,29 @@ test('a board is measured with the letters it is written in, also the heavier on
   expect(await frame.locator(':root').evaluate(() => [document.fonts.check("550 14px 'Chinese Fitted'", '王芳'), document.fonts.check("650 14px 'Chinese Fitted'", '四个页面')])).toEqual([true, true]);
   await context.close();
 });
+
+const inText = async (page: Page, code: string) => {
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/widget');
+  await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(code);
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+};
+
+test('a board written over with what is none is a widget like any other', async ({ inside: page }) => {
+  await inText(page, JSON.stringify(BOARD));
+  const widget = textOf(page).locator('.ed-widget').last();
+  await expect(widget.frameLocator('iframe').getByText('and round')).toBeVisible();
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await widget.getByRole('button', { name: 'Code' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill('<p>Plain words now</p>');
+  await page.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(widget.frameLocator('iframe:not([data-next])').getByText('Plain words now')).toBeVisible();
+  // It can be used where it is selected, and changed by hand.
+  await widget.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await expect(widget.getByRole('button', { name: 'Change on screen' })).toBeVisible();
+  await expect(widget).not.toHaveAttribute('data-still', '');
+});

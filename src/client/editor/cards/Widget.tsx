@@ -209,10 +209,12 @@ function WidgetView(props: NodeViewProps) {
   const name = widgetName(src);
   const sizes = useRoom(src, card.live);
   const fills = sizes?.length === 0;
-  const [board, setBoard] = React.useState(false);
+  // Which of those that were shown here have said they are boards: what is written over one may be none.
+  const [boards, setBoards] = React.useState<readonly string[]>([]);
   // A board changes under its readers: the next picture is drawn out of sight, and takes the place of this one once it is there.
   // Nothing goes blank, and no line under it moves.
   const [on, setOn] = React.useState(name);
+  const board = boards.includes(on ?? '');
   if (on !== name && (!board || !on)) setOn(name);
   const next = board && on && name && name !== on ? name : null;
   const before = useRoom(next ? `/media/${on}` : src, card.live);
@@ -299,7 +301,7 @@ function WidgetView(props: NodeViewProps) {
             sizes={next && one === on ? before : sizes}
             against={against}
             onTrouble={(message, line) => setWrong((first) => first ?? { message, line })}
-            onBoard={() => setBoard(true)}
+            onBoard={() => setBoards((had) => (had.includes(one!) ? had : [...had, one!]))}
             onDrawn={() => setDrawn(one)}
           />
         ))}
