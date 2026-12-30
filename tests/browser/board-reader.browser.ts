@@ -227,6 +227,25 @@ test('a board written over with what is none is a widget like any other', async 
   await expect(widget).not.toHaveAttribute('data-still', '');
 });
 
+test('a board that said what it is before anybody listened is known for one all the same', async ({ inside: page }) => {
+  await textOf(page).getByRole('paragraph').last().click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('/widget');
+  await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify(BOARD));
+  await page.getByRole('button', { name: 'Insert', exact: true }).click();
+  const card = textOf(page).locator('.ed-widget').last();
+  await expect(card.frameLocator('iframe').getByText('and round')).toBeVisible();
+  // As where the page is busy while a frame that was kept is read.
+  await page.addInitScript(() => { addEventListener('message', (event) => { if ((event.data as { is?: string } | null)?.is === 'here') event.stopImmediatePropagation(); }); });
+  await page.reload();
+  await card.hover();
+  await expect(card.getByRole('button', { name: 'Describe the change' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Change on screen' })).toHaveCount(0);
+});
+
 test('a board is put over the window by a press on it, and not by one somewhere else', async ({ inside, browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const page = await context.newPage();
