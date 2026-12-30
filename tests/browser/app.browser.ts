@@ -2339,6 +2339,7 @@ test.describe('on a phone', () => {
       look();
     });
     await page.locator('.hang').getByText('Delete', { exact: true }).tap();
+    await sayYes(page, 'Delete');
     const note = page.locator('.note', { hasText: 'Moved to the trash' });
     await expect(note).toBeVisible();
     await expect(page.locator('.write-new')).toBeVisible();
@@ -2374,6 +2375,7 @@ test.describe('on a phone', () => {
     const remove = async (page: Page) => {
       await page.getByRole('button', { name: 'More', exact: true }).tap();
       await page.getByRole('menuitem', { name: 'Delete' }).tap();
+      await sayYes(page, 'Delete');
       await expect(page.getByText('Moved to the trash')).toBeVisible();
     };
     /** Every page that was there for a moment, too. */
@@ -4653,6 +4655,45 @@ test('words that are hidden stay in the text, and nobody else gets them', async 
   await page.waitForTimeout(100);
   await page.keyboard.press('ControlOrMeta+Backspace');
   await expect(line).toHaveText('It rained. it Tuesday? Nobody was out.');
+});
+
+/** To what is asked before something goes. */
+const sayYes = (page: Page, what: string) => page.locator('.dialog-sure').getByRole('button', { name: what, exact: true }).click();
+
+test('a letter that was meant for a text takes nothing away', async ({ inside: page }) => {
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toBeVisible();
+  const asked = page.locator('.dialog-sure');
+  const notes = page.locator('.note');
+  const undo = () => notes.last().getByRole('button', { name: 'Undo' }).click();
+  // Written with the caret nowhere: the first letter asks, and the blank after it says no.
+  for (const [key, title] of [['a', 'Archive “Walden”?'], ['ControlOrMeta+Backspace', 'Delete “Walden”?']] as const) {
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press(key);
+    await expect(asked.getByRole('heading')).toHaveText(title);
+    await expect(asked.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press(' ');
+    await expect(asked).toHaveCount(0);
+    await expect(notes).toHaveCount(0);
+    await expect(page).toHaveURL(/demo-lake$/u);
+  }
+  // What is little seen says what it was, and can be had back.
+  for (const [key, first, second] of [['p', 'Pinned', 'Unpinned'], ['u', 'Now unlisted', 'Now public']] as const) {
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await undo();
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(first);
+    await page.keyboard.press(key);
+    await expect(notes.last()).toContainText(second);
+  }
+  // Meant, it is done, and its page is left.
+  await page.keyboard.press('a');
+  await sayYes(page, 'Archive');
+  await expect(notes.last()).toContainText('Archived');
+  await expect(page).not.toHaveURL(/demo-lake/u);
+  await undo();
+  await expect(page.locator('.entry a[href="/p/demo-lake"]').first()).toBeVisible();
 });
 
 /** With the caret in a text, by the keys. */

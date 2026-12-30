@@ -153,7 +153,16 @@ export function Backups() {
     begin().then(() => asked.refetch(), () => { setGoing(null); failed(); });
   };
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
-  const newKey = () => { setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
+  /** Fewer than there are: the next one takes the others along. */
+  const keepOnly = async (n: number | null) => {
+    const most = Math.max(copies.length, drive?.copies.length ?? 0);
+    if (n !== null && most > n && !await sure(t('Keep {n} copy?|Keep {n} copies?', { n }), t('Keep'), t('Older backups are deleted'))) return;
+    plan({ keep: n });
+  };
+  const newKey = async () => {
+    // One that is written down somewhere is worth nothing from then on.
+    if (drive!.keySafe && !await sure(t('Make a new recovery key?'), t('Make'), t('The one before stops working'))) return;
+    setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
   const leave = async () => { if (await sure(t('Disconnect {name}?@drive', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
   const part = busy && busy.part !== null ? ` ${Math.floor(busy.part * 100)}%` : '';
   const still = working || Boolean(busy) || going !== null;
@@ -165,7 +174,7 @@ export function Backups() {
           label={t('Keep@copies')}
           value={keep === null ? ALL : String(keep)}
           options={[...[...new Set([...KEEPS, ...(keep === null ? [] : [keep])])].sort((a, b) => a - b).map((n): [string, string] => [String(n), t('{n} copy|{n} copies', { n })]), [ALL, t('All@copies')]]}
-          onChange={(next) => plan({ keep: next === ALL ? null : Number(next) })}
+          onChange={(next) => void keepOnly(next === ALL ? null : Number(next))}
         />
       </Row>
       <Row name={t('On this server')} icon="clock">
@@ -197,7 +206,7 @@ export function Backups() {
                   onDone={close}
                   items={[
                     { id: 'again', label: t('Sign in again'), icon: 'again', disabled: still, run: () => setForm('again') },
-                    { id: 'key', label: t('New recovery key'), icon: 'key', disabled: still, run: newKey },
+                    { id: 'key', label: t('New recovery key'), icon: 'key', disabled: still, run: () => void newKey() },
                     { id: 'leave', label: t('Disconnect'), icon: 'cloud-off', apart: true, danger: true, disabled: still, run: () => void leave() },
                   ]}
                 />
@@ -216,7 +225,7 @@ export function Backups() {
             ) : !drive.trouble && <span className="set-aside">{t('None yet')}</span>}
           </Row>
           {!drive.keySafe && !key && (
-            <Row name={t('Recovery key')} icon="key"><span className="set-bad">{t('Not saved')}</span><Button kind="plain" disabled={still} onClick={newKey}>{t('New recovery key')}</Button></Row>
+            <Row name={t('Recovery key')} icon="key"><span className="set-bad">{t('Not saved')}</span><Button kind="plain" disabled={still} onClick={() => void newKey()}>{t('New recovery key')}</Button></Row>
           )}
           {key && <RecoveryKey of={key} drive={drive.drive} onSafe={() => { setKey(null); work(api.driveKeySafe); }} />}
         </>

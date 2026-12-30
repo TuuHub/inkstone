@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import type { Tag, TagFields } from '#core/shared/model.ts';
 import { t } from '#core/shared/words.ts';
+import { sure } from '#ui/Over.tsx';
 import { newPost } from './actions.ts';
 import { allows, usePosts, type World } from './library.tsx';
 import { go, leaveGone, to } from './route.ts';
@@ -20,7 +21,9 @@ export function useTagCounts(): Map<string, number> {
   }, [posts]);
 }
 
-export function removeTag({ sync }: World, tag: Tag): void {
+export async function removeTag({ sync }: World, tag: Tag): Promise<void> {
+  const n = sync.posts.filter((post) => post.tags.includes(tag.id)).length;
+  if (!await sure(t('Delete “{name}”?', { name: tag.name }), t('Delete'), n ? t('{n} post has it|{n} posts have it', { n }) : undefined)) return;
   const here = window.location.pathname === `/tags/${tag.id}`;
   if (here) leaveGone(to.tags());
   remove(sync, 'tag', tag.id, {
@@ -68,5 +71,5 @@ export const tagMenu = (world: World, tag: Tag, choose?: () => void): MenuItem[]
     ...(tag.image ? [{ id: 'bare', label: t('Remove background'), icon: 'close' as const, run: () => setPicture(world, tag) }] : []),
   ] : []),
   { id: 'new', label: t('New post'), icon: 'compose', keys: KEYS.create, apart: true, run: () => newPost(world, { tags: [tag.id] }) },
-  { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => removeTag(world, tag) },
+  { id: 'delete', label: t('Delete'), icon: 'trash', keys: KEYS.remove, danger: true, apart: true, run: () => void removeTag(world, tag) },
 ];

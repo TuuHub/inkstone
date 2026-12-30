@@ -10,6 +10,7 @@ import { ByMark } from './Marks.tsx';
 import type { Whole } from '#core/shared/needs.ts';
 import { Icon } from '#ui/icons.tsx';
 import { go, to } from './route.ts';
+import { sureToRevert } from './Changes.tsx';
 import { ago, Button, Menu, moment, Pop, say } from './ui/ui.tsx';
 
 /** Taken back as soon as the notice is gone. */
@@ -59,7 +60,7 @@ function Row({ job, onLeave }: { job: Whole; onLeave: () => void }) {
       )}>
         {(close) => <Menu items={posts.map((post) => ({ id: post.id, label: titleOf(post), run: () => go(to.post(post.id)) }))} onDone={close} />}
       </Pop>
-      <Button disabled={busy} onClick={revert}>{t('Revert all')}</Button>
+      <Button disabled={busy} onClick={() => void sureToRevert([by], n).then((yes) => { if (yes) revert(); })}>{t('Revert all')}</Button>
       <Button kind="plain" disabled={busy} onClick={() => { setBusy(true); void each((id) => api.keep(id, by, why)).then(() => setBusy(false)); }}>{t('Keep all')}</Button>
     </li>
   );

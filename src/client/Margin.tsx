@@ -18,6 +18,7 @@ import { still } from '#ui/hooks.ts';
 import { AgentMark, ByMark } from './Marks.tsx';
 import { FIELD_NAMES, useGrown } from './parts.tsx';
 import { frameOf, scrollerOf } from './scroll.ts';
+import { sure } from '#ui/Over.tsx';
 import { Ago, Button, composing, fadeOut, Menu, Pop, say, useLatest, type MenuItem } from './ui/ui.tsx';
 import { remove, undoing } from './undo.ts';
 
@@ -326,9 +327,12 @@ function Entry({ remark, active, face, tools, waits = false, children }: Seen & 
   const answers = sync.remarks.filter(({ parent }) => parent === remark.id);
   // The answers go with it, and those of others are not theirs to delete.
   const goes = may('delete') || (mine && answers.every((answer) => isMine(world, answer)));
+  const drop = async () => {
+    if (await sure(t('Delete the comment?'), t('Delete'), answers.length ? t('With {n} answer|With {n} answers', { n: answers.length }) : undefined)) remove(sync, 'remark', remark.id, { along: answers.map(({ id }) => id) });
+  };
   const items: MenuItem[] = [
     ...(mine ? [{ id: 'edit', label: t('Edit@text'), icon: 'pencil' as const, run: () => setEditing(true) }] : []),
-    ...(goes ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => remove(sync, 'remark', remark.id, { along: answers.map(({ id }) => id) }) }] : []),
+    ...(goes ? [{ id: 'delete', label: t('Delete'), icon: 'trash' as const, danger: true, run: () => void drop() }] : []),
   ];
   return (
     <div className="remark-entry">

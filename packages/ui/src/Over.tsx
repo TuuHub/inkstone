@@ -40,6 +40,7 @@ export function openMenu(event: { clientX: number; clientY: number; shiftKey?: b
   tell();
 }
 
+/** Asks before it is done. The focus is on the way back, so that whoever types on without looking, as with a letter that was meant for a text, says no. */
 export const sure = (title: string, action: string, text?: string, back: string = words.cancel, kind: Question['kind'] = 'danger'): Promise<boolean> => new Promise((resolve) => {
   question = { title, text, action, back, kind, answer: (yes) => { question = null; tell(); resolve(yes); } };
   tell();
@@ -86,8 +87,8 @@ export function Over() {
           <h2>{asked.title}</h2>
           {asked.text && <p>{asked.text}</p>}
           <div className="dialog-foot">
-            <Button kind="plain" onClick={() => asked.answer(false)}>{asked.back}</Button>
-            <Button kind={asked.kind} autoFocus onClick={() => asked.answer(true)}>{asked.action}</Button>
+            <Button kind="plain" autoFocus onClick={() => asked.answer(false)}>{asked.back}</Button>
+            <Button kind={asked.kind} onClick={() => asked.answer(true)}>{asked.action}</Button>
           </div>
         </Dialog>
       )}

@@ -133,6 +133,22 @@ test('what goes on by itself, with nobody there', async () => {
   same(clocks, ['machine.ts 1', 'machine.ts 2', 'machine.ts 3', 'events.ts 1', 'backup.ts 1'], WHY);
 });
 
+test('what takes something away asks first, or says why it need not', async () => {
+  const TAKES = /\bapi\.(?:drop|leave|remove|forget|clear|empty|unpublish|signOut|goBack|takeBack)\w*|\bremove\(sync,|\bsync\.update\('post', [\w.]+, \{ archivedAt: new/gu;
+  /** By the file, and what it is. */
+  const NEED_NOT: Record<string, string> = {
+    'src/client/Speech.tsx api.dropTry': 'a sample of a voice, heard again with one press',
+    'src/client/guest.ts api.removeOnNote': 'asked in Margin.tsx, which every comment is drawn by',
+    'src/client/settings/Storage.tsx api.leaveBucket': 'only says where new files go, and the bucket stays in the list',
+    'src/client/Jobs.tsx api.takeBack': 'asked at the button, and held until the notice is gone',
+  };
+  /** From where a function begins to the call in it. */
+  const before = (text: string, at: number) => text.slice(0, at).split(/\n(?=\}|  \};|  const \w+ = (?:async )?\()/u).at(-1)!;
+  const silent = (await read('src/client/**/*.{ts,tsx}')).filter(([file]) => file !== 'src/client/api.ts')
+    .flatMap(([file, text]) => [...text.matchAll(TAKES)].filter(({ index }) => !/\bsure\w*\(/u.test(before(text, index))).map(([call]) => `${file} ${call}`));
+  expect([...new Set(silent)].toSorted()).toEqual(Object.keys(NEED_NOT).toSorted());
+});
+
 test('what the bar over chosen words holds', async () => {
   const bar = (await Bun.file('src/client/editor/Toolbar.tsx').text()).split('role="toolbar"')[1]!;
   const shown = [...bar.matchAll(/(?:mark\('(\w+)'|turns\('(\w+)'|<BarButton label=\{t\('([^']+)'\)\})/gu)].map(([, mark, menu, button]) => mark ?? menu ?? button!);
