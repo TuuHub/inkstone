@@ -26,7 +26,7 @@ const PATIENCE = 4000;
 // Said before the page has loaded: this one says itself when it has drawn (frame.ts).
 (window as unknown as { __draws?: true }).__draws = true;
 
-const { __board: board, __pages: pages = {} } = window as unknown as { __board: Board; __pages?: Record<string, string> };
+const { __board: board, __pages: pages = {}, __chinese: askForChinese } = window as unknown as { __board: Board; __pages?: Record<string, string>; /** Asks for the sheet of the site's Chinese letters where the computer has none (core/src/server/widgets.ts). */ __chinese?: () => void };
 const root = document.documentElement;
 const MARGIN = 16;
 /** No nearer than so many times the size it was drawn at. */
@@ -114,9 +114,21 @@ addEventListener('message', ({ source, data }: MessageEvent<{ type?: string; hel
 const canvas = document.createElement('div');
 box.append(canvas);
 const graph = new Graph({ container: canvas, async: false, interacting: false, preventDefaultBlankAction: false, preventDefaultMouseDown: false, preventDefaultContextMenu: false });
+let sheet: Promise<unknown> | undefined;
+/** The letters of these words, with the sheet of the Chinese ones first, where they need it and it is asked for. */
+const lettersOf = async (written: string) => {
+  if (CHINESE.test(written)) {
+    await (sheet ??= new Promise((done) => {
+      askForChinese?.();
+      const link = document.head.querySelector('link[href$="/face-han.css"]');
+      if (link) for (const name of ['load', 'error']) link.addEventListener(name, done); else done(undefined);
+    }));
+  }
+  await letters(written);
+};
 void (async () => {
   // The words are measured to be broken into lines, so the letters have to be here first.
-  await letters(board.items.map((item) => item.text ?? '').join(''));
+  await lettersOf(board.items.map((item) => item.text ?? '').join(''));
   // What finds the ways of the lines, out of the page itself. Without it they go as X6 finds them.
   // To Bun's types a .wasm is a module; here it is its bytes in words.
   const engine = AVOID as unknown as string;
@@ -323,13 +335,6 @@ void (async () => {
   }
   show();
   // The page around asks what is not as it was in an earlier one, or takes that back.
-  /** Where the site keeps its letters, said by a page that came without the sheet of the Chinese ones (core/src/server/widgets.ts). */
-  const faces = document.head.querySelector<HTMLMetaElement>('meta[name=inkstone-faces]')?.content;
-  let sheet: Promise<unknown> | undefined;
-  const sheetCame = () => sheet ??= new Promise((done) => {
-    if (faces) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${faces}face-han.css`, onload: done, onerror: done }));
-    else done(undefined);
-  });
   let asks = 0;
   const ask = async (code: unknown) => {
     const turn = (asks += 1);
@@ -337,7 +342,7 @@ void (async () => {
     try { next = typeof code === 'string' ? boardFrom(code) : null; } catch { next = null; }
     // What went is drawn too, and measured: its letters have to be here first, as for the first drawing, but not for ever.
     const written = next?.items.map((item) => item.text ?? '').join('') ?? '';
-    if (CHINESE.test(written)) await Promise.race([sheetCame().then(() => letters(written)), new Promise((done) => { setTimeout(done, PATIENCE); })]);
+    if (CHINESE.test(written)) await Promise.race([lettersOf(written), new Promise((done) => { setTimeout(done, PATIENCE); })]);
     // What was asked meanwhile holds.
     if (turn !== asks) return;
     earlier = next;
