@@ -333,3 +333,17 @@ test('a change is laid over what a script draws soon after it was looked for, an
   await page.evaluate(() => new Promise<void>((done) => { setTimeout(() => { document.body.innerHTML = '<p id="late">Gone</p>'; done(); }, 50); }));
   await expect(page.locator('#late')).toBeHidden();
 });
+
+test('a box of HTML is as large as it was dragged, however often the pointer said so', async ({ page }) => {
+  await held(page, '<div style="padding:40px"><div id="box" style="width:100px;height:60px;background:#fcc">Hello</div></div>');
+  await press(page, 'Hello');
+  const handle = (await page.locator('[data-edge="se"]').boundingBox())!;
+  const [x, y] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 57, y + 33, { steps: 6 });
+  await page.mouse.up();
+  const box = (await page.locator('#box').boundingBox())!;
+  expect(Math.abs(box.width - 157)).toBeLessThan(2);
+  expect(Math.abs(box.height - 93)).toBeLessThan(2);
+});
