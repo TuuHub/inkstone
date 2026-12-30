@@ -86,10 +86,15 @@ export const long = (text: string) => lengthOf(text, 14, 7.3, 4);
 /** How many lines it takes at this width, about. */
 export const lines = (said: string[], width: number, scale = 1) => said.reduce((sum, line) => sum + Math.max(1, Math.ceil((long(line) * scale) / Math.max(14, width))), 0);
 
+/** How much larger than usual its words are set, where it says. Smaller ones count as usual: a box a little too large looks fine. */
+export const larger = (fontSize: unknown): number => (typeof fontSize === 'number' ? Math.max(1, fontSize / 14) : 1);
+
 /** A thing as it will stand: no smaller than its words ask. */
 export function standing(item: Node): Box {
   if (isFree(item)) return { x: item.x, y: item.y, w: item.w, h: item.h, kind: item.kind };
-  return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(tall(item.kind, item.text ?? '', item.w))), kind: item.kind };
+  // Larger words are the usual ones seen from closer by.
+  const scale = larger(item.fontSize);
+  return { x: item.x, y: item.y, w: item.w, h: Math.max(item.h, Math.ceil(tall(item.kind, item.text ?? '', item.w / scale) * scale)), kind: item.kind };
 }
 
 // --- What would look wrong -------------------------------------------------------------------------
@@ -227,8 +232,11 @@ function* wrong(board: Board): Generator<string> {
 
 /** What would look wrong on a board, a sentence each. */
 export function boardNotes(board: Board): string[] {
-  const all = [...wrong(board)];
-  return all.length > MOST ? [...all.slice(0, MOST), `And ${all.length - MOST} more like these.`] : all;
+  // Only counted past those: of things that all lie on one another there is one for every two.
+  const some: string[] = [];
+  let more = 0;
+  for (const one of wrong(board)) if (some.length < MOST) some.push(one); else more += 1;
+  return more ? [...some, `And ${more} more like these.`] : some;
 }
 
 /** For an answer: the notes of the board that `code` is, where it is one and there is anything to say. */

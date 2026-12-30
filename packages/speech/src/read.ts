@@ -2,7 +2,7 @@
 // time, and put together again.
 
 
-import { limited } from '../../core/src/shared/limit.ts';
+import { limited } from './limit.ts';
 import { joinMp3, type Sound } from './sound.ts';
 import { speak, type Reach } from './makers.ts';
 import { pronounced, splitText } from './text.ts';

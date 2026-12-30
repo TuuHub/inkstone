@@ -14,6 +14,7 @@ import { asChanges, changesIn, mergeChanges, SANDBOX, withChanges, type Changes 
 import { api } from './api.ts';
 import { insertBlock } from './editor/blocks.ts';
 import { openText } from './editor/here.ts';
+import { widgetPlace, widgets } from './editor/widget-place.ts';
 import { isDark } from './theme.ts';
 import { Button, Colour, Dialog, Pop, say, sure } from './ui/ui.tsx';
 import { makeWidget } from './widgets.ts';
@@ -43,16 +44,6 @@ const subscribe = (listener: () => void) => { listeners.add(listener); return ()
 /** What is to be said to whoever is there. */
 const told = (message: string) => Object.assign(new Error(message), { name: 'Said' });
 
-/** The widgets of a text, the nearest to `at` first: others may have written above meanwhile. */
-function widgets(editor: Editor, at: number): { name: string; pos: number }[] {
-  const found: { name: string; pos: number }[] = [];
-  editor.state.doc.descendants((node, pos) => {
-    const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;
-    if (name) found.push({ name, pos });
-  });
-  return found.toSorted((a, b) => Math.abs(a.pos - at) - Math.abs(b.pos - at));
-}
-
 /** Puts an empty board where one is writing, and opens it. */
 export async function newBoard(editor: Editor): Promise<void> {
   // Its own from the start: two empty ones are still two.
@@ -78,7 +69,8 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
     if (editor.isDestroyed || !editor.isEditable) throw told(t('This text can no longer be written in'));
     return editor;
   };
-  const others = new Set(widgets(from, at).map((one) => one.name));
+  const find = widgetPlace(text, at);
+  const title = String(text().state.doc.nodeAt(at)?.attrs.title ?? '');
   /** What it was made into here last, as a board that is being worked on is made again and again. */
   let own = name;
   show({
@@ -86,27 +78,29 @@ export function changeByHand(from: Editor, at: number, name: string, size: Pick<
     ...size,
     body: body && isBody(body) ? body : null,
     save: async (code, change) => {
-      // Its widget is not there any more: one that was not there before may be what it was made into.
-      const all = widgets(text(), at);
-      const [was, made] = all.some((one) => one.name === own) ? [own, undefined] : [all.find((one) => !others.has(one.name))?.name ?? own, true];
-      const base = made && was !== own ? await api.widgetCode(was) : code;
-      const pos = () => widgets(text(), at).find((one) => one.name === was)?.pos;
-      const title = String(text().state.doc.nodeAt(pos() ?? -1)?.attrs.title ?? '');
-      const outcome = await makeWidget(change(base), title);
-      if ('wrong' in outcome) throw told(outcome.wrong.message);
-      const editor = text();
-      const { doc, tr } = editor.state;
-      const place = pos();
-      if (place !== undefined) {
-        editor.view.dispatch(tr.setNodeMarkup(place, undefined, { ...doc.nodeAt(place)!.attrs, src: outcome.made.src }));
-        if (was !== own) say(t('It was changed meanwhile. Your changes are on the new one'));
-      } else {
-        // Somebody took it out. What was done to it is not lost.
-        const near = doc.resolve(Math.min(at, doc.content.size));
-        editor.view.dispatch(tr.insert(near.depth ? near.after(1) : near.pos, editor.schema.nodes.widget!.create({ src: outcome.made.src, title: outcome.made.title })));
-        say(t('It was removed meanwhile, so yours was put back'));
+      for (;;) {
+        const found = find(own);
+        const was = found?.name ?? own;
+        const base = was === own ? code : await api.widgetCode(was);
+        const outcome = await makeWidget(change(base), found?.title ?? title);
+        if ('wrong' in outcome) throw told(outcome.wrong.message);
+        const editor = text();
+        const { doc, tr } = editor.state;
+        const place = find(own);
+        // Changed again while this one was being made.
+        if (place && place.name !== was) continue;
+        if (place) {
+          editor.view.dispatch(tr.setNodeMarkup(place.pos, undefined, { ...doc.nodeAt(place.pos)!.attrs, src: outcome.made.src }));
+          if (was !== own) say(t('It was changed meanwhile. Your changes are on the new one'));
+        } else {
+          // Somebody took it out. What was done to it is not lost.
+          const near = doc.resolve(Math.min(at, doc.content.size));
+          editor.view.dispatch(tr.insert(near.depth ? near.after(1) : near.pos, editor.schema.nodes.widget!.create({ src: outcome.made.src, title: outcome.made.title })));
+          say(t('It was removed meanwhile, so yours was put back'));
+        }
+        own = widgetName(outcome.made.src)!;
+        return;
       }
-      own = widgetName(outcome.made.src)!;
     },
   });
 }
@@ -168,6 +162,8 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
   /** Nothing until somebody moves it: then it is as large as fits. */
   const [moved, setMoved] = React.useState<View | null>(null);
   const [state, setState] = React.useState<State | null>(null);
+  /** As the frame said it last, which a key to save may follow before this has drawn. */
+  const said = React.useRef<State | null>(null);
   const [holding, setHolding] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const view = moved ?? (room ? fitted(room, width, tall) : { s: 1, x: 0, y: 0 });
@@ -207,12 +203,21 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
     if (!dirty || await sure(t('Leave without saving?'), t('Leave'))) onClose();
   };
   const save = async () => {
-    if (!state || busy) return;
-    if (!dirty) return onClose();
+    const last = said.current;
+    if (!last || busy) return;
+    if (JSON.stringify(last.changes.list) === source.before) return onClose();
     setBusy(true);
+    // `inert` keeps the pointer out of the frame, but leaves it the keys it already had.
+    frame.current?.blur();
     try {
-      const changes = state.changes.list.length ? state.changes : null;
-      await on.save(source.code, (theirs) => withChanges(theirs, theirs === source.code ? changes : mergeChanges(changesIn(theirs), changes)));
+      const changes = last.changes.list.length ? last.changes : null;
+      await on.save(source.code, (theirs) => {
+        if (theirs === source.code) return withChanges(theirs, changes);
+        const both = mergeChanges(changesIn(source.code), changesIn(theirs), changes);
+        // Each may be few enough and both too many to be read again.
+        if (both && !asChanges(both)) throw new Error('too many changes');
+        return withChanges(theirs, both);
+      });
       onClose();
     } catch (error) {
       say(error instanceof Error && error.name === 'Said' ? error.message : t('Failed, try again'), { bad: true });
@@ -230,7 +235,7 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
       if (data.type !== TALK) return;
       if (data.is === 'ready' && data.width) setWidth(data.width);
       // What runs in there is the widget's too: only what has the shape of changes is taken from it.
-      else if (data.is === 'state') { const changes = asChanges(data.changes); if (changes) setState({ ...data as State, changes }); }
+      else if (data.is === 'state') { const changes = asChanges(data.changes); if (changes) setState(said.current = { ...data as State, changes }); }
       else if (data.is === 'held') setHolding(Boolean(data.on));
       else if (data.is === 'pan') shift(Number(data.dx) || 0, Number(data.dy) || 0);
       else if (data.is === 'wheel') wheel(Number(data.dx) || 0, Number(data.dy) || 0, Boolean(data.zoom), now.current.x + Number(data.x) * now.current.s, now.current.y + Number(data.y) * now.current.s);
@@ -246,11 +251,13 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
     event.preventDefault();
     stage.setPointerCapture(event.pointerId);
   };
-  const picked = !holding ? state?.picked ?? null : null;
+  const picked = !holding && !busy ? state?.picked ?? null : null;
   // Over what is held, and under it where there is no room above.
   const bar = picked && room ? {
     left: Math.min(room.w - 100, Math.max(100, view.x + (picked.x + picked.w / 2) * view.s)),
     top: view.y + picked.y * view.s > EDGE.top + 52 ? view.y + picked.y * view.s - 52 : Math.min(room.h - 52, view.y + (picked.y + picked.h) * view.s + 14),
+    // By its middle. Not said in the styles: the bar of a board is put by its left edge.
+    translate: '-50% 0',
   } : null;
   const tool = (icon: React.ComponentProps<typeof Button>['icon'], label: string, what: Record<string, unknown>, can = true) => <Button icon={icon} label={label} disabled={!state || !can} onClick={() => send(what)} />;
   return (
@@ -258,7 +265,7 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
       <div
         className="hand"
         onKeyDown={(event) => {
-          if (!(event.metaKey || event.ctrlKey)) return;
+          if (!(event.metaKey || event.ctrlKey) || busy) return;
           const key = event.key.toLowerCase();
           if (key === 's') void save();
           else if (key === 'z') send({ do: event.shiftKey ? 'redo' : 'undo' });
@@ -269,6 +276,8 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
         <div
           className="hand-stage"
           ref={setStage}
+          // What is done from here on would not be in what is being saved.
+          inert={busy}
           onPointerDown={drag}
           onPointerMove={(event) => { if (stage?.hasPointerCapture(event.pointerId)) shift(event.movementX, event.movementY); }}
         >
@@ -287,7 +296,7 @@ export function Screen({ on, code, onClose }: { on: OnHand; code: string; onClos
         <div className="hand-bar hand-save">
           <Button kind="main" disabled={!state || busy} aria-busy={busy || undefined} onClick={() => void save()}>{t('Save')}</Button>
         </div>
-        <div className="hand-bar hand-add">
+        <div className="hand-bar hand-add" inert={busy}>
           {tool('text', t('Add text'), { do: 'add', kind: 'text', text: t('Text@hand') })}
           {tool('frame', t('Add box'), { do: 'add', kind: 'box', text: t('Text@hand') })}
           {tool('to', t('Add arrow'), { do: 'add', kind: 'arrow' })}
@@ -329,9 +338,17 @@ class Caught extends React.Component<{ onWrong: (error: Error) => void; children
 function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
   const [code, setCode] = React.useState<string | null>(null);
   React.useEffect(() => {
-    void api.widgetCode(on.name).then(setCode, () => { say(t('Cannot open the widget'), { bad: true }); onClose(); });
+    // Another may be open by the time this is answered.
+    let wanted = true;
+    void api.widgetCode(on.name).then((found) => { if (wanted) setCode(found); }, () => { if (wanted) { say(t('Cannot open the widget'), { bad: true }); onClose(); } });
+    return () => { wanted = false; };
   }, [on, onClose]);
-  const wrong = React.useCallback((error: Error) => { say(error.message, { bad: true }); onClose(); }, [onClose]);
+  const wrong = React.useCallback((error: Error) => {
+    // What is meant for whoever is there says so. The rest is for whoever looks into it.
+    if (error.name !== 'Said') console.warn(error);
+    say(error.name === 'Said' ? error.message : t('Cannot open the widget'), { bad: true });
+    onClose();
+  }, [onClose]);
   if (code === null) return null;
   return isBoard(code) ? <Caught onWrong={wrong}><React.Suspense><Canvas on={on} code={code} onClose={onClose} onWrong={wrong} /></React.Suspense></Caught> : <Screen on={on} code={code} onClose={onClose} />;
 }
@@ -339,6 +356,7 @@ function Opened({ on, onClose }: { on: OnHand; onClose: () => void }) {
 /** The one that is open, if one is. */
 export function Hands() {
   const on = React.useSyncExternalStore(subscribe, () => now, () => null);
-  const close = React.useCallback(() => show(null), []);
+  // What is done with one that was left closes no other.
+  const close = React.useCallback(() => { if (now === on) show(null); }, [on]);
   return on ? <Opened key={on.name} on={on} onClose={close} /> : null;
 }

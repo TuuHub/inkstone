@@ -739,6 +739,25 @@ test('a new board put in beside an older one is the one that opens', async ({ in
   await expect(things(page)).toHaveCount(0);
 });
 
+test('a board that cannot be told from the others of its text is not opened, and the app says so in its own words', async ({ inside: page }) => {
+  await begin(page);
+  await card(page, 'One');
+  await close(page);
+  await begin(page);
+  await card(page, 'Two');
+  await close(page);
+  await page.reload();
+  // The one that is opened is there, and the other cannot be read.
+  let asked = 0;
+  await page.route('**/api/widgets/*', (route) => (route.request().method() === 'GET' && (asked += 1) > 1 ? route.fulfill({ status: 500, json: { error: 'Broken' } }) : route.continue()));
+  await cardOf(page).hover();
+  await cardOf(page).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByText('Cannot open the widget')).toBeVisible();
+  await expect(dialogOf(page)).toHaveCount(0);
+  await expect(page.getByText('Broken')).toHaveCount(0);
+  expect(asked).toBeGreaterThan(1);
+});
+
 test('a box that is pressed while another writes a row above it is the one that is ticked', async ({ inside: page, browser, baseURL }) => {
   await begin(page);
   await add(page, 'Checklist');

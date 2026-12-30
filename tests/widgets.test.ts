@@ -302,6 +302,61 @@ const column = (id: string, x: number, ...lines: string[]) => ({ id, kind: 'kanb
 const wordsOn = (now: () => Record<string, any>, id: string) => String(now()[id]?.text ?? '').split('\n');
 const write = (items: any[], id: string, text: string) => items.map((item) => (item.id === id ? { ...item, text } : item));
 
+test('an agent neither rewrites nor takes away words it was never shown, and is told them', async () => {
+  const { post, now, name, arrived } = await boardPost('Unread', [card('a', 0, { text: 'Rice\nSalt' }), card('b', 300), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }, { id: 'h', kind: 'html', x: 600, y: 0, code: '<p>Kept</p>' }]);
+  const bo = app.auth.addAgent('Cy', 'write')!.key;
+  const says = async (verb: string, args: object) => {
+    const { result } = await (await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) })).json() as { result: { content: { text: string }[]; isError?: boolean } };
+    return { refused: Boolean(result.isError), said: result.content[0]!.text };
+  };
+  const does = (items: object[]) => says('write', { post, board: { items } });
+  for (const [items, told] of [
+    [[{ id: 'a', text: 'Rice' }], 'Salt'],
+    [[{ id: 'b', gone: true }], 'Then'],
+    [[{ id: 'h', kind: 'card' }], 'Kept'],
+  ] as const) {
+    expect(await does([...items])).toMatchObject({ refused: true, said: expect.stringContaining(told) });
+  }
+  expect(arrived).toHaveLength(0);
+  // What leaves the words alone, and what is new, needs no reading.
+  expect((await does([{ id: 'a', x: 8 }, { id: 'n', kind: 'card', text: 'New' }])).refused).toBe(false);
+  // Told how it stands, the same again goes through.
+  expect((await does([{ id: 'a', text: 'Rice' }])).refused).toBe(false);
+  expect((await does([{ id: 'b', gone: true }])).refused).toBe(false);
+  expect(Object.keys(now()).toSorted()).toEqual(['a', 'h', 'n']);
+  // Read by the address the text has for it, the code is as good as read.
+  const eve = app.auth.addAgent('Eve', 'write')!.key;
+  const asks = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${eve}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.json() as Promise<{ result: { isError?: boolean } }>);
+  const [address] = await srcs(post);
+  await asks('read', { widget: address });
+  expect((await asks('write', { post, board: { items: [{ id: 'a', text: 'Barley' }] } })).result.isError).toBeFalsy();
+  expect(now().a.text).toBe('Barley');
+  expect(name).toBeTruthy();
+});
+
+test('an agent writes on a board it has just drawn without reading it first', async () => {
+  const { post, now } = await boardPost('Just drawn', [card('a', 0), card('b', 300)]);
+  expect((await change(post, { items: [{ id: 'a', text: 'Then' }, { id: 'b', gone: true }] })).error).toBeUndefined();
+  expect(Object.keys(now())).toEqual(['a']);
+});
+
+test('an agent that is put out while a picture of its change is taken writes nothing', async () => {
+  const { post, arrived } = await boardPost('Put out', [card('a', 0)]);
+  const { key, agent } = app.auth.addAgent('Gone', 'write')!;
+  const says = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.json() as Promise<{ result: { isError?: boolean } }>);
+  const make = app.widgets.make;
+  app.widgets.make = async (...given) => { app.auth.removeAgent(agent.id); return make.apply(app.widgets, given); };
+  try {
+    expect((await says('write', { post, board: { items: [{ id: 'a', x: 40 }] } })).result.isError).toBe(true);
+  } finally { app.widgets.make = make; }
+  expect(arrived).toHaveLength(0);
+});
+
+test('a write of text and board says that it changed something where only the text did', async () => {
+  const { post } = await boardPost('Text and board', [card('a', 0)]);
+  expect((await tool('write', { post, why: 'Both', edits: [{ find: 'Before.', replace: 'Ahead.' }], board: { items: [{ id: 'a', text: 'A' }] } })).changed).toBe(true);
+});
+
 test('an agent writes on top of what it read: what a person wrote since stays, and where both rewrote a word it is told', async () => {
   const { post, canvas, now, name } = await boardPost('Together', [column('todo', 0, 'Todo', 'Cover'), { id: 'n', kind: 'note', x: 300, y: 0, text: 'Out on 15 May' }]);
   await tool('read', { post, widget: name });
@@ -348,6 +403,22 @@ test('taking an agent\'s change back keeps what a person wrote on what the agent
   expect(wordsOn(now, 'a')).toEqual(['A', 'One', 'Card, by Friday']);
   expect(wordsOn(now, 'new')).toEqual(['New', 'My own']);
   expect(now().left).toBeUndefined();
+});
+
+test('taking an agent\'s change back keeps the code a person wrote in the html it put there', async () => {
+  const { post, canvas, now } = await boardPost('Coded on', [card('a', 0)]);
+  await change(post, { items: [{ id: 'h', kind: 'html', x: 300, y: 0, code: '<p>Theirs</p>' }] });
+  await canvas((items) => items.map((item) => (item.id === 'h' ? { ...item, code: '<p>Mine</p>' } : item)));
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(now().h?.code).toBe('<p>Mine</p>');
+});
+
+test('a card that was read and has since become html is not taken away unseen', async () => {
+  const { post, canvas, now, name } = await boardPost('Became code', [card('a', 0)]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => items.map((item) => ({ ...item, kind: 'html', code: '<p>Mine</p>' })));
+  expect((await change(post, { items: [{ id: 'a', gone: true }] })).error).toContain('<p>Mine</p>');
+  expect(now().a.code).toBe('<p>Mine</p>');
 });
 
 test('a write to a board is answered with the words as they now stand, and with what will look wrong on it', async () => {
@@ -460,12 +531,27 @@ test('taking back one agent\'s change takes it out of the picture too, whatever 
   const { post, src, name } = await boardPost('Taken back', [card('a', 0), card('b', 300)]);
   await change(post, { items: [{ id: 'a', text: 'Mine' }] });
   const bo = app.auth.addAgent('Bo', 'write')!.key;
-  const said = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'write', arguments: { post, why: 'Also', board: { items: [{ id: 'b', text: 'Theirs' }] } } } };
-  await fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify(said) });
+  const says = (params: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${bo}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }) });
+  await says({ name: 'read', arguments: { post, widget: name } });
+  await says({ name: 'write', arguments: { post, why: 'Also', board: { items: [{ id: 'b', text: 'Theirs' }] } } });
   expect((await tool('undo', { post, by: 'Ada' })).error).toBeUndefined();
   const kept = (await boardAt(src())).items.map((item) => item.text);
   expect(kept).toEqual(['A', 'Theirs']);
   expect(boardFrom(JSON.stringify(await tool('read', { post, widget: name }))).items.map((item) => item.text)).toEqual(['A', 'Theirs']);
+});
+
+test('a board that says the id another goes by stays apart from it', async () => {
+  const bare = await tool('attach', { code: JSON.stringify({ board: 1, items: [card('a', 0, { text: 'Bare' })] }), title: 'Bare' });
+  const file = String(bare.address).split('/').at(-1)!.split('.')[0]!;
+  const named = await tool('attach', { code: JSON.stringify({ board: 1, id: file, items: [card('a', 0, { text: 'Named' })] }), title: 'Named' });
+  for (const [first, second] of [[named, bare], [bare, named]]) {
+    const post = String((await tool('write', { title: 'Alike', markdown: `${first!.markdown}\n\n${second!.markdown}` })).id);
+    const was = await srcs(post);
+    expect((await change(post, { id: file, items: [card('n', 300)] })).error).toBeUndefined();
+    const now = await srcs(post);
+    expect(now[1]).toBe(was[1]!);
+    expect(now[0]).not.toBe(was[0]!);
+  }
 });
 
 test('two boards of one text that say one id stay two', async () => {

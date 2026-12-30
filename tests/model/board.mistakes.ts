@@ -55,6 +55,10 @@ export default {
     { model: 'board-picture.tear.ts', file: PICTURE, right: '      await place.heard();\n', wrong: '', finds: 'the-text-holds-the-board' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: "if (key === 'text') out[key] =", wrong: "if (key === 'words') out[key] =", finds: 'no-words-are-dropped' },
+    { model: 'board-merge.exhaust.ts', file: BOARD, right: 'for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;', wrong: '', finds: 'what-comes-of-it-is-a-board' },
+    // Where a thing lies puts a frame into one that is said to be in it.
+    { model: 'board-nest.fuzz.ts', file: 'packages/core/src/server/board-place.ts', right: '(id) => !holds(one.id, id)', wrong: '() => true', finds: 'what-is-said-to-be-in-a-frame-is' },
+    { model: 'board-nest.fuzz.ts', file: 'packages/core/src/server/board-layout.ts', right: 'if (seen.has(up)) { parents.delete(id); break; }', wrong: 'if (seen.has(up)) break;', finds: 'every-thing-has-a-box' },
     { model: 'board-merge.exhaust.ts', file: ROWS, right: 'const row = same && to.row > from.row ? to.row - 1 : to.row;', wrong: 'const { row } = to;', finds: 'a-row-goes-where-it-is-put' },
     { model: 'board-safe.fuzz.ts', file: BOARD, right: ".replace(/</gu, '\\\\u003c');", wrong: ';', finds: 'the-code-ends-no-tag' },
     { model: 'board-safe.fuzz.ts', file: KIND, right: "text.replace(/[&<>\"]/gu,", wrong: "text.replace(/[&>\"]/gu,", finds: 'nothing-runs' },
