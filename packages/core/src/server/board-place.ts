@@ -9,7 +9,7 @@ import { boardFrom, FAR, isBoard, LAYOUTS, MOST, sizeOf, type Board, type Item, 
 import { facing, fits, labelSize, type Box } from '../../../widgets/src/board-routes.ts';
 import { along, GAP, head, joinedBy, layOut, near, PAD, room, sidesOf, way, type Dir, type Link, type Thing } from './board-layout.ts';
 import { flowchart, type Flowchart } from './board-mermaid.ts';
-import { boardSaid, long, standing } from './board-notes.ts';
+import { boardSaid, larger, long, standing } from './board-notes.ts';
 import { sized } from './board-size.ts';
 import { pieces } from './board-svg.ts';
 import { Mistake } from './mistake.ts';
@@ -63,8 +63,8 @@ const isNode = ({ now }: One) => typeof now.kind === 'string' && now.kind !== 'l
 const hasPlace = ({ now }: One) => now.x !== undefined || now.y !== undefined;
 const boxOf = ({ now }: One, parts: Board['parts']): Box => {
   const [wide, high] = sizeOf(String(now.kind), parts);
-  const { x = 0, y = 0, w = wide, h = high, text } = now as Partial<Node>;
-  return standing({ id: '', kind: String(now.kind), x: Number(x), y: Number(y), w: Number(w), h: Number(h), ...(typeof text === 'string' ? { text } : {}) });
+  const { x = 0, y = 0, w = wide, h = high, text, fontSize } = now as Partial<Node>;
+  return standing({ id: '', kind: String(now.kind), x: Number(x), y: Number(y), w: Number(w), h: Number(h), ...(typeof text === 'string' ? { text } : {}), ...(typeof fontSize === 'number' ? { fontSize } : {}) });
 };
 const named = (ids: string[]) => `${ids.slice(0, 5).map((id) => `"${id}"`).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`;
 const covers = (a: Box, b: Box) => a.x <= b.x && a.y <= b.y && a.x + a.w >= b.x + b.w && a.y + a.h >= b.y + b.h;
@@ -122,11 +122,11 @@ function after(items: unknown[], before: Board | null): Map<string, One> {
 
 /** A thing as the layout takes it: with the size its words ask for. */
 function thing(one: One, parts: Board['parts'], held: boolean, dir: Dir | undefined, within: string | undefined): Thing {
-  const { kind, text, w, h } = one.now as Partial<Node>;
+  const { kind, text, w, h, fontSize } = one.now as Partial<Node>;
   const words = typeof text === 'string' ? text : '';
   const given = { ...(typeof w === 'number' ? { w } : {}), ...(typeof h === 'number' ? { h } : {}) };
   // A frame with things in it is as large as they ask.
-  const size = kind === 'frame' && held ? { w: given.w ?? 0, h: given.h ?? 0 } : sized(String(kind), words, parts, given);
+  const size = kind === 'frame' && held ? { w: given.w ?? 0, h: given.h ?? 0 } : sized(String(kind), words, parts, given, larger(fontSize));
   const own = one.layout ? DIR[one.layout] : dir;
   return { id: one.id, kind: String(kind), ...size, ...(words ? { text: words } : {}), ...(within === undefined ? {} : { parent: within }), ...(own ? { dir: own } : {}) };
 }

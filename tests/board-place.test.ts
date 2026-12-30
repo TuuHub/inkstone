@@ -186,6 +186,15 @@ test('a box that comes by the id a line has takes it, and the line is drawn unde
   expect(lines(board).map(({ from, to }) => [from, to])).toEqual([['a', 'b']]);
 });
 
+test('words set large are given the room they take, and nothing comes to lie on them', () => {
+  const large = card('a', 'Hello\nand welcome', { fontSize: 100 });
+  const { board, notes } = made({ layout: 'down', items: [large, card('b', 'Below'), line('a', 'b')] });
+  // Two lines of 120 points each, and more where one is broken.
+  expect(of(board, 'a').h).toBeGreaterThan(240);
+  tidy(board);
+  expect(notes).toEqual([]);
+});
+
 test('a frame said to be in one that lies inside it is arranged, not broken on', () => {
   const { board } = made({ items: [{ id: 'outer', kind: 'frame', x: 0, y: 0, w: 600, h: 500 }, { id: 'inner', kind: 'frame', x: 50, y: 50, w: 300, h: 250 }] });
   const after = changed(board, { arrange: true, items: [{ id: 'outer', in: 'inner' }] }).board;
