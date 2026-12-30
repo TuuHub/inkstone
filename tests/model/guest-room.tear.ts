@@ -111,6 +111,8 @@ async function move(world: World, act: Act): Promise<void> {
     case 'remove': {
       const id = last(world);
       if (!id) break;
+      // What it was changed to on its way is not sent any more. If it cannot be taken back they are told, and it is as it went.
+      if (world.asked.some((call) => call.id === id)) world.last.delete(id);
       room.remove('remark', id);
       world.said.delete(id);
       world.taken.add(id);
@@ -145,7 +147,9 @@ function look(world: World): [string, string][] {
   const unsure = new Set(world.asked.filter(({ what }) => what !== 'say').map(({ id }) => id));
   for (const id of world.said) if (!shown.includes(id) && !unsure.has(id)) wrong.push(['nothing-said-is-lost', id]);
   if (new Set(shown).size !== shown.length) wrong.push(['it-is-shown-once', shown.join()]);
-  for (const id of world.taken) if (!unsure.has(id) && (shown.includes(id) || world.server.remarks.some((one) => one.id === id))) wrong.push(['what-is-taken-back-stays-away', id]);
+  // One that is sent again though it had arrived is only taken back once that is answered, or it would come back with it.
+  const follows = new Set(world.asked.map(({ id }) => id));
+  for (const id of world.taken) if (!follows.has(id) && (shown.includes(id) || world.server.remarks.some((one) => one.id === id))) wrong.push(['what-is-taken-back-stays-away', id]);
   for (const [id, text] of world.last) {
     const there = world.server.remarks.find((one) => one.id === id);
     if (there && !world.asked.some((call) => call.id === id) && !world.unsent.has(id) && there.text !== text) wrong.push(['what-it-was-changed-to-stands', `${there.text} for ${text}`]);
