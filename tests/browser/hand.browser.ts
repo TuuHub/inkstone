@@ -29,10 +29,13 @@ async function middle(page: Page, words: string): Promise<[number, number]> {
 
 async function open(page: Page): Promise<void> {
   const card = textOf(page).locator('.ed-widget').last();
-  await card.hover();
-  // What is said to an agent is under "Edit" on a widget that is no board.
-  await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-  await card.getByRole('button', { name: 'Change on screen' }).click();
+  // Until all of the page is there, it can move away from under the pointer.
+  await expect(async () => {
+    await card.hover();
+    // What is said to an agent is under "Edit" on a widget that is no board.
+    await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible({ timeout: 2000 });
+    await card.getByRole('button', { name: 'Change on screen' }).click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(saveOf(page)).toBeEnabled();
 }
 
