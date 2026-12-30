@@ -133,3 +133,203 @@ test('a drawing is moved and written in by hand, and stays so', async ({ inside:
   await saveOf(page).click();
   await expect(card).toHaveAttribute('src', first);
 });
+
+const SQUARE = '<svg viewBox="0 0 400 200" width="100%"><g><rect x="20" y="20" width="120" height="60" fill="#dbe6ff"/><text x="80" y="55" text-anchor="middle">Draft</text></g></svg>';
+
+/** A post with nothing but a line in it. */
+async function bare(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'New post' }).first().click();
+  await textOf(page).click();
+  await page.keyboard.type('One');
+  await expect(page).toHaveURL(/\/p\//u);
+}
+/** A widget made by the server, as a block for the text of any page that has it open. */
+async function widgetOf(page: Page, code: string, title: string): Promise<{ type: 'widget'; attrs: { src: string; title: string } }> {
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code, title } });
+  const { src } = await made.json() as { src: string };
+  return { type: 'widget', attrs: { src, title } };
+}
+/** Puts them at the end of the text, as somebody would who writes in it. */
+const put = (page: Page, blocks: unknown[]) => textOf(page).evaluate((element, blocks) => {
+  const { editor } = element as HTMLElement & { editor: { state: { doc: { content: { size: number } } }; commands: { insertContentAt: (at: number, what: unknown) => void } } };
+  editor.commands.insertContentAt(editor.state.doc.content.size, blocks);
+}, blocks);
+const sources = (page: Page) => textOf(page).locator('.ed-widget iframe').evaluateAll((frames) => frames.map((frame) => frame.getAttribute('src')!.split('#')[0]!));
+/** Takes all widgets out, and puts these where the text ends, one step after the other. */
+const swap = (page: Page, blocks: unknown[]) => textOf(page).evaluate((element, blocks) => {
+  const { editor } = element as HTMLElement & { editor: { state: { doc: { content: { size: number }; descendants: (of: (node: { type: { name: string }; nodeSize: number }, pos: number) => void) => void } }; commands: { deleteRange: (range: { from: number; to: number }) => void; insertContentAt: (at: number, what: unknown) => void } } };
+  const found: { from: number; to: number }[] = [];
+  editor.state.doc.descendants((node, pos) => { if (node.type.name === 'widget') found.push({ from: pos, to: pos + node.nodeSize }); });
+  for (const range of found.reverse()) editor.commands.deleteRange(range);
+  if (blocks.length) editor.commands.insertContentAt(editor.state.doc.content.size, blocks);
+}, blocks);
+async function writeAt(page: Page, words: string, to: string): Promise<void> {
+  const [x, y] = await middle(page, words);
+  await page.mouse.dblclick(x, y);
+  await page.frameLocator('.dialog-hand iframe').locator('input').fill(to);
+  await page.keyboard.press('Enter');
+}
+
+test('a widget taken out while it is open is put back, and another put there meanwhile is left as it is', async ({ inside: page }) => {
+  await bare(page);
+  await put(page, [await widgetOf(page, SQUARE, 'Mine')]);
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await expect(textOf(other).locator('.ed-widget')).toHaveCount(1);
+  await page.bringToFront();
+
+  await open(page);
+  await writeAt(page, 'Draft', 'Final');
+  await swap(other, []);
+  await expect(textOf(page).locator('.ed-widget')).toHaveCount(0);
+  await saveOf(page).click();
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(textOf(page).locator('.ed-widget')).toHaveCount(1);
+
+  const theirs = await widgetOf(page, SQUARE.replace('Draft', 'Theirs'), 'Theirs');
+  await open(page);
+  await writeAt(page, 'Final', 'Published');
+  await swap(other, [theirs]);
+  await expect.poll(() => sources(page)).toEqual([`/widget/${theirs.attrs.src.split('/').at(-1)}`]);
+  await saveOf(page).click();
+  await expect(dialogOf(page)).toBeHidden();
+  await expect.poll(async () => (await sources(page)).length).toBe(2);
+  expect(await sources(page)).toContain(`/widget/${theirs.attrs.src.split('/').at(-1)}`);
+});
+
+test('nothing is done to a widget while it is being saved', async ({ inside: page }) => {
+  await bare(page);
+  await put(page, [await widgetOf(page, SQUARE, 'Mine')]);
+  await open(page);
+  await writeAt(page, 'Draft', 'Final');
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route('**/api/widgets', async (route) => { await held; await route.continue(); });
+  const [x, y] = await middle(page, 'Final');
+  await saveOf(page).click();
+  await expect(saveOf(page)).toBeDisabled();
+  await page.mouse.dblclick(x, y);
+  // Long enough for the frame to have heard of it.
+  await page.waitForTimeout(300);
+  await expect(page.frameLocator('.dialog-hand iframe').locator('input')).toHaveCount(0);
+  release();
+  await expect(dialogOf(page)).toBeHidden();
+
+  // Also where the keys were in the frame when it began: what they do there would be shown and not kept.
+  await open(page);
+  await writeAt(page, 'Final', 'Last');
+  let go = () => {};
+  const again = new Promise<void>((done) => { go = done; });
+  await page.unroute('**/api/widgets');
+  await page.route('**/api/widgets', async (route) => { await again; await route.continue(); });
+  const [at, down] = await middle(page, 'Last');
+  await page.mouse.click(at, down);
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect(saveOf(page)).toBeDisabled();
+  await page.keyboard.press('Delete');
+  await page.waitForTimeout(300);
+  await expect(page.frameLocator('.dialog-hand iframe').getByText('Last')).toBeVisible();
+  go();
+  await expect(dialogOf(page)).toBeHidden();
+});
+
+test('a widget that could not be opened closes no other that was opened since', async ({ inside: page }) => {
+  await bare(page);
+  const [first, second] = [await widgetOf(page, SQUARE, 'First'), await widgetOf(page, SQUARE.replace('Draft', 'Second'), 'Second')];
+  await put(page, [first, second]);
+  let fail = () => {};
+  const held = new Promise<void>((done) => { fail = done; });
+  await page.route(`**/api/widgets/${first.attrs.src.split('/').at(-1)}`, async (route) => { await held; await route.abort(); });
+  const press = async (at: number) => {
+    const card = textOf(page).locator('.ed-widget').nth(at);
+    await card.hover();
+    await card.getByRole('button', { name: 'Change on screen' }).click();
+  };
+  await press(0);
+  await press(1);
+  await expect(saveOf(page)).toBeEnabled();
+  const over = page.waitForEvent('requestfailed');
+  fail();
+  await over;
+  await page.waitForTimeout(300);
+  await expect(dialogOf(page)).toBeVisible();
+});
+
+test('the bar over what is held stands over its middle', async ({ inside: page }) => {
+  await bare(page);
+  await put(page, [await widgetOf(page, SQUARE, 'Mine')]);
+  await open(page);
+  const [x, y] = await middle(page, 'Draft');
+  await page.mouse.click(x, y);
+  const bar = dialogOf(page).locator('.hand-pick');
+  await expect(bar).toBeVisible();
+  const box = (await bar.boundingBox())!;
+  expect(Math.abs(box.x + box.width / 2 - x)).toBeLessThan(6);
+});
+
+// --- What runs in the frame, in a page of its own ------------------------------------------
+
+interface Said { is: string; changes?: { list: { op: string; value?: string; to?: string }[] } }
+/** On what takes hold of things, which lies over all of it. */
+async function press(page: Page, words: string, twice = false): Promise<void> {
+  const box = (await page.getByText(words).boundingBox())!;
+  await page.mouse[twice ? 'dblclick' : 'click'](box.x + box.width / 2, box.y + box.height / 2);
+}
+/** A page with this in it, and with what takes hold of things. It speaks to itself, as to the page around a frame. */
+async function held(page: Page, body: string): Promise<() => Promise<Said[]>> {
+  await page.setContent(`<!doctype html><body>${body}</body>`);
+  await page.evaluate(() => {
+    const heard: unknown[] = [];
+    Object.assign(window, { heard });
+    addEventListener('message', ({ data }: MessageEvent<{ is?: string }>) => { if (data.is) heard.push(data); });
+  });
+  await page.addScriptTag({ path: 'dist/parts/hand.js' });
+  const heard = () => page.evaluate(() => (window as unknown as { heard: Said[] }).heard);
+  await expect.poll(async () => (await heard()).some(({ is }) => is === 'ready')).toBe(true);
+  return heard;
+}
+const ask = (page: Page, what: Record<string, unknown>) => page.evaluate((what) => new Promise<void>((done) => { postMessage({ type: 'inkstone-hand', ...what }, '*'); setTimeout(done, 50); }), what);
+const listOf = async (heard: () => Promise<Said[]>) => (await heard()).filter(({ is }) => is === 'state').at(-1)!.changes!.list;
+
+test('words that are all there is can be written in, and the key for saving takes them along', async ({ page }) => {
+  const heard = await held(page, '<p>Hello</p>');
+  await press(page, 'Hello', true);
+  await page.locator('input').fill('Good day');
+  await page.keyboard.press('ControlOrMeta+s');
+  await expect.poll(async () => (await heard()).at(-1)?.is).toBe('save');
+  expect((await listOf(heard)).map(({ to }) => to)).toEqual(['Good day']);
+});
+
+test('a colour given after something else was done is a step of its own', async ({ page }) => {
+  const heard = await held(page, '<div style="padding:40px"><p>Hello</p></div>');
+  await press(page, 'Hello');
+  await ask(page, { do: 'color', what: 'ink', value: '#ff0000' });
+  const box = (await page.getByText('Hello').boundingBox())!;
+  await page.mouse.move(box.x + 8, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 60, box.y + 60, { steps: 4 });
+  await page.mouse.up();
+  await ask(page, { do: 'color', what: 'ink', value: '#0000ff' });
+  await ask(page, { do: 'undo' });
+  expect((await listOf(heard)).map(({ op, value }) => value ?? op).toSorted()).toEqual(['#ff0000', 'box']);
+});
+
+test('what would be left out on the way to the page around is not taken up', async ({ page }) => {
+  // Too much to know it again by.
+  const heard = await held(page, `<div style="padding:40px"><p class="${'x'.repeat(4001)}">Hello</p><p>There</p></div>`);
+  await press(page, 'Hello');
+  await ask(page, { do: 'color', what: 'ink', value: '#ff0000' });
+  expect(await listOf(heard)).toEqual([]);
+  await expect(page.getByText('Hello')).toHaveCSS('color', 'rgb(0, 0, 0)');
+  await press(page, 'There', true);
+  await expect(page.locator('input')).toHaveAttribute('maxlength', '4000');
+});
+
+test('a change is laid over what a script draws soon after it was looked for, and never again', async ({ page }) => {
+  await page.setContent('<!doctype html><body></body>');
+  await page.evaluate(() => { Object.assign(window, { __changes: { width: 640, list: [{ op: 'delete', at: { tag: 'p', id: 'late', cls: '', geo: '', text: 'Gone', data: '', path: 'p:0' } }] } }); });
+  await page.addScriptTag({ path: 'dist/parts/lay.js' });
+  // Within the time in which it is not looked for again, and the last that is drawn.
+  await page.evaluate(() => new Promise<void>((done) => { setTimeout(() => { document.body.innerHTML = '<p id="late">Gone</p>'; done(); }, 50); }));
+  await expect(page.locator('#late')).toBeHidden();
+});
