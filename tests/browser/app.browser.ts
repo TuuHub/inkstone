@@ -1527,6 +1527,31 @@ test.describe('with a site that draws a block in a frame', () => {
     await page.reload();
     await expect(frame).toHaveCSS('height', '128px');
   });
+
+  test('when the site makes nothing of it, its reason stands under what was written, until that is right', async ({ inside: page }) => {
+    await page.route('**/api/me', async (route) => {
+      const answer = await route.fetch();
+      const library = await answer.json() as object;
+      await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
+    });
+    await page.route('**/api/piece', (route) => route.fulfill({ json: route.request().postData()!.includes('id=1') ? { html: '<style>p { margin: 0 }</style><div></div>', problem: 'No entry 1' } : { html: '<p>One entry</p>' } }));
+    await page.evaluate(() => localStorage.removeItem('library'));
+    await page.goto('/p/demo-letter');
+    await expect(textOf(page)).toContainText('Flat 402');
+    const write = (words: string, over: boolean) => textOf(page).evaluate((text, [said, instead]) => {
+      const { view, schema } = (text as unknown as { editor: Editor }).editor;
+      view.dispatch(view.state.tr.replaceWith(0, instead ? view.state.doc.firstChild!.nodeSize : 0, schema.nodes.paragraph!.create(null, schema.text(said))));
+    }, [words, over] as const);
+    await write('[!entry id=1]', false);
+    const piece = page.locator('.ed-piece').first();
+    await expect(piece.getByText('No entry 1')).toBeInViewport();
+    await expect(piece).toHaveCSS('height', '18px');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '1');
+    await write('[!entry id=2]', true);
+    await expect(piece).toHaveAttribute('data-state', 'shown');
+    await expect(piece).not.toContainText('No entry');
+    await expect(textOf(page).locator('.ed-source').first()).toHaveCSS('opacity', '0');
+  });
 });
 
 test.describe('with a picture that is answered here', () => {
