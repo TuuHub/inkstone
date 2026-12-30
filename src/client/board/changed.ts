@@ -1,12 +1,12 @@
 // In a text that is being looked over, a board that was changed says in words,
 // over its picture, what on it is other than it was. The picture marks the same
-// (widgets/parts/board.ts).
+// (board/page/board.ts).
 
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { widgetName } from '#core/shared/text/widgets.ts';
-import { boardSaid, type BoardChange } from '#widgets/board-said.ts';
-import { boardFrom, isBoard } from '#widgets/board.ts';
+import { boardSaid, type BoardChange } from '#board/said.ts';
+import { boardFrom, isBoard } from '#board/board.ts';
 import { api } from '../api.ts';
 
 /** As many as are read before deciding. */

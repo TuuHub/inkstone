@@ -6,7 +6,7 @@ import { afterEach, expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
 import { BLOCKS, BODY, readBodies, writeBody } from '#core/shared/protocol.ts';
-import { joinLive, liveName, readLive } from '#widgets/board-live.ts';
+import { joinLive, liveName, readLive } from '#board/live.ts';
 import { Place, until } from './fakes.ts';
 
 const stops: (() => void)[] = [];

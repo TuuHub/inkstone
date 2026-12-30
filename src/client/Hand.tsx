@@ -9,7 +9,7 @@ import * as React from 'react';
 import { isBody } from '#core/shared/model.ts';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
-import { boardCode, isBoard } from '#widgets/board.ts';
+import { boardCode, isBoard } from '#board/board.ts';
 import { asChanges, changesIn, mergeChanges, SANDBOX, withChanges, type Changes } from '#widgets/host.ts';
 import { api } from './api.ts';
 import { insertBlock } from './editor/blocks.ts';

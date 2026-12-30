@@ -35,6 +35,8 @@
   --green: light-dark(#279f50, #51c672);
   --blue: light-dark(#2279dc, #5ea5f3);
   --red: light-dark(#d73431, #f3625d);
+  /* Mixed into light paper, that yellow would be brown. */
+  --yellow-wash: light-dark(#f5b800, #f0c543);
   /* Words over the page say it the other way round. */
   --tip: light-dark(#2c2b29, #e8e6e2);
   --on-tip: light-dark(#f4f2ef, #1d1c1b);

@@ -3752,6 +3752,24 @@ test('a pointer on its way to the menu beside a row does not lose it', async ({ 
   await expect(entry).not.toHaveAttribute('data-opened');
 });
 
+test('a menu beside a row stays there when it was opened while the first one still came in', async ({ inside: page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/p/demo-trip');
+  // It stands still on its way in until it is told to go on, so that the key is always sooner.
+  await page.addStyleTag({ content: '.hang:not(.menu-beside) { animation-play-state: paused !important; }' });
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.keyboard.press('Shift+E');
+  const beside = page.locator('.menu-beside[data-placed]');
+  await expect(beside).toBeVisible();
+  const first = page.locator('.hang:not(.menu-beside)');
+  expect(await first.evaluate((one) => one.getAnimations().map((motion) => motion.finish()).length)).toBe(1);
+  await expect.poll(async () => {
+    const [row, menu] = [(await page.locator('.menu .row[aria-expanded="true"]').boundingBox())!, (await beside.boundingBox())!];
+    // On the one side or the other, as far off as it is placed.
+    return Math.round(Math.min(Math.abs(row.x - menu.x - menu.width), Math.abs(menu.x - row.x - row.width)));
+  }).toBe(4);
+});
+
 test('a menu beside a row that a key opened waits for the pointer', async ({ inside: page }) => {
   await page.goto('/p/demo-trip');
   const more = page.getByRole('button', { name: 'More', exact: true });

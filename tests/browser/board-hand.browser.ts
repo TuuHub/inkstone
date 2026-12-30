@@ -196,13 +196,13 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await expect(lineOf('Done')).toHaveText(['Plan']);
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').locator('.ink-kanban li')).toHaveText(['Ship', 'Draft', 'Review', 'Plan']);
 
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('[ ] milk\n[x] eggs');
   await page.keyboard.press('Escape');
   await nowhere(page);
   const list = thing(page, 'milk').locator('li');
   const tick = async (at: number) => {
-    const box = (await list.nth(at).locator('.astryx-checkbox-indicator').boundingBox())!;
+    const box = (await list.nth(at).locator('.check').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   await tick(0);
@@ -225,6 +225,40 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await page.mouse.move(150, 620);
   await pasteWords(page, '| Town | Sky |\n| --- | :-: |\n| Oslo | grey |');
   await expect(thing(page, 'Oslo').locator('td, th')).toHaveText(['Town', 'Sky', 'Oslo', 'grey']);
+});
+
+test('a chart becomes another over its bar, and a list gets boxes to tick and loses them', async ({ inside: page }) => {
+  await begin(page);
+  await add(page, 'Chart', 'Charts');
+  await writing(page).fill('bars: Trips\nMon: 3\nTue: 5');
+  await page.keyboard.press('Escape');
+  await expect(thing(page, 'Trips').locator('.ink-plot-bars')).toBeVisible();
+  await bar(page).getByRole('button', { name: 'Chart', exact: true }).click();
+  await expect(page.getByRole('menuitemradio', { name: 'Bar chart', exact: true })).toBeChecked();
+  await page.getByRole('menuitemradio', { name: 'Pie chart' }).click();
+  await expect(thing(page, 'Trips').locator('.ink-plot-pie .ink-legend')).toHaveText('Mon3Tue5');
+
+  await nowhere(page);
+  await add(page, 'List');
+  await writing(page).fill('Shop\nmilk\neggs');
+  await page.keyboard.press('Escape');
+  const boxes = thing(page, 'milk').locator('.check');
+  await expect(boxes).toHaveCount(0);
+  const toggle = bar(page).getByRole('button', { name: 'Checkboxes' });
+  await toggle.click();
+  await expect(boxes).toHaveCount(2);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(boxes).toHaveCount(0);
+  await expect(thing(page, 'milk').locator('li')).toHaveText(['milk', 'eggs']);
+});
+
+test('nothing that is pressed for is lost while the board is still to come', async ({ inside: page }) => {
+  // What finds the ways of lines comes late, and the board waits for it.
+  await page.context().route((url) => url.pathname.endsWith('.wasm'), async (route) => { await new Promise((done) => { setTimeout(done, 1500); }); await route.continue(); });
+  await begin(page);
+  await expect(dialogOf(page).getByRole('button', { name: 'Add', exact: true })).toBeDisabled();
+  await card(page, 'One');
 });
 
 test('a file that cannot be used says so', async ({ inside: page }) => {
@@ -391,12 +425,12 @@ test.describe('by touch', () => {
   test('a box is ticked and a card dragged by finger', async ({ inside: page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can be told where fingers are.');
     await begin(page);
-    await add(page, 'Checklist');
+    await add(page, 'List');
     await writing(page).fill('[ ] milk\n[ ] eggs');
     await page.keyboard.press('Escape');
     await page.touchscreen.tap(200, 700);
     const list = thing(page, 'milk').locator('li');
-    const at = async (row: number, of = '.astryx-checkbox-indicator'): Promise<[number, number]> => {
+    const at = async (row: number, of = '.check'): Promise<[number, number]> => {
       const box = (await list.nth(row).locator(of).boundingBox())!;
       return [box.x + box.width / 2, box.y + box.height / 2];
     };
@@ -409,7 +443,7 @@ test.describe('by touch', () => {
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
     const stands = await things(page).first().getAttribute('transform');
-    const [[x, y], [tx, ty]] = [await at(1, '> span:last-child'), await at(0, '> span:last-child')];
+    const [[x, y], [tx, ty]] = [await at(1, '.item > div'), await at(0, '.item > div')];
     await touch('touchStart', [[x, y]]);
     for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[x + ((tx - x) * i) / 5, y + ((ty - 8 - y) * i) / 5]]);
     await touch('touchEnd', []);
@@ -430,7 +464,7 @@ test.describe('by touch', () => {
 
   test('the shelf of components keeps each to its own place', async ({ inside: page }) => {
     await begin(page);
-    for (const group of ['Content', 'Interface', 'Flows']) {
+    for (const group of ['Shapes', 'Content', 'Charts', 'Interface', 'Flows']) {
       await press(page, 'Add');
       await shelf(page).getByRole('button', { name: group, exact: true }).click();
       // The names of the groups are all to be read.

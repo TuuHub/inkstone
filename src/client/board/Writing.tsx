@@ -5,7 +5,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { GROUPS, WORDS, type Item } from '#widgets/board.ts';
+import { GROUPS, WORDS, type Item } from '#board/board.ts';
 import { composing } from '../ui/ui.tsx';
 
 /** Where on the stage, and how large the board is drawn there. */
@@ -14,11 +14,11 @@ export interface Box { x: number; y: number; w: number; h: number; s: number }
 export interface Writing extends Box { id: string; item: Item; fresh: boolean }
 
 /** Those that show their words as they are, which are written where they stand. Others make something of them: the field lies over that. */
-const IN_PLACE: ReadonlySet<string> = new Set<string>(['box', 'oval', ...GROUPS.shapes, 'note', 'text', 'heading', 'callout', 'tag', 'button']);
+const IN_PLACE: ReadonlySet<string> = new Set<string>([...GROUPS.shapes, 'note', 'text', 'heading', 'callout', 'tag', 'button']);
 /** Those that are written on in several lines, whatever stands there now. */
-const LINES: ReadonlySet<string> = new Set(['note', 'text', 'card', 'list', 'checklist', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'bars', 'trend', 'pie', 'chart', 'progress', 'steps', 'timeline', 'kanban', 'quadrant', 'funnel']);
+const LINES: ReadonlySet<string> = new Set(['note', 'text', 'card', 'list', 'table', 'class', 'code', 'formula', 'quote', 'callout', 'chart', 'progress', 'steps', 'timeline', 'kanban', 'quadrant']);
 /** How much of its width the words of a round or pointed shape leave free at either side (shapes.ts). */
-const ROOM: Record<string, number> = { diamond: 0.21, ellipse: 0.14 };
+const ROOM: Record<string, number> = { diamond: 0.21, oval: 0.14 };
 /** Under this, a phone comes nearer to a field that is written in. */
 const LEAST = 16;
 
@@ -26,7 +26,7 @@ const LEAST = 16;
 interface Looks { size: number; above: number; middle: number | null; over: boolean; style: React.CSSProperties }
 
 /** The first words of a thing, as they are drawn. */
-export const wordsIn = (part: Element) => part.querySelector('.astryx-banner-title, .astryx-badge > span, .astryx-button > span > span') ?? part.querySelector('p, h2, h3, span');
+export const wordsIn = (part: Element) => part.querySelector('p, h2, h3, b, span');
 
 /** Read from the thing as it is drawn. */
 function looksOf(drawn: Element | null, { item, s, w, h }: Writing): Looks {
@@ -76,13 +76,17 @@ export function WritingField({ writing, drawn, onWords, onDone, onEnd }: { writi
   }, [drawn, over]);
   // Once: whatever happens to the thing meanwhile, the caret stays where the writer has it.
   React.useEffect(() => {
-    const frame = requestAnimationFrame(() => {
-      const at = field.current!;
+    const at = field.current!;
+    const take = () => {
       at.focus();
       // What a thing was put down with is there to be written over, and so is a short name. More is gone on with at its end.
       if (fresh || (!LINES.has(item.kind) && !at.value.includes('\n'))) at.select();
       else at.setSelectionRange(at.value.length, at.value.length);
-    });
+    };
+    // At once: a letter that came before would be lost, or taken for a key of the canvas.
+    take();
+    // And again where what was pressed has taken it back since.
+    const frame = requestAnimationFrame(() => { if (document.activeElement !== at) take(); });
     return () => cancelAnimationFrame(frame);
   }, []);
 

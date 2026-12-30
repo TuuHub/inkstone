@@ -63,7 +63,7 @@ test('what is small is drawn as small as it is', async ({ inside: page }) => {
   await ready(page);
   await paste(page, '<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#eee"/><circle cx="50" cy="50" r="3" fill="#111"/><rect x="90" y="50" width="5" height="9" stroke="#f00"/></svg>');
   await expect(things(page)).toHaveCount(3);
-  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-free')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
+  const drawn = await things(page).evaluateAll((all) => all.slice(1).map((one) => { const { width, height } = one.querySelector('.ink-shape')!.getBoundingClientRect(); return [Math.round(width), Math.round(height)]; }));
   expect(drawn).toEqual([[6, 6], [6, 10]]);
 });
 
@@ -112,6 +112,18 @@ test('what is one group is sized and turned as one, and is one step to take back
   await dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true }).fill(String(frame.width / 2));
   await page.keyboard.press('Enter');
   await expect.poll(async () => Math.round((await boxOf(page, 0)).width)).toBe(Math.round(wall.width / 2));
+  // What is no number is none, and Escape leaves what was there. An arrow goes a step.
+  const wide = dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true });
+  const was = await wide.inputValue();
+  for (const [typed, key] of [['wide', 'Enter'], ['', 'Enter'], ['999', 'Escape']] as const) { await wide.fill(typed); await page.keyboard.press(key); await expect(wide).not.toBeFocused(); await expect(wide).toHaveValue(was); }
+  // Written as people write it, and gone on from by an arrow as well.
+  const down = dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'Y', exact: true });
+  const stood = await down.inputValue();
+  for (const [typed, key, is] of [['1,200', 'Enter', '1200'], ['−５', 'Enter', '-5'], ['−5', 'ArrowUp', '-4'], [stood, 'Enter', stood]] as const) { await down.fill(typed); await down.press(key); await expect(down).toHaveValue(is); }
+  await wide.focus();
+  await page.keyboard.press('ArrowUp');
+  // What lies in it stands on whole points, so all of it is as good as one wider.
+  await expect.poll(async () => Math.abs(Number(await wide.inputValue()) - Number(was) - 1)).toBeLessThanOrEqual(0.5);
 });
 
 test('the points of an outline are moved, put in, made round and taken out', async ({ inside: page }) => {
@@ -213,14 +225,14 @@ test('Tab puts in no more than the field takes, and a line is written on after a
   await expect(writing(page)).toHaveValue('x'.repeat(9999));
   await writing(page).fill('');
   await page.keyboard.press('Escape');
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('[ ] milk');
   await page.keyboard.press('Escape');
   await page.mouse.click(40, 700);
   await page.keyboard.press('l');
   await drag(page, [200, 650], [600, 650]);
   await page.mouse.click(40, 700);
-  const tick = (await thing(page, 'milk').locator('.astryx-checkbox-indicator').boundingBox())!;
+  const tick = (await thing(page, 'milk').locator('.check').boundingBox())!;
   await page.mouse.click(tick.x + tick.width / 2, tick.y + tick.height / 2);
   await expect(thing(page, 'milk').locator('li')).toHaveAttribute('data-done', '');
   await page.mouse.click(40, 700);
@@ -363,6 +375,23 @@ async function takeAway(page: Page): Promise<() => Promise<void>> {
     await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(0);
   };
 }
+
+test('the first letters are not lost where they come before the next picture', async ({ inside: page }) => {
+  await ready(page);
+  // R would take up another tool, if the canvas heard it.
+  await page.keyboard.press('t');
+  await page.evaluate(() => {
+    const [draw, held] = [window.requestAnimationFrame.bind(window), [] as FrameRequestCallback[]];
+    window.requestAnimationFrame = (run) => held.push(run);
+    Object.assign(window, { goOn: () => { window.requestAnimationFrame = draw; held.forEach((run) => draw(run)); } });
+  });
+  await page.mouse.click(300, 200);
+  await page.keyboard.type('Rain');
+  await page.evaluate(() => new Promise<void>((done) => { (window as unknown as { goOn: () => void }).goOn(); requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
+  // Nor is what stands there by now chosen, to be written over.
+  await page.keyboard.type('y');
+  await expect(writing(page)).toHaveValue('Rainy');
+});
 
 test('words that are written while the board is away stay in their field, and are not closed over unasked', async ({ inside: page }) => {
   const away = await takeAway(page);

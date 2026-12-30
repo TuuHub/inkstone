@@ -65,6 +65,7 @@ The same tag puts two packages on npm, `@tuuhub/inkstone-core` and `@tuuhub/inks
 | `install.sh` | Puts Inkstone on a machine with Docker, in one line |
 | `src/parts` | What lies beside the built app: letters for PDF, scripts for other sites, licences |
 | `packages/ui` | [What it looks like](packages/ui/README.md): every measure and colour, said once, and the parts everything is made of, with how they look. It knows nothing of the app |
+| `packages/board` | [Things and lines on a plane](packages/board/README.md): how a board is written, what each thing on it looks like, how lines find their way, and places for what says none |
 | `packages/import` | [What other places give you to leave with](packages/import/README.md): Ghost, WordPress, folders of Markdown, Word |
 | `packages/markdown` | [A page as Markdown for agents](packages/markdown/README.md), and what goes around it |
 | `packages/merge` | [What two wrote apart](packages/merge/README.md), brought together |

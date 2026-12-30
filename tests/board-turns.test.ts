@@ -11,8 +11,8 @@ import { Store } from '#core/server/store.ts';
 import { Texts } from '#core/server/text.ts';
 import type { Widgets } from '#core/server/widgets.ts';
 import { widgetName } from '#core/shared/text/widgets.ts';
-import { joinLive, liveName, readLive, writeLive } from '#widgets/board-live.ts';
-import { boardCode, boardFrom } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, writeLive } from '#board/live.ts';
+import { boardCode, boardFrom } from '#board/board.ts';
 import { changeIn } from '#merge/yjs.ts';
 
 const settle = async () => { for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve)); };

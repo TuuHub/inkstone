@@ -4,9 +4,11 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#widgets/board.ts';
+import { chartRead, PLOTS, type Plot } from '#board/kinds/charts.ts';
+import { isTicked } from '#board/rows.ts';
+import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#board/board.ts';
 import { Menu, Pop } from '../ui/ui.tsx';
-import { SHAPES } from './kinds.ts';
+import { plotNames, SHAPES } from './kinds.ts';
 import { Tool } from './parts.tsx';
 import { Choice } from './Shelf.tsx';
 
@@ -25,6 +27,8 @@ export interface Picked {
   things: number;
   /** All of them are outlines, which can be made into one another. */
   shapes: boolean;
+  /** The words of one that is a chart or a list, which say what it looks like. */
+  words: { chart?: string; list?: string };
   /** All of them are lines, and how the first is drawn. */
   line: { dashed: boolean; head: boolean } | null;
 }
@@ -41,7 +45,7 @@ const aligns = (): [Align, string][] => [
 /** A bar over the canvas does not take the keys from it: its buttons come and go, and the keys would go with them. */
 export const stay = (event: React.MouseEvent) => event.preventDefault();
 
-export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, onLine, onAlign, onGroup, onAgain, onFront, onRemove }: {
+export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, onPlot, onBoxes, onLine, onAlign, onGroup, onAgain, onFront, onRemove }: {
   picked: Picked;
   stage: HTMLElement;
   parts: Board['parts'];
@@ -49,6 +53,8 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
   onCode: () => void;
   onInside: () => void;
   onShape: (kind: string) => void;
+  onPlot: (type: Plot) => void;
+  onBoxes: (on: boolean) => void;
   onLine: (change: { dashed?: boolean; head?: boolean }) => void;
   onAlign: (how: Align) => void;
   onGroup: () => void;
@@ -72,9 +78,12 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
     at.style.top = `${Math.round(top)}px`;
   });
   const several = picked.things > 1;
+  const { chart, list } = picked.words;
+  // What is drawn free has its colours by itself, but for a box that has none of its own.
+  const toned = picked.items.some((item) => !isFree(item) || ((item.kind === 'box' || item.kind === 'oval') && item.fill === undefined));
   return (
     <div ref={bar} className="hand-bar hand-pick" role="toolbar" aria-label={t('Board')} onMouseDown={stay}>
-      {!picked.items.every(isFree) && (['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => onTone(one)} />)}
+      {toned && (['none', ...TONES] as const).map((one) => <button key={one} type="button" className={`swatch ink-swatch tone-${one}`} aria-label={tones()[one]} data-tip={tones()[one]} onClick={() => onTone(one)} />)}
       {picked.html && <Tool icon="code" label={t('Code')} onClick={onCode} />}
       {picked.html && <Tool icon="brush" label={t('Change on screen')} onClick={onInside} />}
       {picked.shapes && (
@@ -82,6 +91,12 @@ export function Pick({ picked, stage, parts, onTone, onCode, onInside, onShape, 
           {(close) => <div className="inkboard">{SHAPES.map((kind) => <Choice key={kind} kind={kind} parts={parts} onPick={() => { close(); onShape(kind); }} />)}</div>}
         </Pop>
       )}
+      {chart !== undefined && (
+        <Pop label={t('Chart')} button={(props) => <Tool icon="chart" label={t('Chart')} {...props} />}>
+          {(close) => <Menu items={PLOTS.map((type) => ({ id: type, label: plotNames()[type], checked: chartRead(chart).type === type, run: () => onPlot(type) }))} onDone={close} />}
+        </Pop>
+      )}
+      {list !== undefined && <Tool icon="task" label={t('Checkboxes')} pressed={isTicked('list', list)} onClick={() => onBoxes(!isTicked('list', list))} />}
       {picked.line && <Tool icon="dashed" label={t('Dashed line')} pressed={picked.line.dashed} onClick={() => onLine({ dashed: !picked.line!.dashed })} />}
       {picked.line && <Tool icon="arrow" label={t('Arrow')} pressed={picked.line.head} onClick={() => onLine({ head: !picked.line!.head })} />}
       {several && (

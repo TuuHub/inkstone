@@ -20,13 +20,14 @@ const listeners = new Set<() => void>();
 const know = (name: string, sizes: number[] | null) => { rooms.set(name, sizes); for (const listener of listeners) listener(); };
 const pageAt = (name: string) => `/widget/${name}`;
 
-/** Has a look at one, and tells the server for everybody after. */
+/** Has a look at one, and what a board drew while it did, and tells the server for everybody after. */
 function look(name: string): Promise<void> {
   const going = asked.get(name);
   if (going) return going;
-  const work = measure(pageAt(name)).then(async (sizes) => {
+  let drawing: unknown = null;
+  const work = measure(`${pageAt(name)}?whole`, undefined, (drawn) => { drawing = drawn; }).then(async (sizes) => {
     know(name, sizes);
-    await api.widgetSizes(name, sizes);
+    await api.widgetSizes(name, sizes, drawing);
   }).catch((error: unknown) => { console.warn('widget', name, error); }).finally(() => { asked.delete(name); });
   asked.set(name, work);
   return work;

@@ -12,7 +12,7 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
+import { Avatar, Badge, Banner, Button, Check, Choose, Colour, DayTime, Emojis, Figure, GlassBar, Group, Icon, ICONS, Item, Items, Keys, Menu, Meter, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, Quote, say, Segments, SetRow, Slide, speak, Stages, sure, Switch, SwitchRow, Table, Tile, useMedia, type MenuItem, type Tone } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
@@ -34,6 +34,8 @@ const FOUND = [
   { id: 'copy', label: w('Copy link', '复制链接'), icon: <Icon name="link" />, keys: 'L', group: w('Actions', '操作') },
   { id: 'storm', label: 'Before the Storm', icon: <Icon name="posts" />, group: w('Posts', '文章') },
 ];
+
+const TONES: [Tone, string][] = [['gray', w('Draft', '草稿')], ['blue', w('On its way', '发布中')], ['green', w('Ready', '就绪')], ['yellow', w('Under way', '进行中')], ['orange', w('Late', '延迟')], ['red', w('Went wrong', '出错')]];
 
 const Part = ({ name, id, children }: { name: string; id?: string; children: React.ReactNode }) => <section id={id}><h2>{name}</h2>{children}</section>;
 function Gallery() {
@@ -87,6 +89,7 @@ function Gallery() {
       <Part name={w('One height, all the rest', '由高度决定其余')}><ul className="measures">{['size-s', 'size-m', 'size-l', 'size-finger', 'size-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ '--h': `var(--${name})` } as React.CSSProperties}><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} /></span></li>)}</ul></Part>
       <Part name={w('Choosing', '选择')}>
         <div className="shown"><Switch on={on} onChange={setOn} label={w('Marks', '标记')} /><Segments label={w('List', '列表')} value={list} options={lists} onChange={setList} /><Choose label={w('List', '列表')} value={list} options={lists} onChange={setList} /></div>
+        <div className="shown"><Figure label={w('Width', '宽度')} value={wide} least={28} most={48} unit="em" onChange={setWide} /></div>
         <div className="shown"><input className="field" aria-label={w('Name', '名称')} placeholder={w('Name', '名称')} /><Keys of="⌘K" /><Keys of="G D" /></div>
       </Part>
       <Part name={w('Settings', '设置')}>
@@ -98,6 +101,20 @@ function Gallery() {
           <SetRow icon="key" name={w('Key', '密钥')}><Button kind="plain">{w('Add', '添加')}</Button></SetRow>
         </Group>
         <Pics label={w('List', '列表')} inRow={3} tall={72}>{lists.map(([id, name]) => <Pic key={id} name={name} on={list === id} onPick={() => setList(id)}><Icon name={id === 'full' ? 'posts' : 'text'} /></Pic>)}</Pics>
+      </Part>
+      <Part name={w('What only says something', '只用来看的')}>
+        <div className="shown">{TONES.map(([tone, said]) => <Badge key={tone} tone={tone}>{said}</Badge>)}<Badge>12</Badge><Avatar name="Moss Keller" /><Avatar name="雨" /><Check on label={w('Done', '完成')} /><Check on={false} label={w('Done', '完成')} /></div>
+        <div className="tiles">
+          <Banner title={w('Moved to the archive', '已移入归档')}>{w('It can be found there', '可以在归档里找到')}</Banner>
+          {TONES.slice(1).map(([tone, said]) => <Banner key={tone} tone={tone}>{said}</Banner>)}
+          <Tile><h3>{w('Rain Check', '听雨')}</h3><p>{w('Rain on the window all night', '雨下了一整夜')}</p></Tile>
+          <Tile><Items><li><Item lead={<Check on label={w('Draft', '草稿')} />}>{w('Draft', '草稿')}</Item></li><li><Item lead={<Check on={false} label={w('Review', '审阅')} />}>{w('Review', '审阅')}</Item></li></Items></Tile>
+          <Tile><Item lead={<Avatar name="Moss Keller" />} note={w('Writes and publishes', '可以写和发布')}>Moss Keller</Item></Tile>
+          <Tile><Meter label={w('Storage', '空间')} said="62%" part={62} /><div data-tone="green"><Meter label={w('Posts', '文章')} said="8 / 10" part={80} /></div></Tile>
+          <Tile style={{ padding: 0 }}><Table rows={[[w('Post', '文章'), w('Read', '阅读')], [w('Rain Check', '听雨'), '1,204'], [w('Before the Storm', '雨前'), '318']]} widths={[70, 30]} /></Tile>
+          <Quote who="Moss Keller">{w('Rain on the window all night', '雨下了一整夜')}</Quote>
+        </div>
+        <Stages of={[{ said: w('Draft', '草稿'), done: true }, { said: w('Review', '审阅'), done: false }, { said: w('Publish', '发布'), done: false }]} />
       </Part>
       <Part name={w('A day and a time', '日期和时间')}><DayTime label={w('Day', '日期')} value={when} onChange={setWhen} /></Part>
       <Part name={w('What opens', '浮层')}>

@@ -4,21 +4,21 @@
 // at once: what the board is lies in the shared document of its text (live.ts),
 // and what readers get of it is taken as it goes (picture.ts).
 
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
-import { Divider } from '@astryxdesign/core/Divider';
 import { Clipboard, Dnd, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
 import * as React from 'react';
 import * as Y from 'yjs';
 
+import '#core/shared/board.ts';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
-import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { astryxCss, BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
-import { tableFrom, ticked } from '#widgets/board-rows.ts';
-import { bent, pointGone, scaled, strokesOf, type Stroke } from '#widgets/board-shape.ts';
-import { fromSvg, type Tag } from '#widgets/board-svg.ts';
-import { loadWays } from '#widgets/board-ways.ts';
-import { aligned, boardCode, boardFrom, boardIds, FAR, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, readyLive, tookLive } from '#board/live.ts';
+import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#board/draw.ts';
+import { retyped } from '#board/kinds/charts.ts';
+import { tableFrom, ticked, withBoxes } from '#board/rows.ts';
+import { bent, pointGone, scaled, strokesOf, type Stroke } from '#board/shape.ts';
+import { fromSvg, type Tag } from '#board/svg.ts';
+import { loadWays } from '#board/ways.ts';
+import { aligned, boardCode, boardFrom, boardIds, FAR, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { DecideHere } from '../Changes.tsx';
@@ -26,9 +26,8 @@ import { Screen, type OnHand } from '../Hand.tsx';
 import { useAllPosts, useWorld } from '../library.tsx';
 import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Notes, say, sure } from '../ui/ui.tsx';
+import { Button, Dialog, Notes, say, sure, tip } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
-import ASTRYX from '@astryxdesign/core/astryx.css?inline';
 import { SHAPES, wordsFor } from './kinds.ts';
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
@@ -48,7 +47,6 @@ import { keepFingers } from './touch.ts';
 import { holds, keepTools, TOOL_KEYS, TOOLS, type Made, type Tool } from './tools.ts';
 import { WritingField, type Box, type Writing } from './Writing.tsx';
 
-const BOARD_STYLE = `${astryxCss(ASTRYX, '.inkboard,.hand')}\n${BOARD_CSS}`;
 
 /** How near and how far it can be looked at. */
 const [FARTHEST, CLOSEST] = [0.1, 4];
@@ -126,8 +124,10 @@ const SLIP = 24;
 /** The ends a held line is taken elsewhere by: dots, as an arrowhead would say which way it points. */
 const END = { attrs: { d: 'M -5 0 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0 Z', fill: 'var(--raise)', stroke: 'var(--accent)', 'stroke-width': 1.5 } };
 
+/** How round a step of a flow is, where what it comes after says nothing of it. */
+const STEP = 16;
 const TOOL_ICONS = { select: 'pointer', box: 'square', oval: 'oval', line: 'slant', pencil: 'pencil', text: 'type' } as const;
-const toolNames = (): Record<Tool, string> => ({ select: t('Select'), box: t('Plain box'), oval: t('Oval'), line: t('Line'), pencil: t('Pencil'), text: t('Text') });
+const toolNames = (): Record<Tool, string> => ({ select: t('Select'), box: t('Rectangle'), oval: t('Oval'), line: t('Line'), pencil: t('Pencil'), text: t('Text') });
 
 /** Where words are written in a thing: over it, or for a line in the middle of it. */
 function boxOf(at: Graph, cell: Cell): Box {
@@ -151,7 +151,7 @@ const copyable = (chosen: Cell[]) => chosen.filter((cell) => !cell.isEdge() || [
 export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; code: string; onClose: () => void; onWrong: (error: Error) => void }) {
   const { sync, others } = useWorld();
   const { body } = on;
-  /** Which board, once that is known: all who open it go by the same. */
+  /** Which board, once that is known: all who open it go by the same. Until then nothing can be put on it, and the buttons that would wait. */
   const [board, setBoard] = React.useState<string | null>(null);
   /** Put back to an older copy, a text is another document. */
   const epoch = React.useSyncExternalStore(sync.subscribe, () => (body ? sync.epoch(body) : 0));
@@ -235,6 +235,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       copies: copyable(cells).length > 0,
       things: items.length - lines.length,
       shapes: items.every((item) => SHAPES.includes(item.kind)),
+      words: items.length === 1 && (items[0]!.kind === 'chart' || items[0]!.kind === 'list') ? { [items[0]!.kind]: items[0]!.text ?? '' } : {},
       line: lines.length === items.length ? { dashed: Boolean(lines[0]!.dashed), head: lines[0]!.head !== false } : null,
     });
   }, []);
@@ -582,9 +583,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         const [dx, dy] = [to.x - from.x - from.width / 2, to.y - from.y - from.height / 2];
         const [out, down] = [Math.abs(dx) - from.width / 2, Math.abs(dy) - from.height / 2];
         if (Math.max(out, down) * at.zoom() < SLIP) return void edge.remove();
-        const was = source.getData<Node>().kind;
+        const { kind: was, radius } = source.getData<Node>();
         // What a flow goes on with is another of the same, but after its start and after a question a step.
-        const kind = SHAPES.includes(was) && was !== 'diamond' && was !== 'terminal' ? was : 'rounded';
+        const kind = SHAPES.includes(was) && was !== 'diamond' ? was : 'box';
+        const round = kind !== 'box' ? {} : was === 'box' && radius !== undefined && radius * 2 < from.height ? { radius } : was === 'box' && radius === undefined ? {} : { radius: STEP };
         const [w, h] = sizeOf(kind);
         const across = out > down;
         const side: Side = across ? (dx > 0 ? 'left' : 'right') : (dy > 0 ? 'top' : 'bottom');
@@ -594,7 +596,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         const y = across ? snap(to.y, h, from.y + from.height / 2) : Math.round((dy > 0 ? to.y : to.y - h) / 10) * 10;
         // The line stays off too, which was pulled out for this.
         if (!takes(at, [kind])) return void edge.remove();
-        const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h }, hand.top()));
+        const node = at.addNode(nodeOf({ id: newId(), kind, x, y, w, h, ...round }, hand.top()));
         edge.setTarget({ cell: node.id, port: side });
         redraw(edge, itemOf(edge));
         // Once the graph is done with the press, which chooses what it began on.
@@ -719,6 +721,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         at.dispose();
         holder.remove();
         graph.current = null;
+        setBoard(null);
         live.current = null;
         picture.current = null;
       };
@@ -857,6 +860,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   }), (error: Error) => say(error.message, { bad: true }));
 
   const reshape = (kind: string) => step(() => { for (const cell of chosen()) redraw(cell, { ...itemOf(cell), kind } as Item); });
+  /** The words of what is chosen, made into others. */
+  const reword = (into: (words: string) => string) => step(() => { for (const cell of chosen()) { const item = itemOf(cell); redraw(cell, { ...item, text: into(item.text ?? '') }); } });
   const restyle = (change: { dashed?: boolean; head?: boolean }) => step(() => {
     for (const cell of chosen()) {
       const { dashed, head, ...item } = itemOf(cell) as Line;
@@ -1038,7 +1043,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
         onDrop={onDrop}
       >
-        <style>{BOARD_STYLE}</style>
+        <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" data-tool={tool === 'select' ? undefined : tool} ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
         {/* The keys stay the canvas's while these are pressed. */}
@@ -1058,17 +1063,17 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
         <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={() => void leave()} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
-          <BarTool icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
-          <Divider />
-          {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} onClick={() => setTool(one)} />)}
-          <Divider />
+          <BarTool icon="plus" label={t('Add')} disabled={!board} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
+          <hr />
+          {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} disabled={!board} onClick={() => setTool(one)} />)}
+          <hr />
           <BarTool icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
           <BarTool icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
         </div>
         {picked && stage && !writing && (
           <Pick
             picked={picked} stage={stage} parts={parts}
-            onTone={tone} onShape={reshape} onLine={restyle} onAlign={align}
+            onTone={tone} onShape={reshape} onPlot={(type) => reword((words) => retyped(words, type))} onBoxes={(on) => reword((words) => withBoxes(words, on))} onLine={restyle} onAlign={align}
             onCode={() => { const item = itemOf(graph.current!.getCellById(picked.html!)) as Node; setCoding({ item, code: item.code! }); }}
             onInside={() => goInside(itemOf(graph.current!.getCellById(picked.html!)) as Node)}
             onGroup={grouped}
@@ -1084,7 +1089,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
           <BarTool icon="minus" label={t('Smaller')} onClick={() => near(0.8)} />
-          <AstryxButton variant="ghost" size="sm" label={t('Fit the window')} tooltip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</AstryxButton>
+          <Button aria-label={t('Fit the window')} {...tip(t('Fit the window'))} onClick={fit}>{Math.round(zoom * 100)}%</Button>
           <BarTool icon="plus" label={t('Larger')} onClick={() => near(1.25)} />
         </div>
       </div>

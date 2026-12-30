@@ -1,4 +1,4 @@
-// Where something new is put on a board: `freeSpot` in widgets/board.ts, for whatever lies there.
+// Where something new is put on a board: `freeSpot` in board/board.ts, for whatever lies there.
 //
 // The lines that reckon are taken out of the file each time this runs, and put into functions
 // that LemmaScript can read.
@@ -6,14 +6,14 @@
 // Proved: a place that is taken for free touches nothing and keeps its distance; and the one past
 // all there is is always free, so that there is one to be found, which the code relies on.
 // Bounds: none; places and sizes are whole numbers here. Not here: which of the free ones is
-// nearest (packages/widgets/tests/board.test.ts).
+// nearest (packages/board/tests/board.test.ts).
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Proof } from '../models.ts';
 
-const BOARD = 'packages/widgets/src/board.ts';
+const BOARD = 'packages/board/src/board.ts';
 const code = readFileSync(join(import.meta.dirname, '../..', BOARD), 'utf8');
 const found = (pattern: RegExp): string => {
   const one = pattern.exec(code)?.[1];

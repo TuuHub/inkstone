@@ -5,8 +5,8 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { partHtml } from '#widgets/board-draw.ts';
-import { GROUPS, sizeOf, type Board, type Group } from '#widgets/board.ts';
+import { partHtml } from '#board/draw.ts';
+import { GROUPS, sizeOf, type Board, type Group } from '#board/board.ts';
 import { Hang, Segments } from '../ui/ui.tsx';
 import { groupNames, nameFor, wordsFor } from './kinds.ts';
 import { hear } from './pointer.ts';
@@ -18,7 +18,7 @@ const SLOP = 5;
 export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: Board['parts']; onPick: () => void; onDrag?: (event: PointerEvent) => void }) {
   const name = kind === 'html' ? 'HTML' : nameFor(kind);
   const [w, h] = sizeOf(kind, parts);
-  const [wide, high] = [Math.min(w, 200), Math.min(h, 148)];
+  const [wide, high] = [Math.min(w, 200), Math.min(h, 160)];
   /** Stops waiting for a press to become a drag. */
   const waiting = React.useRef(() => {});
   React.useEffect(() => () => waiting.current(), []);
@@ -38,7 +38,7 @@ export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: B
       {kind === 'html'
         ? <span className="ink-shelf-code">{'</>'} HTML</span>
         // A large one is drawn smaller to begin with, so that its words can still be read.
-        : <div inert style={{ width: wide, height: high, zoom: Math.min(1, 150 / wide, 104 / high) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name }, parts) }} />}
+        : <div inert style={{ width: wide, height: high, zoom: Math.min(1, 150 / wide, 104 / high) }} dangerouslySetInnerHTML={{ __html: partHtml({ kind, text: wordsFor(kind) ?? name, w: wide, h: high }, parts) }} />}
       <button type="button" aria-label={name} data-tip={name} draggable={false} onPointerDown={press} onClick={onPick} />
     </div>
   );

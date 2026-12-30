@@ -1,14 +1,11 @@
 // How what is chosen looks and where it stands, in figures and colours: at the
 // right, as other places for drawing have it.
 
-import { NumberInput } from '@astryxdesign/core/NumberInput';
-import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
-import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { gradientOf, type Looks } from '#widgets/board-looks.ts';
-import type { Area, Item, Node } from '#widgets/board.ts';
-import { Button, Colour, Pop } from '../ui/ui.tsx';
+import { gradientOf, type Looks } from '#board/looks.ts';
+import type { Area, Item, Node } from '#board/board.ts';
+import { Button, Colour, Figure, Pop, Segments } from '../ui/ui.tsx';
 import { stay } from './Pick.tsx';
 import { wordsIn } from './Writing.tsx';
 
@@ -40,26 +37,10 @@ function drawnWith(drawn: Element | null, what: 'fill' | 'stroke' | 'color'): st
   return paint === 'rgba(0, 0, 0, 0)' || paint.startsWith('url') ? 'none' : paint;
 }
 
-function Figure({ label, value, least, most, step = 1, units, onChange }: { label: string; value: number | null; least: number; most: number; step?: number; units?: string; onChange: (value: number) => void }) {
-  return (
-    <NumberInput
-      size="sm" label={label} min={least} max={most} step={step} {...(units ? { units } : {})}
-      value={value === null ? null : Math.round(value * 100) / 100}
-      onChange={(next: number | null) => { if (next !== null && Number.isFinite(next)) onChange(Math.max(least, Math.min(most, next))); }}
-      onKeyDown={(event: React.KeyboardEvent<HTMLInputElement>) => { if (event.key === 'Enter' || event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); event.currentTarget.blur(); } }}
-    />
-  );
-}
-
-/** One of a few, all of them in sight. */
-function Choose({ label, value, options, onChange }: { label: string; value: string; options: [value: string, said: string][]; onChange: (value: string) => void }) {
-  return <SegmentedControl size="sm" layout="fill" label={label} value={value} onChange={onChange}>{options.map(([one, said]) => <SegmentedControlItem key={one} value={one} label={said} />)}</SegmentedControl>;
-}
-
 function Paint({ label, value, none, among, onChange }: { label: string; value: string; none: boolean; among: Element; onChange: (value: string) => void }) {
   const mixed = gradientOf(value) !== null;
   return (
-    <div className="ink-figure">
+    <div className="labelled">
       <span>{label}</span>
       <Pop label={label} placement="left-start" className="ink-paint" button={(props) => <button type="button" className="ink-dye" aria-label={label} data-none={value === 'none' || undefined} style={{ background: value === 'none' ? undefined : value }} {...props} />}>
         {() => (
@@ -74,7 +55,7 @@ function Paint({ label, value, none, among, onChange }: { label: string; value: 
 }
 
 /** The words of these are their own, and can be set as any words are. */
-const WORDED: ReadonlySet<string> = new Set(['text', 'heading', 'box', 'oval', 'rect', 'rounded', 'terminal', 'ellipse', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'note', 'card', 'callout']);
+const WORDED: ReadonlySet<string> = new Set(['text', 'heading', 'box', 'oval', 'diamond', 'parallelogram', 'hexagon', 'cylinder', 'document', 'note', 'card', 'callout']);
 
 /** `items`: what is chosen. `area`: what several take up together. `drawn`: the first of them on the stage. */
 export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items: Item[]; area: Area | null; drawn: Element | null; stage: Element; onArea: (to: Area, run: string) => void; onChange: (change: Change, run: string) => void }) {
@@ -98,8 +79,8 @@ export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items
           <Figure label="Y" value={node.y} least={-100_000} most={100_000} onChange={(y) => set({ y })} />
           <Figure label={t('W@size')} value={node.w} least={1} most={20_000} onChange={(w) => set({ w })} />
           <Figure label={t('H@size')} value={node.h} least={1} most={20_000} onChange={(h) => set({ h })} />
-          <Figure label={t('Rotation')} value={node.rotate ?? 0} least={-360} most={360} units="°" onChange={(rotate) => set({ rotate: rotate || undefined })} />
-          {['box', 'rect', 'rounded', 'card', 'image', 'note'].includes(first.kind) && <Figure label={t('Corner')} value={node.radius ?? (figures ? Number.parseFloat(getComputedStyle(figures).borderTopLeftRadius) || 0 : 0)} least={0} most={1000} onChange={(radius) => set({ radius })} />}
+          <Figure label={t('Rotation')} value={node.rotate ?? 0} least={-360} most={360} unit="°" onChange={(rotate) => set({ rotate: rotate || undefined })} />
+          {['box', 'card', 'image', 'note'].includes(first.kind) && <Figure label={t('Corner')} value={node.radius ?? (figures ? Number.parseFloat(getComputedStyle(figures).borderTopLeftRadius) || 0 : 0)} least={0} most={1000} onChange={(radius) => set({ radius })} />}
         </div>
       )}
       {area && (
@@ -114,7 +95,7 @@ export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items
         {nodes && !plain && <Paint label={t('Fill')} value={node.fill ?? drawnWith(drawn, 'fill')} none among={stage} onChange={(fill) => set({ fill })} />}
         {!plain && <Paint label={t('Stroke')} value={first.stroke ?? (line ? 'var(--ink-3)' : drawnWith(drawn, 'stroke'))} none={nodes} among={stage} onChange={(stroke) => set({ stroke })} />}
         {!plain && <Figure label={t('Thickness')} value={wide} least={0} most={200} step={0.5} onChange={(strokeWidth) => set({ strokeWidth })} />}
-        <Figure label={t('Opacity')} value={Math.round((first.opacity ?? 1) * 100)} least={0} most={100} step={5} units="%" onChange={(share) => set({ opacity: share === 100 ? undefined : share / 100 })} />
+        <Figure label={t('Opacity')} value={Math.round((first.opacity ?? 1) * 100)} least={0} most={100} step={5} unit="%" onChange={(share) => set({ opacity: share === 100 ? undefined : share / 100 })} />
       </div>
       {worded && words && (
         <>
@@ -122,8 +103,8 @@ export function Inspect({ items, area, drawn, stage, onArea, onChange }: { items
             <Paint label={t('Text colour')} value={node.color ?? drawnWith(drawn, 'color')} none={false} among={stage} onChange={(color) => set({ color })} />
             <Figure label={t('Text size')} value={node.fontSize ?? Number.parseFloat(words.fontSize)} least={1} most={1000} onChange={(fontSize) => set({ fontSize })} />
           </div>
-          <Choose label={t('Weight')} value={(node.fontWeight ?? Number(words.fontWeight)) >= 600 ? 'bold' : 'plain'} options={[['plain', t('Regular')], ['bold', t('Bold')]]} onChange={(weight) => set({ fontWeight: weight === 'bold' ? 700 : 400 })} />
-          <Choose label={t('Align')} value={node.align ?? (words.textAlign === 'center' ? 'center' : 'left')} options={[['left', t('Left')], ['center', t('Centre')], ['right', t('Right')]]} onChange={(align) => set({ align: align as NonNullable<Looks['align']> })} />
+          <Segments label={t('Weight')} value={(node.fontWeight ?? Number(words.fontWeight)) >= 600 ? 'bold' : 'plain'} options={[['plain', t('Regular')], ['bold', t('Bold')]]} onChange={(weight) => set({ fontWeight: weight === 'bold' ? 700 : 400 })} />
+          <Segments label={t('Align')} value={node.align ?? (words.textAlign === 'center' ? 'center' : 'left')} options={[['left', t('Left')], ['center', t('Centre')], ['right', t('Right')]]} onChange={(align) => set({ align })} />
         </>
       )}
     </div>

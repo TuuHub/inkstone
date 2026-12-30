@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { holds, keepTools, strokeOf, thinned, type Made } from '../src/client/board/tools.ts';
-import { itemFrom } from '#widgets/board.ts';
+import { itemFrom } from '#board/board.ts';
 
 test('a line of the hand that doubles back keeps how far it went', () => {
   expect(thinned([[0, 0], [100, 0], [10, 0]], 0.8)).toEqual([[0, 0], [100, 0], [10, 0]]);

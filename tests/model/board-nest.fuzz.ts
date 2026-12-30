@@ -1,13 +1,12 @@
 // Which frame is in which, as strangers say it: frames and cards put at random on one another,
-// some said to be in a frame, and all of it arranged (`placed`, core/server/board-place.ts). It
+// some said to be in a frame, and all of it arranged (`placed`, board/place/place.ts). It
 // is refused in words or answered, everything keeps a place, and what is said to be in a frame
-// is in it, whatever lay where before. And the layout itself (`layOut`, board-layout.ts) ends
+// is in it, whatever lay where before. And the layout itself (`layOut`, board/place/layout.ts) ends
 // and places everything, also where things are said to be in one another in a circle.
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
-const { boardFrom } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
-const { placed } = await import(`${root}/packages/core/src/server/board-place.ts`) as typeof import('#core/server/board-place.ts');
-const { layOut } = await import(`${root}/packages/core/src/server/board-layout.ts`) as typeof import('#core/server/board-layout.ts');
-const { Mistake } = await import(`${root}/packages/core/src/server/mistake.ts`) as typeof import('#core/server/mistake.ts');
+const { BoardError, boardFrom } = await import(`${root}/packages/board/src/board.ts`) as typeof import('#board/board.ts');
+const { placed } = await import(`${root}/packages/board/src/place/place.ts`) as typeof import('#board/place/place.ts');
+const { layOut } = await import(`${root}/packages/board/src/place/layout.ts`) as typeof import('#board/place/layout.ts');
 
 let seed = Number(process.env.SEED ?? 1) * 7919;
 const next = (n: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;
@@ -36,7 +35,7 @@ for (let run = 0; run < 1500; run += 1) {
     }
     arranged += 1;
   } catch (error) {
-    if (!(error instanceof Mistake)) note('it-is-answered', `${String(error)}: ${said()}`);
+    if (!(error instanceof BoardError)) note('it-is-answered', `${String(error)}: ${said()}`);
     refused += 1;
   }
 

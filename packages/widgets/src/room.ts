@@ -9,11 +9,8 @@ export const MOST = 8000;
  */
 export const WIDTHS = [260, 320, 400, 500, 599, 600, 639, 640, 767, 768, 900] as const;
 
-/** A letter of the Chinese ones of the site, with their marks. */
-export const CHINESE = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u;
-
-/** What the frame is let do. */
-export const SANDBOX = 'allow-scripts allow-popups allow-popups-to-escape-sandbox';
+// A board needs these as well, and knows nothing of widgets.
+export { CHINESE, SANDBOX } from '../../board/src/room.ts';
 
 /**
  * The style for its frame, for any page and without a script there: in between

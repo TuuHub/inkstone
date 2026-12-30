@@ -1,11 +1,10 @@
 // How to write a widget, for the model that does. What stands here is what
 // make.ts makes of it, no more and no less.
 
-import { CHARTS_ABOUT } from './board-kinds/charts.ts';
-import { drawnAbout } from './board-kinds/drawn.ts';
-import { CONTENT_ABOUT } from './board-kinds/content-about.ts';
-import { FLOWS_ABOUT } from './board-kinds/flows.ts';
-import { SHAPES_ABOUT } from './board-kinds/shapes.ts';
+import { CHARTS_ABOUT } from '../../board/src/kinds/charts.ts';
+import { CONTENT_ABOUT } from '../../board/src/kinds/content-about.ts';
+import { FLOWS_ABOUT } from '../../board/src/kinds/flows.ts';
+import { shapesAbout } from '../../board/src/kinds/shapes.ts';
 
 /** What differs where whoever makes the board finds places for what is written without (core/src/shared/text/widget-guide.ts). */
 export interface Places { example: string; items: string; added: string; /** False where nothing takes an SVG apart. */ svg?: false }
@@ -54,12 +53,12 @@ For what is laid out in space, such as a flow, a plan, a map of ideas, a screen 
 ${example}
 
 ${items}
-- \`text\` is the words, its lines split by \`\\n\`. What each kind makes of them, and how large it is: These come from the interface: \`card\` a title, then what it says (240 by 94). \`button\` (120 by 32) and \`tag\` (88 by 24) their label. \`list\` a title, then a row a line (240 by 120). \`segments\` one choice a line, the first chosen (240 by 32). \`switch\` what it turns on (220 by 48). \`field\` its label, then what is filled in (240 by 56). \`callout\` what to take note of (280 by 54). \`stat\` a number, then what it counts (160 by 94). \`person\` a name, then what they do (220 by 56). \`text\` words alone (200 by 24). \`heading\` (240 by 32). \`frame\` a titled area behind what belongs together; what lies wholly in it moves with it (360 by 240).
-${[drawnAbout(svg !== false), SHAPES_ABOUT, CONTENT_ABOUT, CHARTS_ABOUT, FLOWS_ABOUT].join('\n')}
+- \`text\` is the words, its lines split by \`\\n\`. What each kind makes of them, and how large it is: These come from the interface: \`card\` a title, then what it says (240 by 94). \`button\` (120 by 32) and \`tag\` (88 by 24) their label. \`list\` a title, then a row a line (240 by 120); where a line begins with \`[ ]\` or \`[x]\`, every row has a box to tick, and what comes first without one is the title. \`segments\` one choice a line, the first chosen (240 by 32). \`switch\` what it turns on (220 by 48). \`field\` its label, then what is filled in (240 by 56). \`callout\` what to take note of (280 by 54). \`stat\` a number, then what it counts (160 by 94). \`person\` a name, then what they do (220 by 56). \`text\` words alone (200 by 24). \`heading\` (240 by 32). \`frame\` a titled area behind what belongs together; what lies wholly in it moves with it (360 by 240).
+${[shapesAbout(svg !== false), CONTENT_ABOUT, CHARTS_ABOUT, FLOWS_ABOUT].join('\n')}
 - \`tone\` is \`gray\`, \`blue\`, \`green\`, \`yellow\`, \`orange\` or \`red\`, used for a meaning and left out otherwise. A component then looks like the rest of what the person uses.
 - What is drawn and is no component looks as you say, and any item can: \`fill\` (a CSS colour, \`none\` or \`linear-gradient(90deg, #fff, #000)\`), \`stroke\`, \`strokeWidth\`, \`strokeDash\` (\`"6 4"\`), \`radius\`, \`opacity\`, \`shadow\` (\`"0 4 16 rgb(0 0 0 / 0.2)"\`), \`rotate\` in degrees, \`color\`, \`fontSize\`, \`fontWeight\`, \`font\` (\`sans\`, \`serif\`, \`mono\`), \`align\`, \`"wrap": false\`, and \`group\`, a name that those taken hold of together share. Later items lie on earlier ones.
 ${svg === false ? '' : DRAWING}- A \`line\` has \`from\` and \`to\`, each an item's \`id\` or a point \`[x, y]\`, and may have \`text\`, \`fromSide\` and \`toSide\` (\`top\`, \`right\`, \`bottom\`, \`left\`), \`"head": false\` for no arrow, and \`"dashed": true\`. Give the sides to a line that goes back, so that it does not run along the one that came.
-- A component the board needs and does not have is brought by the board: \`"parts":{"price":{"html":"<div class=\\"ink-card\\"><h3>{title}</h3><p>{body}</p></div>","w":200,"h":96}}\`, then \`{"id":"a","kind":"price",…}\`. \`{title}\` is the first line of \`text\` and \`{body}\` the others. It is HTML without scripts; style it with the classes \`ink-card\`, \`button\`, \`chip\`, \`row\`, \`field\` and the variables of the interface, such as \`var(--ink-2)\` and \`var(--radius-m)\`. The person can add more of it from the canvas.
+- A component the board needs and does not have is brought by the board: \`"parts":{"price":{"html":"<div class=\\"tile\\"><h3>{title}</h3><p>{body}</p></div>","w":200,"h":96}}\`, then \`{"id":"a","kind":"price",…}\`. \`{title}\` is the first line of \`text\` and \`{body}\` the others. It is HTML without scripts; style it with the classes \`tile\`, \`badge\`, \`button\`, \`chip\`, \`row\`, \`field\` and the variables of the interface, such as \`var(--ink-2)\` and \`var(--radius-m)\`. The person can add more of it from the canvas.
 - An \`html\` item has \`code\`, HTML or a component as above, for what none of the kinds above can be: something to play with, a drawing of your own.
 
 Keep a board within about 900 wide and let it grow downwards: an article shrinks a wider one, words and all. You do not see it drawn, so what comes back says in \`notes\` what would look wrong on it, such as two things on one another or a row no number can be read in: mend that. A field no item has is refused.

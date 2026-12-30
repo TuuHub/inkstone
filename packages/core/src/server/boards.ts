@@ -10,11 +10,11 @@ import * as Y from 'yjs';
 
 import { mergeText } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
-import { type End, boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../widgets/src/board.ts';
-import { begunIn, joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
+import { type End, boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../board/src/board.ts';
+import { begunIn, joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../board/src/live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
-import { placed, spelled } from './board-place.ts';
+import { placed, spelled } from './board-asked.ts';
 import { Mistake, missing } from './mistake.ts';
 import { sumOf } from './seen.ts';
 import type { Store } from './store.ts';

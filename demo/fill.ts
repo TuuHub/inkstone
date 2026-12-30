@@ -120,7 +120,7 @@ export async function fill(app: App, tongue: Tongue = 'zh', { bench = false } = 
       const code = readFileSync(join(HERE, 'widgets', name), 'utf8').replace("const LANG = 'zh'", `const LANG = '${lang}'`);
       const { address } = JSON.parse(await ask('make_widget', { code, title: parts(name).name })) as { address: string };
       // How tall it is, so that nobody's first look at the text is with a gap in it. Changed code has another name.
-      app.widgets.measured(address, (rooms as Record<string, number[]>)[address.split('/').at(-1)!]);
+      await app.widgets.measured(address, (rooms as Record<string, number[]>)[address.split('/').at(-1)!]);
       widgets.set(key, address);
     }
     return widgets.get(key)!;

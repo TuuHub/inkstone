@@ -24,8 +24,8 @@
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
 
-import { joinLive, liveName, readLive, tookLive, writeLive } from '#widgets/board-live.ts';
-import { boardCode, type Board } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, tookLive, writeLive } from '#board/live.ts';
+import { boardCode, type Board } from '#board/board.ts';
 
 type Who = 'ada' | 'lin';
 const BOTH = ['ada', 'lin'] as const;

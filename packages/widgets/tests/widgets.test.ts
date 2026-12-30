@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { changesIn, codeIn, GUIDE, kindOf, makeWidget, mergeChanges, withChanges, withoutChanges, type Change, type Changes, policyFor, renew, roomFor, runs, titleOf, WidgetError, widgetMaker, WIDTHS } from '../src/index.ts';
-import { boardFrom } from '../src/board.ts';
+import { boardFrom } from '../../board/src/board.ts';
 import { guideWith } from '../src/guide.ts';
 
 const COUNTER = `import { useState } from 'react';

@@ -7,8 +7,8 @@ import { widgetGuide } from '../shared/text/widget-guide.ts';
 import { widgetName, widgetPage } from '../shared/text/widgets.ts';
 import { said } from '../shared/words.ts';
 import { bodyId, type Post } from '../shared/model.ts';
-import { checkChange, checkedCode, noted } from './board-notes.ts';
-import { placedCode } from './board-place.ts';
+import { noted } from '../../../board/src/place/notes.ts';
+import { checkChange, checkedCode, placedCode } from './board-asked.ts';
 import { changeBoard, readBoard, wordsOf, type Known, type Reader } from './boards.ts';
 import type { Config } from './config.ts';
 import { Mistake, missing } from './mistake.ts';
@@ -17,7 +17,7 @@ import { flag, string, type Input, type Tool } from './tool.ts';
 import type { Store } from './store.ts';
 import type { UnreadEdits } from './unread.ts';
 import type { Widgets } from './widgets.ts';
-import { boardFrom, isBoard, LAYOUTS, PARTS, SIDES, TONES } from '../../../widgets/src/board.ts';
+import { boardFrom, isBoard, LAYOUTS, PARTS, SIDES, TONES } from '../../../board/src/board.ts';
 
 /** A change to a board, or what a new one begins with. Made from what a board takes, so that the two agree. */
 const BOARD = {

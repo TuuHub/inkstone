@@ -370,6 +370,16 @@ CREATE TABLE IF NOT EXISTS widgets (
   sizes TEXT
 ) STRICT;
 
+/* What a browser drew of a board, for readers to get as it is. */
+CREATE TABLE IF NOT EXISTS drawings (
+  name TEXT PRIMARY KEY,
+  /** The address of what drew it, and of what shows it. */
+  drew TEXT NOT NULL,
+  shows TEXT NOT NULL,
+  html TEXT NOT NULL,
+  reach TEXT NOT NULL
+) STRICT;
+
 /* Reading out: what was chosen, and whose keys there are. Those are left out of every copy. */
 CREATE TABLE IF NOT EXISTS speech (choice TEXT NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS speech_keys (

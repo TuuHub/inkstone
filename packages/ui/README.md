@@ -52,7 +52,9 @@ The classes have short names (`button`, `menu`, `row`), so a page with classes o
 | `openMenu` | The menu under the right button. What it is about carries `data-opened` meanwhile, to stay lit |
 | `tip`, `signOf` | What a button does and its keys, or what a sign means, while the pointer rests there. Drawn by `Over`, one for the whole page |
 | `Group`, `SetRow`, `SwitchRow` | Settings: cards of rows with a name on the left. On a phone what does not fit beside its name goes under it |
-| `Pics`, `Pic`, `Slide` | Choosing by how something looks, and a number along a line |
+| `Pics`, `Pic`, `Slide`, `Figure` | Choosing by how something looks, a number along a line, and one that is typed |
+| `Tile`, `Items`, `Item`, `Table`, `Quote` | A card, and what stands on one: a list, somebody or something with a note, a table, what somebody said |
+| `Badge`, `Banner`, `Meter`, `Stages`, `Check`, `Avatar` | How something stands, in a word or for everybody to see, how far it is, what is done of it, and who. What stands in something with a `data-tone` has its colour |
 | `GlassBar` | A phone's bar at the foot of the page: a few places, and the one thing that is made most. It draws back while somebody reads on. Its lens can be dragged |
 | `Calendar`, `Clock`, `DayTime` | A day out of a month, a time, and both. The week begins as it does where the reader lives |
 | `Colour`, `Emojis` | Picking a colour or an emoji |

@@ -5,8 +5,8 @@ import type { Graph } from '@antv/x6';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { cornered, handleMoved, outlineThrough, pointAdded, pointMoved, strokesOf, type Point, type Stroke } from '#widgets/board-shape.ts';
-import type { Node } from '#widgets/board.ts';
+import { cornered, handleMoved, outlineThrough, pointAdded, pointMoved, strokesOf, type Point, type Stroke } from '#board/shape.ts';
+import type { Node } from '#board/board.ts';
 import { hear } from './pointer.ts';
 import type { Signal } from './Seen.tsx';
 

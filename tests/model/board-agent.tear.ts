@@ -26,8 +26,8 @@ import { Texts } from '#core/server/text.ts';
 import { UnreadEdits } from '#core/server/unread.ts';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import type { Widgets } from '#core/server/widgets.ts';
-import { joinLive, liveName, readLive, writeLive } from '#widgets/board-live.ts';
-import { boardCode, boardFrom, type Item } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, writeLive } from '#board/live.ts';
+import { boardCode, boardFrom, type Item } from '#board/board.ts';
 import { changeIn } from '#merge/yjs.ts';
 
 const AGENTS = ['wren', 'lark'] as const;

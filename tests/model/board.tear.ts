@@ -1,5 +1,5 @@
 // One board that two people and an agent work on at once, on the code that keeps it
-// (widgets/board-live.ts): each has a copy of the document and hears of the others only when a
+// (board/live.ts): each has a copy of the document and hears of the others only when a
 // line is up. They write in things, move them, put them in and take them away, join them, drag
 // cards from column to column, take back what they did, and take the picture that readers get.
 //
@@ -16,8 +16,8 @@
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
 
-import { joinLive, liveName, moveRow, readLive, tookLive, writeLive } from '#widgets/board-live.ts';
-import { boardCode, boardFrom, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
+import { joinLive, liveName, moveRow, readLive, tookLive, writeLive } from '#board/live.ts';
+import { boardCode, boardFrom, type Board, type Item, type Line, type Node } from '#board/board.ts';
 
 const WHO = ['ada', 'lin', 'agent'] as const;
 type Who = (typeof WHO)[number];

@@ -1,4 +1,4 @@
-// A row of a checklist, held while others write in it (`keepRows`, client/board/rows.ts): one
+// A row of a list with boxes, held while others write in it (`keepRows`, client/board/rows.ts): one
 // presses the box of a row, or drags a row to another place, while another writes rows in above,
 // takes some out and ticks them. What is written shows here late.
 //
@@ -7,11 +7,11 @@
 // go, and no other goes anywhere; another pointer beside the one that holds it does nothing to it.
 // Bounds: one list of up to six rows with words of their own, journeys of eight steps. The graph
 // and the page are stand-ins that draw each row twenty high; what a tick and a move do to the
-// words is that of widgets/board-rows.ts.
+// words is that of board/src/rows.ts.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 
-import { moved, rowsOf, ticked } from '#widgets/board-rows.ts';
+import { moved, rowsOf, ticked } from '#board/rows.ts';
 import { keepRows, type Rows } from '../../src/client/board/rows.ts';
 
 const listening = new Map<string, Set<(event: unknown) => void>>();
@@ -26,7 +26,7 @@ Object.assign(globalThis, {
 
 const HIGH = 20;
 const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height, right: left + width, bottom: top + height });
-const linesOf = (text: string) => { const lines = text.split('\n'); return rowsOf('checklist', text).map((at) => lines[at]!); };
+const linesOf = (text: string) => { const lines = text.split('\n'); return rowsOf('list', text).map((at) => lines[at]!); };
 const words = (line: string) => line.slice(4);
 const done = (line: string) => line.startsWith('[x]');
 
@@ -49,7 +49,7 @@ function open() {
     hasAttribute: () => done(line), setAttribute: () => undefined, removeAttribute: () => undefined,
     querySelector: () => ({ getBoundingClientRect: () => rect(0, at * HIGH, HIGH, HIGH) }),
   }));
-  const cell = { id: 'l', getData: () => ({ kind: 'checklist' }), getZIndex: () => 0 };
+  const cell = { id: 'l', getData: () => ({ kind: 'list' }), getZIndex: () => 0 };
   const view = { container: { querySelectorAll: list, querySelector: () => ({ getBoundingClientRect: () => rect(0, 0, 100, 1000) }) } };
   const graph = { on: (_: string, run: (args: unknown) => void) => { world.press = run; }, getCellById: () => cell, getNodes: () => [cell], findViewByCell: () => view, zoom: () => 1 };
   const stage = { parentElement: { append: () => undefined, getBoundingClientRect: () => rect(0, 0, 100, 1000) } };
@@ -65,7 +65,7 @@ function open() {
     },
     move: (from, to) => {
       only(linesOf(world.said)[from.row] ?? '', 'moved');
-      const all = moved('checklist', { text: world.said, row: from.row }, { text: world.said, row: to.row }, true);
+      const all = moved('list', { text: world.said, row: from.row }, { text: world.said, row: to.row }, true);
       if (!all) return;
       const before = linesOf(world.said).map(words);
       // Taken out, and then put in: in one list both are done to the same words.
@@ -89,7 +89,7 @@ function act(world: World, step: Act): void {
       // A pen or a mouse beside the finger presses, moves and lets go, on another row or on nothing.
       const before = world.said;
       tell('pointerdown', { pointerId: 2, pointerType: 'pen', isPrimary: true });
-      if (step.at < 3) world.press({ e: { originalEvent: {}, clientX: 5, clientY: step.at * HIGH + HIGH / 2 }, node: { id: 'l', getData: () => ({ kind: 'checklist' }) } });
+      if (step.at < 3) world.press({ e: { originalEvent: {}, clientX: 5, clientY: step.at * HIGH + HIGH / 2 }, node: { id: 'l', getData: () => ({ kind: 'list' }) } });
       tell('pointermove', { pointerId: 2, clientX: 60, clientY: 0 });
       tell(step.at % 2 ? 'pointercancel' : 'pointerup', { pointerId: 2, clientX: 60, clientY: 0 });
       if (world.held && world.said !== before) world.wrong.push(['the-pointer-that-pressed', `another did ${world.said} to ${before}`]);
@@ -107,7 +107,7 @@ function act(world: World, step: Act): void {
       const [x, y] = [step.op === 'press' ? 5 : 60, at * HIGH + HIGH / 2];
       world.held = { line: shown[at]!, drag: step.op === 'drag', y };
       tell('pointerdown', { pointerId: 1, pointerType: 'mouse', isPrimary: true });
-      world.press({ e: { originalEvent: {}, clientX: x, clientY: y }, node: { id: 'l', getData: () => ({ kind: 'checklist' }) } });
+      world.press({ e: { originalEvent: {}, clientX: x, clientY: y }, node: { id: 'l', getData: () => ({ kind: 'list' }) } });
       if (step.op === 'drag') tell('pointermove', { pointerId: 1, clientX: 60, clientY: 0 });
       break;
     }

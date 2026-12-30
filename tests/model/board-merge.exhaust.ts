@@ -1,10 +1,10 @@
-// Two changed one board, each with their own copy of its code: `mergeBoards` (widgets/board.ts),
+// Two changed one board, each with their own copy of its code: `mergeBoards` (board/board.ts),
 // for every pair of changes out of a list, one or two of them on each side, and for a few that make
 // more than a board or a thing on it holds. And a row that is
-// dragged, `moved` (widgets/board-rows.ts), for every text of up to four lines out of a few.
+// dragged, `moved` (board/rows.ts), for every text of up to four lines out of a few.
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
-const { boardCode, boardFrom, mergeBoards, patchBoard } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
-const { moved, rowsOf } = await import(`${root}/packages/widgets/src/board-rows.ts`) as typeof import('#widgets/board-rows.ts');
+const { boardCode, boardFrom, mergeBoards, patchBoard } = await import(`${root}/packages/board/src/board.ts`) as typeof import('#board/board.ts');
+const { moved, rowsOf } = await import(`${root}/packages/board/src/rows.ts`) as typeof import('#board/rows.ts');
 type Board = ReturnType<typeof boardFrom>;
 type Item = Board['items'][number] & Record<string, unknown>;
 
@@ -120,7 +120,7 @@ const every = [...new Set(texts)];
 const rows = (kind: string, text: string) => { const lines = text.split('\n'); return rowsOf(kind, text).map((at) => lines[at]!.replace(/^\s*(?:[-*+]\s+)?\[[ xX]?\]\s*/u, '').trim()); };
 const spliced = (text: string, all: { at: number; gone: number; put: string }[]) => all.reduce((now, { at, gone, put }) => now.slice(0, at) + put + now.slice(at + gone), text);
 let drags = 0;
-for (const kind of ['kanban', 'list', 'checklist']) {
+for (const kind of ['kanban', 'list']) {
   for (const text of every) {
     const had = rows(kind, text);
     for (let row = 0; row < had.length; row += 1) {

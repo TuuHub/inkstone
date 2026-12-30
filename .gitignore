@@ -9,3 +9,4 @@ packages/*/*.tgz
 demo/serve.js
 demo/landing/client.js
 demo/beside
+test-results

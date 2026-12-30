@@ -21,10 +21,10 @@ import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import { Graph, Model, type Cell, type Node as CellNode } from '@antv/x6';
 import * as Y from 'yjs';
 
-import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
-import { joinLive, liveName, readLive } from '#widgets/board-live.ts';
-import { scaled } from '#widgets/board-shape.ts';
-import type { Item, Node } from '#widgets/board.ts';
+import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#board/draw.ts';
+import { joinLive, liveName, readLive } from '#board/live.ts';
+import { scaled } from '#board/shape.ts';
+import type { Item, Node } from '#board/board.ts';
 import { gesture, keepLive } from '../../src/client/board/live.ts';
 
 /** A clock that only goes on when it is told to. The beats of the canvas go by it. */
@@ -34,6 +34,8 @@ const heard = new Map<string, Set<() => void>>();
 Object.assign(globalThis, {
   addEventListener: (name: string, run: () => void) => { heard.set(name, (heard.get(name) ?? new Set()).add(run)); },
   removeEventListener: (name: string, run: () => void) => { heard.get(name)?.delete(run); },
+  // Every thing is as tall as it says.
+  document: { createElement: () => ({ style: {}, offsetHeight: 0, remove: () => undefined }), body: { append: () => undefined } },
   window: { setTimeout: (run: () => void) => { waits.set(count += 1, run); return count; }, clearTimeout: (id: number) => { waits.delete(id); } },
 });
 const beat = () => { const due = [...waits]; for (const [id, run] of due) if (waits.delete(id)) run(); return due.length > 0; };

@@ -8,8 +8,8 @@ import * as Y from 'yjs';
 
 import { mergeKept } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
-import { baseOf, liveName, readLive, writeLive } from '../../../widgets/src/board-live.ts';
-import { adrift, boardCode, type Item, type Line, type Node } from '../../../widgets/src/board.ts';
+import { baseOf, liveName, readLive, writeLive } from '../../../board/src/live.ts';
+import { adrift, boardCode, type Item, type Line, type Node } from '../../../board/src/board.ts';
 import { mergeRecord } from '../shared/merge.ts';
 import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import { widgetName } from '../shared/text/widgets.ts';

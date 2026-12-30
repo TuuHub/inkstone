@@ -281,7 +281,7 @@ export const api = {
   makeWidget: (code: string, title: string) => post<Made>('widgets', { code, title }),
   designWidget: (wish: WidgetWish & { title: string }) => post<Made>('widgets/design', wish),
   widgetCode: (name: string) => get<{ code: string }>(`widgets/${name}`).then(({ code }) => code),
-  widgetSizes: (name: string, sizes: number[]) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes }),
+  widgetSizes: (name: string, sizes: number[], drawing: unknown = null) => ask<{ ok: true }>('PUT', `widgets/${name}`, { sizes, drawing }),
   widgetsWaiting: () => get<{ waiting: string[] }>('widgets').then(({ waiting }) => waiting),
 
   speech: () => get<SpeechSettings>('speech'),

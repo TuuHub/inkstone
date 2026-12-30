@@ -4,12 +4,12 @@
 
 import type { Cell, Graph } from '@antv/x6';
 
-import { ROWED } from '#widgets/board-rows.ts';
-import type { Node } from '#widgets/board.ts';
+import { ROWED } from '#board/rows.ts';
+import type { Node } from '#board/board.ts';
 import { hear } from './pointer.ts';
 
-/** How each kind draws its rows (board-kinds), by kind. */
-const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list li', checklist: '.ink-checklist li' };
+/** How each kind draws its rows (kinds), by kind. */
+const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list li' };
 /** So far a pointer goes before what it holds is dragged. */
 const SLOP = 5;
 /** And so near a box counts as on it, for a finger as well. */
@@ -63,7 +63,8 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
     const rows = rowsIn(node, kind);
     const row = rows.findIndex((one) => inside(one.getBoundingClientRect(), x, y));
     if (row < 0) return;
-    const box = kind === 'checklist' && inside(rows[row]!.querySelector('.astryx-checkbox-indicator')!.getBoundingClientRect(), x, y, NEAR);
+    const mark = kind === 'list' ? rows[row]!.querySelector('.check') : null;
+    const box = mark !== null && inside(mark.getBoundingClientRect(), x, y, NEAR);
     boxed = box;
     held = { id: node.id, row, x, y, box, element: rows[row]!, kind, then: rows.map((one) => one.textContent ?? ''), ghost: null, mark: null };
     release = hear(globalThis as unknown as EventTarget, pointer, move, up);

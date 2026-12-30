@@ -53,6 +53,24 @@ test('a reader is shown all of a board, in its colours, and can scroll past it',
   expect(await shown.locator('.x6-graph').evaluate((graph) => getComputedStyle(graph).touchAction)).toBe('auto');
 });
 
+test('words have the colour they were given, and a button that is only drawn does not light up under the mouse', async ({ inside: page }) => {
+  const color = '#123456';
+  const items = [
+    { id: 'callout', kind: 'callout', x: 0, y: 0, w: 280, text: 'Careful', color }, { id: 'kanban', kind: 'kanban', x: 320, y: 0, text: 'To do\nCall them', color },
+    { id: 'quote', kind: 'quote', x: 0, y: 320, w: 280, text: 'It rains\n— Somebody', color }, { id: 'stat', kind: 'stat', x: 320, y: 320, w: 200, text: '328\nthis month', color },
+    { id: 'button', kind: 'button', x: 0, y: 480, text: 'Send' },
+  ];
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify({ board: 1, items }), title: 'Coloured' } });
+  expect(made.status(), await made.text()).toBe(201);
+  await page.goto(((await made.json()) as { src: string }).src.replace('/media/', '/widget/'));
+  for (const words of ['Careful', 'Call them', 'It rains', '328']) await expect(page.getByText(words, { exact: true })).toHaveCSS('color', 'rgb(18, 52, 86)');
+  const button = page.locator('.ink-part > .button');
+  const ground = () => button.evaluate((one) => getComputedStyle(one).backgroundColor);
+  const was = await ground();
+  await button.hover();
+  expect(await ground()).toBe(was);
+});
+
 const LONG = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;padding:20px"><p>Above</p>SHOWN<div style="height:2000px">Below</div><script src="/widgets.js"></script>`;
 
 /** A page that is not the app, with the board in it as a published post has it. */
@@ -172,7 +190,7 @@ test('on a phone a finger on a board goes down the page, two bring it nearer, an
 // The buttons that bring it nearer float over the foot of the window.
 test('a board that has the window to itself lies clear of the buttons on it', async ({ inside: page }) => {
   // As wide for its height as the window, so that all of it reaches into the corners.
-  const corners = { board: 1, items: [{ id: 'a', kind: 'rect', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'rect', x: 608, y: 528, text: 'Last' }] };
+  const corners = { board: 1, items: [{ id: 'a', kind: 'box', x: 0, y: 0, text: 'First' }, { id: 'z', kind: 'box', x: 608, y: 528, text: 'Last' }] };
   const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(corners), title: 'Corners' } });
   expect(made.status(), await made.text()).toBe(201);
   const src = ((await made.json()) as { src: string }).src.replace('/media/', '/widget/');
@@ -337,10 +355,14 @@ test.describe(() => {
     await onlyWith(context);
     const held: (() => void)[] = [];
     await context.route('**/faces/face-han.css', async (route) => { await new Promise<void>((done) => { held.push(done); }); await route.continue(); });
+    const others = await textOf(page).locator('.ed-widget').count();
     await page.reload({ waitUntil: 'domcontentloaded' });
     await inText(page, JSON.stringify({ board: 1, items: [{ id: 'a', kind: 'card', x: 0, y: 0, text: '雨雨雨' }] }));
     const widget = textOf(page).locator('.ed-widget').last();
     const frame = widget.frameLocator('iframe').first();
+    // It stands in the text once its height is known, or was waited for in vain. How long its letters are waited for counts from there.
+    await expect(textOf(page).locator('.ed-widget')).toHaveCount(others + 1);
+    await expect(widget.locator('iframe')).toHaveCount(1);
     await expect(frame.locator('.x6-node')).toHaveCount(1, { timeout: 8000 });
     const node = await frame.locator('.x6-node').elementHandle();
     // Longer than the page waits for one it measures.

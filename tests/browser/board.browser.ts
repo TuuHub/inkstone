@@ -252,7 +252,7 @@ test('a board brings components of its own, and nothing in them runs', async ({ 
   await page.keyboard.type('/widget');
   await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
   await page.keyboard.press('Enter');
-  const html = '<div class="ink-card"><h3>{title}</h3><p>{body}</p><img src="data:," onerror="window.top.ran = 1"><script>window.ran = 1</scr' + 'ipt></div>';
+  const html = '<div class="tile"><h3>{title}</h3><p>{body}</p><img src="data:," onerror="window.top.ran = 1"><script>window.ran = 1</scr' + 'ipt></div>';
   await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify({ board: 1, parts: { price: { html } }, items: [{ id: 'a', kind: 'price', x: 0, y: 0, text: 'Yearly\n<b>30</b>' }] }));
   await page.getByRole('button', { name: 'Insert', exact: true }).click();
   const card = textOf(page).locator('.ed-widget').last();
@@ -264,7 +264,7 @@ test('a board brings components of its own, and nothing in them runs', async ({ 
   await add(page, 'price');
   await writing(page).fill('Monthly');
   await page.keyboard.press('Escape');
-  await expect(thing(page, 'Monthly').locator('.ink-card h3')).toHaveText('Monthly');
+  await expect(thing(page, 'Monthly').locator('.tile h3')).toHaveText('Monthly');
   expect(await page.evaluate(() => (window as { ran?: number }).ran)).toBeUndefined();
   await expect(dialogOf(page).locator('script, [onerror]')).toHaveCount(0);
 });
@@ -371,13 +371,13 @@ test('a board that was left before its picture was taken gets it when opened aga
   await expect(shown.getByText('Second')).toBeVisible();
 });
 
-const lineOf = (page: Page, words: string) => thing(page, words).locator('.ink-card li');
+const lineOf = (page: Page, words: string) => thing(page, words).locator('.tile li');
 /** What is said lies over the board, where it can be seen. */
 const said = (page: Page, words: string) => dialogOf(page).getByRole('status').getByText(words);
 
 test('what two write on one thing at once all stays, and each takes back only their own words', async ({ inside: page, browser, baseURL }) => {
   await begin(page);
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('Todo\nCover');
   await page.keyboard.press('Escape');
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('Cover')).toBeVisible();
@@ -639,7 +639,7 @@ test('what was copied stays to be pasted after another thing is duplicated, and 
 
 test('a second pointer ends nothing that the first is drawing', async ({ inside: page }) => {
   await begin(page);
-  await press(page, 'Plain box');
+  await press(page, 'Rectangle');
   await page.mouse.move(400, 300);
   await page.mouse.down();
   await page.mouse.move(500, 360, { steps: 4 });
@@ -656,11 +656,14 @@ test('a second pointer ends nothing that the first is drawing', async ({ inside:
 
 test('a button of the board is pressed by the space bar, and Vector on the shelf gives the pencil', async ({ inside: page }) => {
   await begin(page);
-  await dialogOf(page).getByRole('button', { name: 'Add', exact: true }).focus();
+  // It is off until the board is there: a click waits for that, but the focus does not.
+  const plus = dialogOf(page).getByRole('button', { name: 'Add', exact: true });
+  await expect(plus).toBeEnabled();
+  await plus.focus();
   await page.keyboard.press('Space');
   const shelf = page.getByRole('dialog', { name: 'Add' });
   await expect(shelf).toBeVisible();
-  await shelf.getByRole('button', { name: 'Drawing', exact: true }).click();
+  await shelf.getByRole('button', { name: 'Shapes', exact: true }).click();
   await shelf.getByRole('button', { name: 'Vector', exact: true }).focus();
   await page.keyboard.press('Space');
   await expect(shelf).toHaveCount(0);
@@ -761,14 +764,14 @@ test('a board that cannot be told from the others of its text is not opened, and
 
 test('a box that is pressed while another writes a row above it is the one that is ticked', async ({ inside: page, browser, baseURL }) => {
   await begin(page);
-  await add(page, 'Checklist');
+  await add(page, 'List');
   await writing(page).fill('[ ] milk\n[ ] eggs');
   await page.keyboard.press('Escape');
   await expect(cardOf(page).frameLocator('iframe:not([data-next])').getByText('eggs')).toBeVisible();
   const { lin, context, wrong } = await another(page, browser, baseURL!);
   await open(lin);
   await page.mouse.click(40, 700);
-  const box = (await thing(page, 'milk').locator('li').nth(1).locator('.astryx-checkbox-indicator').boundingBox())!;
+  const box = (await thing(page, 'milk').locator('li').nth(1).locator('.check').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await thing(lin, 'milk').dblclick();

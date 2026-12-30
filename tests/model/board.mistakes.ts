@@ -1,17 +1,26 @@
 import type { Mistakes } from '../models.ts';
 
-const LIVE = 'packages/widgets/src/board-live.ts';
-const BOARD = 'packages/widgets/src/board.ts';
-const ROWS = 'packages/widgets/src/board-rows.ts';
+const WIDGETS = 'packages/core/src/server/widgets.ts';
+const DRAWN = 'packages/board/src/drawn.ts';
+const LIVE = 'packages/board/src/live.ts';
+const BOARD = 'packages/board/src/board.ts';
+const ROWS = 'packages/board/src/rows.ts';
 const CANVAS = 'src/client/board/live.ts';
 const PICTURE = 'src/client/board/picture.ts';
-const KIND = 'packages/widgets/src/board-kinds/kind.ts';
-const LOOKS = 'packages/widgets/src/board-looks.ts';
-const SVG = 'packages/widgets/src/board-svg.ts';
-const PIECES = 'packages/core/src/server/board-svg.ts';
+const KIND = 'packages/board/src/kinds/kind.ts';
+const LOOKS = 'packages/board/src/looks.ts';
+const SVG = 'packages/board/src/svg.ts';
+const PIECES = 'packages/board/src/place/svg.ts';
 
 export default {
   mistakes: [
+    // The one that comes last is given to everybody, whoever sent it.
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: ' WHERE drew <> excluded.drew`', wrong: '`', finds: 'it-is-what-was-drawn-first-of-it-now' },
+    // What an earlier version drew is taken for what this one draws.
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: 'if (drew && drawn && (said as { drew?: unknown }).drew !== drew) return false;', wrong: '', finds: 'it-is-what-was-drawn-first-of-it-now' },
+    { model: 'board-drawn.tear.ts', file: WIDGETS, right: "${anew ? ', sizes = NULL' : ''}", wrong: '', finds: 'it-is-as-tall-as-it-now-is' },
+    { model: 'board-safe.fuzz.ts', file: DRAWN, right: "if (called.startsWith('on') || called === 'srcdoc') return false;", wrong: '', finds: 'nothing-in-a-drawing-runs' },
+    { model: 'board-safe.fuzz.ts', file: DRAWN, right: 'read.childNodes.length !== 1 || ', wrong: '', finds: 'a-drawing-ends-where-it-began' },
     // One put between two others gets the number of the lower, and lies wherever its id puts it.
     { model: 'board-order.proof.ts', file: LIVE, right: 'Number.isFinite(top) ? Math.floor(top) + 1 : 0;', wrong: 'Number.isFinite(top) ? Math.floor(top) : 0;', finds: 'TheyLieAsGiven' },
     // Two with one number are both given another, each time the board is written.
@@ -79,8 +88,8 @@ export default {
     { model: 'board-merge.exhaust.ts', file: BOARD, right: "if (key === 'text') out[key] =", wrong: "if (key === 'words') out[key] =", finds: 'no-words-are-dropped' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;', wrong: '', finds: 'what-comes-of-it-is-a-board' },
     // Where a thing lies puts a frame into one that is said to be in it.
-    { model: 'board-nest.fuzz.ts', file: 'packages/core/src/server/board-place.ts', right: '(id) => !holds(one.id, id)', wrong: '() => true', finds: 'what-is-said-to-be-in-a-frame-is' },
-    { model: 'board-nest.fuzz.ts', file: 'packages/core/src/server/board-layout.ts', right: 'if (seen.has(up)) { parents.delete(id); break; }', wrong: 'if (seen.has(up)) break;', finds: 'every-thing-has-a-box' },
+    { model: 'board-nest.fuzz.ts', file: 'packages/board/src/place/place.ts', right: '(id) => !holds(one.id, id)', wrong: '() => true', finds: 'what-is-said-to-be-in-a-frame-is' },
+    { model: 'board-nest.fuzz.ts', file: 'packages/board/src/place/layout.ts', right: 'if (seen.has(up)) { parents.delete(id); break; }', wrong: 'if (seen.has(up)) break;', finds: 'every-thing-has-a-box' },
     { model: 'board-merge.exhaust.ts', file: ROWS, right: 'const row = same && to.row > from.row ? to.row - 1 : to.row;', wrong: 'const { row } = to;', finds: 'a-row-goes-where-it-is-put' },
     { model: 'board-safe.fuzz.ts', file: BOARD, right: ".replace(/</gu, '\\\\u003c');", wrong: ';', finds: 'the-code-ends-no-tag' },
     { model: 'board-safe.fuzz.ts', file: KIND, right: "text.replace(/[&<>\"]/gu,", wrong: "text.replace(/[&>\"]/gu,", finds: 'nothing-runs' },

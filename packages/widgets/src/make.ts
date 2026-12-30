@@ -6,7 +6,8 @@ import { presetWind3 } from '@unocss/preset-wind3';
 import RESET_SHEET from '@unocss/reset/tailwind.css' with { type: 'text' };
 import { transform } from 'sucrase';
 
-import { boardCode, BoardError, boardFrom, isBoard, patchBoard, type Board } from './board.ts';
+import { boardCode, BoardError, boardFrom, isBoard, patchBoard, type Board } from '../../board/src/board.ts';
+import type { Drawn } from '../../board/src/drawn.ts';
 import { base64, bring, HOSTS, type Ask } from './bring.ts';
 import { changesIn, withChanges, withoutChanges, type Changes } from './changes.ts';
 import { codeIn, kindOf, titleOf, type Kind } from './code.ts';
@@ -42,7 +43,7 @@ export interface Maker {
    */
   (said: string, title?: string, before?: string): Promise<Made>;
   /** Keeps one of the parts that are no library, such as `hand`, and gives its address. */
-  part(name: 'lay' | 'hand' | 'board'): Promise<string>;
+  part(name: 'lay' | 'hand' | 'board' | 'drawn'): Promise<string>;
 }
 
 type Index = Record<string, { gives: string[]; needs: string[] }>;
@@ -213,7 +214,7 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
       notes.push(...made.notes);
     }
     const data = (value: unknown) => JSON.stringify(value).replace(/</gu, '\\u003c');
-    const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${prelude(true, 0)}<style>body{margin:0}</style></head><body><div class="inkboard"></div><script>window.__board=${data(all)};window.__pages=${data(pages)}</script><script src="${await libraries.place('board')}"></script></body></html>`;
+    const page = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${prelude(true, 0)}<style>body{margin:0}</style></head><body><div class="inkboard"></div><script>window.__board=${data(all)}</script><script>window.__pages=${data(pages)}</script><script src="${await libraries.place('board')}"></script></body></html>`;
     return { page, code, kind: 'board', title, notes };
   }
 
@@ -233,7 +234,23 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
     const page = kind === 'jsx' ? await componentPage(written, called, libraries, notes) : await htmlPage(written, kind, called, { keep, ask }, notes);
     return { page: changes ? page + await changed(changes) : page, code, kind, title: called, notes };
   };
-  return Object.assign(make, { part: (name: 'lay' | 'hand' | 'board') => libraries.place(name) });
+  return Object.assign(make, { part: (name: 'lay' | 'hand' | 'board' | 'drawn') => libraries.place(name) });
+}
+
+const EMPTY = '<div class="inkboard"></div><script>window.__board=';
+/** Whether it is the page of a board, and if so the address of what draws it. */
+export const drawerOf = (page: string): string | null => (page.includes(EMPTY) ? page.match(/<script src="([^"]*)"><\/script><\/body><\/html>$/u)?.[1] ?? null : null);
+
+/**
+ * The page of a board with what was drawn of it already in it, in place of what
+ * draws it. `shows`: the address of the part `drawn`. Null where it is no board.
+ */
+export function drawnPage(page: string, { html, all }: Drawn, shows: string): string | null {
+  const from = page.indexOf(EMPTY);
+  // What is written on a board has no "<" in it there, so this is no word of it.
+  const pages = page.slice(from).match(/<\/script><script>window\.__pages=([^<]*)<\/script>/u)?.[1];
+  if (from < 0 || !pages) return null;
+  return `${page.slice(0, from)}<script src="${shows}"></script><div class="inkboard">${html}</div><script>window.__shown(${JSON.stringify(all)},${pages})</script></body></html>`;
 }
 
 /**
