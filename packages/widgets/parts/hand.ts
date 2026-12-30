@@ -426,19 +426,25 @@ function type(node: Text) {
   const box = range.getBoundingClientRect();
   const look = getComputedStyle(node.parentElement!);
   // Lines that are seen stay lines. Where they only end so in the code, they are one line here too.
-  const words = look.whiteSpaceCollapse === 'collapse' ? node.data.trim().replace(/\s+/gu, ' ') : node.data.trim();
+  const words = look.whiteSpaceCollapse === 'collapse' ? node.data.trim().replace(/[ \t\n\r\f]+/gu, ' ') : node.data.trim();
   // Of a field for several lines nothing is asked that one for a single line does not have.
   const input = document.createElement(words.includes('\n') ? 'textarea' : 'input') as HTMLInputElement;
   input.value = words;
   input.style.cssText = `position:absolute;box-sizing:border-box;z-index:4000;left:${box.left - 6}px;top:${box.top - 4}px;width:${Math.max(96, box.width + 48)}px;height:${box.height + 8}px;padding:0 5px;border:1.5px solid #2f80ed;border-radius:6px;background:#fff;color:#1f1e1d;outline:none;user-select:text;-webkit-user-select:text`;
   input.style.font = `${look.fontWeight} ${node.parentElement instanceof SVGElement ? box.height * 0.78 : parseFloat(look.fontSize)}px ${look.fontFamily}`;
+  const element = node.parentElement!;
+  const texts = () => [...element.childNodes].filter((one): one is Text => one.nodeType === Node.TEXT_NODE);
+  const index = texts().indexOf(node);
   const done = (keep: boolean) => {
     if (typing !== input) return;
+    // The widget may have put other words there since. With nothing there to write in, what was typed stays where it is.
+    const there = node.isConnected ? node : element.isConnected ? texts()[index] : undefined;
+    if (keep && input.value !== words && !there) return;
     typing = null;
     input.remove();
     if (keep && input.value !== words) {
-      const [, lead = '', , tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(node.data)!;
-      write(node, lead + input.value + tail);
+      const [, lead = '', , tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(there!.data)!;
+      write(there!, lead + input.value + tail);
     }
     frame();
     tell();
