@@ -4,9 +4,11 @@ import { defineConfig } from 'oxlint';
 export default defineConfig({
   // Both have packages of their own. `astro check` looks at the one, and the kit at the other.
   ignorePatterns: ['packages/theme/**', 'packages/astro/**'],
+  jsPlugins: ['./tests/layout-lint.mjs'],
   plugins: ['oxc', 'typescript', 'unicorn', 'react', 'jsx-a11y', 'import', 'promise'],
   options: { typeAware: true, typeCheck: true },
   rules: {
+    'layout/effect-inputs': 'error', 'layout/height-feedback': 'error',
     'array-callback-return': 'error',
     'no-constructor-return': 'error',
     'no-self-compare': 'error',

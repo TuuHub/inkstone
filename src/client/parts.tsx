@@ -242,7 +242,12 @@ export function useGrown(field: React.RefObject<HTMLTextAreaElement | null>, sho
       element.style.height = `${element.scrollHeight}px`;
     };
     fit();
-    const watch = new ResizeObserver(fit);
+    let width = element.parentElement!.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (width === element.parentElement!.clientWidth) return;
+      width = element.parentElement!.clientWidth;
+      fit();
+    });
     watch.observe(element.parentElement!);
     return () => watch.disconnect();
   }, [shown, field]);

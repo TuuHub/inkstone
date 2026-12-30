@@ -1696,12 +1696,46 @@ test('every page of the settings opens', async ({ inside: page }) => {
 test.describe('with a site that draws a block in a frame', () => {
   test.use({ serviceWorkers: 'block' });
 
-  test('the frame is as high as the page in it says, in a text that was opened again too', async ({ inside: page }) => {
+  test.beforeEach(async ({ inside: page }) => {
     await page.route('**/api/me', async (route) => {
       const answer = await route.fetch();
       const library = await answer.json() as object;
       await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
     });
+  });
+
+  for (const [kind, html] of [
+    ['growth', '<div style="min-height:100vh">Card</div><footer style="height:24px">Footer</footer>'],
+    ['oscillation', '<style>div{height:260px}@media(min-height:200px){div{height:140px}}</style><div>Card</div>'],
+  ] as const) test(`the frame settles after ${kind} and still follows later content`, async ({ inside: page }) => {
+    await page.route('**/api/piece', (route) => route.fulfill({ json: { html } }));
+    await page.evaluate(() => localStorage.removeItem('library'));
+    await page.goto('/p/demo-letter');
+    await expect(textOf(page)).toContainText('Flat 402');
+    await textOf(page).evaluate((text) => {
+      const { view, schema } = (text as unknown as { editor: Editor }).editor;
+      view.dispatch(view.state.tr.insert(0, schema.nodes.paragraph!.create(null, schema.text('[!entry id=1]'))));
+    });
+    const frame = page.locator('.ed-piece iframe');
+    await expect(page.locator('.ed-piece').first()).toHaveAttribute('data-state', 'shown');
+    const heights = await frame.evaluate(async (element) => {
+      const seen = [];
+      for (let i = 0; i < 24; i++) {
+        await new Promise(requestAnimationFrame);
+        seen.push(element.getBoundingClientRect().height);
+      }
+      return seen;
+    });
+    expect(new Set(heights.slice(-8)).size).toBe(1);
+    await frame.contentFrame().locator('body').evaluate((body) => {
+      const box = document.createElement('section');
+      box.style.height = '333px';
+      body.replaceChildren(box);
+    });
+    await expect(frame).toHaveCSS('height', '333px');
+  });
+
+  test('the frame is as high as the page in it says, in a text that was opened again too', async ({ inside: page }) => {
     await page.route('**/api/piece', (route) => route.fulfill({ json: { frame: 'https://site.example/entry' } }));
     await page.route('https://site.example/entry', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><p>One entry</p><script>parent.postMessage({ height: 128 }, "*")</script>' }));
     // The app goes on with the library it has kept, and asks for the new one beside that.
@@ -1722,11 +1756,6 @@ test.describe('with a site that draws a block in a frame', () => {
   });
 
   test('when the site makes nothing of it, its reason stands under what was written, until that is right', async ({ inside: page }) => {
-    await page.route('**/api/me', async (route) => {
-      const answer = await route.fetch();
-      const library = await answer.json() as object;
-      await route.fulfill({ response: answer, json: { ...library, previews: true, directives: { entry: { kind: 'block', attributes: { id: { required: true } } } } } });
-    });
     await page.route('**/api/piece', (route) => route.fulfill({ json: route.request().postData()!.includes('id=1') ? { html: '<style>p { margin: 0 }</style><div></div>', problem: 'No entry 1' } : { html: '<p>One entry</p>' } }));
     await page.evaluate(() => localStorage.removeItem('library'));
     await page.goto('/p/demo-letter');

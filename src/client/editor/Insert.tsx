@@ -80,7 +80,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     return () => { editor.off('transaction', carry.changed); carry.stop(); };
   }, [editor, host, scroller, look, ask]);
   const at = useLatest(() => place?.pos ?? null);
-  React.useLayoutEffect(() => setGrip(host.current?.querySelector<HTMLElement>('.ed-grip') ?? null));
+  React.useLayoutEffect(() => setGrip(host.current?.querySelector<HTMLElement>('.ed-grip') ?? null), [host, bare, place, open, held]);
   React.useEffect(() => (grip && carry ? carry.grip(grip, at) : undefined), [grip, carry, at]);
 
   React.useEffect(() => {
