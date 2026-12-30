@@ -84,8 +84,12 @@ export class Seen {
     this.words(agent, `${body}:board:${board}`, words);
   }
 
-  /** The words of a board whose code it wrote or read, by the file that code is kept in. */
-  drawn = (agent: string, file: string): Known | null => this.kept(agent, `drawn:${file}`);
+  /** The words of each board whose code it wrote or read, by the file that code is kept in, as known now: what it reads later is not in this. */
+  drawn(agent: string): (file: string) => Known | null {
+    const rows = this.db.query<{ body: string; blocks: string }, [string]>("SELECT body, blocks FROM seen WHERE agent = ? AND body >= 'drawn:' AND body < 'drawn;'").all(agent);
+    const all = new Map(rows.map((row) => [row.body, row.blocks]));
+    return (file) => JSON.parse(all.get(`drawn:${file}`) ?? 'null') as Known | null;
+  }
   drew(agent: string, file: string, words: Known): void {
     this.words(agent, `drawn:${file}`, words);
   }

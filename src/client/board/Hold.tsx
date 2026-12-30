@@ -18,6 +18,8 @@ const LEAST = 4;
 /** `items`: what is held, as it is now. `onChange`: called with what they are to be, again and again while one drag of the name `run` lasts. */
 export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Graph; view: Signal; ids: string[]; items: () => Item[]; onChange: (items: Item[], run: string) => void; onDone: () => void }) {
   React.useSyncExternalStore(view.subscribe, view.version);
+  /** The handle that a drag has hold of, while one does. Another finger or pen begins nothing then. */
+  const dragging = React.useRef<Element | null>(null);
   const cells = ids.flatMap((id) => { const cell = graph.getCellById(id); return cell?.isNode() ? [cell] : []; });
   const box = cells.length > 1 ? graph.getCellsBBox(cells) : null;
   if (!box) return null;
@@ -26,11 +28,13 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
   const isOne = group !== undefined && others.every((other) => other === group);
 
   const press = (event: React.PointerEvent, does: (from: Area, dx: number, dy: number, how: PointerEvent, items: Item[]) => Item[]) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || dragging.current?.isConnected) return;
     event.preventDefault();
     event.stopPropagation();
     const handle = event.currentTarget;
-    handle.setPointerCapture(event.pointerId);
+    const { pointerId } = event;
+    handle.setPointerCapture(pointerId);
+    dragging.current = handle;
     const from: Area = { x: box.x, y: box.y, w: Math.max(1, box.width), h: Math.max(1, box.height) };
     const was = items();
     const over = gesture(was);
@@ -44,8 +48,10 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
       onChange(over(does(from, now.x - begun.x, now.y - begun.y, last, was), items()), run);
     };
     // Many things take a while to be drawn anew: once for each time that is shown.
-    const move = (next: Event) => { last = next as PointerEvent; frame ||= requestAnimationFrame(draw); };
-    const stop = () => {
+    const move = (next: Event) => { if ((next as PointerEvent).pointerId !== pointerId) return; last = next as PointerEvent; frame ||= requestAnimationFrame(draw); };
+    const stop = (next: Event) => {
+      if ((next as PointerEvent).pointerId !== pointerId) return;
+      dragging.current = null;
       cancelAnimationFrame(frame);
       draw();
       for (const [name, heard] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]] as const) handle.removeEventListener(name, heard);

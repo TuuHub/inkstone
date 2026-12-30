@@ -70,7 +70,8 @@ function columns(of: 'bars' | 'trend', text: string): string {
   const known = data.flatMap((one) => (one.value === null ? [] : [one.value]));
   // Bars stand on nothing, so zero is always among them. A line shows how it goes, and takes what there is.
   const [low, high] = of === 'bars' || !known.length ? [Math.min(0, ...known), Math.max(0, ...known)] : [Math.min(...known), Math.max(...known)];
-  const at = (value: number) => share(high > low ? (value - low) / (high - low) : of === 'bars' ? 0 : 0.5);
+  // By halves: between two numbers that can be said there may be more than can.
+  const at = (value: number) => share(high > low ? (value / 2 - low / 2) / (high / 2 - low / 2) : of === 'bars' ? 0 : 0.5);
   const [most, least] = [data.findIndex((one) => one.value === Math.max(...known)), data.findIndex((one) => one.value === Math.min(...known))];
   // Where there is no room for every value, these are still said. One is above its mark and one below, so they never meet.
   const key = (i: number) => i === most || (i === least && (of === 'bars' ? values[i]! < 0 : values[least] !== values[most]));
@@ -106,7 +107,10 @@ const HUES = ['--blue', '--orange', '--green', '--red', '--yellow', '--ink-3'];
 function pie(text: string): string {
   const { title, data } = read(text);
   // What is below nothing is no share of a whole: it is named, and takes none of the ring.
-  const parts = data.map((one) => Math.max(0, one.value ?? 0));
+  const said = data.map((one) => Math.max(0, one.value ?? 0));
+  // Of the largest, so that their sum is a number however large they are.
+  const largest = Math.max(0, ...said) || 1;
+  const parts = said.map((part) => part / largest);
   const all = parts.reduce((sum, part) => sum + part, 0);
   // Shades of one colour can be told apart while there are few. Past that each has a colour of its own, and then again, paler.
   const shade = (i: number) => (data.length <= FEW ? `color-mix(in oklab,var(--data) ${Math.round(100 - (i * 70) / Math.max(1, data.length - 1))}%,var(--raise))`

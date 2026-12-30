@@ -7,7 +7,7 @@ import * as Y from 'yjs';
 
 import { boardChanges } from '../../../widgets/src/board-changes.ts';
 import { boardCode, boardFrom, boardIds, isBoard } from '../../../widgets/src/board.ts';
-import { joinLive, liveName, readLive } from '../../../widgets/src/board-live.ts';
+import { begunIn, joinLive, liveName, readLive } from '../../../widgets/src/board-live.ts';
 import { widgetName } from '../shared/text/widgets.ts';
 import type { Widgets } from './widgets.ts';
 
@@ -22,7 +22,7 @@ export async function pictureBoards(widgets: Widgets, doc: Y.Doc, text: Y.XmlFra
     return { node, name, code: name ? await widgets.code(name) ?? '' : '' };
   }));
   const boards = all.filter(({ code }) => reads(code));
-  for (const [index, id] of boardIds(boards).entries()) {
+  for (const [index, id] of boardIds(boards, begunIn(doc)).entries()) {
     const { node, code } = boards[index]!;
     const map = doc.getMap(liveName(id));
     if (!readLive(map)) continue;

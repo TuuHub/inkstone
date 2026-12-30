@@ -52,6 +52,9 @@ test('where neither may lose a word, both stand', () => {
   expect(mergeKept('Draft\nB', 'Mine\nB', 'Theirs\nB')).toEqual({ text: 'Mine\nTheirs\nB', both: true });
   // Writing in a line wins over taking it away.
   expect(mergeKept('Todo\nA', 'Todo\nA, soon', 'Todo').text).toBe('Todo\nA, soon');
+  // And over taking away the lines beside it, which go all the same: nobody wrote in those.
+  expect(mergeKept('A\nB\nC', 'C', 'A\nB soon\nC')).toEqual({ text: 'B soon\nC', both: false });
+  expect(mergeKept('A\nB\nC', 'A\nB soon\nC', 'C')).toEqual({ text: 'B soon\nC', both: false });
   // Blanked, what was seen goes, and what was not seen stays.
   expect(mergeKept('A', '', 'A and B')).toEqual({ text: ' and B', both: false });
   // A line put in twice stands twice, whoever did it; one that each put in once, once.

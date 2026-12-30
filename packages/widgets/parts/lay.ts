@@ -203,7 +203,14 @@ function create(): Laid {
   const laid: Laid = {
     get list() { return list; },
     width: window.__changes?.width ?? innerWidth,
-    set(next) { observer.disconnect(); off(); bound.clear(); tried.clear(); list = next; apply(); },
+    set(next) {
+      // What one was of is what its like is of, also where the widget has written it anew since and it could not be found again.
+      const held = new Map([...bound].flatMap(([one, element]) => (one.op === 'add' ? [] : [[JSON.stringify(one.at), element]])));
+      observer.disconnect(); off(); bound.clear(); tried.clear();
+      list = next;
+      for (const one of list) { const element = one.op === 'add' ? undefined : held.get(JSON.stringify(one.at)); if (element) bound.set(one, element); }
+      apply();
+    },
     find: (change) => { const element = bound.get(change); return element?.isConnected ? element : null; },
     sign: (element) => sign(element as Drawn),
     bind: (change, element) => { bound.set(change, element as Drawn); },

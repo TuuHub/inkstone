@@ -196,10 +196,17 @@ function whole(plan: Plan, nodes: One[], arrange: boolean): void {
     const box = boxes.get(one.id)!;
     give(plan, one.id, { x: box.x + Math.round(corner.x), y: box.y + Math.round(corner.y), w: box.w, h: box.h });
   }
-  for (const [id, { id: under, dx, dy }] of on) {
-    const { x, y } = all.get(under)!.now as unknown as Node;
-    give(plan, id, { x: x + dx, y: y + dy });
-  }
+  // What it lies on may lie on something itself, and has to have gone there first.
+  const given = new Set<string>();
+  const follow = (id: string) => {
+    const at = on.get(id);
+    if (!at || given.has(id)) return;
+    given.add(id);
+    follow(at.id);
+    const { x, y } = all.get(at.id)!.now as unknown as Node;
+    give(plan, id, { x: x + at.dx, y: y + at.dy });
+  };
+  for (const id of on.keys()) follow(id);
 }
 
 /**

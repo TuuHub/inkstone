@@ -273,7 +273,9 @@ function resize(left: number, top: number, width: number, height: number) {
   if (element instanceof HTMLElement && !getComputedStyle(element).display.startsWith('inline')) {
     Object.assign(change, { w: round((was.w ?? size.w) * (width / rect.width)), h: round((was.h ?? size.h) * (height / rect.height)) });
   } else {
-    Object.assign(change, { sx: Math.round((was.sx ?? 1) * (width / rect.width) * 100) / 100, sy: Math.round((was.sy ?? 1) * (height / rect.height) * 100) / 100 });
+    // A line that lies flat, or stands upright, has no size that way to be scaled.
+    const scaled = (before = 1, to: number, from: number) => (from ? Math.round(before * (to / from) * 100) / 100 : before);
+    Object.assign(change, { sx: scaled(was.sx, width, rect.width), sy: scaled(was.sy, height, rect.height) });
   }
   Object.assign(change, { dx: was.dx, dy: was.dy });
   laid.apply();
@@ -413,7 +415,8 @@ function write(node: Text, to: string) {
   type Words = Extract<Change, { op: 'text' }>;
   const change = changeFor(element, (one): one is Words => one.op === 'text' && one.index === index, () => ({ op: 'text', at: signOf(element), index, from, to }));
   change.to = to;
-  if (change.to === change.from) laid.set(laid.list.filter((one) => one !== change));
+  // As the widget has it by now, which may be other than what it had when this was first changed.
+  if (change.to === from) laid.set(laid.list.filter((one) => one !== change));
   else laid.apply();
 }
 function type(node: Text) {
@@ -422,15 +425,18 @@ function type(node: Text) {
   range.selectNodeContents(node);
   const box = range.getBoundingClientRect();
   const look = getComputedStyle(node.parentElement!);
-  const input = document.createElement('input');
-  input.value = node.data.trim();
+  // Lines that are seen stay lines. Where they only end so in the code, they are one line here too.
+  const words = look.whiteSpaceCollapse === 'collapse' ? node.data.trim().replace(/\s+/gu, ' ') : node.data.trim();
+  // Of a field for several lines nothing is asked that one for a single line does not have.
+  const input = document.createElement(words.includes('\n') ? 'textarea' : 'input') as HTMLInputElement;
+  input.value = words;
   input.style.cssText = `position:absolute;box-sizing:border-box;z-index:4000;left:${box.left - 6}px;top:${box.top - 4}px;width:${Math.max(96, box.width + 48)}px;height:${box.height + 8}px;padding:0 5px;border:1.5px solid #2f80ed;border-radius:6px;background:#fff;color:#1f1e1d;outline:none;user-select:text;-webkit-user-select:text`;
   input.style.font = `${look.fontWeight} ${node.parentElement instanceof SVGElement ? box.height * 0.78 : parseFloat(look.fontSize)}px ${look.fontFamily}`;
   const done = (keep: boolean) => {
     if (typing !== input) return;
     typing = null;
     input.remove();
-    if (keep) {
+    if (keep && input.value !== words) {
       const [, lead = '', , tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(node.data)!;
       write(node, lead + input.value + tail);
     }
@@ -447,7 +453,7 @@ function type(node: Text) {
       done(true);
       say({ is: 'save' });
     }
-    if (event.key === 'Enter') done(true);
+    if (event.key === 'Enter' && !event.shiftKey) done(true);
     if (event.key === 'Escape') done(false);
   });
   input.addEventListener('blur', () => done(true));
@@ -541,7 +547,7 @@ const commands: Record<string, (asked: Asked) => void> = {
     remember();
     const n = laid.list.filter((one) => one.op === 'add').length % 6;
     const [w, h] = [Math.min(150, innerWidth - 24), kind === 'box' ? 56 : kind === 'arrow' ? 0 : 28];
-    const change: Added = { op: 'add', key: `${Date.now().toString(36)}-${serial += 1}`, kind, text: kind === 'arrow' ? '' : text, x: Math.round((innerWidth - w) / 2) + n * 20, y: Math.round(Math.min(innerHeight, 480) / 2 - h / 2) + n * 20, w, h };
+    const change: Added = { op: 'add', key: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${serial += 1}`, kind, text: kind === 'arrow' ? '' : text, x: Math.round((innerWidth - w) / 2) + n * 20, y: Math.round(Math.min(innerHeight, 480) / 2 - h / 2) + n * 20, w, h };
     laid.list.push(change);
     laid.apply();
     select(laid.find(change));

@@ -80,9 +80,9 @@ test('words drawn in an SVG have their letters too', () => {
   expect(of('<svg><defs><text id="a" display="none">비</text><use href="#b"/><text id="b">비</text></defs><use href="#a"/></svg>')).toEqual([['inter'], '']);
   // A style sheet may show what the tag says is not.
   expect(of('<svg><style>g { display: inline }</style><g display="none"><text>一</text></g></svg>')).toEqual([['inter', 'one'], '']);
-  // A tag that never ends is read once.
+  // A tag that never ends is read once, and so is what looks like a font again and again.
   const before = performance.now();
-  of(`<svg><${'a'.repeat(200_000)}`, `<svg><a ${'b="" '.repeat(40_000)}`, `<svg>${'<!--'.repeat(50_000)}`);
+  of(`<svg><${'a'.repeat(200_000)}`, `<svg><a ${'b="" '.repeat(40_000)}`, `<svg>${'<!--'.repeat(50_000)}`, `<svg><text data-note="${'font:'.repeat(40_000)}">a</text></svg>`, `<svg><text data-note="font-weight:${' '.repeat(200_000)}">a</text></svg>`);
   expect(performance.now() - before).toBeLessThan(1000);
   // Bold, also where it is said among the other words of `font`.
   expect(of('<svg><text style="font: bold 20px \'Noto Sans SC\'">一</text></svg>')[0]).toContain('bold-one');

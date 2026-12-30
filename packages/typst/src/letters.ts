@@ -308,8 +308,12 @@ function writtenIn(svg: string): string {
   }
   return written.filter(([part]) => shown.has(part)).map(([, words]) => words).join('');
 }
+const BOLD = /font-weight\s*[=:]\s*(?:["']\s*)?(?:bold|[6-9]00)/u;
+/** All that is said of `font` at one place, gone through once. */
+const FONT = /(?<![\w-])font\s*:([^;"'{}<>]*)/gu;
+const HEAVY = /(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
 /** Said by itself, or among the other words of `font`. */
-const BOLD = /font-weight\s*[=:]\s*["']?\s*(?:bold|[6-9]00)|(?<![\w-])font\s*:[^;"'{}<>]*?(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
+const isBold = (svg: string): boolean => BOLD.test(svg) || Array.from(svg.matchAll(FONT)).some(([, said]) => HEAVY.test(said!));
 
 /** The faces that are named in the source, as far as it and the SVG pictures on its pages need them. `needs`: letters that have to have a shape. `lacks`: those no face claims. */
 export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string, svgs: string[] = []): { fonts: Font[]; needs: string; lacks: string } {
@@ -341,7 +345,7 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   apart(latin, latin === 'Geist Mono' ? ['400', '700'] : ['400', '700', '400i', '700i'], all);
   const more = byItself(main);
   joined(far, '400', others(main + more.plain + drawn));
-  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => BOLD.test(svgs[index]!)).join('')));
+  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => isBold(svgs[index]!)).join('')));
   if (far !== 'LXGW WenKai') joined('LXGW WenKai', '400', others(parts(main, /_(?:\\.|[^_\\\n])+_/gu, /#emph\[(?:\\.|[^\]\\])*\]/gu)));
   const code = parts(main, /(`+)[\s\S]+?\1/gu, /#?raw\(.*$/gmu);
   if (code && latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));
