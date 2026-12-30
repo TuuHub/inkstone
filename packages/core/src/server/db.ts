@@ -692,8 +692,8 @@ const SINCE: Record<string, Record<string, string>> = {
   people: { may: "TEXT NOT NULL DEFAULT 'publish'", without: 'TEXT', spaces: 'TEXT', let_in: 'INTEGER NOT NULL DEFAULT 0', left_at: 'TEXT', avatar: 'TEXT', places: 'TEXT', agents: 'INTEGER NOT NULL DEFAULT 0', met: 'INTEGER NOT NULL DEFAULT 1' },
   agents: { spaces: 'TEXT', without: 'TEXT', asks: 'TEXT' },
   wants: { meant: 'TEXT' },
-  // What it was for, in the agent's words.
-  agent_edits: { why: "TEXT NOT NULL DEFAULT ''" },
+  // What it was for, in the agent's words. board: nothing but boards in the text was changed.
+  agent_edits: { why: "TEXT NOT NULL DEFAULT ''", board: 'INTEGER NOT NULL DEFAULT 0' },
   published: { space: "TEXT NOT NULL DEFAULT 'default'" },
   // at: when it was last put here. lean: whether it was made smaller under the name it had. 'no': that would not have helped. 'now': it was under way.
   files: { at: 'TEXT', lean: 'TEXT' },

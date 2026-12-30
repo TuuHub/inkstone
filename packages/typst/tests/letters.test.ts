@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { bringMaths, drawMaths } from '../../text/src/maths.ts';
 import { byTemml } from '../../text/src/temml.ts';
 import { gather } from '../src/gather.ts';
-import { dressed, together, wanted, type Letters } from '../src/letters.ts';
+import { dressed, together, unshaped, wanted, type Letters } from '../src/letters.ts';
 import { unpack } from '../src/unpack.ts';
 import { toTypst } from '../src/write.ts';
 import { unpacker } from '../unpacker.ts';
@@ -31,6 +31,12 @@ test('slices of a face become one, with the letters of all', async () => {
   expect(all).toEqual([...new Set([...a, ...b])].sort((x, y) => x - y));
 });
 
+test('a letter the style sheet names and the font does not hold is missed', async () => {
+  // Slice 105 of Noto Sans SC is said to have 한.
+  const fonts = await Promise.all(['noto-sans-sc/files/noto-sans-sc-105', 'inter/files/inter-latin'].map((file) => unpack(bytesOf(`@fontsource/${file}-400-normal.woff2`))));
+  expect(unshaped('a한é', fonts)).toBe('한');
+});
+
 test('only the letters a text has are asked for', () => {
   const slices = (name: string): [string, number][] => [[`${name}-latin`, 0], [`${name}-han`, 1]];
   const face = (name: string) => ({ '400': slices(name), '700': slices(`${name}-bold`), '400i': [], '700i': [] });
@@ -46,6 +52,42 @@ test('only the letters a text has are asked for', () => {
   // The letters of a formula are its own, and ask for none of the text's.
   expect(files(`<p>a ${drawMaths('\\alpha', false)}</p>`)).toEqual(['inter', 'maths']);
   expect(wanted(letters, toTypst(page('<p>비</p>')).main).lacks).toBe('비');
+});
+
+test('words drawn in an SVG have their letters too', () => {
+  const letters: Pick<Letters, 'cuts' | 'faces'> = { cuts: [[0x4E00, 0x4E00], [0x4E8C, 0x4E8C], [0x20, 0x7E]], faces: { Inter: { '400': [['inter', 2]] }, 'Noto Sans SC': { '400': [['one', 0], ['two', 1]], '700': [['bold-one', 0], ['bold-two', 1]] } } };
+  const main = toTypst(page('<p>a</p>')).main;
+  const of = (...svgs: string[]) => { const { fonts, lacks } = wanted(letters, main, svgs); return [fonts.flatMap((font) => font.files), lacks]; };
+  expect(of('<svg><text x="1">一</text></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><text><tspan>&#x4E00;</tspan> <![CDATA[二]]></text></svg>')).toEqual([['inter', 'one', 'two'], '']);
+  expect(of('<svg><g font-weight="bold"><text>一</text></g></svg>', '<svg><text>&#20108;</text></svg>')).toEqual([['inter', 'one', 'two', 'bold-one'], '']);
+  // What is not drawn asks for nothing.
+  expect(of('<svg><title>二</title><!-- <text>二</text> --><text x="1"/><desc>二</desc></svg>')).toEqual([['inter'], '']);
+  expect(of('<svg><text>비 😀</text></svg>')[1]).toBe('비😀');
+  // A flag is two letters that are no pictures by themselves.
+  expect(of('<svg><text>🇯🇵</text></svg>')[1]).toBe('🇯🇵');
+  // What says of itself what it shows is not drawn, inside words either.
+  expect(of('<svg><text><title>비</title><desc>二</desc>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  // A tag ends where no quoted word of it goes on.
+  expect(of('<svg><text data-note=">비" data-other=\'>\'>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  // What is defined or taken from view is drawn only where something shows it.
+  expect(of('<svg><defs><text id="unused">비</text></defs><g display="none"><text>비</text></g><g style="display: none"><text>비</text></g><text>一</text></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><use href="#a"/><defs><g id="a"><text>一</text><use xlink:href="#b"/></g><text id="b">二</text><text id="c">비</text></defs></svg>')).toEqual([['inter', 'one', 'two'], '']);
+  expect(of('<svg><g display="none"><text id="a">一</text></g><use xlink:href="#a"/></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><defs><clipPath id="c"><text>一</text></clipPath></defs><rect clip-path="url(#c)"/></svg>')).toEqual([['inter', 'one'], '']);
+  expect(of('<svg><style>rect { fill: url("#p") }</style><defs><pattern id="p"><text>一</text></pattern></defs><rect/></svg>')).toEqual([['inter', 'one'], '']);
+  // Hidden itself, or used only by what is not drawn, it is not shown.
+  expect(of('<svg><defs><text id="a" display="none">비</text><use href="#b"/><text id="b">비</text></defs><use href="#a"/></svg>')).toEqual([['inter'], '']);
+  // A style sheet may show what the tag says is not.
+  expect(of('<svg><style>g { display: inline }</style><g display="none"><text>一</text></g></svg>')).toEqual([['inter', 'one'], '']);
+  // A tag that never ends is read once, and so is what looks like a font again and again.
+  const before = performance.now();
+  of(`<svg><${'a'.repeat(200_000)}`, `<svg><a ${'b="" '.repeat(40_000)}`, `<svg>${'<!--'.repeat(50_000)}`, `<svg><text data-note="${'font:'.repeat(40_000)}">a</text></svg>`, `<svg><text data-note="font-weight:${' '.repeat(200_000)}">a</text></svg>`);
+  expect(performance.now() - before).toBeLessThan(1000);
+  // Bold, also where it is said among the other words of `font`.
+  expect(of('<svg><text style="font: bold 20px \'Noto Sans SC\'">一</text></svg>')[0]).toContain('bold-one');
+  expect(of('<svg><style>text { font: italic 700 20px serif }</style><text>一</text></svg>')[0]).toContain('bold-one');
+  expect(of('<svg><text style="font: 600px serif">一</text></svg>')[0]).not.toContain('bold-one');
 });
 
 test('words Typst writes by itself have their letters too', () => {

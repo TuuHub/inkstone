@@ -3328,8 +3328,8 @@ test.describe('the sidebar that was put away', () => {
       await expect(button(page)).toHaveAccessibleName(name);
       expect(await button(page).boundingBox()).toEqual(place);
       await expect(button(page)).toBeFocused();
-      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds.
-      await expect.poll(() => button(page).evaluate((element) => element.matches(':hover') && element.checkVisibility({ opacityProperty: true }))).toBe(true);
+      // Not while the browser shows pictures of both pages, as it does where the sidebar unfolds. After those, `:hover` is only true once a pointer that rests has moved.
+      await expect.poll(() => button(page).evaluate((element, { x, y, width, height }) => element.contains(document.elementFromPoint(x + width / 2, y + height / 2)) && element.checkVisibility({ opacityProperty: true }), place)).toBe(true);
     };
     const press = async () => { await page.mouse.down(); await page.mouse.up(); await settled(page); };
     for (const where of ['', '/settings']) {
@@ -3401,7 +3401,7 @@ test('what nobody needs is unticked in the settings: rows of the sidebar and of 
   await expect(drafts).toHaveCount(0);
   await expect(side.getByRole('link', { name: 'Tags' })).toHaveCount(0);
   await ask();
-  await expect(offered.nth(1)).toHaveText(/Heading 1/u);
+  await expect(offered.nth(1)).toHaveText(/Board/u);
   await page.keyboard.type('gallery');
   await expect(row('Gallery')).toHaveCount(1);
   await page.keyboard.press('Escape');
@@ -4136,8 +4136,18 @@ test('what a switch in the settings opens comes and goes little by little', asyn
     const under = document.querySelector(below!)!;
     const at = () => under.getBoundingClientRect().top - turn.getBoundingClientRect().top;
     const tops = [at()];
+    const before = new Set(document.getAnimations());
     turn.click();
-    for (const until = performance.now() + 600; performance.now() < until;) { await new Promise(requestAnimationFrame); tops.push(at()); }
+    // Taken from frame to frame by hand, sixty to the second: a machine that is busy leaves some out.
+    const begun = () => document.getAnimations().filter((one) => !before.has(one) && one.timeline === document.timeline && Number.isFinite(one.effect?.getComputedTiming().endTime));
+    for (let frames = 0; frames < 30 && !begun().length && at() === tops[0]; frames += 1) await new Promise(requestAnimationFrame);
+    const moving = begun();
+    for (const one of moving) one.pause();
+    const long = Math.max(0, ...moving.map((one) => Number(one.effect!.getComputedTiming().endTime)));
+    for (let time = 0; time < long; time += 1000 / 60) { for (const one of moving) one.currentTime = time; tops.push(at()); }
+    for (const one of moving) one.finish();
+    for (const _ of [1, 2]) await new Promise(requestAnimationFrame);
+    tops.push(at());
     const way = Math.abs(tops.at(-1)! - tops[0]!);
     const moves = tops.slice(1).map((top, n) => Math.abs(top - tops[n]!)).filter(Boolean);
     // It slows down, so the last step is a small one.

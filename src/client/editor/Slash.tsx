@@ -12,6 +12,7 @@ import { asLast } from '../prefs.ts';
 import { KEYS } from '../shortcuts.ts';
 import { matchItems } from './matches.ts';
 import { setAlign, SIDES } from './align.ts';
+import { newBoard } from '../Hand.tsx';
 import { insertBlock, insertPaywall } from './blocks.ts';
 import { addReferences } from './cite.ts';
 import { asking, PIECES } from './Pieces.ts';
@@ -126,6 +127,7 @@ export function slashItems(actions: { pickImage: () => void; pickGallery: () => 
     { id: 'image', label: t('Picture'), words: ['image', 'picture', 'photo', 'tupian', 'tp', 'zhaopian', '照片'], icon: icon('image'), run: () => actions.pickImage() },
     { id: 'gallery', label: t('Gallery'), words: ['gallery', 'album', 'tuji', 'tj', 'zutu', '组图'], icon: icon('gallery'), run: () => actions.pickGallery() },
     { id: 'video', label: t('Video'), words: ['video', 'movie', 'film', 'mp4', 'shipin', 'sp'], icon: icon('video'), run: block('video') },
+    { id: 'board', label: t('Board'), words: ['board', 'whiteboard', 'canvas', 'draw', 'diagram', 'huaban', 'hb', 'baiban', 'bb', '画板', '白板'], icon: icon('board'), run: (editor) => void newBoard(editor) },
     { id: 'music', far: true, label: t('Music'), words: ['music', 'song', 'apple', 'yinyue', 'yy', 'ge', 'gequ', '歌'], icon: icon('music'), run: (editor) => editor.commands.insertMusic() },
     { id: 'audio', far: true, label: t('Audio'), words: ['audio', 'sound', 'mp3', 'podcast', 'yinpin', 'yp', 'luyin', '录音', '播客'], icon: icon('audio'), run: block('audio') },
     { id: 'file', far: true, label: t('File@paper'), words: ['file', 'attachment', 'pdf', 'download', 'document', 'word', 'excel', 'wenjian', 'wj', 'fujian', 'fj', 'xiazai', '附件', '下载', '文档'], icon: icon('file'), run: block('file') },

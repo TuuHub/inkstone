@@ -4,7 +4,7 @@
 import startEngine, { TypstCompilerBuilder, TypstFontResolverBuilder, type TypstCompiler } from '@myriaddreamin/typst-ts-web-compiler';
 import startPainter, { RenderPageImageOptions, TypstRendererBuilder, type RenderSession, type TypstRenderer } from '@myriaddreamin/typst-ts-renderer';
 
-import { dressed, together, wanted, type Letters } from './letters.ts';
+import { dressed, together, unshaped, wanted, type Letters } from './letters.ts';
 import type { unpack } from './unpack.ts';
 import type { Source } from './write.ts';
 
@@ -67,16 +67,17 @@ const painter = once(async (): Promise<TypstRenderer> => {
 const unpacker = once(async () => (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ /* @vite-ignore */ await placed((await letters()).unpacker)) as { unpack: typeof unpack }).unpack);
 const font = kept(async (files) => together(await Promise.all(files.split('|').map(async (name) => { const [open, packed] = await Promise.all([unpacker(), slice(name)]); return open(packed); }))));
 let worn = '';
-async function dress(typst: TypstCompiler, main: string): Promise<string> {
-  const { fonts, lacks } = wanted(await letters(), main);
+async function dress(typst: TypstCompiler, main: string, svgs: string[]): Promise<string> {
+  const { fonts, needs, lacks } = wanted(await letters(), main, svgs);
   const now = fonts.map(({ files }) => files.join('|'));
+  const shapes = await Promise.all(now.map(font));
   if (now.join() !== worn) {
     const builder = new TypstFontResolverBuilder();
-    for (const bytes of await Promise.all(now.map(font))) builder.add_raw_font(bytes);
+    for (const bytes of shapes) builder.add_raw_font(bytes);
     typst.set_fonts(await builder.build());
     worn = now.join();
   }
-  return lacks;
+  return [...new Set([...lacks, ...unshaped(needs, shapes)])].join('');
 }
 
 // --- Pictures ----------------------------------------------------------------------------
@@ -121,14 +122,17 @@ async function ready(typst: TypstCompiler, { main: said, pictures }: Source): Pr
   let source = main;
   const put = (path: string, bytes: Uint8Array) => { if (!held.has(path)) { typst.map_shadow(path, bytes); held.add(path); } };
   const signs = [...new Set(main.match(/\p{RGI_Emoji}/gv) ?? [])];
+  const svgs: string[] = [];
+  const pictured = Promise.all(Object.entries(pictures).map(async ([name, address]) => {
+    const { ending, bytes } = await picture(address).catch((error: unknown) => { console.warn('picture', address, error); return NOTHING; });
+    const path = `/pictures/${key(address)}.${bytes === NOTHING.bytes ? 'none.' : ''}${ending}`;
+    put(path, bytes);
+    if (ending === 'svg') svgs.push(new TextDecoder().decode(bytes));
+    source = source.replaceAll(JSON.stringify(name), JSON.stringify(path));
+  }));
   const [lacks] = await Promise.all([
-    dress(typst, main),
-    ...Object.entries(pictures).map(async ([name, address]) => {
-      const { ending, bytes } = await picture(address).catch((error: unknown) => { console.warn('picture', address, error); return NOTHING; });
-      const path = `/pictures/${key(address)}.${bytes === NOTHING.bytes ? 'none.' : ''}${ending}`;
-      put(path, bytes);
-      source = source.replaceAll(JSON.stringify(name), JSON.stringify(path));
-    }),
+    // Which fonts it takes is known when the pictures are there.
+    pictured.then(() => dress(typst, main, svgs)),
     ...signs.map(async (sign) => put(`/signs/${key(sign)}.png`, await emoji(sign))),
   ]);
   // The longest first: one of several is not to be taken for the first of them.

@@ -3,4 +3,4 @@
 export { align } from './align.ts';
 export { follow } from './follow.ts';
 export { createMerge, type Fields, type Kind, type Merge, type MergeOptions, type Merged } from './record.ts';
-export { contains, mergeText } from './words.ts';
+export { contains, edits, mergeKept, mergeText, type Edit } from './words.ts';

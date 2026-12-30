@@ -9,6 +9,7 @@ import { answers } from './answers.ts';
 import { api, patiently, type Library, type Me } from './api.ts';
 import { App, keepUnsent } from './App.tsx';
 import { GuestPage } from './Guest.tsx';
+import { Hands } from './Hand.tsx';
 import { Authorize } from './Authorize.tsx';
 import { DocsDoor } from './Docs.tsx';
 import { writeIn } from './look.ts';
@@ -149,7 +150,8 @@ function Root() {
   if (route.page === 'docs' && (door ? !door.open : !world && !known)) return <DocsDoor doc={route.doc} />;
   return (
     <>
-      {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /></WorldProvider>)}
+      {/* What is changed by hand lies over the app, and knows who else is there. */}
+      {(!door || door.open) && (owner ? <Authorize me={owner} /> : world && <WorldProvider value={world}><App /><Hands /></WorldProvider>)}
       {door && (door.me.demo && !door.me.in ? <Away /> : <Login me={door.me} open={door.open} onIn={enter} onGone={leave} />)}
     </>
   );

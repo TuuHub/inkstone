@@ -142,6 +142,14 @@ export function together(slices: Uint8Array<ArrayBuffer>[]): Uint8Array<ArrayBuf
   return built(0x00010000, kept);
 }
 
+/** Those of `needs` that no font has a shape for. A style sheet may name letters its file does not hold, so only the font tells. */
+export function unshaped(needs: string, fonts: Uint8Array<ArrayBuffer>[]): string {
+  const there = new Set(fonts.flatMap((font) => Array.from(mapped(viewOf(tablesOf(font).get('cmap')!)), ([letter]) => letter)));
+  const has = (letter: string) => there.has(letter.codePointAt(0)!);
+  // One that is not there as it is may be put together of its parts.
+  return [...needs].filter((letter) => !has(letter) && ![...letter.normalize('NFD')].every(has)).join('');
+}
+
 // --- Which ones ------------------------------------------------------------------------
 
 /** What a file is called, and which of the `cuts` it has. */
@@ -171,8 +179,144 @@ function byItself(main: string): { plain: string; bold: string } {
   return { plain: (/#(?:figure|ref)\(/u.test(main) ? places : '') + numbers, bold: (/^#outline\(/mu.test(main) ? contents : '') + numbers };
 }
 
-/** The faces that are named in the source, as far as it needs them. `lacks`: letters that none has. */
-export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string): { fonts: Font[]; lacks: string } {
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const named = (said: string) => said.replace(/&(?:#x([\da-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/giu, (all, hex?: string, number?: string, name?: string) => {
+  const code = hex ? Number.parseInt(hex, 16) : Number(number);
+  return name ? ENTITIES[name.toLowerCase()]! : code <= 0x10FFFF ? String.fromCodePoint(code) : all;
+});
+interface Tag { name: string; closing: boolean; empty: boolean; said: Map<string, string> }
+/** What a tag is made of, each read from where it stands. */
+const NAME = /[^\s/>!?]*/uy;
+const BETWEEN = /[\s/]*/uy;
+const ATTRIBUTE = /[^\s/>=]*/uy;
+const BLANK = /\s*/uy;
+const BARE = /[^\s>]*/uy;
+/**
+ * An SVG piece by piece: words, or a tag. Anybody may have written it, so each
+ * letter is read once, and what begins and never ends is the end of it.
+ */
+function* pieces(svg: string): Generator<string | Tag> {
+  let at = 0;
+  const run = (what: RegExp) => { what.lastIndex = at; const [found] = what.exec(svg)!; at += found.length; return found; };
+  while (at < svg.length) {
+    const open = svg.indexOf('<', at);
+    if (open !== at) {
+      const to = open < 0 ? svg.length : open;
+      yield named(svg.slice(at, to));
+      at = to;
+      continue;
+    }
+    // A comment, or words kept as they stand.
+    const [from, till] = [['<!--', '-->'], ['<![CDATA[', ']]>']].find(([begun]) => svg.startsWith(begun!, at)) ?? [];
+    if (from) {
+      const end = svg.indexOf(till!, at + from.length);
+      if (end < 0) return;
+      if (till === ']]>') yield svg.slice(at + from.length, end);
+      at = end + till!.length;
+      continue;
+    }
+    const closing = svg[at + 1] === '/';
+    at += closing ? 2 : 1;
+    const name = run(NAME);
+    const said = new Map<string, string>();
+    // A quoted word may have a `>` in it.
+    while (name) {
+      run(BETWEEN);
+      if (at >= svg.length) return;
+      if (svg[at] === '>') break;
+      const attribute = run(ATTRIBUTE);
+      run(BLANK);
+      if (svg[at] !== '=') continue;
+      at += 1;
+      run(BLANK);
+      const quote = svg[at];
+      if (quote !== '"' && quote !== "'") { said.set(attribute, run(BARE)); continue; }
+      const end = svg.indexOf(quote, at + 1);
+      if (end < 0) return;
+      said.set(attribute, named(svg.slice(at + 1, end)));
+      at = end + 1;
+    }
+    const end = svg.indexOf('>', at);
+    if (end < 0) return;
+    if (name) yield { name, closing, empty: svg[end - 1] === '/', said };
+    at = end + 1;
+  }
+}
+
+/** What `url(#…)` points at, in a tag or a style sheet. */
+const pointed = (said: string) => Array.from(said.matchAll(/url\(\s*["']?#([^\s"'()]+)/gu), ([, id]) => id!);
+/** Whether a tag takes what is in it from view. What its `style` says goes before what else it says. */
+function hides(said: Map<string, string>, restyled: boolean): boolean {
+  // A style sheet may show what the tag alone would hide.
+  let display = restyled ? undefined : said.get('display');
+  for (const one of said.get('style')?.split(';') ?? []) {
+    const [name, value] = one.split(':');
+    if (name!.trim() === 'display') display = value;
+  }
+  return display?.trim().startsWith('none') ?? false;
+}
+
+/**
+ * What an SVG draws of its `<text>`. Typst sets that with the fonts of the page,
+ * so they need its letters too.
+ */
+function writtenIn(svg: string): string {
+  const restyled = /<(?:[\w-]+:)?style/u.test(svg) && svg.includes('display');
+  // The picture in parts that are shown or not as one. Each lists what is shown where it is: parts by number, or by id.
+  const shows: (number | string)[][] = [[]];
+  const ids = new Map<string, number>();
+  const written: [part: number, words: string][] = [];
+  const top = { part: 0, text: false, about: false, style: false };
+  const open = [top];
+  for (const piece of pieces(svg)) {
+    const here = open.at(-1)!;
+    if (typeof piece === 'string') {
+      // What a picture says about itself is not drawn.
+      if (here.text && !here.about) written.push([here.part, piece]);
+      if (here.style) for (const id of pointed(piece)) shows[0]!.push(id);
+      continue;
+    }
+    if (piece.closing) {
+      if (open.length > 1) open.pop();
+      continue;
+    }
+    const { said } = piece;
+    const tag = piece.name.slice(piece.name.indexOf(':') + 1);
+    // What is defined, or taken from view, is drawn only where something points at it.
+    const away = tag === 'defs' || hides(said, restyled);
+    const id = said.get('id');
+    let { part } = here;
+    if (away || id !== undefined) {
+      part = shows.push([]) - 1;
+      if (!away) {
+        shows[here.part]!.push(part);
+        if (!ids.has(id!)) ids.set(id!, part);
+      }
+    }
+    for (const [name, value] of said) {
+      if ((name === 'href' || name === 'xlink:href') && value.startsWith('#')) shows[part]!.push(value.slice(1));
+      else for (const at of pointed(value)) shows[part]!.push(at);
+    }
+    if (!piece.empty) open.push({ part, text: here.text || tag === 'text', about: here.about || tag === 'title' || tag === 'desc' || tag === 'metadata', style: tag === 'style' });
+  }
+  const shown = new Set([0]);
+  for (const part of shown) {
+    for (const next of shows[part]!) {
+      const found = typeof next === 'number' ? next : ids.get(next);
+      if (found !== undefined) shown.add(found);
+    }
+  }
+  return written.filter(([part]) => shown.has(part)).map(([, words]) => words).join('');
+}
+const BOLD = /font-weight\s*[=:]\s*(?:["']\s*)?(?:bold|[6-9]00)/u;
+/** All that is said of `font` at one place, gone through once. */
+const FONT = /(?<![\w-])font\s*:([^;"'{}<>]*)/gu;
+const HEAVY = /(?<![\w.-])(?:bold(?:er)?|[6-9]00)(?![\w.%-])/u;
+/** Said by itself, or among the other words of `font`. */
+const isBold = (svg: string): boolean => BOLD.test(svg) || Array.from(svg.matchAll(FONT)).some(([, said]) => HEAVY.test(said!));
+
+/** The faces that are named in the source, as far as it and the SVG pictures on its pages need them. `needs`: letters that have to have a shape. `lacks`: those no face claims. */
+export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: string, svgs: string[] = []): { fonts: Font[]; needs: string; lacks: string } {
   const named = main.match(/#set text\(font: \((?:\(name: )?"([^"]+)"(?:, covers: "[^"]+"\))?, "([^"]+)"/u);
   const [latin, far] = [named?.[1] ?? 'Inter', named?.[2] ?? 'Noto Sans SC'];
   const fonts: Font[] = [];
@@ -180,7 +324,9 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   const has = (name: string, letter: number) => faces[name]?.['400']?.some((slice) => holds(slice, letter));
   // Formulas have letters of their own.
   const text = main.replace(/(?<!\\)\$[^$]*\$/gu, '');
-  const all = lettersOf(text);
+  const written = svgs.map(writtenIn);
+  const drawn = written.join('');
+  const all = lettersOf(text + drawn);
   // What Latin letters have is left to them, but for the marks both have.
   const others = (text: string) => [...lettersOf(text)].filter((letter) => letter > 0x7F && (letter >= 0x2000 || !has(latin, letter)));
   // One Latin slice alone keeps how its letters go together. Of several that are the same face Typst would take one, and that need not be the one with a to z.
@@ -198,14 +344,17 @@ export function wanted({ faces, cuts }: Pick<Letters, 'faces' | 'cuts'>, main: s
   const heavy = parts(main, /^=+ .*$/gmu, /\*(?:\\.|[^*\\\n])+\*/gu, /#strong\[(?:\\.|[^\]\\])*\]/gu, /table\.header\(.*$/gmu, /weight: "bold"\)\[.*$/gmu, /^#set heading\(numbering: \(\.\.at\)[\s\S]*?^\}\)/gmu);
   apart(latin, latin === 'Geist Mono' ? ['400', '700'] : ['400', '700', '400i', '700i'], all);
   const more = byItself(main);
-  joined(far, '400', others(main + more.plain));
-  joined(far, '700', others(heavy + more.bold));
+  joined(far, '400', others(main + more.plain + drawn));
+  joined(far, '700', others(heavy + more.bold + written.filter((_, index) => isBold(svgs[index]!)).join('')));
   if (far !== 'LXGW WenKai') joined('LXGW WenKai', '400', others(parts(main, /_(?:\\.|[^_\\\n])+_/gu, /#emph\[(?:\\.|[^\]\\])*\]/gu)));
   const code = parts(main, /(`+)[\s\S]+?\1/gu, /#?raw\(.*$/gmu);
   if (code && latin !== 'Geist Mono') apart('Geist Mono', ['400', '700'], lettersOf(code));
   // It has the letters of code, and what the others have not.
-  if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', [...others(code), ...others(main).filter((letter) => !has(latin, letter) && !has(far, letter))]);
+  if (far !== 'Noto Sans SC') joined('Noto Sans SC', '400', [...others(code), ...others(main + drawn).filter((letter) => !has(latin, letter) && !has(far, letter))]);
   if (/(?<!\\)\$/u.test(main)) apart('STIX Two Math', ['400'], [0x61]);
-  const lacks = [...all].filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter))).map((letter) => String.fromCodePoint(letter)).filter((letter) => /\p{L}/u.test(letter)).join('');
-  return { fonts, lacks };
+  const only = (letters: Iterable<number>, what: RegExp) => [...letters].map((letter) => String.fromCodePoint(letter)).filter((letter) => what.test(letter));
+  // Emoji in the text become pictures. Those in an SVG do not.
+  const needs = [...only(all, /\p{L}/u), ...only(lettersOf(drawn), /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u)];
+  const lacks = needs.filter((letter) => ![latin, far, 'Noto Sans SC'].some((name) => has(name, letter.codePointAt(0)!))).join('');
+  return { fonts, needs: needs.join(''), lacks };
 }

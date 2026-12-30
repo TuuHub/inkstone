@@ -154,7 +154,22 @@ A chart to hover over or a small simulation, made by Claude or another assistant
 - Paste its code, or drop the `.jsx` or `.html` file into the text.
 - Or press `/`, choose **Widget** and say what you want. Give that to an agent and paste its answer in the same place.
 
+A widget can also be changed by hand, without its code. Point at it and choose **Change on screen**: drag a thing to move it, pull a corner to size it, double-click words to rewrite them, colour it, delete it, or add text and boxes. **Save** puts your changes into the text and on to what you publish. They stand in a comment at the end of the code, so an agent that changes the widget later keeps them. What is painted on a canvas cannot be taken hold of, and lines do not follow the boxes they join.
+
 A widget runs in a frame of its own: it can neither see nor change the page around it, and it cannot fetch data. Pictures from https addresses work.
+
+## A board
+
+A board is a drawing that people and agents work on at once. Press `/` and choose **Board**. To go back into one, double-click it, or point at it and choose **Edit**.
+
+- **Add** puts things on it, in the look of the rest of Inkstone: shapes for diagrams, sticky notes, tables, checklists, code, formulas, pictures and QR codes, charts, timelines and columns, and the buttons and fields of a screen. A box of your own HTML holds anything else.
+- Most are drawn from their words. Double-click a chart to write its numbers: for a bar, line or pie chart a line each as `name: number`, and for **Chart** a line each as `name | number`. A table has `|` between its cells.
+- Paste or drop a picture onto it, or paste text.
+- Drag to move, pull a corner to size, drag from a point at the edge of a box to another to join them, double-click to write. `Enter` starts a new line; press `Esc` or click elsewhere when you are done.
+- What you change is kept as you go, and is seen at once by whoever else has the board open, with where they are. **Undo** takes back only what you did.
+- A connected agent can draw one and change single things on it while you work.
+
+Readers see it as it was last drawn. They can bring it nearer with two fingers, or with `Ctrl` or `⌘` and the wheel, drag it about, and press it to open it over the whole window.
 
 ## Another language
 

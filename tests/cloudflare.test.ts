@@ -84,7 +84,7 @@ test('every way to deploy takes the same wrangler', () => {
 
 test('what never reaches the app says for itself what the app would', () => {
   const lines = readFileSync(join(import.meta.dir, '../public/_headers'), 'utf8').split('\n').map((line) => line.trim());
-  expect(lines).toEqual(expect.arrayContaining(['/assets/*', 'Cache-Control: public, max-age=31536000, immutable', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']));
+  expect(lines).toEqual(expect.arrayContaining(['/assets/*', 'Cache-Control: public, max-age=31536000, immutable', 'Access-Control-Allow-Origin: *', 'X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer']));
 });
 
 test('what is missing comes to the app, which lets nobody keep that', () => {

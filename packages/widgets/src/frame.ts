@@ -2,10 +2,12 @@
 // page around it, and the colours, letters and names a piece by Claude counts
 // on. The other half of the talk is host.ts:
 //
-//   frame   { is: 'here' }                        read, and can be shown
+//   frame   { is: 'here', board? }                read, and can be shown
+//           { is: 'drawn', board? }               loaded, letters and all
 //           { is: 'size', height, fills?, active? }
 //           { is: 'error', message, line? }
-//   page    { theme: 'light' | 'dark' }
+//           { is: 'large' } { is: 'close' }       a board that asks for the whole window, and to leave it
+//   page    { theme: 'light' | 'dark', opens? }
 //           { height }                            only when measuring; answered with a size
 //
 // The address says the rest: `#theme=dark`, `#measure`.
@@ -123,13 +125,17 @@ const PRELUDE = String.raw`((aware, from) => {
     }
     if (measuring && typeof data.height === 'number') {
       await loaded;
+      await window.__draws;
       for (let tries = 0; tries < 200 && innerHeight !== data.height; tries += 1) await wait(4);
       await wait(24);
       tell('size', { height: height(), fills: fills() });
     }
   });
-  addEventListener('DOMContentLoaded', () => { settle(); tell('here'); }, { once: true });
+  const board = () => (document.querySelector('body > .inkboard') ? { board: true } : {});
+  addEventListener('DOMContentLoaded', () => { settle(); tell('here', board()); }, { once: true });
   if (measuring) return;
+  /* A board is drawn later than the page is loaded, and says so itself. */
+  loaded.then(() => { if (!window.__draws) tell('drawn', board()); });
   addEventListener('load', () => {
     const sizes = new ResizeObserver(() => tell('size', { height: height(), active: touched > 0 && performance.now() - touched < 5000 }));
     const watch = () => { for (const child of document.body.children) sizes.observe(child); };

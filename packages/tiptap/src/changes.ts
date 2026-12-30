@@ -1,7 +1,7 @@
 // Shows in the text itself what is not as it was before.
 
 import { Extension } from '@tiptap/core';
-import { DOMSerializer, type Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { DOMSerializer, Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
@@ -16,6 +16,8 @@ export interface Change {
   inner?: { from: number; to: number };
   /** What was there before, for `removed`. */
   before?: string;
+  /** The blocks that went where this one came. */
+  among?: readonly ProseMirrorNode[];
 }
 
 /** Block by block: which are new, which are not as they were, and where some went. */
@@ -39,8 +41,8 @@ export function findChanges(before: ProseMirrorNode, after: ProseMirrorNode): Ch
         const inner = start === null || !end ? undefined
           // Repeated letters make the two ends cross; the later one wins.
           : { from: from + 1 + start, to: from + 1 + Math.max(start, end.b + Math.max(0, start - Math.min(end.a, end.b))) };
-        changes.push({ from, to, kind: 'changed', inner });
-      } else changes.push({ from, to, kind: 'added' });
+        changes.push({ from, to, kind: 'changed', inner, among: gone });
+      } else changes.push({ from, to, kind: 'added', among: gone });
     });
     if (gone.length > come.length) {
       const at = nextJ < now.length ? starts[nextJ]! : after.content.size;
@@ -147,10 +149,60 @@ function lineBefore(line: ProseMirrorNode, start: number, edits: Edit[], name: s
   return mark;
 }
 
+/** Which of the new took the place of which of the old, among those of one kind. */
+function paired<New extends { node: ProseMirrorNode; pos: number }>(olds: readonly ProseMirrorNode[], news: readonly New[]): Map<ProseMirrorNode, New> {
+  const pairs = new Map<ProseMirrorNode, New>();
+  const taken = new Set<number>();
+  // Those of one name first: one that was put in before them takes the place of none.
+  for (const alike of [(a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type && a.attrs.title === b.attrs.title, (a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type]) {
+    for (const old of olds) {
+      if (pairs.has(old)) continue;
+      const now = news.find(({ node, pos }) => !taken.has(pos) && alike(old, node));
+      if (now) { pairs.set(old, now); taken.add(now.pos); }
+    }
+  }
+  return pairs;
+}
+
+/**
+ * The blocks of one edit that took the place of others of their kind and are
+ * drawn by a view of their own, such as a board: each is told what stood there,
+ * so as to show what is not as it was in it. What is left of `gone` is what none
+ * of them took the place of, and the words of theirs that are no longer there.
+ */
+function redrawnIn(doc: ProseMirrorNode, { from, to, gone }: Edit, kinds: string[]): { drawn: { from: number; to: number; was: ProseMirrorNode }[]; rest: Fragment } {
+  const olds = gone.content.filter((node) => kinds.includes(node.type.name));
+  const news: { node: ProseMirrorNode; pos: number }[] = [];
+  if (olds.length) doc.nodesBetween(from, to, (node, pos) => { if (pos >= from && kinds.includes(node.type.name)) news.push({ node, pos }); return true; });
+  const pairs = paired(olds, news);
+  const rest = gone.content.flatMap((node) => {
+    const now = pairs.get(node);
+    if (!now) return [node];
+    const paragraph = doc.type.schema.nodes.paragraph;
+    return paragraph && node.content.size && !node.content.eq(now.node.content) ? [paragraph.create(null, node.content)] : [];
+  });
+  return { drawn: [...pairs].map(([was, { node, pos }]) => ({ from: pos, to: pos + node.nodeSize, was })), rest: Fragment.fromArray(rest) };
+}
+
+/** By its place, what stood where each of the blocks stands that shows itself what changed. */
+function stoodAt(doc: ProseMirrorNode, changes: readonly Change[], kinds: string[]): Map<number, ProseMirrorNode> {
+  const hunks = new Map<readonly ProseMirrorNode[], { node: ProseMirrorNode; pos: number }[]>();
+  for (const { from, among } of changes) {
+    const node = among && doc.nodeAt(from);
+    if (node && kinds.includes(node.type.name)) hunks.set(among, [...(hunks.get(among) ?? []), { node, pos: from }]);
+  }
+  return new Map([...hunks].flatMap(([olds, news]) => [...paired(olds.filter((node) => kinds.includes(node.type.name)), news)].map(([was, { pos }]) => [pos, was] as const)));
+}
+
+/** What a view of its own is told by. */
+const heldAs = (was: ProseMirrorNode) => ({ held: was.attrs });
+
 interface Found { edits: Edit[]; places: number[] }
 function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, stacked: boolean, options: ChangesOptions): DecorationSet {
-  const { prefix } = options;
-  return DecorationSet.create(doc, edits.flatMap(({ from, to, gone, inline, restyled }, index) => {
+  const { prefix, redrawn, instead } = options;
+  return DecorationSet.create(doc, edits.flatMap((one, index) => {
+    const { from, to, inline, restyled } = one;
+    const { drawn: own, rest: gone } = inline ? { drawn: [], rest: one.gone } : redrawnIn(doc, one, redrawn);
     const edit = String(index);
     const here = places[index] === at ? ` ${prefix}here` : '';
     const drawn: Decoration[] = [];
@@ -166,9 +218,17 @@ function editsDrawn(doc: ProseMirrorNode, { edits, places }: Found, at: number, 
       drawn.push(Decoration.widget(inline ? to : from, () => goneFrom(gone, inline, `${prefix}${inline ? 'cut' : 'cut-block'}${here}`, edit, options), { side: -1, ignoreSelection: true, key: `${edit}${here}` }));
     }
     if (to === from) return drawn;
+    for (const { from: at, to: end, was } of own) {
+      drawn.push(Decoration.node(at, end, { class: `${prefix}redrawn${here}`, 'data-edit': edit }, heldAs(was)));
+      const now = doc.nodeAt(at)!;
+      // Named by both, so that what says how they differ is drawn again when either does.
+      if (instead) drawn.push(Decoration.widget(at, () => instead(was, now) ?? document.createElement('span'), { side: -1, ignoreSelection: true, key: `said ${edit}${here} ${String(was.attrs.src)} ${String(now.attrs.src)}` }));
+    }
     if (inline) return [...drawn, Decoration.inline(from, to, { nodeName: 'ins', class: `${prefix}${restyled ? 'restyled' : 'put'}${here}`, 'data-edit': edit })];
     doc.nodesBetween(from, to, (node, pos) => {
       if (pos < from || pos + node.nodeSize > to) return true;
+      // It says itself what is not as it was, so it is not marked as new.
+      if (own.some((view) => view.from === pos)) return false;
       drawn.push(Decoration.node(pos, pos + node.nodeSize, { class: `${prefix}put-block${here}`, 'data-edit': edit }));
       return false;
     });
@@ -191,12 +251,16 @@ export interface ChangesOptions {
   prefix: string;
   /** What stands for a block that is gone and had no words. */
   deletedBlock: () => string;
+  /** The kinds of block whose own view shows what changed in them. */
+  redrawn: string[];
+  /** What says in words, over such a block, how it differs from the one that stood there. */
+  instead?: (was: ProseMirrorNode, now: ProseMirrorNode) => HTMLElement | null;
 }
 
 export const Changes = Extension.create<ChangesOptions>({
   name: 'changes',
 
-  addOptions: () => ({ prefix: 'ed-', deletedBlock: () => 'Deleted block' }),
+  addOptions: () => ({ prefix: 'ed-', deletedBlock: () => 'Deleted block', redrawn: [] }),
 
   addProseMirrorPlugins() {
     const { options } = this;
@@ -225,7 +289,9 @@ export const Changes = Extension.create<ChangesOptions>({
               last = { doc: state.doc, before, at, stacked, found, set: editsDrawn(state.doc, found, at, stacked, options) };
               return last.set;
             }
-            const decorations = findChanges(before, state.doc).flatMap((change) => {
+            const changes = findChanges(before, state.doc);
+            const stood = stoodAt(state.doc, changes, options.redrawn);
+            const decorations = changes.flatMap((change) => {
               if (change.kind === 'removed') {
                 return [Decoration.widget(change.from, () => {
                   const mark = document.createElement('div');
@@ -234,8 +300,9 @@ export const Changes = Extension.create<ChangesOptions>({
                   return mark;
                 }, { side: -1, ignoreSelection: true })];
               }
+              const was = stood.get(change.from);
               return [
-                Decoration.node(change.from, change.to, { class: `${prefix}changed` }),
+                Decoration.node(change.from, change.to, { class: `${prefix}changed` }, was ? heldAs(was) : {}),
                 ...(change.inner && change.inner.to > change.inner.from ? [Decoration.inline(change.inner.from, change.inner.to, { class: `${prefix}changed-text` })] : []),
               ];
             });

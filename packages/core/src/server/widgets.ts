@@ -7,8 +7,9 @@
 import type { Ask } from '../../../widgets/src/bring.ts';
 import type { Kind } from '../../../widgets/src/code.ts';
 import { renew } from '../../../widgets/src/frame.ts';
-import { policyFor, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
+import { policyShowing, widgetMaker, type Maker } from '../../../widgets/src/make.ts';
 import type { Note } from '../../../widgets/src/notes.ts';
+import { fitted } from '../shared/fitted.ts';
 import { NO_PAGES, type Pages } from './app.ts';
 import type { Database } from './db.ts';
 import { fetchOut } from './face.ts';
@@ -29,7 +30,7 @@ const SCRIPT = /^[a-f0-9]{32}\.js$/u;
 const text = async (stream: ReadableStream<Uint8Array>) => new Response(stream).text();
 
 /** What it is kept as. */
-const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html' };
+const TYPES: Record<Kind, string> = { jsx: 'text/jsx', page: 'text/html', piece: 'text/html', board: 'text/html' };
 /** Never for anything in here, wherever it is sent on to. */
 const ask: Ask = async (address, { headers, signal }) => {
   const found = await fetchOut(address, signal, headers).catch((error: unknown) => { console.error('widget', address, error instanceof Error ? error.message : error); return null; });
@@ -65,9 +66,9 @@ export class Widgets {
   private row = (name: string) => this.db.query<Row, [string]>('SELECT page, title, notes, sizes FROM widgets WHERE name = ?').get(name);
   private describe = (name: string, { title, notes, sizes }: Row): Widget => ({ src: `${this.origin}/media/${name}`, title, notes: JSON.parse(notes) as Note[], sizes: sizes === null ? null : JSON.parse(sizes) as number[] });
 
-  /** Takes in what somebody wrote, or an answer it stands in. Throws what is wrong with it. */
-  async make(said: string, title = ''): Promise<Widget> {
-    const { page, code, kind, title: called, notes } = await this.write(said, title);
+  /** Takes in what somebody wrote, or an answer it stands in. Throws what is wrong with it. `before`: the code of the one it replaces. */
+  async make(said: string, title = '', before = ''): Promise<Widget> {
+    const { page, code, kind, title: called, notes } = await this.write(said, title, before);
     const name = (await this.files.keepOwn(TYPES[kind], new TextEncoder().encode(code))).replace('/media/', '');
     this.db.query(`INSERT INTO widgets (name, page, title, notes) VALUES (?, ?, ?, ?) ON CONFLICT (name) DO UPDATE SET page = excluded.page, notes = excluded.notes`).run(name, page, called, JSON.stringify(notes));
     return this.describe(name, this.row(name)!);
@@ -127,7 +128,13 @@ export class Widgets {
     if (!row) return nothing();
     // For whoever puts the frame there and wants to know how much room it takes.
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
-    return new Response(renew(row.page), {
+    // Somebody is about to change it on the screen: with what takes hold of things in it.
+    const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
+    // A board is set in the letters of the site (tokens.css). It is given how the site asks for Chinese ones, and does it itself before it measures any: only on a computer
+    // without its own, and where there is Chinese on the board or on what it is held against (widgets/parts/board.ts).
+    const board = row.page.includes('<div class="inkboard"></div>');
+    const shown = board ? renew(row.page).replace('<head>', () => `<head><script>window.__chinese=${fitted.toString()}</script>`) : renew(row.page);
+    return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         // What it is in is looked after here, and may be mended.
@@ -136,7 +143,8 @@ export class Widgets {
         'X-Robots-Tag': 'noindex',
         'Referrer-Policy': 'no-referrer',
         // Opened by itself it is as shut in as in a frame.
-        'Content-Security-Policy': policyFor("'self'", `${this.origin}/widget/`),
+        // The pictures on a board are files of this site, which may be one at `http:`.
+        'Content-Security-Policy': policyShowing({ pictures: [`${this.origin}/media/`], site: this.origin }, "'self'", `${this.origin}/widget/`),
       },
     });
   }

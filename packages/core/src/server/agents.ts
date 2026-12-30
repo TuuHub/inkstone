@@ -22,6 +22,7 @@ import { way, withLeave, type Way } from '../shared/may.ts';
 import { hash, may, type Ability, type Agent, type Permission } from './auth.ts';
 import type { Shelf } from './blocks.ts';
 import { blockTools, namedBlocks, ownBlocks } from './block-tools.ts';
+import { refreshBoards } from './boards.ts';
 import { widgetTools } from './widget-tools.ts';
 import type { Widgets } from './widgets.ts';
 import type { Words } from './words.ts';
@@ -180,7 +181,7 @@ const inFields = (post: Post): string => {
 const FRESH_MS = 10 * 60_000;
 
 /** Those that say something in the owner's place, so it is to sound like them. */
-const WORDS = new Set(['create_post', 'edit_post', 'set_post', 'suggest_edits']);
+const WORDS = new Set(['create_post', 'edit_post', 'edit_board', 'set_post', 'suggest_edits']);
 
 const DUE_TROUBLE = {
   changed: 'Somebody who may not publish changed it since. The owner has to look at it first.',
@@ -674,7 +675,7 @@ export class Agents {
   /** Made anew each time: what is on offer follows the settings. */
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
-    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const LANG = string('The post\'s own when left out.', { enum: languages });
     const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
@@ -1207,7 +1208,7 @@ export class Agents {
         description: 'Takes back everything agents changed in a post since the owner last looked, and nothing the owner wrote. With by, only what that one did. With why, only what was done for that. Without post, it goes through every post, and needs by or why.',
         needs: 'write',
         properties: { post: POST, by: { type: 'string', description: 'The name of one agent, yours or another. What the others changed stays.' }, why: string('Only what was changed for this, in the words of agents_changed.') },
-        run: (input) => {
+        run: async (input) => {
           const [whose, why] = [input.by, input.why].map((one) => (one === undefined || one === null ? undefined : String(one)));
           if (input.post === undefined && whose === undefined && why === undefined) throw new Mistake('Say which post. For every post at once, say whose changes with by, or what they were for with why.');
           const one = input.post === undefined ? null : this.owns(this.post(input, agent));
@@ -1218,7 +1219,9 @@ export class Agents {
             const there = [...new Set((one ? [one] : this.posts(agent)).flatMap(({ unread }) => unread?.jobs ?? []).sort((a, b) => b.at.localeCompare(a.at)).map((job) => `${job.by}${job.why ? ` (${job.why})` : ''}`))];
             throw new Mistake(there.length ? `There is nothing of that to take back, only of ${there.slice(0, 12).join(', ')}.${there.length > 1 ? ' Name one of them in by to leave the others alone.' : ''}` : 'There is nothing to take back.');
           }
-          for (const { post } of parts) this.unread.takeBack(post.id, agent.name, whose, why);
+          for (const { post } of parts) {
+            for (const body of this.unread.takeBack(post.id, agent.name, whose, why)) await refreshBoards({ store: this.store, texts: this.texts, widgets: this.widgets }, body, agent.name);
+          }
           const all = parts.flatMap(({ parts: some }) => some);
           // Of one matter, whoever goes from post to post is told what is left.
           const rest = one && why ? into(everywhere).map(({ post: { id, title } }) => ({ id, title })) : [];
@@ -1255,7 +1258,32 @@ export class Agents {
         },
       },
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), rekey: (model, id, by) => void this.guests.keyTo(model, id, true, by), own: this.own, change: this.change }, agent),
-      ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config) : []),
+      ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config, agent.name, {
+        store: this.store, unread: this.unread, why: matterOf,
+        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post),
+        // Asked again after a wait, in which the owner may have put it out or given it less.
+        owned: (input) => {
+          const current = this.currentAgent(agent.id);
+          if (!current || !may(current, 'write')) throw new Mistake('The owner does not let you do that.', 'refused');
+          return this.owns(this.post(input, current));
+        },
+        shown: (input) => {
+          const current = this.currentAgent(agent.id);
+          if (!current || !may(current, 'read')) throw new Mistake('The owner does not let you do that.', 'refused');
+          return this.post(input, current);
+        },
+        writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
+        renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
+        reader: {
+          knows: (body) => {
+            const [had, drawnOf] = [this.seen.boards(agent.id, body), this.seen.drawn(agent.id)];
+            // What it last read of a board says more than the code it once wrote for it.
+            return (board, file) => { const [drawn, read] = [drawnOf(file), had.get(board)]; return drawn || read ? { ...drawn, ...read } : null; };
+          },
+          saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words),
+        },
+        drew: (file, words) => this.seen.drew(agent.id, file, words),
+      }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
     ];
@@ -1414,7 +1442,7 @@ export class Agents {
       const strange = Object.keys(input).find((one) => !Object.hasOwn(verb.schema.properties, one));
       if (strange && verb.held.includes(strange)) return { wrong: `The owner does not let you do that: ${name} with "${strange}".`, why: 'refused' };
       if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(verb.schema.properties).join(', ')}.`);
-      const left = verb.schema.required.find((one) => input[one] === undefined);
+      const left = verb.schema.required?.find((one) => input[one] === undefined);
       if (left) throw new Mistake(`"${left}" is missing.`);
       const steps = verb.steps(input);
       const rules = this.heeds(steps, input.conventions_version ?? (input.version === undefined ? undefined : rulesIn(String(input.version))), agent);
@@ -1432,7 +1460,9 @@ export class Agents {
         waits ||= done.waits === true;
       }
       if (name === 'comment' && values.length > 1) return { value: values, waits };
-      const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
+      // Of several parts, one that had nothing to change does not unsay that another did.
+      const changed = values.some((one) => (one as { changed?: unknown }).changed === true) ? { changed: true } : {};
+      const value = values.length > 1 ? Object.assign({}, ...values, changed) as unknown : values[0];
       return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
     });
   }

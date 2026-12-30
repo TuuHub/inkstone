@@ -1,10 +1,12 @@
 import { expect, test } from 'bun:test';
-import { getSchema, type JSONContent } from '@tiptap/core';
-import { Fragment, type Node } from '@tiptap/pm/model';
+import { getSchema, Node, type JSONContent } from '@tiptap/core';
+import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { EditorState } from '@tiptap/pm/state';
+import type { DecorationSet } from '@tiptap/pm/view';
 import { StarterKit } from '@tiptap/starter-kit';
 
 import { applyHunk, diff, diffLine, splitHunk } from '../src/diff.ts';
-import { countEdits, findChanges, findEdits, placesOf } from '../src/index.ts';
+import { Changes, countEdits, findChanges, findEdits, placesOf, showChanges } from '../src/index.ts';
 
 const schema = getSchema([StarterKit]);
 /** `##` begins a heading, and `*words*` are bold. */
@@ -13,7 +15,7 @@ const line = (said: string): JSONContent => {
   const content = words.split(/(\*[^*]+\*)/u).filter(Boolean).map((text) => (text.startsWith('*') ? { type: 'text', text: text.slice(1, -1), marks: [{ type: 'bold' }] } : { type: 'text', text }));
   return { ...(signs ? { type: 'heading', attrs: { level: signs.length } } : { type: 'paragraph' }), content };
 };
-const doc = (...lines: (string | string[])[]): Node => schema.nodeFromJSON({
+const doc = (...lines: (string | string[])[]): ProseMirrorNode => schema.nodeFromJSON({
   type: 'doc',
   content: lines.map((one) => (typeof one === 'string' ? line(one) : { type: 'bulletList', content: one.map((said) => ({ type: 'listItem', content: [line(said)] })) })),
 });
@@ -55,7 +57,7 @@ test('two lines with little in common are read as two, not letter by letter', ()
 });
 
 test('edits are told at their place in the later text, with what stood there', () => {
-  const told = (was: Node, now: Node) => {
+  const told = (was: ProseMirrorNode, now: ProseMirrorNode) => {
     const edits = findEdits(was, now);
     return { count: countEdits(now, edits), edits: edits.map(({ from, to, gone, restyled }) => [gone.textBetween(0, gone.size), now.textBetween(from, to), restyled]) };
   };
@@ -66,7 +68,7 @@ test('edits are told at their place in the later text, with what stood there', (
 });
 
 test('everything edited in one line is one place', () => {
-  const places = (was: Node, now: Node) => placesOf(now, findEdits(was, now));
+  const places = (was: ProseMirrorNode, now: ProseMirrorNode) => placesOf(now, findEdits(was, now));
   expect(places(doc('Seven, and a lot of rain.', 'Nobody there.'), doc('Six, and a lot of snow.', 'Nobody was there.', 'New.'))).toEqual([0, 0, 1, 2]);
   expect(places(doc(['one', 'two']), doc(['one more', 'two more']))).toEqual([0, 1]);
   expect(places(doc('A.', 'B.'), doc('A.'))).toEqual([0]);
@@ -80,4 +82,33 @@ test('block by block: what is new, what changed and what is gone', () => {
   ]);
   const less = doc('End.');
   expect(findChanges(doc('Boil the water.', 'End.'), less)).toEqual([{ from: 0, to: 0, kind: 'removed', before: 'Boil the water.' }]);
+});
+
+test('a block that shows itself what changed in it is told what stood in its place, and is not said to be gone', () => {
+  // As a board is: one block for the whole of it, which only says where its code lies.
+  const Card = Node.create({ name: 'card', group: 'block', content: 'inline*', addAttributes: () => ({ src: { default: '' }, title: { default: '' } }), parseHTML: () => [], renderHTML: () => ['figure', 0] });
+  const with_ = getSchema([StarterKit, Card]);
+  const of = (...cards: [string, string, string?][]) => with_.nodeFromJSON({ type: 'doc', content: cards.map(([src, title, caption]) => ({ type: 'card', attrs: { src, title }, ...(caption ? { content: [{ type: 'text', text: caption }] } : {}) })) });
+  const shown = (was: ProseMirrorNode, now: ProseMirrorNode, at: number | null = 0) => {
+    const state = EditorState.create({ doc: now, plugins: Changes.config.addProseMirrorPlugins!.call({ options: { prefix: 'ed-', deletedBlock: () => 'Deleted block', redrawn: ['card'] } } as never) });
+    const next = state.apply(state.tr.setMeta(showChanges(was, at ?? undefined).key, showChanges(was, at ?? undefined).meta));
+    const set = next.plugins[0]!.props.decorations!.call(next.plugins[0]!, next) as DecorationSet;
+    return set.find().map((one) => ({ from: one.from, class: (one as unknown as { type: { attrs?: { class: string } } }).type.attrs?.class, held: (one.spec as { held?: { src: string } }).held?.src }));
+  };
+  // Only the drawing: nothing went, and nothing is new.
+  expect(shown(of(['one', 'Plan']), of(['two', 'Plan']))).toEqual([{ from: 0, class: 'ed-redrawn ed-here', held: 'one' }]);
+  // Block by block too, as versions are compared.
+  expect(shown(of(['one', 'Plan']), of(['two', 'Plan']), null)).toEqual([{ from: 0, class: 'ed-changed', held: 'one' }]);
+  // Two of one name are each held against their own, and not against one that stayed.
+  expect(shown(of(['a', 'Plan'], ['b', 'Plan']), of(['c', 'Plan'], ['d', 'Plan']), null).map(({ held }) => held)).toEqual(['a', 'b']);
+  expect(shown(of(['a', 'Plan'], ['b', 'Plan']), of(['a', 'Plan'], ['d', 'Plan']), null).map(({ held }) => held)).toEqual(['b']);
+  // What says the difference in words stands over it, and is named by both so as to be drawn again with either.
+  const said = Changes.config.addProseMirrorPlugins!.call({ options: { prefix: 'ed-', deletedBlock: () => 'Deleted block', redrawn: ['card'], instead: () => null } } as never);
+  const state = EditorState.create({ doc: of(['two', 'Plan']), plugins: said });
+  const next = state.apply(state.tr.setMeta(showChanges(of(['one', 'Plan']), 0).key, showChanges(of(['one', 'Plan']), 0).meta));
+  const set = next.plugins[0]!.props.decorations!.call(next.plugins[0]!, next) as DecorationSet;
+  const over = set.find().filter((one) => one.from === one.to);
+  expect(over.map((one) => [one.from, (one.spec as { key: string }).key])).toEqual([[0, 'said 0 ed-here one two']]);
+  // One that was put in before it takes the place of none.
+  expect(shown(of(['one', 'Plan']), of(['new', 'Other'], ['two', 'Plan'])).map(({ class: name, held }) => [name, held])).toEqual([['ed-put-block ed-here', undefined], ['ed-redrawn ed-here', 'one']]);
 });
