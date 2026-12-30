@@ -120,7 +120,7 @@ test('what was drawn without places has no box on another and no line through on
   await expect.poll(wrong).toEqual([]);
   // Nothing grew past the size it was stored with to hold its words.
   const heights = await shown.locator('.x6-node foreignObject').evaluateAll((all) => Object.fromEntries(all.map((one) => [one.closest('.x6-node')!.getAttribute('data-cell-id')!, Number(one.getAttribute('height'))])));
-  expect(stored.filter(({ id, h }) => h !== undefined && (heights[id] ?? 0) > h + 1).map(({ id }) => id)).toEqual([]);
+  expect(stored.filter(({ id, h }) => h !== undefined && !(heights[id]! <= h + 1)).map(({ id }) => id)).toEqual([]);
 });
 
 // Lines that go out of one thing together, and others that go back: their words had lain on one another.
@@ -205,7 +205,7 @@ test('what the server takes a thing to be tall is what it is drawn', async ({ in
     // Never less, or the notes miss what lies on what; and no more, or they tell of what is not there.
     return items.flatMap((item) => {
       const [taken, is] = [standing({ ...item, h: 0 }).h, drawn[item.id]!];
-      return Math.abs(is - taken) > 4 ? [`${item.kind} ${item.w}: drawn ${is}, taken for ${taken}`] : [];
+      return !(Math.abs(is - taken) <= 4) ? [`${item.kind} ${item.w}: drawn ${is}, taken for ${taken}`] : [];
     });
   }).toEqual([]);
 });

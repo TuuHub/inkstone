@@ -83,7 +83,7 @@ function columns(of: 'bars' | 'trend', text: string): string {
   const cells = data.map((one, i) => {
     const now = values[i]!;
     const mark = of === 'bars' ? `<i style="--at:${at(Math.min(0, now))};--size:${one.value === null ? 0 : share(Math.abs(at(now) - at(0)))}"></i>` : one.value === null ? '' : `<i style="--at:${at(now)}"></i>`;
-    const end = one.value === null ? at(0) : of === 'bars' && now < 0 ? at(now) : at(of === 'bars' ? Math.max(0, now) : now);
+    const end = one.value === null ? at(Math.min(high, Math.max(low, 0))) : of === 'bars' && now < 0 ? at(now) : at(of === 'bars' ? Math.max(0, now) : now);
     return `<div class="ink-col${under(i) ? ' ink-under' : ''}${key(i) ? ' ink-key' : ''}${i < n / 2 ? '' : ' ink-late'}" style="grid-column:${i + 1}" data-tip="${named(one)}">${mark}<b style="--at:${end}">${escaped(one.said)}</b></div>`;
   }).join('');
   const ticks = data.some((one) => one.label) ? data.map((_, i) => {

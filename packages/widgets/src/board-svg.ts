@@ -18,7 +18,7 @@ const numbers = (said = '') => (said.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+
 
 function matrixOf(said = ''): Matrix {
   let out = STILL;
-  for (const [, name, inside] of said.matchAll(/(\w+)\s*\(([^)]*)\)/gu)) {
+  for (const [, name, inside] of said.matchAll(/(?<!\w)(\w+)\s*\(([^()]*)\)/gu)) {
     const [a = 0, b, c, d = 0, e = 0, f = 0] = numbers(inside);
     const turn = (a * Math.PI) / 180;
     const next: Matrix | null = name === 'matrix' ? [a, b ?? 0, c ?? 0, d, e, f] : name === 'translate' ? [1, 0, 0, 1, a, b ?? 0] : name === 'scale' ? [a, 0, 0, b ?? a, 0, 0]
@@ -48,6 +48,23 @@ export const MOST_TAGS = 1500;
 /** Of these looks, those that a thing on a board can have. */
 const sayable = (looks: Looks): Looks => Object.assign({}, ...Object.entries(looks).map(([name, value]) => { try { return looksFrom({ [name]: value }, (what) => { throw new BoardError(what); }); } catch { return {}; } })) as Looks;
 
+/**
+ * The most work one picture is given, in letters looked at, and what a tag costs
+ * beside its letters. A `use` draws again what it names: a small picture whose
+ * copies name one another would else be drawn a million times.
+ */
+const MOST_WORK = 5_000_000;
+const EACH = 100;
+const SPENT = new Error('spent');
+/** A rule for an id is stronger than one for a class, and that than one for a tag. */
+const strength = (name: string) => (name.startsWith('#') ? 2 : name.startsWith('.') ? 1 : 0);
+/** How large letters are that stand among letters of the size `around`. */
+function lettersOf(said: string | undefined, around: number): number {
+  if (said === undefined) return around;
+  const many = Number.parseFloat(said) || 0;
+  return /rem\s*$/u.test(said) ? many * 16 : /em\s*$/u.test(said) ? many * around : /%\s*$/u.test(said) ? (many / 100) * around : many;
+}
+
 /** As wide as a board is good to read in a text (core/src/server/board-notes.ts). */
 const WIDE = 900;
 
@@ -57,17 +74,26 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   const left = new Set<string>();
   const ids = new Set(taken);
   const byId = new Map<string, Tag>();
-  const rules: [RegExp, Style][] = [];
+  const rules: [name: string, said: Style, size: number][] = [];
   (function look(tag: Tag): void {
     if (tag.at.id) byId.set(tag.at.id, tag);
     if (tag.name === 'style') {
-      for (const [, names, inside] of words(tag).replace(/\/\*.*?\*\//gsu, '').matchAll(/([^{}]+)\{([^{}]*)\}/gu)) {
+      // Cut at the braces, not searched for: a long run without them would be gone through once from each of its letters.
+      for (const block of words(tag).replace(/\/\*[\s\S]*?(?:\*\/|$)/gu, '').split('}').slice(0, -1)) {
+        const open = block.lastIndexOf('{');
+        if (open < 0) continue;
+        const said = declared(block.slice(open + 1));
+        const size = 1 + Object.keys(said).length;
         // By a tag, a class or an id alone, which is how a picture is written.
-        for (const name of names!.split(',').map((one) => one.trim())) if (/^[.#]?[\w-]+$/u.test(name)) rules.push([new RegExp(`(?:^| )${name.replace('.', '\\.')}(?: |$)`, 'u'), declared(inside)]);
+        for (const name of block.slice(block.lastIndexOf('{', open - 1) + 1, open).split(',').map((one) => one.trim())) if (/^[.#]?[\w-]+$/u.test(name)) rules.push([name, said, size]);
       }
     }
     for (const one of tag.inside) if (typeof one !== 'string') look(one);
   })(root);
+  rules.sort(([a], [b]) => strength(a) - strength(b));
+  const ruled = rules.reduce((sum, [, , size]) => sum + size, 0);
+  let work = 0;
+  const spend = (much: number) => { work += much; if (work > MOST_WORK) throw SPENT; };
   const named = (said?: string): string => {
     const clean = said?.slice(0, 60).replace(/[^\p{L}\p{N}_-]/gu, '-');
     let id = clean && !ids.has(clean) && !(clean in {}) ? clean : '';
@@ -77,13 +103,17 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   };
 
   const own = (tag: Tag, handed: Style): Style => {
-    const about = `${tag.name} ${(tag.at.class ?? '').split(/\s+/u).map((one) => `.${one}`).join(' ')} ${tag.at.id ? `#${tag.at.id}` : ''}`;
-    return { ...Object.fromEntries(HANDED.flatMap((name) => (handed[name] === undefined ? [] : [[name, handed[name]!]]))), ...tag.at, ...Object.assign({}, ...rules.filter(([is]) => is.test(about)).map(([, said]) => said)) as Style, ...declared(tag.at.style) };
+    spend(EACH + ruled);
+    const about = new Set([tag.name, ...(tag.at.class ?? '').split(/\s+/u).map((one) => `.${one}`), ...(tag.at.id ? [`#${tag.at.id}`] : [])]);
+    const out: Style = { ...Object.fromEntries(HANDED.flatMap((name) => (handed[name] === undefined ? [] : [[name, handed[name]!]]))), ...tag.at, ...Object.assign({}, ...rules.filter(([name]) => about.has(name)).map(([, said]) => said)) as Style, ...declared(tag.at.style) };
+    // What is said of it and what stands in it is gone through each time it is drawn, so also what was handed down.
+    spend(Object.values(out).reduce((sum, value) => sum + value.length + 1, 0) + tag.inside.reduce((sum, one) => sum + (typeof one === 'string' ? one.length : 1), 0));
+    return out;
   };
   /** A paint as a thing says it: with how much of it is seen, and a gradient in one line. */
   const paint = (said: string | undefined, share: string | undefined, style: Style, without: string): string => {
     if (said === undefined) return without;
-    const link = /^url\(\s*["']?#([^"')]+)["']?\s*\)/u.exec(said)?.[1];
+    const link = /^url\(\s*["']?#([^"')\s]+)["']?\s*\)/u.exec(said)?.[1];
     if (link) {
       const tag = byId.get(link);
       const next = tag && byId.get((tag.at.href ?? tag.at['xlink:href'] ?? '').slice(1));
@@ -113,9 +143,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
     // What a browser passes over is no reason to refuse the rest of the picture.
     try { items.push(itemFrom(item) as Node); } catch { left.add('a shape that is out of bounds'); }
   };
-  const outline = (d: string, matrix: Matrix, id: string | undefined, looks: Looks): [number, number][] => {
-    const path = Path.parse(d);
-    const said = path.serialize();
+  const traced = (d: string, matrix: Matrix, id: string | undefined, looks: Looks): [number, number][] => {
+    const said = Path.parse(d).serialize();
     if (!said || /NaN|undefined/u.test(said)) return [];
     // What comes back is of straight lines and curves alone, all of them from the corner of the picture.
     const points: [number, number][] = [];
@@ -135,7 +164,16 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
     return points;
   };
 
+  const outline = (...shape: Parameters<typeof traced>): [number, number][] => {
+    // A letter of an outline is many times the work of any other.
+    spend(4 * shape[0].length);
+    // Numbers past the largest there is throw, and one such outline is no reason to lose the rest.
+    try { return traced(...shape); } catch { left.add('a path that cannot be read'); return []; }
+  };
+
+  const several = root.inside.filter((one) => typeof one !== 'string' && !/^(?:defs|style|title|desc)$/iu.test(one.name)).length > 1;
   function walk(tag: Tag, handed: Style, matrix: Matrix, seen: number, group: string | undefined, deep: number): void {
+    spend(EACH);
     if (deep > 40 || /^(?:defs|style|title|desc|metadata|symbol|clipPath|mask|marker|linearGradient|radialGradient|filter|pattern|script)$/iu.test(tag.name)) return;
     const style = own(tag, handed);
     if (style.display === 'none' || style.visibility === 'hidden') return;
@@ -203,8 +241,6 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
       }
       case 'text': {
         const letters = of('font-size', 16);
-        const face = (style['font-family'] ?? '').toLowerCase();
-        const weight = { bold: 700, bolder: 700, normal: 400, lighter: 300 }[style['font-weight'] ?? 'normal'] ?? (Number(style['font-weight']) || 400);
         // Each piece that says where it stands is one of its own, and what goes on after it belongs to it.
         const lines: { said: string; x: number; y: number; style: Style }[] = [];
         let [tx, ty] = [of('x'), of('y')];
@@ -213,16 +249,18 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
           const stands = first || one.at.x !== undefined || one.at.y !== undefined || one.at.dy !== undefined;
           if (!first && one.at.x !== undefined) tx = Number.parseFloat(one.at.x) || 0;
           if (!first && one.at.y !== undefined) ty = Number.parseFloat(one.at.y) || 0;
-          tx += shift('dx', letters);
-          ty += shift('dy', letters);
+          tx += shift('dx', Number(is['font-size']));
+          ty += shift('dy', Number(is['font-size']));
           if (stands) lines.push({ said: '', x: tx, y: ty, style: is });
-          for (const inner of one.inside) { if (typeof inner === 'string') lines.at(-1)!.said += inner; else if (inner.name === 'tspan') read(inner, own(inner, is), false); }
-        })(tag, style, true);
+          for (const inner of one.inside) { if (typeof inner === 'string') lines.at(-1)!.said += inner; else if (inner.name === 'tspan') { const its = own(inner, is); read(inner, { ...its, 'font-size': String(lettersOf(its['font-size'], Number(is['font-size']))) }, false); } }
+        })(tag, { ...style, 'font-size': String(letters) }, true);
         const several = lines.filter(({ said }) => said.trim()).length > 1;
         for (const line of lines) {
           const said = line.said.replace(/\s+/gu, ' ').trim();
           if (!said) continue;
-          const em = letters * size;
+          const em = Number(line.style['font-size']) * size;
+          const face = (line.style['font-family'] ?? '').toLowerCase();
+          const weight = { bold: 700, bolder: 700, normal: 400, lighter: 300 }[line.style['font-weight'] ?? 'normal'] ?? (Number(line.style['font-weight']) || 400);
           const wide = Math.max(4, lengthOf(said, em, em * (face.includes('mono') ? 0.6 : 0.54)));
           const align = { middle: 'center', end: 'right' }[line.style['text-anchor'] ?? 'start'] as 'center' | 'right' | undefined;
           const base = line.style['dominant-baseline'] ?? line.style['alignment-baseline'] ?? '';
@@ -252,7 +290,7 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
       case 'g': case 'a': case 'svg': case 'switch': {
         const tags = tag.inside.filter((one): one is Tag => typeof one !== 'string');
         // What is held together is held in the hand together: the outermost, but not the one that holds all of the picture.
-        const holds = tag.name === 'g' && !group && tags.length > 1 && (deep > 1 || root.inside.filter((one) => typeof one !== 'string' && !/^(?:defs|style|title|desc)$/iu.test(one.name)).length > 1);
+        const holds = tag.name === 'g' && !group && tags.length > 1 && (deep > 1 || several);
         const own = holds ? (tag.at.id ?? `${prefix}-group-${items.length + 1}`).slice(0, 80) : group;
         for (const one of tags) walk(one, style, now, opacity, own, deep + 1);
         return;
@@ -265,8 +303,19 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   const view = numbers(root.at.viewBox ?? root.at.viewbox);
   const [vx = 0, vy = 0, vw = Number.parseFloat(root.at.width ?? '') || 300, vh = Number.parseFloat(root.at.height ?? '') || 150] = view;
   const wide = w ?? Math.min(WIDE, root.at.width?.endsWith('%') ? vw : Number.parseFloat(root.at.width ?? '') || vw);
-  const s = wide / vw;
-  void vh;
-  walk({ ...root, at: Object.fromEntries(Object.entries(root.at).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'x' && name !== 'y')) }, {}, [s, 0, 0, s, x - vx * s, y - vy * s], 1, undefined, 0);
+  // Where its window has another shape than what it shows, it stands in it as a browser puts it.
+  const [across, high] = [root.at.width, root.at.height].map((said) => /^\s*(\d*\.?\d+)\s*([a-z]*)\s*$/iu.exec(said ?? ''));
+  const tall = view.length && across && high && across[2] === high[2] && Number(across[1]) ? (wide * Number(high[1])) / Number(across[1]) : (wide * vh) / vw;
+  const said = root.at.preserveAspectRatio ?? '';
+  const [sx, sy] = [wide / vw, tall / vh];
+  const [kx, ky] = /\bnone\b/u.test(said) ? [sx, sy] : Array<number>(2).fill((/\bslice\b/u.test(said) ? Math.max : Math.min)(sx, sy)) as [number, number];
+  const lies = (part: string | undefined) => (part === 'Min' ? 0 : part === 'Max' ? 1 : 0.5);
+  const [, atX, atY] = /x(Min|Mid|Max)Y(Min|Mid|Max)/u.exec(said) ?? [];
+  try {
+    walk({ ...root, at: Object.fromEntries(Object.entries(root.at).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'x' && name !== 'y')) }, {}, [kx, 0, 0, ky, x + (wide - vw * kx) * lies(atX) - vx * kx, y + (tall - vh * ky) * lies(atY) - vy * ky], 1, undefined, 0);
+  } catch (error) {
+    if (error !== SPENT) throw error;
+    left.add('what is drawn over and over');
+  }
   return { items, notes: left.size ? [`Of the SVG this is left out or drawn plainer: ${[...left].slice(0, 8).join(', ')}.`] : [] };
 }
