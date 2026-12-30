@@ -243,10 +243,12 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     const part = same(base.parts?.[name], mine.parts?.[name]) ? theirs.parts?.[name] : mine.parts?.[name];
     if (part) parts[name] = part;
   }
+  // Every definition there was, for the items: one may have taken away what the other put an item of in.
+  const known = { ...base.parts, ...theirs.parts, ...mine.parts, ...parts };
   const out: Item[] = [];
   for (const item of theirs.items) {
     const [before, now] = [was.get(item.id), my.get(item.id)];
-    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, parts) : now);
+    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, known) : now);
   }
   // What only I have: what I put in, and what I changed that they took away, with the lines that hold on to it.
   const kept = new Set<string>();
@@ -265,6 +267,8 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     const under = mine.items.slice(0, index).findLast((one) => out.some((other) => other.id === one.id));
     out.splice(under ? out.findIndex((one) => one.id === under.id) + 1 : 0, 0, taken!);
   }
+  // A definition stays as long as something is of it.
+  for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
   return whole(out, parts, base.id ?? theirs.id ?? mine.id);
 }
 

@@ -24,6 +24,7 @@ export default {
     { model: 'board.tear.ts', file: LIVE, right: ", ['outline', 'd', 'view']]", wrong: ']', finds: 'an-outline-is-of-one-hand' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: "if (key === 'text') out[key] =", wrong: "if (key === 'words') out[key] =", finds: 'no-words-are-dropped' },
+    { model: 'board-merge.exhaust.ts', file: BOARD, right: 'for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;', wrong: '', finds: 'what-comes-of-it-is-a-board' },
     { model: 'board-merge.exhaust.ts', file: ROWS, right: 'const row = same && to.row > from.row ? to.row - 1 : to.row;', wrong: 'const { row } = to;', finds: 'a-row-goes-where-it-is-put' },
     { model: 'board-safe.fuzz.ts', file: BOARD, right: ".replace(/</gu, '\\\\u003c');", wrong: ';', finds: 'the-code-ends-no-tag' },
     { model: 'board-safe.fuzz.ts', file: KIND, right: "text.replace(/[&<>\"]/gu,", wrong: "text.replace(/[&>\"]/gu,", finds: 'nothing-runs' },
