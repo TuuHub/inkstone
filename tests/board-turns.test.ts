@@ -50,7 +50,7 @@ function open() {
     }))!, 'owner');
   };
   const finish = async () => { for (let round = 0; round < 6; round += 1) { for (const made of waiting.splice(0)) made(); await settle(); } };
-  const card = () => readLive(store.doc('post-turns').getMap(liveName('b')))!.items[0]!.text;
+  const card = () => readLive(store.doc('post-turns').getMap(liveName('b')))!.items[0]!.text ?? '';
   const change = (text: string) => changeBoard(boards, 'post-turns', 'b', { items: [{ id: 'c', text }] }, 'wren', undefined, reader);
   return { boards, reader, owner, finish, card, change };
 }
