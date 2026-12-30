@@ -354,7 +354,7 @@ void (async () => {
   // It may have been said before the letters had come.
   if (asked !== undefined) await ask(asked);
   // Now it is there to be seen, with what is marked on it.
-  if (!measuring) tell('drawn');
+  if (!measuring) parent.postMessage({ type: 'inkstone-widget', is: 'drawn', board: true }, '*');
   let [wide, high] = [innerWidth, innerHeight];
   const again = () => {
     if (innerWidth === wide && (!large || innerHeight === high)) return;
