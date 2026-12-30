@@ -1,4 +1,4 @@
-// An agent that reads a board while a change of its own is under way.
+// An agent that reads a board, or sends another change, while a change of its own is under way.
 
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
@@ -15,7 +15,8 @@ import { changeIn } from '#merge/yjs.ts';
 
 const settle = async () => { for (let turn = 0; turn < 8; turn += 1) await new Promise((resolve) => setImmediate(resolve)); };
 
-test('what it reads meanwhile is not taken for what it wrote on', async () => {
+/** A post with a board of one card, whose pictures are made when `finish` says. */
+function open() {
   const store = new Store(openDatabase(':memory:'));
   const texts = new Texts([]);
   const codes = new Map<string, string>();
@@ -36,22 +37,48 @@ test('what it reads meanwhile is not taken for what it wrote on', async () => {
     texts.fragment(first).push([node]);
   })!, 'owner');
   let known: Words | null = null;
-  const reader: Reader = { knew: () => known, saw: (_, __, words) => { known = words; } };
+  const reader: Reader = { knows: () => { const at = known; return () => at; }, saw: (_, __, words) => { known = words; } };
+  /** The owner writes in the card. */
+  const owner = (text: string) => {
+    const doc = store.doc('post-turns');
+    const map = doc.getMap(liveName('b'));
+    store.write('post-turns', changeIn(doc, () => doc.transact(() => {
+      const board = joinLive(map, code);
+      writeLive(map, { ...board, items: board.items.map((item) => ({ ...item, text })) });
+    }))!, 'owner');
+  };
+  const finish = async () => { for (let round = 0; round < 6; round += 1) { for (const made of waiting.splice(0)) made(); await settle(); } };
+  const card = () => readLive(store.doc('post-turns').getMap(liveName('b')))!.items[0]!.text;
+  const change = (text: string) => changeBoard(boards, 'post-turns', 'b', { items: [{ id: 'c', text }] }, 'wren', undefined, reader);
+  return { boards, reader, owner, finish, card, change };
+}
 
+test('what it reads meanwhile is not taken for what it wrote on', async () => {
+  const { boards, reader, owner, finish, card, change } = open();
   await readBoard(boards, 'post-turns', 'b', reader);
-  const changed = changeBoard(boards, 'post-turns', 'b', { items: [{ id: 'c', text: 'Rice\nBeans' }] }, 'wren', undefined, reader);
+  const changed = change('Rice\nBeans');
   await settle();
-  const doc = store.doc('post-turns');
-  const map = doc.getMap(liveName('b'));
-  store.write('post-turns', changeIn(doc, () => doc.transact(() => {
-    const board = joinLive(map, code);
-    writeLive(map, { ...board, items: board.items.map((item) => ({ ...item, text: 'Rice\nSalt' })) });
-  }))!, 'owner');
+  owner('Rice\nSalt');
   const read = readBoard(boards, 'post-turns', 'b', reader);
   await settle();
-  for (let round = 0; round < 6; round += 1) { for (const made of waiting.splice(0)) made(); await settle(); }
+  await finish();
   // It is told that somebody wrote where it would, or both stand there.
   await changed.catch(() => {});
   await read;
-  expect(readLive(store.doc('post-turns').getMap(liveName('b')))!.items[0]!.text).toContain('Salt');
+  expect(card()).toContain('Salt');
+});
+
+test('what an earlier change learns is not taken for what the next one was written on', async () => {
+  const { boards, reader, owner, finish, card, change } = open();
+  await readBoard(boards, 'post-turns', 'b', reader);
+  const first = change('Rice\nBeans');
+  await settle();
+  owner('Rice\nSalt');
+  // Sent before the first was answered, so without having heard of the salt.
+  const second = change('Rice\nPeas');
+  await settle();
+  await finish();
+  await first.catch(() => {});
+  await second.catch(() => {});
+  expect(card()).toContain('Salt');
 });

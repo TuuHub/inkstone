@@ -69,8 +69,13 @@ export class Seen {
   }
   looked = (agent: string, id: string): Look | null => this.kept(agent, `${id}:fields`);
 
-  /** The words it last had before it on a board of a text. */
-  board = (agent: string, body: string, board: string): Words | null => this.kept(agent, `${body}:board:${board}`);
+  /** The words it last had before it on each board of a text. */
+  boards(agent: string, body: string): Map<string, Words | null> {
+    const from = `${body}:board:`;
+    // All that begin so: `;` comes right after `:`.
+    const rows = this.db.query<{ body: string; blocks: string }, [string, string, string]>('SELECT body, blocks FROM seen WHERE agent = ? AND body >= ? AND body < ?').all(agent, from, `${body}:board;`);
+    return new Map(rows.map((row) => [row.body.slice(from.length), JSON.parse(row.blocks) as Words | null]));
+  }
   sawBoard(agent: string, body: string, board: string, words: Words): void {
     // Where a row holds no more, the board is taken as never read.
     const most = (this.db.most ?? Infinity) - BESIDE;

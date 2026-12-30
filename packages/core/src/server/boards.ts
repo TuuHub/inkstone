@@ -25,7 +25,8 @@ export interface Boards { store: Store; texts: Texts; widgets: Widgets }
 export type Words = Record<string, { text?: string; code?: string }>;
 /** What one agent last had before it of the words on a board. */
 export interface Reader {
-  knew: (body: string, board: string) => Words | null;
+  /** Of each board of a text, as it is this moment: what the agent learns later is not in it. */
+  knows: (body: string) => (board: string) => Words | null;
   saw: (body: string, board: string, words: Words) => void;
 }
 const WRITTEN = ['text', 'code'] as const;
@@ -179,7 +180,7 @@ async function inTurn<Value>(body: string, work: () => Promise<Value>): Promise<
 
 /** The board as it is this moment: what people have on their canvas, or else the code in the text. */
 export const readBoard = (boards: Boards, body: string, which: string, reader?: Reader): Promise<string> =>
-  // Where it counts as seen, only after the changes sent before it: none of those was written on what this shows.
+  // Where it counts as seen, only after the changes sent before it, so that it shows what they did.
   (reader ? inTurn(body, () => read(boards, body, which, reader)) : read(boards, body, which));
 
 async function read({ store, texts, widgets }: Boards, body: string, which: string, reader?: Reader): Promise<string> {
@@ -214,9 +215,10 @@ export interface Changed { id: string; src: string; now?: Words; covers?: string
 /**
  * Changes a board in a text, naming only what changes, and writes nothing where
  * that is how it already is. `still`: asked once more after the last wait, and
- * throws where the change may no longer be made.
+ * throws where the change may no longer be made. `had`: what the agent knew when
+ * it sent this. It has not heard of what it asked for before and still waits for.
  */
-export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by, still, reader));
+export const changeBoard = (boards: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader, had = reader?.knows(body)): Promise<Changed> => inTurn(body, () => change(boards, body, which, said, by, still, reader, had));
 
 /**
  * Takes the pictures anew of the boards of a text whose picture does not say
@@ -243,7 +245,7 @@ function changedOf(was: Board, now: Board): string[] {
 }
 
 /** `said` null: nothing is changed, only the picture brought up to the map. */
-async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader): Promise<Changed> {
+async function change({ store, texts, widgets }: Boards, body: string, which: string, said: unknown, by: string, still?: () => void, reader?: Reader, had?: ReturnType<Reader['knows']>): Promise<Changed> {
   const codes: Codes = new Map();
   await fetched(widgets, codes, [widgetName(which) ?? '']);
   let picture = { code: '', src: '' };
@@ -254,7 +256,9 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
       const board = pick(standing(texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
-      const knew = said === null ? null : reader?.knew(body, board.id) ?? null;
+      const knew = said === null ? null : had?.(board.id) ?? null;
+      // Changes it sent before this one may have told it more by now: that is added to, never written on.
+      const latest = () => reader?.knows(body)(board.id) ?? null;
       const work = () => {
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;
@@ -262,7 +266,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         const meant = against(knew ?? {}, live, drawn.said);
         if (Object.keys(meant.clashed).length) {
           // It has been told how that stands, and its next change is made on it.
-          const all = { ...knew };
+          const all = { ...latest() };
           for (const [id, words] of Object.entries(meant.clashed)) all[id] = { ...all[id], ...words };
           reader!.saw(body, board.id, all);
           throw new BoardError(sayClash(meant.clashed));
@@ -280,7 +284,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       /** What the agent is told beside the change, and what it has read with that. */
       const heard = (): Pick<Changed, 'now' | 'notes'> => {
         if (!meant) return {};
-        reader?.saw(body, board.id, learned(knew, meant.said));
+        reader?.saw(body, board.id, learned(latest(), meant.said));
         return { ...(Object.keys(meant.told).length ? { now: meant.told } : {}), ...(notes.length ? { notes: [...notes] } : {}) };
       };
       if (boardCode(next) === (said === null ? boardCode({ ...boardFrom(board.code), id: board.id }) : boardCode(was))) return { id: board.id, src: String(board.places[0]!.getAttribute('src')), ...heard() };

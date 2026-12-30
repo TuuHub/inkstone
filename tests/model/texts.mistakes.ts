@@ -11,8 +11,8 @@ export default {
   mistakes: [
     // What the agent says of a card is written over what the owner wrote in it and it never saw.
     { model: 'board-agent.tear.ts', file: BOARDS, right: 'const meant = against(knew ?? {}, live, drawn.said);', wrong: 'const meant = against({}, live, drawn.said);', finds: 'no-word-of-the-owner-is-lost' },
-    // What it reads while a change of it is under way is taken for what that change was written on.
-    { model: 'board-agent.tear.ts', file: BOARDS, right: '(reader ? inTurn(body, () => read(boards, body, which, reader)) : read(boards, body, which));', wrong: 'read(boards, body, which, reader);', finds: 'no-word-of-the-owner-is-lost' },
+    // What an earlier change of it learned is taken for what the next one, already sent, was written on.
+    { model: 'board-agent.tear.ts', file: BOARDS, right: 'const knew = said === null ? null : had?.(board.id) ?? null;', wrong: 'const knew = said === null ? null : reader?.knows(body)(board.id) ?? null;', finds: 'no-word-of-the-owner-is-lost' },
     // Its right is taken while the picture is made, and nobody asks again.
     { model: 'board-agent.tear.ts', file: BOARDS, right: 'still?.();\n      const old', wrong: 'void still;\n      const old', finds: 'a-right-taken-away-stays' },
     // The view without an agent keeps the picture that shows what it wrote.

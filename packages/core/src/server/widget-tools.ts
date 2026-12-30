@@ -108,9 +108,11 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const body = bodyId(post, langOf(input, post));
         writing(post.id);
         const which = String((input.board as { id?: unknown } | null)?.id ?? '');
+        // Taken now: what it asked for before may be answered while the board is read.
+        const had = reader.knows(body);
         // Only for its fields: without the reader, so that the agent is not taken to have seen these words.
         const gone = checkChange(input.board, await readBoard(boards, body, which));
-        const { id, src, own, now, covers, notes = [] } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader);
+        const { id, src, own, now, covers, notes = [] } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader, had);
         if (own) {
           unread.noteBody(post.id, body, own.before, own.update, by, why(input), true);
           renamed(body, own.was, src);

@@ -11,8 +11,6 @@
 // Bounds: two cards to begin with, two agents, journeys of sixteen steps.
 // Not here: the canvas and what two people do on it (board.tear.ts), when the canvas takes a picture
 // (board-picture.tear.ts), making the picture itself, the tools an agent calls (tests/widgets.test.ts).
-// An agent that sends a change before it has heard of what it asked for earlier: that one is taken
-// as written on the answer to it, and may replace what the owner wrote in the same card meanwhile.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
@@ -73,7 +71,7 @@ function open() {
   })!;
   store.write(POST, made, 'owner');
   const known = new Map<Agent, Words>();
-  const reader = (who: Agent): Reader => ({ knew: () => known.get(who) ?? null, saw: (_, __, words) => { known.set(who, words); } });
+  const reader = (who: Agent): Reader => ({ knows: () => { const at = known.get(who) ?? null; return () => at; }, saw: (_, __, words) => { known.set(who, words); } });
   return {
     db, store, codes, texts, widgets, keep, waiting, reader, known,
     unread: new UnreadEdits(store),
@@ -89,8 +87,6 @@ function open() {
     had: new Map<Agent, Set<string>>(),
     wrong: [] as [string, string][],
     busy: new Set<Promise<unknown>>(),
-    /** Who has asked for something and not heard of it yet, and how often. */
-    asking: new Map<Agent, number>(),
   };
 }
 type World = ReturnType<typeof open>;
@@ -108,21 +104,14 @@ const words = (items: Item[]) => items.flatMap(({ text }) => wordsIn(text));
 const next = (world: World, letter: string) => `${letter}${String(world.count += 1).padStart(3, '0')}`;
 
 /** What an agent asks for, which may have to wait for a picture. */
-function start(world: World, work: () => Promise<unknown>, after: () => void = () => {}): void {
-  const under = work().catch((error: unknown) => { if (!(error instanceof Mistake)) world.wrong.push(['it-does-not-break', String(error)]); }).finally(after);
+function start(world: World, work: () => Promise<unknown>): void {
+  const under = work().catch((error: unknown) => { if (!(error instanceof Mistake)) world.wrong.push(['it-does-not-break', String(error)]); });
   world.busy.add(under);
   void under.then(() => world.busy.delete(under));
 }
 
-/** Counts what is asked for, and gives what to do once it is answered. */
-function waits(world: World, who: Agent): () => void {
-  world.asking.set(who, (world.asking.get(who) ?? 0) + 1);
-  return () => { world.asking.set(who, world.asking.get(who)! - 1); };
-}
-
 function ask(world: World, who: Agent, items: object[], word: string | null, gone: string[]): void {
   const still = () => { if (world.had.has(who)) throw new Mistake('You may not any more.'); };
-  const heard = waits(world, who);
   start(world, async () => {
     const { own } = await changeBoard(world.boards, POST, 'b', { items }, who, still, world.reader(who));
     if (!own) return;
@@ -132,7 +121,7 @@ function ask(world: World, who: Agent, items: object[], word: string | null, gon
       if (!words(boardFrom(pictured(world)).items).includes(word)) world.wrong.push(['the-picture-holds-the-change', `${word}: ${pictured(world)}`]);
     }
     for (const lost of gone) if (world.mine.has(lost)) world.given.add(lost);
-  }, heard);
+  });
 }
 
 async function move(world: World, act: Act): Promise<void> {
@@ -183,8 +172,7 @@ async function move(world: World, act: Act): Promise<void> {
   }
   const { who } = act;
   if (act.op === 'revoke') { if (!world.had.has(who)) world.had.set(who, new Set(words(board(world)))); return; }
-  if (act.op === 'read') { if (!world.had.has(who)) start(world, () => readBoard(world.boards, POST, 'b', world.reader(who)), waits(world, who)); return; }
-  if (world.asking.get(who)) return;
+  if (act.op === 'read') { if (!world.had.has(who)) start(world, () => readBoard(world.boards, POST, 'b', world.reader(who))); return; }
   if (act.op === 'add') {
     const word = next(world, who[0]!);
     world.by.set(word, who);
