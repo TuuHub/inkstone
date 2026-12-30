@@ -16,6 +16,16 @@ test('Markdown becomes HTML that needs nothing else', () => {
   expect(cardStyles(html)).not.toContain('.kg-gallery-card');
 });
 
+test('a mark goes out as its letters, whatever was put on them', () => {
+  const html = (markdown: string) => texts.html(texts.fromMarkdown(markdown));
+  const link = '[7](https://example.com/7)';
+  expect(html(`[!entry id=${link}]`)).toBe('<p>[!entry id=7]</p>');
+  expect(html(`- one\n\n  **[!entry** id=${link}]`)).toContain('<p>[!entry id=7]</p>');
+  // Among other words, and as an example of itself, it is not one.
+  expect(html(`See [!entry id=${link}]`)).toContain('<a href="https://example.com/7">7</a>');
+  expect(html('`[!entry id=7]`')).toBe('<p><code>[!entry id=7]</code></p>');
+});
+
 test('JSON is the text itself', () => {
   const doc = texts.fromMarkdown('甲**乙：**丙\n\n- [ ] 带伞');
   expect(texts.fromJSON(doc.toJSON()).eq(doc)).toBe(true);

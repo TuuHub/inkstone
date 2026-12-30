@@ -13,6 +13,8 @@ const cell = (tag: 'td' | 'th') => ({ node, children }: { node: ProseMirrorNode;
 };
 
 import { isAlign } from './align.ts';
+import { isMark } from './directives.ts';
+import { plainText } from './markdown.ts';
 import { drawMaths } from './maths.ts';
 import { citeHtml, countHtml, listHtml, numbered, numberHtml, readPaper, type Paper } from './paper.ts';
 import { PAYWALL_SIGN } from './paywall-sign.ts';
@@ -29,10 +31,22 @@ export function untrailed(blocks: JSONContent[]): JSONContent[] {
   return content;
 }
 
+/**
+ * A mark is read letter by letter, so the letters are all that goes out: a link
+ * left on its number, or bold, would come between them. In code it is there to be seen.
+ */
+const lettersOfMarks = (blocks: JSONContent[]): JSONContent[] => blocks.map((block) => {
+  const { type, content } = block;
+  if (!content) return block;
+  if (type !== 'paragraph') return { ...block, content: lettersOfMarks(content) };
+  if (!content.some(({ marks }) => marks?.length) || content.some((child) => child.marks?.some((mark) => mark.type === 'code')) || !isMark(plainText(block))) return block;
+  return { ...block, content: content.map(({ marks: _, ...child }) => child) };
+});
+
 export const markupOf = (extensions: Extensions): Markup => {
   // The renderer would make one for each part of a text.
   let schema: Schema | undefined;
-  return (blocks, paper = readPaper(blocks), whole = false) => rendered(extensions, ProseMirrorNode.fromJSON(schema ??= getSchema(extensions), { type: 'doc', content: untrailed(blocks) }), paper, whole);
+  return (blocks, paper = readPaper(blocks), whole = false) => rendered(extensions, ProseMirrorNode.fromJSON(schema ??= getSchema(extensions), { type: 'doc', content: lettersOfMarks(untrailed(blocks)) }), paper, whole);
 };
 
 const rendered = (extensions: Extensions, content: ProseMirrorNode, paper: Paper, whole: boolean): string => {

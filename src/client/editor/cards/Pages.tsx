@@ -3,7 +3,7 @@ import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
 import * as React from 'react';
 
 import { BookmarkNode, EmbedNode, frameStyle, type LinkFace, type Width } from '#text/cards.ts';
-import { bareUrl, embedOf, isFrameable } from '#import/embeds.ts';
+import { bareUrl, embedOf, isFrameable, leadsOn } from '#import/embeds.ts';
 import { t } from '#core/shared/words.ts';
 import { api } from '../../api.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -115,10 +115,17 @@ function EmbedView(props: NodeViewProps) {
     updateAttributes(known ? { src: known.src, w: known.w, h: known.h } : { src: address, w: null, h: 420 });
     return null;
   };
+  /** One that only says what it leads to when it is asked. */
+  const look = async (address: string): Promise<string | null> => {
+    const player = await api.player(address).catch(() => null);
+    if (!player) return t('Cannot be embedded');
+    card.become(player);
+    return null;
+  };
   if (!src) {
     return (
       <NodeViewWrapper className="ed-block ed-card ed-embed" data-selected={selected ? '' : undefined}>
-        <AddressField icon={<Icon name="frame" />} placeholder={t('Paste a link to embed')} onCancel={card.drop} onDone={(address) => { const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
+        <AddressField icon={<Icon name="frame" />} placeholder={t('Paste a link to embed')} onCancel={card.drop} onDone={(address) => { if (leadsOn(address)) return look(address); const wrong = take(address); if (!wrong) window.setTimeout(card.leave, 0); return wrong; }} />
       </NodeViewWrapper>
     );
   }
