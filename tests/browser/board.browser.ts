@@ -342,8 +342,8 @@ test('what runs in an html thing goes on while it is moved', async ({ inside: pa
   await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('Shift+ArrowRight');
   await expect.poll(async () => (await things(page).boundingBox())!.x).toBeGreaterThan(box.x + 10);
-  // Past the picture that is taken of it, after which the board is read again.
-  await expect(cardOf(page).frameLocator('iframe:not([data-next])').frameLocator('iframe:not([data-next])').getByText('Running')).toBeVisible();
+  // Past the picture that is taken of it, after which the board is read again. The frame that is looked into may give way to the next one just then.
+  await expect(() => expect(cardOf(page).frameLocator('iframe:not([data-next])').frameLocator('iframe:not([data-next])').getByText('Running')).toBeVisible({ timeout: 2000 })).toPass({ timeout: 15_000 });
   await page.waitForTimeout(4000);
   await expect(frame).toHaveAttribute('data-same', 'yes');
 });
