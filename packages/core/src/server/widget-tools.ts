@@ -43,7 +43,7 @@ interface InPosts {
   lang: (input: Input, post: Post) => string;
   /** The same for one whose text it may change. */
   owned: (input: Input) => Post;
-  /** The one that is meant, where it may still be shown it after a wait. */
+  /** The one that is meant, where it may still be shown it after a wait. By its id then: its name may mean another by now. */
   shown: (input: Input) => Post;
   writing: (post: string) => void;
   /** What it last read of a text now says `to` where it said one of `from`, by its own doing. */
@@ -102,7 +102,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const code = input.address === undefined ? null : await widgets.code(String(input.address));
         if (input.post !== undefined && (code === null || isBoard(code))) {
           const post = found(input);
-          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''), reader, () => void shown(input));
+          return readBoard(boards, bodyId(post, langOf(input, post)), String(input.address ?? ''), reader, () => void shown({ ...input, post: post.id }));
         }
         if (code === null) throw missing('There is no widget at that address.');
         had(String(input.address), code);
@@ -129,7 +129,7 @@ export function widgetTools(widgets: Widgets, texts: Texts, config: Config, by: 
         const knew = reader.knows(body);
         // Only for its fields: without the reader, so that the agent is not taken to have seen these words.
         const gone = checkChange(input.board, await readBoard(boards, body, which));
-        const { id, src, own, now, covers, notes = [] } = await changeBoard(boards, body, which, input.board, by, () => void owned(input), reader, knew);
+        const { id, src, own, now, covers, notes = [] } = await changeBoard(boards, body, which, input.board, by, () => void owned({ ...input, post: post.id }), reader, knew);
         if (own) {
           unread.noteBody(post.id, body, own.before, own.update, by, why(input), true);
           renamed(body, own.was, src);
