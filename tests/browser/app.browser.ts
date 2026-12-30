@@ -4024,7 +4024,10 @@ test('what happened here lately can be copied, without a word that was written',
   await letCopy(page);
   await page.goto('/settings/data');
   await expect(page.locator('[data-name=Log]')).toBeVisible();
-  await page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' }).click();
+  const copies = page.locator('[data-name=Log]').getByRole('button', { name: 'Copy' });
+  // As far from the side of the card as any button at the end of a row.
+  expect(await copies.evaluate((button) => button.closest('.set-row')!.getBoundingClientRect().right - button.getBoundingClientRect().right)).toBe(10);
+  await copies.click();
   await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toHaveCount(1);
   const log = await copied(page);
   for (const line of [/ push 1 \/p\/demo-lake$/mu, / at \/p\/demo-lake$/mu, / step to 0 \/drafts$/mu, / back 0 \/drafts$/mu]) expect(log).toMatch(line);
