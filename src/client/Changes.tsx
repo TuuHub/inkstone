@@ -1,15 +1,18 @@
 // At the foot of a post, until the owner has looked at what agents did to it.
 // Opened, it goes through them like the commits of a pull request: who changed
-// what and how much, marked in the text, each kept or taken back on its own.
+// what and how much, each kept or taken back on its own. In the text all of it is
+// marked from the beginning, for who did not turn that off.
 
 import type { Editor } from '@tiptap/core';
+import type { Transaction } from '@tiptap/pm/state';
 import * as React from 'react';
 
 import { bodyId, isPerson, type Part, type Post } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
-import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
+import { changesBehind, countEdits, findEdits, followBefore, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
-import { useTags } from './library.tsx';
+import { isFromOthers } from './editor/place.ts';
+import { useStatus, useTags, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf, type Caller } from '#core/shared/needs.ts';
 import { FIELD_NAMES, Looks } from './parts.tsx';
@@ -22,11 +25,17 @@ import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx'
 
 /** The text they are held against, and which of the changes is looked at. */
 export interface Looking {
+  body: string;
   before: object;
+  /** -1 where they are only marked, and nobody goes through them. */
   edit: number;
-  /** They were read again because somebody went on writing, which is no reason to go there. */
+  /** Nobody asked for this one just now, which is no reason to go there. */
   stays?: boolean;
 }
+/** For so long the notice lies over the text. After that it is a face in the corner. */
+const LIES_MS = 10_000;
+/** Which were put there, by the post and when it was last changed: another change is told of anew. */
+const away = new Map<string, string>();
 interface One extends Part { before: object | null; added: number; removed: number; edits: number }
 interface Open { all: One; parts: One[] }
 
@@ -46,13 +55,17 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const { unread, asked } = post;
   const body = bodyId(post, lang);
   const narrow = useMedia(NARROW);
-  const { stacked } = usePrefs();
+  const { stacked, marks } = usePrefs();
+  const { sync } = useWorld();
+  const isOff = useStatus() === 'offline';
   const needs = useNeeds().get(post.id) ?? [];
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<Open | null>(null);
   /** Whose are marked, or null for everybody's. */
   const [whose, setWhose] = React.useState<string | null>(null);
   const [edit, setEdit] = React.useState(0);
+  /** Somebody had enough of them, until more is changed. */
+  const [shut, setShut] = React.useState<string | null>(null);
   /** Whether something was just kept or taken back here, and in which text they were looked at. */
   const decided = React.useRef(false);
   const looked = React.useRef(body);
@@ -68,10 +81,18 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     work.catch(() => { decided.current = false; });
     run(work, done);
   };
+  /** The text as it would be without them. What was written here has to be there first, or it would count as theirs. */
+  const without = async (by?: string): Promise<object | null> => {
+    await sync.handedOver();
+    const was = editor?.state.doc;
+    const { doc } = await api.without(post.id, body, by);
+    if (!doc || !editor || editor.isDestroyed || !was || was === editor.state.doc) return doc;
+    return (followBefore(editor.schema.nodeFromJSON(doc), was, editor.state.doc)?.toJSON() as object | undefined) ?? doc;
+  };
   const read = async (): Promise<Open> => {
     const parts = await api.parts(post.id);
     const held = async (part: Part, by?: string): Promise<One> => {
-      const before = part.bodies.includes(body) ? (await api.without(post.id, body, by)).doc : null;
+      const before = part.bodies.includes(body) ? await without(by) : null;
       counted.current = editor?.state.doc ?? null;
       const edits = before && editor ? findEdits(editor.schema.nodeFromJSON(before), editor.state.doc) : [];
       return { ...part, before, edits: editor ? (placesOf(editor.state.doc, edits).at(-1) ?? -1) + 1 : 0, ...(editor ? countEdits(editor.state.doc, edits) : { added: 0, removed: 0 }) };
@@ -86,23 +107,40 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     setOpen(now);
     setWhose(by);
     setEdit(at);
-    onLook(before && { before, edit: at, stays });
+    onLook(before && { body, before, edit: at, stays });
   };
-  const close = () => { setOpen(null); setWhose(null); onLook(null); };
+  const close = () => { setOpen(null); setWhose(null); setShut(unread?.at ?? null); onLook(null); };
   const show = () => run(read().then((all) => { looked.current = body; look(all, null, 0); }));
   React.useEffect(() => { if (called && unread && editor && !open) show(); }, [called]); // eslint-disable-line react-hooks/exhaustive-deps
   const looks = open !== null;
   /** They are known of before the text that has them is here: then there is nothing to count until it comes. */
   const early = open !== null && open.all.before !== null && open.all.edits === 0;
   const [came, setCame] = React.useState(0);
+  const isMarked = marks && !open && Boolean(unread?.bodies.includes(body)) && shut !== unread?.at;
+  // Whoever writes on here is followed in the text itself. What others write is only told apart where all of it is.
   React.useEffect(() => {
-    if (!early || !editor) return undefined;
+    if (!(looks || isMarked) || !editor) return undefined;
+    let timer = 0;
     const again = () => setCame((times) => times + 1);
-    editor.on('update', again);
+    const hear = ({ transaction }: { transaction: Transaction }) => {
+      if (!isFromOthers(transaction) && !(transaction.docChanged && changesBehind(editor.state))) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(again, 300);
+    };
+    editor.on('transaction', hear);
     // It came between the counting and this.
-    if (counted.current !== editor.state.doc) again();
-    return () => { editor.off('update', again); };
-  }, [early, editor]);
+    if (early && counted.current !== editor.state.doc) again();
+    return () => { window.clearTimeout(timer); editor.off('transaction', hear); };
+  }, [early, looks, isMarked, editor]);
+  React.useEffect(() => {
+    if (looks) return undefined;
+    if (!isMarked) { onLook(null); return undefined; }
+    let current = true;
+    // Nobody asked for it, so nobody is told that it did not work. The notice still says that there are some.
+    without().then((before) => { if (current) onLook(before && { body, before, edit: -1, stays: true }); }, () => undefined);
+    return () => { current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [looks, isMarked, unread?.at, unread?.by.join('\n'), body, came, isOff]);
   // Somebody changed more, or something was decided: what is open goes along, and closes with the last of it.
   React.useEffect(() => {
     if (!looks) return undefined;
@@ -121,6 +159,9 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     return () => { current = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unread?.at, unread?.by.join('\n'), body, came]);
+
+  // On a phone it stands over the text and goes with it.
+  const [isAway, notice] = useAway(post.id, unread && !open && !narrow ? unread.at : null);
 
   if (here && !open && !unread?.bodies.includes(body)) return here;
   const now = needs.find(({ kind }) => kind === (unread ? 'changes' : 'publish'));
@@ -159,10 +200,12 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     </>
   );
   if (!open) {
+    const words = narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) });
+    if (isAway) return <button type="button" className="agent-away" aria-label={words} data-tip={words} onClick={notice.back}><Whose by={now.by} /></button>;
     return (
-      <div className="agent-bar" role="region" aria-label={t('Agent changes')}>
+      <div className="agent-bar" role="region" aria-label={t('Agent changes')} ref={notice.ref}>
         <Looks
-          mark={<Whose by={now.by} />} words={narrow ? t('{field} changed', { field: touched(unread) }) : t('{by} changed {what}', { by: named(now.by), what: touched(unread) })} made={made}
+          mark={<Whose by={now.by} />} words={words} made={made}
           tip={[...whys, ago(unread.at)].join(' · ')} disabled={busy || (!editor && !comes)} onOpen={show}
         />
         {decide}
@@ -216,6 +259,25 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
       </div>
     </div>
   );
+}
+
+/** Whether the notice of what was changed then has gone to the corner. It does by itself, but not from under a hand. */
+function useAway(post: string, at: string | null): [boolean, { ref: React.RefObject<HTMLDivElement | null>; back: () => void }] {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [, look] = React.useReducer((n: number) => n + 1, 0);
+  const isAway = at !== null && away.get(post) === at;
+  React.useEffect(() => {
+    if (at === null || isAway) return undefined;
+    const put = () => {
+      // Nor while nobody can have seen it.
+      if (document.hidden || ref.current?.matches(':hover, :focus-within, :has([aria-expanded="true"])')) { timer = window.setTimeout(put, LIES_MS / 4); return; }
+      away.set(post, at);
+      look();
+    };
+    let timer = window.setTimeout(put, LIES_MS);
+    return () => window.clearTimeout(timer);
+  }, [post, at, isAway]);
+  return [isAway, { ref, back: () => { away.delete(post); look(); } }];
 }
 
 /** Their faces, with the sign of an agent on them: a letter alone could be anybody's. */

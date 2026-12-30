@@ -22,7 +22,7 @@ import { Changes, CjkTyping, Composing, LinkTyping, MarkdownHabits, MarkdownSign
 import { isNarrow } from '#ui/sheet.ts';
 import { api } from '../api.ts';
 import { rise, touch } from '../keyboard.ts';
-import { glideTo } from '../scroll.ts';
+import { glideTo, hold } from '../scroll.ts';
 import { useShell } from '../shell.ts';
 import { useDraws, useKeptPosts, useSettings, useWorld } from '../library.tsx';
 import type { Draft } from '../Margin.tsx';
@@ -309,8 +309,9 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
   React.useEffect(() => {
     if (!editor || !ready) return;
     const { key, meta } = showChanges(was, edit, { stacked });
-    editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
-    if (!was || stays) return;
+    const show = () => editor.view.dispatch(editor.state.tr.setMeta(key, meta).setMeta('addToHistory', false));
+    if (!was || stays) { hold(editor.view.dom, show); return; }
+    show();
     const frame = requestAnimationFrame(() => {
       const place = editor.isDestroyed ? null : editor.view.dom.querySelector(edit === undefined ? '.ed-changed, .ed-gone' : '.ed-here:not(.ed-touched)');
       if (place) glideTo(place);

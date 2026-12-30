@@ -60,6 +60,7 @@ const ROWS: [Section, string, string, string?][] = [
   ['write', t('Markdown mode'), 'markdown typora signs syntax source pure moshi yufa chuncui 语法 符号 纯粹'],
   ['write', t('Floating tools'), 'formatting bar toolbar bubble plus insert handle drag fudong gongjulan 工具栏 格式 加号 拖动', t('Show@list')],
   ['write', t('Word count'), 'word count characters zishu 字符', t('Show@list')],
+  ['write', t('Agent changes'), 'agent changes diff review marked highlight gaidong biaoji duibi 智能体 修改 标记 对比', t('Show@list')],
   ['write', t('Writing status'), 'status stage draft idea revising ready zhuangtai jindu 状态 进度 草稿'],
   ['write', t('Spell check'), 'spell check pinxie 语法', t('Typing aids')],
   ['write', t('Smart punctuation'), 'smart punctuation quotes dash biaodian yinhao 引号 破折号', t('Typing aids')],

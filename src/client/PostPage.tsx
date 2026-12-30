@@ -124,7 +124,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** The text that editor holds. */
   const editing = React.useRef<string | null>(null);
   useTextHistory(editor, post.id);
-  const [looking, setLooking] = React.useState<Looking | null>(null);
+  const [looked, setLooking] = React.useState<Looking | null>(null);
+  /** Not those of another language, which are still there for a moment. */
+  const looking = looked?.body === bodyId(post, lang) ? looked : null;
+  /** Somebody goes through them. Where they are only marked, everything else goes on as ever. */
+  const reviews = looking !== null && looking.edit >= 0;
   const [called, setCalled] = React.useState(0);
   const [focusField, setFocusField] = React.useState<string | null>(null);
   const [publishing, setPublishing] = React.useState(() => takePublishing(post.id));
@@ -160,7 +164,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   // Unless it has one already.
   React.useEffect(() => { if (editor && takeBegun(post.id)) editor.commands.focus('end'); }, [editor, post.id]);
   // Any other goes on where it was last written in, unless somebody came for something else.
-  const goesOn = useLatest(() => !publishing && !looking && wanted === null && !isSought(bodyId(post, lang)));
+  const goesOn = useLatest(() => !publishing && !reviews && wanted === null && !isSought(bodyId(post, lang)));
   useSought(bodyId(post, lang), editor, () => setFinding((n) => n + 1));
 
   React.useEffect(() => {
@@ -248,9 +252,9 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   const notes = narrow || !(threads.length || draft) ? undefined : (fits || asked) && !split && !besideOpen ? 'beside' : 'over';
   const showNotes = () => { setAsSource(null); if (view) setView(null); if (notes === 'over') { setSide('none'); setAsked(true); } };
 
-  const inSource = writes && asSource === body && !looking;
+  const inSource = writes && asSource === body && !reviews;
   /** What stands beside the words, or has to be looked at in them, is seen where they look as they will. */
-  React.useEffect(() => { if (looking || sought || draft || active) setAsSource(null); }, [looking, sought, draft, active]);
+  React.useEffect(() => { if (reviews || sought || draft || active) setAsSource(null); }, [reviews, sought, draft, active]);
   const inSight = view === null || view === 'beside' || (view === 'paper' && wide);
 
   const here = { lang, inSource, onSource: writes && editor && inSight ? () => { setFinding(0); setAsSource(inSource ? null : body); } : undefined, onPublish: () => setPublishing(true), onHistory: () => setHistory(true), onName: () => { title.current?.focus(); title.current?.select(); }, onFind: inSight ? () => setFinding((n) => n + 1) : undefined };

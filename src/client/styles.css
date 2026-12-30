@@ -1329,7 +1329,7 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .prose[data-now].ProseMirror-focused > :not(p, h2, h3, h4, ul, ol, blockquote, .now, :has(.now)) { opacity: 0.4; }
 /* What is around the text is not to be seen while somebody types, see quiet.ts. What is not saved is told all the same. */
 :root:not([data-focus='off']) :is(.side > nav, .side-switch, .head, .panel, .outline) { transition: opacity var(--quick) var(--ease); }
-:root[data-quiet] :is(.side > nav, .side-switch, .side-switch > .button, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
+:root[data-quiet] :is(.side > nav, .side-switch, .side-switch > .button, .head:not(:has([data-at='stuck'], [data-at='unkept'])), .panel, .strip, .agent-bar, .agent-away, .outline, .length, .cover-add, .ed-insert, .ed-tools), :root[data-quiet] .desk::after { opacity: 0; pointer-events: none; animation: none; transition: opacity calc(var(--slow) * 3) var(--ease) var(--base); }
 .prose :is(h2, h3, h4) { scroll-margin-top: 24px; font-weight: 600; line-height: 1.45; }
 .prose h2 { margin: 1.75em 0 0.5em; font-size: calc(var(--words) * 1.375); line-height: var(--h2); letter-spacing: var(--h2-track); }
 .prose h3 { margin: 1.6em 0 0.5em; font-size: calc(var(--words) * 1.125); line-height: var(--h3); letter-spacing: var(--h3-track); }
@@ -2144,6 +2144,9 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .sheet:has(> .desk:not([data-view]):is([data-side='panel'], [data-side='speech'])) { --taken: var(--aside); }
 /* In the middle by its margins: what is moved there by `translate` is for an anchor in Firefox where it was before. */
 .agent-bar { position: absolute; z-index: 20; bottom: max(20px, var(--foot)); right: calc(100% - 2 * var(--mid)); left: 0; display: flex; align-items: center; gap: var(--space-1); width: max-content; max-width: min(720px, calc(100% - var(--taken, 0px) - 24px)); margin-inline: auto; padding: var(--space-2) var(--space-3); border-radius: var(--radius-m); background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); transition: right var(--slow) var(--ease), max-width var(--slow) var(--ease); }
+/* After a while only their face is left of it, in the corner where no text is. */
+.agent-away { position: absolute; z-index: 20; bottom: var(--space-3); left: var(--space-3); display: flex; padding: var(--space-1); border-radius: 999px; background: var(--raise); box-shadow: var(--shadow); animation: rise var(--base) var(--ease); }
+.agent-away .whose { --face: 26px; --over: 8px; --edge: 2px; }
 .agent-said { flex: 1; min-width: 0; margin: 0 var(--space-4) 0 var(--space-2); }
 .agent-said p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 20px; font-weight: 550; }
 .agent-said p + p { font: var(--font-note); font-weight: 450; color: var(--ink-3); }
