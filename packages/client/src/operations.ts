@@ -193,7 +193,7 @@ export interface Operations {
   add_comment(input: {
     /** The post or note: its id, its slug, or its title. */
     post?: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     /** The words it is about, exactly as they stand and only once in the text. The whole post when left out. */
     on?: string;
@@ -330,7 +330,7 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
+    /** The date readers see, in ISO 8601. Otherwise the day it goes out. */
     published_at?: string;
     /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
@@ -365,7 +365,7 @@ export interface Operations {
     }[];
     /** The text. */
     markdown?: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     /** Makes a new template or snippet. {date}, {author} and, in the title, {n} are filled in when used. */
     kept_as?: 'template' | 'snippet';
@@ -413,7 +413,7 @@ export interface Operations {
   edit_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     edits?: {
       /** Exact text. */
@@ -470,7 +470,7 @@ export interface Operations {
   export_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     /** markdown when left out. */
     as?: 'markdown' | 'word' | 'pdf' | 'typst';
@@ -486,7 +486,7 @@ export interface Operations {
   find_photos(input: {
     /** What it should show. */
     query: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
   }, how?: How): Promise<{ photos: { shows: string; by: string; size: string; share_image: string; markdown: string }[] }>;
 
@@ -550,9 +550,9 @@ export interface Operations {
     status?: 'draft' | 'deferred' | 'published' | 'archived';
     /** Only drafts this far along. */
     stage?: 'idea' | 'writing' | 'revising' | 'ready';
-    /** Templates to begin a post from, or snippets to put into one. */
+    /** Templates to begin from, or snippets to put in. */
     kept_as?: 'template' | 'snippet';
-    /** Only what changed after this time, such as 2026-05-01T09:00:00Z. */
+    /** Only what changed after this time, in ISO 8601. */
     changed_since?: string;
     /** Words in the title, slug or text. */
     query?: string;
@@ -575,7 +575,7 @@ export interface Operations {
   list_versions(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
   }, how?: How): Promise<{
     versions: Version[];
@@ -618,7 +618,7 @@ export interface Operations {
     version?: number;
     /** Whose it is. Needed without version. */
     post?: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     /** A few words, such as "Before the rewrite". */
     name: string;
@@ -628,7 +628,7 @@ export interface Operations {
   preview_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
   }, how?: How): Promise<{ url: string | null; note?: string }>;
 
@@ -656,7 +656,7 @@ export interface Operations {
   read_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
   }, how?: How): Promise<Post & {
     conventions?: string;
@@ -923,7 +923,7 @@ export interface Operations {
   set_post(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     /** In the given language. */
     title?: string;
@@ -960,7 +960,7 @@ export interface Operations {
     } | null;
     /** Names from get_settings, in their order. */
     authors?: string[];
-    /** The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out. */
+    /** The date readers see, in ISO 8601. Otherwise the day it goes out. */
     published_at?: string;
     /** Id or name. A note in a site's space becomes a draft. What lies under it comes along only to a space sorted by hand. */
     space?: string;
@@ -1053,7 +1053,7 @@ export interface Operations {
     join_reminders?: boolean;
     /** Which other reminders they receive while away: a deferred draft on its day, comments that wait for them, agents that wait for a yes. Where reminders go is only for them to say, under Settings, Reminders. */
     reminders?: ('due' | 'comments' | 'agents')[];
-    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, source ⌘', create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
+    /** Keys chosen instead of the usual ones, such as {"bold": "⌘⌥B"}. null is the usual one again. The usual ones: commands ⌘K, search /, guide ?, help ⌘/, source ⌘', create C, side ⌘\, all G A, spaces G H, waiting G W, drafts G D, published G P, tags G T, settings G S, choose X, name R, under ⇧C, preview ⌘⇧E, publish ⌘⇧P, unpublish ⇧U, properties ⌘., history H, copy L, page V, status S, defer D, pin P, unlisted U, move M, export ⇧E, archive A, remove ⌘⌫, find ⌘F, bold ⌘B, italic ⌘I, underline ⌘U, highlight ⌘⇧H, strike ⌘⇧X, inline ⌘E, link ⌘K, comment ⌘⌥M, heading1 ⌘⌥2, heading2 ⌘⌥3, heading3 ⌘⌥4, bullets ⌘⇧8, numbers ⌘⇧9, quote ⌘⇧B, block ⌘⇧\, raise ⌥↑, lower ⌥↓, alternative ⌘⇧↵. */
     shortcuts?: Record<string, string | null>;
     /** The id of who a new post is by, or null for the first of them. */
     author?: string | null;
@@ -1089,6 +1089,7 @@ export interface Operations {
       block?: string | null;
       bold?: string | null;
       bullets?: string | null;
+      choose?: string | null;
       commands?: string | null;
       comment?: string | null;
       copy?: string | null;
@@ -1238,7 +1239,7 @@ export interface Operations {
   suggest_edits(input: {
     /** The post or note: its id, its slug, or its title. */
     post: string;
-    /** Which language of it. The post's own when left out. */
+    /** Its own language when left out. */
     lang?: string;
     edits?: {
       /** Exact text. Occurs exactly once in the Markdown read_post returned. */

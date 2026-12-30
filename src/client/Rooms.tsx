@@ -11,7 +11,7 @@ import { authorsOf, bodyId, hasSteps, isByHand, isLent, tellsState, type Post, t
 import { t } from '#core/shared/words.ts';
 import { Icon } from '#ui/icons.tsx';
 import { openMenu } from '#ui/Over.tsx';
-import { newPost, postMenu } from './actions.ts';
+import { newPost } from './actions.ts';
 import { Portrait } from './face/FacePicker.tsx';
 import { Head, useLarge } from './Head.tsx';
 import { allows, titleOf, useGlimpses, usePosts, useSettings, useWorld } from './library.tsx';
@@ -20,6 +20,7 @@ import { byDay, dateOf, Dot, Face, inOrder, useSign } from './parts.tsx';
 import { prefer, turn, usePrefs, useTurned } from './prefs.ts';
 import { go, Link, to } from './route.ts';
 import { useShell } from './shell.ts';
+import { usePostRow } from './rows.ts';
 import { KEYS, rowKeys } from './shortcuts.ts';
 import { Naming, NewSpace } from './Sidebar.tsx';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
@@ -141,8 +142,8 @@ function Room(room: Kept) {
     { id: 'dated', label: t('Show dates'), icon: 'calendar', many: true, checked: dated, run: () => turn([undated(space)]) });
   const runs = allows(world, 'manage', 'all') && !lent;
   const writes = allows(world, 'write', space.id) && !lent;
-  const drop = useDrop((id) => { const post = all.find((other) => other.id === id); if (post) void moveTo(world, post, space); }, (_, id) => (lent || all.find((post) => post.id === id)?.space === space.id ? null : 'in'));
-  const sort = useDrop((id, where) => { if (where !== 'in') arrange(world, id, space.id, where); }, ({ currentTarget, clientY }, id) => {
+  const drop = useDrop((ids) => void moveTo(world, ids.flatMap((id) => all.find((other) => other.id === id) ?? []), space), (_event, _id, ids) => (lent || all.every((post) => post.space === space.id || !ids.includes(post.id)) ? null : 'in'));
+  const sort = useDrop(([id], where) => { if (where !== 'in') arrange(world, id!, space.id, where); }, ({ currentTarget, clientY }, id) => {
     if (id === space.id || lent) return null;
     const { top, height } = currentTarget.getBoundingClientRect();
     return clientY - top < height / 2 ? 'before' : 'after';
@@ -183,7 +184,8 @@ function Row({ post, space, tells, dated, nth, lands }: { post: Post; space: Spa
   const sign = useSign(post);
   const glimpse = useGlimpses()[bodyId(post, post.lang)];
   const byHand = isByHand(space) && !isLent(space.id);
-  const drop = useDrop((id, where) => void place(world, id, post, where), (event, id) => {
+  const does = usePostRow(post);
+  const drop = useDrop((ids, where) => void place(world, ids, post, where), (event, id) => {
     if (!byHand || id === post.id) return null;
     event.stopPropagation();
     return byHeight(event);
@@ -200,7 +202,7 @@ function Row({ post, space, tells, dated, nth, lands }: { post: Post; space: Spa
   const numbered = byHand && tellsState(space);
   const state = stands && !(numbered && sign === 'live') && <Dot state={sign} />;
   return (
-    <li className="room-row" data-cover={cover ? inSmall(cover) : undefined} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))} {...drop} data-drop={drop['data-drop'] ?? lands}>
+    <li className="room-row" data-cover={cover ? inSmall(cover) : undefined} draggable onDragStart={(event) => drag(event, post)} {...does} {...drop} data-drop={drop['data-drop'] ?? lands}>
       {numbered ? <span className="room-mark">{nth}</span> : space.kind === 'site' ? <span className="room-mark">{state}</span> : null}
       <div className="room-text">
         <div className="room-line">
