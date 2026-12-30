@@ -254,8 +254,15 @@ test('what an agent changes while the board is open is marked, and kept or taken
   await page.evaluate(async (items) => {
     const ask = async (url: string, data: object, headers: Record<string, string> = {}) => (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(data) })).json();
     const { key } = await ask('/api/agents', { name: 'Robot', may: 'write', spaces: null });
-    const done = await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'edit_board', arguments: { post: 'demo-start', board: { items }, why: 'asked' } } }, { Authorization: `Bearer ${key}` });
-    if (done.error || done.result.isError) throw new Error(JSON.stringify(done));
+    const call = async (name: string, input: object) => {
+      const done = await ask('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }, { Authorization: `Bearer ${key}` });
+      if (done.error || done.result.isError) throw new Error(JSON.stringify(done));
+      return done.result.content[0].text as string;
+    };
+    // It writes over no words that it has not read.
+    const { markdown } = JSON.parse(await call('read', { post: 'demo-start' })) as { markdown: string };
+    await call('read', { post: 'demo-start', widget: [...markdown.matchAll(/:::widget \{[^\n]*?src="([^"]+)"/gu)].at(-1)![1] });
+    await call('edit_board', { post: 'demo-start', board: { items }, why: 'asked' });
   }, [{ id, text: 'Changed' }, { id: 'by-robot', kind: 'card', x: 0, y: 200, text: 'New' }]);
 
   await expect(thing(page, 'Changed')).toHaveCount(1);
