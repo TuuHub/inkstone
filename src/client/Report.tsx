@@ -7,7 +7,7 @@ import * as React from 'react';
 
 import { HOME, REPORTS } from '#core/shared/version.ts';
 import { masked, MOST, type Report as What } from '#core/shared/report.ts';
-import { t } from '#core/shared/words.ts';
+import { t, tongue } from '#core/shared/words.ts';
 import { Dialog } from '#ui/Dialog.tsx';
 import { Button } from '#ui/Button.tsx';
 import { Icon } from '#ui/icons.tsx';
@@ -102,11 +102,10 @@ function Form({ withLog }: { withLog: boolean }) {
           <button key={id} type="button" className="pill" aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
         ))}
       </div>
-      {sends && <p>{t('Public on GitHub, without your name')}</p>}
+      {sends && <p>{t('We make it a public GitHub issue, no sensitive details.')}{tongue === 'en' && ' '}<a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy@report')}</a></p>}
       {over > 0 && <p role="alert">{t('{count} characters too many', { count: over })}</p>}
       {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>
-        {sends && <a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy')}</a>}
         <Button kind={sends ? undefined : 'main'} disabled={!report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
         {sends && <Button kind="main" disabled={busy || !report.what || over > 0} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
       </div>
