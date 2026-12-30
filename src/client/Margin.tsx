@@ -58,32 +58,41 @@ export function useShown(threads: Thread[], draft: Draft | null): Shown[] {
 
 // --- What can be done with them ------------------------------------------------------------
 
-function close({ sync }: World, { first }: Thread, how: 'done' | 'left'): void {
-  sync.update('remark', first.id, { closed: how });
-  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: undoing(sync, () => sync.update('remark', first.id, { closed: null })) });
+function close({ sync }: World, threads: Thread[], how: 'done' | 'left'): void {
+  const set = (closed: Remark['closed']) => { for (const { first } of threads) sync.update('remark', first.id, { closed }); };
+  set(how);
+  say(t(how === 'done' ? 'Resolved' : 'Rejected'), { action: undoing(sync, () => set(null)) });
 }
 
 /** Whether it can be taken or left with a click. */
 export const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
 
-function takeWish({ sync }: World, { id, post, wish }: Remark): void {
+/** Gives back how to take it back. */
+function takeWish({ sync }: World, { id, post, wish }: Remark): () => void {
   const { field, words } = wish!;
   const before = (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
   sync.update('post', post, { [field]: words });
   sync.update('remark', id, { closed: 'taken' });
-  say(t('Changed'), { action: undoing(sync, () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); }) });
+  return () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); };
 }
 
 export function take(world: World, editor: Editor | null, all: Thread[]): void {
   const { sync } = world;
-  for (const { first } of all) if (first.wish) takeWish(world, first);
-  const threads = all.filter(({ first }) => first.edit);
-  if (!editor || !threads.length) return;
+  const backs = all.flatMap(({ first }) => (first.wish ? [takeWish(world, first)] : []));
+  const threads = editor ? all.filter(({ first }) => first.edit) : [];
   // From the end, so that what is made leaves the places before it alone.
-  const at = placesOf(editor.view);
-  const ids = threads.map(({ first }) => first.id).sort((a, b) => (at.get(b)?.from ?? 0) - (at.get(a)?.from ?? 0));
-  const made = takeEdits(editor.view, ids);
-  for (const id of made) sync.update('remark', id, { closed: 'taken' });
+  const at = threads.length ? placesOf(editor!.view) : undefined;
+  const ids = threads.map(({ first }) => first.id).sort((a, b) => (at!.get(b)?.from ?? 0) - (at!.get(a)?.from ?? 0));
+  const { made, back } = ids.length ? takeEdits(editor!.view, ids) : { made: [], back: null };
+  // The text remembers them with its words, so that both come back in one step.
+  for (const id of made) sync.update('remark', id, { closed: 'taken' }, back !== null);
+  if (back) backs.push(() => { if (!back()) say(t('The text has changed'), { bad: true }); });
+  else if (made.length) backs.push(() => { for (const id of made) sync.update('remark', id, { closed: null }); });
+  if (backs.length) {
+    const shut = say(t('Accepted'), { action: undoing(sync, () => { for (const one of backs.toReversed()) one(); }) });
+    // What the text remembers goes with it.
+    if (back) editor!.on('destroy', shut);
+  }
   if (made.length < ids.length) say(made.length ? t('{n} skipped, the text has changed', { n: ids.length - made.length }) : t('The text has changed'), { bad: true });
 }
 
@@ -391,9 +400,9 @@ function useEnds(thread: Thread | undefined, editor: Editor | null, lost: boolea
   return {
     offer,
     stuck: Boolean(thread.first.edit) && (!editor || lost),
-    drop: end(() => close(world, thread, 'left')),
+    drop: end(() => close(world, [thread], 'left')),
     accept: end(() => take(world, editor, [thread])),
-    done: end(() => close(world, thread, 'done')),
+    done: end(() => close(world, [thread], 'done')),
   };
 }
 
@@ -558,7 +567,7 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
       {changes.length > 1 && may('write') && (
         <div className="margin-top">
           <span>{t('{n} change|{n} changes', { n: changes.length })}</span>
-          <Button onClick={() => { for (const { first } of changes) world.sync.update('remark', first.id, { closed: 'left' }); }}>{t('Reject all')}</Button>
+          <Button onClick={() => close(world, changes, 'left')}>{t('Reject all')}</Button>
           <Button kind="plain" disabled={!editor} onClick={() => take(world, editor, changes)}>{t('Accept all')}</Button>
         </div>
       )}

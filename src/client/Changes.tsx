@@ -9,7 +9,7 @@ import { bodyId, isPerson, type Part, type Post } from '#core/shared/model.ts';
 import { listed, t } from '#core/shared/words.ts';
 import { countEdits, findEdits, placesOf } from '#tiptap/index.ts';
 import { api } from './api.ts';
-import { useTags } from './library.tsx';
+import { useTags, useWorld } from './library.tsx';
 import { ByMark } from './Marks.tsx';
 import { countOf, type Caller } from '#core/shared/needs.ts';
 import { FIELD_NAMES, Looks } from './parts.tsx';
@@ -19,6 +19,7 @@ import { BackBar } from './stage.tsx';
 import { Faces, inFull, named, needItems, touched, useNeeds, type Seeing } from './Waiting.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { Ago, ago, Button, Menu, NARROW, Pop, say, useMedia } from './ui/ui.tsx';
+import { keeping } from './undo.ts';
 
 /** The text they are held against, and which of the changes is looked at. */
 export interface Looking {
@@ -48,6 +49,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const narrow = useMedia(NARROW);
   const { stacked } = usePrefs();
   const needs = useNeeds().get(post.id) ?? [];
+  const { sync } = useWorld();
   const [busy, setBusy] = React.useState(false);
   const [open, setOpen] = React.useState<Open | null>(null);
   /** Whose are marked, or null for everybody's. */
@@ -68,6 +70,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
     work.catch(() => { decided.current = false; });
     run(work, done);
   };
+  const keep = (by?: string) => api.keep(post.id, by).then((kept) => keeping(sync, [{ post: post.id, kept }]));
   const read = async (): Promise<Open> => {
     const parts = await api.parts(post.id);
     const held = async (part: Part, by?: string): Promise<One> => {
@@ -155,7 +158,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
   const decide = (
     <>
       <Button className="agent-decide" kind="plain" disabled={busy} onClick={() => run(api.takeBack(post.id), t('Reverted'))}>{several ? t('Revert all') : t('Revert')}</Button>
-      <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(api.keep(post.id))}>{several ? t('Keep all') : t('Keep')}</Button>
+      <Button className="agent-decide" kind="main" disabled={busy} onClick={() => run(keep())}>{several ? t('Keep all') : t('Keep')}</Button>
     </>
   );
   if (!open) {
@@ -190,7 +193,7 @@ export function Changes({ post, lang, editor, comes = false, called, onLook, see
               {several && (
                 <span className="part-do">
                   <Button icon="undo" label={t('Revert')} disabled={busy} onClick={() => settle(api.takeBack(post.id, part.by), t('Reverted'))} />
-                  <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => settle(api.keep(post.id, part.by))} />
+                  <Button icon="check" label={t('Keep')} disabled={busy} onClick={() => settle(keep(part.by))} />
                 </span>
               )}
             </div>

@@ -338,7 +338,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'set_up',
       leads: [...Object.values(SETUP).map(({ set }) => set), 'redraw_blocks'],
-      description: () => `Changes how this is set up, leaving the rest. Only when the owner asked. What each means and is now: read with setup. ${setups.map((what) => `${what}: ${takes(what).join(', ')}.`).join(' ')}`,
+      description: () => `Change only what the owner asked. Read with setup for values and meanings. ${setups.map((what) => `${what}: ${takes(what).join(',')}.`).join(' ')}`,
       properties: {
         what: [string('A block is a module: a thing with fields that stands in texts.', { enum: setups })],
         name: [string('Which space, tag or site. Left out: a new space or tag, or the first site.'), 'save_space', 'save_tag', 'connect_site'],
@@ -383,7 +383,7 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'wait',
       leads: ['wait_for_comments'],
-      description: () => 'Waits until there is something for you: a comment, the owner\'s answer to what you asked for, or how your publishing went. Call again to go on.',
+      description: () => 'Wait for a comment, an approval decision or a publishing result. Call again to keep waiting.',
       properties: { seconds: [of('wait_for_comments', 'seconds')] },
       steps: (input) => [{ name: 'wait_for_comments', input }],
     },

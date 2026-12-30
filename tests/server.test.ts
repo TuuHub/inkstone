@@ -248,6 +248,16 @@ test('what an agent did can be taken back without touching what the owner wrote'
     expect((await post(`/api/posts/${id}/keep`, { by: 'Quill', why })).status).toBe(200);
     expect(app.store.get('post', id)!.due!.held).toEqual([...held]);
   }
+  // Whoever wants to look again has not said yes to its going out either.
+  await tool('set_post', { post: 'two-hands', title: '九只手' });
+  const { kept } = (await (await post(`/api/posts/${id}/keep`)).json()) as { kept: string };
+  await post(`/api/posts/${id}/keep`, { by: 'Quill' });
+  expect(app.store.get('post', id)!.due!.held).toEqual([]);
+  expect((await post(`/api/posts/${id}/unkeep`, { kept })).status).toBe(200);
+  expect(app.store.get('post', id)).toMatchObject({ unread: { by: ['Quill'], fields: ['title'] }, due: { held: ['Quill'] } });
+  expect((await post(`/api/posts/${id}/unkeep`, { kept })).status).toBe(404);
+  await tool('set_post', { post: 'two-hands', title: '八只手' });
+  expect((await post(`/api/posts/${id}/keep`, { by: 'Quill' })).status).toBe(200);
   expect(app.store.get('post', id)).toMatchObject({ title: '八只手', excerpt: '摘要', unread: null });
   app.store.set('post', id, { due: null, title: '六只手', excerpt: '' }, 'owner');
   watcher.socket.close();

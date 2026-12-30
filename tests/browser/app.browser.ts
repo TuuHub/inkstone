@@ -2050,6 +2050,98 @@ test('nothing of the text shows through what opens over it', async ({ inside: pa
   expect(await through('.remark[data-active]')).toEqual([]);
 });
 
+test('a yes or a no to what is suggested, and a comment that is done with, go back in one step', async ({ inside: page }) => {
+  await page.goto('/p/demo-build');
+  const cards = page.locator('.margin .remark');
+  const change = cards.filter({ hasText: 'worth saying once' });
+  const comment = cards.filter({ hasText: 'Say how the ports are given out' });
+  const come = textOf(page).locator('.ed-come', { hasText: 'took half of the time' });
+  const words = textOf(page).getByText('It was the install', { exact: false });
+  const note = page.locator('.said .note:not([data-leaving])');
+  const all = async () => { await expect(cards).toHaveCount(3); await expect(come).toBeVisible(); await expect(words.first()).toBeVisible(); };
+  const taken = async () => { await expect(change).toHaveCount(0); await expect(come).toHaveCount(0); await expect(words).toContainText('It was the install, which took half of the time.'); };
+  const inText = () => textOf(page).locator('p').last().click();
+  await all();
+
+  // With the keys, wherever the caret is.
+  for (const where of [async () => undefined, inText]) {
+    await change.getByRole('button', { name: 'Accept' }).click();
+    await taken();
+    await where();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+    await expect(note.filter({ hasText: 'Accepted' })).toHaveCount(0);
+    await page.keyboard.press('ControlOrMeta+Shift+z');
+    await taken();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+    for (const [button, card] of [['Reject', change], ['Resolve', comment]] as const) {
+      await card.getByRole('button', { name: button }).click();
+      await expect(cards).toHaveCount(2);
+      await where();
+      await page.keyboard.press('ControlOrMeta+z');
+      await all();
+    }
+    await page.locator('.margin-top').getByRole('button', { name: 'Accept all' }).click();
+    await expect(cards).toHaveCount(1);
+    await where();
+    await page.keyboard.press('ControlOrMeta+z');
+    await all();
+  }
+
+  // With the button, also after something else was written, which stays.
+  await change.getByRole('button', { name: 'Accept' }).click();
+  await taken();
+  await inText();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Later words.');
+  await note.filter({ hasText: 'Accepted' }).getByRole('button', { name: 'Undo' }).click();
+  await all();
+  await expect(textOf(page)).toContainText('Later words.');
+  await page.locator('.margin-top').getByRole('button', { name: 'Reject all' }).click();
+  await expect(cards).toHaveCount(1);
+  await note.filter({ hasText: 'Rejected' }).getByRole('button', { name: 'Undo' }).click();
+  await all();
+  // The server has it like that too.
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  await expect(page.locator('.note[data-bad]')).toHaveCount(0);
+  await page.reload();
+  await all();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true });
+
+  test('what was said yes to goes back from over the sheet, which stays in reach', async ({ inside: page }) => {
+    await page.goto('/p/demo-build');
+    const come = textOf(page).locator('.ed-come', { hasText: 'took half of the time' });
+    const sheet = page.locator('.dock');
+    const note = page.locator('.said .note', { hasText: 'Accepted' });
+    await come.tap();
+    await sheet.getByRole('button', { name: 'Accept' }).tap();
+    await expect(come).toHaveCount(0);
+    await expect(async () => { const [over, under] = [(await note.boundingBox())!, (await sheet.boundingBox())!]; expect(over.y + over.height).toBeLessThanOrEqual(under.y); }).toPass({ timeout: 5000 });
+    await note.getByRole('button', { name: 'Undo' }).tap();
+    await expect(come).toBeVisible();
+  });
+});
+
+test('what an agent did can be looked over again after it was kept', async ({ inside: page }) => {
+  await page.goto('/p/demo-books');
+  const bar = page.getByRole('region', { name: 'Agent changes' });
+  const keep = bar.getByRole('button', { name: 'Keep', exact: true });
+  await keep.click();
+  await expect(bar).toHaveCount(0);
+  await page.locator('.said').getByRole('button', { name: 'Undo' }).click();
+  await keep.click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.said')).toContainText('Kept');
+  await textOf(page).locator('p').first().click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(keep).toBeVisible();
+  await expect(page.locator('.note[data-bad]')).toHaveCount(0);
+});
+
 test('what somebody is reminded of is their choice, a demo reminds nobody, and a reminder leads to its comment', async ({ inside: page }) => {
   const { id, post } = await page.evaluate(async () => {
     const { records } = await (await fetch('/api/library?for=owner')).json() as { records: { model: string; record: { id: string; post: string; text: string; parent: string | null } }[] };

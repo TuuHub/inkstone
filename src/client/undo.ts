@@ -7,7 +7,7 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { api } from './api.ts';
+import { api, Refused } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
 import { note } from './log.ts';
 import { FIELD_NAMES } from './names.ts';
@@ -47,7 +47,7 @@ export function remove(sync: Sync, model: Model, which: string | string[], { alo
   const step = sync.steps.add(() => {
     if (held.back()) { shut(); back?.(); return true; }
     if (model === 'post') {
-      if (sync.status === 'offline') return false;
+      if (sync.status === 'offline') return 'waits';
       void Promise.all(ids.map((one) => api.bringBack(one))).then(() => back?.(), () => say(t('Failed, try again'), { bad: true }));
       return true;
     }
@@ -56,6 +56,26 @@ export function remove(sync: Sync, model: Model, which: string | string[], { alo
     return true;
   });
   shut = say(said, { icon: 'trash', action: { label: t('Undo'), run: () => { if (held.back()) { sync.steps.drop(step); back?.(); } } }, onGone: held.done });
+}
+
+/** Says that what agents did in these posts was kept, and how to have it looked over again. */
+export function keeping(sync: Sync, all: { post: string; kept: string | null }[]): void {
+  const done = all.flatMap(({ post, kept }) => (kept ? [{ post, kept }] : []));
+  if (done.length) unkeeping(sync, done, t('Kept@changes'), { icon: 'check' });
+}
+
+function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: string, how: { icon: 'check' } | { bad: true }): void {
+  const back = async () => {
+    const went = await Promise.allSettled(all.map(({ post, kept }) => api.unkeep(post, kept)));
+    const failed = went.map((one) => (one.status === 'rejected' ? one.reason as unknown : null));
+    // The server has none of it any more, so asking again helps nobody.
+    const isOver = (error: unknown) => error instanceof Refused && error.status === 404;
+    const left = all.filter((_, index) => failed[index] !== null && !isOver(failed[index]));
+    if (left.length) unkeeping(sync, left, t('Failed, try again'), { bad: true });
+    else if (failed.some(isOver)) say(t('Too late to undo'), { bad: true });
+  };
+  const step = sync.steps.add(() => { if (sync.status === 'offline') return 'waits'; void back(); return true; }, all.length === 1 ? all[0]!.post : undefined, 'bad' in how);
+  say(said, { ...how, action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); void back(); } } });
 }
 
 // --- In the order it was done -----------------------------------------------------------
@@ -72,6 +92,9 @@ const AT = 'inkstone:at';
 const historyOf = (editor: Editor | null) => (editor && !editor.isDestroyed ? (yUndoPluginKey.getState(editor.state) as { undoManager?: History } | undefined)?.undoManager : undefined);
 const topOf = (editor: Editor | null, way: Way) => historyOf(editor)?.[way === 'undo' ? 'undoStack' : 'redoStack'].at(-1);
 
+/** When it was made: long ago, where that is not known. */
+const madeAt = (item: Item | undefined) => Number(item?.meta.get(AT) ?? 0);
+
 /** The text that is open, for ⌘Z to know what was written in it, and when. */
 let open: { editor: Editor; post: string } | null = null;
 
@@ -80,7 +103,7 @@ function latest(sync: Sync, way: Way, near = false): 'text' | 'beside' | null {
   const step = sync.steps.last(way, near ? open?.post : undefined);
   const top = topOf(open?.editor ?? null, way);
   if (!step) return top ? 'text' : null;
-  return top && Number(top.meta.get(AT) ?? 0) > step.at ? 'text' : 'beside';
+  return madeAt(top) > step.at ? 'text' : 'beside';
 }
 
 /** What a step was about, in a few words. */
@@ -96,8 +119,10 @@ function goBack(sync: Sync, way: Way, near = false): void {
   const where = latest(sync, way, near);
   if (where === 'text') open!.editor.commands[way]();
   if (where !== 'beside') return;
-  const step = sync.steps[way]();
-  if (!step) return;
+  const step = sync.steps[way](near ? open?.post : undefined, madeAt(topOf(open?.editor ?? null, way)));
+  // Others had written over it, and it is off the list now: then the one before it, which can be in the text.
+  if (!step) { goBack(sync, way, near); return; }
+  if (step === 'waits') { say(t('Offline, cannot undo'), { bad: true }); return; }
   hushSteps();
   const what = nameOf(sync, step);
   say(what ? t(way === 'undo' ? 'Undone: {what}' : 'Redone: {what}', { what }) : t(way === 'undo' ? 'Undone' : 'Redone'));

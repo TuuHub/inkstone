@@ -56,7 +56,7 @@ import { Edge, useWidth } from './ui/Edge.tsx';
 import { frameOf, onScroll } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
 import { Segments } from '#ui/Segments.tsx';
-import { Button, fadeOut, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest, useMedia, type MenuItem } from './ui/ui.tsx';
+import { Button, fadeOut, hushSteps, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest, useMedia, type MenuItem } from './ui/ui.tsx';
 import { useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
@@ -300,7 +300,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     setActive(null);
     setDraft(place);
   });
-  const retake = useLatest((ids: string[], taken: boolean) => { for (const id of ids) sync.update('remark', id, { closed: taken ? 'taken' : null }, true); });
+  const retake = useLatest((ids: string[], taken: boolean) => { hushSteps(); for (const id of ids) sync.update('remark', id, { closed: taken ? 'taken' : null }, true); });
   /** Chosen beside the text, so the text comes to it. */
   const goTo = (id: string | null) => {
     setActive(id);

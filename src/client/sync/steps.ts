@@ -8,12 +8,14 @@
 type Fields = Record<string, unknown>;
 
 /** `set` is null for what comes along by the server's doing: it goes back to `was` wherever it is by then. */
-export interface Change { model: string; id: string; was: Fields; set: Fields | null }
+export interface Change { model: string; id: string; was: Fields; set: Fields | null; /** The post it stands beside, where it is none itself. */ post?: string }
 export interface Step {
   at: number;
   changes: Change[];
-  /** For what is more than fields. Says whether there was still something to be done. */
-  back?: () => boolean;
+  /** For what is more than fields. Says whether there was still something to be done, or that it `waits` for a line. */
+  back?: () => boolean | 'waits';
+  /** The post that is about. */
+  post?: string;
   /** Typed, so the next letters belong to it as well. */
   typed?: boolean;
 }
@@ -33,7 +35,8 @@ const isTyped = (was: unknown, set: unknown) => (typeof was === 'string' && type
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 /** What a field that was never filled in stands for. */
 const blankLike = (value: unknown) => (typeof value === 'string' ? '' : typeof value === 'boolean' ? false : Array.isArray(value) ? [] : null);
-const inside = (record: Fields, key: string, like: unknown) => record[key] ?? blankLike(like);
+/** One that is empty on purpose goes back to that, and not to a blank word, which the server would not take. */
+const inside = (record: Fields, key: string, like: unknown) => (record[key] === undefined ? blankLike(like) : record[key]);
 
 export class Steps {
   private done: Step[] = [];
@@ -46,7 +49,7 @@ export class Steps {
 
   /** `record`: how it stood before `set` went in. */
   note(model: string, id: string, record: Fields, set: Fields): void {
-    const change: Change = { model, id, set, was: Object.fromEntries(Object.entries(set).map(([key, value]) => [key, inside(record, key, value)])) };
+    const change: Change = { model, id, set, ...(typeof record.post === 'string' ? { post: record.post } : {}), was: Object.fromEntries(Object.entries(set).map(([key, value]) => [key, inside(record, key, value)])) };
     if (this.taking) { this.forget(change); return; }
     this.undone = [];
     const last = this.done.at(-1);
@@ -65,10 +68,11 @@ export class Steps {
     this.done.at(-1)?.changes.push(...changes.map((change) => ({ ...change, set: null })));
   }
 
-  /** Something that is not a change of fields, such as a post that was deleted. */
-  add(back: () => boolean): Step {
-    this.undone = [];
-    const step: Step = { at: this.now(), changes: [], back };
+  /** Something that is not a change of fields, such as a post that was deleted. `post`: the one it is about.
+   * `again`: it could not be undone and is put back, so that what was undone since can still be redone. */
+  add(back: NonNullable<Step['back']>, post?: string, again = false): Step {
+    if (!again) this.undone = [];
+    const step: Step = { at: this.now(), changes: [], back, post };
     this.push(step);
     return step;
   }
@@ -86,21 +90,27 @@ export class Steps {
   /** The latest there is to undo or redo. `of`: only where it has to do with this post. */
   last(way: 'undo' | 'redo', of?: string): Step | undefined {
     const step = (way === 'undo' ? this.done : this.undone).at(-1);
-    return step && (!of || step.changes.some(({ id }) => id === of)) ? step : undefined;
+    return step && (!of || step.post === of || step.changes.some(({ id, post }) => id === of || post === of)) ? step : undefined;
   }
 
-  /** Gives back what was undone, or null when there was nothing. Steps that others have written over are passed by. */
-  undo(): Step | null {
-    for (let step = this.done.pop(); step; step = this.done.pop()) {
-      if (step.back ? step.back() : this.apply(step, 'was', 'set')) {
+  /** Gives back what was undone, or null when there was nothing. Steps that others have written over are passed by.
+   * One that waits stays where it is, and so does what was done before it. `of`: as with `last`.
+   * `since`: when the text was last changed. What is older than that waits for the text to go back first. */
+  undo(of?: string, since = 0): Step | 'waits' | null {
+    for (let step = this.last('undo', of); step && step.at >= since; step = this.last('undo', of)) {
+      this.done.pop();
+      const went = step.back ? step.back() : this.apply(step, 'was', 'set');
+      if (went === 'waits') { this.done.push(step); return went; }
+      if (went) {
         if (!step.back) this.undone.push({ ...step, at: this.now(), typed: false });
         return step;
       }
     }
     return null;
   }
-  redo(): Step | null {
-    for (let step = this.undone.pop(); step; step = this.undone.pop()) {
+  redo(of?: string, since = 0): Step | null {
+    for (let step = this.last('redo', of); step && step.at >= since; step = this.last('redo', of)) {
+      this.undone.pop();
       if (this.apply(step, 'set', 'was')) {
         this.push({ ...step, at: this.now(), typed: false });
         return step;
@@ -111,7 +121,12 @@ export class Steps {
 
   private apply({ changes }: Step, to: 'was' | 'set', from: 'was' | 'set'): boolean {
     let any = false;
-    for (const change of changes) {
+    // Parents must move before their children in both directions. Only edits
+    // to the same record unwind in reverse order.
+    const order = to === 'was'
+      ? [...Map.groupBy(changes, ({ model, id }) => `${model}:${id}`).values()].flatMap((group) => group.reverse())
+      : changes;
+    for (const change of order) {
       const record = this.records.read(change.model, change.id);
       const [next, left] = [change[to], change[from]];
       if (!record || !next) continue;
