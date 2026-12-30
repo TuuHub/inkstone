@@ -7,8 +7,9 @@ import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 
+import { fitted } from '../../packages/core/src/shared/fitted.ts';
 import { boardFrom, GROUPS, type Board, type End, type Item, type Line, type Node, type Tone } from '#widgets/board.ts';
 
 export const CHECKS = ['board', 'overlap', 'clipped', 'through', 'label', 'lines', 'align', 'words', 'links', 'kept', 'asked'] as const;
@@ -99,10 +100,13 @@ function measure(): Drawn {
     const words: Words[] = [];
     let last: globalThis.Node | null = null;
     const clipped = new Set<string>();
+    const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
     const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const said = text.textContent!.trim();
       if (!said || !text.parentElement!.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const ink = getComputedStyle(text.parentElement!);
+      if (none(text.parentElement instanceof SVGElement ? ink.fill : ink.color)) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       const at = boxOf(range.getBoundingClientRect());
@@ -120,7 +124,6 @@ function measure(): Drawn {
       if ((overflowX !== 'visible' && element.scrollWidth > element.clientWidth + 1) || (overflowY !== 'visible' && element.scrollHeight > element.clientHeight + 1)) clipped.add(element.textContent.trim().slice(0, 30));
     }
     // A shape may be painted beside the box its words are in.
-    const none = (colour: string) => colour === 'transparent' || colour === 'none' || /(?:,|\/) ?0\)$/u.test(colour);
     const painted = [...cell.querySelectorAll('*')].filter((element) => {
       if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return false;
       const style = getComputedStyle(element);
@@ -273,11 +276,14 @@ const ringed = (inner: Box, outer: Box) => Array.from({ length: 32 }, (_, at) =>
 });
 const pairs = <T>(all: T[]): [T, T][] => all.flatMap((one, at) => all.slice(at + 1).map((other): [T, T] => [one, other]));
 
-/** Digits in a circle, or with a full stop of their own. Made plain, they would run into the number beside them. */
-const MARKERS = /([\u2460-\u2473\u2488-\u249b\u24ea\u3251-\u325f\u32b1-\u32bf]+)/u;
+/**
+ * Digits in a circle, or with a full stop of their own. Made plain, they would run into the number beside them.
+ * And those that are raised or lowered: `x²` is not `x2`.
+ */
+const MARKERS = /([\u00b2\u00b3\u00b9\u2070-\u209f\u2460-\u2473\u2488-\u249b\u24ea\u3251-\u325f\u32b1-\u32bf]+)/u;
 /**
  * As words are compared: width, case, blanks and the commas of thousands make no difference. A blank
- * between two numbers does, and so does a circle round a digit.
+ * between two numbers does, and so does a circle round a digit or where it stands.
  */
 const plain = (said: string) => said.split(MARKERS).map((part, at) => (at % 2 ? part : part.normalize('NFKC'))).join('').toLowerCase()
   .replace(/(?<=\d),(?=\d{3})/gu, '').replace(/[^\S\n]+/gu, ' ').replace(/(?<!\d\.?) | (?!\d)/gu, '');
@@ -296,13 +302,19 @@ const has = (text: string, word: Word): boolean => [word].flat().some((one) => {
 });
 
 /** What a board is to show once the follow-up is done to it: what that asks, and the words of the first drawing that it leaves. */
-export function followUp({ id, title, set, loose, words, links, then }: Task & { then: Then }): Task {
+export function followUp({ id, title, set, loose, words, links, inside, then }: Task & { then: Then }): Task {
   const { gone = [], cut, ...asks } = then;
   const stays = (word: Word) => ![...gone, ...then.absent ?? []].some((away) => [word].flat().some((one) => has(plain(one), away)));
   const all = [...words.filter(stays), ...then.words];
   const once = <T>(said: T[]) => [...new Map(said.map((one) => [JSON.stringify(one), one])).values()];
   const still = cut && (links ?? []).filter((link) => link.every(stays) && !cut.some((away) => JSON.stringify(away) === JSON.stringify(link)));
-  return { ...asks, id, title, set, loose, words: once(all), ...(still ? { links: once([...still, ...asks.links ?? []]) } : {}) };
+  // What was to be in a frame is to be there still, unless it goes, or is now to be in another.
+  const moved = Object.values(asks.inside ?? {}).flat();
+  const held = Object.entries(inside ?? {}).filter(([name]) => stays(name)).map(([name, all]): [string, string[]] => [name, all.filter((word) => stays(word) && !moved.includes(word))]);
+  const frames = new Map(held);
+  for (const [name, more] of Object.entries(asks.inside ?? {})) frames.set(name, once([...frames.get(name) ?? [], ...more]));
+  const within = [...frames].filter(([, all]) => all.length);
+  return { ...asks, id, title, set, loose, words: once(all), ...(still ? { links: once([...still, ...asks.links ?? []]) } : {}), ...(within.length ? { inside: Object.fromEntries(within) } : {}) };
 }
 
 function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: Drawn): Omit<Record<Check, string[]>, 'board'> {
@@ -522,6 +534,12 @@ function judge(task: Task, board: Board, sized: Set<string>, { nodes, lines }: D
 
 // --- Drawing --------------------------------------------------------------------------------------
 
+/** Whether a reader on this computer would be sent the site's Chinese letters. The scoring page has no site to take them from. */
+export async function noLetters(page: Page): Promise<boolean> {
+  await page.evaluate(fitted);
+  return page.evaluate(() => Boolean(document.querySelector('link[href$="/face-han.css"]')));
+}
+
 export interface Scorer {
   /** `codes`: the boards that stand in the task's post. Gives what is wrong, and the picture that was measured. */
   score: (task: Task, codes: string[]) => Promise<{ found: Found; png: Buffer | null }>;
@@ -534,6 +552,9 @@ export async function openScorer(): Promise<Scorer> {
   const { stdout: script } = await promisify(execFile)('bun', ['build', entry, '--target=browser', '--format=iife', '--loader=.woff2:dataurl', '--loader=.css:text'], { maxBuffer: 64 * 1024 * 1024 });
   // `CHROMIUM`: another browser than the one Playwright came with.
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  const first = await browser.newPage();
+  if (await noLetters(first)) console.warn('This computer has no Chinese letters of its own: Chinese is not measured as a reader sees it. Install Noto Sans CJK SC.');
+  await first.close();
 
   async function drawn(board: Board): Promise<{ seen: Drawn; png: Buffer }> {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -558,11 +579,11 @@ export async function openScorer(): Promise<Scorer> {
     async score(task, codes) {
       const nothing = (why: string[]) => ({ found: Object.fromEntries(CHECKS.map((check) => [check, check === 'board' ? why : null])) as Found, png: null });
       const boards: Board[] = [];
-      /** The things that were given a height of their own. */
-      const sized = new Set<string>();
+      /** Of each board, the things that were given a height of their own. */
+      const heights = new Map<Board, Set<string>>();
       for (const code of codes) {
         try { boards.push(boardFrom(code)); } catch (error) { return nothing([`the board is invalid: ${(error as Error).message}`]); }
-        for (const item of (JSON.parse(code) as { items: { id: string; h?: number }[] }).items) if (item.h !== undefined) sized.add(item.id);
+        heights.set(boards.at(-1)!, new Set((JSON.parse(code) as { items: { id: string; h?: number }[] }).items.flatMap((item) => (item.h === undefined ? [] : [item.id]))));
       }
       // Of several, the one that has most of what was there.
       const shared = (board: Board) => board.items.filter((item) => task.seed?.some((was) => was.id === item.id)).length;
@@ -574,7 +595,7 @@ export async function openScorer(): Promise<Scorer> {
         // What runs in a frame of its own cannot be measured, so it is not passed.
         ...board.items.filter((item) => item.kind === 'html').map((item) => `${item.id} is html, which is not measured`),
       ];
-      return { found: { board: problems, ...judge(task, board, sized, seen) }, png };
+      return { found: { board: problems, ...judge(task, board, heights.get(board)!, seen) }, png };
     },
     close: () => browser.close(),
   };

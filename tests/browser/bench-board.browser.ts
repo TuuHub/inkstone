@@ -4,9 +4,10 @@
 
 import { expect, test } from '@playwright/test';
 
-import { CHECKS, followUp, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
+import { CHECKS, followUp, noLetters, openScorer, type Check, type Scorer, type Task } from '../../bench/board/score.ts';
 import tasks from '../../bench/board/tasks.json' with { type: 'json' };
 import { DONE, line, node, type Said } from './boards-done.ts';
+import { onlyWith } from './page.ts';
 import { SCENES } from './scenes-done.ts';
 
 const TASKS = tasks as unknown as Task[];
@@ -209,13 +210,38 @@ test.describe('the scorer of boards', () => {
     expect(await wrong(task, [code(changed('bc', { opacity: 0 }))])).toEqual({ kept: ['bc: it cannot be seen now'] });
   });
 
+  test('a raised or lowered figure is not the figure', async () => {
+    const said = [...CLEAN, node('d', 640, 0, 'y = x² H₂O')];
+    const seen = (words: string[]) => wrong({ ...TASK, words }, [code(said)]);
+    expect(await seen(['x²', 'H₂O'])).toEqual({});
+    expect(await seen(['x2', 'H2O'])).toEqual({ words: ['"x2" is not to be seen', '"H2O" is not to be seen'] });
+  });
+
+  test('a height said on a board that is not scored is said of no other', async () => {
+    const long = node('d', 640, 0, Array.from({ length: 6 }, () => '一行').join('\n'), { kind: 'card' });
+    const other = [node('d', 0, 0, '', { kind: 'card', h: 94 })];
+    expect(Object.keys(await wrong(TASK, [code([...CLEAN, long]), code(other)]))).toEqual(['board']);
+  });
+
+  test('words in a colour that shows nothing are not there', async () => {
+    const task = { ...TASK, words: ['隐形'] };
+    expect(await wrong(task, [code([...CLEAN, node('d', 640, 0, '隐形', { color: 'transparent' })])])).toEqual({ words: ['"隐形" is not to be seen'] });
+  });
+
+  test('a computer without the Chinese letters a reader is shown is told of', async ({ page, context }) => {
+    expect(await noLetters(page)).toBe(false);
+    await onlyWith(context);
+    const bare = await context.newPage();
+    expect(await noLetters(bare)).toBe(true);
+  });
+
   test('a follow-up is scored on the changed board, with the words of the first drawing still there', async () => {
     const task = followUp({ ...TASK, then: { ask: '', words: ['归档'], links: [['打款', '归档']], absent: ['好'] } });
     const more = [node('z', 280, 408, '归档'), line('cz', 'c', 'z')];
     const changedBoard = [...changed('ab', { text: '' }), ...more];
     expect(await wrong(task, [code(changedBoard)])).toEqual({});
     expect(Object.keys(await wrong(task, [code(CLEAN)]))).toEqual(['words', 'links', 'asked']);
-    expect(await wrong(task, [code(changedBoard.filter((item) => item.id !== 'b' && item.id !== 'ab' && item.id !== 'bc'))])).toEqual({ words: ['"审批" is not to be seen'] });
+    expect(await wrong(task, [code(changedBoard.filter((item) => item.id !== 'b' && item.id !== 'ab' && item.id !== 'bc'))])).toEqual({ words: ['"审批" is not to be seen'], asked: ['审批 is not in the frame 接入层'] });
   });
 
   test('words that cannot be seen are not there', async () => {
