@@ -16,9 +16,9 @@ import { fill as pondOf, type Ground, type Ink, inkOf, type Pool, type Spot, typ
 /** The window of the app, in the language of the page: front.ts puts it before this. */
 declare const DESK: { html: string; css: string };
 
-fitted();
-
 const page = document.documentElement;
+// In the other languages nothing here is set in them.
+if (page.lang.startsWith('zh')) fitted();
 const still = !page.classList.contains('pinned');
 /** How far down they were when they came. What lies before that has been told, and from there on it plays, also for whoever scrolls before all of it is there. */
 const CAME = matchMedia('(pointer: coarse)').matches ? 0 : scrollY;

@@ -133,11 +133,17 @@ nav.pages{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:12px}ul.posts{marg
 /** The same in the page itself, before anything of it is drawn. */
 export const FITTED = `(${fitted.toString()})()`;
 
+/** Of what is in Han letters, that in these languages is set in others than ours. */
+const OTHERS = '(?:ja|ko|ar|fa|he|hi|bn|ta|th|zh-(?:hant|tw|hk|mo))';
+const [IN_OTHERS, NAMED] = [new RegExp(`^${OTHERS}(?:-|$)`, 'iu'), new RegExp(`\\slang="(?!${OTHERS}[-"])zh[-"]`, 'iu')];
+/** Whether any of it is set in the Chinese letters that come with the site: a list of them is long, and nobody is to fetch it for nothing. */
+const isFitted = (lang: string, body: string) => (!IN_OTHERS.test(lang) && /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u.test(body)) || NAMED.test(body);
+
 /** Letters that come as files are only asked for where they are used. Inter is what stands beside any of them. */
-const letters = (font: Look['font']) => `<script ${AS_IT_IS}>${FITTED}</script>` + [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
+const letters = (font: Look['font'], ours: boolean) => (ours ? `<script ${AS_IT_IS}>${FITTED}</script>` : '') + [...new Set(['sans', font])].filter((face) => face !== 'mono').map((face) => `<link rel="stylesheet" href="/faces/face-${face}.css">`).join('');
 
 export const page = (lang: string, { accent, font }: Look, head: string, body: string) => `<!doctype html>
-<html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font)}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
+<html lang="${escape(lang)}" dir="${dirOf(lang)}"${isLatin(lang) ? ' data-latin' : ''} data-font="${font}"${accent ? ` data-own style="--own:${escape(accent)}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${head}${letters(font, isFitted(lang, body))}<style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 
 /** Published by an earlier version, a post names nobody. */
 const byline = ({ authors = [] }: Partial<Pick<Published, 'authors'>>) => {

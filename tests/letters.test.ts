@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { FITTED, heldEnds } from '#core/server/reader.ts';
+import { FITTED, heldEnds, page } from '#core/server/reader.ts';
 import { isLatin, LATIN } from '#core/shared/model.ts';
 
 const SHEETS = ['packages/ui/src/tokens.css', 'packages/ui/src/base.css', 'src/client/styles.css', 'packages/theme/src/styles/page.css', 'packages/theme/src/styles/essays.css'];
@@ -33,6 +33,12 @@ test('Chinese is set in the letters that come with the site, on every computer',
   const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Fitted',\s?-apple-system,([^;}]*sans-serif)/gu)]);
   expect(stacks.map((all) => all.length)).toEqual([1, 2, 1]);
   for (const css of sheets) expect(css).not.toContain('Chinese Gothic');
+});
+
+test('a page for readers asks for those letters only where something in it is set in them', () => {
+  const asks = (lang: string, body: string) => page(lang, { accent: '', font: 'sans' }, '', body).includes(FITTED);
+  for (const [lang, body] of [['zh', '<p>雨</p>'], ['zh-CN', '<p>雨</p>'], ['en', '<p>Rain is 雨</p>'], ['fr', '<p>« 雨 »</p>'], ['ja', '<a lang="zh">雨</a>'], ['ko', '<a lang="zh-CN">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, true]);
+  for (const [lang, body] of [['en', '<p>“Rain” — it’s…</p>'], ['zh', '<p>Rain</p>'], ['ja', '<p>雨、かな</p>'], ['ja-JP', '<p>雨</p>'], ['ko', '<p>비 雨</p>'], ['zh-Hant', '<p>雨</p>'], ['zh-TW', '<p>雨</p>'], ['ja', '<a lang="zh-Hant">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, false]);
 });
 
 test('a language is known by its first part', () => {

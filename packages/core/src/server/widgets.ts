@@ -129,9 +129,9 @@ export class Widgets {
     if (new URL(request.url).searchParams.has('room')) return Response.json({ sizes: row.sizes === null ? null : JSON.parse(row.sizes) as number[] }, { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
     // Somebody is about to change it on the screen: with what takes hold of things in it.
     const hand = new URL(request.url).searchParams.has('hand') ? `<script src="${await this.write.part('hand')}"></script>` : '';
-    // A board is set in the letters of the site (tokens.css), which a page of its own has to ask for before anything on it is measured.
+    // A board is set in the letters of the site (tokens.css), which a page of its own has to ask for before anything on it is measured. One without Chinese has none to ask for.
     const board = row.page.includes('<div class="inkboard"></div>');
-    const shown = board ? renew(row.page).replace('<head>', `<head><link rel="stylesheet" href="${this.origin}/faces/face-han.css">`) : renew(row.page);
+    const shown = board && /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]/u.test(row.page) ? renew(row.page).replace('<head>', `<head><link rel="stylesheet" href="${this.origin}/faces/face-han.css">`) : renew(row.page);
     return new Response(shown + hand, {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
