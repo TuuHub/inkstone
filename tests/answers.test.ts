@@ -26,6 +26,9 @@ test('both are as the code has it: `bun run operations` writes them', async () =
   expect(await writeTypes(answers) === readFileSync(FILES.types, 'utf8')).toBe(true);
 }, 20_000);
 
+// Held by the types (`bun run check`): a script names things on a board as an agent does.
+export const onABoard: Parameters<Operations['edit_board']>[0] = { post: 'p', board: { id: 'plan', items: [{ id: 'a', text: 'Draft' }], parts: {} } };
+
 test('a post from its beginning to its end, by a script, and each answer is what it is said to be', async () => {
   const { key } = await app('POST', 'agents', { name: 'Script', may: 'publish' });
   const wrong: string[] = [];

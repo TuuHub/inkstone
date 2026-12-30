@@ -72,6 +72,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   how_to_make_a_widget: [['read', { guide: 'widget' }]],
   create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }], ['write', { title: 'T', from: 'f', kept_as: 'snippet' }]],
   edit_post: [['write', { post: 'p', lang: 'en', edits: [], markdown: 'M', version: 'v', why: 'w' }]],
+  edit_board: [['write', { post: 'p', lang: 'en', board: { items: [] }, why: 'w' }]],
   set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }]],
   suggest_edits: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', instead: 'b', text: 'c' }] }]],
   add_comment: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', text: 'c' }] }], ['comment', { to: 'c', text: 'Yes.' }]],

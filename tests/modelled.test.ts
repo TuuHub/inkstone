@@ -16,9 +16,9 @@ const SHOWN = new Set(lists.flatMap(({ mistakes }) => mistakes.map(({ file }) =>
 
 /** What gives such code away, and what to do about it. */
 const RISKS: [name: string, sign: RegExp, how: string][] = [
-  ['several change it at once', /\.transact\(|\bapplyUpdate\(|new (?:Y\.)?UndoManager\(/u, '*.tear.ts: several copies, each hearing of the others late (sync.tear.ts)'],
+  ['several change it at once', /\.transact\(|\bapplyUpdate\(|new (?:Y\.)?UndoManager\(/u, '*.tear.ts: several copies, each hearing of the others late (board.tear.ts)'],
   ['it is done whole or not at all', /\bdb\.transaction\(|\.transactionSync\(|blockConcurrencyWhile\(|navigator\.locks|\bindexedDB\.open\(|\.setAlarm\(/u, '*.tear.ts: the code itself, stopped at any step (once.tear.ts); or *.tla.ts, where what it talks to is not here (wants.tla.ts)'],
-  ['what others wrote becomes a part of the page', /dangerouslySetInnerHTML|\.innerHTML = /u, '*.fuzz.ts: thousands of nasty ones, looked at as a browser reads them (editor-html.fuzz.ts); or a proof'],
+  ['what others wrote becomes a part of the page', /dangerouslySetInnerHTML|\.innerHTML = /u, '*.fuzz.ts: thousands of nasty ones, looked at as a browser reads them (board-safe.fuzz.ts); or a proof'],
 ];
 
 /** Read, and there is nothing in it that an order of things could break: why, in a sentence. */
@@ -28,6 +28,7 @@ const PLAIN: Record<string, string> = {
   'src/client/face/FacePicker.tsx': 'It puts there a face that it draws itself from a number. What a stranger gives is only ever the address of a picture.',
   'src/client/speech-anywhere.ts': 'It puts there words of its own that never change. What the page says goes in as text.',
   'packages/theme/src/scripts/sound.ts': 'It puts there an icon and some bars that never change. The title goes in as text.',
+  'packages/widgets/src/board-draw.ts': 'It puts there what `partHtml` gives, which board-safe.fuzz.ts goes through.',
 };
 
 const bare = (code: string) => code.replaceAll(/(?<=^|[\s{(,;])\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gmu, '');
@@ -47,7 +48,7 @@ test('what can go wrong by the order of things has a model that has shown it wou
       ...without.map(([file, found]) => `  ${file}\n${found.map((one) => `    ${one}`).join('\n')}`),
       'Write one now, before the rest of the change:',
       '  1. `bun run test:models --list` says what there is. One of them may only need a step more.',
-      '  2. How: node_modules/@anomaly/tear/skills/tear/SKILL.md for *.tear.ts, node_modules/tla/README.md for *.tla.ts. For sums and comparisons, LemmaScript proves them for all there is: range.proof.ts.',
+      '  2. How: node_modules/@anomaly/tear/skills/tear/SKILL.md for *.tear.ts, node_modules/tla/README.md for *.tla.ts. For sums and comparisons, LemmaScript proves them for all there is: board-order.proof.ts.',
       '  3. Plant a mistake in this very file, in a *.mistakes.ts, and see that it is found: `bun run test:models <name>`.',
       'If nothing in it depends on an order, say why in PLAIN.',
     ].join('\n'));

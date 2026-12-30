@@ -1699,4 +1699,6 @@ export const ja = {
   'Smaller': '縮小',
   'Larger': '拡大',
   'Fit the window': 'ウィンドウに合わせる',
+  'Open large': '大きく表示',
+  'Board': 'ボード',
 } satisfies Record<keyof typeof zh, string>;

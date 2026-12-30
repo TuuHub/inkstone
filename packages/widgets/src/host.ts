@@ -2,19 +2,24 @@
 // frame.ts. A widget stands and has its room without any of this. With it, it
 // goes with the light of the page and grows when something in it opens.
 
-import { MOST, WIDTHS } from './room.ts';
+import { MOST, SANDBOX, WIDTHS } from './room.ts';
 
-export { asChanges, changesIn, mergeChanges, withChanges, type Changes } from './changes.ts';
+export { asChanges, changesIn, mergeChanges, withChanges, withoutChanges, type Change, type Changes } from './changes.ts';
 export { codeIn, kindOf, runs, titleOf, type Kind } from './code.ts';
 export { roomFor, SANDBOX, WIDTHS } from './room.ts';
 
 export type Light = 'light' | 'dark';
-type Said = { type?: string; is?: 'here' | 'size' | 'error'; height?: number; fills?: boolean; active?: boolean; message?: string; line?: number };
+type Said = { type?: string; is?: 'here' | 'drawn' | 'size' | 'error' | 'large' | 'close'; board?: boolean; height?: number; fills?: boolean; active?: boolean; message?: string; line?: number };
 
 const TALK = 'inkstone-widget';
 const RUNAWAY = { gap: 150, ms: 2500 };
 
-export interface Held { light(now: Light): void; stop(): void }
+export interface Held {
+  light(now: Light): void;
+  /** The code it had before, for one that can show what changed since, as a board does. Null: it is to show itself alone again. */
+  against(code: string | null): void;
+  stop(): void;
+}
 
 /**
  * Listens to one that is in the page. How tall it is comes from the style it was
@@ -22,15 +27,25 @@ export interface Held { light(now: Light): void; stop(): void }
  * the reader closed something. One with `data-height` or `data-fills` keeps the
  * height it has.
  */
-export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light?: Light; onTrouble?: (message: string, line?: number) => void } = {}): Held {
+export function hold(frame: HTMLIFrameElement, { light, onTrouble, onBoard, onDrawn }: {
+  light?: Light;
+  onTrouble?: (message: string, line?: number) => void;
+  /** It is a board. */
+  onBoard?: () => void;
+  /** All of it is there to be seen. */
+  onDrawn?: () => void;
+} = {}): Held {
   let now = light ?? lightBehind(frame);
   let growth = { since: 0, last: 0 };
   let width = frame.clientWidth;
   const given = frame.style.height;
+  let before: string | null = null;
   const show = () => {
     // Else a browser paints a ground behind it that is not the page's.
     frame.style.colorScheme = now;
-    frame.contentWindow?.postMessage({ type: TALK, theme: now }, '*');
+    // `opens`: what asks to be seen large is put over the window here.
+    frame.contentWindow?.postMessage({ type: TALK, theme: now, opens: true }, '*');
+    if (before !== null) frame.contentWindow?.postMessage({ type: TALK, held: before }, '*');
   };
   const follow = ({ height = 0, active }: Said) => {
     if (frame.dataset.height || frame.dataset.fills !== undefined) return;
@@ -50,7 +65,13 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light?: L
   };
   const hear = ({ source, data }: MessageEvent<Said | null>) => {
     if (source !== frame.contentWindow || data?.type !== TALK) return;
+    if (data.board) onBoard?.();
     if (data.is === 'here') show();
+    else if (data.is === 'drawn') onDrawn?.();
+    // Only on a press in it, or a widget could put itself over the page whenever it liked. A press anywhere makes the page
+    // active, and only one in the frame gives it the focus, which it has lost once one is over the window: so one at a time.
+    // A browser that does not say whether it is active is not refused.
+    else if (data.is === 'large') { if (navigator.userActivation?.isActive !== false && document.activeElement === frame) openLarge(frame, now, before); }
     else if (data.is === 'size') follow(data);
     else if (data.is === 'error') onTrouble?.(String(data.message ?? ''), typeof data.line === 'number' && data.line > 0 ? data.line : undefined);
   };
@@ -66,8 +87,44 @@ export function hold(frame: HTMLIFrameElement, { light, onTrouble }: { light?: L
   show();
   return {
     light: (next) => { if (next !== now) { now = next; show(); } },
+    against: (code) => {
+      if (code === before) return;
+      before = code;
+      frame.contentWindow?.postMessage({ type: TALK, held: code }, '*');
+      // What it grew by to show that goes with it.
+      if (code === null) frame.style.height = given;
+    },
     stop: () => { removeEventListener('message', hear); sizes.disconnect(); },
   };
+}
+
+/** The same widget over all of the window, until it says it is done with, or Escape or Back does. `earlier`: what it is held against there too. */
+function openLarge(from: HTMLIFrameElement, light: Light, earlier: string | null): void {
+  const over = document.createElement('dialog');
+  const frame = document.createElement('iframe');
+  over.setAttribute('aria-label', from.title);
+  // The page it stands in may say things of every dialog and frame, so all is said here.
+  over.style.cssText = `position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;background:Canvas;color-scheme:${light}`;
+  frame.setAttribute('sandbox', SANDBOX);
+  frame.title = from.title;
+  frame.style.cssText = `display:block;width:100%;height:100%;max-width:none;margin:0;border:0;border-radius:0;color-scheme:${light}`;
+  const [page, said] = from.src.split('#');
+  const lang = new URLSearchParams(said).get('lang');
+  frame.src = `${page}#large&theme=${light}${lang ? `&lang=${lang}` : ''}`;
+  const hear = ({ source, data }: MessageEvent<Said | null>) => {
+    if (source !== frame.contentWindow || data?.type !== TALK) return;
+    if (data.is === 'here' && earlier !== null) frame.contentWindow?.postMessage({ type: TALK, held: earlier }, '*');
+    else if (data.is === 'close') over.close();
+  };
+  addEventListener('message', hear);
+  over.addEventListener('close', () => {
+    removeEventListener('message', hear);
+    over.remove();
+    from.focus({ preventScroll: true });
+  });
+  over.append(frame);
+  document.body.append(over);
+  over.showModal();
 }
 
 /** What is behind it: said by its colour, whatever way the page has of being dark. */

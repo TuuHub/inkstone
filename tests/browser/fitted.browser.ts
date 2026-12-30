@@ -1,11 +1,10 @@
 // The Chinese letters that come with Inkstone, for a Windows, and for a Linux that has none (src/parts/fitted.ts).
-// Machines have other fonts, so what a page finds on one is said here.
+// Machines have other fonts, so what a page finds on one is said (`onlyWith`).
 
 import type { Browser } from '@playwright/test';
 
-import { expect, quiet, test, watchRequests } from './page.ts';
+import { LINUX, expect, onlyWith, quiet, test, watchRequests } from './page.ts';
 
-const LINUX = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const WINDOWS = LINUX.replace('X11; Linux x86_64', 'Windows NT 10.0; Win64; x64');
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1';
@@ -14,10 +13,7 @@ const PHONE = LINUX.replace('X11; Linux x86_64', 'Linux; Android 10; K');
 /** What of ours a page with Chinese on it asks for. `has`: a font that is there. */
 async function asked(browser: Browser, origin: string, path: string, userAgent: string, has = ''): Promise<{ sheet: boolean; drawn: string }> {
   const context = await browser.newContext({ userAgent, baseURL: origin });
-  await context.addInitScript((name) => {
-    const { measureText } = CanvasRenderingContext2D.prototype;
-    CanvasRenderingContext2D.prototype.measureText = function (this: CanvasRenderingContext2D, text) { return text === 'mmmiiiWWW' ? { width: name && this.font.includes(name) ? 2 : 1 } as TextMetrics : measureText.call(this, text); };
-  }, has);
+  await onlyWith(context, has);
   const page = await context.newPage();
   watchRequests(page);
   const wants: string[] = [];

@@ -8,6 +8,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { licenceTexts } from '../../../src/parts/licences.ts';
+import { ja } from '../../core/src/shared/words/ja.ts';
+import { zh } from '../../core/src/shared/words/zh.ts';
+
+/** What a board's page says, taken out of the interface's words: the page has no room for all of them. */
+const BOARD_SAYS = ['Open large', 'Smaller', 'Larger', 'Fit the window', 'Close'] as const;
+const SAID = JSON.stringify(Object.fromEntries(Object.entries({ zh, ja }).map(([tongue, book]) => [tongue, Object.fromEntries(BOARD_SAYS.map((words) => [words, book[words]]))])));
 
 /** What a file brings, by the names it is asked for with. */
 const PARTS: Record<string, { gives: Record<string, string>; needs?: string[] }> = {
@@ -55,9 +61,10 @@ export async function buildParts(out: string): Promise<void> {
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
 
-  // Not libraries of a widget: what lays a person's changes over one, and what they are made with.
-  await Promise.all(['lay', 'hand'].map(async (name) => {
-    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true });
+  // Not libraries of a widget: what lays a person's changes over one, what they are made with, and what draws a board.
+  await Promise.all(['lay', 'hand', 'board'].map(async (name) => {
+    // A board's page takes its colours and its letters with it.
+    const built = await Bun.build({ entrypoints: [join(import.meta.dir, `${name}.${name === 'lay' ? 'entry.' : ''}ts`)], target: 'browser', format: 'iife', minify: true, loader: { '.woff2': 'dataurl', '.css': 'text' }, define: { __SAID__: SAID, 'process.env.NODE_ENV': '"production"' } });
     if (!built.success) throw new AggregateError(built.logs, name);
     await Bun.write(join(out, `${name}.js`), built.outputs[0]!);
   }));
@@ -86,7 +93,9 @@ export async function buildParts(out: string): Promise<void> {
 /** The licences of all that is in them, word for word. */
 export const licencesOfParts = (): string => licenceTexts([
   ...new Set(Object.values(PARTS).flatMap(({ gives }) => Object.values(gives)).filter((name) => !name.startsWith('.')).map((name) => name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'))),
-  'lucide-react', '@unocss/reset',
+  'lucide-react', '@unocss/reset', '@antv/x6', 'libavoid-js', '@fontsource-variable/inter',
+  // What a board draws code, formulas, QR codes, charts and components with.
+  'highlight.js', 'temml', 'uqr', 'echarts', 'zrender', '@astryxdesign/core',
 ]);
 
 if (import.meta.main) {

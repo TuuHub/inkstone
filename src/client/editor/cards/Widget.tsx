@@ -3,19 +3,25 @@
 
 import type { NodeViewProps } from '@tiptap/core';
 import { NodeViewWrapper, ReactNodeViewRenderer } from '@tiptap/react';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
+import type * as Y from 'yjs';
 
 import type { Width } from '#text/cards.ts';
 import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
 import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
-import { said, t } from '#core/shared/words.ts';
-import { codeIn, hold, kindOf, roomFor, SANDBOX } from '#widgets/host.ts';
+import { postOfBody } from '#core/shared/model.ts';
+import { said, t, tongue } from '#core/shared/words.ts';
+import { begunIn } from '#widgets/board-live.ts';
+import { boardFrom, boardIds, isBoard } from '#widgets/board.ts';
+import { codeIn, hold, kindOf, roomFor, SANDBOX, type Held } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { changeByHand } from '../../Hand.tsx';
 import { useWorld } from '../../library.tsx';
 import { isDark, onDark } from '../../theme.ts';
 import { Button, composing, say } from '../../ui/ui.tsx';
 import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../../widgets.ts';
+import { openText } from '../here.ts';
 import { endStep } from '../paste.ts';
 import { Ask, Caption, Numbered, Tools, useAtOnce, useCard, Widths } from './parts.tsx';
 
@@ -31,12 +37,14 @@ const TAKES = '.jsx,.tsx,.js,.html,.htm,.svg,.txt,text/html';
  * changed. `open`: whether that is what stands in the box, or only what the
  * words are about. `go`: nobody has to press anything first.
  */
-function Box({ code = '', open = false, go = false, wrong = null, title, around, onMade, onClose }: {
+function Box({ code = '', open = false, go = false, wrong = null, title, at, around, onMade, onClose }: {
   code?: string;
   open?: boolean;
   go?: boolean;
   wrong?: Wrong | null;
   title: string;
+  /** The post it is in, so that an agent with tools knows where to go. */
+  at: () => { id: string; title: string; board?: string } | undefined;
   around: () => string;
   onMade: (made: Extract<Outcome, { made: unknown }>['made']) => void;
   onClose: () => void;
@@ -67,7 +75,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
   const first = React.useRef(go);
   React.useEffect(() => { if (first.current) { first.current = false; take(code); } });
   /** About what does not run, when something does not. */
-  const wish = () => ({ wish: isCode ? '' : text, around: around(), ...(bad ? { code: bad.code, trouble: wrongLine(bad.wrong) } : code ? { code } : {}) });
+  const wish = () => ({ wish: isCode ? '' : text, around: around(), post: at(), ...(bad ? { code: bad.code, trouble: wrongLine(bad.wrong) } : code ? { code } : {}) });
   const copy = () => void navigator.clipboard.writeText(widgetPrompt(library.origin || window.location.origin, wish())).then(() => {
     setCopied(true);
     if (isCode) setText('');
@@ -131,26 +139,125 @@ function Box({ code = '', open = false, go = false, wrong = null, title, around,
 
 const styleOf = (room: string): React.CSSProperties => Object.fromEntries(room.split(';').map((rule) => { const at = rule.indexOf(':'); return [rule.slice(0, at) === 'aspect-ratio' ? 'aspectRatio' : rule.slice(0, at), rule.slice(at + 1)]; }));
 
+const reads = (code: string): boolean => { try { return isBoard(code) && Boolean(boardFrom(code)); } catch { return false; } };
+
+/**
+ * What the board that stands at `at` is called in this text, as the server calls
+ * it (`boardIds`): that takes all the boards of the text to say. None for what is
+ * no board.
+ */
+async function boardName(state: NodeViewProps['editor']['state'], at: number): Promise<string | undefined> {
+  const widgets: { name: string; pos: number }[] = [];
+  state.doc.descendants((node, pos) => {
+    const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;
+    if (name) widgets.push({ name, pos });
+  });
+  const all = await Promise.all(widgets.map(async (one) => ({ ...one, code: await api.widgetCode(one.name).catch(() => null) })));
+  // With one of them unread another would be called what that one is: no name is better than a wrong one.
+  if (!all.every((one): one is typeof one & { code: string } => one.code !== null)) return undefined;
+  const boards = all.filter(({ code }) => reads(code));
+  const own = boards.findIndex(({ pos }) => pos === at);
+  const shared = (ySyncPluginKey.getState(state) as { doc?: Y.Doc } | undefined)?.doc;
+  return own < 0 ? undefined : boardIds(boards, shared && begunIn(shared))[own];
+}
+
+/** So long the one before stays at most, while the next one has not said that it is there. */
+const PATIENCE = 4000;
+
+/** One frame, listened to. `next`: not seen yet, lying under the one it will replace. */
+function Framed({ name, next, live, title, height, sizes, against, onBegin, onTrouble, onBoard, onDrawn, ref }: {
+  name: string;
+  next: boolean;
+  live: boolean;
+  title: string;
+  height: number | null;
+  sizes: number[] | null;
+  /** Where what changed is looked at, the code of what stood here before, which a board marks on itself. */
+  against: string | null;
+  /** A frame for it has been made anew: what an earlier one said is not said of this. */
+  onBegin: () => void;
+  onTrouble: (message: string, line?: number) => void;
+  onBoard: () => void;
+  onDrawn: () => void;
+  ref: React.RefObject<HTMLIFrameElement | null>;
+}) {
+  const own = React.useRef<HTMLIFrameElement>(null);
+  const hears = React.useRef({ onTrouble, onBoard, onDrawn });
+  hears.current = { onTrouble, onBoard, onDrawn };
+  React.useImperativeHandle(next ? null : ref, () => own.current!, [next]);
+  React.useEffect(() => onBegin(), []);
+  const holding = React.useRef<Held | null>(null);
+  const againstNow = React.useRef(against);
+  React.useEffect(() => { againstNow.current = against; holding.current?.against(against); }, [against]);
+  React.useEffect(() => {
+    const light = () => (isDark() ? 'dark' as const : 'light' as const);
+    const held = hold(own.current!, { light: light(), onTrouble: (message, line) => hears.current.onTrouble(message, line), onBoard: () => hears.current.onBoard(), onDrawn: () => hears.current.onDrawn() });
+    const quiet = onDark(() => held.light(light()));
+    holding.current = held;
+    held.against(againstNow.current);
+    return () => { holding.current = null; quiet(); held.stop(); };
+  }, [sizes, height]);
+  return (
+    <iframe
+      ref={own}
+      // While it is being written in, a board is only looked at here.
+      src={`/widget/${name}#theme=${isDark() ? 'dark' : 'light'}&lang=${tongue}${live ? '&still' : ''}`}
+      title={title || t('Widget')}
+      sandbox={SANDBOX}
+      loading={next ? 'eager' : 'lazy'}
+      data-next={next ? '' : undefined}
+      aria-hidden={next || undefined}
+      tabIndex={next ? -1 : undefined}
+      data-height={height ?? undefined}
+      data-fills={sizes?.length === 0 ? '' : undefined}
+      style={styleOf(roomFor(sizes, height))}
+    />
+  );
+}
+
 function WidgetView(props: NodeViewProps) {
   const { node, selected, updateAttributes, editor, getPos } = props;
   const { src, title, height, width } = node.attrs as { src: string; title: string; height: number | null; width: Width };
   const card = useCard(props);
   const [start] = React.useState(() => (src ? undefined : handed.shift()));
-  const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null } | null>(null);
-  const [wrong, setWrong] = React.useState<Wrong | null>(null);
+  const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null; board?: string } | null>(null);
+  // By which frame said so: of a board there are two for a while, and what the one says is not said of the other.
+  const [troubles, setTroubles] = React.useState<Readonly<Record<string, Wrong>>>({});
+  const { sync } = useWorld();
   const frame = React.useRef<HTMLIFrameElement>(null);
   const name = widgetName(src);
   const sizes = useRoom(src, card.live);
   const fills = sizes?.length === 0;
-
-  React.useEffect(() => setWrong(null), [src]);
+  // Which of those that were shown here have said they are boards: what is written over one may be none.
+  const [boards, setBoards] = React.useState<readonly string[]>([]);
+  // A board changes under its readers: the next picture is drawn out of sight, and takes the place of this one once it is there.
+  // Nothing goes blank, and no line under it moves.
+  const [on, setOn] = React.useState(name);
+  const board = boards.includes(on ?? '');
+  if (on !== name && (!board || !on)) setOn(name);
+  const wrong = troubles[on ?? ''] ?? null;
+  const next = board && on && name && name !== on ? name : null;
+  const before = useRoom(next ? `/media/${on}` : src, card.live);
+  const [drawn, setDrawn] = React.useState<string | null>(null);
+  // Until its frame has said, it is not known whether this is a board, and what "Edit" does turns on that.
+  const known = board || drawn !== null || wrong !== null;
   React.useEffect(() => {
-    if (!frame.current) return;
-    const light = () => (isDark() ? 'dark' as const : 'light' as const);
-    const held = hold(frame.current, { light: light(), onTrouble: (message, line) => setWrong((first) => first ?? { message, line }) });
-    const quiet = onDark(() => held.light(light()));
-    return () => { quiet(); held.stop(); };
-  }, [name, sizes, height]);
+    if (!next) return undefined;
+    if (drawn === next && (height || sizes)) { setOn(next); return undefined; }
+    const late = window.setTimeout(() => setOn(next), PATIENCE);
+    return () => window.clearTimeout(late);
+  }, [next, drawn, sizes, height]);
+
+  // While what was changed is looked at: the code of what stood here before (tiptap/changes.ts).
+  const earlier = widgetName(String(props.decorations.map((one) => (one.spec as { held?: { src?: string } }).held).find(Boolean)?.src ?? ''));
+  const [was, setWas] = React.useState<{ name: string; code: string } | null>(null);
+  React.useEffect(() => {
+    if (!earlier || earlier === name) return undefined;
+    let current = true;
+    api.widgetCode(earlier).then((code) => { if (current) setWas({ name: earlier, code }); }, () => say(t('Failed, try again'), { bad: true }));
+    return () => { current = false; };
+  }, [earlier, name]);
+  const against = earlier && was?.name === earlier ? was.code : null;
 
   /** The words it stands between, which say what it is about. */
   const around = () => {
@@ -168,9 +275,19 @@ function WidgetView(props: NodeViewProps) {
     setBox(null);
     if (next.notes.length) say(next.notes.map(said).join('\n'));
   };
+  const byHand = () => changeByHand(editor, getPos()!, name!, { width: frame.current!.clientWidth, height: frame.current!.clientHeight, fills });
+  /** The post that is open here. */
+  const post = () => {
+    const here = openText();
+    if (here?.editor !== editor) return undefined;
+    const id = postOfBody(here.body);
+    const found = sync.posts.find((one) => one.id === id);
+    return found && { id, title: found.title, ...(box?.board ? { board: box.board } : {}) };
+  };
   const change = async (open: boolean, about: Wrong | null = null) => {
     try {
-      setBox({ code: await api.widgetCode(name!), open, wrong: about });
+      const [code, board] = await Promise.all([api.widgetCode(name!), boardName(editor.state, getPos()!)]);
+      setBox({ code, open, wrong: about, board });
     } catch {
       say(t('Failed, try again'), { bad: true });
     }
@@ -179,31 +296,41 @@ function WidgetView(props: NodeViewProps) {
   if (!name) {
     return (
       <NodeViewWrapper className="ed-block ed-card ed-widget" data-selected={selected ? '' : undefined}>
-        {card.live && <Box code={start} open={start !== undefined} go={start !== undefined} title={title} around={around} onMade={(next) => { made(next); window.setTimeout(card.leave, 0); }} onClose={card.drop} />}
+        {card.live && <Box code={start} open={start !== undefined} go={start !== undefined} title={title} at={post} around={around} onMade={(next) => { made(next); window.setTimeout(card.leave, 0); }} onClose={card.drop} />}
       </NodeViewWrapper>
     );
   }
   return (
-    <NodeViewWrapper as="figure" className={`ed-block ed-card ed-widget ed-${width}`} data-selected={selected ? '' : undefined} data-still={card.live && !selected ? '' : undefined}>
-      <div className="ed-media" contentEditable={false} onMouseDown={(event) => { if (event.button === 0 && !(event.target as Element).closest('.ed-make')) { event.preventDefault(); card.select(); } }}>
-        <iframe
-          // Another one starts over.
-          key={name}
-          ref={frame}
-          src={`/widget/${name}#theme=${isDark() ? 'dark' : 'light'}`}
-          title={title || t('Widget')}
-          sandbox={SANDBOX}
-          loading="lazy"
-          data-height={height ?? undefined}
-          data-fills={fills ? '' : undefined}
-          style={styleOf(roomFor(sizes, height))}
-        />
+    <NodeViewWrapper as="figure" className={`ed-block ed-card ed-widget ed-${width}`} data-selected={selected ? '' : undefined} data-still={card.live && (board || !selected) ? '' : undefined}>
+      <div
+        className="ed-media"
+        contentEditable={false}
+        onMouseDown={(event) => { if (event.button === 0 && !(event.target as Element).closest('.ed-make')) { event.preventDefault(); card.select(); } }}
+      >
+        {(next ? [on!, next] : [on ?? name]).map((one) => (
+          <Framed
+            // Another one starts over.
+            key={one}
+            ref={frame}
+            name={one}
+            next={one === next}
+            live={card.live}
+            title={title}
+            height={height}
+            sizes={next && one === on ? before : sizes}
+            against={against}
+            onBegin={() => { setTroubles(({ [one!]: _, ...rest }) => rest); setDrawn((had) => (had === one ? null : had)); }}
+            onTrouble={(message, line) => setTroubles((had) => (had[one!] ? had : { ...had, [one!]: { message, line } }))}
+            onBoard={() => setBoards((had) => (had.includes(one!) ? had : [...had, one!]))}
+            onDrawn={() => setDrawn(one)}
+          />
+        ))}
         {card.live && !box && (
           <Tools>
             <Widths value={width} onChange={(next) => updateAttributes({ width: next })} />
             <Numbered {...props} />
-            <Button icon="brush" label={t('Change on screen')} onClick={() => changeByHand(editor, getPos()!, name, { width: frame.current!.clientWidth, height: frame.current!.clientHeight, fills })} />
-            <Button icon="pencil" label={t('Edit@verb')} onClick={() => void change(false)} />
+            {known && !board && <Button icon="brush" label={t('Change on screen')} onClick={byHand} />}
+            {known && <Button icon={board ? 'bot' : 'pencil'} label={board ? t('Describe the change') : t('Edit@verb')} onClick={() => void change(false)} />}
             <Button icon="code" label={t('Code')} onClick={() => void change(true)} />
             <Ask label={t('Short description')} value={title} onSave={(next) => updateAttributes({ title: next })} button={(more) => <Button {...more} icon="tag" label={t('Name')} />} />
             {(fills || height) && <Ask label={t('Height in pixels')} value={height ? String(height) : ''} onSave={(next) => updateAttributes({ height: Number.parseInt(next, 10) || null })} check={(next) => (/^\d{2,4}$/u.test(next) ? null : t('Not a number'))} button={(more) => <Button {...more} icon="tall" label={t('Height')} />} />}
@@ -217,10 +344,11 @@ function WidgetView(props: NodeViewProps) {
           <Button onClick={() => void change(false, wrong)}>{t('Fix')}</Button>
         </div>
       )}
-      {card.live && box && <Box key={`${box.open}`} {...box} title={title} around={around} onMade={made} onClose={() => { setBox(null); card.select(); }} />}
+      {card.live && box && <Box key={`${box.open}`} code={box.code} open={box.open} wrong={box.wrong} title={title} at={post} around={around} onMade={made} onClose={() => { setBox(null); card.select(); }} />}
       <Caption node={node} live={card.live} />
     </NodeViewWrapper>
   );
 }
 
-export const Widget = WidgetNode.extend({ addNodeView: () => ReactNodeViewRenderer(WidgetView) });
+// Left to itself it is not drawn anew where only the marks on it change, which say what stood there before.
+export const Widget = WidgetNode.extend({ addNodeView: () => ReactNodeViewRenderer(WidgetView, { update: ({ updateProps }) => { updateProps(); return true; } }) });

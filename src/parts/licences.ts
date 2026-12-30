@@ -27,7 +27,9 @@ function textsOf(names: string[]): string[] {
     const about = JSON.parse(read(join(folder, 'package.json'))) as Package;
     const id = `${about.name} ${about.version}`;
     if (seen.has(id)) return;
-    const files = readdirSync(folder).filter((file) => /^(?:licen[cs]e|copying|notice|ofl)/iu.test(file)).sort();
+    // Some keep those of what they took from others in a folder of that name.
+    const files = readdirSync(folder, { withFileTypes: true }).filter((file) => /^(?:licen[cs]e|copying|notice|ofl)/iu.test(file.name))
+      .flatMap((file) => (file.isDirectory() ? readdirSync(join(folder, file.name)).map((inner) => join(file.name, inner)) : [file.name])).sort();
     seen.set(id, [`${id}\n${about.license ?? ''}`, ...files.map((file) => read(join(folder, file)))].join('\n\n'));
     for (const other of Object.keys({ ...about.dependencies, ...about.peerDependencies })) if (!TOOLS.test(other)) take(other, folder);
   }

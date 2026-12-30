@@ -1,7 +1,9 @@
 // Whether a text is something that runs, and what kind.
 
-/** A component, a whole page of HTML, or a part of one. */
-export type Kind = 'jsx' | 'page' | 'piece';
+import { isBoard } from './board.ts';
+
+/** A component, a whole page of HTML, a part of one, or a board. */
+export type Kind = 'jsx' | 'page' | 'piece' | 'board';
 
 // None of these may take longer than the text is long: it is whatever somebody pasted.
 const PAGE = /^<(?:!doctype\s+html|html|head|body)\b/iu;
@@ -26,12 +28,13 @@ function past(code: string): string {
 
 /** The one piece of code in an answer, or the whole of it. */
 export function codeIn(text: string): string {
-  const fences = [...text.matchAll(/^(`{3,}|~{3,})(?![`~])([^\n]*)\n([\s\S]*?)\n\1[ \t]*$/gmu)].filter(([, , said, code]) => /^(?:jsx|tsx|js|javascript|react|html|svg|xml|)$/iu.test(/^[\w-]*/u.exec(said!.trimStart())![0]) && kindOf(code!));
+  const fences = [...text.matchAll(/^(`{3,}|~{3,})(?![`~])([^\n]*)\n([\s\S]*?)\n\1[ \t]*$/gmu)].filter(([, , said, code]) => /^(?:jsx|tsx|js|javascript|json|react|html|svg|xml|)$/iu.test(/^[\w-]*/u.exec(said!.trimStart())![0]) && kindOf(code!));
   return fences.sort((a, b) => b[3]!.length - a[3]!.length)[0]?.[3] ?? text;
 }
 
 /** Null when it is nothing that would run or draw. */
 export function kindOf(code: string): Kind | null {
+  if (isBoard(code)) return 'board';
   const begins = past(code);
   if (PAGE.test(begins)) return 'page';
   if (PIECE.test(begins)) return 'piece';
