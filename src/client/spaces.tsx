@@ -3,11 +3,12 @@
 
 import * as React from 'react';
 
-import { below, hasSteps, isByHand, isLent, MAIN, notesIn, type Post, type Space } from '#core/shared/model.ts';
+import { below, hasSteps, isByHand, isLent, MAIN, notesIn, topmost, type Post, type Space } from '#core/shared/model.ts';
 import { seesPost, seesSpace } from '#core/shared/may.ts';
 import { freeName, nameTaken } from '#core/shared/spaces.ts';
 import { listed, t, titled } from '#core/shared/words.ts';
 import { answers, ask } from './answers.ts';
+import { chooseNone, chosenIds, isChosen } from './chosen.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
 import { allows, titleOf, useSpaces as useAll, type World } from './library.tsx';
 import { roomName } from './Reach.tsx';
@@ -86,20 +87,21 @@ export const nameTrouble = ({ sync }: World, space: Space, name: string): string
 
 export type Where = 'before' | 'in' | 'after';
 
-/** Puts one beside another or under it. Those around it are numbered anew. */
-export async function place(world: World, id: string, target: Post, where: Where): Promise<void> {
+/** Puts one beside another or under it, or several one after the other. Those around are numbered anew. */
+export async function place(world: World, ids: string[], target: Post, where: Where): Promise<void> {
   const { sync } = world;
-  const post = sync.posts.find((other) => other.id === id);
-  if (!post || !mayGo(world, post, target.space, target) || !await isMeant(world, post, target.space)) return;
+  const going = topmost(sync.posts, ids.flatMap((id) => sync.posts.find((other) => other.id === id) ?? []));
+  if (!going.length || !going.every((post) => mayGo(world, post, target.space, target)) || !await isMeant(world, going, target.space)) return;
   const under = where === 'in' ? target.id : target.under;
-  const row = notesIn(sync.posts, target.space, under).filter((other) => other.id !== id);
-  row.splice(where === 'in' ? row.length : row.findIndex((other) => other.id === target.id) + (where === 'after' ? 1 : 0), 0, post);
-  const inside = post.space === target.space ? [] : below(sync.posts, id);
+  const row = notesIn(sync.posts, target.space, under).filter((other) => !going.includes(other));
+  row.splice(where === 'in' ? row.length : row.findIndex((other) => other.id === target.id) + (where === 'after' ? 1 : 0), 0, ...going);
+  const inside = going.filter(({ space }) => space !== target.space).flatMap(({ id }) => below(sync.posts, id));
   row.forEach((other, index) => {
-    if (other.id === id) sync.update('post', id, { ...(post.space === target.space ? {} : { space: target.space }), under, order: index + 1 });
+    if (going.includes(other)) sync.update('post', other.id, { ...(other.space === target.space ? {} : { space: target.space }), under, order: index + 1 });
     else if (other.order !== index + 1) sync.update('post', other.id, { order: index + 1 });
   });
   if (inside.length) sync.steps.along(inside.map(standing));
+  if (ids.length > 1) chooseNone();
 }
 
 /** Puts a space before or after another. */
@@ -116,15 +118,16 @@ export function arrange(world: World, id: string, target: string, where: 'before
 const standing = ({ id, space, under, order }: Post) => ({ model: 'post', id, was: { space, under, order } });
 
 /** Those who would come to see it there are named first: nobody shares a diary by dragging it. */
-async function isMeant(world: World, post: Post, space: string): Promise<boolean> {
-  if (post.space === space || !world.library.owner) return true;
+async function isMeant(world: World, posts: Post[], space: string): Promise<boolean> {
+  const going = posts.filter((post) => post.space !== space);
+  if (!going.length || !world.library.owner) return true;
   const people = await answers.fetchQuery(ask.people).catch(() => []);
   const to = world.sync.spaces.find(({ id }) => id === space);
   // What lies under it comes along only to where things lie under one another.
-  const moved = [post, ...(to && isByHand(to) ? below(world.sync.posts, post.id) : [])];
+  const moved = [...going, ...(to && isByHand(to) ? going.flatMap(({ id }) => below(world.sync.posts, id)) : [])];
   const names = people.filter((person) => seesSpace(person, space) && moved.some((one) => !seesPost(person, one))).map(({ name, email }) => name || email);
   if (!names.length) return true;
-  return sure(t('Move to {name}?', { name: to ? roomName(to) : '' }), t('Move'), t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(post)) }), t('Cancel'), 'main');
+  return sure(t('Move to {name}?', { name: to ? roomName(to) : '' }), t('Move'), going.length > 1 ? t('{names} can see them there', { names: listed(names) }) : t('{names} can see {title} there', { names: listed(names), title: titled(titleOf(going[0]!)) }), t('Cancel'), 'main');
 }
 
 function mayGo(world: World, post: Post, space: string, target?: Post): boolean {
@@ -138,24 +141,25 @@ function mayGo(world: World, post: Post, space: string, target?: Post): boolean 
   return !stays;
 }
 
-/** Into another space, last there. */
-export async function moveTo(world: World, post: Post, space: Space): Promise<void> {
+/** Into another space, last there and in this order. */
+export async function moveTo(world: World, posts: Post[], space: Space): Promise<void> {
   const { sync } = world;
-  if (post.space === space.id && !post.under) return;
-  if (!mayGo(world, post, space.id) || !await isMeant(world, post, space.id)) return;
-  const { space: from, under, order } = post;
-  const alone = !below(sync.posts, post.id).length;
-  const inside = below(sync.posts, post.id);
-  sync.update('post', post.id, { space: space.id, under: '', order: lastIn(world, space.id) });
+  // Where things lie under one another, what lies under one of them comes along. One by itself also goes from under another to the top.
+  const going = (isByHand(space) ? topmost(sync.posts, posts) : posts).filter((post) => post.space !== space.id || (posts.length === 1 && post.under));
+  if (!going.length || !going.every((post) => mayGo(world, post, space.id)) || !await isMeant(world, going, space.id)) return;
+  const inside = going.flatMap(({ id }) => below(sync.posts, id)).filter((post) => !going.includes(post));
+  const last = lastIn(world, space.id);
+  going.forEach(({ id }, index) => sync.update('post', id, { space: space.id, under: '', order: last + index }));
   sync.steps.along(inside.map(standing));
+  if (posts.length > 1) chooseNone();
   // What lay under it may have been left behind, and one step back would not bring that together again.
-  say(t('Moved to {name}', { name: roomName(space) }), alone ? { action: { label: t('Undo'), run: () => sync.update('post', post.id, { space: from, under, order }) } } : {});
+  say(t('Moved to {name}', { name: roomName(space) }), inside.length ? {} : { action: { label: t('Undo'), run: () => { for (const { id, space: from, under, order } of going) sync.update('post', id, { space: from, under, order }); } } });
 }
 
 // --- Dragging ----------------------------------------------------------------------
 
 /** The browser hides what is dragged until it is dropped, so it is kept here. */
-let dragged: { what: 'post' | 'space'; id: string } | null = null;
+let dragged: { what: 'post' | 'space'; id: string; /** With all that were chosen, when it is one of them. */ ids: string[] } | null = null;
 /** Under the pointer goes its name on a slip of paper, and where it lay it pales. */
 function carry(event: React.DragEvent, name: string): void {
   const from = event.currentTarget as HTMLElement;
@@ -165,15 +169,21 @@ function carry(event: React.DragEvent, name: string): void {
   document.body.append(slip);
   event.dataTransfer.setDragImage(slip, 20, 16);
   // The browser takes its picture once this is over.
-  window.setTimeout(() => { slip.remove(); if (dragged) from.dataset.carrying = ''; });
+  window.setTimeout(() => {
+    slip.remove();
+    if (!dragged) return;
+    from.dataset.carrying = '';
+    if (dragged.ids.length > 1) for (const row of document.querySelectorAll<HTMLElement>('[data-chosen]')) if (!row.contains(from)) row.dataset.carrying = '';
+  });
 }
 export const drag = (event: React.DragEvent, post: Post) => {
-  dragged = { what: 'post', id: post.id };
+  const ids = isChosen(post.id) ? chosenIds() : [post.id];
+  dragged = { what: 'post', id: post.id, ids };
   event.dataTransfer.effectAllowed = 'copyMove';
-  carry(event, titled(titleOf(post)));
+  carry(event, ids.length > 1 ? t('{n} post|{n} posts', { n: ids.length }) : titled(titleOf(post)));
 };
 export const dragSpace = (event: React.DragEvent, space: Space) => {
-  dragged = { what: 'space', id: space.id };
+  dragged = { what: 'space', id: space.id, ids: [space.id] };
   event.dataTransfer.effectAllowed = 'move';
   carry(event, roomName(space));
 };
@@ -196,7 +206,7 @@ for (const name of ['dragenter', 'dragover', 'drop'] as const) window.addEventLi
 window.addEventListener('drop', letGo);
 
 /** What is being dragged can go here: `whereAt` says how, if it may. */
-export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
+export function useDrop(onDrop: (ids: string[], where: Where) => void, whereAt: (event: React.DragEvent, id: string) => Where | null, what: 'post' | 'space' = 'post') {
   const [where, setWhere] = React.useState<Where | null>(null);
   React.useEffect(() => {
     if (!where) return undefined;
@@ -228,7 +238,7 @@ export function useDrop(onDrop: (id: string, where: Where) => void, whereAt: (ev
       setWhere(null);
       if (!at) return;
       event.preventDefault();
-      onDrop(id, at);
+      onDrop(dragged!.ids, at);
     },
   };
 }

@@ -674,7 +674,7 @@ export class Agents {
   /** Made anew each time: what is on offer follows the settings. */
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
-    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const LANG = string('Its own language when left out.', { enum: languages });
     const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
@@ -692,7 +692,7 @@ export class Agents {
       share_image_caption: string('The line under it. May hold [links](https://…).'),
       share_image_by: BY,
       authors: list('Names from get_settings, in their order.'),
-      published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out.'),
+      published_at: string('The date readers see, in ISO 8601. Otherwise the day it goes out.'),
       space: string('Id or name. A note in a site\'s space becomes a draft. What lies under it comes along only to a space sorted by hand.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
       order: { type: 'number', description: 'Where sorted by hand: the lowest first.' },
@@ -718,7 +718,7 @@ export class Agents {
         name: 'list_posts',
         description: 'Posts and notes with their fields, the last changed first. link leads to one from another text, [words](link): readers get its public address, also when that changes.',
         needs: 'read',
-        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('deferred: drafts the owner put off. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), kept_as: string('Templates to begin a post from, or snippets to put into one.', { enum: [...KEPT_AS] }), changed_since: string('Only what changed after this time, such as 2026-05-01T09:00:00Z.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('deferred: drafts the owner put off. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), kept_as: string('Templates to begin from, or snippets to put in.', { enum: [...KEPT_AS] }), changed_since: string('Only what changed after this time, in ISO 8601.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
         run: (input) => {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
@@ -1431,7 +1431,7 @@ export class Agents {
         values.push(toldInVerbs(step.words === undefined ? done.value : withWords(done.value, step.words)));
         waits ||= done.waits === true;
       }
-      if (name === 'comment' && values.length > 1) return { value: values, waits };
+      if ((name === 'comment' || input.posts !== undefined) && values.length > 1) return { value: values, waits };
       const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
       return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
     });

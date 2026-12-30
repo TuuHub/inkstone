@@ -10,6 +10,7 @@ import { holders, isOfText, KEY_NAMES, keysClash, keysFor, keyTrouble, USUAL, ty
 import { t } from '#core/shared/words.ts';
 import { keys, pressed } from '#ui/keys.ts';
 import { say } from '#ui/Notes.tsx';
+import { chooseAll, chooseNone, chooseOne, chooseTo, chosenIds, isChosen, rowBeside } from './chosen.ts';
 import { prefer, prefs } from './prefs.ts';
 import type { MenuItem } from './ui/ui.tsx';
 
@@ -47,6 +48,9 @@ export const PARTS: Part[] = [
     { label: t('Next, previous'), of: ['down', 'up'], more: ['J', 'K'], words: 'move down up shang xia' },
     { label: t('Open'), of: ['open'], words: 'open dakai' },
     { label: t('Open in new tab'), of: ['tab'], words: 'open tab dakai' },
+    { label: t('Select'), of: ['choose'], words: 'select several choose multiple xuanze duoxuan' },
+    { label: t('Select up to there'), of: [], more: ['⇧↑', '⇧↓'], words: 'select range several xuanze duoxuan' },
+    { label: t('Select all'), of: [], more: ['⌘A'], words: 'select all quanxuan' },
     { label: t('Rename'), of: ['name'], words: 'rename title gaiming' },
     { label: t('New page under it'), of: ['under'], words: 'new note biji' },
     { label: t('Preview'), of: ['preview'], words: 'preview yulan' },
@@ -168,6 +172,20 @@ export function usePageKeys(items: () => MenuItem[]): void {
   }, []);
 }
 
+/** What the keys do with all that were chosen, wherever the pointer is. */
+let several: (() => MenuItem[]) | null = null;
+export function useChosenKeys(items: () => MenuItem[]): void {
+  const latest = React.useRef(items);
+  React.useLayoutEffect(() => { latest.current = items; });
+  React.useEffect(() => {
+    const mine = () => latest.current();
+    several = mine;
+    return () => { if (several === mine) several = null; };
+  }, []);
+}
+/** What is not done with one of them alone. */
+const FOR_ALL = PARTS.find(({ id }) => id === 'post')!.list.flatMap(({ of }) => of).filter((name) => !['choose', 'open', 'tab', 'down', 'up'].includes(name));
+
 /** One of the things to be done with the open page, for whoever asks for it by name. */
 export const onPage = (id: string): MenuItem | undefined => page?.items().find((item) => item.id === id);
 
@@ -213,6 +231,16 @@ function goTo(next: HTMLElement): void {
   rest(true);
   next.querySelector<HTMLElement>('a[href]')?.focus({ preventScroll: true });
   next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/** One row further, with all that were chosen so far. */
+function reach(by: 1 | -1): boolean {
+  const at = row?.element;
+  if (!at?.dataset.post) return false;
+  const next = rowBeside(at, by);
+  if (!chosenIds().length) chooseOne(at);
+  if (next) { goTo(next); chooseTo(next); }
+  return true;
 }
 
 /** Where rows stand beside one another, to the one across: in the nearest column on that side, at about the same height. */
@@ -275,6 +303,7 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
         if ((event.target as HTMLElement).closest('.column')) done(() => (event.target as HTMLElement).blur());
         return;
       }
+      if (!typing && !over && event.key === 'Escape' && chosenIds().length) { done(() => chooseNone()); return; }
       const own = all.find(({ keys, always }) => !keys.includes(' ') && (!over || always) && !(typing && ofText(keys)) && pressed(keys, event));
       const held = event.metaKey || event.ctrlKey || event.altKey;
       // It is saved already; the browser would save the page itself, as a file.
@@ -287,6 +316,18 @@ export function useShortcuts(does: Does[], onMenu: (aim: Aim, items: MenuItem[])
       if (!typing && !held && !event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp' || lead === 'J' || lead === 'K')) {
         if (step(event.key === 'ArrowDown' || lead === 'J' ? 1 : -1)) event.preventDefault();
         return;
+      }
+      if (!typing && !held && event.shiftKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && reach(event.key === 'ArrowDown' ? 1 : -1)) { event.preventDefault(); return; }
+      if (!typing && pressed('⌘A', event) && chooseAll()) { event.preventDefault(); return; }
+      if (several && !typing) {
+        const item = several().find(({ keys }) => keys && pressed(keys, event));
+        if (item?.disabled) { event.preventDefault(); if (item.hint) say(item.hint, { bad: true }); return; }
+        if (item) {
+          const element = row?.element?.dataset.post && isChosen(row.element.dataset.post) ? row.element : document.querySelector<HTMLElement>('.chosen-bar');
+          done(() => (item.more ? latest.current.onMenu({ items: several!, label: item.label, element }, item.more) : item.run?.()));
+          return;
+        }
+        if (FOR_ALL.some((name) => pressed(KEYS[name], event))) { event.preventDefault(); return; }
       }
       if (!typing && !held && !event.shiftKey && (event.key === 'ArrowRight' || event.key === 'ArrowLeft') && across(event.key === 'ArrowRight' ? 1 : -1)) {
         event.preventDefault();

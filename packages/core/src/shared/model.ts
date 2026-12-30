@@ -441,6 +441,12 @@ export function below(posts: readonly Post[], id: string): Post[] {
   return near.flatMap((post) => [post, ...below(posts, post.id)]);
 }
 
+/** Of several, those that lie under none of the others: the rest comes along with them. */
+export function topmost(posts: readonly Post[], chosen: readonly Post[]): Post[] {
+  const inside = new Set(chosen.flatMap(({ id }) => below(posts, id)).map(({ id }) => id));
+  return chosen.filter(({ id }) => !inside.has(id));
+}
+
 const DATED = /\{(year|month|day)\}/gu;
 /** Whether an address has the day in it, as many a WordPress and every new Hexo does. */
 export const isDated = (address: string): boolean => /\{(?:year|month|day)\}/u.test(address);

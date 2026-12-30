@@ -5,7 +5,7 @@
 export const USUAL = {
   commands: '⌘K', search: '/', guide: '?', help: '⌘/', source: "⌘'", create: 'C', side: '⌘\\',
   all: 'G A', spaces: 'G H', waiting: 'G W', drafts: 'G D', published: 'G P', tags: 'G T', settings: 'G S',
-  name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
+  choose: 'X', name: 'R', under: '⇧C', preview: '⌘⇧E', publish: '⌘⇧P', unpublish: '⇧U', properties: '⌘.', history: 'H', copy: 'L', page: 'V',
   status: 'S', defer: 'D', pin: 'P', unlisted: 'U', move: 'M', export: '⇧E', archive: 'A', remove: '⌘⌫', find: '⌘F',
   bold: '⌘B', italic: '⌘I', underline: '⌘U', highlight: '⌘⇧H', strike: '⌘⇧X', inline: '⌘E', link: '⌘K', comment: '⌘⌥M',
   heading1: '⌘⌥2', heading2: '⌘⌥3', heading3: '⌘⌥4', bullets: '⌘⇧8', numbers: '⌘⇧9', quote: '⌘⇧B', block: '⌘⇧\\', raise: '⌥↑', lower: '⌥↓', alternative: '⌘⇧↵',

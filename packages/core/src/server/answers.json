@@ -2951,6 +2951,12 @@
         "null"
        ]
       },
+      "choose": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
       "commands": {
        "type": [
         "string",

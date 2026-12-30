@@ -72,7 +72,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   how_to_make_a_widget: [['read', { guide: 'widget' }]],
   create_post: [['write', { title: 'T', markdown: 'M', lang: 'en', space: 's' }], ['write', { title: 'T', from: 'f', kept_as: 'snippet' }]],
   edit_post: [['write', { post: 'p', lang: 'en', edits: [], markdown: 'M', version: 'v', why: 'w' }]],
-  set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }]],
+  set_post: [['write', { post: 'p', lang: 'en', title: 'T', archived: true, why: 'w' }], ['write', { posts: ['p', 'q'], archived: true }]],
   suggest_edits: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', instead: 'b', text: 'c' }] }]],
   add_comment: [['comment', { post: 'p', lang: 'en', notes: [{ on: 'a', text: 'c' }] }], ['comment', { to: 'c', text: 'Yes.' }]],
   resolve_comment: [['comment', { to: 'c', done: true, text: 'Done.' }]],
@@ -86,7 +86,7 @@ const WAYS: Record<string, [verb: string, input: Any][]> = {
   restore_version: [['undo', { post: 'p', to: 3 }]],
   name_version: [['undo', { post: 'p', name: 'n', lang: 'en' }], ['undo', { to: 3, name: 'n' }]],
   restore_post: [['undo', { deleted: 'p' }]],
-  delete: [['delete', { post: 'p', with_notes_under: true }]],
+  delete: [['delete', { post: 'p', with_notes_under: true }], ['delete', { posts: ['p', 'q'] }]],
   add_file: [['attach', { file: 'https://a.example/b.png', shows: 's', name: 'n', type: 'image/png' }], ['attach', { data: 'AA==', type: 'image/png' }]],
   make_link_card: [['attach', { link: 'https://a.example' }]],
   make_widget: [['attach', { code: '<p>', title: 't' }]],
@@ -190,6 +190,22 @@ test('a post goes by its title, where only one is called that', async () => {
   const only = await agentWith('Narrow', { may: 'write', spaces: [far] });
   expect(space).not.toBe(far);
   expect((await only.use('read', { post: 'Twice' })).no).toBe('There is no post "Twice". find shows them.');
+});
+
+test('several get the same fields, or go, in one go, and it says how far it came', async () => {
+  const wren = await agentWith('Several', { may: 'publish' });
+  await wren.use('set_up', { what: 'space', set: { name: 'Shed', kind: 'notes' } });
+  const ids: string[] = [];
+  for (const title of ['Rake', 'Spade', 'Hoe']) ids.push((await wren.use('write', { title, markdown: 'Rust.' })).id);
+  const moved = await wren.use('write', { posts: ['Rake', ids[1], ids[1], 'hoe'], space: 'Shed', why: 'Tidying' });
+  expect(moved).toHaveLength(3);
+  expect((await wren.use('find', { space: 'Shed' })).posts.map(({ title }: Any) => title).toSorted()).toEqual(['Hoe', 'Rake', 'Spade']);
+  for (const [input, said] of [
+    [{ posts: ids }, 'Say what to change'], [{ posts: ids, markdown: 'x' }, 'posts all get the same fields'], [{ posts: ids, post: 'Rake', archived: true }, 'Give post for one or posts for several'], [{ posts: [], archived: true }, 'posts is a list'],
+  ] as const) expect((await wren.use('write', input)).no).toStartWith(said);
+  expect((await wren.use('delete', { posts: [ids[0], 'nowhere', ids[2]] })).no).toStartWith('1 of the 3 is done, but not the rest: There is no post');
+  expect((await wren.use('delete', { posts: [ids[1], ids[2]] })).map(({ deleted }: Any) => deleted)).toEqual([true, true]);
+  expect((await wren.use('find', { space: 'Shed' })).posts).toEqual([]);
 });
 
 test('a text and its fields are written in one go, and it says how far it came', async () => {

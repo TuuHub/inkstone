@@ -77,13 +77,20 @@ const object = (value: unknown, name: string): Input => {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Mistake(`${name} is an object: each name with its value.`);
   return value as Input;
 };
+/** The same for each of several, one after the other. */
+const forEach = (posts: unknown, name: string, input: Input): Step[] => {
+  if (input.post !== undefined) throw new Mistake('Give post for one or posts for several, not both.');
+  if (!Array.isArray(posts) || !posts.length) throw new Mistake('posts is a list of titles, slugs or ids.');
+  const all = [...new Set(posts.map(String))];
+  return all.map((post, index) => ({ name, input: { post, ...input }, ...(index ? { after: `${index} of the ${all.length} ${index === 1 ? 'is' : 'are'} done, but not the rest` } : {}) }));
+};
 /** What of `write` is the text itself. */
 /** Said here and not in what every agent hears, since few texts have them. */
 const PAPER = 'TeX: $x$, or $$ on its own lines. [@key] cites a work in the fenced block "bibtex references", which stands at the end. "$$ {#eq:x}", a line ": caption {#tbl:x}" under a table and "caption {#fig:x}" on a picture give a number; [@eq:x] refers to it.';
 const TEXT = ['edits', 'markdown'];
 const NEW = 'To write a new one, leave post out and give a title.';
 /** Looked at before any step is taken, so none of them is given it. */
-const CONVENTIONS = string('Says you have read the conventions of its space: the one read or find in spaces gave.');
+const CONVENTIONS = string('Of the conventions you have read, as read or find in spaces gave it.');
 
 function plans(offers: Map<string, Offer>): Plan[] {
   const has = (name: string) => offers.has(name);
@@ -164,16 +171,22 @@ function plans(offers: Map<string, Offer>): Plan[] {
       description: () => 'Writes a new draft or note, or changes the text and the fields of the one given: at once, in the owner\'s sight, and they can take it back. Always say why. For small changes give edits; each find must occur once in the Markdown from read. Readers see nothing of it. To translate, give lang with title and markdown.',
       properties: {
         post: [string('The one to change: title, slug or id. Left out: a new one, with a title.'), 'edit_post', 'set_post'],
+        posts: [list('Instead of post: several, for the same fields.'), 'set_post'],
         lang: [...LANG],
         markdown: [string(`The whole text. Align lines in :::center or :::right. ${PAPER}`)],
         edits: [of('edit_post', 'edits'), 'edit_post'],
         version: [string('With markdown for a text that is there: the version from read or your last write. What others wrote stays.'), 'edit_post'],
         why: [of('set_post', 'why')],
         conventions_version: [CONVENTIONS],
-        ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'lang', 'markdown', 'why'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
+        ...Object.fromEntries(Object.entries({ ...offers.get('create_post')?.schema.properties, ...offers.get('set_post')?.schema.properties }).filter(([name]) => !['post', 'posts', 'lang', 'markdown', 'why'].includes(name)).map(([name, schema]) => [name, [schema] as Said])),
       },
-      steps: ({ conventions_version: _, why, ...input }) => {
+      steps: ({ conventions_version: _, why, posts, ...input }) => {
         const matter = why === undefined ? {} : { why };
+        if (posts !== undefined) {
+          if (given(only(input, 'version', ...TEXT))) throw new Mistake('posts all get the same fields. Change the text of each by itself, with post.');
+          if (!given(without(input, 'post', 'lang'))) throw new Mistake('Say what to change: a field such as space or tags.');
+          return forEach(posts, 'set_post', { ...input, ...matter });
+        }
         if (input.post === undefined) {
           if (input.edits !== undefined || input.version !== undefined) throw new Mistake('Say which post. Without one this writes a new one, and there is nothing in it to edit yet.');
           if (input.title === undefined && !input.from) throw new Mistake('A new one needs a title. To change one that is there, say which with post.');
@@ -284,9 +297,12 @@ function plans(offers: Map<string, Offer>): Plan[] {
     {
       name: 'delete',
       leads: ['delete'],
-      description: () => `Removes one thing, only when the owner asked for that very thing. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
-      properties: Object.fromEntries(Object.entries(offers.get('delete')?.schema.properties ?? {}).map(([name, schema]) => [name, [schema] as Said])),
-      steps: (input) => [{ name: 'delete', input }],
+      description: () => `Removes only what the owner asked to have deleted. A post or note can be had back for ${TRASH_DAYS} days with undo. All else is gone for good. What readers have has to be unpublished first, and a space has to be empty.`,
+      properties: {
+        ...Object.fromEntries(Object.entries(offers.get('delete')?.schema.properties ?? {}).map(([name, schema]) => [name, [schema] as Said])),
+        posts: [list('Instead of post: several.')],
+      },
+      steps: ({ posts, ...input }) => (posts === undefined ? [{ name: 'delete', input }] : forEach(posts, 'delete', input)),
     },
     {
       name: 'attach',

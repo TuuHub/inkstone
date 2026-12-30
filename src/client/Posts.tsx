@@ -3,7 +3,7 @@ import * as React from 'react';
 import { bodyId, hasSteps, isByHand, isDeferred, isLent, tellsState, type Post, type Space } from '#core/shared/model.ts';
 import type { Prefs } from '#core/shared/prefs.ts';
 import { locale, t } from '#core/shared/words.ts';
-import { newPost, postMenu } from './actions.ts';
+import { newPost } from './actions.ts';
 import { Contents } from './Contents.tsx';
 import type { Glimpse } from './glimpses.ts';
 import { Icon } from '#ui/icons.tsx';
@@ -16,11 +16,11 @@ import { prefs, usePrefs } from './prefs.ts';
 import { go, Link, to, type Shelf } from './route.ts';
 import { scrollerOf } from './scroll.ts';
 import { useShell } from './shell.ts';
-import { KEYS, rowKeys } from './shortcuts.ts';
+import { KEYS } from './shortcuts.ts';
 import { newLabel, spaceMenu } from './SpaceMenu.ts';
+import { rowLabel, rowMenu, usePostRow } from './rows.ts';
 import { drag, shelvesOf, spaceName, useSpaces } from './spaces.tsx';
 import { pictureUrl } from './sync/files.ts';
-import { openMenu } from '#ui/Over.tsx';
 import { Ink } from './ui/Ink.tsx';
 import { Button, dayLines, Menu, moment, NARROW, Pop, shortDay, signOf, useMedia, type MenuItem } from './ui/ui.tsx';
 import { Img, inSmall } from './ui/Img.tsx';
@@ -65,19 +65,19 @@ function nearing(element: Element, then: () => void): () => void {
 }
 
 export function Entry({ far = false, ...told }: Told & { /** Too far down to be seen at first. */ far?: boolean }) {
-  const world = useWorld();
   const row = React.useRef<HTMLLIElement>(null);
   const [near, setNear] = React.useState(!far);
   React.useEffect(() => (near ? undefined : nearing(row.current!, () => setNear(true))), [near]);
   const { post, glimpse, diary, narrow, steps } = told;
   const standing = useStanding(post);
+  const does = usePostRow(post);
   const opening = post.excerpt || glimpse?.opening || '';
   // Its text is still on the way here: the line is kept free for how it begins.
   const unread = !opening && !glimpse;
   // What will be there makes its height.
   const like = near ? undefined : [(opening || unread) && 'opening', post.tags.some((id) => told.tags.has(id)) && 'tags', (post.shareImage || glimpse?.picture) && 'cover'].filter(Boolean).join(' ');
   return (
-    <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...rowKeys(() => postMenu(world, post), titleOf(post))} onContextMenu={(event) => openMenu(event, postMenu(world, post), titleOf(post))}>
+    <li ref={row} className="entry" data-far={like} draggable onDragStart={(event) => drag(event, post)} {...does}>
       {near && !narrow && <Day date={diary ? post.createdAt : dateOf(post)} diary={diary} />}
       <div className="entry-text">
         <h3 className="entry-title">
@@ -118,8 +118,8 @@ function Rest({ post, tags, glimpse, needs, narrow, diary }: Told) {
       </div>
       {cover && <Cover src={cover} />}
       <span className="entry-more">
-        <Pop label={titleOf(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
-          {(close) => <Menu items={postMenu(world, post)} onDone={close} />}
+        <Pop label={rowLabel(post)} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
+          {(close) => <Menu items={rowMenu(world, post)} onDone={close} />}
         </Pop>
       </span>
     </>
