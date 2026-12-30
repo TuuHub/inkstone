@@ -10,7 +10,7 @@ import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
 import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { said, t, tongue } from '#core/shared/words.ts';
-import { boardFrom, isBoard } from '#widgets/board.ts';
+import { boardFrom, isBoard } from '#board/board.ts';
 import { codeIn, hold, kindOf, roomFor, SANDBOX, type Held } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { changeByHand } from '../../Hand.tsx';

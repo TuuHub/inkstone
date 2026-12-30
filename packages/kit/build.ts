@@ -23,6 +23,8 @@ const APART: { of: RegExp; how: Partial<Bun.BuildConfig> }[] = [
   // A worker is fetched as one file, with all that it needs.
   { of: /\/worker$/u, how: { external: [], splitting: false } },
   { of: /^ui\//u, how: { banner: '"use client";' } },
+  // Of X6 these take only how a path is measured, which Node cannot find by itself. What draws has the X6 of the page.
+  { of: /^board\/src\/(?:index|live|place\/)/u, how: { external: outside.filter((name) => name !== '@antv/x6') } },
 ];
 
 const named = [...Object.values(manifest.exports), ...Object.values(manifest.bin).map((file) => `./${file}`)]

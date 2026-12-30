@@ -5,9 +5,9 @@
 
 import * as Y from 'yjs';
 
-import { boardChanges } from '../../../widgets/src/board-changes.ts';
-import { boardCode, boardFrom, boardIds, isBoard } from '../../../widgets/src/board.ts';
-import { joinLive, liveName, readLive } from '../../../widgets/src/board-live.ts';
+import { boardChanges } from '../../../board/src/changes.ts';
+import { boardCode, boardFrom, boardIds, isBoard } from '../../../board/src/board.ts';
+import { joinLive, liveName, readLive } from '../../../board/src/live.ts';
 import { widgetName } from '../shared/text/widgets.ts';
 import type { Widgets } from './widgets.ts';
 

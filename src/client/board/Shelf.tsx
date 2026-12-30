@@ -5,8 +5,8 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { partHtml } from '#widgets/board-draw.ts';
-import { GROUPS, sizeOf, type Board, type Group } from '#widgets/board.ts';
+import { partHtml } from '#board/draw.ts';
+import { GROUPS, sizeOf, type Board, type Group } from '#board/board.ts';
 import { Hang, Segments } from '../ui/ui.tsx';
 import { groupNames, nameFor, wordsFor } from './kinds.ts';
 

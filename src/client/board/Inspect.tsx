@@ -3,8 +3,8 @@
 
 
 import { t } from '#core/shared/words.ts';
-import { gradientOf, type Looks } from '#widgets/board-looks.ts';
-import type { Area, Item, Node } from '#widgets/board.ts';
+import { gradientOf, type Looks } from '#board/looks.ts';
+import type { Area, Item, Node } from '#board/board.ts';
 import { Button, Colour, Figure, Pop, Segments } from '../ui/ui.tsx';
 import { stay } from './Pick.tsx';
 import { wordsIn } from './Writing.tsx';

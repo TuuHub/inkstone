@@ -3,7 +3,7 @@
 
 import type { Graph } from '@antv/x6';
 
-import type { Item, Node } from '#widgets/board.ts';
+import type { Item, Node } from '#board/board.ts';
 
 export const TOOLS = ['select', 'box', 'oval', 'line', 'pencil', 'text'] as const;
 export type Tool = (typeof TOOLS)[number];

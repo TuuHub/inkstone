@@ -1,5 +1,5 @@
 // What lies on what on a board: the number each thing gets in `writeLive`
-// (widgets/board-live.ts), for every list there can be and every number that
+// (board/live.ts), for every list there can be and every number that
 // its things had before.
 //
 // The two lines that reckon are taken out of the file each time this runs, and put into a
@@ -17,7 +17,7 @@ import { join } from 'node:path';
 
 import type { Proof } from '../models.ts';
 
-const LIVE = 'packages/widgets/src/board-live.ts';
+const LIVE = 'packages/board/src/live.ts';
 const code = readFileSync(join(import.meta.dirname, '../..', LIVE), 'utf8');
 const line = (pattern: RegExp): string => {
   const one = pattern.exec(code)?.[1];

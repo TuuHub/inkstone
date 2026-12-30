@@ -36,6 +36,7 @@ None of these know of Inkstone or need it.
 | [`@tuuhub/inkstone/merge`](https://github.com/TuuHub/inkstone/tree/main/packages/merge#readme) | What two people wrote apart, brought together | `yjs` for `merge/yjs` alone |
 | [`@tuuhub/inkstone/import`](https://github.com/TuuHub/inkstone/tree/main/packages/import#readme) | Posts out of an export of Ghost or WordPress, a feed, or a folder of Markdown | |
 | [`@tuuhub/inkstone/typst`](https://github.com/TuuHub/inkstone/tree/main/packages/typst#readme) | A text on paper: HTML as Typst, a PDF made in the browser, and Typst read as Markdown | For the PDF [Typst and fonts](https://github.com/TuuHub/inkstone/tree/main/packages/typst#a-pdf-in-the-browser) |
+| [`@tuuhub/inkstone/board`](https://github.com/TuuHub/inkstone/tree/main/packages/board#readme) | Shapes, cards, charts and the lines between them on one plane, as JSON that people and agents change at once | To draw one `@antv/x6`, `echarts`, `libavoid-js`, `react`, `react-dom`; `yjs` for `board/live` |
 | [`@tuuhub/inkstone/widgets`](https://github.com/TuuHub/inkstone/tree/main/packages/widgets#readme) | The component a model wrote, as a page that runs by itself in a frame | |
 | [`@tuuhub/inkstone/speech`](https://github.com/TuuHub/inkstone/tree/main/packages/speech#readme) | A long text read out by Gemini, OpenAI or a service of your own, as one MP3 | |
 | [`@tuuhub/inkstone/translate`](https://github.com/TuuHub/inkstone/tree/main/packages/translate#readme) | A text in another language by a model, and what changed in the original since | |

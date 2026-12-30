@@ -4,9 +4,9 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { chartRead, PLOTS, type Plot } from '#widgets/board-kinds/charts.ts';
-import { isTicked } from '#widgets/board-rows.ts';
-import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#widgets/board.ts';
+import { chartRead, PLOTS, type Plot } from '#board/kinds/charts.ts';
+import { isTicked } from '#board/rows.ts';
+import { isFree, TONES, type Align, type Board, type Item, type Tone } from '#board/board.ts';
 import { Menu, Pop } from '../ui/ui.tsx';
 import { plotNames, SHAPES } from './kinds.ts';
 import { Tool } from './parts.tsx';

@@ -4,7 +4,7 @@
 import type { Graph } from '@antv/x6';
 import type * as Y from 'yjs';
 
-import { signedBy } from '#widgets/board-live.ts';
+import { signedBy } from '#board/live.ts';
 
 /** So long a mark stays. */
 const STAYS_MS = 5000;

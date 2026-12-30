@@ -1,12 +1,12 @@
 import type { Mistakes } from '../models.ts';
 
-const LIVE = 'packages/widgets/src/board-live.ts';
-const BOARD = 'packages/widgets/src/board.ts';
-const ROWS = 'packages/widgets/src/board-rows.ts';
+const LIVE = 'packages/board/src/live.ts';
+const BOARD = 'packages/board/src/board.ts';
+const ROWS = 'packages/board/src/rows.ts';
 const CANVAS = 'src/client/board/live.ts';
 const PICTURE = 'src/client/board/picture.ts';
-const KIND = 'packages/widgets/src/board-kinds/kind.ts';
-const LOOKS = 'packages/widgets/src/board-looks.ts';
+const KIND = 'packages/board/src/kinds/kind.ts';
+const LOOKS = 'packages/board/src/looks.ts';
 
 export default {
   mistakes: [

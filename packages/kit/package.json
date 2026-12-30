@@ -12,6 +12,11 @@
   "bin": { "inkstone": "dist/typst/src/bin.js" },
   "exports": {
     "./astro": "./dist/astro/src/index.js",
+    "./board": "./dist/board/src/index.js",
+    "./board/draw": "./dist/board/src/draw.js",
+    "./board/live": "./dist/board/src/live.js",
+    "./board/place": "./dist/board/src/place/place.js",
+    "./board/ways": "./dist/board/src/ways.js",
     "./client": "./dist/client/src/index.js",
     "./import": "./dist/import/src/index.js",
     "./markdown": "./dist/markdown/src/index.js",
@@ -51,6 +56,7 @@
     "@floating-ui/dom": "^1.8.1"
   },
   "peerDependencies": {
+    "@antv/x6": "*",
     "@myriaddreamin/typst-ts-renderer": "0.7.0",
     "@myriaddreamin/typst-ts-web-compiler": "0.7.0",
     "@tiptap/core": "*",
@@ -66,11 +72,14 @@
     "@tiptap/static-renderer": "*",
     "@tiptap/y-tiptap": "*",
     "astro": "*",
+    "echarts": "*",
+    "libavoid-js": "*",
     "react": "*",
     "react-dom": "*",
     "yjs": "*"
   },
   "peerDependenciesMeta": {
+    "@antv/x6": { "optional": true },
     "@myriaddreamin/typst-ts-renderer": { "optional": true },
     "@myriaddreamin/typst-ts-web-compiler": { "optional": true },
     "@tiptap/core": { "optional": true },
@@ -86,6 +95,8 @@
     "@tiptap/static-renderer": { "optional": true },
     "@tiptap/y-tiptap": { "optional": true },
     "astro": { "optional": true },
+    "echarts": { "optional": true },
+    "libavoid-js": { "optional": true },
     "react": { "optional": true },
     "react-dom": { "optional": true },
     "yjs": { "optional": true }

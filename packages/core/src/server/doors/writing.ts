@@ -10,7 +10,7 @@ import { instructions } from '../agents.ts';
 import { ownBlocks } from '../block-tools.ts';
 import type { House } from '../app.ts';
 import { answerQuestion, designBlock, designWidget } from '../ask.ts';
-import { placedCode } from '../board-place.ts';
+import { placedCode } from '../board-asked.ts';
 import { Mistake } from '../mistake.ts';
 import { zip } from '../export.ts';
 import { faceOf, fetchOut } from '../face.ts';

@@ -8,16 +8,17 @@ import { Clipboard, Dnd, Graph, Selection, Snapline, Transform, type Cell, type 
 import * as React from 'react';
 import * as Y from 'yjs';
 
+import '#core/shared/board.ts';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
-import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
-import { retyped } from '#widgets/board-kinds/charts.ts';
-import { tableFrom, ticked, withBoxes } from '#widgets/board-rows.ts';
-import { bent, pointGone, scaled, strokesOf, type Stroke } from '#widgets/board-shape.ts';
-import { fromSvg, type Tag } from '#widgets/board-svg.ts';
-import { loadWays } from '#widgets/board-ways.ts';
-import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#widgets/board.ts';
+import { joinLive, liveName, readLive, readyLive, tookLive } from '#board/live.ts';
+import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#board/draw.ts';
+import { retyped } from '#board/kinds/charts.ts';
+import { tableFrom, ticked, withBoxes } from '#board/rows.ts';
+import { bent, pointGone, scaled, strokesOf, type Stroke } from '#board/shape.ts';
+import { fromSvg, type Tag } from '#board/svg.ts';
+import { loadWays } from '#board/ways.ts';
+import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { DecideHere } from '../Changes.tsx';

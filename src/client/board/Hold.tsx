@@ -5,8 +5,8 @@ import type { Graph } from '@antv/x6';
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { scaled, turned } from '#widgets/board-shape.ts';
-import type { Area, Item, Node } from '#widgets/board.ts';
+import { scaled, turned } from '#board/shape.ts';
+import type { Area, Item, Node } from '#board/board.ts';
 import type { Signal } from './Seen.tsx';
 
 /** Where on the frame each lies, of 1. */

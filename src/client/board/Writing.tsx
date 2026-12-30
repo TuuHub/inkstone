@@ -5,7 +5,7 @@
 import * as React from 'react';
 
 import { t } from '#core/shared/words.ts';
-import { GROUPS, WORDS, type Item } from '#widgets/board.ts';
+import { GROUPS, WORDS, type Item } from '#board/board.ts';
 import { composing } from '../ui/ui.tsx';
 
 /** Where on the stage, and how large the board is drawn there. */

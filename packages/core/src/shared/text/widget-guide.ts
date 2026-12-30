@@ -2,7 +2,7 @@
 
 import { guideWith, type Places } from '../../../../widgets/src/guide.ts';
 
-/** Here the server gives a place to what is written without one (server/board-place.ts). */
+/** Here the server gives a place to what is written without one (packages/board/src/place/place.ts). */
 const PLACED: Places = {
   example: `\`{"board":1,"items":[{"id":"draft","kind":"card","text":"Draft\\nBy Friday","tone":"blue"},{"id":"go","kind":"button","text":"Publish"},{"id":"l1","kind":"line","from":"draft","to":"go"}]}\``,
   items: `- Each item has an \`id\` of its own and a \`kind\`. A later item lies on an earlier one.

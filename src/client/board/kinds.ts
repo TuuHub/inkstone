@@ -1,8 +1,8 @@
 // What the components are called here, and what each is put down with.
 
 import { t } from '#core/shared/words.ts';
-import type { Plot } from '#widgets/board-kinds/charts.ts';
-import { GROUPS, type Group, type Part } from '#widgets/board.ts';
+import type { Plot } from '#board/kinds/charts.ts';
+import { GROUPS, type Group, type Part } from '#board/board.ts';
 
 const names = (): Record<Part, string> => ({
   box: t('Rectangle'), oval: t('Oval'), path: t('Vector'),

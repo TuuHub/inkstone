@@ -1,8 +1,8 @@
 // A board an agent drew without one number, as a reader sees it: every word in
 // its box, no box on another, and no line through a box it does not join.
 
-import { boardNotes, standing } from '../../packages/core/src/server/board-notes.ts';
-import { boardFrom } from '../../packages/widgets/src/board.ts';
+import { boardNotes, standing } from '../../packages/board/src/place/notes.ts';
+import { boardFrom } from '../../packages/board/src/board.ts';
 import { expect, test, textOf, type Page } from './page.ts';
 
 const MERMAID = `flowchart TD

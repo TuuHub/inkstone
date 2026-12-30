@@ -4,10 +4,10 @@
 
 import type { Cell, Graph } from '@antv/x6';
 
-import { ROWED } from '#widgets/board-rows.ts';
-import type { Node } from '#widgets/board.ts';
+import { ROWED } from '#board/rows.ts';
+import type { Node } from '#board/board.ts';
 
-/** How each kind draws its rows (board-kinds), by kind. */
+/** How each kind draws its rows (kinds), by kind. */
 const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list li' };
 /** So far a pointer goes before what it holds is dragged. */
 const SLOP = 5;

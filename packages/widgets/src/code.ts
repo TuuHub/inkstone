@@ -1,6 +1,6 @@
 // Whether a text is something that runs, and what kind.
 
-import { isBoard } from './board.ts';
+import { isBoard } from '../../board/src/board.ts';
 
 /** A component, a whole page of HTML, a part of one, or a board. */
 export type Kind = 'jsx' | 'page' | 'piece' | 'board';

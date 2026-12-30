@@ -14,9 +14,9 @@ import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import { Graph, Model, type Cell, type Node as CellNode } from '@antv/x6';
 import * as Y from 'yjs';
 
-import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
-import { joinLive, liveName, readLive } from '#widgets/board-live.ts';
-import type { Item, Node } from '#widgets/board.ts';
+import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#board/draw.ts';
+import { joinLive, liveName, readLive } from '#board/live.ts';
+import type { Item, Node } from '#board/board.ts';
 import { keepLive } from '../../src/client/board/live.ts';
 
 /** A clock that only goes on when it is told to. The beats of the canvas go by it. */

@@ -1,0 +1,31 @@
+import { expect, test } from 'bun:test';
+
+import { boardChanges, wordChanges } from '../src/changes.ts';
+import { boardFrom } from '../src/board.ts';
+
+const board = (items: object[], parts?: object) => boardFrom(JSON.stringify({ board: 1, parts, items }));
+const card = (id: string, x: number, more: object = {}) => ({ id, kind: 'card', x, y: 0, text: id, ...more });
+
+test('what came, what went and what is other than it was are told apart, each as it was', () => {
+  const was = board([card('a', 0), card('b', 300), card('c', 600), card('d', 900), { id: 'l', kind: 'line', from: 'a', to: 'b' }]);
+  const now = board([card('d', 900), card('a', 0, { text: 'A' }), card('b', 350), card('n', 0), { id: 'l', kind: 'line', from: 'a', to: 'b', text: 'then' }]);
+  const { added, removed, changed } = boardChanges(was, now);
+  expect(added).toEqual(['n']);
+  expect(removed).toMatchObject([{ id: 'c', text: 'c', x: 600 }]);
+  // The order alone is no change.
+  expect(changed.map((item) => item.id)).toEqual(['a', 'b', 'l']);
+  expect(changed[0]).toMatchObject({ text: 'a' });
+  expect(boardChanges(was, was)).toEqual({ added: [], removed: [], changed: [] });
+  // One a board brings looks other than it did where its making does.
+  const own = (html: string) => board([{ id: 'x', kind: 'mine', x: 0, y: 0 }], { mine: { html } });
+  expect(boardChanges(own('<p>{title}</p>'), own('<b>{title}</b>')).changed).toHaveLength(1);
+});
+
+test('the words that went stand beside the new, and of several lines those that came too', () => {
+  expect(wordChanges('Draft', 'Write')).toEqual({ gone: ['Draft'], come: [] });
+  expect(wordChanges('To do\nSurvey\nCover', 'To do\nCover\nPrint')).toEqual({ gone: ['Survey'], come: ['Print'] });
+  // One that was moved within its column is seen to have moved.
+  expect(wordChanges('one\ntwo\nthree', 'two\nthree\none')).toEqual({ gone: ['one'], come: ['one'] });
+  expect(wordChanges('Same', 'Same')).toEqual({ gone: [], come: [] });
+  expect(wordChanges(undefined, 'New')).toEqual({ gone: [], come: [] });
+});

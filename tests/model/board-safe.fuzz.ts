@@ -8,9 +8,11 @@
 import { parseFragment } from 'parse5';
 
 const root = process.env.ROOT ?? new URL('../..', import.meta.url).pathname;
-const { boardCode, BoardError, boardFrom, PARTS, TONES } = await import(`${root}/packages/widgets/src/board.ts`) as typeof import('#widgets/board.ts');
-const { partHtml } = await import(`${root}/packages/widgets/src/board-parts.ts`) as typeof import('#widgets/board-parts.ts');
-const { pieces } = await import(`${root}/packages/core/src/server/board-svg.ts`) as typeof import('#core/server/board-svg.ts');
+const { boardCode, BoardError, boardFrom, PARTS, TONES } = await import(`${root}/packages/board/src/board.ts`) as typeof import('#board/board.ts');
+// As the app and the page of a reader have it: held to what a block may put on a page.
+await import(`${root}/packages/core/src/shared/board.ts`);
+const { partHtml } = await import(`${root}/packages/board/src/parts.ts`) as typeof import('#board/parts.ts');
+const { pieces } = await import(`${root}/packages/board/src/place/svg.ts`) as typeof import('#board/place/svg.ts');
 
 let seed = Number(process.env.SEED ?? 1) * 7919;
 const next = (n: number) => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % n;

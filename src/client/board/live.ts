@@ -7,17 +7,17 @@ import type { Cell, Graph } from '@antv/x6';
 import * as Y from 'yjs';
 
 import { mergeKept } from '#merge/words.ts';
-import { moveRow, readLive, writeLive } from '#widgets/board-live.ts';
-import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#widgets/board-draw.ts';
-import { fits, type Box } from '#widgets/board-routes.ts';
-import { PARTS, type Board, type Item, type Line, type Node } from '#widgets/board.ts';
+import { moveRow, readLive, writeLive } from '#board/live.ts';
+import { draw, edgeOf, itemOf, nodeOf, redraw, sameShape, tidy } from '#board/draw.ts';
+import { fits, type Box } from '#board/routes.ts';
+import { PARTS, type Board, type Item, type Line, type Node } from '#board/board.ts';
 
 /** Where what is done here comes from. */
 const HAND = Symbol('hand');
 /** No more often than this while something is dragged. */
 const BEAT_MS = 30;
 
-/** How far from its number in the list a thing lies on the graph, as board-draw.ts puts it there: frames under all, and lines under what they join. */
+/** How far from its number in the list a thing lies on the graph, as draw.ts puts it there: frames under all, and lines under what they join. */
 const layerOf = (kind: string): number => (kind === 'frame' ? -10_000 : kind === 'line' ? -5000 : 0);
 const zOf = (cell: Cell): number => (cell.getZIndex() ?? 0) - layerOf(itemOf(cell).kind);
 /** Puts these on top of what lies under `from`, keeping which of them lies on which. */
@@ -30,7 +30,7 @@ export interface Live {
   catchUp: () => void;
   /** What comes now is taken back apart from what came before. Not where it goes on with `run`, as one press of an arrow does with the last. */
   step: (run?: string) => void;
-  /** A row of one thing put elsewhere (`moveRow`, board-live.ts). */
+  /** A row of one thing put elsewhere (`moveRow`, live.ts). */
   move: (from: { id: string; row: number }, to: { id: string; row: number }) => void;
   undo: () => void;
   redo: () => void;

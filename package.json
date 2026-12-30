@@ -9,6 +9,7 @@
   "packageManager": "bun@1.5.0",
   "type": "module",
   "imports": {
+    "#board/*": "./packages/board/src/*",
     "#core/*": "./packages/core/src/*",
     "#import/*": "./packages/import/src/*",
     "#markdown/*": "./packages/markdown/src/*",

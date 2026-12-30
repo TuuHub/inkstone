@@ -1,10 +1,10 @@
 // How to write a widget, for the model that does. What stands here is what
 // make.ts makes of it, no more and no less.
 
-import { CHARTS_ABOUT } from './board-kinds/charts.ts';
-import { CONTENT_ABOUT } from './board-kinds/content-about.ts';
-import { FLOWS_ABOUT } from './board-kinds/flows.ts';
-import { SHAPES_ABOUT } from './board-kinds/shapes.ts';
+import { CHARTS_ABOUT } from '../../board/src/kinds/charts.ts';
+import { CONTENT_ABOUT } from '../../board/src/kinds/content-about.ts';
+import { FLOWS_ABOUT } from '../../board/src/kinds/flows.ts';
+import { SHAPES_ABOUT } from '../../board/src/kinds/shapes.ts';
 
 /** What differs where whoever makes the board finds places for what is written without (core/src/shared/text/widget-guide.ts). */
 export interface Places { example: string; items: string; added: string }

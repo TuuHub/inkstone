@@ -27,8 +27,8 @@ const { designWidget } = await import('#core/server/ask.ts');
 const { configFrom } = await import('#core/server/config.ts');
 const { openDatabase, start, Folder } = await import('#core/server/machine.ts');
 const { Texts } = await import('#core/server/text.ts');
-const { boardFrom, boardCode } = await import('#widgets/board.ts');
-const { joinLive, liveName, readLive, tookLive, writeLive } = await import('#widgets/board-live.ts');
+const { boardFrom, boardCode } = await import('#board/board.ts');
+const { joinLive, liveName, readLive, tookLive, writeLive } = await import('#board/live.ts');
 const { changeIn } = await import('#merge/yjs.ts');
 type Asks = import('#core/server/ask.ts').Asks;
 

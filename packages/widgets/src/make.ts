@@ -6,7 +6,7 @@ import { presetWind3 } from '@unocss/preset-wind3';
 import RESET_SHEET from '@unocss/reset/tailwind.css' with { type: 'text' };
 import { transform } from 'sucrase';
 
-import { boardCode, BoardError, boardFrom, isBoard, patchBoard, type Board } from './board.ts';
+import { boardCode, BoardError, boardFrom, isBoard, patchBoard, type Board } from '../../board/src/board.ts';
 import { base64, bring, HOSTS, type Ask } from './bring.ts';
 import { changesIn, withChanges, withoutChanges, type Changes } from './changes.ts';
 import { codeIn, kindOf, titleOf, type Kind } from './code.ts';
