@@ -9,6 +9,7 @@ import { t } from '#core/shared/words.ts';
 import { api, Refused } from '../api.ts';
 import { isDark, onDark } from '../theme.ts';
 import { Stage } from './stage.ts';
+import { boundedResize } from './resize.ts';
 
 // --- Answers, kept in this browser too: a text opens the way it was closed ---------
 
@@ -222,7 +223,7 @@ export class PieceView {
     page.documentElement.lang = this.lang;
     page.body.replaceChildren(box.content);
     this.sizes?.disconnect();
-    this.sizes = new ResizeObserver(() => this.size(page.body.getBoundingClientRect().height));
+    this.sizes = new ResizeObserver(boundedResize(() => this.size(page.body.getBoundingClientRect().height)));
     this.sizes.observe(page.body);
   }
 

@@ -22,7 +22,7 @@ export function useFloating<T extends HTMLElement>(options: FloatingOptions): Re
   const ref = React.useRef<T>(null);
   const { open, context, placement = 'bottom-start', gap = 6, watch } = options;
   const anchor = React.useRef(options.anchor);
-  React.useLayoutEffect(() => { anchor.current = options.anchor; });
+  React.useLayoutEffect(() => { anchor.current = options.anchor; }, [options.anchor]);
 
   React.useLayoutEffect(() => {
     const panel = ref.current;
