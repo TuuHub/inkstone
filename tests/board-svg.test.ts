@@ -125,6 +125,11 @@ test('letters said against those around them are as large as that comes to', () 
   expect(items.map((one) => [one.text, one.fontSize])).toEqual([['A', 20], ['B', 30], ['C', 32]]);
 });
 
+test('a gradient is seen through as much as what it fills', () => {
+  const { items } = made('<linearGradient id="g"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f" stop-opacity=".5"/></linearGradient><rect width="10" height="10" fill="url(#g)" fill-opacity=".5"/>');
+  expect(items[0]!.fill).toBe('linear-gradient(90deg, color-mix(in srgb, #f00 50%, transparent) 0%, color-mix(in srgb, #00f 25%, transparent) 100%)');
+});
+
 test('what a picture paints nothing of is not seen on the board either', () => {
   const { items } = made('<text x="0" y="40" fill="none">hidden</text><text x="0" y="60" fill="transparent">too</text><text x="0" y="90" fill="none" stroke="#f00">edged</text><path d="M0 0L100 100" fill="none" stroke="none"/>');
   expect(items.map((one) => [one.text ?? one.kind, one.color ?? one.stroke])).toEqual([['edged', '#f00'], ['path', 'none']]);
@@ -142,6 +147,7 @@ test('a picture within the picture, and a symbol that is used, show what they ho
   expect(made(`<svg x="100" y="50">${square}</svg>`).items.map(box)).toEqual([[100, 50, 10, 10]]);
   expect(made(`<symbol id="s" viewBox="0 0 10 10">${square}</symbol><use href="#s" x="100" y="50" width="40" height="40"/>`).items.map(box)).toEqual([[100, 50, 40, 40]]);
   expect(made(`<defs><g id="g">${square}</g></defs><use href="#g" x="100" y="50" width="40" height="40"/>`).items.map(box)).toEqual([[100, 50, 10, 10]]);
+  expect(made('<defs><rect id="r" width="10" height="10"/></defs><use href="#r" x="100" y="50" width="40" height="40"/>').items.map(box)).toEqual([[100, 50, 10, 10]]);
 });
 
 test('a size of letters said at great length is paid for each time it is read', () => {
