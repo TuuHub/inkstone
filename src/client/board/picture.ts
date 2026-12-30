@@ -10,7 +10,7 @@ import { t } from '#core/shared/words.ts';
 import { textIn } from '#text/yjs.ts';
 import { liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { boardCode, boardFrom, boardIds, isBoard } from '#widgets/board.ts';
-import { api } from '../api.ts';
+import { api, Refused } from '../api.ts';
 import { say } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 
@@ -73,7 +73,9 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
   const boards = async () => {
     const all = await Promise.all(widgetsIn(text).map(async (element) => {
       const of = nameIn(element) ?? '';
-      return { element, name: of, code: of ? await codeOf(of).catch(() => '') : '' };
+      // One that is gone is no board, as the server counts them. Without a line it could be one, and which the others are hangs on it.
+      const gone = (error: unknown) => { if (error instanceof Refused && error.status === 404) return ''; throw error; };
+      return { element, name: of, code: of ? await codeOf(of).catch(gone) : '' };
     }));
     const some = all.filter(({ code }) => reads(code));
     const ids = boardIds(some);
@@ -111,11 +113,14 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       if (now() !== over) return false;
       const outcome = await makeWidget(code, String(elements[0]?.getAttribute('title') ?? t('Board')));
       if ('wrong' in outcome) throw told(outcome.wrong.message);
-      const all = await find();
+      const found = await find();
       if (now() !== over) return false;
+      // Another block of it may show something else by now, written into that one alone: it keeps that.
+      const all = found.filter((element) => nameIn(element) === over);
       const { src, title } = outcome.made;
       known = widgetName(src)!;
       codes.set(known, code);
+      elements = all;
       doc.transact(() => {
         // Two blocks with one picture are one board, and stay so.
         for (const element of all) if (element.getAttribute('src') !== src) element.setAttribute('src', src);

@@ -42,7 +42,11 @@ export default {
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'failed = true;\n      owed = true;\n      later(AGAIN_MS);', wrong: 'failed = true;', finds: 'the-text-holds-the-board' },
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'close: () => { closed = true; void take(); return done; },', wrong: 'close: () => { closed = true; void later; return done; },', finds: 'closing-ends' },
     // What came to stand there while the picture was made is gone.
-    { model: 'board-picture.tear.ts', file: PICTURE, right: 'const all = await find();\n      if (now() !== over) return false;', wrong: 'const all = await find();', finds: 'nothing-put-there-is-lost' },
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'const found = await find();\n      if (now() !== over) return false;', wrong: 'const found = await find();', finds: 'nothing-put-there-is-lost' },
+    // A block that shows something else by now is given the picture all the same.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'found.filter((element) => nameIn(element) === over)', wrong: 'found', finds: 'another-block-keeps-what-was-put-in-it' },
+    // A board whose code could not be read counts as none, and the next one takes what it said it is.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: "return ''; throw error; };", wrong: "return ''; return ''; };", finds: 'a-board-stays-itself' },
     // It is put over something that was not read yet.
     { model: 'board-picture.tear.ts', file: PICTURE, right: '      await place.heard();\n', wrong: '', finds: 'the-text-holds-the-board' },
     { model: 'board-merge.exhaust.ts', file: BOARD, right: 'if (!now) { if (!before) out.push(item); }', wrong: 'if (!now) { out.push(item); }', finds: 'what-is-taken-is-gone' },
