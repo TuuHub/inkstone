@@ -327,3 +327,22 @@ test('a shape that is drawn by its outline is painted with a gradient as a box i
     expect([kind, ...paint]).toEqual([kind, fill, 'block', 'none']);
   }
 });
+
+test('of two boards that say one id the second is named to whoever is asked as the server names it', async ({ inside: page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const card = (text: string) => JSON.stringify({ board: 1, id: 'plan', items: [{ id: 'a', kind: 'card', x: 0, y: 0, text }] });
+  const widgets = textOf(page).locator('.ed-widget');
+  const there = await widgets.count();
+  await inText(page, card('First'));
+  await expect(widgets.nth(there).frameLocator('iframe').getByText('First')).toBeVisible();
+  await inText(page, card('Second'));
+  const second = widgets.nth(there + 1);
+  await expect(second.frameLocator('iframe').getByText('Second')).toBeVisible();
+  const src = (await second.locator('iframe').getAttribute('src'))!;
+  const file = /\/widget\/([a-f0-9]+)\./u.exec(src)![1]!;
+  await second.locator('.ed-media').click({ position: { x: 4, y: 4 } });
+  await second.getByRole('button', { name: 'Describe the change' }).click();
+  await page.getByRole('textbox', { name: 'Code or description' }).fill('Make it red');
+  await page.getByRole('button', { name: 'Copy for an agent' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`about the board \`${file}\``);
+});

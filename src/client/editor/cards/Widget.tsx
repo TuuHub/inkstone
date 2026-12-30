@@ -10,7 +10,7 @@ import { widgetPrompt } from '#core/shared/text/widget-guide.ts';
 import { widgetName, WidgetNode } from '#core/shared/text/widgets.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { said, t, tongue } from '#core/shared/words.ts';
-import { boardFrom, isBoard } from '#widgets/board.ts';
+import { boardFrom, boardIds, isBoard } from '#widgets/board.ts';
 import { codeIn, hold, kindOf, roomFor, SANDBOX, type Held } from '#widgets/host.ts';
 import { api } from '../../api.ts';
 import { changeByHand } from '../../Hand.tsx';
@@ -41,7 +41,7 @@ function Box({ code = '', open = false, go = false, wrong = null, title, at, aro
   wrong?: Wrong | null;
   title: string;
   /** The post it is in, so that an agent with tools knows where to go. */
-  at: () => { id: string; title: string; name?: string } | undefined;
+  at: () => { id: string; title: string; board?: string } | undefined;
   around: () => string;
   onMade: (made: Extract<Outcome, { made: unknown }>['made']) => void;
   onClose: () => void;
@@ -71,18 +71,8 @@ function Box({ code = '', open = false, go = false, wrong = null, title, at, aro
   const take = (written: string) => void work(() => makeWidget(codeIn(written), title), codeIn(written));
   const first = React.useRef(go);
   React.useEffect(() => { if (first.current) { first.current = false; take(code); } });
-  /** The post, and of a board in it which one that is. */
-  const postOf = () => {
-    const post = at();
-    if (!post) return undefined;
-    const { id, title: called, name } = post;
-    const of = bad?.code ?? code;
-    let board: string | undefined;
-    try { if (name && isBoard(of)) board = boardFrom(of).id ?? name.replace(/\.\w+$/u, ''); } catch { /* Broken, it is named by nothing. */ }
-    return { id, title: called, ...(board ? { board } : {}) };
-  };
   /** About what does not run, when something does not. */
-  const wish = () => ({ wish: isCode ? '' : text, around: around(), post: postOf(), ...(bad ? { code: bad.code, trouble: wrongLine(bad.wrong) } : code ? { code } : {}) });
+  const wish = () => ({ wish: isCode ? '' : text, around: around(), post: at(), ...(bad ? { code: bad.code, trouble: wrongLine(bad.wrong) } : code ? { code } : {}) });
   const copy = () => void navigator.clipboard.writeText(widgetPrompt(library.origin || window.location.origin, wish())).then(() => {
     setCopied(true);
     if (isCode) setText('');
@@ -146,6 +136,25 @@ function Box({ code = '', open = false, go = false, wrong = null, title, at, aro
 
 const styleOf = (room: string): React.CSSProperties => Object.fromEntries(room.split(';').map((rule) => { const at = rule.indexOf(':'); return [rule.slice(0, at) === 'aspect-ratio' ? 'aspectRatio' : rule.slice(0, at), rule.slice(at + 1)]; }));
 
+const reads = (code: string): boolean => { try { return isBoard(code) && Boolean(boardFrom(code)); } catch { return false; } };
+
+/**
+ * What the board that stands at `at` is called in this text, as the server calls
+ * it (`boardIds`): that takes all the boards of the text to say. None for what is
+ * no board.
+ */
+async function boardName(text: NodeViewProps['editor']['state']['doc'], at: number): Promise<string | undefined> {
+  const widgets: { name: string; pos: number }[] = [];
+  text.descendants((node, pos) => {
+    const name = node.type.name === 'widget' ? widgetName(String(node.attrs.src)) : null;
+    if (name) widgets.push({ name, pos });
+  });
+  const all = await Promise.all(widgets.map(async (one) => ({ ...one, code: await api.widgetCode(one.name).catch(() => '') })));
+  const boards = all.filter(({ code }) => reads(code));
+  const own = boards.findIndex(({ pos }) => pos === at);
+  return own < 0 ? undefined : boardIds(boards)[own];
+}
+
 /** So long the one before stays at most, while the next one has not said that it is there. */
 const PATIENCE = 4000;
 
@@ -202,7 +211,7 @@ function WidgetView(props: NodeViewProps) {
   const { src, title, height, width } = node.attrs as { src: string; title: string; height: number | null; width: Width };
   const card = useCard(props);
   const [start] = React.useState(() => (src ? undefined : handed.shift()));
-  const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null } | null>(null);
+  const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null; board?: string } | null>(null);
   const [wrong, setWrong] = React.useState<Wrong | null>(null);
   const { sync } = useWorld();
   const frame = React.useRef<HTMLIFrameElement>(null);
@@ -264,11 +273,12 @@ function WidgetView(props: NodeViewProps) {
     if (here?.editor !== editor) return undefined;
     const id = postOfBody(here.body);
     const found = sync.posts.find((one) => one.id === id);
-    return found && { id, title: found.title, name: name ?? undefined };
+    return found && { id, title: found.title, ...(box?.board ? { board: box.board } : {}) };
   };
   const change = async (open: boolean, about: Wrong | null = null) => {
     try {
-      setBox({ code: await api.widgetCode(name!), open, wrong: about });
+      const [code, board] = await Promise.all([api.widgetCode(name!), boardName(editor.state.doc, getPos()!)]);
+      setBox({ code, open, wrong: about, board });
     } catch {
       say(t('Failed, try again'), { bad: true });
     }
@@ -324,7 +334,7 @@ function WidgetView(props: NodeViewProps) {
           <Button onClick={() => void change(false, wrong)}>{t('Fix')}</Button>
         </div>
       )}
-      {card.live && box && <Box key={`${box.open}`} {...box} title={title} at={post} around={around} onMade={made} onClose={() => { setBox(null); card.select(); }} />}
+      {card.live && box && <Box key={`${box.open}`} code={box.code} open={box.open} wrong={box.wrong} title={title} at={post} around={around} onMade={made} onClose={() => { setBox(null); card.select(); }} />}
       <Caption node={node} live={card.live} />
     </NodeViewWrapper>
   );
