@@ -27,6 +27,24 @@ test('the batches of a set have each of its tasks once, and are about as large a
   for (const none of ['0/2', '3/2', '1/0', '1', 'a/b', '1/4']) expect(batch([1, 2, 3], none)).toBeNull();
 });
 
+test('a thing that a follow-up moves is no longer to be led to from where it was', () => {
+  const task = TASKS.find((one) => one.id === 'w1-sitemap-saas-en') as Task & { then: Then };
+  expect(followUp(task).unlinked).toEqual([['Settings', 'API keys']]);
+});
+
+test('a follow-up that says what it takes away is asked for the other connections of the first drawing too', () => {
+  const task: Task & { then: Then } = {
+    id: 't', title: 't', ask: '画', words: ['甲', '乙', '丙', '丁'], links: [['甲', '乙'], ['乙', '丙'], ['丙', '丁']],
+    then: { ask: '改', words: ['戊'], links: [['乙', '戊'], ['戊', '丙']], cut: [['乙', '丙']], absent: ['丁'] },
+  };
+  expect(followUp(task).links).toEqual([['甲', '乙'], ['乙', '戊'], ['戊', '丙']]);
+});
+
+// Or a change that takes away all that was drawn would pass. Not of `unseen`, which is not read here.
+test('each follow-up of the tasks that are read says which connections it takes away', () => {
+  expect(TASKS.filter((task) => task.set !== 'unseen' && task.links && task.then && !task.then.cut).map((task) => task.id)).toEqual([]);
+});
+
 test('a follow-up is asked for its own words and those of the first drawing that it does not take away', () => {
   const task: Task & { then: Then } = {
     id: 't', title: 't', ask: '画', words: ['男士快剪', '35', ['爸', '父'], '校招季包 ¥59', '34天', '134天'], links: [['男士快剪', '35']], inside: { 剪发: ['35'] },

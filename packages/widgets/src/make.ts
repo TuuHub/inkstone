@@ -207,7 +207,7 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
     const pages: Record<string, string> = {};
     for (const item of all.items) {
       if (item.kind !== 'html') continue;
-      if (isBoard(item.code!)) throw new WidgetError(`Item "${item.id}": a board does not go on a board`);
+      if (isBoard(codeIn(item.code!))) throw new WidgetError(`Item "${item.id}": a board does not go on a board`);
       const made = await make(item.code!);
       pages[item.id] = made.page;
       notes.push(...made.notes);
@@ -220,7 +220,9 @@ export function widgetMaker({ keep = inside, read, fetch: ask = fetch }: MakerOp
   const make = async (said: string, title = '', before = ''): Promise<Made> => {
     const given = codeIn(said).replace(/\r\n?/gu, '\n').trim();
     if (isBoard(given)) return board(given, title, before);
-    const code = changesIn(given) ? given : withChanges(given, changesIn(before));
+    // With nothing to bring along it stays as it is: a comment that cannot be read is not thrown away.
+    const carried = changesIn(given) ? null : changesIn(before);
+    const code = carried ? withChanges(given, carried) : given;
     if (code.length > LARGEST) throw new WidgetError({ say: 'Larger than 1 MB' });
     const written = withoutChanges(code);
     const changes = changesIn(code);

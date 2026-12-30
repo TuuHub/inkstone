@@ -1260,10 +1260,24 @@ export class Agents {
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), rekey: (model, id, by) => void this.guests.keyTo(model, id, true, by), own: this.own, change: this.change }, agent),
       ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config, agent.name, {
         store: this.store, unread: this.unread, why: matterOf,
-        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
+        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post),
+        // Asked again after a wait, in which the owner may have put it out or given it less.
+        owned: (input) => {
+          const current = this.currentAgent(agent.id);
+          if (!current || !may(current, 'write')) throw new Mistake('The owner does not let you do that.', 'refused');
+          return this.owns(this.post(input, current));
+        },
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
-        reader: { knew: (body, board) => this.seen.board(agent.id, body, board), saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words) },
+        reader: {
+          knows: (body) => {
+            const had = this.seen.boards(agent.id, body);
+            // What it last read of a board says more than the code it once wrote for it.
+            return (board, file) => { const [drawn, read] = [this.seen.drawn(agent.id, file), had.get(board)]; return drawn || read ? { ...drawn, ...read } : null; };
+          },
+          saw: (body, board, words) => this.seen.sawBoard(agent.id, body, board, words),
+        },
+        drew: (file, words) => this.seen.drew(agent.id, file, words),
       }) : []),
       ...blockTools({ store: this.store, change: this.change, config: this.config }, this.shelf, this.releases, agent),
       ...speechTools({ speech: this.speech, releases: this.releases, config: this.config, post: this.post, lang: (input, post) => this.lang(input, post) }, agent),
@@ -1441,7 +1455,9 @@ export class Agents {
         waits ||= done.waits === true;
       }
       if (name === 'comment' && values.length > 1) return { value: values, waits };
-      const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
+      // Of several parts, one that had nothing to change does not unsay that another did.
+      const changed = values.some((one) => (one as { changed?: unknown }).changed === true) ? { changed: true } : {};
+      const value = values.length > 1 ? Object.assign({}, ...values, changed) as unknown : values[0];
       return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
     });
   }

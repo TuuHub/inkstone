@@ -117,7 +117,7 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
  * Which board each of a text's is, in the order they stand: what its code says,
  * and otherwise the name of its file, without the ending. Where a later one says
  * the id of another but is not the same, as a copy that was then changed, it is
- * a board of its own and goes by its file. Each id holds one shared map, so two
+ * a board of its own and goes by its file, with a number where that is taken. Each id holds one shared map, so two
  * boards never stand for one.
  */
 export function boardIds(boards: readonly { code: string; name: string }[]): string[] {
@@ -125,7 +125,8 @@ export function boardIds(boards: readonly { code: string; name: string }[]): str
   return boards.map(({ code, name }) => {
     const file = name.replace(/\.\w+$/u, '');
     let id = boardFrom(code).id ?? file;
-    if (held.has(id) && held.get(id) !== code) id = file;
+    // Another may say the name of this file as its id.
+    for (let at = 1; held.has(id) && held.get(id) !== code; at += 1) id = at === 1 ? file : `${file}-${at}`;
     held.set(id, code);
     return id;
   });
@@ -242,10 +243,12 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     const part = same(base.parts?.[name], mine.parts?.[name]) ? theirs.parts?.[name] : mine.parts?.[name];
     if (part) parts[name] = part;
   }
+  // Every definition there was, for the items: one may have taken away what the other put an item of in.
+  const known = { ...base.parts, ...theirs.parts, ...mine.parts, ...parts };
   const out: Item[] = [];
   for (const item of theirs.items) {
     const [before, now] = [was.get(item.id), my.get(item.id)];
-    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, parts) : now);
+    if (!now) { if (!before) out.push(item); } else out.push(before ? joined(before, now, item, known) : now);
   }
   // What only I have: what I put in, and what I changed that they took away, with the lines that hold on to it.
   const kept = new Set<string>();
@@ -264,6 +267,8 @@ export function mergeBoards(base: Board, mine: Board, theirs: Board): Board {
     const under = mine.items.slice(0, index).findLast((one) => out.some((other) => other.id === one.id));
     out.splice(under ? out.findIndex((one) => one.id === under.id) + 1 : 0, 0, taken!);
   }
+  // A definition stays as long as something is of it.
+  for (const { kind } of out) if (Object.hasOwn(known, kind)) parts[kind] = known[kind]!;
   return whole(out, parts, base.id ?? theirs.id ?? mine.id);
 }
 

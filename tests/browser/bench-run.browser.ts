@@ -4,7 +4,7 @@
 
 import { expect, test } from '@playwright/test';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -52,6 +52,17 @@ interface Report { runs: { dir: string; task: string; found: Record<string, stri
 
 test.describe('a run of the drawing benchmark', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'the scorer draws in Chromium whatever BROWSER says, so the run in Chromium holds it');
+
+  test('only the follow-ups that were given are scored', async () => {
+    const [given, other] = practice.filter((task) => task.then);
+    const run = test.info().outputPath('given');
+    mkdirSync(join(run, 'boards'), { recursive: true });
+    const posts = { [given!.id]: 'a', [other!.id]: 'b' };
+    writeFileSync(join(run, 'run.json'), JSON.stringify({ origin: '', key: '', posts, followed: 0, followedUp: [given!.id] }));
+    await bench('score', run);
+    const { runs } = JSON.parse(readFileSync(join(run, 'report.json'), 'utf8')) as Report;
+    expect(runs.map((one) => one.task).toSorted()).toEqual([given!.id, `${given!.id}+then`, other!.id].toSorted());
+  });
 
   test('a batch is served, asked for more once it is drawn, scored in both, and replayed the same', async () => {
     const [run, again] = [test.info().outputPath('run'), test.info().outputPath('again')];

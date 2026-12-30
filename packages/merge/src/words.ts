@@ -154,7 +154,9 @@ export function mergeKept(was: string, mine: string, theirs: string): { text: st
     const [my, their] = [true, false].map((side) => made(base, together.filter((spot) => spot.mine === side), from, to)) as [string[], string[]];
     out.push(...base.slice(at, from));
     at = to;
-    const added = [...my, ...their.filter((line) => !my.includes(line))];
+    // A line that both put in stands once, and one that either put in again stands again.
+    const unmatched = [...my];
+    const added = [...my, ...their.filter((line) => { const found = unmatched.indexOf(line); if (found < 0) return true; unmatched.splice(found, 1); return false; })];
     if (same(my, their) || same(their, slice)) out.push(...my);
     else if (same(my, slice)) out.push(...their);
     else if (!slice.length) out.push(...added);

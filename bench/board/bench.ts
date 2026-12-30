@@ -17,8 +17,8 @@
 // and writes report.json into the first and shots/<task>.png into each. It needs
 // Playwright's Chromium, or `CHROMIUM=/path/to/chrome`.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { isBoard } from '#widgets/board.ts';
@@ -30,32 +30,38 @@ const ROOT = join(import.meta.dir, '../..');
 /**
  * What `serve` leaves for the others. `server`: the demo itself, behind what writes the calls down.
  * `own`: the key of the bench itself. What it reads is not read by the agent, who has to before it writes over a text.
- * `followed`: the follow-ups were given, after the call of this number.
+ * `followed`: the follow-ups were given, after the call of this number. `followedUp`: those of these tasks.
  */
-interface Run { origin: string; server?: string; key: string; own?: string; posts: Record<string, string>; asked?: Record<string, string>; followed?: number }
+interface Run { origin: string; server?: string; key: string; own?: string; posts: Record<string, string>; asked?: Record<string, string>; followed?: number; followedUp?: string[] }
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 const runOf = (dir: string) => JSON.parse(readFileSync(join(dir, 'run.json'), 'utf8')) as Run;
 /** A task that is asked otherwise than when a run was made of it is another task. */
 const asked = ({ ask, seed, then }: Task) => Bun.hash(JSON.stringify(then ? [ask, seed, then.ask] : [ask, seed])).toString(16);
 
-/** One tool of the server, by MCP. */
-async function tool({ origin, key }: Pick<Run, 'origin' | 'key'>, name: string, input: Record<string, unknown>): Promise<Answer> {
+/** One tool of the server, by MCP. `failed`: the server gave no answer of a tool at all. */
+async function tool({ origin, key }: Pick<Run, 'origin' | 'key'>, name: string, input: Record<string, unknown>): Promise<Answer & { failed: boolean }> {
   const response = await fetch(`${origin}/mcp`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: input } }),
   });
-  return answerOf(await response.json() as Parameters<typeof answerOf>[0]);
+  const reply = await response.json() as Parameters<typeof answerOf>[0];
+  return { ...answerOf(reply), failed: !response.ok || Boolean(reply.error) };
 }
+
+/** A tool said no, which is an answer. Anything else that goes wrong is not. */
+class Refused extends Error {}
+
 
 /** The same, for what the bench does itself: gives the text, and agrees to what it is asked to. */
 async function call(at: Pick<Run, 'origin' | 'key'>, name: string, input: Record<string, unknown>): Promise<string> {
-  const { error, answer } = await tool(at, name, input);
+  const { error, failed, answer } = await tool(at, name, input);
+  if (failed) throw new Error(`${name}: ${answer}`);
   // The owner's conventions for writing are sent first, to be agreed to.
   const agreed = /conventions_version: "(\w+)"/u.exec(answer)?.[1];
   if (agreed && input.conventions_version === undefined) return call(at, name, { ...input, conventions_version: agreed });
-  if (error) throw new Error(`${name}: ${answer}`);
+  if (error) throw new Refused(`${name}: ${answer}`);
   return answer;
 }
 
@@ -154,7 +160,9 @@ async function replay(of: string, out: string): Promise<void> {
   if (gone.length) throw new Error(`These tasks are no more: ${gone.join(', ')}`);
   const reworded = served.filter((task) => recorded.asked && recorded.asked[task.id] !== asked(task)).map((task) => task.id);
   if (reworded.length) console.warn(`Asked otherwise since the run was made, so what it did may not answer it: ${reworded.join(', ')}`);
-  if (out === of) throw new Error('A replay is kept in another folder than its run');
+  const real = (dir: string) => (existsSync(dir) ? realpathSync(dir) : resolve(dir));
+  const down = relative(real(out), real(of));
+  if (!isAbsolute(down) && down.split(sep)[0] !== '..') throw new Error(`A replay is kept in another folder than its run, and ${out} holds the run`);
   // Only what a replay made is thrown away.
   if (existsSync(join(out, 'replay.json'))) rmSync(out, { recursive: true });
   else if (existsSync(join(out, 'run.json'))) throw new Error(`${out} holds a run already`);
@@ -168,7 +176,8 @@ async function replay(of: string, out: string): Promise<void> {
     const made = await again(said.filter((one) => followed === undefined || one.n <= followed), known, ask);
     // The first drawings are kept where they were then: between the two rounds of calls.
     if (followed !== undefined) {
-      give(out, (await keepFirst(out)).drawn, followed);
+      // Those that were asked then, whatever is drawn this time.
+      give(out, (await keepFirst(out)).due.filter((task) => wasAsked(of, task.id)), followed);
       const more = await again(said.filter((one) => one.n > followed), known, ask);
       made.said.push(...more.said);
       made.differed.push(...more.differed);
@@ -199,21 +208,28 @@ async function collect(out: string, into: 'boards' | 'first' = 'boards', tasks =
   const { server, origin, key, own, posts } = runOf(out);
   // Past what writes the calls down: these are not the agent's.
   const at = { origin: server ?? origin, key: own ?? key };
-  mkdirSync(join(out, into), { recursive: true });
+  // Written once all are read: a run that lost a board on the way is not to be scored as if it had none.
+  const kept: [string, unknown[]][] = [];
   for (const task of tasks) {
     const post = posts[task.id]!;
     const { markdown } = JSON.parse(await call(at, 'read', { post })) as { markdown: string };
     const boards = new Map<string, unknown>();
     for (const [, widget] of markdown.matchAll(/:::widget \{[^\n]*?src="([^"]+)"/gu)) {
       // What is no board is refused, or comes as its own code.
-      const code = await call(at, 'read', { post, widget }).catch((error: Error) => { console.warn(`${task.id}: ${error.message}`); return ''; });
+      const code = await call(at, 'read', { post, widget }).catch((error: Error) => {
+        if (!(error instanceof Refused)) throw error;
+        console.warn(`${task.id}: ${error.message}`);
+        return '';
+      });
       if (!isBoard(code)) continue;
       const board = JSON.parse(code) as { id?: string };
       boards.set(board.id ?? widget!, board);
     }
-    writeFileSync(join(out, into, `${task.id}.json`), json([...boards.values()]));
+    kept.push([task.id, [...boards.values()]]);
     console.log(`${task.id}: ${boards.size} board${boards.size === 1 ? '' : 's'}`);
   }
+  mkdirSync(join(out, into), { recursive: true });
+  for (const [task, boards] of kept) writeFileSync(join(out, into, `${task}.json`), json(boards));
 }
 
 /** The boards that were kept of a task, each as its code. */
@@ -221,6 +237,9 @@ function boardsOf(dir: string, from: 'boards' | 'first', task: string): string[]
   const file = join(dir, from, `${task}.json`);
   return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as unknown[]).map((board) => JSON.stringify(board)) : [];
 }
+
+/** Whether the follow-up of this task was among those given. A run from before they were written down has it in what was drawn then. */
+const wasAsked = (dir: string, task: string) => runOf(dir).followedUp?.includes(task) ?? boardsOf(dir, 'first', task).length > 0;
 
 const followsUp = (task: Task): task is Task & { then: Then } => Boolean(task.then);
 
@@ -235,7 +254,7 @@ async function keepFirst(out: string): Promise<{ due: (Task & { then: Then })[];
 function give(out: string, drawn: (Task & { then: Then })[], after: number): void {
   const run = runOf(out);
   writeFileSync(join(out, 'then.md'), brief(run, '下面每一段是一篇帖子，和对那篇帖子里已经画好的图的下一个要求。', drawn.map((task) => [task, task.then.ask])));
-  writeFileSync(join(out, 'run.json'), json({ ...run, followed: after }));
+  writeFileSync(join(out, 'run.json'), json({ ...run, followed: after, followedUp: drawn.map((task) => task.id) }));
 }
 
 /** The follow-ups are given once, and only when the first drawings are done: whoever runs this says that they are. */
@@ -270,7 +289,7 @@ async function score(folders: string[]): Promise<void> {
       for (const task of tasksOf(dir)) {
         // The first drawing as it was then, and what was made of it on the board as it is.
         await measure(task.id, task, followed && task.then ? 'first' : 'boards');
-        if (followed && followsUp(task)) await measure(after(task.id), followUp(task), 'boards');
+        if (followed && followsUp(task) && wasAsked(dir, task.id)) await measure(after(task.id), followUp(task), 'boards');
       }
       const owed = followed ? 0 : tasksOf(dir).filter(followsUp).length;
       if (owed) console.warn(`${dir}: what ${owed} of its tasks ask next was never given, and is not scored`);

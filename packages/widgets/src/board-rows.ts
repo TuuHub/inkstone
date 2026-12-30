@@ -124,7 +124,7 @@ export function tableFrom(words: string): { text: string; rows: number; columns:
   if (lines.every((line) => line.includes('|')) && pipes(lines[1]!).every((cell) => /^:?-+:?$/u.test(cell))) {
     return { text: lines.map((line) => line.trim()).join('\n'), rows: lines.length - 1, columns: pipes(lines[0]!).length };
   }
-  if (!lines.every((line) => line.includes('\t'))) return null;
+  // A row is not a line: a cell in quotes may go over several. Each row has as many cells as the first, and more than one.
   const rows = tabbed(lines.join('\n'));
   const columns = rows[0]!.length;
   if (columns < 2 || rows.some((row) => row.length !== columns) || rows.every((row) => !row[0])) return null;

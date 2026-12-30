@@ -44,6 +44,9 @@ function create(): Laid {
   let lost: Change[] = [];
   const bound = new Map<Change, Drawn>();
   const tried = new Map<Change, number>();
+  /** When the page last drew something, and the next look that is due for it. */
+  let stirred = 0;
+  let again = 0;
   const made = new Map<string, HTMLElement>();
   const over = document.createElement('div');
   over.dataset.inkstoneAdded = '';
@@ -126,7 +129,7 @@ function create(): Laid {
     return element;
   }
 
-  const observer = new MutationObserver(() => apply());
+  const observer = new MutationObserver(() => { stirred = performance.now(); apply(); });
   const watch = () => observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'd', 'x', 'y'] });
   /** What was put somewhere is laid out as wide as it was then, and the whole is shown to scale. */
   function scale() {
@@ -152,10 +155,15 @@ function create(): Laid {
       if (!element?.isConnected) {
         bound.delete(change);
         // Looking through the whole page is not done sixty times a second for something that is not there.
-        if (performance.now() - (tried.get(change) ?? -AGAIN) >= AGAIN) {
+        const last = tried.get(change) ?? -AGAIN;
+        if (performance.now() - last >= AGAIN) {
           element = resolve(change.at) ?? undefined;
           if (element) { bound.set(change, element); tried.delete(change); } else tried.set(change, performance.now());
-        } else element = undefined;
+        } else {
+          element = undefined;
+          // Drawn since it was looked for, and maybe for the last time.
+          if (stirred > last) again ||= window.setTimeout(() => { again = 0; apply(); }, last + AGAIN - performance.now());
+        }
       }
       if (!element) { lost.push(change); continue; }
       if (change.op === 'text') {

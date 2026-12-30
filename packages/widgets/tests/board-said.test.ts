@@ -26,3 +26,11 @@ test('things and lines that came and went are named, and one only moved says so'
   ]);
   expect(boardSaid(before, before)).toEqual([]);
 });
+
+test('a great board that was written over is told at once', () => {
+  const written = (mark: string) => board(Array.from({ length: 200 }, (_, at) => ({ id: `n${at}`, kind: 'list', x: 0, y: at * 100, text: Array.from({ length: 100 }, (__, row) => `${mark}${at}.${row}`).join('\n') })));
+  const [before, after] = [written('a'), written('b')];
+  const began = performance.now();
+  expect(boardSaid(before, after)).toHaveLength(40_000);
+  expect(performance.now() - began).toBeLessThan(1500);
+});

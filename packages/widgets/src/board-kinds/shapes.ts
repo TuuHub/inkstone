@@ -14,7 +14,7 @@ export const SHAPES: Record<Shape, Draw> = {
   rounded: shape('rounded'),
   terminal: shape('terminal'),
   ellipse: shape('ellipse'),
-  diamond: shape('diamond', piece('0 0 2 2', 'M1 0L2 1L1 2L0 1Z')),
+  diamond: shape('diamond', `<i></i>${piece('0 0 2 2', 'M1 0L2 1L1 2L0 1Z')}`),
   parallelogram: slanted('parallelogram', 'M1 0L0 2', 'M1 0L0 2'),
   hexagon: slanted('hexagon', 'M1 0L0 1L1 2', 'M0 0L1 1L0 2'),
   cylinder: shape('cylinder', `<i></i>${piece('0 0 2 2', 'M0 1A1 1 0 0 1 2 1A1 1 0 0 1 0 1Z')}${piece('0 0 2 1', 'M0 0A1 1 0 0 0 2 0')}`),
@@ -22,7 +22,7 @@ export const SHAPES: Record<Shape, Draw> = {
   document: shape('document', `<i></i>${piece('0 0 6 2', 'M0 0V1C.35.45.65 0 1 0C1.73 0 2.27 2 3 2S4.27 0 5 0C5.35 0 5.65.45 6 1V0')}`),
   // The arms are at half the height, where lines take hold at either side, and short of the sides of the box: a line stops
   // at the box, clear of the hand, and is not taken for more arm.
-  actor: shape('actor', '<svg viewBox="0 0 40 56" aria-hidden="true"><circle cx="20" cy="10" r="9"/><path d="M4 28H36M20 19V38M8 56L20 38L32 56"/></svg>'),
+  actor: shape('actor', '<i></i><svg viewBox="0 0 40 56" aria-hidden="true"><circle cx="20" cy="10" r="9"/><path d="M4 28H36M20 19V38M8 56L20 38L32 56"/></svg>'),
   note: shape('note'),
 };
 
@@ -43,6 +43,12 @@ export const SHAPES_CSS: string[] = [
   '.inkboard .ink-diamond{grid-template-rows:30fr 40fr 30fr}.inkboard .ink-diamond>p{width:58%}',
   '.inkboard .ink-shape>svg{position:absolute;overflow:visible;fill:var(--fill);stroke:var(--edge);stroke-width:var(--hair)}',
   '.inkboard .ink-shape>svg>*{vector-effect:non-scaling-stroke}',
+  // An outline of SVG takes no gradient of CSS. Where one is said, the paper is cut to the outline and painted as that of a box is.
+  '.inkboard :is(.ink-diamond,.ink-actor)>i{display:none}',
+  '.inkboard .ink-gradient>:is(.ink-diamond,.ink-cylinder,.ink-document,.ink-actor)>svg{fill:none}',
+  // Painted from edge to edge, not again under the lines at its sides.
+  '.inkboard .ink-gradient>.ink-shape>i{background-origin:border-box}',
+  '.inkboard .ink-gradient>.ink-diamond>i{display:block;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}',
   '.inkboard .ink-shape>i{position:absolute;inset:0;border:0 solid var(--edge);background:var(--fill)}',
   // Half a line inside the box, so that all of the line is in it.
   '.inkboard :is(.ink-diamond,.ink-cylinder,.ink-document)>svg{left:var(--half);width:calc(100% - var(--hair))}',
@@ -61,17 +67,21 @@ export const SHAPES_CSS: string[] = [
   '.inkboard .ink-slanted>svg:first-of-type{left:var(--half)}.inkboard .ink-slanted>svg:last-of-type{right:var(--half)}',
   '.inkboard .ink-cylinder{padding:calc(var(--space-6) + var(--space-1)) var(--space-3) var(--space-4)}',
   '.inkboard .ink-cylinder>i{top:calc(var(--space-3) + var(--half));bottom:calc(var(--space-3) + var(--half));border-inline-width:var(--hair)}',
+  // The top face and the foot, seen from a little above.
+  '.inkboard .ink-gradient>.ink-cylinder>i{top:var(--half);bottom:var(--half);clip-path:polygon(0% calc(var(--space-3)),1.7% calc(var(--space-3)*0.741),6.7% calc(var(--space-3)*0.5),14.6% calc(var(--space-3)*0.293),25% calc(var(--space-3)*0.134),37.1% calc(var(--space-3)*0.034),50% 0,62.9% calc(var(--space-3)*0.034),75% calc(var(--space-3)*0.134),85.4% calc(var(--space-3)*0.293),93.3% calc(var(--space-3)*0.5),98.3% calc(var(--space-3)*0.741),100% calc(var(--space-3)),100% calc(100% - var(--space-3)),98.3% calc(100% - var(--space-3)*0.741),93.3% calc(100% - var(--space-3)*0.5),85.4% calc(100% - var(--space-3)*0.293),75% calc(100% - var(--space-3)*0.134),62.9% calc(100% - var(--space-3)*0.034),50% 100%,37.1% calc(100% - var(--space-3)*0.034),25% calc(100% - var(--space-3)*0.134),14.6% calc(100% - var(--space-3)*0.293),6.7% calc(100% - var(--space-3)*0.5),1.7% calc(100% - var(--space-3)*0.741),0% calc(100% - var(--space-3)))}',
   '.inkboard .ink-cylinder>svg:first-of-type{top:var(--half);height:var(--space-6)}',
   '.inkboard .ink-cylinder>svg:last-of-type{bottom:var(--half);height:var(--space-3)}',
   '.inkboard .ink-document{padding-bottom:var(--space-5)}',
   '.inkboard .ink-document>i{bottom:calc(var(--space-3) + var(--half));border-width:var(--hair) var(--hair) 0}',
   '.inkboard .ink-document>svg{bottom:var(--half);height:var(--space-3)}',
+  '.inkboard .ink-gradient>.ink-document>i{bottom:var(--half);clip-path:polygon(0 0,100% 0,100% calc(100% - var(--space-3)*0.5),91.7% calc(100% - var(--space-3)*0.854),83.3% calc(100% - var(--space-3)),75% calc(100% - var(--space-3)*0.854),66.7% calc(100% - var(--space-3)*0.5),58.3% calc(100% - var(--space-3)*0.146),50% 100%,41.7% calc(100% - var(--space-3)*0.146),33.3% calc(100% - var(--space-3)*0.5),25% calc(100% - var(--space-3)*0.854),16.7% calc(100% - var(--space-3)),8.3% calc(100% - var(--space-3)*0.854),0% calc(100% - var(--space-3)*0.5))}',
   // The figure stays in the middle, where lines take hold: what a long name needs below it, it has above it too.
   '.inkboard .ink-actor{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr 56px 1fr;min-height:var(--h);padding:0;--h:112px}',
   '.inkboard .ink-actor>p{grid-row:3;align-self:end}',
   '.inkboard .ink-actor>svg{position:absolute;left:50%;top:calc(50% - 28px);width:40px;height:56px;translate:-50%;overflow:visible;stroke:var(--ink-2)}',
   `.inkboard ${TONED}>.ink-actor>svg{stroke:var(--hue)}`,
   '.inkboard .ink-actor>svg>path{fill:none}',
+  '.inkboard .ink-gradient>.ink-actor>i{display:block;inset:auto;left:calc(50% - 9px);top:calc(50% - 27px);width:18px;height:18px;border-radius:50%}',
   // Paper of its own colour, yellow where none is said.
   '.inkboard .tone-none>.ink-note{--wash:light-dark(#f5b800,var(--yellow))}',
   `.inkboard .ink-shape.ink-note{--fill:${tint(20)};padding:var(--space-4);border-radius:var(--radius-m);background:var(--fill)}`,

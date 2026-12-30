@@ -1,10 +1,13 @@
 // The canvas and the shared map, kept the same by `keepLive` (client/board/live.ts): two people
 // have one board open, each on a graph of their own, and move, write in, put in, join, take away
 // and bring to the front what is on it, a hand still down or not, and take it back and do it again.
-// They hear of each other late.
+// In a second test one also turns a thing, drags a handle of all of them, or moves one by finger
+// and takes that back. They hear of each other late.
 //
 // Covers: once all is quiet each graph shows what the map says, both maps say the same, and what
 // only one of them did is as they left it; taking back takes nothing of the other's words.
+// A drag of a handle writes only what it changes (`gesture`), and a finger that takes its move
+// back takes nothing of the other's (`mark`).
 // Bounds: two people, four things, journeys of fourteen steps. The graph is X6's own, with its
 // cells and what it tells of them, but nothing is drawn: the ways of lines, how tall words are and
 // the pointer itself are not here (tests/browser/board*.ts). A thing taken away and brought back
@@ -16,8 +19,9 @@ import * as Y from 'yjs';
 
 import { edgeOf, itemOf, itemsOf, nodeOf, redraw, shapes } from '#widgets/board-draw.ts';
 import { joinLive, liveName, readLive } from '#widgets/board-live.ts';
+import { scaled } from '#widgets/board-shape.ts';
 import type { Item, Node } from '#widgets/board.ts';
-import { keepLive } from '../../src/client/board/live.ts';
+import { gesture, keepLive } from '../../src/client/board/live.ts';
 
 /** A clock that only goes on when it is told to. The beats of the canvas go by it. */
 const waits = new Map<number, () => void>();
@@ -47,7 +51,9 @@ function graphOf(): Graph {
 
 const BOTH = ['ada', 'lin'] as const;
 type Who = (typeof BOTH)[number];
-type Act = { op: 'move' | 'write' | 'take' | 'front'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear'; who: Who } | { op: 'beat' | 'quiet' };
+type Act = { op: 'move' | 'write' | 'take' | 'front' | 'finger'; who: Who; at: number } | { op: 'put' | 'link' | 'undo' | 'redo' | 'down' | 'up' | 'hear' | 'turn' | 'stretch' | 'back'; who: Who } | { op: 'beat' | 'quiet' };
+/** A drag of a handle of all the things, from when it began. */
+interface Held { was: Item[]; over: ReturnType<typeof gesture>; far: number }
 
 const NAME = liveName('b');
 const FIRST = JSON.stringify({ board: 1, id: 'b', items: [
@@ -71,7 +77,7 @@ function open() {
     });
     return [who, { doc, map, graph, live, area, wrong }];
   })) as unknown as Record<Who, { doc: Y.Doc; map: Y.Map<unknown>; graph: Graph; live: ReturnType<typeof keepLive>; area: Map<string, () => void>; wrong: string[] }>;
-  return { desks, count: 0, gone: new Set<string>(), moved: new Map<string, { by: Set<string>; x: number }>(), words: new Map<string, { id: string; by: Who }>(), undone: false, wrong: [] as [string, string][] };
+  return { desks, count: 0, gone: new Set<string>(), moved: new Map<string, { by: Set<string>; x: number }>(), words: new Map<string, { id: string; by: Who }>(), undone: false, wrong: [] as [string, string][], own: { ada: new Set<string>(), lin: new Set<string>() }, held: {} as Partial<Record<Who, Held>>, fingers: {} as Partial<Record<Who, { back: () => void; moved: Set<string> }>> };
 }
 type World = ReturnType<typeof open>;
 
@@ -86,13 +92,39 @@ function act(world: World, step: Act): void {
   // The pointer goes down on one canvas, and is let go anywhere.
   if (step.op === 'down') { live.step(); area.get('pointerdown')?.(); return; }
   if (step.op === 'up') { for (const run of heard.get('pointerup') ?? []) run(); return; }
+  // A handle of all that is there is taken hold of, and pulled on for as long as the journey goes (Hold.tsx).
+  if (step.op === 'stretch') {
+    let held = world.held[who];
+    if (!held) { const was = things(graph).map((cell) => itemOf(cell as Cell)); held = world.held[who] = { was, over: gesture(was), far: 0 }; live.step(); }
+    const from = { x: 0, y: 0, w: 500, h: 50 };
+    // Higher alone, which moves nothing sideways.
+    const next = scaled(held.was, from, { ...from, h: from.h + (held.far += 10) });
+    for (const item of held.over(next, things(graph).map((cell) => itemOf(cell as Cell)))) redraw(graph.getCellById(item.id), item);
+    live.flush();
+    return;
+  }
+  // A finger takes back what it moved, as a second one comes down (touch.ts).
+  if (step.op === 'back') {
+    const finger = world.fingers[who];
+    if (!finger) return;
+    const spots = () => new Map(things(graph).map((cell) => [cell.id, `${cell.getPosition().x} ${cell.getPosition().y}`]));
+    const before = spots();
+    finger.back();
+    for (const [id, spot] of spots()) if (!finger.moved.has(id) && spot !== before.get(id)) world.wrong.push(['only-ones-own-is-taken-back', `${who} put back ${id}`]);
+    // Where it stood before the finger is not followed here.
+    for (const id of finger.moved) world.moved.set(id, { by: new Set(BOTH), x: 0 });
+    delete world.fingers[who];
+    return;
+  }
   if (step.op === 'undo' || step.op === 'redo') {
     const before = new Set(graph.getCells().map(({ id }) => id));
     const had = new Set(readLive(map)!.items.flatMap(({ text }) => text?.split(' ') ?? []));
     live[step.op]();
     for (const [word, { id, by }] of world.words) {
       const cell = graph.getCellById(id);
-      if (by !== who && had.has(word) && cell && !(cell.getData<Item>().text ?? '').includes(word)) world.wrong.push(['taking-back-takes-ones-own', `${who} took back ${word} of ${by}`]);
+      // The thing itself is gone by rights only where the one who takes back had put it there, or taken it away.
+      const lost = cell ? !(cell.getData<Item>().text ?? '').includes(word) : !world.own[who].has(id);
+      if (by !== who && had.has(word) && lost) world.wrong.push(['taking-back-takes-ones-own', `${who} took back ${word} of ${by}`]);
     }
     for (const id of before) if (!graph.getCellById(id)) world.gone.add(id);
     world.undone = true;
@@ -100,17 +132,25 @@ function act(world: World, step: Act): void {
   }
   const n = world.count += 1;
   live.step();
+  if (step.op === 'put') world.own[who].add(`n${n}`);
   if (step.op === 'put') graph.addCell(graph.createNode(nodeOf({ id: `n${n}`, kind: 'box', x: 0, y: 300, w: 100, h: 50, text: `n${n}` }, live.top())));
   else {
     const all = things(graph);
     if (step.op === 'link') { if (all.length > 1) graph.addCell(graph.createEdge(edgeOf({ id: `l${n}`, kind: 'line', from: all[0]!.id, to: all.at(-1)!.id }, live.top()))); return; }
+    if (step.op === 'turn') { all[0]?.rotate(n, { absolute: true }); return; }
     if (!('at' in step)) return;
     const cell: CellNode | undefined = all[step.at % (all.length || 1)];
     if (!cell) return;
-    if (step.op === 'move') { const x = 1000 + n; cell.setPosition(x, 0); world.moved.set(cell.id, { by: new Set([...world.moved.get(cell.id)?.by ?? [], who]), x }); }
+    if (step.op === 'move' || step.op === 'finger') {
+      if (step.op === 'finger') world.fingers[who] ??= { back: live.mark(), moved: new Set() };
+      const x = 1000 + n;
+      cell.setPosition(x, 0);
+      world.moved.set(cell.id, { by: new Set([...world.moved.get(cell.id)?.by ?? [], who]), x });
+      world.fingers[who]?.moved.add(cell.id);
+    }
     else if (step.op === 'write') { const item = itemOf(cell as Cell) as Node; world.words.set(`w${n}`, { id: cell.id, by: who }); redraw(cell, { ...item, text: `${item.text ?? ''} w${n}` }); }
     else if (step.op === 'front') cell.setZIndex(live.top());
-    else { world.gone.add(cell.id); graph.removeCell(cell); }
+    else { world.own[who].add(cell.id); world.gone.add(cell.id); graph.removeCell(cell); }
   }
 }
 
@@ -144,7 +184,8 @@ function quiet(world: World): [string, string][] {
 
 const desk = host<World, Act, [string, string][] | null, null>({
   open: async () => open(),
-  act: async (world, step) => { act(world, step); return step.op === 'quiet' ? quiet(world) : null; },
+  // What taking back may not do is seen at once.
+  act: async (world, step) => { act(world, step); return step.op === 'quiet' ? quiet(world) : step.op === 'back' ? world.wrong : null; },
   observe: async () => null,
   close: async (world) => { for (const { live, doc } of Object.values(world.desks)) { live.stop(); doc.destroy(); } heard.clear(); },
 });
@@ -160,6 +201,27 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
     ...BOTH.flatMap((who) => [
       choice<Act>({ op: 'hear', who }, 4), ...(['put', 'link', 'undo', 'redo', 'down', 'up'] as const).map((op) => choice<Act>({ op, who }, op === 'undo' ? 4 : 1)),
       ...(['move', 'write', 'take', 'front'] as const).flatMap((op) => [0, 1, 2].map((at) => choice<Act>({ op, who, at }, op === 'write' ? 2 : 1))),
+    ]),
+  ]),
+  act: (world, step) => { world.hosts.desk.send(step); },
+  reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
+});
+
+/**
+ * The same two, with a hand on a handle: one turns a thing, drags a handle of all of them, or moves
+ * one by finger and takes that back, while the other draws. A test of its own, as among all of the
+ * above these would seldom come in the order that goes wrong.
+ */
+export const hands = test<Act, Record<string, never>, { desk: typeof desk }>({
+  id: 'board-hands',
+  maxSteps: STEPS,
+  hosts: { desk },
+  state: () => ({}),
+  choices: (w): Choice<Act>[] => (w.step >= STEPS - 1 ? [choice<Act>({ op: 'quiet' })] : [
+    choice<Act>({ op: 'beat' }, 6), choice<Act>({ op: 'quiet' }, 4),
+    ...BOTH.flatMap((who) => [
+      choice<Act>({ op: 'hear', who }, 6), ...(['turn', 'stretch'] as const).map((op) => choice<Act>({ op, who }, 2)), choice<Act>({ op: 'back', who }, 6),
+      ...[1, 2].flatMap((at) => (['move', 'write', 'finger'] as const).map((op) => choice<Act>({ op, who, at }))),
     ]),
   ]),
   act: (world, step) => { world.hosts.desk.send(step); },

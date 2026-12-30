@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { again, byTask, type Kept, type Said } from '../bench/board/replay.ts';
+import { again, byTask, learn, type Kept, type Said } from '../bench/board/replay.ts';
 
 const said = (n: number, name: string, input: Record<string, unknown>, answer: unknown, error = false): Said => ({ n, task: null, name, input, error, answer: typeof answer === 'string' ? answer : JSON.stringify(answer) });
 
@@ -20,6 +20,32 @@ test('each call is of the task of its post, and one that names no post of the ta
   const [other, ...rest] = byTask([said(0, 'read', { guide: 'widget' }, 'How a widget is written'), ...run(OLD), { n: 5, outside: 'PUT /v1/posts' }], { flow: OLD.post }, {});
   expect(other).toMatchObject({ task: null });
   expect(rest.map((one: Kept) => ('task' in one ? one.task : one.outside))).toEqual(['flow', 'flow', 'flow', 'flow', 'PUT /v1/posts']);
+});
+
+test('numbers in the words of a board or a text are not taken for what a server named', async () => {
+  const words = (date: string) => [
+    said(1, 'read', { widget: 'a' }, { board: 1, id: OLD.board, items: [{ id: 'a', kind: 'rect', text: `As of ${date}` }] }),
+    said(2, 'read', { post: OLD.post }, { markdown: `Due ${date}, commit ${date === '20260101' ? '3f2a9b1c' : '4e1d8a0b'}` }),
+    said(3, 'read', { widget: 'b' }, { items: [{ id: 'b', kind: 'rect', text: date === '20260101' ? '3f2a9b1c' : '4e1d8a0b' }] }),
+    said(4, 'write', { board: { items: [{ id: 'a', text: 'As of 20260101, 3f2a9b1c' }] } }, { changed: true }),
+  ];
+  const now = words('20260102');
+  const asked: Record<string, unknown>[] = [];
+  const made = await again([words('20260101')[0]!, ...words('20260101').slice(2)], new Map(), async (_name, input) => [now[0]!, now[2]!, now[3]!][asked.push(input) - 1]!);
+  expect(made.differed.map((one) => one.n)).toEqual([1, 3]);
+  expect(asked.at(-1)).toEqual(words('20260101')[3]!.input);
+  const known = new Map<string, string>();
+  learn(known, words('20260101')[1]!.answer, JSON.stringify({ markdown: 'Due 20260102, commit 3f2a9b1c' }));
+  expect([...known]).toEqual([]);
+});
+
+test('what a later call of a task used is of that task, however many calls lie between', () => {
+  const chain = [
+    said(1, 'attach', { code: 'a' }, { address: addressOf(OLD) }),
+    said(2, 'attach', { from: addressOf(OLD), code: 'b' }, { address: addressOf(NEW) }),
+    said(3, 'write', { post: OLD.post, markdown: addressOf(NEW) }, { changed: true }),
+  ];
+  expect(byTask(chain, { flow: OLD.post }, {}).map((one: Kept) => ('task' in one ? one.task : null))).toEqual(['flow', 'flow', 'flow']);
 });
 
 test('made again, the calls name what the fresh server names, and an agent’s own names are left as they are', async () => {

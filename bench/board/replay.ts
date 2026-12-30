@@ -76,6 +76,8 @@ export const lines = (all: Kept[]) => all.map((one) => `${JSON.stringify(one)}\n
 
 /** What a server makes up: ids, names of files by what is in them, versions of texts. */
 const MADE = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{8,}(?:-[\da-f]{8})?/gu;
+/** Those of a text. A date or another long number fits the shape too, and is somebody's words. */
+const madeIn = (text: string): string[] => (text.match(MADE) ?? []).filter((one) => !/^[\d-]+$/u.test(one));
 
 /**
  * Each call with its task: the post it names, by id or title. One that names
@@ -84,9 +86,10 @@ const MADE = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}|[\da-f]{8,}(?:-[\da-f]{8}
 export function byTask(all: Kept[], posts: Record<string, string>, titles: Record<string, string>): Kept[] {
   const named = new Map(Object.entries(posts).flatMap(([task, post]) => [[post, task], [titles[task] ?? task, task]]));
   const out = all.map((one) => ('name' in one ? { ...one, task: named.get(String(one.input.post)) ?? null } : one));
-  for (const [at, one] of out.entries()) {
+  // From the last: what a call gave may be used by one that is itself placed only by a later one.
+  for (const [at, one] of [...out.entries()].reverse()) {
     if (!('name' in one) || one.task) continue;
-    const gave = (one.answer.match(MADE) ?? []).filter((made) => !named.has(made));
+    const gave = madeIn(one.answer).filter((made) => !named.has(made));
     const user = out.slice(at + 1).find((later): later is Said => 'name' in later && later.task !== null && gave.some((made) => JSON.stringify(later.input).includes(made)));
     one.task = user?.task ?? null;
   }
@@ -121,11 +124,12 @@ export function learn(known: Known, was: string, now: string): void {
   const walk = (a: unknown, b: unknown): void => {
     if (typeof a === 'string' && typeof b === 'string') {
       if (a === b) return;
-      const [before, after] = [a.match(MADE) ?? [], b.match(MADE) ?? []];
+      const [before, after] = [madeIn(a), madeIn(b)];
       // Where one has more of them, which is which cannot be told. What is then not known shows as a call that fails.
       if (before.length === after.length) for (const [at, one] of before.entries()) if (one !== after[at]) known.set(one, after[at]!);
     } else if (a && b && typeof a === 'object' && typeof b === 'object') {
-      for (const [name, inner] of Object.entries(a)) walk(inner, (b as Record<string, unknown>)[name]);
+      // The words of a thing on a board are not the server's, whatever they look like.
+      for (const [name, inner] of Object.entries(a)) if (name !== 'text' || !('kind' in a)) walk(inner, (b as Record<string, unknown>)[name]);
     }
   };
   walk(read(was), read(now));

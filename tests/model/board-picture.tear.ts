@@ -12,8 +12,9 @@
 // other, the server's stays: where the one who lost has left by then, the text is behind the board
 // until somebody opens it. Code that somebody writes in its place is heard of at once, though it
 // takes a while to read: where it and a picture of the board come at the very same moment, one of
-// the two gives way today. Not here: which block of the text it is (tests/browser/board*.ts), a
-// browser that is shut before its picture was taken, which the next one to open the board mends.
+// the two gives way today. The board stands in two blocks, and in a second test the second is
+// moved, and keeps showing the same, or code is written into it alone, which stays there, and a text with two boards that say they are one is
+// opened while the code of the first is read, cannot be read, or is gone. Not here: a browser that is shut before its picture was taken, which the next one to open the board mends.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
@@ -23,7 +24,7 @@ import { boardCode, type Board } from '#widgets/board.ts';
 
 type Who = 'ada' | 'lin';
 const BOTH = ['ada', 'lin'] as const;
-type Act = { op: 'change' | 'hear' | 'close'; who: Who } | { op: 'answer'; at: number; how: boolean } | { op: 'agent' | 'code' | 'time' | 'quiet' };
+type Act = { op: 'change' | 'hear' | 'close'; who: Who } | { op: 'answer'; at: number; how: boolean } | { op: 'beside'; how: 'read' | 'lost' | 'gone' } | { op: 'agent' | 'code' | 'fork' | 'move' | 'time' | 'quiet' };
 
 /** A clock for each, which only goes on when it is told to. */
 class Clock {
@@ -47,7 +48,7 @@ const clock = new Clock();
 const matchMedia = () => ({ matches: false, addEventListener: () => undefined });
 Object.assign(globalThis, { matchMedia, window: { setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, addEventListener: () => undefined, matchMedia } });
 const { inText, keepPicture } = await import('../../src/client/board/picture.ts');
-const { api } = await import('../../src/client/api.ts');
+const { api, Refused } = await import('../../src/client/api.ts');
 type Picture = ReturnType<typeof keepPicture>;
 
 // --- What the server has: every code by a name of its own ---
@@ -55,8 +56,8 @@ type Picture = ReturnType<typeof keepPicture>;
 const codes = new Map<string, string>();
 const srcOf = (code: string) => { const name = `${new Bun.CryptoHasher('md5').update(code).digest('hex')}.html`; codes.set(name, code); return `/widget/${name}`; };
 /** Asked of it and not yet answered. */
-let asked: ((how: boolean) => void)[] = [];
-const held = <Value>(value: () => Value) => new Promise<Value>((done, fail) => { asked.push((how) => { if (how) done(value()); else fail(new TypeError('no line')); }); });
+let asked: ((how: boolean | Error) => void)[] = [];
+const held = <Value>(value: () => Value) => new Promise<Value>((done, fail) => { asked.push((how) => { if (how === true) done(value()); else fail(how || new TypeError('no line')); }); });
 let made = 0;
 Object.assign(api, {
   widgetCode: (name: string) => held(() => codes.get(name)!),
@@ -66,7 +67,8 @@ Object.assign(api, {
 const NAME = liveName('b');
 const FIRST = JSON.stringify({ board: 1, id: 'b', items: [{ id: 'a', kind: 'card', x: 0, y: 0, w: 240, h: 96, text: 'a' }] });
 const rest = async () => { for (let turn = 0; turn < 30; turn += 1) await Promise.resolve(); };
-const placeIn = (doc: Y.Doc) => doc.getXmlFragment('default').get(0) as Y.XmlElement;
+const placeIn = (doc: Y.Doc, at = 0) => doc.getXmlFragment('default').get(at) as Y.XmlElement;
+const widget = (src: string) => { const element = new Y.XmlElement('widget'); element.setAttribute('src', src); return element; };
 const codeIn = (doc: Y.Doc) => codes.get(String(placeIn(doc).getAttribute('src')).split('/').at(-1)!)!;
 const boardIn = (doc: Y.Doc) => boardCode({ ...readLive(doc.getMap(NAME))!, id: 'b' });
 
@@ -80,12 +82,15 @@ async function open() {
   server.transact(() => {
     const map = server.getMap(NAME);
     joinLive(map, FIRST);
-    const element = new Y.XmlElement('widget');
-    element.setAttribute('src', srcOf(boardIn(server)));
-    server.getXmlFragment('default').push([element]);
+    server.getXmlFragment('default').push([widget(srcOf(boardIn(server))), widget(srcOf(boardIn(server)))]);
   });
   const world = {
     server, count: 0, changes: 0, put: ['a'],
+    /** Whether the second block was moved. */
+    moved: false,
+    /** What was written into the second block alone. */
+    forked: null as string | null,
+    wrong: [] as [string, string][],
     /** Whether two put a picture there at once. */
     clashed: false,
     desks: {} as Record<Who, { doc: Y.Doc; picture: Picture; unwatch: () => void; agreed: string; closed: boolean; ended: boolean }>,
@@ -145,6 +150,38 @@ async function act(world: World, step: Act): Promise<void> {
       world.put.push(id);
       break;
     }
+    case 'fork': {
+      for (const who of BOTH) hear(world, who);
+      const now = JSON.parse(codeIn(server)) as Board;
+      world.forked = srcOf(JSON.stringify({ ...now, items: [...now.items, card(`f${world.count += 1}`)] }));
+      placeIn(server, 1).setAttribute('src', world.forked);
+      for (const who of BOTH) hear(world, who);
+      break;
+    }
+    case 'move': {
+      // The second block is dragged elsewhere: taken out, and put in anew.
+      for (const who of BOTH) hear(world, who);
+      const src = String(placeIn(server, 1).getAttribute('src'));
+      server.getXmlFragment('default').delete(1, 1);
+      server.getXmlFragment('default').push([widget(src)]);
+      for (const who of BOTH) hear(world, who);
+      world.moved = true;
+      break;
+    }
+    case 'beside': {
+      const doc = new Y.Doc();
+      const [first, second] = ['one', 'two'].map((text) => srcOf(boardCode({ board: 1, id: 'same', items: [card(text)] })));
+      doc.getXmlFragment('default').push([widget(first!), widget(second!)]);
+      const file = second!.split('/').at(-1)!;
+      const opening = inText(doc, file, codes.get(file)!).then(({ id }) => id, () => null);
+      await rest();
+      asked.pop()!(step.how === 'read' ? true : step.how === 'gone' ? new Refused(404, {}) : false);
+      const id = await opening;
+      // With the first gone for good the name it said is free.
+      if (id !== null && id !== (step.how === 'gone' ? 'same' : file.replace('.html', ''))) world.wrong.push(['a-board-stays-itself', `the second was taken for ${id}`]);
+      doc.destroy();
+      break;
+    }
     case 'time': clock.next(); break;
     case 'change': {
       const desk = world.desks[step.who];
@@ -179,8 +216,10 @@ async function quiet(world: World): Promise<[string, string][]> {
     if (clock.next()) still = -1;
     await rest();
   }
-  const wrong: [string, string][] = [];
+  const wrong: [string, string][] = [...world.wrong];
+  if (world.forked && placeIn(world.server, 1).getAttribute('src') !== world.forked) wrong.push(['another-block-keeps-what-was-put-in-it', String(placeIn(world.server, 1).getAttribute('src'))]);
   const src = codeIn(world.server);
+  if (world.moved && !world.forked && placeIn(world.server, 1).getAttribute('src') !== placeIn(world.server).getAttribute('src')) wrong.push(['two-blocks-of-one-stay-one', `${placeIn(world.server).getAttribute('src')} ${placeIn(world.server, 1).getAttribute('src')}`]);
   const opened = new Y.Doc();
   Y.applyUpdate(opened, Y.encodeStateAsUpdate(world.server));
   opened.transact(() => { joinLive(opened.getMap(NAME), src); });
@@ -208,6 +247,22 @@ export default test<Act, Record<string, never>, { desk: typeof desk }>({
     choice<Act>({ op: 'agent' }), choice<Act>({ op: 'code' }, 2), choice<Act>({ op: 'time' }, 6), choice<Act>({ op: 'quiet' }),
     ...BOTH.flatMap((who) => [choice<Act>({ op: 'change', who }, 3), choice<Act>({ op: 'hear', who }, 3), choice<Act>({ op: 'close', who })]),
     ...[0, 1].flatMap((at) => [choice<Act>({ op: 'answer', at, how: true }, 3), choice<Act>({ op: 'answer', at, how: false })]),
+  ]),
+  act: (world, step) => { world.hosts.desk.send(step); },
+  reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
+});
+
+/** And with the two blocks of it, and the other text. A test of its own, as among all of the above these would seldom come in the order that goes wrong. */
+export const blocks = test<Act, Record<string, never>, { desk: typeof desk }>({
+  id: 'board-blocks',
+  maxSteps: STEPS,
+  hosts: { desk },
+  state: () => ({}),
+  choices: (w): Choice<Act>[] => (w.step >= STEPS - 1 ? [choice<Act>({ op: 'quiet' })] : [
+    choice<Act>({ op: 'fork' }, 2), choice<Act>({ op: 'move' }, 3), choice<Act>({ op: 'time' }, 6), choice<Act>({ op: 'quiet' }),
+    ...(['lost', 'read', 'gone'] as const).map((how) => choice<Act>({ op: 'beside', how })),
+    ...BOTH.flatMap((who) => [choice<Act>({ op: 'change', who }, 3), choice<Act>({ op: 'hear', who }, 3), choice<Act>({ op: 'close', who })]),
+    ...[0, 1].map((at) => choice<Act>({ op: 'answer', at, how: true }, 3)),
   ]),
   act: (world, step) => { world.hosts.desk.send(step); },
   reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
