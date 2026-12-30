@@ -1,6 +1,7 @@
-// Telling the people who make this that something is wrong. Nothing is sent
-// from here: what somebody wrote opens as a filled-in form on GitHub, or as a
-// letter in their own mail app, and goes when they send it there.
+// Telling the people who make this that something is wrong. It becomes a public
+// issue on GitHub, without an account there (demo/issues.ts). Nothing goes
+// before somebody presses, and nothing they were not shown. Where this Inkstone
+// sends none, or cannot now, the same opens as a filled-in form on GitHub.
 
 import * as React from 'react';
 
@@ -11,12 +12,17 @@ import { Button } from '#ui/Button.tsx';
 import { SwitchRow } from '#ui/Rows.tsx';
 import { Unfold } from '#ui/Unfold.tsx';
 import about from '../../package.json' with { type: 'json' };
+import { api } from './api.ts';
 import { logText } from './log.ts';
 import { Area } from './parts.tsx';
+import { say } from '#ui/Notes.tsx';
 
-const MAIL = 'feedback@tuuhub.com';
 /** GitHub turns longer addresses away (414) from some 8,000 on. */
 const LONGEST = 7500;
+
+/** Until it is known, it is tried. */
+let sends = true;
+export const reportsFrom = (library: { reports?: boolean }): void => { sends = library.reports !== false; };
 
 let open: { log: boolean } | null = null;
 const listeners = new Set<() => void>();
@@ -50,20 +56,36 @@ function Form({ withLog }: { withLog: boolean }) {
   const [what, setWhat] = React.useState('');
   const [log] = React.useState(logText);
   const [along, setAlong] = React.useState(withLog);
+  const [busy, setBusy] = React.useState(false);
+  const [wrong, setWrong] = React.useState(false);
   const close = () => set(null);
-  const sent = along ? log : '';
+  const report = { what: what.trim(), where, log: along ? log : '' };
+  const send = async () => {
+    setBusy(true);
+    setWrong(false);
+    try {
+      await api.report(report);
+      close();
+      say(t('Sent. It will be public on GitHub soon'), { action: { label: t('View'), run: () => void window.open(`${HOME}/issues`, '_blank', 'noopener') } });
+    } catch {
+      setWrong(true);
+      setBusy(false);
+    }
+  };
+  const byHand = () => { window.open(formAt(report.what, report.log), '_blank', 'noopener'); close(); };
   return (
     <Dialog label={t('Report a problem')} className="dialog-sure dialog-report" onClose={close}>
       <h2>{t('Report a problem')}</h2>
       <Area label={t('What happened')} placeholder={t('What happened, and what you expected')} value={what} onChange={setWhat} lines className="field" />
-      <p>{where}</p>
+      <p>{t('Public on GitHub, with {where}', { where })}</p>
       {log && <section>
         <SwitchRow name={t('Include the log')} on={along} onChange={setAlong} />
         <Unfold open={along}><pre tabIndex={0}>{log}</pre></Unfold>
       </section>}
+      {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>
-        <Button onClick={() => { window.location.href = `mailto:${MAIL}?${new URLSearchParams({ subject: 'Inkstone', body: [what, where, sent].filter(Boolean).join('\n\n') }).toString().replaceAll('+', '%20')}`; close(); }}>{t('Send an email')}</Button>
-        <Button kind="main" disabled={!what.trim()} onClick={() => { window.open(formAt(what, sent), '_blank', 'noopener'); close(); }}>{t('Continue on GitHub')}</Button>
+        <Button kind={sends ? undefined : 'main'} disabled={!report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
+        {sends && <Button kind="main" disabled={busy || !report.what} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
       </div>
     </Dialog>
   );

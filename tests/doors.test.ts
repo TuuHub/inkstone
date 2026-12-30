@@ -57,6 +57,7 @@ const PEOPLE: [RegExp, string][] = [
   [/ \/api\/(?:account(?!\/prefs)|logout|devices|passkey|people|places|knocks|agents|oauth)/u, 'who gets in, and how'],
   [/ \/api\/reminders/u, 'where a person is reached, which an agent could otherwise write to'],
   [/^POST \/api\/version$/u, 'which version runs, after which everything restarts'],
+  [/^POST \/api\/report$/u, 'words in public, which only whoever wrote them sends'],
   [/ \/api\/wants\//u, 'the word an agent waits for'],
   [/ \/api\/(?:library$|texts)/u, 'the copy that a new browser keeps'],
   [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],

@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import { grammarFor, type CodeRule, type DirectiveGrammar } from '../shared/text/grammar.ts';
 import type { Photo } from '../shared/outside.ts';
+import { REPORTS } from '../shared/version.ts';
 import type { SongSource } from '../../../text/src/songs.ts';
 import type { Reach } from '../../../speech/src/makers.ts';
 import { leadsOut } from './face.ts';
@@ -55,6 +56,8 @@ export interface Config {
   line?: string;
   /** Who brings a newer version here when the owner says so: an address that is called, or a file that is made for somebody outside to find. */
   updater: { address: string; token: string | null } | { file: string } | null;
+  /** The address that a problem somebody reports goes to. Null: they are led to GitHub. */
+  reports: string | null;
   /** Who reads texts out, and what in this network may be asked to. */
   speech: Reach & Required<Pick<Reach, 'mayAsk'>>;
   /** Lets its owner in on the first day, and gives out links to sign in with, where there is no command line to ask. */
@@ -87,6 +90,14 @@ export function unsplashKey(env: Record<string, string | undefined>): string {
   }
 }
 
+/** Off, or an address of somebody's own. */
+function reportsFrom(said?: string): Config['reports'] {
+  if (!said) return REPORTS;
+  if (/^(?:off|no|false|0)$/iu.test(said)) return null;
+  if (URL.parse(said)?.protocol !== 'https:') throw new WrongSetting('REPORTS is "off", or an address that begins with https://');
+  return said;
+}
+
 export function configFrom(said: ConfigFile, given: Record<string, string | undefined>): Config {
   const [file, env] = [checked(said), texts(given)];
   const songSources = (file.songSources ?? []).map((source) => ({ ...source, address: new RegExp(source.address, 'iu') }));
@@ -107,6 +118,7 @@ export function configFrom(said: ConfigFile, given: Record<string, string | unde
     bucket: env.S3_ENDPOINT ? fromEnvironment(env) : null,
     updates: !/^(?:off|no|false|0)$/iu.test(env.UPDATES?.trim() ?? ''),
     line: /^v?(\d+(?:\.\d+)?)$/u.exec(env.INKSTONE_VERSION?.trim() ?? '')?.[1],
+    reports: reportsFrom(env.REPORTS?.trim()),
     updater: updaterFrom(env.UPDATE_HOOK?.trim(), env.UPDATE_TOKEN?.trim(), env.INKSTONE_VERSION?.trim()),
     speech: {
       gemini: bare(env.SPEECH_GEMINI_URL) || undefined, openai: bare(env.SPEECH_OPENAI_URL) || undefined,
@@ -123,7 +135,7 @@ export class WrongSetting extends Error {}
 
 /** What is read of the environment. */
 const READ = [
-  'ASK_INSIDE', 'ASK_KEY', 'ASK_MODEL', 'ASK_URL', 'INKSTONE_VERSION', 'LINK_KEY', 'ORIGIN', 'PORT', 'SITE_HOOK', 'SITE_TOKEN', 'SPEECH_GEMINI_URL', 'SPEECH_INSIDE', 'SPEECH_OPENAI_URL',
+  'ASK_INSIDE', 'ASK_KEY', 'ASK_MODEL', 'ASK_URL', 'INKSTONE_VERSION', 'LINK_KEY', 'ORIGIN', 'PORT', 'REPORTS', 'SITE_HOOK', 'SITE_TOKEN', 'SPEECH_GEMINI_URL', 'SPEECH_INSIDE', 'SPEECH_OPENAI_URL',
   'S3_ACCESS_KEY_ID', 'S3_BUCKET', 'S3_ENDPOINT', 'S3_PREFIX', 'S3_PUBLIC_URL', 'S3_REGION', 'S3_SECRET_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY', 'UNSPLASH_ACCESS_KEY_BASE64', 'UNSPLASH_ADDRESS', 'UPDATES', 'UPDATE_HOOK', 'UPDATE_TOKEN',
 ];
 

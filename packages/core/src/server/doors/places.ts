@@ -7,13 +7,14 @@ import type { House } from '../app.ts';
 import { OWNER } from '../auth.ts';
 import { feedAt, leadsOut, siteAt } from '../face.ts';
 import type { OutletInput } from '../outlets.ts';
+import { report } from '../report.ts';
 import type { BucketInput } from '../s3.ts';
-import { done, json, no, owner, runs, sent, type Env } from './door.ts';
+import { done, json, no, owner, reads, runs, sent, type Env } from './door.ts';
 
 /** What only this machine can reach is the owner's to point at. */
 const reaches = async (c: Context<Env>, address: string, now?: string) => c.get('me').id === OWNER || address === now || await leadsOut(/^https?:/iu.test(address) ? address : `https://${address}`);
 
-export const places = ({ drafts, sites, outlets, files, usage, notices, store, updates }: House) => {
+export const places = ({ config, drafts, sites, outlets, files, usage, notices, store, updates }: House) => {
   const links = (id: string) => ({ ...sites.links(id), notices: notices.all(id) });
   const known: MiddlewareHandler<Env, '/:id'> = async (c, next) => (sites.get(c.req.param('id')) ? next() : no(404));
 
@@ -27,6 +28,8 @@ export const places = ({ drafts, sites, outlets, files, usage, notices, store, u
         return no(502);
       }
     })
+    /** For the people who make this. */
+    .post('/report', reads, async (c) => { const status = await report(config.reports, await sent(c)); return status === 200 ? done() : no(status); })
     .get('/sites', runs, () => json({ sites: sites.all().map(({ space }) => links(space)) }))
     /** What is known of a site that is not here yet. */
     .post('/sites/look', runs, async (c) => {

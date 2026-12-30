@@ -37,6 +37,7 @@ export const login = ({ config, store, auth, people, models, whoIs, atEdge }: Ho
           code: config.code,
           previews: Boolean(config.preview),
           asks: Boolean(models.now),
+          reports: Boolean(config.reports),
           songSources: config.songSources.map(({ key, label, address }) => ({ key, label, address: address.source })),
           site: config.site ?? { post: `${config.origin}/read/{slug}`, translation: `${config.origin}/read/{slug}/{lang}` },
           draft: config.draft,

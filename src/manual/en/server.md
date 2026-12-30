@@ -54,7 +54,15 @@ A separate container does the update, and restores the previous version if the n
 
 ### When something goes wrong
 
-**Log** beside the version copies what happened in this browser lately, to go with a [report on GitHub](https://github.com/TuuHub/inkstone/issues): which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy it.
+**Log** beside the version copies what happened in this browser lately: which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy or send it.
+
+## Report a problem
+
+Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened and press **Send**. It takes no GitHub account. Within an hour it is public among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues), with the version, the browser and the system. The log is left out unless you turn on **Include the log**, which shows all of it. A page that did not load has the same button.
+
+To get an answer, press **Continue on GitHub** and send it from your own account. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
+
+Beyond that, Inkstone sends no error reports by itself. With `REPORTS=off` only the form on GitHub opens here.
 
 ### Back to the version before
 
@@ -125,6 +133,7 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | `ASK_INSIDE` | Addresses inside your own network that [AI](ai.md) may ask, separated by commas, such as `http://ollama:11434` |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
+| `REPORTS` | `off`: [reporting a problem](#report-a-problem) only opens the form on GitHub |
 | `UPDATE_HOOK`, `UPDATE_TOKEN` | What the [Update button](#from-the-settings) calls: an address, with an optional token, or a file path |
 | `MEDIA_GB` | On Cloudflare: how many gigabytes of files it takes, 10 if you say nothing, as that much [costs nothing](install.md#what-it-costs). `off`: as many as come |
 | `MEDIA_URL` | On Cloudflare: the [bucket's own address](install.md#pictures-from-an-address-of-their-own), such as `https://media.example.com` |

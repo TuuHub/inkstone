@@ -1,6 +1,6 @@
 # Privacy policy
 
-Updated 26 December 2026
+Updated 30 December 2026
 
 We respect your privacy. There are no ads and no analytics here. What you write is used only to run the demo, never to train AI.
 
@@ -12,6 +12,7 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 - **Two cookies** find your copy again. They last 30 and 90 days, and beside them stands the kind of browser, such as Chrome on a Mac. If you comment on a page somebody shared, one more remembers you for a year.
 - **Your language** is kept in a cookie for a year, but only if you chose another one than your browser asks for. The docs then open in it.
 - **Your IP address** is held in memory for about an hour, only to limit how many copies one address can make.
+- **A problem you report** becomes public on GitHub: your words, the version, the kind of browser and system, and the log if you include it. The log has the ids of posts in it, but no titles and nothing you wrote. Until it is public it waits at Cloudflare, 30 days at most.
 - **The people and agents you meet** follow a script. Nothing you write is sent to an AI model.
 
 ## Who else is involved
@@ -23,10 +24,11 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 
 ## On your own server
 
-What you write stays with you, and Inkstone sends us neither statistics nor error reports. The services above get the same from your server as from ours, and there are three more things to know.
+What you write stays with you, and Inkstone sends us neither statistics nor error reports by itself. The services above get the same from your server as from ours, and there are four more things to know.
 
 - When you open the data settings, your server asks GitHub whether there is a newer version. `UPDATES=off` stops that. The list of AI models for credits and speech comes from models.dev.
 - The share image of a post without a cover, or with **Title on cover** on, is drawn by our service at og.tuuhub.com. It is sent the title, description, author, first tag and date of the post, the cover it draws on, and the name, logo and accent colour of your site. To stop that, turn off **Share images** in the settings of the site.
+- When somebody presses **Report a problem** and sends it, your server passes that report to us, and it is treated as above. The IP address of your server is held for a few hours, only to limit how many reports one address can send. With `REPORTS=off` it passes on none, and a form on GitHub opens instead.
 - What you connect yourself, such as a bucket, a drive or a voice service, gets what it needs for its work.
 
 ## Questions

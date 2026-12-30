@@ -21,7 +21,7 @@ import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { watchHere } from './reminders.ts';
 import { readyWith } from './pass.ts';
-import { openReport, Report } from './Report.tsx';
+import { openReport, Report, reportsFrom } from './Report.tsx';
 import { go, root, router, to, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
@@ -51,6 +51,7 @@ if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem(
 
 async function openWorld(library: Library, entered = false): Promise<World> {
   keepLog(!library.demo);
+  reportsFrom(library);
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
