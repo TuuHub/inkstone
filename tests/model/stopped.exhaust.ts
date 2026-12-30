@@ -2,7 +2,7 @@
 // each piece of work is done once for every write it makes, and stopped at that
 // write, as by a full disk. An upgrade is stopped by the database itself. Then:
 // what was undone is not shown as if it were there, a text that was read for its
-// words is found by them and by its links, a person is removed or is not, a key
+// words is found by them and by its links, a copy to start from is the old one or the new one, a person is removed or is not, a key
 // is not sent to an address it was not given for, what went out is all there, and a page is remembered
 // with the others or none. Also what a line is told when what came in with it
 // could not all be put by: nothing that did not hold, and all that did, once.
@@ -25,6 +25,7 @@ import { Folder, openDatabase, sockets } from '#core/server/machine.ts';
 import { Models } from '#core/server/model.ts';
 import { contentOf, inPieces, PIECE } from '#core/server/out.ts';
 import { Outlets } from '#core/server/outlets.ts';
+import { Packed, packedIn } from '#core/server/packed.ts';
 import { PROFILES } from '#core/server/pages.ts';
 import { Speech } from '#core/server/speech/index.ts';
 
@@ -104,6 +105,19 @@ await everyStop('texts are read for their words', () => {
       if (![...known, ...unread].includes('post-aaaa')) rules.push('a-link-is-lost');
       return rules;
     },
+  };
+});
+
+await everyStop('what is read at each start is put by', () => {
+  const db = Object.assign(openDatabase(':memory:'), { counted: true });
+  const [before, after] = [['old'], ['new', 'x'.repeat(5_000_000)]];
+  packedIn(db).put('words', 1, before);
+  /** What whoever looks finds, both the one that was stopped and one that starts anew. */
+  const whole = (packed: Packed, wanted: unknown[]) => { try { const was = JSON.stringify(packed.get('words')?.it); return wanted.some((one) => JSON.stringify(one) === was); } catch { return false; } };
+  return {
+    db,
+    work: () => packedIn(db).put('words', 2, after),
+    look: () => ([packedIn(db), new Packed(db)].every((packed) => whole(packed, [before, after])) ? [] : ['what-is-put-by-is-half-there']),
   };
 });
 

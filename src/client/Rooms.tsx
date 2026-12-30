@@ -52,7 +52,7 @@ export function Rooms() {
   const spaces = useSpaces();
   const prefs = usePrefs();
   const narrow = useMedia(NARROW);
-  const { tabs, openCommand, openSide } = useShell();
+  const { tabs, openCommand } = useShell();
   const settings = useSettings();
   const [middle, large] = useLarge(t('All spaces'));
   const covers = React.useRef<HTMLDivElement>(null);
@@ -83,7 +83,6 @@ export function Rooms() {
       {narrow ? <Head sideOpen={false} middle={middle} end={<>{!tabs && <Button icon="search" label={t('Search')} onClick={openCommand} />}{more}</>} /> : (
         <Head sideOpen end={more}>
           <Link to={to.spaces()} className="side-name rooms-name"><Logo of={settings} /><span>{settings.name}</span></Link>
-          <Button icon="sidebar" label={t('Open sidebar')} shortcut={KEYS.side} onClick={openSide} />
           <button type="button" className="side-search rooms-search" onClick={openCommand}><Icon name="search" /><span>{t('Search')}</span><Keys of={KEYS.commands} /></button>
         </Head>
       )}

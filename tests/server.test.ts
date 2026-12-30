@@ -1395,3 +1395,28 @@ test('a post goes to its current site with the title the owner reviewed', async 
   expect(await (await fetch(url)).text()).toContain('<title>Reviewed title</title>');
   expect((await fetch(`${origin}/read/~${from}/previous-address`)).status).toBe(404);
 });
+
+test('a move or a sign-out during preparation stops publication', async () => {
+  const { store, texts, releases, auth } = app;
+  const id = 'post-waiting-release';
+  const space = 'space-waiting-release';
+  store.add('space', space, { name: 'Next site', kind: 'site' });
+  store.apply({ id: crypto.randomUUID(), model: 'post', record: id, op: 'create', set: { title: 'Waiting', slug: 'waiting', lang: 'en' }, at: new Date().toISOString() });
+  store.write(id, texts.difference(store.doc(id), texts.piece('A paragraph for readers.'))!);
+  const ready = releases.ready;
+  try {
+    releases.ready = async () => { store.set('post', id, { space }); };
+    expect((await post(`/api/posts/${id}/publish`)).status).toBe(409);
+    store.set('post', id, { publishedAt: '2020-02-02T00:00:00.000Z' });
+    for (const action of ['publish', 'schedule', 'adopt']) {
+      const login = await post('/api/login/link', { code: auth.makeLink().split('#')[1] });
+      const other = login.headers.get('set-cookie')!.split(';')[0]!;
+      const session = auth.sessionOf(new Request(origin, { headers: { cookie: other } }))!;
+      releases.ready = async () => { auth.endSession(session, 'owner'); };
+      const response = await post(`/api/posts/${id}/${action}`, { at: new Date(Date.now() + 60_000).toISOString() }, { cookie: other });
+      if (action === 'adopt') expect(await response.json()).toEqual({ ok: false });
+      else expect(response.status).toBe(404);
+      expect(store.get('post', id)).toMatchObject({ live: null, due: null });
+    }
+  } finally { releases.ready = ready; }
+});

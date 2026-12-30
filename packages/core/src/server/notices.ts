@@ -104,7 +104,7 @@ export class Notices {
 
   /** Goes on with what a stop cut short. */
   resume(): void {
-    this.db.exec('DELETE FROM notices WHERE listener NOT IN (SELECT id FROM listeners)');
+    this.db.query('DELETE FROM notices WHERE listener NOT IN (SELECT id FROM listeners)').run();
     this.rounds.resume();
   }
 

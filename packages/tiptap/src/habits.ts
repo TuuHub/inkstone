@@ -1,17 +1,21 @@
 // What hands do that have written Markdown in a plain file.
 //
 // Tiptap has rules for most of it. Missing are a task written as `- [ ]`, a list
-// as `1)`, headings deeper than there are, a table as `| a | b |`, a rule as `***`,
-// `***both***` marks at once, and the three backticks that end a block of code.
+// as `1)`, its sign typed again before the next item, headings deeper than there
+// are, a table as `| a | b |`, a rule as `***`, `***both***` marks at once, and the
+// three backticks that end a block of code.
 // In code a new line begins as far in as the last one.
 
-import { Extension, InputRule, textblockTypeInputRule, wrappingInputRule, type Editor } from '@tiptap/core';
+import { Extension, InputRule, textblockTypeInputRule, wrappingInputRule, type Editor, type Range } from '@tiptap/core';
 import { Fragment, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 
 import { whileWide } from './cjk.ts';
 
 const TASK = /^\s*(?:\[([ xX])?\]|【([ xX])?】)\s$/u;
+
+/** What a list is begun with. */
+const SIGN = /^\s*(?:[-+*]|(\d{1,9})(?:[.)）]|([。．、]))|\[([ xX])?\]|(【)([ xX])?】)\s$/u;
 
 export interface MarkdownHabitsOptions {
   /** Whether full-width brackets do what the usual ones do, asked at each key. */
@@ -44,6 +48,18 @@ function toTask(state: EditorState, tr: Transaction, checked: boolean): boolean 
   if (at < items.length - 1) parts.push(list.copy(Fragment.from(items.slice(at + 1))));
   tr.replaceWith(from, $from.after(-2), parts);
   tr.setSelection(TextSelection.create(tr.doc, from + caret + 2));
+  return true;
+}
+
+/** An item has its sign already: whoever goes on as in a file types it once more. */
+function dropSign({ doc }: EditorState, tr: Transaction, { from, to }: Range, [typed, number, wideNumber, mark, wideMark, inWide]: RegExpMatchArray, wide: boolean): boolean {
+  const $at = doc.resolve(from);
+  if ($at.depth < 3 || $at.index(-1) !== 0 || ((wideNumber || wideMark) && !wide)) return false;
+  const list = $at.node(-2);
+  const isTask = typed!.includes('[') || Boolean(wideMark);
+  if (list.type.name === 'orderedList' ? Number(number) !== Number(list.attrs.start ?? 1) + $at.index(-2) : number || (isTask ? list.type.name !== 'taskList' : !/^(?:bullet|task)List$/u.test(list.type.name))) return false;
+  tr.delete(from, to);
+  if (isTask) tr.setNodeAttribute($at.before(-1), 'checked', /x/iu.test(mark ?? inWide ?? ''));
   return true;
 }
 
@@ -161,6 +177,7 @@ export const MarkdownHabits = Extension.create<MarkdownHabitsOptions>({
           tr.delete(range.to - 3, range.to).delete(range.from, range.from + 3).removeStoredMark(bold).removeStoredMark(italic);
         },
       })] : []),
+      new InputRule({ find: SIGN, handler: ({ state, range, match }) => (dropSign(state, state.tr, range, match, wide()) ? undefined : null) }),
       ...(orderedList ? [wrappingInputRule({ find: /^\s*(\d{1,9})[)）]\s$/u, type: orderedList, getAttributes: (match) => ({ start: Number(match[1]) }) })] : []),
       ...(heading && levels.length ? [textblockTypeInputRule({ find: /^(#{1,6})\s$/u, type: heading, getAttributes: (match) => ({ level: levels.find((level) => level >= match[1]!.length) ?? levels.at(-1)! }) })] : []),
       ...(taskList && taskItem ? [

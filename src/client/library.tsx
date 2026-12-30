@@ -23,7 +23,7 @@ import { paywallIn } from '#text/paywall.ts';
 import { keepWords } from '#text/spell.ts';
 import { calledIn } from '#core/shared/templates.ts';
 import { locale, t } from '#core/shared/words.ts';
-import type { Library } from './api.ts';
+import { beforeAsking, type Library } from './api.ts';
 import { HostProvider, type EditorHost } from './editor/host.ts';
 import { Glimpses, type Glimpse } from './glimpses.ts';
 import type { GuestRoom } from './guest.ts';
@@ -98,6 +98,8 @@ export function makeReader(library: Pick<Library, 'songSources' | 'directives' |
 }
 
 export function makeWorld(library: Library, sync: Sync, reader = makeReader(library)): World {
+  // Whatever the server is asked for, it is to know what was just written.
+  beforeAsking(() => sync.hurry());
   return { ...reader, host: reader.hostOf(sync.blocks), library, sync, glimpses: new Glimpses(sync, reader.read), others: new Others(sync) };
 }
 

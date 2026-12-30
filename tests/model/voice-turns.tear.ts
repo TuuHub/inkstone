@@ -24,7 +24,7 @@ function open() {
   const held = <T>(queue: (() => void)[], value: T) => new Promise<T>((done) => { queue.push(() => done(value)); });
   const db = openDatabase(':memory:');
   const chooses = new Speech(db, {} as never, {} as never, {} as never, { speech: { mayAsk: () => held(looking, true) } } as never);
-  const reads = new Speech(openDatabase(':memory:'), {} as never, {} as never, { keepOwn: () => held(keeping, '/media/a.mp3') } as never, { speech: {}, ready: { read: () => ({ mp3: new Uint8Array(1), seconds: 1 }) } } as never);
+  const reads = new Speech(openDatabase(':memory:'), {} as never, {} as never, { hold: () => () => undefined, keepOwn: () => held(keeping, '/media/a.mp3') } as never, { speech: {}, ready: { read: () => ({ mp3: new Uint8Array(1), seconds: 1 }) } } as never);
   // The maker is asked only by whoever has a key.
   reads.setKey('gemini', 'key');
   return {

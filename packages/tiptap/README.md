@@ -58,6 +58,7 @@ what your editor has.
 | --- | --- |
 | `- [ ]` `【】` | Something to do, also in a list that has begun with bullets |
 | `1)` | A numbered list, which begins where you say |
+| `-` `2.` `[ ]` in the next item | Nothing: the item has that sign already |
 | `#####` | The deepest heading that is switched on, where there is none that deep |
 | `| a | b |` and Enter | A table with these names over its columns |
 | three backticks on the last line of code, and Enter | The end of the code |

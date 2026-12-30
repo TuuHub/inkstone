@@ -11,10 +11,14 @@ export default {
   mistakes: [
     { model: 'agent-words.tear.ts', file: `${SERVER}/unread.ts`, right: 'Y.applyUpdate(doc, row.data!, AGENT);', wrong: 'Y.applyUpdate(doc, row.data!);', finds: 'undo-leaves-the-owners-words' },
     // What was read in a piece of work that was undone is kept as if it held.
-    { model: STOPPED, file: `${SERVER}/db.ts`, right: 'return () => { try { return make(); } catch (error) { all += 1; throw error; } };', wrong: 'return make;', finds: 'what-was-undone-is-still-shown' },
+    { model: STOPPED, file: `${SERVER}/db.ts`, right: 'return () => { try { return make(); } catch (error) { lost(); throw error; } };', wrong: 'return make;', finds: 'what-was-undone-is-still-shown' },
     { model: STOPPED, file: `${SERVER}/machine.ts`, right: 'db.transaction(() => { prepare(db as unknown as Database); }).immediate();', wrong: 'prepare(db as unknown as Database);', finds: 'an-upgrade-is-half-done' },
     // What came in was not put by, and is said all the same.
     { model: STOPPED, file: `${SERVER}/machine.ts`, right: '    takeBack();\n    // One by one', wrong: '    // One by one', finds: 'said-of-what-did-not-hold' },
+    // The old copy is let go, and the new one is not all there.
+    { model: STOPPED, file: `${SERVER}/packed.ts`, right: 'this.db.transaction(() => this.write(what, upTo, it))();', wrong: 'this.write(what, upTo, it);', finds: 'what-is-put-by-is-half-there' },
+    // What was undone is there again, and is taken for gone.
+    { model: STOPPED, file: `${SERVER}/packed.ts`, right: 'watched.onUndone(() => { this.there = null; });', wrong: '', finds: 'what-is-put-by-is-half-there' },
     // A text counts as read before the posts it leads to are written down.
     { model: STOPPED, file: `${SERVER}/words.ts`, right: 'db.transaction(() => {\n      for (; at', wrong: `${APART}() => {\n      for (; at`, finds: 'a-link-is-lost' },
     { model: STOPPED, file: `${SERVER}/people.ts`, right: "db.transaction(() => {\n      for (const table of ['sessions'", wrong: `${APART}() => {\n      for (const table of ['sessions'`, finds: 'a-removal-is-half-done' },

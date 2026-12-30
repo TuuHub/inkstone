@@ -60,7 +60,10 @@ function configured(name: string): string[] {
   return JSON.parse(new RegExp(`"${name}":\\s*(\\[[^\\]]*\\])`, 'u').exec(text)?.[1] ?? '[]') as string[];
 }
 /** The paths that the Worker sees before the files: https://developers.cloudflare.com/workers/static-assets/routing/worker-script/ */
-const first = configured('run_worker_first').map((glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u'));
+const globs = (all: string[]) => all.map((glob) => new RegExp(`^${glob.replace(/[.+?^${}()|[\]\\]/gu, '\\$&').replaceAll('*', '.*')}$`, 'u'));
+const first = globs(configured('run_worker_first').filter((glob) => !glob.startsWith('!')));
+/** And those that it never sees, which are looked for among the files alone. These come before the others. */
+const never = globs(configured('run_worker_first').filter((glob) => glob.startsWith('!')).map((glob) => glob.slice(1)));
 
 /** What the released Worker is deployed with: https://developers.cloudflare.com/workers/configuration/compatibility-flags/ */
 export function flagsAsDeployed(): string[] { return configured('compatibility_flags'); }
@@ -153,6 +156,8 @@ class ServerSocket {
   private attachment: Buffer | unknown = null;
   closed = false;
   accepted = false;
+  /** When it was last answered for the object. */
+  answered: Date | null = null;
   client!: Client;
   serializeAttachment(value: unknown): void {
     const copy = structuredClone(value);
@@ -207,6 +212,8 @@ export class Client {
     await this.world.closedBy(this.server, code, reason);
   }
 }
+
+class AutoResponse { constructor(readonly request: string, readonly response: string) {} }
 
 class Pair {
   0: { socket: ServerSocket };
@@ -650,6 +657,7 @@ export class Edge {
   private others = new Map<string, Handler>();
   private assets: NonNullable<Options['assets']>;
   private last = now();
+  private auto: AutoResponse | null = null;
   /** How often an object was made. */
   lives = 0;
   /** What was thrown out of the object or the Worker, which on Cloudflare is only in the logs. */
@@ -780,6 +788,9 @@ export class Edge {
       // https://developers.cloudflare.com/durable-objects/api/state/#acceptwebsocket
       acceptWebSocket: (socket: ServerSocket) => { own(); socket.accepted = true; this.sockets.add(socket); },
       getWebSockets: () => [...this.sockets],
+      // https://developers.cloudflare.com/durable-objects/api/state/#setwebsocketautoresponse : outlasts a sleep, and wakes nobody.
+      setWebSocketAutoResponse: (pair?: AutoResponse) => { own(); this.auto = pair ?? null; },
+      getWebSocketAutoResponseTimestamp: (socket: ServerSocket) => socket.answered,
       waitUntil: () => undefined,
     };
   }
@@ -825,6 +836,7 @@ export class Edge {
   }
 
   async said(socket: ServerSocket, message: string | Uint8Array): Promise<void> {
+    if (message === this.auto?.request) { socket.answered = new Date(now()); socket.client.got(this.auto.response); return; }
     if (bytes(message) > LIMITS.messageBytes) { socket.close(1009, 'Message is too large'); return; }
     // Binary arrives as an ArrayBuffer (https://developers.cloudflare.com/workers/configuration/compatibility-flags/#websocket-standard-binary-type). workerd: the same.
     const data = typeof message === 'string' ? message : new Uint8Array(message).slice().buffer;
@@ -981,13 +993,17 @@ export class Edge {
     if (this.alarm !== null && this.due <= now() && !this.ringing) await this.ring();
   }
 
+  /** How many requests the Worker was asked, which is what counts. */
+  workers = 0;
   /** The Worker, as the network hands it a request. What comes back is as it goes over the wire. */
   async answer(request: Request): Promise<EdgeResponse> {
     const path = new URL(request.url).pathname;
+    if (never.some((glob) => glob.test(path))) return this.asset(request) as EdgeResponse;
+    this.workers += 1;
     // A file that there is, and that wrangler.jsonc does not put the Worker in front of, is answered without it.
     if (/^(?:GET|HEAD)$/u.test(request.method) && !first.some((glob) => glob.test(path))) {
       const file = this.asset(request) as EdgeResponse;
-      if (file.status !== 404) return file;
+      if (file.status !== 404) { this.workers -= 1; return file; }
     }
     const length = request.headers.get('content-length');
     if (length !== null && Number(length) > LIMITS.bodyBytes) return new Response('Request entity too large', { status: 413 }) as EdgeResponse;
@@ -1084,12 +1100,12 @@ function timer(real: typeof setTimeout, repeats: boolean) {
       if (!living.alive) return;
       const entry = living.timers.get(handle);
       if (!entry) return;
-      if (repeats) entry.due = now() + ms;
+      if (repeats) entry.due = now() + Math.trunc(ms);
       else living.timers.delete(handle);
       work(...given);
     };
     const handle = real(run as never, ms);
-    living.timers.set(handle, { due: now() + ms, real: handle, what: `${repeats ? 'interval' : 'timeout'} of ${ms} ms`, fire: () => { if (!repeats) Real.clearTimeout(handle); run(); } });
+    living.timers.set(handle, { due: now() + Math.trunc(ms), real: handle, what: `${repeats ? 'interval' : 'timeout'} of ${ms} ms`, fire: () => { if (!repeats) Real.clearTimeout(handle); run(); } });
     // One that was told not to keep a program running holds a sleeper no more than any other.
     return handle;
   }) as typeof setTimeout;
@@ -1102,7 +1118,7 @@ function clearer(real: typeof clearTimeout) {
   }) as typeof clearTimeout;
 }
 
-let had: { pair?: unknown; fixed?: unknown } = {};
+let had: { pair?: unknown; fixed?: unknown; auto?: unknown } = {};
 function install(world: Edge, beside: boolean): void {
   if (current && !beside) throw new Error('One edge at a time: close() the other one first.');
   open.add(world);
@@ -1112,9 +1128,9 @@ function install(world: Edge, beside: boolean): void {
   // A test may have put its own in front already.
   Real.fetch = globalThis.fetch;
   const g = globalThis as Record<string, unknown>;
-  had = { pair: g.WebSocketPair, fixed: g.FixedLengthStream };
+  had = { pair: g.WebSocketPair, fixed: g.FixedLengthStream, auto: g.WebSocketRequestResponsePair };
   Object.assign(globalThis, {
-    Date: MovedDate, Response: EdgeResponse, WebSocketPair: Pair, FixedLengthStream: Fixed,
+    Date: MovedDate, Response: EdgeResponse, WebSocketPair: Pair, FixedLengthStream: Fixed, WebSocketRequestResponsePair: AutoResponse,
     setTimeout: timer(Real.setTimeout, false), setInterval: timer(Real.setInterval as typeof setTimeout, true),
     clearTimeout: clearer(Real.clearTimeout), clearInterval: clearer(Real.clearInterval),
     fetch: (input: unknown, init?: RequestInit) => events.getStore()?.world.fetch(input, init) ?? Real.fetch(input as string, init),
@@ -1130,7 +1146,7 @@ function uninstall(world: Edge): void {
     Date: Real.Date, Response: Real.Response, setTimeout: Real.setTimeout, setInterval: Real.setInterval,
     clearTimeout: Real.clearTimeout, clearInterval: Real.clearInterval, fetch: Real.fetch,
   });
-  Object.assign(globalThis, { WebSocketPair: had.pair, FixedLengthStream: had.fixed });
+  Object.assign(globalThis, { WebSocketPair: had.pair, FixedLengthStream: had.fixed, WebSocketRequestResponsePair: had.auto });
 }
 
 export const edge = (options?: Options): Edge => new Edge(options);

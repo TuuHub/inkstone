@@ -2,7 +2,7 @@
 // the caret is in.
 
 import type { Command } from '@tiptap/core';
-import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, TextSelection, type Selection } from '@tiptap/pm/state';
 
 import { LINED } from '#text/cards.ts';
@@ -73,7 +73,10 @@ export const insertPaywall: Command = ({ tr, dispatch }) => {
   return true;
 };
 
-const HOLDERS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'toggle']);
+export const HOLDERS = new Set(['doc', 'bulletList', 'orderedList', 'taskList', 'blockquote', 'toggle']);
+
+/** The same once more. One that is there twice could not be told from the other, and neither could what is in it. */
+export const twinOf = (node: ProseMirrorNode): ProseMirrorNode => ProseMirrorNode.fromJSON(node.type.schema, node.toJSON());
 
 /** Swaps the selected block (or list item) with its neighbour, caret and all. */
 export function moveBlock(direction: -1 | 1): Command {

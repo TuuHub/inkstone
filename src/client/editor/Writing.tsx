@@ -389,12 +389,30 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
     view.focus();
   };
 
+  /** The text as Markdown, while that is what is seen. */
+  const asSource = React.useRef<Editor | null>(null);
+  const goOnHere = useLatest(() => { if (asSource.current) asSource.current.commands.focus('end'); else goOn(true); });
+  // So is what lies below that, down to the edge of the window: whoever clicks there and types would press single keys instead, and one of them archives the post.
+  React.useEffect(() => {
+    if (!ready || !editable || !scroller) return undefined;
+    const press = (event: MouseEvent) => {
+      const text = host.current!;
+      // Only the empty page itself, and neither what lies on it nor its scroll bar.
+      if (event.button !== 0 || event.defaultPrevented || !(event.target as Element).contains(text)) return;
+      if (event.clientY < text.getBoundingClientRect().bottom || event.clientX >= scroller.getBoundingClientRect().left + scroller.clientLeft + scroller.clientWidth) return;
+      event.preventDefault();
+      goOnHere();
+    };
+    scroller.addEventListener('mousedown', press);
+    return () => scroller.removeEventListener('mousedown', press);
+  }, [ready, editable, scroller, goOnHere]);
+
   return (
     <div ref={host} className="ed">
       {source && ready && editable && (
         <React.Suspense>
           <Source
-            editor={editor} doc={doc} lang={lang} spell={spell} hold={() => sync.compose(body)} onTop={top} onSave={save} onEditor={(next) => onSource?.(next)}
+            editor={editor} doc={doc} lang={lang} spell={spell} hold={() => sync.compose(body)} onTop={top} onSave={save} onEditor={(next) => { asSource.current = next; onSource?.(next); }}
             take={(file) => files.picture(file).then(({ src }) => `![](${src})`, () => { files.onTrouble(t('Cannot open the picture')); return null; })}
           />
         </React.Suspense>
