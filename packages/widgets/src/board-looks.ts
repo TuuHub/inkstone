@@ -49,9 +49,15 @@ export function gradientOf(said: string): Gradient | null {
   const all = commas(inside);
   const turned = /^(-?\d+(?:\.\d+)?)deg$/u.exec(all[0]!);
   if (turned || /^(?:circle|ellipse)(?: closest-side)?$/u.test(all[0]!)) all.shift();
-  const stops = all.map((one, at) => {
-    const [, colour, share] = /^(.*?)(?:\s+(-?\d+(?:\.\d+)?)%)?$/u.exec(one)!;
-    return { colour: colour!, at: share === undefined ? at / Math.max(1, all.length - 1) * 100 : Number(share) };
+  const parts = all.map((one) => /^(.*?)(?:\s+(-?\d+(?:\.\d+)?)%)?$/u.exec(one)!);
+  // One that says no place lies evenly between those around it that do: the first at the beginning, the last at the end.
+  const places = parts.map(([, , share], at) => (share !== undefined ? Number(share) : at === 0 ? 0 : at === parts.length - 1 ? 100 : null));
+  let last = 0;
+  const stops = parts.map(([, colour], at) => {
+    const next = places.findIndex((place, other) => other >= at && place !== null);
+    const place = places[at] ?? last + (places[next]! - last) / (next - at + 1);
+    last = place;
+    return { colour: colour!, at: place };
   });
   return stops.length > 1 && stops.length <= 20 && stops.every(({ colour }) => isColour(colour)) ? { type: type!.toLowerCase() as Gradient['type'], angle: turned ? Number(turned[1]) : 180, stops } : null;
 }

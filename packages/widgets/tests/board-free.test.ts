@@ -36,3 +36,9 @@ test('nothing that is said of how a thing looks becomes a tag, also where it was
   const said = { kind: 'path', d: bad, w: bad, h: bad, view: [bad, bad], fill: bad, stroke: bad, strokeWidth: bad, strokeDash: bad, shadow: `0 0 0 ${bad}`, color: bad, opacity: bad, tone: bad, radius: bad, rotate: bad } as unknown as Node;
   for (const kind of ['path', 'box', 'oval', 'text', 'card', 'table', 'chart', 'steps', 'pie', 'callout', 'note', 'code', 'formula', 'class']) expect(partHtml({ ...said, kind, text: bad })).not.toContain('<img');
 });
+
+test('a stop that says no place lies between those around it that do, as CSS has it', () => {
+  const places = (said: string) => gradientOf(said)!.stops.map(({ at }) => at);
+  expect(places('linear-gradient(90deg, red 60%, blue, green 80%)')).toEqual([60, 70, 80]);
+  expect(places('linear-gradient(red, blue, tan 40%, pink, gold, red)')).toEqual([0, 20, 40, 60, 80, 100]);
+});
