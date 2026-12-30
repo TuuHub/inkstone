@@ -8,7 +8,7 @@ import * as Y from 'yjs';
 import { widgetName } from '#core/shared/text/widgets.ts';
 import { t } from '#core/shared/words.ts';
 import { textIn } from '#text/yjs.ts';
-import { joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
+import { baseOf, begunIn, joinLive, liveName, readLive, tookLive } from '#widgets/board-live.ts';
 import { boardCode, boardFrom, boardIds, isBoard } from '#widgets/board.ts';
 import { api, Refused } from '../api.ts';
 import { say } from '../ui/ui.tsx';
@@ -69,6 +69,7 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
     // Moved, a block is taken out and put in anew.
     return (elements = still.length ? still : widgetsIn(text).filter((element) => nameIn(element) === known));
   };
+  const begun = begunIn(doc);
   /** The boards of the text, each with which it is (`boardIds`, board.ts). */
   const boards = async () => {
     const all = await Promise.all(widgetsIn(text).map(async (element) => {
@@ -78,15 +79,9 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       return { element, name: of, code: of ? await codeOf(of).catch(gone) : '' };
     }));
     const some = all.filter(({ code }) => reads(code));
-    const ids = boardIds(some);
-    return some.map((board, index) => {
-      const file = board.name.replace(/\.\w+$/u, '');
-      // One that was begun under its file is that board still, also once the one it made way for is gone.
-      return { ...board, id: begun(file) ? file : ids[index]! };
-    });
+    const ids = boardIds(some, begun);
+    return some.map((board, index) => ({ ...board, id: ids[index]! }));
   };
-  /** Whether a live map was begun for this id. */
-  const begun = (of: string) => doc.share.has(liveName(of)) && readLive(doc.getMap(liveName(of))) !== null;
   const found = await boards();
   const id = found.find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
   doc.transact(() => {
@@ -107,7 +102,7 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
    * whoever puts one in the text says in the same stroke (`tookLive`). Another
    * board that has only come to have the id, as after this one was deleted, is not.
    */
-  const isLast = (code: string) => { const last = doc.getMap(liveName(id)).get('base'); return last instanceof Uint8Array && boardCode({ ...boardFrom(code), id }) === new TextDecoder().decode(last); };
+  const isLast = (code: string) => boardCode({ ...boardFrom(code), id }) === baseOf(doc.getMap(liveName(id)));
   const now = () => { const [first] = there(); return first ? nameIn(first) : null; };
   let tell: ((code: string) => void) | null = null;
   let looking: Promise<void> | null = null;

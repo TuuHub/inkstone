@@ -52,7 +52,7 @@ export default {
     // A board that only says the id of one that was taken out is given that one's picture.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'board.id === id && isLast(board.code))', wrong: 'board.id === id)', finds: 'no-board-is-put-over-another' },
     // Opened again once the other one is gone, it goes by the id that one had.
-    { model: 'board-picture.tear.ts', file: PICTURE, right: 'begun(file) ? file : ids[index]!', wrong: 'ids[index]!', finds: 'opened-twice-it-is-one' },
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'boardIds(some, begun)', wrong: 'boardIds(some)', finds: 'opened-twice-it-is-one' },
     // The picture goes on saying the id of the other.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'id: board.id ?? id }) === code', wrong: 'id }) === code', finds: 'a-board-says-which-it-is' },
     // A board whose code could not be read counts as none, and the next one takes what it said it is.
