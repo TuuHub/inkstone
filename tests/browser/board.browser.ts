@@ -558,7 +558,7 @@ test('on a computer without Chinese letters, a board in a text is set in those o
   // Its frame has no origin, so the letters have to be let in and be given out to strangers.
   const card = cardOf(page).frameLocator('iframe:not([data-next])');
   await expect(card.getByText('雨')).toBeVisible();
-  await expect.poll(() => card.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+  await expect.poll(() => card.locator(':root').evaluate(async () => (await document.fonts.load("450 14px 'Chinese Fitted'", '雨')).map(({ status }) => status))).toEqual(['loaded']);
 });
 
 test('a board still being drawn offers no "Edit" that would open something else', async ({ inside: page }) => {
