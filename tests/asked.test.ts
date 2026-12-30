@@ -139,7 +139,7 @@ describe('how sure somebody has to be', () => {
     // It is set again where it was set, or a notice has Undo, and no reader sees it. It is done at once.
     'at once': [
       'useLink', 'useKey', 'loginOptions', 'login', 'loginWith', 'saveAccount', 'keepFace', 'savePrefs', 'passkeyOptions', 'addPasskey', 'loginLink', 'askedIn', 'testWay', 'testListener', 'linkFor',
-      'allowPerson', 'lend', 'allowAgent', 'sayNo', 'approve', 'decline', 'dismiss', 'keep', 'restore', 'putBack', 'bringBack', 'nameVersion', 'adopt', 'restate', 'draft', 'without', 'translate',
+      'allowPerson', 'lend', 'allowAgent', 'sayNo', 'approve', 'decline', 'dismiss', 'keep', 'unkeep', 'restore', 'putBack', 'bringBack', 'nameVersion', 'adopt', 'restate', 'draft', 'without', 'translate',
       'lookAt', 'feedAt', 'hearSite', 'setHook', 'newSiteKey', 'leaveBucket', 'useBucket', 'moveFiles', 'driveSignIn', 'driveKeySafe', 'copyToDrive', 'linkTo',
       'designBlock', 'makeWidget', 'designWidget', 'widgetSizes', 'chooseSpeech', 'trySpeech', 'dropTry', 'changeReading', 'read', 'chooseModel', 'testModel', 'usePhoto', 'piece', 'ask', 'takeMedia', 'keepPreview', 'keepMedia',
       'openNote', 'joinNote', 'askNote', 'sayOnNote', 'changeOnNote',
