@@ -180,6 +180,12 @@ test('two frames of one name, drawn again from the same flowchart, stay two', ()
   expect(['a', 'b'].map((id) => frames.findIndex((frame) => within(standing(of(board, id)), frame)))).toEqual([0, 1]);
 });
 
+test('a box that comes by the id a line has takes it, and the line is drawn under another', () => {
+  const { board } = changed(made({ mermaid: 'flowchart TD\n  a --> b' }).board, { mermaid: 'flowchart TD\n  a --> b\n  a-b[Extra]' });
+  expect(of(board, 'a-b')).toMatchObject({ kind: 'rect', text: 'Extra' });
+  expect(lines(board).map(({ from, to }) => [from, to])).toEqual([['a', 'b']]);
+});
+
 test('a frame said to be in one that lies inside it is arranged, not broken on', () => {
   const { board } = made({ items: [{ id: 'outer', kind: 'frame', x: 0, y: 0, w: 600, h: 500 }, { id: 'inner', kind: 'frame', x: 50, y: 50, w: 300, h: 250 }] });
   const after = changed(board, { arrange: true, items: [{ id: 'outer', in: 'inner' }] }).board;

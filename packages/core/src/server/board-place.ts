@@ -51,7 +51,7 @@ export function spelled(given: unknown, before: Board | null): { said: unknown; 
   if (!Array.isArray(items)) return { said, chart: null };
   const chart = flowchart(said.mermaid, before);
   const own = new Map(items.filter(plain).map((item) => [item.id, item]));
-  const drawn = chart.items.map((item) => { const more = own.get(item.id); own.delete(item.id); return { ...item, ...more }; });
+  const drawn = chart.items.map((item) => { if (item.gone) return item; const more = own.get(item.id); own.delete(item.id); return { ...item, ...more }; });
   const { mermaid: _, ...rest } = said;
   return { said: { ...rest, items: [...drawn, ...items.filter((item) => !plain(item) || own.has(item.id))] }, chart };
 }
