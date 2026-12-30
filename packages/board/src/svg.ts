@@ -101,6 +101,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   rules.sort(([a], [b]) => strength(a) - strength(b));
   const ruled = rules.reduce((sum, [, , size]) => sum + size, 0);
   let work = 0;
+  /** How large the window is that what is gone through now is seen in. */
+  let port: [number, number] = [0, 0];
   const spend = (much: number) => { work += much; if (work > MOST_WORK) throw SPENT; };
   const named = (said?: string): string => {
     const clean = said?.slice(0, 60).replace(/[^\p{L}\p{N}_-]/gu, '-');
@@ -310,20 +312,24 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
         return;
       }
       case 'g': case 'a': case 'svg': case 'switch': {
-        let inner = now;
+        let [inner, window] = [now, port];
         // One within another shows its own picture in its own place. The outermost has been placed already.
         if (tag.name === 'svg' && deep > 0) {
           const long = (said: string | undefined, whole: number) => (said === undefined ? whole : said.endsWith('%') ? (Number.parseFloat(said) / 100) * whole : Number.parseFloat(said) || 0);
-          const [bw, bh] = [long(tag.at.width, vw), long(tag.at.height, vh)];
+          const [bw, bh] = [long(tag.at.width, port[0]), long(tag.at.height, port[1])];
           const held = numbers(tag.at.viewBox ?? tag.at.viewbox);
           if (bw <= 0 || bh <= 0) return;
+          window = held.length === 4 ? [held[2]!, held[3]!] : [bw, bh];
           inner = times(now, held.length === 4 ? shown(held, of('x'), of('y'), bw, bh, tag.at.preserveAspectRatio) : [1, 0, 0, 1, of('x'), of('y')]);
         }
         const tags = tag.inside.filter((one): one is Tag => typeof one !== 'string');
         // What is held together is held in the hand together: the outermost, but not the one that holds all of the picture.
         const holds = tag.name === 'g' && !group && tags.length > 1 && (deep > 1 || several);
         const own = holds ? (tag.at.id ?? `${prefix}-group-${items.length + 1}`).slice(0, 80) : group;
+        const around = port;
+        port = window;
         for (const one of tags) walk(one, style, inner, opacity, own, deep + 1);
+        port = around;
         return;
       }
       case 'foreignobject': case 'foreignObject': left.add('foreignObject'); return;
@@ -337,6 +343,7 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   // Where its window has another shape than what it shows, it stands in it as a browser puts it.
   const [across, high] = [root.at.width, root.at.height].map((said) => /^\s*(\d*\.?\d+)\s*([a-z]*)\s*$/iu.exec(said ?? ''));
   const tall = view.length && across && high && across[2] === high[2] && Number(across[1]) ? (wide * Number(high[1])) / Number(across[1]) : (wide * vh) / vw;
+  port = [vw, vh];
   try {
     walk({ ...root, at: Object.fromEntries(Object.entries(root.at).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'x' && name !== 'y')) }, {}, shown([vx, vy, vw, vh], x, y, wide, tall, root.at.preserveAspectRatio), 1, undefined, 0);
   } catch (error) {

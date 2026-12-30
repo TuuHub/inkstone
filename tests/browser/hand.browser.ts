@@ -29,10 +29,13 @@ async function middle(page: Page, words: string): Promise<[number, number]> {
 
 async function open(page: Page): Promise<void> {
   const card = textOf(page).locator('.ed-widget').last();
-  await card.hover();
-  // What is said to an agent is under "Edit" on a widget that is no board.
-  await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
-  await card.getByRole('button', { name: 'Change on screen' }).click();
+  // Until all of the page is there, it can move away from under the pointer.
+  await expect(async () => {
+    await card.hover();
+    // What is said to an agent is under "Edit" on a widget that is no board.
+    await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible({ timeout: 2000 });
+    await card.getByRole('button', { name: 'Change on screen' }).click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await expect(saveOf(page)).toBeEnabled();
 }
 
@@ -395,6 +398,30 @@ test('what a script wrote under a change is there when the change is taken off',
   await page.evaluate(() => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set([]));
   await expect(count).toHaveText('1');
   await expect(count).toHaveCSS('color', 'rgb(0, 0, 255)');
+});
+
+test('what a widget wrote is there again when what was laid over it is taken off, also where both are the same or two lay there', async ({ page }) => {
+  await laidOver(page, '<p id="n">0</p>', []);
+  const at = { tag: 'p', id: 'n', cls: '', geo: '', text: '0', data: '', path: 'p:0' };
+  const lays = (list: unknown[]) => page.evaluate((list) => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set(list), list);
+  const writes = (data: string) => page.evaluate(async (data) => { (document.querySelector('#n')!.firstChild as Text).data = data; await new Promise((done) => setTimeout(done)); }, data);
+  const one = { op: 'text', at, index: 0, from: '0', to: '1' };
+  await lays([one]);
+  await writes('1');
+  await lays([]);
+  await expect(page.locator('#n')).toHaveText('1');
+  await lays([one, { ...one, at: { ...at, text: '1' }, from: '1', to: '9' }]);
+  await writes('2');
+  await lays([]);
+  await expect(page.locator('#n')).toHaveText('2');
+});
+
+test('words too long to be kept are not opened to be written in', async ({ page }) => {
+  await held(page, `<p style="overflow:hidden;height:20px">Long ${'x'.repeat(4000)}</p><p>Short</p>`);
+  await press(page, 'Long', true);
+  await expect(page.locator('input')).toHaveCount(0);
+  await press(page, 'Short', true);
+  await expect(page.locator('input')).toHaveValue('Short');
 });
 
 test('words that are opened and left as they were stay as they are, and lines that are seen stay lines', async ({ page }) => {

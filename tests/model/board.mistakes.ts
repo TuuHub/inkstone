@@ -74,6 +74,8 @@ export default {
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'boardIds(some, begun)', wrong: 'boardIds(some)', finds: 'opened-twice-it-is-one' },
     // Moved and written into in one change, it is taken for gone, and put in a second time.
     { model: 'board-picture.tear.ts', file: PICTURE, right: '(moved.includes(board.element) && !others.has(board.name))', wrong: 'false', finds: 'one-board-is-left-one' },
+    // One that was moved while this one was taken out is taken for this one.
+    { model: 'board-picture.tear.ts', file: PICTURE, right: 'moved = beside.some((element) => element._item!.deleted) ? [] : ', wrong: 'moved = ', finds: 'no-board-is-put-over-another' },
     // The picture goes on saying the id of the other.
     { model: 'board-picture.tear.ts', file: PICTURE, right: 'id: board.id ?? id }) === code', wrong: 'id }) === code', finds: 'a-board-says-which-it-is' },
     // A board whose code could not be read counts as none, and the next one takes what it said it is.

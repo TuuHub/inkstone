@@ -18,7 +18,7 @@ import { tableFrom, ticked, withBoxes } from '#board/rows.ts';
 import { bent, pointGone, scaled, strokesOf, type Stroke } from '#board/shape.ts';
 import { fromSvg, type Tag } from '#board/svg.ts';
 import { loadWays } from '#board/ways.ts';
-import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
+import { aligned, boardCode, boardFrom, boardIds, FAR, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { DecideHere } from '../Changes.tsx';
@@ -26,19 +26,20 @@ import { Screen, type OnHand } from '../Hand.tsx';
 import { useAllPosts, useWorld } from '../library.tsx';
 import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Notes, say, tip } from '../ui/ui.tsx';
+import { Button, Dialog, Notes, say, sure, tip } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
 import { SHAPES, wordsFor } from './kinds.ts';
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
 import { Anchors, type Held } from './Anchors.tsx';
 import { Hold } from './Hold.tsx';
-import { keepLive, raise, type Live } from './live.ts';
+import { keepLive, raise, reads, type Live } from './live.ts';
 import { keepMarks, type Mark } from './marks.ts';
 import { Inspect, type Change } from './Inspect.tsx';
 import { Tool as BarTool } from './parts.tsx';
 import { Pick, stay, type Picked } from './Pick.tsx';
 import { inText, keepPicture, type Picture, type Place } from './picture.ts';
+import { hear } from './pointer.ts';
 import { keepRows, type Rows } from './rows.ts';
 import { Seen, signal } from './Seen.tsx';
 import { Shelf } from './Shelf.tsx';
@@ -674,12 +675,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         event.preventDefault();
         event.stopPropagation();
         stage.setPointerCapture(event.pointerId);
-        const move = (next: PointerEvent) => at.translateBy(next.movementX, next.movementY);
-        // A pointer that the system takes away is let go too.
-        const stop = stopPan = () => { stage.removeEventListener('pointermove', move); stage.removeEventListener('pointerup', stop); stage.removeEventListener('pointercancel', stop); };
-        stage.addEventListener('pointermove', move);
-        stage.addEventListener('pointerup', stop);
-        stage.addEventListener('pointercancel', stop);
+        stopPan();
+        stopPan = hear(stage, event.pointerId, (next) => at.translateBy(next.movementX, next.movementY), () => stopPan());
       };
       addEventListener('keydown', key);
       addEventListener('keyup', key);
@@ -688,12 +685,14 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       stage.addEventListener('mousedown', mouse, true);
       // Where a system pastes with the middle button, moving the board with it pastes nothing.
       const third = (event: MouseEvent) => {
+        // One that the system takes away says no button.
+        if (event.type === 'pointercancel') { if (middle.current === Infinity) middle.current = performance.now(); return; }
         if (event.button !== 1) return;
         event.preventDefault();
         middle.current = event.type === 'pointerdown' ? Infinity : performance.now();
       };
       // Let go anywhere.
-      const thirds = [[stage, 'pointerdown'], [window, 'pointerup'], [stage, 'mouseup'], [stage, 'auxclick']] as const;
+      const thirds = [[stage, 'pointerdown'], [window, 'pointerup'], [window, 'pointercancel'], [stage, 'mouseup'], [stage, 'auxclick']] as const;
       for (const [on, name] of thirds) on.addEventListener(name, third as EventListener, true);
       return () => {
         for (const [on, name] of thirds) on.removeEventListener(name, third as EventListener, true);
@@ -716,10 +715,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         // And nothing after: taking the graph down lets go of what was held, which would say it anew.
         left = true;
         if (body) others?.board(body, null);
-        unwatch();
         hand.stop();
-        // Closing loses nothing: the picture is taken all the same, and the text held until it is in.
-        void mine.close().then(held.release);
+        // Closing loses nothing: the picture is taken all the same, and the text held and followed until it is in.
+        void mine.close().then(() => { unwatch(); held.release(); });
         at.dispose();
         holder.remove();
         graph.current = null;
@@ -775,10 +773,11 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const at = graph.current!;
     if (!fits(at, [item.kind])) return false;
     const ends = item.kind === 'line' ? [(item as Line).from, (item as Line).to] : [];
-    if (ends.some((end) => typeof end === 'string' && !at.getCellById(end))) {
-      // What the line joined is gone: its words stand by themselves.
+    if (ends.some((end) => typeof end === 'string' && !at.getCellById(end)) || !reads(item, brought.current)) {
+      // What the line joined is gone, or what the board brought to draw it with: its words stand by themselves, as near as a board goes.
       const { x, y } = box ? at.graphToLocal(box.x + box.w / 2, box.y + box.h / 2) : at.graphToLocal(stage!.clientWidth / 2, stage!.clientHeight / 2);
-      put('text', x, y, { text: item.text });
+      const [near, high] = [x, y].map((value) => Math.max(1000 - FAR, Math.min(FAR - 1000, value))) as [number, number];
+      if (!put('text', near, high, { text: item.text })) return false;
     } else step(() => { if (item.kind === 'line') at.addEdge(edgeOf(item as Line, live.current!.top())); else at.addNode(nodeOf(item as Node, live.current!.top())); });
     say(t('It was removed meanwhile, so yours was put back'));
     return true;
@@ -797,10 +796,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const was = item.text ?? '';
     const next = text === was ? was : text.trimEnd();
     // Taken away, and nothing new was typed: it stays away.
-    const back = at && !cell && next !== was && next.trim();
-    // Where the board has no room for it any more, the field stays with what was typed, to be copied or left later. Escape gives it up.
-    if (back && !fits(at, [item.kind]) && !(escaped.current && unplaced.current === id)) {
-      if (unplaced.current !== id) say(t('Limit reached'), { bad: true });
+    const back = !cell && next !== was && next.trim();
+    // Where the board has no room for it any more, or is away, the field stays with what was typed, to be copied or left later. Escape gives it up.
+    if (back && !(escaped.current && unplaced.current === id) && !(at && putBack({ ...item, text: next }, from))) {
+      if (unplaced.current !== id) say(at ? t('Limit reached') : t('Failed, try again'), { bad: true });
       unplaced.current = id;
       return;
     }
@@ -810,10 +809,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     if (!at) return;
     // Words with no words are nothing.
     const bare = item.kind === 'text' || item.kind === 'heading';
-    if (!cell) {
-      if (back) putBack({ ...item, text: next }, from);
-      return;
-    }
+    if (!cell) return;
     if (next === was && !(fresh && bare && !next.trim())) return;
     const { text: merged, both } = mergeKept(was, next, itemOf(cell).text ?? '');
     if (both) say(t('Others changed it meanwhile, so both are kept'));
@@ -825,6 +821,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     look();
   };
   putWords.current = written;
+  /** What found no place would go with the board. */
+  const leave = async () => { if (!unplaced.current || await sure(t('Leave without saving?'), t('Leave'))) onClose(); };
   /** The dialog stays open until the code is on the board: what was typed is not lost where it cannot go there. */
   const coded = () => {
     const { item, code: next } = coding!;
@@ -1032,7 +1030,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     at.translate(px - local.x * s, py - local.y * s);
   };
   return (
-    <Dialog label={t('Board')} className="dialog-hand" onClose={onClose}>
+    <Dialog label={t('Board')} className="dialog-hand" onClose={() => void leave()}>
       <div
         className="hand"
         onKeyDown={onKey}
@@ -1060,7 +1058,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
 
         <input ref={chooser} type="file" accept={PICTURES} multiple hidden onChange={(event) => { const files = [...event.target.files ?? []].filter(isPicture); event.target.value = ''; stage!.focus({ preventScroll: true }); void addPictures(files); }} />
 
-        <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={onClose} /></div>
+        <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={() => void leave()} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
           <BarTool icon="plus" label={t('Add')} disabled={!board} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
           <hr />

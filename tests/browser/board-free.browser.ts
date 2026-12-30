@@ -318,9 +318,84 @@ test('a frame still to be drawn is dropped with what was held', async ({ inside:
   await page.mouse.up();
 });
 
-test('code that is put in or changed while the board is away stays in its dialog', async ({ inside: page }) => {
+test('what was taken back while a handle was held stays so when that is let go', async ({ inside: page }) => {
+  await ready(page);
+  for (const at of [0, 1]) {
+    await page.keyboard.press('r');
+    await drag(page, [300 + at * 200, 200], [400 + at * 200, 300]);
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  const wide = async () => (await boxOf(page, 0)).width;
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(800, 400, { steps: 3 });
+  await expect.poll(wide).toBeGreaterThan(120);
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(wide).toBeCloseTo(100, 0);
+  await page.mouse.up();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await wide()).toBeCloseTo(100, 0);
+});
+
+test('a board is moved by the pointer that took hold of it, and pastes again after that was taken away', async ({ inside: page }) => {
+  await ready(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 200], [400, 300]);
+  const from = (await boxOf(page, 0)).x;
+  await dialogOf(page).locator('.hand-stage').evaluate((stage) => {
+    // Made up here, a pointer is none that can be held.
+    stage.setPointerCapture = () => {};
+    const say = (name: string, pointerId: number, more: PointerEventInit = {}) => stage.dispatchEvent(new PointerEvent(name, { bubbles: true, cancelable: true, pointerId, button: 1, clientX: 600, clientY: 500, ...more }));
+    say('pointerdown', 7);
+    say('pointermove', 8, { movementX: 90 });
+    say('pointerup', 8, { button: 0 });
+    say('pointermove', 7, { movementX: 50 });
+    say('pointercancel', 7, { button: -1 });
+    say('pointermove', 7, { movementX: 70 });
+  });
+  await expect.poll(async () => Math.round((await boxOf(page, 0)).x - from)).toBe(50);
+  // So long as the button counts as pressed, nothing is pasted, nor just after.
+  await page.waitForTimeout(600);
+  await paste(page, '<svg viewBox="0 0 10 10"><rect width="4" height="4" fill="#111"/></svg>');
+  await expect(things(page)).toHaveCount(2);
+});
+
+/** Lets the page be told that its text is taken away. Call it before the page is loaded; what it gives does it, for good. */
+async function takeAway(page: Page): Promise<() => Promise<void>> {
   let line: WebSocketRoute | null = null;
   await page.routeWebSocket(/./u, (here) => { line = here; here.connectToServer(); });
+  return async () => {
+    // The disk does not answer for it from here on: the board stays away.
+    await page.evaluate(() => {
+      const { get } = IDBObjectStore.prototype;
+      IDBObjectStore.prototype.get = function (key) { return this.name === 'bodies' ? {} as IDBRequest : get.call(this, key); };
+    });
+    line!.send(JSON.stringify({ type: 'barred', body: 'demo-start' }));
+    await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(0);
+  };
+}
+
+test('words that are written while the board is away stay in their field, and are not closed over unasked', async ({ inside: page }) => {
+  const away = await takeAway(page);
+  await page.reload();
+  await ready(page);
+  await page.keyboard.press('t');
+  await page.mouse.click(300, 200);
+  await page.keyboard.type('Mine');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(40, 700);
+  await page.mouse.dblclick(300, 200);
+  await writing(page).fill('Mine, and more');
+  await away();
+  await dialogOf(page).locator('.hand-close button').click();
+  await expect(page.getByText('Leave without saving?')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel' }).last().click();
+  await expect(writing(page)).toHaveValue('Mine, and more');
+});
+
+test('code that is put in or changed while the board is away stays in its dialog', async ({ inside: page }) => {
+  const away = await takeAway(page);
   await page.reload();
   await ready(page);
   const code = page.getByRole('dialog', { name: 'Code' });
@@ -332,13 +407,7 @@ test('code that is put in or changed while the board is away stays in its dialog
   await things(page).first().click({ force: true });
   await dialogOf(page).getByRole('button', { name: 'Code', exact: true }).click();
   await code.getByRole('textbox', { name: 'Code' }).fill('<p>Two</p>');
-  // Taken away, and the disk does not answer for it from here on: the board stays away.
-  await page.evaluate(() => {
-    const { get } = IDBObjectStore.prototype;
-    IDBObjectStore.prototype.get = function (key) { return this.name === 'bodies' ? {} as IDBRequest : get.call(this, key); };
-  });
-  line!.send(JSON.stringify({ type: 'barred', body: 'demo-start' }));
-  await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(0);
+  await away();
   await code.getByRole('button', { name: 'Update', exact: true }).click();
   await expect(code.getByText('Failed, try again')).toBeVisible();
   await expect(code.getByRole('textbox', { name: 'Code' })).toHaveValue('<p>Two</p>');

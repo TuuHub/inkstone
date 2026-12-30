@@ -106,13 +106,15 @@ export function readLive(map: Y.Map<unknown>): Board | null {
  */
 export function takenBack(map: Y.Map<unknown>, back: () => void): void {
   const before = [...map.entries()].filter(([key]) => key.indexOf(OF) > 0);
+  const had = keysOf(map);
   back();
   const now = keysOf(map);
   const parts = readLive(map)?.parts;
   // Its words are there as long as the item is (above).
-  const half = new Set([...now].filter(([, said]) => {
+  const half = new Set([...now].filter(([id, said]) => {
     if (said.text === undefined) return false;
-    if (typeof said.z !== 'number') return true;
+    // Without a size it would be read as one of the usual size.
+    if (['z', 'size'].some((key) => said[key] === undefined && had.get(id)?.[key] !== undefined)) return true;
     try { itemFrom(told(said), parts); return false; } catch { return true; }
   }).map(([id]) => id));
   const lacking = before.filter(([key, value]) => !map.has(key) && !(value instanceof Y.Text) && half.has(key.slice(0, key.indexOf(OF))));

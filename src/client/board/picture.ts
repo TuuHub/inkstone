@@ -86,7 +86,12 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
   const id = found.find((board) => board.name === name)?.id ?? boardIds([{ code: opened, name }])[0]!;
   /** The names other boards have been seen to stand under, beside this one. */
   const others = new Set(found.filter((board) => board.id !== id).map((board) => board.name));
-  /** Blocks that came in the very change that took the last of this board's out: it was moved, and may say something else by then. */
+  /** The blocks of all other widgets, as they stood last. */
+  let beside = widgetsIn(text).filter((element) => !elements.includes(element));
+  /**
+   * Blocks that came in the very change that took the last of this board's out: it was moved, and may say something else by
+   * then. None where that change took out another too, as it could be that one.
+   */
   let moved: Y.XmlElement[] = [];
   doc.transact(() => {
     for (const board of found) {
@@ -167,11 +172,12 @@ export async function inText(doc: Y.Doc, name: string, opened: string): Promise<
       const heard = (_: unknown, { beforeState }: Y.Transaction) => {
         // Before anything else looks for them, which lets go of those that are gone.
         const all = widgetsIn(text);
-        if (elements.length && elements.every((element) => element._item!.deleted)) moved = all.filter(({ _item }) => _item!.id.clock >= (beforeState.get(_item!.id.client) ?? 0));
+        if (elements.length && elements.every((element) => element._item!.deleted)) moved = beside.some((element) => element._item!.deleted) ? [] : all.filter(({ _item }) => _item!.id.clock >= (beforeState.get(_item!.id.client) ?? 0));
         else {
           const mine = new Set([known, ...elements.map(nameIn)]);
           for (const element of all) if (!mine.has(nameIn(element))) others.add(nameIn(element) ?? '');
         }
+        beside = all.filter((element) => !elements.includes(element) && !moved.includes(element));
         tellOf();
       };
       text.observeDeep(heard);

@@ -52,7 +52,7 @@ export function gesture(was: readonly Item[]): (next: readonly Item[], now: read
 }
 
 /** Whether a board reads this as a thing. One that it does not is gone for whoever reads the board next. Words are read as far as a thing holds any (board-live.ts). */
-const reads = (item: Item, parts: Board['parts']): boolean => {
+export const reads = (item: Item, parts: Board['parts']): boolean => {
   try { itemFrom({ ...item, text: item.text?.slice(0, WORDS) }, parts); return true; } catch { return false; }
 };
 

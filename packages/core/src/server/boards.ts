@@ -95,24 +95,22 @@ function joined(map: Y.Map<unknown>, { code, id }: Standing): Board {
 /**
  * A thing named twice in one change is named once, with all that was said of it
  * in its order: what is asked before anything is written has to see what is
- * written. `now`: what is there, of which one that is taken away and put again
- * keeps nothing.
+ * written. One that is taken away and put again is named for both.
  */
-function together(said: unknown, now: Board): unknown {
+function together(said: unknown): unknown {
   const items = (said as { items?: unknown } | null)?.items;
   if (!Array.isArray(items)) return said;
-  const all = new Map<unknown, unknown>();
-  for (const [at, one] of (items as ({ id?: unknown; gone?: unknown } | null)[]).entries()) {
-    const id = typeof one?.id === 'string' ? one.id : at;
-    const had = all.get(id) as { gone?: unknown } | undefined;
-    if (!had || one?.gone === true) all.set(id, one);
-    else if (had.gone !== true) all.set(id, { ...had, ...one });
-    else {
-      const there = now.items.find((item) => item.id === id);
-      all.set(id, { ...Object.fromEntries(Object.keys(there ?? {}).map((key) => [key, null])), ...one });
-    }
+  type Said = { id?: unknown; gone?: unknown } | null;
+  const all: Said[] = [];
+  /** Where each was named last. */
+  const at = new Map<unknown, number>();
+  for (const one of items as Said[]) {
+    const before = typeof one?.id === 'string' ? at.get(one.id) : undefined;
+    const had = before === undefined ? undefined : all[before];
+    if (had && had.gone !== true && one!.gone !== true) all[before!] = { ...had, ...one };
+    else { all.push(one); if (one) at.set(one.id, all.length - 1); }
   }
-  return { ...(said as object), items: [...all.values()] };
+  return { ...(said as object), items: all };
 }
 
 /** What a change says, as `patchBoard` takes it, or what is wrong with it. */
@@ -316,7 +314,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;
         const drawn = spelled(said, live);
-        const meant = against(knew ?? {}, live, together(drawn.said, live));
+        const meant = against(knew ?? {}, live, together(drawn.said));
         if (Object.keys(meant.clashed).length) {
           // It has been told how that stands, and its next change is made on it.
           const all = { ...latest() };
