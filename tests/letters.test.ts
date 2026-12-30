@@ -24,22 +24,29 @@ test('the public page names the same letters for the scripts as the editor does'
   expect(said(reader!, /const SERIF_SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--serif-scripts: (.+);/u));
 });
 
-test('Chinese is set in the letters that come with the site, on every computer', async () => {
-  const [...sheets] = await Promise.all(['packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
+test('ours come after every good Chinese font that a computer may have itself, and before that of Windows', async () => {
+  const [code, ...sheets] = await Promise.all(['packages/core/src/shared/fitted.ts', 'packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
+  const asked = [.../\[('PingFang SC'[^\]]*)\]/u.exec(code!)![1]!.matchAll(/'([^']+)'/gu)].map(([, name]) => name!);
   // On Cloudflare, `navigator.userAgent` is written over while the server is built, and the page would ask about that.
   expect(FITTED).toMatch(/^\(function fitted\(\) \{/u);
   expect(FITTED).not.toContain('navigator.userAgent');
-  // The reader has two: for a page, and for a title in a list. Ours stand right after the Latin ones, before any of the computer's own.
-  const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Fitted',\s?-apple-system,([^;}]*sans-serif)/gu)]);
+  // The reader has two: for a page, and for a title in a list.
+  const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Gothic',\s?-apple-system,([^;}]*sans-serif)/gu)].map(([, names]) => names!.split(',').map((name) => name.trim().replaceAll("'", ''))));
   expect(stacks.map((all) => all.length)).toEqual([1, 2, 1]);
-  for (const css of sheets) expect(css).not.toContain('Chinese Gothic');
+  for (const names of stacks.flat()) {
+    expect(names.slice(-3)).toEqual(['Chinese Fitted', 'Microsoft YaHei', 'sans-serif']);
+    expect(asked).toEqual(expect.arrayContaining(names.slice(0, -3)));
+  }
+  expect(stacks[0]).toEqual([[...asked, 'Chinese Fitted', 'Microsoft YaHei', 'sans-serif']]);
+  // PingFang by its weights, or Chrome takes Medium for all over 400.
+  for (const css of sheets.slice(0, 2)) expect(css).toMatch(/'PingFang(?:SC|\$\{of\})-/u);
 });
 
-test('a page for readers asks for those letters only where something in it is set in them', () => {
+test('a page for readers asks for those letters only where something in it would be set in them', () => {
   const asks = (lang: string, body: string, font: 'sans' | 'mono' = 'sans') => page(lang, { accent: '', font }, '', body).includes(FITTED);
   for (const [lang, body] of [['zh', '<p>雨</p>'], ['zh-CN', '<p>雨</p>'], ['en', '<p>Rain is 雨</p>'], ['fr', '<p>« 雨 »</p>'], ['ja', '<a lang="zh">雨</a>'], ['ko', '<a lang="zh-CN">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, true]);
   for (const [lang, body] of [['en', '<p>“Rain” — it’s…</p>'], ['zh', '<p>Rain</p>'], ['ja', '<p>雨、かな</p>'], ['ja-JP', '<p>雨</p>'], ['ko', '<p>비 雨</p>'], ['zh-Hant', '<p>雨</p>'], ['zh-TW', '<p>雨</p>'], ['ja', '<a lang="zh-Hant">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, false]);
-  // Code is set in them after its own letters in every language, and so is all of a page in the letters of code.
+  // Code names them after its own letters in every language, and so does all of a page in the letters of code.
   for (const [lang, body, is] of [['ja', '<pre><code>// 雨</code></pre>', true], ['zh-Hant', '<p><code>雨</code></p>', true], ['ko', '<pre><code>a</code> 雨</pre>', true], ['ja', '<p>雨</p><pre><code>rain()</code></pre><p>雨</p>', false], ['ja', '</code><p>雨</p>', false]] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, is]);
   expect([asks('ja', '<p>雨</p>', 'mono'), asks('ja', '<p>Rain</p>', 'mono')]).toEqual([true, false]);
   // A letter may be written as its number.

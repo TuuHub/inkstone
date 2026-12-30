@@ -1,8 +1,8 @@
 // A whole text as one MP3: cut where a voice should rest, read a few pieces at a
 // time, and put together again.
 
+import pLimit from 'p-limit';
 
-import { limited } from './limit.ts';
 import { joinMp3, type Sound } from './sound.ts';
 import { speak, type Reach } from './makers.ts';
 import { pronounced, splitText } from './text.ts';
@@ -37,7 +37,7 @@ export async function readAloud(text: string | readonly string[], options: ReadO
   const voice = options.voice ?? VOICES[maker][0]?.id ?? '';
   const pieces = (typeof text === 'string' ? text.split(/\n[^\S\n]*\n/u) : text).flatMap((one) => splitText(one.trim())).filter(Boolean);
   if (!pieces.length) throw new TypeError('There is nothing to read');
-  const limit = limited(Math.max(1, atOnce));
+  const limit = pLimit(Math.max(1, atOnce));
   const sounds = await limit.map(pieces, async (piece, at) => {
     try {
       const sound = await speak({ maker, model: lineOf(maker, model)?.known ?? model, voice, text: pronounced(piece, says), style, address }, key, options);

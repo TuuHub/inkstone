@@ -4,7 +4,7 @@
 import type { Browser } from '@playwright/test';
 
 import { add, begin, cardOf, close, dialogOf, drag, lines, middle, open, pasteWords, press, thing, things, writing } from './drawing.ts';
-import { copied, expect, letCopy, test, textOf, type Page } from './page.ts';
+import { copied, expect, letCopy, onlyWith, test, textOf, type Page } from './page.ts';
 
 test('a board is drawn by hand: things, words, a line between them, and it stays', async ({ inside: page }) => {
   await begin(page);
@@ -548,7 +548,8 @@ test('a board that is written from elsewhere stays as it was until the new one i
   expect(await page.evaluate(() => { const seen = window as unknown as { bare: number; heights: Set<number> }; return [seen.bare, seen.heights.size]; })).toEqual([0, 1]);
 });
 
-test('a board in a text is set in the Chinese letters of the site, not in what the computer has', async ({ inside: page }) => {
+test('on a computer without Chinese letters, a board in a text is set in those of the site', async ({ inside: page }) => {
+  await onlyWith(page.context());
   await begin(page);
   await add(page, 'Card');
   await writing(page).fill('雨');
@@ -557,7 +558,7 @@ test('a board in a text is set in the Chinese letters of the site, not in what t
   // Its frame has no origin, so the letters have to be let in and be given out to strangers.
   const card = cardOf(page).frameLocator('iframe:not([data-next])');
   await expect(card.getByText('雨')).toBeVisible();
-  await expect.poll(() => card.locator(':root').evaluate(() => [...document.fonts].some(({ family, status }) => family.includes('Chinese Fitted') && status === 'loaded'))).toBe(true);
+  await expect.poll(() => card.locator(':root').evaluate(async () => (await document.fonts.load("450 14px 'Chinese Fitted'", '雨')).map(({ status }) => status))).toEqual(['loaded']);
 });
 
 test('a board still being drawn offers no "Edit" that would open something else', async ({ inside: page }) => {

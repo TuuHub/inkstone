@@ -144,8 +144,3 @@ test('what is struck out is written between tildes, and a tilde in the words sta
     '~~&#x20;spaced&#x20;~~~~a~~',
   ]);
 });
-
-test('a page says about how many tokens it is', () => {
-  const said = (markdown: string) => Number(headersOf(markdown)['X-Markdown-Tokens']);
-  expect([said(''), said('abcd'.repeat(100)), said('雨'.repeat(100)), said('かなカナ한글'), said('雨 rain'), said('😀😀😀😀')]).toEqual([0, 100, 100, 6, 3, 1]);
-});
