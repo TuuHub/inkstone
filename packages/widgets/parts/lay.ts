@@ -79,6 +79,9 @@ function create(): Laid {
   };
   function resolve(at: Sign): Drawn | null {
     const all = [...document.body.getElementsByTagName(at.tag)] as Drawn[];
+    // A name that only one thing has says which it is, whatever that says by now.
+    const named = at.id ? all.filter((element) => element.id === at.id) : [];
+    if (named.length === 1) return named[0]!;
     let best: Drawn | null = null;
     let top = 2;
     let ties = 0;

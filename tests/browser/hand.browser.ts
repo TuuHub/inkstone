@@ -347,3 +347,16 @@ test('a box of HTML is as large as it was dragged, however often the pointer sai
   expect(Math.abs(box.width - 157)).toBeLessThan(2);
   expect(Math.abs(box.height - 93)).toBeLessThan(2);
 });
+
+/** A page with this in it and these changes laid over it. */
+async function laidOver(page: Page, body: string, list: unknown[]): Promise<void> {
+  await page.setContent(`<!doctype html><body>${body}</body>`);
+  await page.evaluate((list) => { Object.assign(window, { __changes: { width: 640, list } }); }, list);
+  await page.addScriptTag({ path: 'dist/parts/lay.js' });
+}
+const signed = (text: string, id?: string) => ({ tag: 'p', ...(id ? { id } : {}), cls: '', geo: '', text, data: '', path: 'p:0' });
+
+test('a thing with a name of its own is known by it, whatever it says by now', async ({ page }) => {
+  await laidOver(page, '<p id="stable">New label</p>', [{ op: 'color', at: signed('Old label', 'stable'), prop: 'color', value: '#ff0000' }]);
+  await expect(page.locator('#stable')).toHaveCSS('color', 'rgb(255, 0, 0)');
+});
