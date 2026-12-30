@@ -547,23 +547,23 @@ export function Margin(props: MarginProps & { /** No room beside the text: only 
       for (const card of order.slice(chosen)) { at.set(card.id, Number.isFinite(card.wish) ? Math.max(next, card.wish) : next); next = at.get(card.id)! + card.height + GAP; }
     }
     setTops((now) => {
-      const same = now && now.left === undefined && now.height === next && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
+      const same = now && now.left === undefined && Math.abs(now.height - next) < 1 && now.at.size === at.size && [...at].every(([id, top]) => Math.abs((now.at.get(id) ?? NaN) - top) < 1) && now.lost.size === lost.size && [...lost].every((id) => now.lost.has(id));
       return same ? now : { at, lost, height: next };
     });
   });
 
-  React.useLayoutEffect(() => { settle(); });
+  // Placing the cards must not trigger another measurement of its own.
+  React.useLayoutEffect(() => { settle(); }, [settle, editor, alone, threads, draft, active, over]);
   React.useEffect(() => {
-    if (!editor) return;
     let frame = 0;
     const soon = () => { frame ||= requestAnimationFrame(() => { frame = 0; settle(); }); };
     // The text grows or moves, pictures come in, a card opens.
     const watch = new ResizeObserver(soon);
-    watch.observe(editor.view.dom);
+    if (editor) watch.observe(editor.view.dom);
     watch.observe(column.current!.parentElement!);
     for (const card of column.current!.children) watch.observe(card);
-    editor.on('transaction', soon);
-    return () => { cancelAnimationFrame(frame); watch.disconnect(); editor.off('transaction', soon); };
+    editor?.on('transaction', soon);
+    return () => { cancelAnimationFrame(frame); watch.disconnect(); editor?.off('transaction', soon); };
   }, [editor, settle, threads, draft]);
   // Whoever presses words at the foot of the page is to see what is said about them.
   const open = over ? (draft ? DRAFT : active) : null;
