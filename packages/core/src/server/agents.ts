@@ -1449,7 +1449,9 @@ export class Agents {
         waits ||= done.waits === true;
       }
       if (name === 'comment' && values.length > 1) return { value: values, waits };
-      const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
+      // Of several parts, one that had nothing to change does not unsay that another did.
+      const changed = values.some((one) => (one as { changed?: unknown }).changed === true) ? { changed: true } : {};
+      const value = values.length > 1 ? Object.assign({}, ...values, changed) as unknown : values[0];
       return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
     });
   }

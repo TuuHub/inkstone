@@ -340,6 +340,11 @@ test('an agent writes on a board it has just drawn without reading it first', as
   expect(Object.keys(now())).toEqual(['a']);
 });
 
+test('a write of text and board says that it changed something where only the text did', async () => {
+  const { post } = await boardPost('Text and board', [card('a', 0)]);
+  expect((await tool('write', { post, why: 'Both', edits: [{ find: 'Before.', replace: 'Ahead.' }], board: { items: [{ id: 'a', text: 'A' }] } })).changed).toBe(true);
+});
+
 test('an agent writes on top of what it read: what a person wrote since stays, and where both rewrote a word it is told', async () => {
   const { post, canvas, now, name } = await boardPost('Together', [column('todo', 0, 'Todo', 'Cover'), { id: 'n', kind: 'note', x: 300, y: 0, text: 'Out on 15 May' }]);
   await tool('read', { post, widget: name });
