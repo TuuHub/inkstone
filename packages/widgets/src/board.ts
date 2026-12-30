@@ -119,12 +119,16 @@ export function itemFrom(said: unknown, parts: Board['parts'] = {}): Item {
  * the id of another but is not the same, as a copy that was then changed, it is
  * a board of its own and goes by its file, with a number where that is taken. Each id holds one shared map, so two
  * boards never stand for one.
+ *
+ * `begun`: whether a map was begun for an id (board-live.ts). One that was begun
+ * by its file is that board still, also once the one it made way for is gone.
  */
-export function boardIds(boards: readonly { code: string; name: string }[]): string[] {
+export function boardIds(boards: readonly { code: string; name: string }[], begun: (id: string) => boolean = () => false): string[] {
   const held = new Map<string, string>();
-  return boards.map(({ code, name }) => {
+  const says = boards.map(({ code }) => boardFrom(code).id);
+  return boards.map(({ code, name }, index) => {
     const file = name.replace(/\.\w+$/u, '');
-    let id = boardFrom(code).id ?? file;
+    let id = says[index] === undefined || (!says.includes(file) && begun(file)) ? file : says[index]!;
     // Another may say the name of this file as its id.
     for (let at = 1; held.has(id) && held.get(id) !== code; at += 1) id = at === 1 ? file : `${file}-${at}`;
     held.set(id, code);

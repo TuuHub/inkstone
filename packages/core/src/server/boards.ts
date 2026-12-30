@@ -11,7 +11,7 @@ import * as Y from 'yjs';
 import { mergeText } from '../../../merge/src/words.ts';
 import { changeIn } from '../../../merge/src/yjs.ts';
 import { type End, boardCode, BoardError, boardFrom, boardIds, covered, isBoard, patchBoard, sizeOf, type Board, type Item, type Line } from '../../../widgets/src/board.ts';
-import { joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
+import { begunIn, joinLive, liveName, readLive, signLive, tookLive, writeLive } from '../../../widgets/src/board-live.ts';
 import { WidgetError } from '../../../widgets/src/notes.ts';
 import { widgetName } from '../shared/text/widgets.ts';
 import { placed, spelled } from './board-place.ts';
@@ -53,7 +53,7 @@ async function fetched(widgets: Widgets, codes: Codes, names: string[]): Promise
   return unknown.length > 0;
 }
 
-function standing(fragment: Y.XmlFragment, codes: Codes): Standing[] {
+function standing(doc: Y.Doc, fragment: Y.XmlFragment, codes: Codes): Standing[] {
   const boards = widgetsIn(fragment).flatMap((node) => {
     const name = nameOf(node);
     const code = codes.get(name) ?? '';
@@ -62,7 +62,7 @@ function standing(fragment: Y.XmlFragment, codes: Codes): Standing[] {
     return [{ node, name, code }];
   });
   const found = new Map<string, Standing>();
-  for (const [index, id] of boardIds(boards).entries()) {
+  for (const [index, id] of boardIds(boards, begunIn(doc)).entries()) {
     const { node, code } = boards[index]!;
     const one = found.get(id) ?? { id, code, title: String(node.getAttribute('title') ?? ''), places: [] };
     one.places.push(node);
@@ -216,7 +216,7 @@ async function read({ store, texts, widgets }: Boards, body: string, which: stri
     const doc = store.doc(body);
     if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
     try {
-      const board = pick(standing(texts.fragment(doc), codes), which, codes);
+      const board = pick(standing(doc, texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
       const read = readLive(map) ? doc.transact(() => joined(map, board)) : { ...boardFrom(board.code), id: board.id };
       reader?.saw(body, board.id, wordsOf(read));
@@ -279,7 +279,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
       const { state } = store.body(body);
       const doc = store.docFrom(state);
       if (await fetched(widgets, codes, widgetsIn(texts.fragment(doc)).map(nameOf))) continue;
-      const board = pick(standing(texts.fragment(doc), codes), which, codes);
+      const board = pick(standing(doc, texts.fragment(doc), codes), which, codes);
       const map = doc.getMap(liveName(board.id));
       const file = nameOf(board.places[0]!);
       const knew = said === null ? null : had?.(board.id, file) ?? null;
