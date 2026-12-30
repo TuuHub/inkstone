@@ -23,7 +23,7 @@ export const KEYS = Object.defineProperties({ ...FIXED }, Object.fromEntries(KEY
 /** `more`: keys that are always there beside them. */
 export interface Told { label: string; of: Name[]; more?: string[]; words?: string }
 export interface Part { id: 'app' | 'go' | 'post' | 'text'; name: string; list: Told[] }
-export const keysOf = ({ of, more = [] }: Told): string[] => [...of.map((name) => KEYS[name]), ...more];
+export const keysOf = ({ of, more = [] }: Told): string[] => [...of.map((name) => KEYS[name]), ...more].filter(Boolean);
 
 /** All of them, as the guide shows them. */
 export const PARTS: Part[] = [
@@ -104,7 +104,7 @@ const written = (set: Partial<Record<KeyName, string>>): OwnKeys => Object.fromE
 /** Back to the usual ones, unless somebody else has them by now. */
 export function usualKeys(names: KeyName[] = changedKeys()): void {
   const usual = { ...prefs().keys, ...Object.fromEntries(names.map((name) => [name, null])) };
-  const taken = keysClash(usual)?.find((name) => names.includes(name));
+  const taken = keysClash(usual)?.find((name) => names.includes(name)) ?? names.find((name) => !keysFor(name, usual));
   if (taken) takeKeys(taken, USUAL[taken]); else prefer({ keys: usual });
 }
 

@@ -3037,8 +3037,8 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
   await has('Italic', 'Ctrl Shift H');
   await has('Highlight', 'Ctrl I');
   // One after the other.
-  await give('All posts', 'x', 'a');
-  await has('All posts', 'X A');
+  await give('All posts', 'q', 'a');
+  await has('All posts', 'Q A');
   await give('New post or note', 'Control+Shift+o');
   await has('New post or note', 'Ctrl Shift O');
   // The server has it all, and a browser that forgot hears it from there.
@@ -3047,7 +3047,7 @@ test('a shortcut gets other keys, and the usual ones back', async ({ inside: pag
 
   await page.reload();
   await has('Bold', 'Ctrl Alt B');
-  await page.keyboard.press('x');
+  await page.keyboard.press('q');
   await page.keyboard.press('a');
   await expect(page).not.toHaveURL(/settings/u);
   await page.goto('/p/demo-start');
