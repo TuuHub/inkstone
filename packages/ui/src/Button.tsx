@@ -17,7 +17,7 @@ export function Button({ icon, label, shortcut, asKeys, kind = 'quiet', children
   kind?: 'quiet' | 'plain' | 'main' | 'danger';
 } & React.ButtonHTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement> }) {
   return (
-    <button type="button" className={`button button-${kind} ${children ? '' : 'button-icon'} ${className}`} aria-label={label} aria-keyshortcuts={asKeys === undefined || !shortcut ? undefined : named(shortcut)} data-as-keys={(asKeys && !rest.disabled) || undefined} {...tip(children ? undefined : label, shortcut)} {...rest}>
+    <button type="button" className={`button button-${kind} ${!children ? 'button-icon' : icon ? 'button-led' : ''} ${className}`} aria-label={label} aria-keyshortcuts={asKeys === undefined || !shortcut ? undefined : named(shortcut)} data-as-keys={(asKeys && !rest.disabled) || undefined} {...tip(children ? undefined : label, shortcut)} {...rest}>
       {asKeys === undefined || !shortcut ? <>{icon && <Icon name={icon} />}{children}</> : (
         <>
           <span className="button-words">{icon && <Icon name={icon} />}{children}</span>

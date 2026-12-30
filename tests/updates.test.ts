@@ -107,6 +107,7 @@ test('one on trial hears of the next on trial, until there is a finished one, an
 
 test('the owner asks for the newer one, and whoever stands outside finds a file until it is there', async () => {
   const at = new Place();
+  at.env = { UPDATES: 'on' };
   writeFileSync(join(at.folder, 'index.html'), '<title></title>');
   await at.start();
   const file = join(at.folder, 'update');
@@ -178,6 +179,7 @@ test('or an address is called, which only the environment names', async () => {
 
 test('those who run it are told, and so are agents', async () => {
   const at = new Place();
+  at.env = { UPDATES: 'on' };
   writeFileSync(join(at.folder, 'index.html'), '<title></title>');
   await at.start();
   const get = async (cookie = at.cookie) => await real(`${at.origin}/api/version`, { headers: { cookie } });

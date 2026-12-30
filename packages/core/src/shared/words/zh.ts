@@ -1259,7 +1259,7 @@ export const zh = {
   'Choose': '选择',
   'Test': '测试',
   'It works': '连接正常',
-  'For translations, answers in the help, blocks and widgets. The service is sent what they are about': '用于翻译、写作帮助、制作模块和小组件，相关内容会发给所选服务',
+  'The text it works on is sent to the service you choose': '相关内容会发给所选服务',
   'Set up AI translation': '设置 AI 翻译',
   'The service is busy, or its credit is used up': '服务繁忙，或额度已用完',
   'The service does not have this model': '该服务没有这个模型',

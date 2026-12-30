@@ -99,7 +99,7 @@ export async function removePost(world: World, post: Post): Promise<void> {
   const under = below(sync.posts, post.id).length;
   if (!await (wasLive
     // Readers lose the page at once, and have it again as it was when this is undone.
-    ? sure(t('Unpublish and delete {title}?', { title }), t('Delete'), t('Readers can no longer open it'))
+    ? sure(t('Unpublish and delete {title}?', { title }), t('Delete'))
     : sure(t('Delete {title}?', { title }), t('Delete'), under ? t('With {n} page under it, kept in the trash for {days} days|With {n} pages under it, kept in the trash for {days} days', { n: under, days: TRASH_DAYS }) : t('Kept in the trash for {days} days', { days: TRASH_DAYS })))) return;
   if (held() || (!wasLive && !still(world, post.id))) return;
   if (wasLive) {

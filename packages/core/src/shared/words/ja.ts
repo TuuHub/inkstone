@@ -1263,7 +1263,7 @@ export const ja = {
   'Choose': '選択',
   'Test': 'テスト',
   'It works': '正常につながりました',
-  'For translations, answers in the help, blocks and widgets. The service is sent what they are about': '記事の翻訳、ヘルプでの質問への回答、ブロックやウィジェットの作成に使います。必要な内容は選んだサービスに送信されます。',
+  'The text it works on is sent to the service you choose': '必要な内容は選んだサービスに送信されます',
   'Set up AI translation': 'AI翻訳を設定',
   'The service is busy, or its credit is used up': 'サービスが混み合っているか、残高がありません',
   'The service does not have this model': 'このサービスにそのモデルはありません',
