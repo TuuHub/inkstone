@@ -187,6 +187,10 @@ With a number, every edit is shown word by word, with what was taken out behind 
 its place, and one place is picked: a line with everything edited in it, or a block that came
 or went. `placesOf(doc, edits)` says which edit is in which, for going from one to the next.
 `showChanges(before, 0, { stacked: true })` shows each line that was edited twice instead, as it was over as it is.
+With `-1` no place is picked.
+What is typed in this editor meanwhile is no edit. `changesBehind(state)` says that somebody else wrote, or somebody in the midst
+of an edit: then get the earlier text again and show that. `followBefore(before, was, now)` brings one up to what was written while it was on its way.
+`editedIn(state, from, to)` says whether something there is shown as edited.
 Without a number, only the blocks that changed are marked. `showChanges(null)` ends it.
 
 The classes are yours to style: `ed-put`, `ed-cut` and `ed-restyled` for words, `ed-put-block`

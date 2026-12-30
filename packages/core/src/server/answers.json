@@ -2904,6 +2904,9 @@
     "floating_tools": {
      "type": "boolean"
     },
+    "agent_changes": {
+     "type": "boolean"
+    },
     "join_reminders": {
      "type": "boolean"
     },
@@ -3259,6 +3262,7 @@
     "smart_punctuation",
     "full_width_signs",
     "floating_tools",
+    "agent_changes",
     "join_reminders",
     "reminders",
     "shortcuts",

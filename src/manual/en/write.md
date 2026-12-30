@@ -183,7 +183,7 @@ On a computer the floating tools are away too, as the shortcuts and `/` do the s
 Under **Settings, Writing** you choose the font, size, line height and width of the text you write in, whether paragraphs are indented, and whether Chinese and Latin stand apart. This is for your own editor, and readers see none of it. Set the size on a phone and it holds there alone. **Restore defaults** comes up beside what you have changed, and can be undone. There is also:
 
 - **Focus mode**: the line you write stays at the same height. By **Sentence** or **Paragraph**, the rest of the text steps back. On a computer, all around the text goes out of sight while you type, and is back when you move the mouse or press `Esc`.
-- **Show**: the word count, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. Without them there are still the shortcuts and `/`.
+- **Show**: the word count, what agents changed, and the floating tools, which are the bar over selected words and the `+` and handle beside a line. With **Agent changes** off, nothing is marked in the text until you press the notice. Without the floating tools there are still the shortcuts and `/`.
 - **Typing aids**: spell check, smart punctuation and **Full-width signs**. Straight quotes become curly ones, `--` a dash and `...` an ellipsis. Code between backticks and options such as `--help` stay as they are. Without full-width signs only the usual ones of Markdown and formulas count. `⌘Z` right after brings back what you typed.
 
 **New post** sets what later posts begin with: their language, whether they have translations, and the author.
@@ -218,7 +218,7 @@ A comment stands beside the words it is about. In a narrow window, or with the s
 
 ## Look over what agents changed
 
-A post an agent has changed says so at its foot until you have looked. Press what it says, and the changes are marked in the text and listed by agent: how much each added and took out, and which properties. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
+What an agent changed is marked in the text as soon as you open the post: what came in is coloured, what went is struck out. What you write yourself is not marked. A notice at the foot says who it was, and after a few seconds draws back to a face in the corner: press it to have the notice again. Press what the notice says to go through the changes, listed by agent: how much each added and took out, and which properties. **Collapse** takes the marks out of the text until something else is changed. Press a name to see only what that one did. The button with two halves, **Paragraph by paragraph**, shows each changed paragraph twice: as it was, and right below as it is now.
 
 Keep or revert them one agent at a time, or all together. What you wrote in between stays either way.
 

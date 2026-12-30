@@ -161,7 +161,7 @@ function OfflineMode() {
 
 const WIDTHS: [Prefs['width'], string][] = [['narrow', t('Narrow')], ['regular', t('Regular')], ['wide', t('Wide@width')]];
 const FOCUS: [Prefs['focus'], string][] = [['off', t('Off')], ['typewriter', t('Typewriter@focus')], ['sentence', t('Sentence')], ['paragraph', t('Paragraph')]];
-const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash']] as const;
+const SHOWN = [['tools', t('Floating tools'), 'letter'], ['count', t('Word count'), 'hash'], ['marks', t('Agent changes'), 'bot']] as const;
 const TYPED = [['spell', t('Spell check'), 'spell'], ['quotes', t('Smart punctuation'), 'marks'], ['wide', t('Full-width signs'), 'wide-signs']] as const;
 
 const LAID = ['size', 'leading', 'width', 'indent', 'spaced'] as const;
