@@ -360,3 +360,17 @@ test('a thing with a name of its own is known by it, whatever it says by now', a
   await laidOver(page, '<p id="stable">New label</p>', [{ op: 'color', at: signed('Old label', 'stable'), prop: 'color', value: '#ff0000' }]);
   await expect(page.locator('#stable')).toHaveCSS('color', 'rgb(255, 0, 0)');
 });
+
+test('what a script wrote under a change is there when the change is taken off', async ({ page }) => {
+  const at = signed('0', 'count');
+  await laidOver(page, '<p id="count" style="color: black">0</p>', [{ op: 'text', at, index: 0, from: '0', to: 'Edited' }, { op: 'color', at, prop: 'color', value: '#ff0000' }]);
+  const count = page.locator('#count');
+  await expect(count).toHaveText('Edited');
+  await count.evaluate((element) => { (element.firstChild as Text).data = '1'; element.style.color = 'blue'; });
+  // The change still lies over it.
+  await expect(count).toHaveText('Edited');
+  await expect(count).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await page.evaluate(() => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set([]));
+  await expect(count).toHaveText('1');
+  await expect(count).toHaveCSS('color', 'rgb(0, 0, 255)');
+});

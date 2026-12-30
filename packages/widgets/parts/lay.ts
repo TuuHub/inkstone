@@ -40,6 +40,8 @@ function create(): Laid {
   let held = false;
   /** What a widget wrote, where something else is shown. */
   const originals = new WeakMap<Text, string>();
+  /** Words that a change was laid over. The same node is still them, whatever is written there since. */
+  const taken = new WeakSet<Text>();
   let back: (() => void)[] = [];
   let lost: Change[] = [];
   const bound = new Map<Change, Drawn>();
@@ -96,11 +98,17 @@ function create(): Laid {
     return there.length === 1 ? there[0]! : null;
   }
 
+  // What the widget wrote over what was put there is its own, and stays when this is taken off.
   const set = (element: Drawn, name: string, value: string) => {
-    const was = element.style.getPropertyValue(name);
-    const how = element.style.getPropertyPriority(name);
-    back.push(() => { if (was) element.style.setProperty(name, was, how); else element.style.removeProperty(name); });
+    const read = () => [element.style.getPropertyValue(name), element.style.getPropertyPriority(name)] as const;
+    const [was, how] = read();
     element.style.setProperty(name, value, 'important');
+    const [put, weight] = read();
+    back.push(() => {
+      const [is, now] = read();
+      if (is !== put || now !== weight) return;
+      if (was) element.style.setProperty(name, was, how); else element.style.removeProperty(name);
+    });
   };
   const off = () => { for (const undo of back.splice(0).reverse()) undo(); };
 
@@ -171,10 +179,12 @@ function create(): Laid {
       if (!element) { lost.push(change); continue; }
       if (change.op === 'text') {
         const node = [...element.childNodes].filter((one): one is Text => one.nodeType === Node.TEXT_NODE)[change.index];
-        if (!node || ((originals.get(node) ?? node.data) !== change.from && node.data !== change.to)) { lost.push(change); continue; }
-        originals.set(node, change.from);
-        node.data = change.to;
-        back.push(() => { node.data = change.from; });
+        if (!node || (!taken.has(node) && node.data !== change.from && node.data !== change.to)) { lost.push(change); continue; }
+        const { from, to } = change;
+        originals.set(node, node.data === to ? from : node.data);
+        taken.add(node);
+        node.data = to;
+        back.push(() => { if (node.data === to) node.data = originals.get(node) ?? from; originals.delete(node); });
       } else if (change.op === 'box') {
         if (change.dx || change.dy) {
           if (getComputedStyle(element).display === 'inline') set(element, 'display', 'inline-block');
