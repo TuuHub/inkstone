@@ -42,22 +42,28 @@ export function asksFor({ what, given }: Pick<Want, 'what' | 'given'>, authors: 
 }
 
 type Plan = Pick<Backups, 'every' | 'keep'>;
+const HOUR_MS = 3_600_000;
+/** All the clocks there are, by the hours they are ahead: a drive goes by the one of the server, which nobody here knows. */
+const CLOCKS = Array.from({ length: 26 * 4 + 1 }, (_, at) => at / 4 - 12);
 /** The days since a Monday long ago. */
-const dayOf = (at: string) => Math.floor(Date.parse(at) / 86_400_000) + 3;
+const dayOf = (at: string, ahead: number) => Math.floor((Date.parse(at) + ahead * HOUR_MS) / (24 * HOUR_MS)) + 3;
 /** Which of the copies go with a plan, the last one first. Here it counts them, and in a drive the last one of each day or week stays, for so many of those: server/backup.ts and server/drive.ts. */
-function goneBy({ every, keep }: Plan, { copies, drive }: Pick<Backups, 'copies' | 'drive'>): string[] {
+function goneBy({ every, keep }: Plan, { copies, drive }: Pick<Backups, 'copies' | 'drive'>, ahead: number): string[] {
   if (every === 'off' || keep === null) return [];
   const times = new Set<number>();
   const there = (drive?.copies ?? []).filter(({ at }) => {
-    const time = Math.floor(dayOf(at) / (every === 'week' ? 7 : 1));
+    const time = Math.floor(dayOf(at, ahead) / (every === 'week' ? 7 : 1));
     if (times.has(time) || times.size >= keep) return true;
     times.add(time);
     return false;
   });
   return [...copies.slice(keep).map(({ name }) => name), ...there.map(({ id }) => id)];
 }
-/** Whether a change to the plan takes copies that would have stayed. */
+/** Whether a change to the plan takes copies that would have stayed, wherever the server is. */
 export function losesCopies(now: Plan & Pick<Backups, 'copies' | 'drive'>, change: Partial<Plan>): boolean {
-  const goes = new Set(goneBy(now, now));
-  return goneBy({ every: change.every ?? now.every, keep: change.keep === undefined ? now.keep : change.keep }, now).some((one) => !goes.has(one));
+  const next = { every: change.every ?? now.every, keep: change.keep === undefined ? now.keep : change.keep };
+  return CLOCKS.some((ahead) => {
+    const goes = new Set(goneBy(now, now, ahead));
+    return goneBy(next, now, ahead).some((one) => !goes.has(one));
+  });
 }

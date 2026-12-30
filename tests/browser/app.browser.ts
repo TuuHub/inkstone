@@ -5006,7 +5006,7 @@ test('fewer backups for an agent cost what they cost on their own page', async (
   await expect(asked).toHaveCount(0);
 });
 
-test('backups that a drive would let go are asked about, and what has not reached the server yet', async ({ inside: page }) => {
+test('backups that a drive would let go are asked about', async ({ inside: page }) => {
   const asked = page.locator('.dialog-sure');
   const at = (day: number) => new Date(Date.UTC(2026, 0, 5 + day, 3)).toISOString();
   const plan = { every: 'day', keep: 14, copies: [], since: 1, restores: false, drive: { kinds: ['webdav'], drive: { kind: 'webdav', folder: 'Inkstone', at: 'dav.example' }, busy: null, last: at(4), trouble: null, copies: [4, 3, 2, 1, 0].map((day) => ({ id: String(day), at: at(day) })), keySafe: false } };
@@ -5024,18 +5024,34 @@ test('backups that a drive would let go are asked about, and what has not reache
   expect(set).toEqual([]);
   await often.getByText('Off').click();
   await expect.poll(() => set).toEqual([{ every: 'off' }]);
+});
 
+test('what has not reached the server yet is asked about before somebody signs out, and is still there when they do not', async ({ inside: page }) => {
+  const asked = page.locator('.dialog-sure');
+  let cut = false;
+  await page.routeWebSocket(/\/sync/u, (line) => {
+    if (cut) return void line.close();
+    const server = line.connectToServer();
+    line.onMessage((message) => { if (!cut) server.send(message); });
+  });
+  await page.goto('/p/demo-lake');
+  await textOf(page).click();
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  cut = true;
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' Nobody has this yet.');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  // It is written down here before the page goes.
+  await page.waitForTimeout(1000);
   await page.goto('/settings/account');
-  const out = page.locator('.set-row', { hasText: 'This device' }).getByRole('button', { name: 'Sign out' });
-  await expect(out).toBeVisible();
-  await page.context().setOffline(true);
-  await out.click();
+  await page.locator('.set-row', { hasText: 'This device' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(asked).toContainText('Unsynced changes will be lost');
   await expect(asked.getByRole('button', { name: 'Sign out' })).toBeDisabled();
   await asked.getByRole('button', { name: 'Cancel' }).click();
-  await page.context().setOffline(false);
-  await expect(out).toBeVisible();
-  await expect(page).toHaveURL(/settings\/account$/u);
+  cut = false;
+  await page.goto('/p/demo-lake');
+  await expect(textOf(page)).toContainText('Nobody has this yet.');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
 });
 
 test('all posts go where the question said, and a reading that did not go out is not said to have', async ({ inside: page }) => {

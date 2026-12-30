@@ -88,4 +88,9 @@ test('backups that a change to the plan takes are asked about, and those that go
   expect(losesCopies({ ...both, every: 'off', keep: 3 }, { every: 'day' })).toBe(true);
   // One over is on its way out already.
   expect(losesCopies({ ...plan, copies: here(15) }, { keep: 14 })).toBe(false);
+  // Half past midnight at a server eight hours ahead: two of one week there, and of two by the clock of London.
+  const there = ['2026-01-12T16:30:00.000Z', '2026-01-11T16:30:00.000Z', '2026-01-04T16:30:00.000Z'].map((when) => ({ id: when, at: when }));
+  const drive = { copies: there } as never;
+  expect(losesCopies({ ...plan, copies: [], drive }, { every: 'week' })).toBe(true);
+  expect(losesCopies({ ...plan, copies: [], drive: { copies: there.slice(1) } as never }, { every: 'week' })).toBe(false);
 });
