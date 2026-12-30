@@ -16,6 +16,8 @@ export interface Change {
   inner?: { from: number; to: number };
   /** What was there before, for `removed`. */
   before?: string;
+  /** The blocks that went where this one came. */
+  among?: readonly ProseMirrorNode[];
 }
 
 /** Block by block: which are new, which are not as they were, and where some went. */
@@ -39,8 +41,8 @@ export function findChanges(before: ProseMirrorNode, after: ProseMirrorNode): Ch
         const inner = start === null || !end ? undefined
           // Repeated letters make the two ends cross; the later one wins.
           : { from: from + 1 + start, to: from + 1 + Math.max(start, end.b + Math.max(0, start - Math.min(end.a, end.b))) };
-        changes.push({ from, to, kind: 'changed', inner });
-      } else changes.push({ from, to, kind: 'added' });
+        changes.push({ from, to, kind: 'changed', inner, among: gone });
+      } else changes.push({ from, to, kind: 'added', among: gone });
     });
     if (gone.length > come.length) {
       const at = nextJ < now.length ? starts[nextJ]! : after.content.size;
@@ -147,6 +149,21 @@ function lineBefore(line: ProseMirrorNode, start: number, edits: Edit[], name: s
   return mark;
 }
 
+/** Which of the new took the place of which of the old, among those of one kind. */
+function paired<New extends { node: ProseMirrorNode; pos: number }>(olds: readonly ProseMirrorNode[], news: readonly New[]): Map<ProseMirrorNode, New> {
+  const pairs = new Map<ProseMirrorNode, New>();
+  const taken = new Set<number>();
+  // Those of one name first: one that was put in before them takes the place of none.
+  for (const alike of [(a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type && a.attrs.title === b.attrs.title, (a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type]) {
+    for (const old of olds) {
+      if (pairs.has(old)) continue;
+      const now = news.find(({ node, pos }) => !taken.has(pos) && alike(old, node));
+      if (now) { pairs.set(old, now); taken.add(now.pos); }
+    }
+  }
+  return pairs;
+}
+
 /**
  * The blocks of one edit that took the place of others of their kind and are
  * drawn by a view of their own, such as a board: each is told what stood there,
@@ -157,16 +174,7 @@ function redrawnIn(doc: ProseMirrorNode, { from, to, gone }: Edit, kinds: string
   const olds = gone.content.filter((node) => kinds.includes(node.type.name));
   const news: { node: ProseMirrorNode; pos: number }[] = [];
   if (olds.length) doc.nodesBetween(from, to, (node, pos) => { if (pos >= from && kinds.includes(node.type.name)) news.push({ node, pos }); return true; });
-  const pairs = new Map<ProseMirrorNode, (typeof news)[number]>();
-  const taken = new Set<number>();
-  // Those of one name first: one that was put in before them takes the place of none.
-  for (const alike of [(a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type && a.attrs.title === b.attrs.title, (a: ProseMirrorNode, b: ProseMirrorNode) => a.type === b.type]) {
-    for (const old of olds) {
-      if (pairs.has(old)) continue;
-      const now = news.find(({ node, pos }) => !taken.has(pos) && alike(old, node));
-      if (now) { pairs.set(old, now); taken.add(now.pos); }
-    }
-  }
+  const pairs = paired(olds, news);
   const rest = gone.content.flatMap((node) => {
     const now = pairs.get(node);
     if (!now) return [node];
@@ -174,6 +182,16 @@ function redrawnIn(doc: ProseMirrorNode, { from, to, gone }: Edit, kinds: string
     return paragraph && node.content.size && !node.content.eq(now.node.content) ? [paragraph.create(null, node.content)] : [];
   });
   return { drawn: [...pairs].map(([was, { node, pos }]) => ({ from: pos, to: pos + node.nodeSize, was })), rest: Fragment.fromArray(rest) };
+}
+
+/** By its place, what stood where each of the blocks stands that shows itself what changed. */
+function stoodAt(doc: ProseMirrorNode, changes: readonly Change[], kinds: string[]): Map<number, ProseMirrorNode> {
+  const hunks = new Map<readonly ProseMirrorNode[], { node: ProseMirrorNode; pos: number }[]>();
+  for (const { from, among } of changes) {
+    const node = among && doc.nodeAt(from);
+    if (node && kinds.includes(node.type.name)) hunks.set(among, [...(hunks.get(among) ?? []), { node, pos: from }]);
+  }
+  return new Map([...hunks].flatMap(([olds, news]) => [...paired(olds.filter((node) => kinds.includes(node.type.name)), news)].map(([was, { pos }]) => [pos, was] as const)));
 }
 
 /** What a view of its own is told by. */
@@ -271,7 +289,9 @@ export const Changes = Extension.create<ChangesOptions>({
               last = { doc: state.doc, before, at, stacked, found, set: editsDrawn(state.doc, found, at, stacked, options) };
               return last.set;
             }
-            const decorations = findChanges(before, state.doc).flatMap((change) => {
+            const changes = findChanges(before, state.doc);
+            const stood = stoodAt(state.doc, changes, options.redrawn);
+            const decorations = changes.flatMap((change) => {
               if (change.kind === 'removed') {
                 return [Decoration.widget(change.from, () => {
                   const mark = document.createElement('div');
@@ -280,9 +300,7 @@ export const Changes = Extension.create<ChangesOptions>({
                   return mark;
                 }, { side: -1, ignoreSelection: true })];
               }
-              const now = change.kind === 'changed' ? state.doc.nodeAt(change.from) : null;
-              // What stood at the same place among the blocks, where it is one that shows itself what changed.
-              const was = now && options.redrawn.includes(now.type.name) ? before.children.find((block) => block.type === now.type && block.attrs.title === now.attrs.title && !block.eq(now)) : undefined;
+              const was = stood.get(change.from);
               return [
                 Decoration.node(change.from, change.to, { class: `${prefix}changed` }, was ? heldAs(was) : {}),
                 ...(change.inner && change.inner.to > change.inner.from ? [Decoration.inline(change.inner.from, change.inner.to, { class: `${prefix}changed-text` })] : []),
