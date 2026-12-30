@@ -227,8 +227,11 @@ function* wrong(board: Board): Generator<string> {
 
 /** What would look wrong on a board, a sentence each. */
 export function boardNotes(board: Board): string[] {
-  const all = [...wrong(board)];
-  return all.length > MOST ? [...all.slice(0, MOST), `And ${all.length - MOST} more like these.`] : all;
+  // Only counted past those: of things that all lie on one another there is one for every two.
+  const some: string[] = [];
+  let more = 0;
+  for (const one of wrong(board)) if (some.length < MOST) some.push(one); else more += 1;
+  return more ? [...some, `And ${more} more like these.`] : some;
 }
 
 /** For an answer: the notes of the board that `code` is, where it is one and there is anything to say. */
