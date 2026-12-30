@@ -16,7 +16,7 @@ import { CardLooks, CardPicks } from '../Card.tsx';
 import { useHost } from '../editor/host.ts';
 import { SiteFields } from '../Fields.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
-import { homeUrl, siteName, usePosts, useSettings, useWorld } from '../library.tsx';
+import { homeUrl, siteName, useSettings, useWorld } from '../library.tsx';
 import { isInk } from '../look.ts';
 import { Logo } from '../Marks.tsx';
 import { Notices } from '../Notices.tsx';
@@ -194,6 +194,9 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
   const others = [...(translated ? [t('Translation address')] : []), t('Page address'), t('Draft preview')];
   const own = [space.translation, space.pages, space.draft].filter(Boolean).length;
   const place = (post: string) => set({ address: post, ...(isDated(post) && !space.zone ? { zone: zoneHere() } : {}) });
+  const forget = async () => {
+    if (await sure(t('Remove what the site has set?'), t('Remove'))) await api.forgetSite(space.id).catch(failed);
+  };
   return (
     <Group name={t('Posts@site')}>
       <Row name={t('Post address')} icon="link">
@@ -219,7 +222,7 @@ function Addresses({ space, links, onLinks }: { space: Space; links: SiteLinks |
       {says && (
         <Row name={t('Set by the site')} icon="globe">
           <span className="set-aside">{shortly(says.at)}</span>
-          <Button icon="trash" label={t('Remove {name}', { name: t('Set by the site') })} onClick={() => void api.forgetSite(space.id).catch(failed)} />
+          <Button icon="trash" label={t('Remove {name}', { name: t('Set by the site') })} onClick={() => void forget()} />
         </Row>
       )}
       {says && asked.data?.wrong && <p className="set-note set-wrong">{saidWrong(asked.data.wrong)}</p>}
@@ -332,13 +335,17 @@ function Draws({ space, onChange }: { space: Space; onChange: (draws: string[]) 
 function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLinks: () => void }) {
   const { sync } = useWorld();
   const [made, setMade] = React.useState<{ key: string; instead: boolean } | null>(null);
+  const drop = async () => {
+    if (!await sure(t('Remove the access key?'), t('Remove'), t('The site can no longer read its posts here'))) return;
+    await api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed);
+  };
   const make = () => void api.newSiteKey(space.id).then((key) => { setMade({ key, instead: links.key }); onLinks(); }, failed);
   return (
     <Group name={t('Connection')}>
       <OutletRow space={space.id} links={links} onLinks={onLinks} />
       <Row name={t('Access key@site')} icon="key">
         {links.key && !made && <span className="set-aside">{t('Set')}</span>}
-        {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void api.dropSiteKey(space.id).then(() => { setMade(null); onLinks(); }, failed)} />}
+        {links.own.key && <Button icon="trash" label={t('Remove {name}', { name: t('Access key@site') })} onClick={() => void drop()} />}
         <Button kind="plain" onClick={make}>{links.key ? t('Replace') : t('Create')}</Button>
       </Row>
       <Unfold open={made !== null}>{made && <SiteKey siteKey={made.key} instead={made.instead} onDone={() => setMade(null)} />}</Unfold>
@@ -351,12 +358,12 @@ function Ties({ space, links, onLinks }: { space: Space; links: SiteLinks; onLin
 
 function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
   const { sync } = useWorld();
-  const posts = usePosts();
   const main = space.id === MAIN;
   const onLinks = () => askAgain(ask.sites);
-  const holds = posts.some((post) => post.space === space.id);
-  const leave = () => {
-    if (holds) { say(t('Move or delete its posts first'), { bad: true }); return; }
+  const leave = async () => {
+    const holds = () => { const some = sync.posts.some((post) => post.space === space.id); if (some) say(t('Move or delete its posts first'), { bad: true }); return some; };
+    // Asked again, for one can have come in meanwhile.
+    if (holds() || !await sure(t('Remove {name}?', { name: spaceName(space) }), t('Remove')) || holds()) return;
     go(to.settings('site'));
     remove(sync, 'space', space.id, { said: t('Removed'), back: () => go(to.settings('site', space.id)) });
   };
@@ -370,7 +377,7 @@ function One({ space, links }: { space: Space; links: SiteLinks | undefined }) {
       {main && <Authors />}
       {links && <Ties space={space} links={links} onLinks={onLinks} />}
       {links && <Notices space={space} listeners={links.notices} onLinks={onLinks} />}
-      {!main && <div className="set-end"><Button className="set-off" onClick={leave}>{t('Remove site')}</Button></div>}
+      {!main && <div className="set-end"><Button className="set-off" onClick={() => void leave()}>{t('Remove site')}</Button></div>}
     </>
   );
 }

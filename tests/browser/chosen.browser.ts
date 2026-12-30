@@ -60,6 +60,8 @@ test('several are deleted, put away and moved together, and one step back brings
   await expect(page.getByRole('menuitem', { name: 'Archive' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
   await page.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(page.locator('.dialog-sure').getByRole('heading')).toHaveText('Delete 2 posts?');
+  await page.locator('.dialog-sure').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.locator('.said')).toContainText('Moved 2 posts to the trash');
   for (const id of [HOMEWORK, SHAPES]) await expect(inSide(page, id)).toHaveCount(0);
   await expect(bar(page)).toHaveCount(0);
@@ -68,6 +70,8 @@ test('several are deleted, put away and moved together, and one step back brings
 
   await choose(page, HOMEWORK, SHAPES);
   await page.keyboard.press('a');
+  await expect(page.locator('.dialog-sure').getByRole('heading')).toHaveText('Archive 2 posts?');
+  await page.locator('.dialog-sure').getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(page.locator('.said').last()).toContainText('Archived 2 posts');
   for (const id of [HOMEWORK, SHAPES]) await expect(inSide(page, id)).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+z');

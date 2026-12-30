@@ -12,7 +12,7 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
+import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, sureForGood, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
@@ -113,6 +113,7 @@ function Gallery() {
           <Pop label={w('Emoji', '表情')} button={(props) => <Button kind="plain" {...props}>{mark || w('Emoji', '表情')}</Button>}>{(close) => <div className="held"><Emojis of={['🌧️', '☂️', '🪣', '🌿', '📄', '✍️', '📚', '🗓️']} value={mark} onPick={setMark} onDone={close} /></div>}</Pop>
           <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
           <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除「听雨」？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
+          <Button kind="plain" onClick={() => void sureForGood(w('Empty the trash?', '清空回收站？'), w('Empty', '清空'), w('3 are deleted for good', '将彻底删除 3 篇'))}>{w('For good', '无法恢复')}</Button>
           <Button kind="plain" onClick={() => void say(w('Deleted', '已删除'), { icon: 'trash', action: { label: w('Undo', '撤销'), run: () => {} } })}>{w('Notice', '通知')}</Button>
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>
         </div>

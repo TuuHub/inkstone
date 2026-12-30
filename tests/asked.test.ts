@@ -133,6 +133,64 @@ test('what goes on by itself, with nobody there', async () => {
   same(clocks, ['machine.ts 1', 'machine.ts 2', 'machine.ts 3', 'events.ts 1', 'backup.ts 1'], WHY);
 });
 
+describe('how sure somebody has to be', () => {
+  /** What each door of the server is to whoever presses for it. The more it takes to have it back, the more it asks. */
+  const GRADES = {
+    // It is set again where it was set, or a notice has Undo, and no reader sees it. It is done at once.
+    'at once': [
+      'useLink', 'useKey', 'loginOptions', 'login', 'loginWith', 'saveAccount', 'keepFace', 'savePrefs', 'passkeyOptions', 'addPasskey', 'loginLink', 'askedIn', 'testWay', 'testListener', 'linkFor',
+      'allowPerson', 'lend', 'allowAgent', 'sayNo', 'approve', 'decline', 'dismiss', 'keep', 'unkeep', 'restore', 'putBack', 'bringBack', 'nameVersion', 'adopt', 'restate', 'draft', 'without', 'translate',
+      'lookAt', 'feedAt', 'hearSite', 'setHook', 'newSiteKey', 'leaveBucket', 'useBucket', 'moveFiles', 'driveSignIn', 'driveKeySafe', 'copyToDrive', 'linkTo',
+      'designBlock', 'makeWidget', 'designWidget', 'widgetSizes', 'chooseSpeech', 'trySpeech', 'dropTry', 'changeReading', 'read', 'chooseModel', 'testModel', 'usePhoto', 'piece', 'ask', 'takeMedia', 'keepPreview', 'keepMedia',
+      'openNote', 'joinNote', 'askNote', 'sayOnNote', 'changeOnNote',
+    ],
+    // A panel or a form was opened for it, says what comes of it, and is its question.
+    'said': ['report', 'publish', 'schedule', 'unschedule', 'retry', 'share', 'shareAll', 'shareWith', 'invite', 'letIn', 'addAgent', 'addWay', 'addListener', 'connectOutlet', 'connectBucket', 'connectDrive', 'setPassword', 'setSpeechKey', 'setModelKey', 'setPhotoKey'],
+    // It takes something away, or readers or another place have it at once: `sure`.
+    'asks': [
+      'dropPassword', 'removePasskey', 'signOutDevice', 'logout', 'dropDemo', 'dropWay', 'dropListener', 'removePerson', 'removeAgent', 'forgetSite', 'dropSiteKey', 'leaveOutlet', 'leaveDrive', 'newDriveKey',
+      'removeOnNote', 'takeBack', 'unpublish', 'sayYes', 'update', 'sendAll', 'redraw', 'readOut', 'shrinkPictures',
+    ],
+    // Nothing brings back what somebody wrote or kept: `sureForGood`, with something to turn on first.
+    'for good': ['forget', 'emptyTrash', 'clearUnused', 'goBackTo', 'goBackToDrive', 'planBackups'],
+  };
+  /** What takes away by what it is given, or without a door of its own. */
+  const ALSO: Partial<Record<keyof typeof GRADES, string[]>> = {
+    'asks': [String.raw`\bapi\.lend\([^()]*, null\)`, String.raw`\bapi\.linkTo\([^()]*, true\)`, String.raw`\bremove\(sync,`, String.raw`\bsync\.update\('post', [\w.]+, \{ archivedAt: new`, String.raw`\bsave\(''\)`],
+  };
+  /** By the file, and where it was asked instead. */
+  const ELSEWHERE: Record<string, string> = {
+    'src/client/guest.ts api.removeOnNote': 'in Margin.tsx, which every comment is drawn by',
+    'src/client/Jobs.tsx api.takeBack': 'at the button, and held until the notice is gone',
+  };
+
+  test('every door that changes something has its grade', async () => {
+    const doors = (await Bun.file('src/client/api.ts').text()).split('export const api = {')[1]!.split('\n').flatMap((line) => /^  (\w+): (?!.*=> (?:get[<(]|ask(?:<.*>)?\('GET'))/u.exec(line)?.[1] ?? []);
+    // These only ask, in more than one line.
+    const known = [...Object.values(GRADES).flat(), 'version', 'song'];
+    expect(known.length).toBe(new Set(known).size);
+    same(doors, known, 'What does it take to have it back, and who sees it at once? Put it under the grade that says so.');
+  });
+
+  /** From where a function begins to the call in it. */
+  const before = (text: string, at: number) => text.slice(0, at).split(/\n(?=\}|  \};|  return \(|  const \w+ = (?:async )?\()/u).at(-1)!;
+  /** Handed to a function of the same file that asks, as in `goBack(at, () => api.goBackTo(name))`. */
+  const handed = (text: string, at: number, how: RegExp) => {
+    const to = /\b(\w+)\([^()]*\(\) => $/u.exec(text.slice(0, at))?.[1];
+    const begins = to ? text.indexOf(`const ${to} = async (`) : -1;
+    return begins >= 0 && how.test(text.slice(begins).split(/\n  \};/u)[0]!);
+  };
+  test('and is asked as that says', async () => {
+    const all = (await read('src/client/**/*.{ts,tsx}')).filter(([file]) => file !== 'src/client/api.ts');
+    const unasked = (['asks', 'for good'] as const).flatMap((grade) => {
+      const how = grade === 'asks' ? /\bsure\w*\(/u : /\bsureForGood\(/u;
+      const takes = new RegExp([...GRADES[grade].map((door) => String.raw`\bapi\.${door}\b`), ...ALSO[grade] ?? []].join('|'), 'gu');
+      return all.flatMap(([file, text]) => [...text.matchAll(takes)].filter(({ index }) => !how.test(before(text, index)) && !handed(text, index, how)).map(([call]) => `${file} ${call}`));
+    });
+    expect([...new Set(unasked)].toSorted()).toEqual(Object.keys(ELSEWHERE).toSorted());
+  });
+});
+
 test('what the bar over chosen words holds', async () => {
   const bar = (await Bun.file('src/client/editor/Toolbar.tsx').text()).split('role="toolbar"')[1]!;
   const shown = [...bar.matchAll(/(?:mark\('(\w+)'|turns\('(\w+)'|<BarButton label=\{t\('([^']+)'\)\})/gu)].map(([, mark, menu, button]) => mark ?? menu ?? button!);

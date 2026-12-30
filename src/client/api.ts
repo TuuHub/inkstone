@@ -372,8 +372,8 @@ export const api = {
   /** Gives back what `unkeep` goes by, or null when there was nothing to keep. */
   keep: (id: string, by?: string, why?: string) => post<{ kept: string | null }>(`posts/${id}/keep`, { by, why }).then(({ kept }) => kept),
   unkeep: (id: string, kept: string) => post(`posts/${id}/unkeep`, { kept }),
-  /** `last`: the page is about to close. */
-  takeBack: (id: string, by?: string, why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
+  /** `by`: of one, or of several together. `last`: the page is about to close. */
+  takeBack: (id: string, by?: string | string[], why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
   without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 

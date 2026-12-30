@@ -11,6 +11,7 @@ import { useWorld } from '../library.tsx';
 import { Copied, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { canPush, forgetHere, isSubscribed, remindHere, wantsHome, whence } from '../reminders.ts';
+import { sure } from '#ui/Over.tsx';
 import { Button, Menu, Pop, say, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
@@ -68,7 +69,11 @@ export function Reminders() {
     } catch (error) { refused(error); }
   };
   const test = ({ id }: Way) => void api.testWay(id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('Delivered'), { bad: Boolean(trouble) }); load(); }, failed);
-  const drop = (way: Way) => void (way.here ? forgetHere().catch(() => undefined) : Promise.resolve()).then(() => api.dropWay(way.id)).then(load, failed);
+  const drop = async (way: Way) => {
+    if (!await sure(t('Delete “{name}”?', { name: saidOf(way)[0] }), t('Delete'))) return;
+    if (way.here) await forgetHere().catch(() => undefined);
+    await api.dropWay(way.id).then(load, failed);
+  };
 
   const line = (
     <Line
@@ -127,7 +132,7 @@ export function Reminders() {
                     onDone={close}
                     items={[
                       { id: 'test', label: t('Send test'), icon: 'send', run: () => test(way) },
-                      { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => drop(way) },
+                      { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => void drop(way) },
                     ]}
                   />
                 )}

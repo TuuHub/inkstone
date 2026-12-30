@@ -124,9 +124,10 @@ export const posts = (house: House) => {
       return whose.length ? done() : no(404, 'gone');
     })
     .post('/posts/:id/take-back', writes, written, inside, async (c) => {
-      const { by, why } = await sent<{ by: string; why: string }>(c);
-      unread.takeBack(c.req.param('id'), c.get('me').id, one(by), one(why));
-      agreed(c, one(by));
+      const { by, why } = await sent<{ by: string | string[]; why: string }>(c);
+      const whose = Array.isArray(by) ? by.map(String) : one(by);
+      unread.takeBack(c.req.param('id'), c.get('me').id, whose, one(why));
+      for (const each of [whose].flat()) agreed(c, each);
       return done();
     })
     .post('/posts/:id/without', reads, seen, inside, async (c) => {

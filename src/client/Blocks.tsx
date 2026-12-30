@@ -370,6 +370,10 @@ function One({ name }: { name: string }) {
     letGo(sync, 'block', record.id, { said: kept ? t('Restored') : undefined, back: () => { if (!kept) go(to.settings('blocks', name)); } });
     if (!kept) go(to.settings('blocks'));
   };
+  const renew = async () => {
+    if (!await sure(t('Update {n} published post?|Update {n} published posts?', { n: waiting }), t('Update'), t('Readers see it at once'), undefined, 'main')) return;
+    await api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed);
+  };
   const save = () => {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([writeBlock(block)], { type: 'text/html' }));
@@ -388,7 +392,7 @@ function One({ name }: { name: string }) {
     <div className="block-page">
       <header>
         <Line label={t('Name')} value={block.label} placeholder={name} onSave={(label) => set({ label: label.slice(0, 80) })} />
-        {waiting > 0 && <Button kind="plain" onClick={() => void api.redraw(name).then((n) => { void heard(ask.oldLooks(name), 0); say(t('Updated {n} post|Updated {n} posts', { n })); }, failed)}>{t('Update {n} post|Update {n} posts', { n: waiting })}</Button>}
+        {waiting > 0 && <Button kind="plain" onClick={() => void renew()}>{t('Update {n} post|Update {n} posts', { n: waiting })}</Button>}
         <Tabs label={t('View@block')} value={asCode ? 'code' : 'form'} options={[['form', t('Form@block')], ['code', t('Code')]]} onChange={(view) => setAsCode(view === 'code')} />
         <Pop label={t('More')} placement="bottom-end" button={(props) => <Button icon="more" label={t('More')} {...props} />}>
           {(close) => (

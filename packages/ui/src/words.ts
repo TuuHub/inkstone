@@ -3,7 +3,7 @@
 export const words = {
   /** For dates, and what a week begins with. */
   locale: 'en',
-  then: 'then', cancel: 'Cancel', actions: 'Actions',
+  then: 'then', cancel: 'Cancel', actions: 'Actions', known: 'I know this cannot be undone',
   copied: 'Copied', failed: 'Failed, try again',
   icon: 'Icon', emoji: 'Other emoji', none: 'None',
   time: 'Time', hour: 'Hour', minute: 'Minute', before: 'Earlier', after: 'Later',
