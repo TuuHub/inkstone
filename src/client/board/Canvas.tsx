@@ -18,7 +18,7 @@ import { tableFrom, ticked, withBoxes } from '#board/rows.ts';
 import { bent, pointGone, scaled, strokesOf, type Stroke } from '#board/shape.ts';
 import { fromSvg, type Tag } from '#board/svg.ts';
 import { loadWays } from '#board/ways.ts';
-import { aligned, boardCode, boardFrom, boardIds, freeSpot, itemFrom, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
+import { aligned, boardCode, boardFrom, boardIds, freeSpot, LONGEST, SIZES, sizeOf, WORDS, type Align, type Area, type Group, type Item, type Line, type Node, type Side, type Tone } from '#board/board.ts';
 import { SANDBOX } from '#widgets/host.ts';
 import { postOfBody } from '#core/shared/model.ts';
 import { DecideHere } from '../Changes.tsx';
@@ -199,6 +199,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   const open = React.useRef<Writing | null>(null);
   open.current = writing;
   const typed = React.useRef('');
+  /** The words that found no room to be put back and stay in their field, by their thing; and whether Escape is leaving it. */
+  const unplaced = React.useRef<string | null>(null);
+  const escaped = React.useRef(false);
   const putWords = React.useRef<(words: string) => void>(() => undefined);
   /** What was last copied here. `mark`: what the browser's clipboard was told beside it, '' while it was told nothing. */
   const copied = React.useRef<{ mark: string; words: string } | null>(null);
@@ -237,6 +240,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   }, []);
 
   const write = React.useCallback((cell: Cell, fresh = false) => {
+    // Another field would take the place of the words that are still to be put somewhere.
+    if (unplaced.current) return;
     const item = itemOf(cell);
     if (item.kind === 'path') { graph.current!.clearTransformWidgets(); return setBending({ id: item.id, held: null }); }
     if (item.kind === 'html') return setCoding({ item: item as Node, code: (item as Node).code! });
@@ -264,7 +269,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const item: Node = { id: newId(), kind, x: Math.round((x - w / 2) / 10) * 10, y: Math.round((y - h / 2) / 10) * 10, ...rest, w, h };
     let cell: CellNode;
     step((at) => { cell = at.addNode(nodeOf(item, live.current!.top())); });
-    graph.current!.resetSelection(cell!);
+    // Further out than a board takes, it was not put there (live.ts).
+    if (!graph.current.getCellById(item.id)) return null;
+    graph.current.resetSelection(cell!);
     return cell!;
   }, [step]);
 
@@ -322,7 +329,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       if (!graph.current || !takes(graph.current, ['line'])) return;
       let cell: Cell;
       step((at) => { cell = at.addEdge(edgeOf({ id: newId(), ...one } as Line, live.current!.top())); });
-      graph.current!.resetSelection(cell!);
+      if (graph.current.getCellById(cell!.id)) graph.current.resetSelection(cell!);
       return;
     }
     const { kind, x = 0, y = 0, w, h, ...rest } = one as Partial<Node> & { kind: string };
@@ -369,13 +376,13 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       [x, y] = [spot.x + sent[0]!.w / 2, spot.y + high / 2];
     }
     x -= sent[0]!.w / 2;
-    const cells = sent.map((picture) => {
-      const cell = put('image', x + picture.w / 2, y, picture)!;
+    const cells = sent.flatMap((picture) => {
+      const cell = put('image', x + picture.w / 2, y, picture);
       x += picture.w + 20;
-      return cell;
+      return cell ?? [];
     });
     at.resetSelection(cells);
-    if (!point) reveal(at, cells);
+    if (!point && cells.length) reveal(at, cells);
   };
 
   /** What was copied of a group is a group of its own. */
@@ -408,8 +415,10 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       cells = items.map((item, z) => at.addNode(nodeOf({ ...item, x: Math.round(item.x + spot.x - right / 2), y: Math.round(item.y + spot.y - foot / 2) }, top + z)));
       regroup(cells);
     });
+    // None, where one of them was further out than a board takes.
+    cells = cells.filter((cell) => at.getCellById(cell.id));
     at.resetSelection(cells);
-    if (!point) reveal(at, cells);
+    if (!point && cells.length) reveal(at, cells);
   };
 
   // Closed while words were being written, they go on their thing all the same. Before the effect below, which takes the graph down.
@@ -491,6 +500,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         followed: () => { mine.heard(); look(); along(); changed?.followed(); view.tick(); },
         parted: (next) => { shapes({ parts: next, fill }); setParts(next); },
         can: (undo, redo) => setCan({ undo, redo }),
+        refused: () => say(t('Limit reached'), { bad: true }),
         failed: onWrong,
       });
       live.current = hand;
@@ -589,7 +599,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         edge.setTarget({ cell: node.id, port: side });
         redraw(edge, itemOf(edge));
         // Once the graph is done with the press, which chooses what it began on.
-        window.setTimeout(() => { if (!left) { at.resetSelection(node); write(node, true); } });
+        window.setTimeout(() => { if (!left && at.getCellById(node.id)) { at.resetSelection(node); write(node, true); } });
       };
       // A line goes by right angles only while both of its ends are at things.
       // Put back where it was, nothing of it is different and it would keep the way it was drawn anew with.
@@ -781,19 +791,27 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const at = graph.current;
     const from = open.current;
     if (!from) return;
+    const { id, item, fresh } = from;
+    live.current?.catchUp();
+    const cell = at?.getCellById(id);
+    const was = item.text ?? '';
+    const next = text === was ? was : text.trimEnd();
+    // Taken away, and nothing new was typed: it stays away.
+    const back = at && !cell && next !== was && next.trim();
+    // Where the board has no room for it any more, the field stays with what was typed, to be copied or left later. Escape gives it up.
+    if (back && !fits(at, [item.kind]) && !(escaped.current && unplaced.current === id)) {
+      if (unplaced.current !== id) say(t('Limit reached'), { bad: true });
+      unplaced.current = id;
+      return;
+    }
+    unplaced.current = null;
     open.current = null;
     setWriting(null);
     if (!at) return;
-    const { id, item, fresh } = from;
-    live.current!.catchUp();
-    const cell = at.getCellById(id);
-    const was = item.text ?? '';
-    const next = text === was ? was : text.trimEnd();
     // Words with no words are nothing.
     const bare = item.kind === 'text' || item.kind === 'heading';
     if (!cell) {
-      // Nothing new was typed: it stays away.
-      if (next !== was && next.trim() && !putBack({ ...item, text: next }, from)) say(t('Limit reached'), { bad: true });
+      if (back) putBack({ ...item, text: next }, from);
       return;
     }
     if (next === was && !(fresh && bare && !next.trim())) return;
@@ -810,6 +828,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
   /** The dialog stays open until the code is on the board: what was typed is not lost where it cannot go there. */
   const coded = () => {
     const { item, code: next } = coding!;
+    // While the board is away, as when its text is opened anew, nothing can go on it.
+    if (next.trim() && next !== item?.code && !graph.current) return say(t('Failed, try again'), { bad: true });
     if (next.trim()) {
       if (!item) {
         if (!add('html', { code: next })) return;
@@ -826,7 +846,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
     const code = change(cell ? (itemOf(cell) as Node).code! : item.code!);
     if (code.length > LONGEST) throw new Error(t('File too large'));
     if (cell) step(() => redraw(cell, { ...itemOf(cell), code } as Item));
-    else if (graph.current && code !== item.code && !putBack({ ...item, code }, null)) throw new Error(t('Limit reached'));
+    // Also what runs in it saves by this, and keeps what it has where this says no.
+    else if (!graph.current) { if (code !== item.code) throw Object.assign(new Error(t('Failed, try again')), { name: 'Said' }); }
+    else if (code !== item.code && !putBack({ ...item, code }, null)) throw new Error(t('Limit reached'));
   };
   const goInside = (item: Node) => void pageOf(item.code!).then((name) => setInside({
     item,
@@ -852,18 +874,8 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
       redraw(cell, next as unknown as Item);
     }
   }, `look ${run} ${chosen().map((cell) => cell.id).join(' ')}`);
-  /** The drag that was said to go too far, once. */
-  const refused = React.useRef('');
   /** What several things are to be instead, all of them in one step as long as one drag lasts. */
-  const together = (items: Item[], run: string) => {
-    // Sized or turned as one, one of them may end up further out than a board takes. It would be lost, so none of them goes.
-    try { for (const item of items) itemFrom(item, brought.current); } catch {
-      if (refused.current !== run) say(t('Limit reached'), { bad: true });
-      refused.current = run;
-      return;
-    }
-    step((at) => { for (const item of items) { const cell = at.getCellById(item.id); if (cell) redraw(cell, item); } }, run);
-  };
+  const together = (items: Item[], run: string) => step((at) => { for (const item of items) { const cell = at.getCellById(item.id); if (cell) redraw(cell, item); } }, run);
   /** What several things take up together. */
   const spread = (): Area | null => {
     const nodes = chosen().filter((cell) => cell.isNode());
@@ -1070,7 +1082,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {picked && stage && !writing && picked.items.length > 0 && <Inspect key={picked.ids.join(' ')} items={picked.items} area={spread()} onArea={(to, run) => { const from = spread(); if (from) together(scaled(chosen().map(itemOf), from, to), `area ${run} ${picked.ids.join(' ')}`); }} drawn={graph.current?.findViewByCell(picked.ids[0]!)?.container ?? null} stage={stage} onChange={restyled} />}
         {writing && (
           // The key: writing in another one starts over.
-          <WritingField key={writing.id} writing={writing} drawn={graph.current?.findViewByCell(writing.id)?.container ?? null} onWords={(words) => { typed.current = words; }} onDone={written} onEnd={() => stage!.focus({ preventScroll: true })} />
+          <WritingField key={writing.id} writing={writing} drawn={graph.current?.findViewByCell(writing.id)?.container ?? null} onWords={(words) => { typed.current = words; }} onDone={written} onEnd={(escape) => { escaped.current = escape; stage!.focus({ preventScroll: true }); escaped.current = false; }} />
         )}
         {/* Kept or taken back here too: the line at the foot of the page lies under the canvas. */}
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}

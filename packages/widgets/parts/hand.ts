@@ -392,6 +392,8 @@ addEventListener('wheel', (event: WheelEvent) => {
 // --- Words -----------------------------------------------------------------------------------------------
 
 let typing: HTMLInputElement | null = null;
+/** What was typed has nothing left to be written in. */
+let stuck = false;
 function textAt(element: Element, x: number, y: number): Text | null {
   const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let first: Text | null = null;
@@ -415,30 +417,39 @@ function write(node: Text, to: string) {
   type Words = Extract<Change, { op: 'text' }>;
   const change = changeFor(element, (one): one is Words => one.op === 'text' && one.index === index, () => ({ op: 'text', at: signOf(element), index, from, to }));
   change.to = to;
+  laid.take(node);
   // As the widget has it by now, which may be other than what it had when this was first changed.
   if (change.to === from) laid.set(laid.list.filter((one) => one !== change));
   else laid.apply();
 }
 function type(node: Text) {
-  typing?.remove();
+  // What was typed and has no place yet is not thrown away for something else.
+  if (typing) return typing.focus();
   const range = document.createRange();
   range.selectNodeContents(node);
   const box = range.getBoundingClientRect();
   const look = getComputedStyle(node.parentElement!);
   // Lines that are seen stay lines. Where they only end so in the code, they are one line here too.
-  const words = look.whiteSpaceCollapse === 'collapse' ? node.data.trim().replace(/\s+/gu, ' ') : node.data.trim();
+  const words = look.whiteSpaceCollapse === 'collapse' ? node.data.trim().replace(/[ \t\n\r\f]+/gu, ' ') : node.data.trim();
   // Of a field for several lines nothing is asked that one for a single line does not have.
   const input = document.createElement(words.includes('\n') ? 'textarea' : 'input') as HTMLInputElement;
   input.value = words;
   input.style.cssText = `position:absolute;box-sizing:border-box;z-index:4000;left:${box.left - 6}px;top:${box.top - 4}px;width:${Math.max(96, box.width + 48)}px;height:${box.height + 8}px;padding:0 5px;border:1.5px solid #2f80ed;border-radius:6px;background:#fff;color:#1f1e1d;outline:none;user-select:text;-webkit-user-select:text`;
   input.style.font = `${look.fontWeight} ${node.parentElement instanceof SVGElement ? box.height * 0.78 : parseFloat(look.fontSize)}px ${look.fontFamily}`;
+  const element = node.parentElement!;
+  const texts = () => [...element.childNodes].filter((one): one is Text => one.nodeType === Node.TEXT_NODE);
+  const index = texts().indexOf(node);
   const done = (keep: boolean) => {
     if (typing !== input) return;
+    // The widget may have put other words there since. With nothing there to write in, what was typed stays where it is.
+    const there = node.isConnected ? node : element.isConnected ? texts()[index] : undefined;
+    stuck = keep && input.value !== words && !there;
+    if (stuck) return tell();
     typing = null;
     input.remove();
     if (keep && input.value !== words) {
-      const [, lead = '', , tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(node.data)!;
-      write(node, lead + input.value + tail);
+      const [, lead = '', , tail = ''] = /^(\s*)([\s\S]*?)(\s*)$/u.exec(there!.data)!;
+      write(there!, lead + input.value + tail);
     }
     frame();
     tell();
@@ -450,8 +461,7 @@ function type(node: Text) {
     if (event.isComposing) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      done(true);
-      say({ is: 'save' });
+      commands.save!({ do: 'save' });
     }
     if (event.key === 'Enter' && !event.shiftKey) done(true);
     if (event.key === 'Escape') done(false);
@@ -543,6 +553,12 @@ const commands: Record<string, (asked: Asked) => void> = {
     laid.set([]);
     select(null);
   },
+  /** What is being typed is told of first, so that it is saved too, or seen to have no place. */
+  save() {
+    typing?.dispatchEvent(new FocusEvent('blur'));
+    tell();
+    say({ is: 'save' });
+  },
   add({ kind = 'box', text = '' }) {
     remember();
     const n = laid.list.filter((one) => one.op === 'add').length % 6;
@@ -564,7 +580,7 @@ let last = '';
 function tell() {
   fit();
   const at = selected?.getBoundingClientRect();
-  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
+  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length + Number(stuck), stuck, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
   const said = JSON.stringify(state);
   if (said !== last) { last = said; parent.postMessage(JSON.parse(said), '*'); }
 }
@@ -574,7 +590,7 @@ addEventListener('message', (event: MessageEvent<(Asked & { type?: string }) | n
   tell();
 });
 addEventListener('keydown', (event: KeyboardEvent) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); parent.postMessage({ type: TALK, is: 'save' }, '*'); return; }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); return commands.save!({ do: 'save' }); }
   if (typing) return;
   if ((event.key === 'Delete' || event.key === 'Backspace') && selected) commands.delete!({ do: 'delete' });
   else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') commands[event.shiftKey ? 'redo' : 'undo']!({ do: '' });

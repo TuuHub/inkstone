@@ -18,7 +18,8 @@
 // boards are opened, written on and taken out: neither is ever put over the other, and each is one
 // however often it is opened. Not there either: the second opened where it came only after the first
 // had been opened, so that no canvas was opened with both in the text. It goes on in the live map
-// of the first once that one is gone. Not here: a browser that is shut before its picture was taken, which the next one to open the board mends.
+// of the first once that one is gone. There too, the block of the first is moved in the very change
+// that writes other code into it, and the first is taken out in the change that moves the second. Not here: a browser that is shut before its picture was taken, which the next one to open the board mends.
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
 import * as Y from 'yjs';
@@ -276,7 +277,7 @@ export const blocks = test<Act, Record<string, never>, { desk: typeof desk }>({
 // --- Two boards that say they are one ---------------------------------------------------------------
 
 type Twin = 'first' | 'second';
-type Turn = { op: 'open' | 'take'; which: Twin } | { op: 'paste' } | { op: 'change' | 'close'; at: number } | { op: 'time' | 'quiet' };
+type Turn = { op: 'open' | 'take'; which: Twin } | { op: 'paste' | 'rewrite' | 'shift' } | { op: 'change' | 'close'; at: number } | { op: 'time' | 'quiet' };
 interface Sheet { which: Twin; id: string; picture: Picture; unwatch: () => void; closed: boolean }
 
 const WHICH = ['first', 'second'] as const;
@@ -295,7 +296,7 @@ async function twins() {
   const blocks = Object.fromEntries(WHICH.map((which) => [which, widget(srcOf(boardCode({ board: 1, id: 'same', items: [card(which)] })))])) as Record<Twin, Y.XmlElement>;
   // The second may be there from the start, or be pasted in later.
   doc.getXmlFragment('default').push([blocks.first]);
-  return { doc, blocks, sheets: [] as Sheet[], count: 0, taken: new Set<Twin>(), /** The second came only once the first had been opened or was gone. */ late: false, wrong: [] as [string, string][] };
+  return { doc, blocks, sheets: [] as Sheet[], count: 0, taken: new Set<Twin>(), /** The second came only once the first had been opened or was gone. */ late: false, rewritten: false, wrong: [] as [string, string][] };
 }
 type Twins = Awaited<ReturnType<typeof twins>>;
 
@@ -332,6 +333,29 @@ async function turn(world: Twins, step: Turn): Promise<void> {
       world.taken.add(step.which);
       break;
     }
+    case 'rewrite': {
+      // Elsewhere somebody writes into the code of the first, without the board hearing of it, and moves the block: one change, as it comes here.
+      if (world.taken.has('first')) break;
+      const now = JSON.parse(shown(blocks.first)) as Board;
+      const next = widget(srcOf(JSON.stringify({ ...now, items: [...now.items, card(`first-code-${world.count += 1}`)] })));
+      const fragment = doc.getXmlFragment('default');
+      // Where it stood, among the others: of two that say one id the first has it (`boardIds`).
+      const at = fragment.toArray().indexOf(blocks.first);
+      doc.transact(() => { fragment.delete(at, 1); fragment.insert(at, [next]); });
+      blocks.first = next;
+      world.rewritten = true;
+      break;
+    }
+    case 'shift': {
+      // The first is taken out and the second moved, in one change.
+      if (world.taken.has('first') || world.taken.has('second') || !blocks.second.parent) break;
+      const next = widget(String(blocks.second.getAttribute('src')));
+      const fragment = doc.getXmlFragment('default');
+      doc.transact(() => { for (const gone of [blocks.first, blocks.second]) fragment.delete(fragment.toArray().indexOf(gone), 1); fragment.push([next]); });
+      blocks.second = next;
+      world.taken.add('first');
+      break;
+    }
     case 'change': {
       const sheet = sheets[step.at];
       if (!sheet || sheet.closed) break;
@@ -352,6 +376,11 @@ async function turn(world: Twins, step: Turn): Promise<void> {
     case 'quiet': break;
   }
   await answered();
+  // Moved and written into from elsewhere, a board that is open here is still the one block.
+  if (world.rewritten && !world.taken.has('first') && sheets.some((sheet) => sheet.which === 'first') && !sheets.some((sheet) => sheet.closed)) {
+    const all = (doc.getXmlFragment('default').toArray() as Y.XmlElement[]).filter((element) => (JSON.parse(shown(element)) as Board).items.some((item) => item.id === 'first')).length;
+    if (all !== 1) world.wrong.push(['one-board-is-left-one', `${all} blocks of the first`]);
+  }
   // Whatever stands where one of the two stood holds nothing of the other.
   for (const which of WHICH) {
     if (world.taken.has(which) || !blocks[which].parent) continue;
@@ -390,6 +419,21 @@ export const two = test<Turn, Record<string, never>, { desk: typeof pair }>({
     choice<Turn>({ op: 'time' }, 6), choice<Turn>({ op: 'quiet' }), choice<Turn>({ op: 'paste' }, 5),
     ...WHICH.flatMap((which) => [choice<Turn>({ op: 'open', which }, 4), choice<Turn>({ op: 'take', which })]),
     ...[0, 1, 2].flatMap((at) => [choice<Turn>({ op: 'change', at }, 3), choice<Turn>({ op: 'close', at })]),
+  ]),
+  act: (world, step) => { world.hosts.desk.send(step); },
+  reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },
+});
+
+/** And there the block of the first is moved, written into from elsewhere on the way. A test of its own, or the order above would seldom come. */
+export const shifted = test<Turn, Record<string, never>, { desk: typeof pair }>({
+  id: 'board-shifted',
+  maxSteps: STEPS,
+  hosts: { desk: pair },
+  state: () => ({}),
+  choices: (w): Choice<Turn>[] => (w.step >= STEPS - 1 ? [choice<Turn>({ op: 'quiet' })] : [
+    choice<Turn>({ op: 'time' }, 6), choice<Turn>({ op: 'quiet' }), choice<Turn>({ op: 'paste' }, 5), choice<Turn>({ op: 'rewrite' }, 5), choice<Turn>({ op: 'shift' }, 4),
+    choice<Turn>({ op: 'open', which: 'first' }, 6), choice<Turn>({ op: 'take', which: 'second' }),
+    ...[0, 1].flatMap((at) => [choice<Turn>({ op: 'change', at }, 4), choice<Turn>({ op: 'close', at })]),
   ]),
   act: (world, step) => { world.hosts.desk.send(step); },
   reply: (_, __, said) => { for (const [rule, why] of (said ?? []) as [string, string][]) assert(false, rule, why); },

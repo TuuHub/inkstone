@@ -278,6 +278,13 @@ test('a frame with a name of its own is not taken for one that was given none', 
   expect(frames).toHaveLength(2);
 });
 
+test('a frame that was given no name is not one whose id a thing of the same flowchart has', () => {
+  const there = made({ items: [{ id: 'f', kind: 'frame', x: 0, y: 0, text: 'The same' }] }).board;
+  const { board } = changed(there, { mermaid: 'flowchart TD\nsubgraph The same\n  a\nend\nf[Other] --> a' });
+  expect(nodes(board).filter((node) => node.kind === 'frame' && node.id !== 'f')).toHaveLength(1);
+  expect(of(board, 'f').text).toBe('Other');
+});
+
 test('frames drawn around things that are there hold them where they are, or are left out and said to be', () => {
   const { board } = made({ mermaid: 'flowchart LR\n a --> b --> c --> d' });
   const grouped = changed(board, { mermaid: 'flowchart LR\n subgraph one [Prepare]\n  a\n  b\n end\n subgraph two [Model]\n  c\n  d\n end' });

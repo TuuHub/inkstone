@@ -49,3 +49,8 @@ test('a stop that says no place lies between those around it that do, as CSS has
   expect(places('linear-gradient(90deg, red 60%, blue, green 80%)')).toEqual([60, 70, 80]);
   expect(places('linear-gradient(red, blue, tan 40%, pink, gold, red)')).toEqual([0, 20, 40, 60, 80, 100]);
 });
+
+test('one gradient in two tones is two gradients', () => {
+  const id = (tone: string) => /<linearGradient id="([^"]+)"/u.exec(partHtml(item({ kind: 'path', d: 'M0 0L10 10', fill: 'linear-gradient(0deg, var(--hue), #fff)', tone })))![1];
+  expect(id('red')).not.toBe(id('blue'));
+});

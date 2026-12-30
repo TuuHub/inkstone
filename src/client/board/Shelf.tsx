@@ -9,6 +9,7 @@ import { partHtml } from '#board/draw.ts';
 import { GROUPS, sizeOf, type Board, type Group } from '#board/board.ts';
 import { Hang, Segments } from '../ui/ui.tsx';
 import { groupNames, nameFor, wordsFor } from './kinds.ts';
+import { hear } from './pointer.ts';
 
 /** So far a pointer goes before a press is a drag. */
 const SLOP = 5;
@@ -25,16 +26,12 @@ export function Choice({ kind, parts, onPick, onDrag }: { kind: string; parts: B
     // A finger scrolls what these lie in.
     if (!onDrag || event.pointerType === 'touch' || event.button !== 0) return;
     const [x, y] = [event.clientX, event.clientY];
-    const move = (next: PointerEvent) => {
+    waiting.current();
+    const stop = waiting.current = hear(window, event.pointerId, (next) => {
       if (Math.hypot(next.clientX - x, next.clientY - y) < SLOP) return;
       stop();
       onDrag(next);
-    };
-    // A press that the system takes away is let go too.
-    const stop = waiting.current = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', stop);
-    addEventListener('pointercancel', stop);
+    }, () => stop());
   };
   return (
     <div className="ink-shelf-one">

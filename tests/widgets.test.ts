@@ -440,6 +440,35 @@ test('a line whose end an agent makes a line is not dropped with words it was ne
   expect(now().ab.text).toBe('Mine');
 });
 
+test('a line made into a card keeps its words, whatever becomes of its ends', async () => {
+  const { post, canvas, now, name } = await boardPost('Line to card', [card('a', 0), card('b', 300), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'ab', 'Mine'));
+  expect((await change(post, { items: [{ id: 'b', gone: true }, { id: 'ab', kind: 'card', x: 600, y: 0 }] })).error).toBeUndefined();
+  expect(now().ab).toMatchObject({ kind: 'card', text: 'Mine' });
+});
+
+test('a thing named twice in one change is guarded by all that is said of it', async () => {
+  const { post, canvas, now, name } = await boardPost('Named twice', [card('a', 0), card('b', 300), card('c', 600), { id: 'ab', kind: 'line', from: 'a', to: 'b', text: 'Then' }]);
+  await tool('read', { post, widget: name });
+  await canvas((items) => write(items, 'ab', 'Mine'));
+  expect((await change(post, { items: [{ id: 'b', kind: 'line', from: 'a', to: 'c' }, { id: 'b', tone: 'red' }] })).error).toContain('Mine');
+  expect(now().ab.text).toBe('Mine');
+  // Taken away and put again it is a new one, and what comes after goes to that.
+  expect((await change(post, { items: [{ id: 'c', gone: true }, card('c', 900, { text: 'Anew' }), { id: 'c', tone: 'blue' }] })).error).toBeUndefined();
+  expect(now().c).toMatchObject({ x: 900, text: 'Anew', tone: 'blue' });
+});
+
+test('html a person wrote over an agent\'s is what stays when the agent\'s are taken back', async () => {
+  const { post, canvas, now, name } = await boardPost('Coded between', [card('a', 0)]);
+  await change(post, { items: [{ id: 'h', kind: 'html', x: 300, y: 0, code: '<p>One</p>' }] });
+  await canvas((items) => items.map((item) => (item.id === 'h' ? { ...item, code: '<p>Mine</p>' } : item)));
+  await tool('read', { post, widget: name });
+  expect((await change(post, { items: [{ id: 'h', code: '<p>Two</p>' }] })).error).toBeUndefined();
+  expect((await tool('undo', { post })).error).toBeUndefined();
+  expect(now().h?.code).toBe('<p>Mine</p>');
+});
+
 test('what an agent reads after it has sent a change does not count for that change', async () => {
   const { post } = await boardPost('Read late', [card('a', 0, { text: 'Rice\nSalt' })]);
   const [address] = await srcs(post);

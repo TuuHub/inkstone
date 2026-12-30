@@ -6,6 +6,7 @@ import type { Cell, Graph } from '@antv/x6';
 
 import { ROWED } from '#board/rows.ts';
 import type { Node } from '#board/board.ts';
+import { hear } from './pointer.ts';
 
 /** How each kind draws its rows (kinds), by kind. */
 const ROWS: Record<string, string> = { kanban: '.ink-kanban li', list: '.ink-list li' };
@@ -15,7 +16,7 @@ const SLOP = 5;
 const NEAR = 8;
 
 export interface Place { id: string; row: number }
-interface Held extends Place { pointer: number; x: number; y: number; box: boolean; element: HTMLElement; kind: string; /** How the rows read when it was pressed. */ then: string[]; ghost: HTMLElement | null; mark: HTMLElement | null }
+interface Held extends Place { x: number; y: number; box: boolean; element: HTMLElement; kind: string; /** How the rows read when it was pressed. */ then: string[]; ghost: HTMLElement | null; mark: HTMLElement | null }
 
 const inside = (box: DOMRect, x: number, y: number, near = 0) => x >= box.left - near && x <= box.right + near && y >= box.top - near && y <= box.bottom + near;
 
@@ -43,12 +44,18 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
   let boxed = false;
   /** Whether a pointer is down. After a finger is lifted, the graph is told of a press once more, by a mouse that is not there. */
   let pressed = false;
+  /** Which pointer went down last, which is the one a press that the graph tells of is of. */
+  let pointer = 0;
+  /** Stops hearing the one that holds a row. */
+  let release = () => {};
 
   const rowsIn = (cell: Cell, kind: string) => [...graph.findViewByCell(cell)?.container.querySelectorAll<HTMLElement>(ROWS[kind]!) ?? []];
 
   graph.on('node:mousedown', ({ e, node }) => {
     if (!pressed) return;
     boxed = false;
+    // Held by one pointer, a row is not taken by another.
+    if (held) return;
     const { kind } = node.getData<Node>();
     const event = e.originalEvent as PointerEvent | TouchEvent;
     if (!ROWED.has(kind) || event.shiftKey || event.ctrlKey || event.metaKey || ('button' in event && event.button > 0)) return;
@@ -59,7 +66,8 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
     const mark = kind === 'list' ? rows[row]!.querySelector('.check') : null;
     const box = mark !== null && inside(mark.getBoundingClientRect(), x, y, NEAR);
     boxed = box;
-    held = { id: node.id, row, pointer: -1, x, y, box, element: rows[row]!, kind, then: rows.map((one) => one.textContent ?? ''), ghost: null, mark: null };
+    held = { id: node.id, row, x, y, box, element: rows[row]!, kind, then: rows.map((one) => one.textContent ?? ''), ghost: null, mark: null };
+    release = hear(globalThis as unknown as EventTarget, pointer, move, up);
   });
 
   /** Where it would go: before which row of which thing of its kind, and where that shows. */
@@ -79,6 +87,7 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
   };
 
   const drop = () => {
+    release();
     held?.ghost?.remove();
     held?.mark?.remove();
     held?.element.removeAttribute('data-taken');
@@ -105,8 +114,9 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
     if (at) Object.assign(held.mark!.style, { left: `${at.line[0] - from.left}px`, top: `${at.line[1] - from.top}px`, width: `${at.line[2]}px` });
   };
   const up = (event: PointerEvent) => {
-    pressed = false;
     if (!held) return;
+    // Taken away by the system, it does nothing.
+    if (event.type === 'pointercancel') return drop();
     asked.catchUp();
     const { id, row: was, box, ghost, element, kind, then } = held;
     const cell = graph.getCellById(id);
@@ -121,15 +131,15 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
   };
   const down = (event: PointerEvent) => {
     pressed = true;
+    pointer = event.pointerId;
     // A press that is on no thing, as on a line, is on no box.
     boxed = false;
     // A second finger is no drag of a row.
     if (held && event.pointerType === 'touch' && !event.isPrimary) drop();
   };
-  const cancel = () => { pressed = false; drop(); };
-  addEventListener('pointermove', move);
-  addEventListener('pointerup', up);
-  addEventListener('pointercancel', cancel);
+  const lifted = () => { pressed = false; };
+  addEventListener('pointerup', lifted);
+  addEventListener('pointercancel', lifted);
   addEventListener('pointerdown', down, true);
 
   return {
@@ -137,9 +147,8 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { /** Puts on 
     boxed: () => boxed,
     stop: () => {
       drop();
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', cancel);
+      removeEventListener('pointerup', lifted);
+      removeEventListener('pointercancel', lifted);
       removeEventListener('pointerdown', down, true);
     },
   };

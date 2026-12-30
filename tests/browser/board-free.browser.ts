@@ -1,7 +1,9 @@
 // Whatever is no component: drawn by hand, looked after in figures and colours,
 // taken from SVG piece by piece, and held together in groups.
 
-import { add, begin, close, dialogOf, drag, lines, thing, things, writing } from './drawing.ts';
+import type { WebSocketRoute } from '@playwright/test';
+
+import { add, begin, cardOf, close, dialogOf, drag, lines, thing, things, writing } from './drawing.ts';
 import { expect, test, type Page } from './page.ts';
 
 const paths = (page: Page) => dialogOf(page).locator('.ink-path');
@@ -247,6 +249,8 @@ test('a press on the shelf that is taken away drags nothing', async ({ inside: p
   await shelf.getByRole('button', { name: 'Card', exact: true }).evaluate((button) => {
     const say = (name: string, x: number, on: EventTarget) => on.dispatchEvent(new PointerEvent(name, { bubbles: true, pointerId: 7, pointerType: 'pen', button: 0, clientX: x, clientY: 100 }));
     say('pointerdown', 100, button);
+    // A mouse beside the pen drags nothing of what the pen pressed.
+    window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', clientX: 300, clientY: 100 }));
     say('pointercancel', 100, window);
     say('pointermove', 300, window);
   });
@@ -276,4 +280,105 @@ test('a second finger on another handle neither moves nor ends the drag of the f
   await touch('touchMove', [[0, 700, 300]]);
   await touch('touchEnd', []);
   await expect.poll(wide).toBeCloseTo(400, 0);
+});
+
+test('nothing is nudged further out than a board takes', async ({ inside: page }) => {
+  await ready(page);
+  await page.keyboard.press('r');
+  await drag(page, [300, 200], [400, 300]);
+  await look(page, 'X').fill('100000');
+  await look(page, 'X').press('Enter');
+  await dialogOf(page).locator('.hand-stage').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(refusal(page)).toBeVisible();
+  await expect(look(page, 'X')).toHaveValue('100000');
+  await page.keyboard.press('ArrowLeft');
+  await expect(look(page, 'X')).toHaveValue('99999');
+  await expect(things(page)).toHaveCount(1);
+});
+
+test('a frame still to be drawn is dropped with what was held', async ({ inside: page }) => {
+  await ready(page);
+  for (const at of [0, 1]) {
+    await page.keyboard.press('r');
+    await drag(page, [300 + at * 200, 200], [400 + at * 200, 300]);
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.mouse.move(600, 300);
+  await page.mouse.down();
+  await page.mouse.move(620, 320);
+  // Moved, and closed before the next picture of the page. What goes wrong then fails the test (page.ts).
+  await dialogOf(page).evaluate((dialog) => {
+    dialog.querySelector('.ink-hold > i[data-at="1 1"]')!.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 700, clientY: 400 }));
+    dialog.querySelector<HTMLElement>('.hand-close button')!.click();
+  });
+  await expect(dialogOf(page)).toHaveCount(0);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await page.mouse.up();
+});
+
+test('code that is put in or changed while the board is away stays in its dialog', async ({ inside: page }) => {
+  let line: WebSocketRoute | null = null;
+  await page.routeWebSocket(/./u, (here) => { line = here; here.connectToServer(); });
+  await page.reload();
+  await ready(page);
+  const code = page.getByRole('dialog', { name: 'Code' });
+  await add(page, 'HTML');
+  await code.getByRole('textbox', { name: 'Code' }).fill('<p>One</p>');
+  await code.getByRole('button', { name: 'Insert', exact: true }).click();
+  await expect(things(page)).toHaveCount(1);
+  await page.mouse.click(40, 700);
+  await things(page).first().click({ force: true });
+  await dialogOf(page).getByRole('button', { name: 'Code', exact: true }).click();
+  await code.getByRole('textbox', { name: 'Code' }).fill('<p>Two</p>');
+  // Taken away, and the disk does not answer for it from here on: the board stays away.
+  await page.evaluate(() => {
+    const { get } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.get = function (key) { return this.name === 'bodies' ? {} as IDBRequest : get.call(this, key); };
+  });
+  line!.send(JSON.stringify({ type: 'barred', body: 'demo-start' }));
+  await expect(dialogOf(page).locator('.hand-stage .x6-graph')).toHaveCount(0);
+  await code.getByRole('button', { name: 'Update', exact: true }).click();
+  await expect(code.getByText('Failed, try again')).toBeVisible();
+  await expect(code.getByRole('textbox', { name: 'Code' })).toHaveValue('<p>Two</p>');
+});
+
+test('words that find no room to be put back stay in their field', async ({ inside: page, context }) => {
+  test.slow();
+  await ready(page);
+  await page.keyboard.press('t');
+  await page.mouse.click(300, 200);
+  await page.keyboard.type('Mine');
+  await page.keyboard.press('Escape');
+  // As many as a board holds, with the words.
+  // A picture is taken apart into 1500 pieces at most.
+  for (const [pieces, all] of [[1500, 1501], [499, 2000]] as const) {
+    await paste(page, `<svg viewBox="0 0 2000 1000">${Array.from({ length: pieces }, (_, at) => `<rect x="${(at % 50) * 4}" y="${400 + Math.floor(at / 50) * 4}" width="2" height="2" fill="#111"/>`).join('')}</svg>`);
+    await expect(things(page)).toHaveCount(all, { timeout: 90_000 });
+  }
+  await page.mouse.click(40, 700);
+  await page.mouse.dblclick(300, 200);
+  await expect(writing(page)).toBeFocused();
+  await writing(page).fill('Mine, and more');
+
+  // Elsewhere, the words are taken away and their place is filled.
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await cardOf(other).hover();
+  await cardOf(other).getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(things(other)).toHaveCount(2000, { timeout: 60_000 });
+  await things(other).filter({ hasText: 'Mine' }).click({ force: true });
+  await other.keyboard.press('Delete');
+  await expect(things(other)).toHaveCount(1999);
+  await paste(other, '<svg viewBox="0 0 10 10"><rect width="2" height="2" fill="#111"/></svg>');
+  await expect(things(other)).toHaveCount(2000);
+  await expect(thing(page, 'Mine')).toHaveCount(0, { timeout: 60_000 });
+
+  await dialogOf(page).locator('.hand-stage').focus();
+  await expect(refusal(page)).toBeVisible();
+  await expect(writing(page)).toHaveValue('Mine, and more');
+  await writing(page).focus();
+  await page.keyboard.press('Escape');
+  await expect(writing(page)).toHaveCount(0);
 });

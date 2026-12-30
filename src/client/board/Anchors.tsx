@@ -7,6 +7,7 @@ import * as React from 'react';
 import { t } from '#core/shared/words.ts';
 import { cornered, handleMoved, outlineThrough, pointAdded, pointMoved, strokesOf, type Point, type Stroke } from '#board/shape.ts';
 import type { Node } from '#board/board.ts';
+import { hear } from './pointer.ts';
 import type { Signal } from './Seen.tsx';
 
 /** Which point is held: of which line of the outline, and the how-manieth of it. */
@@ -48,24 +49,17 @@ export function Anchors({ graph, view, item, held, onHeld, onChange, onDone }: {
     const begun = [event.clientX, event.clientY];
     let far = false;
     const move = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
       // A press alone moves nothing.
       far ||= Math.hypot(next.clientX - begun[0]!, next.clientY - begun[1]!) > 2;
       if (!far) return;
       const { x, y } = graph.clientToLocal(next.clientX, next.clientY);
       onChange(does(from, [x, y], next), run);
     };
-    const stop = (next: PointerEvent) => {
-      if (next.pointerId !== pointerId) return;
+    const stop = hear(area, pointerId, move, () => {
       dragging.current = null;
-      area.removeEventListener('pointermove', move);
-      area.removeEventListener('pointerup', stop);
-      area.removeEventListener('pointercancel', stop);
+      stop();
       onDone();
-    };
-    area.addEventListener('pointermove', move);
-    area.addEventListener('pointerup', stop);
-    area.addEventListener('pointercancel', stop);
+    });
   };
   const local = (event: React.MouseEvent): Point => { const { x, y } = graph.clientToLocal(event.clientX, event.clientY); return [x, y]; };
   const [stroke, index] = held ?? [-1, -1];

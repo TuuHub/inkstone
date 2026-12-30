@@ -8,6 +8,7 @@ import { t } from '#core/shared/words.ts';
 import { scaled, turned } from '#board/shape.ts';
 import type { Area, Item, Node } from '#board/board.ts';
 import { gesture } from './live.ts';
+import { hear } from './pointer.ts';
 import type { Signal } from './Seen.tsx';
 
 /** Where on the frame each lies, of 1. */
@@ -20,6 +21,9 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
   React.useSyncExternalStore(view.subscribe, view.version);
   /** The handle that a drag has hold of, while one does. Another finger or pen begins nothing then. */
   const dragging = React.useRef<Element | null>(null);
+  /** Drops the drag and what it was still to draw: there is nothing to draw it on once this is gone. */
+  const drop = React.useRef(() => {});
+  React.useEffect(() => () => drop.current(), []);
   const cells = ids.flatMap((id) => { const cell = graph.getCellById(id); return cell?.isNode() ? [cell] : []; });
   const box = cells.length > 1 ? graph.getCellsBBox(cells) : null;
   if (!box) return null;
@@ -48,16 +52,17 @@ export function Hold({ graph, view, ids, items, onChange, onDone }: { graph: Gra
       onChange(over(does(from, now.x - begun.x, now.y - begun.y, last, was), items()), run);
     };
     // Many things take a while to be drawn anew: once for each time that is shown.
-    const move = (next: Event) => { if ((next as PointerEvent).pointerId !== pointerId) return; last = next as PointerEvent; frame ||= requestAnimationFrame(draw); };
-    const stop = (next: Event) => {
-      if ((next as PointerEvent).pointerId !== pointerId) return;
+    const move = (next: PointerEvent) => { last = next; frame ||= requestAnimationFrame(draw); };
+    const stop = hear(handle, pointerId, move, () => {
+      drop.current();
+      draw();
+      onDone();
+    });
+    drop.current = () => {
       dragging.current = null;
       cancelAnimationFrame(frame);
-      draw();
-      for (const [name, heard] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]] as const) handle.removeEventListener(name, heard);
-      onDone();
+      stop();
     };
-    for (const [name, heard] of [['pointermove', move], ['pointerup', stop], ['pointercancel', stop]] as const) handle.addEventListener(name, heard);
   };
   /** With Alt about the middle, and with Shift a corner goes where the pointer goes. */
   const size = (hx: number, hy: number) => (from: Area, dx: number, dy: number, how: PointerEvent, all: Item[]) => {

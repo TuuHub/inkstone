@@ -70,7 +70,9 @@ function keepWords(doc: Y.Doc, name: string, rows: Row[], now: Y.Doc): void {
   };
   // What a person wrote in, and what is theirs and hangs on what goes back.
   for (const id of current.keys()) if (written.has(id) || !put.has(id)) bring(id);
-  const items = [...board.items, ...back].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
+  // What is brought back comes as it stands now, so its code is put right too.
+  const coded = back.map((item) => (codeOf(item) && codes.get(item.id) ? { ...item, code: codes.get(item.id) } : item));
+  const items = [...board.items, ...coded].map((item) => (words.has(item.id) ? { ...item, text: words.get(item.id) || undefined } : item));
   // And what each is a part of.
   const known = { ...readLive(now.getMap(name))?.parts, ...board.parts };
   const parts = { ...board.parts };

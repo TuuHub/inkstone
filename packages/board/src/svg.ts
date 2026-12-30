@@ -28,6 +28,14 @@ function matrixOf(said = ''): Matrix {
   }
   return out;
 }
+/** What a window at (x, y) this large makes of what it shows: `[vx, vy, vw, vh]`, held as `said` (preserveAspectRatio). */
+function shown([vx = 0, vy = 0, vw = 1, vh = 1]: number[], x: number, y: number, wide: number, tall: number, said = ''): Matrix {
+  const [sx, sy] = [wide / vw, tall / vh];
+  const [kx, ky] = /\bnone\b/u.test(said) ? [sx, sy] : Array<number>(2).fill((/\bslice\b/u.test(said) ? Math.max : Math.min)(sx, sy)) as [number, number];
+  const lies = (part: string | undefined) => (part === 'Min' ? 0 : part === 'Max' ? 1 : 0.5);
+  const [, atX, atY] = /x(Min|Mid|Max)Y(Min|Mid|Max)/u.exec(said) ?? [];
+  return [kx, 0, 0, ky, x + (wide - vw * kx) * lies(atX) - vx * kx, y + (tall - vh * ky) * lies(atY) - vy * ky];
+}
 /** How a matrix turns and sizes, where it does nothing else. */
 function plainly([a, b, c, d]: Matrix): { sx: number; sy: number; turn: number } | null {
   const sx = Math.hypot(a, b);
@@ -109,7 +117,11 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
     // What is said of it and what stands in it is gone through each time it is drawn, so also what was handed down.
     // Letters that are said against those around them are worked out here, and handed down as that.
     const letters = out['font-size'];
-    if (letters !== undefined && letters !== handed['font-size']) out['font-size'] = String(lettersOf(letters, Number.parseFloat(handed['font-size'] ?? '') || 16));
+    if (letters !== undefined && letters !== handed['font-size']) {
+      // Read through as often as it is drawn, however little comes of it.
+      spend(letters.length);
+      out['font-size'] = String(lettersOf(letters, Number.parseFloat(handed['font-size'] ?? '') || 16));
+    }
     spend(Object.values(out).reduce((sum, value) => sum + value.length + 1, 0) + tag.inside.reduce((sum, one) => sum + (typeof one === 'string' ? one.length : 1), 0));
     return out;
   };
@@ -292,15 +304,26 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
         if (!to) return;
         const at = times(now, [1, 0, 0, 1, of('x'), of('y')]);
         const { id: _, ...rest } = to.at;
-        walk({ name: to.name === 'symbol' ? 'g' : to.name, at: rest, inside: to.inside }, style, at, opacity, group ?? `${prefix}-use-${items.length + 1}`, deep + 1);
+        // A symbol is a window of its own, as large as whoever uses it says.
+        const size = Object.fromEntries(['width', 'height'].flatMap((name) => (tag.at[name] === undefined ? [] : [[name, tag.at[name]!]])));
+        walk({ name: to.name === 'symbol' ? 'svg' : to.name, at: { ...rest, ...size }, inside: to.inside }, style, at, opacity, group ?? `${prefix}-use-${items.length + 1}`, deep + 1);
         return;
       }
       case 'g': case 'a': case 'svg': case 'switch': {
+        let inner = now;
+        // One within another shows its own picture in its own place. The outermost has been placed already.
+        if (tag.name === 'svg' && deep > 0) {
+          const long = (said: string | undefined, whole: number) => (said === undefined ? whole : said.endsWith('%') ? (Number.parseFloat(said) / 100) * whole : Number.parseFloat(said) || 0);
+          const [bw, bh] = [long(tag.at.width, vw), long(tag.at.height, vh)];
+          const held = numbers(tag.at.viewBox ?? tag.at.viewbox);
+          if (bw <= 0 || bh <= 0) return;
+          inner = times(now, held.length === 4 ? shown(held, of('x'), of('y'), bw, bh, tag.at.preserveAspectRatio) : [1, 0, 0, 1, of('x'), of('y')]);
+        }
         const tags = tag.inside.filter((one): one is Tag => typeof one !== 'string');
         // What is held together is held in the hand together: the outermost, but not the one that holds all of the picture.
         const holds = tag.name === 'g' && !group && tags.length > 1 && (deep > 1 || several);
         const own = holds ? (tag.at.id ?? `${prefix}-group-${items.length + 1}`).slice(0, 80) : group;
-        for (const one of tags) walk(one, style, now, opacity, own, deep + 1);
+        for (const one of tags) walk(one, style, inner, opacity, own, deep + 1);
         return;
       }
       case 'foreignobject': case 'foreignObject': left.add('foreignObject'); return;
@@ -314,13 +337,8 @@ export function fromSvg(root: Tag, { prefix = 'svg', x = 0, y = 0, w, taken = ne
   // Where its window has another shape than what it shows, it stands in it as a browser puts it.
   const [across, high] = [root.at.width, root.at.height].map((said) => /^\s*(\d*\.?\d+)\s*([a-z]*)\s*$/iu.exec(said ?? ''));
   const tall = view.length && across && high && across[2] === high[2] && Number(across[1]) ? (wide * Number(high[1])) / Number(across[1]) : (wide * vh) / vw;
-  const said = root.at.preserveAspectRatio ?? '';
-  const [sx, sy] = [wide / vw, tall / vh];
-  const [kx, ky] = /\bnone\b/u.test(said) ? [sx, sy] : Array<number>(2).fill((/\bslice\b/u.test(said) ? Math.max : Math.min)(sx, sy)) as [number, number];
-  const lies = (part: string | undefined) => (part === 'Min' ? 0 : part === 'Max' ? 1 : 0.5);
-  const [, atX, atY] = /x(Min|Mid|Max)Y(Min|Mid|Max)/u.exec(said) ?? [];
   try {
-    walk({ ...root, at: Object.fromEntries(Object.entries(root.at).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'x' && name !== 'y')) }, {}, [kx, 0, 0, ky, x + (wide - vw * kx) * lies(atX) - vx * kx, y + (tall - vh * ky) * lies(atY) - vy * ky], 1, undefined, 0);
+    walk({ ...root, at: Object.fromEntries(Object.entries(root.at).filter(([name]) => name !== 'width' && name !== 'height' && name !== 'x' && name !== 'y')) }, {}, shown([vx, vy, vw, vh], x, y, wide, tall, root.at.preserveAspectRatio), 1, undefined, 0);
   } catch (error) {
     if (error !== SPENT) throw error;
     left.add('what is drawn over and over');

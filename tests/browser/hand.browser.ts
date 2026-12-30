@@ -233,6 +233,26 @@ test('nothing is done to a widget while it is being saved', async ({ inside: pag
   await expect(dialogOf(page)).toBeHidden();
 });
 
+test('what was typed and has nothing left to be written in is not lost by saving', async ({ inside: page }) => {
+  await bare(page);
+  await put(page, [await widgetOf(page, SQUARE, 'Mine')]);
+  await open(page);
+  const [x, y] = await middle(page, 'Draft');
+  await page.mouse.dblclick(x, y);
+  const there = page.frameLocator('.dialog-hand iframe');
+  await there.getByText('Draft').evaluate((element) => { element.remove(); });
+  await there.locator('input').fill('Final');
+  await saveOf(page).click();
+  await expect(dialogOf(page).getByRole('status')).toHaveText('1 changes no longer have anything to apply to');
+  await expect(saveOf(page)).toBeEnabled();
+  await expect(there.locator('input')).toHaveValue('Final');
+  // Given up, it is in the way of nothing.
+  await there.locator('input').press('Escape');
+  await expect(dialogOf(page).getByRole('status')).toHaveCount(0);
+  await saveOf(page).click();
+  await expect(dialogOf(page)).toBeHidden();
+});
+
 test('a widget that could not be opened closes no other that was opened since', async ({ inside: page }) => {
   await bare(page);
   const [first, second] = [await widgetOf(page, SQUARE, 'First'), await widgetOf(page, SQUARE.replace('Draft', 'Second'), 'Second')];
@@ -269,7 +289,7 @@ test('the bar over what is held stands over its middle', async ({ inside: page }
 
 // --- What runs in the frame, in a page of its own ------------------------------------------
 
-interface Said { is: string; changes?: { list: { op: string; value?: string; to?: string }[] } }
+interface Said { is: string; stuck?: boolean; lost?: number; changes?: { list: { op: string; value?: string; to?: string }[] } }
 /** On what takes hold of things, which lies over all of it. */
 async function press(page: Page, words: string, twice = false): Promise<void> {
   const box = (await page.getByText(words).boundingBox())!;
@@ -289,7 +309,9 @@ async function held(page: Page, body: string): Promise<() => Promise<Said[]>> {
   return heard;
 }
 const ask = (page: Page, what: Record<string, unknown>) => page.evaluate((what) => new Promise<void>((done) => { postMessage({ type: 'inkstone-hand', ...what }, '*'); setTimeout(done, 50); }), what);
-const listOf = async (heard: () => Promise<Said[]>) => (await heard()).filter(({ is }) => is === 'state').at(-1)!.changes!.list;
+/** How all stands, as it was last said. */
+const stateOf = async (heard: () => Promise<Said[]>) => (await heard()).filter(({ is }) => is === 'state').at(-1)!;
+const listOf = async (heard: () => Promise<Said[]>) => (await stateOf(heard)).changes!.list;
 
 test('words that are all there is can be written in, and the key for saving takes them along', async ({ page }) => {
   const heard = await held(page, '<p>Hello</p>');
@@ -422,4 +444,51 @@ test('a line that lies flat, and one that stands upright, is as long as it was d
     await page.mouse.up();
     expect(Math.abs((await long()) - before - 50)).toBeLessThan(3);
   }
+});
+
+test('what the widget moved and sized itself is moved and sized on from there', async ({ page }) => {
+  const at = { tag: 'p', id: 'mid', cls: '', geo: '', text: 'Middle', data: '', path: 'p:0' };
+  const body = '<p id="mid" style="position:absolute;left:200px;top:100px;width:80px;height:40px;margin:0;translate:-50% -50%;scale:2">Middle</p>';
+  const box = () => page.locator('#mid').evaluate((element) => { const { x, y, width, height } = element.getBoundingClientRect(); return [x, y, width, height].map(Math.round); });
+  await laidOver(page, body, []);
+  await page.evaluate(() => { document.documentElement.style.zoom = ''; });
+  const [x, y, width, height] = await box() as [number, number, number, number];
+  await page.evaluate(([at, w]) => { const laid = (window as unknown as { __laid: { width: number; hold(): void; set(list: unknown[]): void } }).__laid; laid.hold(); laid.width = w as number; laid.set([{ op: 'box', at, dx: 30, dy: 10, sx: 1.5, sy: 1 }]); }, [at, 640] as const);
+  // Larger about its middle, which went thirty to the right and ten down.
+  expect(await box()).toEqual([x + 30 - width / 4, y + 10, width * 1.5, height]);
+  await page.evaluate(() => (window as unknown as { __laid: { set(list: unknown[]): void } }).__laid.set([]));
+  expect(await box()).toEqual([x, y, width, height]);
+});
+
+test('what is typed goes into the words that the widget put there meanwhile, and stays where there are none', async ({ page }) => {
+  const heard = await held(page, '<div style="padding:40px"><p>1\u00a0000  USD</p></div>');
+  const words = page.locator('p');
+  await press(page, 'USD', true);
+  // A blank that keeps words together is one of the letters.
+  await expect(page.locator('input')).toHaveValue('1\u00a0000 USD');
+  await words.evaluate((element) => { element.textContent = '2\u00a0000 USD'; });
+  await page.locator('input').fill('1\u00a0000 EUR');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await listOf(heard)).map(({ to }) => to)).toEqual(['1\u00a0000 EUR']);
+  // Also into words that had been changed before.
+  await press(page, 'EUR', true);
+  await words.evaluate((element) => { element.textContent = '3'; });
+  await page.locator('input').fill('4');
+  await page.keyboard.press('Enter');
+  await expect(words).toHaveText('4');
+  await expect.poll(() => stateOf(heard)).toMatchObject({ lost: 0, stuck: false, changes: { list: [{ to: '4' }] } });
+  await press(page, '4', true);
+  await words.evaluate((element) => { element.remove(); });
+  await page.locator('input').fill('Not lost');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('input')).toHaveValue('Not lost');
+  await expect.poll(async () => (await stateOf(heard)).stuck).toBe(true);
+  // Nor does it go when all is saved: the page around is told of it first.
+  await page.keyboard.press('Control+s');
+  await expect(page.locator('input')).toHaveValue('Not lost');
+  await expect.poll(async () => (await heard()).at(-1)!.is).toBe('save');
+  expect((await stateOf(heard)).stuck).toBe(true);
+  await page.locator('input').focus();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('input')).toHaveCount(0);
 });

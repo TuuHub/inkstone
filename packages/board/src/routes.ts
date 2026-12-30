@@ -154,8 +154,8 @@ export function wrapped(text: string): string {
     for (const token of line.match(new RegExp(`${HAN.source}|\\s+|(?:(?!${HAN.source})\\S)+`, 'gu')) ?? []) {
       if (said(out.at(-1)! + token) <= BROADEST) out[out.length - 1] += token;
       else if (said(token) <= BROADEST) { if (token.trim()) out.push(token); }
-      // Longer than a line by itself, it is broken wherever a line is full.
-      else for (const letter of token) { if (said(out.at(-1)! + letter) > BROADEST) out.push(letter); else out[out.length - 1] += letter; }
+      // Longer than a line by itself, it is broken wherever a line is full, though not within a sign made of several, as a flag is.
+      else for (const { segment: letter } of new Intl.Segmenter().segment(token)) { if (said(out.at(-1)! + letter) > BROADEST) out.push(letter); else out[out.length - 1] += letter; }
     }
     return out.map((one) => one.trim()).filter(Boolean).join('\n');
   }).join('\n');
