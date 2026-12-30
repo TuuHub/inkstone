@@ -201,6 +201,7 @@
 .button, .chip { gap: calc(var(--h) / 4); }
 /* Words in a capsule begin where its curve ends. */
 .pill, .chip { --corner: calc(var(--h) / 2); --sides: calc(var(--h) / 2); }
+.pill { position: relative; }
 .chip { --h: var(--size-s); }
 .segments, .field { --h: var(--size-l); }
 

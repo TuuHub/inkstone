@@ -92,9 +92,9 @@ The answer says how to undo it. Keep that line: nothing else does. Know what thi
 
 ## Report a problem
 
-Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened, agree to make it public and press **Send**. It takes no GitHub account. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
+Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened, agree to make it public and press **Send**. It takes no GitHub account. `/report` after your own address opens it too. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
 
-Each of these has a switch, and shows all that goes along while it is on:
+Each of these is added or taken off with a click, and the box shows all that is sent:
 
 - **Device**: the browser, the system, the size of the window, whether it is touched, and the language of the interface.
 - **Deployment**: Docker or Cloudflare, the system, the version of Bun, whether there is HTTPS, and what kind of place the files are in. It has no address and no name in it, and only the owner sees it.

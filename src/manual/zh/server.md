@@ -92,12 +92,12 @@ curl -X POST -H "Authorization: Bearer 你的LINK_KEY" "https://write.example.co
 
 ## 反馈问题
 
-点侧栏底部的问号，选**反馈问题**，写下发生了什么，勾选同意公开，点**发送**。不需要 GitHub 账号。它会在一小时内公开在 [GitHub 的 Issues](https://github.com/TuuHub/inkstone/issues) 里。
+点侧栏底部的问号，选**反馈问题**，写下发生了什么，勾选同意公开，点**发送**。不需要 GitHub 账号。在你的网址后面加上 `/report`，也会直接打开它。它会在一小时内公开在 [GitHub 的 Issues](https://github.com/TuuHub/inkstone/issues) 里。
 
-下面几项各有开关，打开时能看到会发出的全部内容：
+下面几项点一下就能加上或去掉，方框里是会发出的全部内容：
 
-- **设备信息**：浏览器、系统、窗口大小、是否触屏、界面语言。
-- **部署方式**：Docker 还是 Cloudflare、系统、Bun 的版本、是否 HTTPS、文件存在哪一类地方，没有地址和名称。只有所有者能看到这一项。
+- **设备**：浏览器、系统、窗口大小、是否触屏、界面语言。
+- **部署**：Docker 还是 Cloudflare、系统、Bun 的版本、是否 HTTPS、文件存在哪一类地方，没有地址和名称。只有所有者能看到这一项。
 - **日志**：默认关闭。
 
 页面加载失败时，那里也有同样的按钮。

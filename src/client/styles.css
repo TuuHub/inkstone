@@ -374,7 +374,7 @@ svg.logo { border-radius: 0; color: var(--ink); }
 @property --after { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes past { 0% { --before: 0px; --after: 28px; } 12%, 88% { --before: 28px; --after: 28px; } 100% { --before: 28px; --after: 0px; } }
 @supports (animation-timeline: scroll(self inline)) {
-  .head .tabs, .sites > div, .prose table { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
+  .head .tabs, .sites > div, .prose table, .report-along pre { mask-image: linear-gradient(to right, transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self inline); }
   .side-scroll { mask-image: linear-gradient(transparent, #000 var(--before), #000 calc(100% - var(--after)), transparent); animation: past linear both; animation-timeline: scroll(self); }
 }
 .tab-count { margin-left: var(--space-2); color: var(--ink-3); font-variant-numeric: tabular-nums; }
@@ -417,19 +417,27 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .dialog-sure:not(.dialog-lend) form { display: grid; gap: var(--space-2); }
 .dialog-sure:not(.dialog-lend) form input { width: 100%; height: 34px; padding: 0 var(--space-3); border-radius: var(--radius-s); background: var(--hover); }
 .dialog-sure :is(.dialog-in, form) > div:not(.invite, .segments, .invite-reach, .lend-all) { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
-.dialog-report { width: min(460px, calc(100vw - 32px)); }
-.dialog-report .area { min-height: 112px; max-height: 40vh; margin-top: var(--space-3); padding: var(--space-3); overflow-y: auto; }
-.dialog-report p { margin-top: var(--space-1); padding-inline: var(--space-3); color: var(--ink-3); font: var(--font-note); }
-.dialog-report [role='alert'] { color: var(--danger); }
-.dialog-report section { margin-top: var(--space-1); }
-.dialog-report section p { margin-top: calc(var(--space-1) * -1); padding-bottom: var(--space-1); }
-.dialog-report .set-row { min-height: var(--space-10, 40px); padding-inline: var(--space-3) 0; }
-.dialog-report pre { max-height: 120px; margin: var(--space-1) 0 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-s); background: var(--hover); color: var(--ink-2); font: 11px/1.6 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; }
-.dialog-report [data-level='WARN'] { color: var(--warn); }
-.dialog-report [data-level='ERROR'] { color: var(--danger); }
-.dialog-report .agree { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-top: var(--space-3); }
-.dialog-report .agree label { display: flex; align-items: baseline; gap: var(--space-2); color: var(--ink); }
-.dialog-report .agree input { flex: none; margin: 0; translate: 0 1px; accent-color: var(--accent); }
+.dialog-report { width: min(460px, calc(100vw - 32px)); max-height: calc(var(--tall, 100dvh) - var(--space-8)); }
+.dialog-report .dialog-in { overflow-y: auto; overscroll-behavior: contain; }
+.dialog-report .dialog-in > * { flex: none; }
+/* One sheet with all that goes out: their words, and under them what goes along. */
+.dialog-report .field { --corner: var(--radius-m); height: auto; margin-top: var(--space-3); padding: 0; overflow: hidden; }
+.dialog-report .area { min-height: 112px; max-height: 32vh; padding: var(--space-3) var(--space-3) var(--space-2); overflow-y: auto; }
+.report-along { padding: 0 var(--space-3) var(--space-3); color: var(--ink-3); font: var(--font-note); }
+.report-along::before { content: ''; display: block; margin-bottom: var(--space-2); border-top: var(--hair) solid var(--line); }
+.report-along pre { max-height: 112px; margin: var(--space-2) 0 0; overflow: auto; font: 11px/1.6 var(--code); }
+.report-along [data-level='WARN'] { color: var(--warn); }
+.report-along [data-level='ERROR'] { color: var(--danger); }
+.dialog-report .dialog-in > div.pills { justify-content: flex-start; margin-top: var(--space-2); }
+.dialog-report .pill { display: flex; align-items: center; gap: var(--space-1); border: var(--hair) solid var(--line-2); background: none; color: var(--ink-3); font-weight: 450; }
+.dialog-report .pill:hover { background: var(--hover); }
+.dialog-report .pill[aria-pressed='true'] { border-color: transparent; background: var(--hover); color: var(--ink); }
+.agree { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-4); }
+.agree input { flex: none; margin: 0; accent-color: var(--accent); }
+.dialog-report [role='alert'] { margin-top: var(--space-2); color: var(--danger); font: var(--font-note); }
+.dialog-report .dialog-in > div:last-child { flex-wrap: wrap; }
+.dialog-report a { margin-right: auto; align-self: center; color: var(--ink-3); white-space: nowrap; }
+.dialog-report a:hover { color: var(--ink); }
 .blank-ways { display: flex; gap: var(--space-2); }
 .dialog-password { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
 .dialog-password [role='alert'] { color: var(--danger); }
@@ -2757,7 +2765,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
   .issues button { align-items: center; min-height: var(--size-touch); }
   /* Five of them, and of a sixth so much that it is seen to scroll. */
   .still { max-height: calc(5.5 * var(--size-touch)); }
-  .dialog-report .agree label { align-items: center; min-height: var(--size-finger); }
+  .agree { min-height: var(--size-finger); margin-top: var(--space-3); }
   .dialog-sure :is(form, .dialog-in) input:not([type='checkbox']) { height: 40px; padding-inline: var(--space-4); border-radius: 20px; }
   .show-text { border-radius: var(--radius-card); }
   .looks-by .line input { height: var(--size-finger); padding-inline: var(--space-4); border-radius: calc(var(--size-finger) / 2); }

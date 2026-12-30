@@ -43,6 +43,8 @@ export const pages = {
   tag: createRoute({ getParentRoute, path: '/tags/$id' }),
   templates: createRoute({ getParentRoute, path: '/templates' }),
   trash: createRoute({ getParentRoute, path: '/trash' }),
+  /** The list, with the form for a problem over it. */
+  report: createRoute({ getParentRoute, path: '/report' }),
   docs: createRoute({ getParentRoute, path: '/docs/{-$doc}', params: { parse: ({ doc }) => ({ doc: doc ?? 'start' }), stringify: ({ doc }) => ({ doc }) } }),
   /** The same in one language, whatever the browser's is. */
   told: createRoute({ getParentRoute, path: '/docs/$tongue/$doc' }),
@@ -192,6 +194,9 @@ export const showFirst = (post: string | undefined): void => { shownFirst = post
 export const isShownFirst = (post: string | null): boolean => post !== null && post === shownFirst;
 /** The place on a page, for one that is long enough to have any. */
 export const useHash = (): string => useLocation({ select: ({ hash }) => hash });
+
+/** Off the address of the form, once it is closed: whoever reloads or steps back is not asked again. */
+export const leaveReport = (): void => { if (router.history.location.pathname === '/report') go(to.shelf(), 'replace'); };
 
 /** Where the settings and the manual were opened from. */
 const before = { settings: '/', docs: '/' };

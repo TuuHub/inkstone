@@ -20,7 +20,7 @@ import { Rooms } from './Rooms.tsx';
 import { usePrefs } from './prefs.ts';
 import { Posts } from './Posts.tsx';
 import { cameBy, onWay, pass } from './pass.ts';
-import { openReport } from './Report.tsx';
+import { closeReport, openReport } from './Report.tsx';
 import { go, leaveDocs, leaveSettings, leaveTo, openPost, pages, root, router, stepsIn, to, useRoute, type Shelf } from './route.ts';
 import { Settings } from './Settings.tsx';
 import { opensTo } from './settings.ts';
@@ -247,6 +247,12 @@ pages.tag.update({
 });
 pages.templates.update({ component: () => <Templates sideOpen={useSide()} /> });
 pages.trash.update({ component: () => <Trash sideOpen={useSide()} /> });
+pages.report.update({
+  component: () => {
+    React.useEffect(() => { openReport(); return closeReport; }, []);
+    return <List space={MAIN} shelf="all" />;
+  },
+});
 pages.docs.update({ component: () => <DocsPage {...pages.docs.useParams()} sideOpen={useSide()} /> });
 pages.told.update({ component: () => <DocsPage doc={pages.told.useParams().doc} sideOpen={useSide()} /> });
 pages.settings.update({ component: () => <Settings {...pages.settings.useParams()} sideOpen={useSide()} /> });

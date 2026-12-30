@@ -4912,6 +4912,19 @@ test('keeping published status can be tried again just for the posts that were r
   expect(asked.some((url) => url.endsWith('/white-willow/adopt'))).toBe(true);
 });
 
+test('an address opens the form for a problem, once', async ({ inside: page }) => {
+  await page.goto('/report');
+  const form = page.getByRole('dialog', { name: 'Report a problem' });
+  await expect(form.getByRole('textbox')).toBeFocused();
+  await expect(page.locator('.sheet .entry').first()).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await expect(page).toHaveURL(/\/$/u);
+  await page.reload();
+  await expect(page.locator('.side')).toBeVisible();
+  await expect(form).toHaveCount(0);
+});
+
 test('a problem is reported without an account, and nothing goes that was not shown and agreed to', async ({ inside: page }) => {
   const sent: object[] = [];
   let status = 502;
@@ -4925,15 +4938,16 @@ test('a problem is reported without an account, and nothing goes that was not sh
   const send = form.getByRole('button', { name: 'Send' });
   await form.getByRole('textbox').fill('It turns and turns');
   await expect(send).toBeDisabled();
-  await form.getByRole('checkbox', { name: /^Make this and version \S+ public on GitHub$/u }).check();
-  const device = await form.locator('section', { hasText: 'Device' }).locator('p').textContent();
+  await form.getByRole('checkbox', { name: 'Make this public on GitHub' }).check();
+  await expect(form.getByText('Docker, files on disk')).toBeVisible();
+  const device = await form.getByText(/^Chrome /u).textContent();
   expect(device).toMatch(/^Chrome \d+, .+, \d+x\d+ at 1, pointer, en$/u);
   // There is no log in a demo.
-  await expect(form.getByRole('switch', { name: 'Log' })).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Log' })).toHaveCount(0);
   await send.click();
   await expect(form.getByRole('alert')).toBeVisible();
   await expect(form.getByRole('textbox')).toHaveValue('It turns and turns');
-  await form.getByRole('switch', { name: 'Device' }).click();
+  await form.getByRole('button', { name: 'Device' }).click();
   await expect(form.getByText(device!)).toHaveCount(0);
   status = 200;
   await send.click();

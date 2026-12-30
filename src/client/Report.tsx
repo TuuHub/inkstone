@@ -10,13 +10,14 @@ import { MOST, type Report as What } from '#core/shared/report.ts';
 import { t } from '#core/shared/words.ts';
 import { Dialog } from '#ui/Dialog.tsx';
 import { Button } from '#ui/Button.tsx';
-import { SwitchRow } from '#ui/Rows.tsx';
+import { Icon } from '#ui/icons.tsx';
 import { Unfold } from '#ui/Unfold.tsx';
 import about from '../../package.json' with { type: 'json' };
 import { api } from './api.ts';
 import { deviceNow } from './device.ts';
 import { logText, shorter } from './log.ts';
 import { Area } from './parts.tsx';
+import { leaveReport } from './route.ts';
 import { say } from '#ui/Notes.tsx';
 
 /** GitHub turns longer addresses away (414) from some 8,000 on. */
@@ -33,6 +34,7 @@ const listeners = new Set<() => void>();
 const set = (next: typeof open) => { open = next; for (const listener of listeners) listener(); };
 /** `log`: something just broke, and what led there is worth having. */
 export const openReport = (log = false): void => set({ log });
+export const closeReport = (): void => set(null);
 
 /** With so much of the log as still fits into an address. */
 export function formAt({ what, where, log }: What): string {
@@ -45,11 +47,6 @@ export function Report() {
   return now && <Form withLog={now.log} />;
 }
 
-/** What can go along with their words, and is shown as it goes. */
-const Along = ({ name, on, onChange, children }: { name: string; on: boolean; onChange: (on: boolean) => void; children: React.ReactElement }) => (
-  <section><SwitchRow name={name} on={on} onChange={onChange} /><Unfold open={on}>{children}</Unfold></section>
-);
-
 function Form({ withLog }: { withLog: boolean }) {
   const [what, setWhat] = React.useState('');
   const [device, setDevice] = React.useState('');
@@ -59,7 +56,7 @@ function Form({ withLog }: { withLog: boolean }) {
   const [busy, setBusy] = React.useState(false);
   const [wrong, setWrong] = React.useState(false);
   React.useEffect(() => { void deviceNow().then(setDevice); }, []);
-  const close = () => set(null);
+  const close = () => { closeReport(); leaveReport(); };
   const where = [`Inkstone ${about.version}`, along.device && device && `Device: ${device}`, along.server && server && `Server: ${server}`].filter(Boolean).join('\n');
   const report = { what: what.trim(), where, log: along.log ? log : '' };
   const send = async () => {
@@ -75,22 +72,29 @@ function Form({ withLog }: { withLog: boolean }) {
     }
   };
   const byHand = () => { window.open(formAt(report), '_blank', 'noopener'); close(); };
-  const turn = (one: keyof typeof along) => (on: boolean) => setAlong((before) => ({ ...before, [one]: on }));
   return (
     <Dialog label={t('Report a problem')} className="dialog-sure dialog-report" onClose={close}>
       <h2>{t('Report a problem')}</h2>
-      <Area label={t('What happened')} placeholder={t('What happened, and what you expected')} value={what} onChange={setWhat} lines className="field" />
-      {device && <Along name={t('Device')} on={along.device} onChange={turn('device')}><p>{device}</p></Along>}
-      {server && <Along name={t('Deployment')} on={along.server} onChange={turn('server')}><p>{server}</p></Along>}
-      {log && <Along name={t('Log')} on={along.log} onChange={turn('log')}>
-        <pre tabIndex={0}>{log.split(/^/mu).map((line, at) => <span key={at} data-level={/^\S+ (WARN|ERROR) /u.exec(line)?.[1]}>{line}</span>)}</pre>
-      </Along>}
-      {sends && <p className="agree">
-        <label><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t('Make this and version {version} public on GitHub', { version: about.version })}</label>
-        <a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy')}</a>
-      </p>}
+      <section className="field">
+        <Area label={t('What happened')} placeholder={t('What happened, and what you expected')} value={what} onChange={setWhat} lines />
+        <div className="report-along">
+          <p>Inkstone {about.version}</p>
+          <Unfold open={along.device && Boolean(device)}><p>{device}</p></Unfold>
+          <Unfold open={along.server && Boolean(server)}><p>{server}</p></Unfold>
+          <Unfold open={along.log && Boolean(log)}>
+            <pre tabIndex={0}>{log.split(/^/mu).map((line, at) => <span key={at} data-level={/^\S+ (WARN|ERROR) /u.exec(line)?.[1]}>{line}</span>)}</pre>
+          </Unfold>
+        </div>
+      </section>
+      <div className="pills">
+        {([['device', t('Device'), device], ['server', t('Deployment'), server], ['log', t('Log'), log]] as const).map(([id, name, has]) => has && (
+          <button key={id} type="button" className="pill" aria-pressed={along[id]} onClick={() => setAlong((before) => ({ ...before, [id]: !before[id] }))}><Icon name={along[id] ? 'check' : 'plus'} small />{name}</button>
+        ))}
+      </div>
+      {sends && <label className="agree"><input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />{t('Make this public on GitHub')}</label>}
       {wrong && <p role="alert">{t('Not sent. Try again, or continue on GitHub')}</p>}
       <div>
+        {sends && <a href={PRIVACY} target="_blank" rel="noopener">{t('Privacy policy')}</a>}
         <Button kind={sends ? undefined : 'main'} disabled={!report.what} onClick={byHand}>{t('Continue on GitHub')}</Button>
         {sends && <Button kind="main" disabled={busy || !agreed || !report.what} onClick={() => void send()}>{busy ? t('Sending@report') : t('Send')}</Button>}
       </div>
