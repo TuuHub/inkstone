@@ -91,6 +91,12 @@ export class Schedule {
     if (due?.held.length) this.store.set('post', id, { due: { ...due, held: due.held.filter((one) => (by === undefined ? isPerson(one) : one !== by)) } });
   }
 
+  /** They would rather look at what this one did again. */
+  doubt(id: string, by: string): void {
+    const post = this.store.get('post', id);
+    if (post) this.touched(post, by);
+  }
+
   /** Costs nothing while it is nobody's time. */
   async run(now = Date.now()): Promise<void> {
     if (this.running || this.next === null || now < this.next) return;

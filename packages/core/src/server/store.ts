@@ -41,6 +41,8 @@ const plainly = (name: string) => name.normalize('NFKC').trim().toLowerCase();
 /** Once they are this old, versions put by only because time had passed are thinned out to one in so long. */
 const FRESH_MS = 24 * 60 * 60_000;
 const THINNED_MS = 10 * 60_000;
+/** For so long a yes to what an agent did can be taken back. */
+const KEPT_MS = 24 * 60 * 60_000;
 /** The name of a version is a few words. */
 const NAME_LENGTH = 80;
 /** Whoever takes out this much at once has a version from just before, however new the last one is. */
@@ -561,9 +563,12 @@ export class Store {
     return true;
   }
   sweep(changed = false): void {
+    this.letGoKept();
     const old = this.db.transaction(() => this.clear('at <= ?1', this.tooOld()))();
     if (changed || old) for (const listen of this.trashListeners) listen();
   }
+  /** What agents did and somebody kept, once nobody will take that yes back any more. */
+  letGoKept(): void { this.db.query("DELETE FROM agent_edits WHERE kept <> '' AND kept < ?").run(new Date(this.now().getTime() - KEPT_MS).toISOString()); }
   private clear(which: string, value: string): number {
     const posts = this.db.query<{ id: string; top: string }, [string]>(`SELECT id, top FROM trash WHERE model = 'post' AND (${which})`).all(value);
     for (const { id, top } of posts) {

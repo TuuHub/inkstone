@@ -633,6 +633,8 @@ export const zh = {
   'Resolve': '完成',
   'Resolved': '已完成',
   'Rejected': '已拒绝',
+  'Accepted': '已接受',
+  'Kept@changes': '已保留',
   'The text has changed': '原文已改动',
   '{n} skipped, the text has changed': '{n} 处已跳过，原文有改动',
   'Another block': '其他内容块',

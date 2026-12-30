@@ -56,6 +56,15 @@ export function remove(sync: Sync, model: Model, id: string, { along = [], last,
   shut = say(said, { icon: 'trash', action: { label: t('Undo'), run: () => { if (held.back()) { sync.steps.drop(step); back?.(); } } }, onGone: held.done });
 }
 
+/** Says that what agents did in these posts was kept, and how to have it looked over again. */
+export function keeping(sync: Sync, all: { post: string; kept: string | null }[]): void {
+  const done = all.flatMap(({ post, kept }) => (kept ? [{ post, kept }] : []));
+  if (!done.length) return;
+  const back = () => { void Promise.all(done.map(({ post, kept }) => api.unkeep(post, kept))).catch(() => say(t('Failed, try again'), { bad: true })); };
+  const step = sync.steps.add(() => { if (sync.status === 'offline') return false; back(); return true; }, done.length === 1 ? done[0]!.post : undefined);
+  say(t('Kept@changes'), { icon: 'check', action: { label: t('Undo'), steps: true, run: () => { sync.steps.drop(step); back(); } } });
+}
+
 // --- In the order it was done -----------------------------------------------------------
 
 interface Item { meta: Map<unknown, unknown> }

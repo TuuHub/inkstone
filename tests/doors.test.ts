@@ -59,7 +59,7 @@ const PEOPLE: [RegExp, string][] = [
   [/^POST \/api\/version$/u, 'which version runs, after which everything restarts'],
   [/ \/api\/wants\//u, 'the word an agent waits for'],
   [/ \/api\/(?:library$|texts)/u, 'the copy that a new browser keeps'],
-  [/ \/api\/posts\/:id\/(?:keep|dismiss|parts|without)$/u, 'looking over what agents did'],
+  [/ \/api\/posts\/:id\/(?:keep|unkeep|dismiss|parts|without)$/u, 'looking over what agents did'],
   [/^DELETE \/api\/(?:trash|storage\/unused)/u, 'after which nothing brings it back'],
   [/^(?:PUT|DELETE) \/api\/drive$|^POST \/api\/drive\/(?:sign-in|key|key\/safe)$/u, 'where everything is copied to, and the key that opens it'],
   [/\/restore$/u, 'takes back all that anybody did since, and who may do what'],

@@ -32,6 +32,7 @@ interface UndoHistory {
   undoStack: UndoItem[];
   redoStack: UndoItem[];
   stopCapturing: () => void;
+  undo: () => void;
   on: (event: 'stack-item-popped', listen: (event: { stackItem: UndoItem; type: 'undo' | 'redo' }) => void) => void;
   off: UndoHistory['on'];
 }
@@ -133,10 +134,14 @@ export function placeHere(view: EditorView, fragment: Y.XmlFragment, picked?: Ra
   return { ...makePlace(fragment, doc, range), quote: doc.textBetween(range.from, range.to, '\n').slice(0, 2000) };
 }
 
-/** Makes the changes, as one step to undo. Gives back the ones it made. */
-export function takeEdits(view: EditorView, ids: string[]): string[] {
+/**
+ * Makes the changes, as one step to undo. Gives back the ones it made. `back` takes them back, whatever was written
+ * since, and says whether it could; it is null where the text reads as before, so that there is nothing in it to undo.
+ */
+export function takeEdits(view: EditorView, ids: string[]): { made: string[]; back: (() => boolean) | null } {
   const history = historyOf(view.state);
   history?.stopCapturing();
+  const before = history?.undoStack.at(-1);
   const made: string[] = [];
   for (const id of ids) {
     const now = key.getState(view.state)!;
@@ -153,9 +158,25 @@ export function takeEdits(view: EditorView, ids: string[]): string[] {
       made.push(id);
     } catch { /* the text no longer takes it there */ }
   }
-  history?.undoStack.at(-1)?.meta.set(TAKEN, made);
   history?.stopCapturing();
-  return made;
+  const step = history?.undoStack.at(-1);
+  if (!step || step === before) return { made, back: null };
+  step.meta.set(TAKEN, made);
+  return { made, back: () => takeOut(view, step) };
+}
+
+/** Undoes this one step, and leaves those after it. */
+function takeOut(view: EditorView, step: UndoItem): boolean {
+  const history = view.isDestroyed ? undefined : historyOf(view.state);
+  if (!history?.undoStack.includes(step)) return false;
+  const others = history.undoStack.filter((other) => other !== step);
+  const undone = history.redoStack.length;
+  history.stopCapturing();
+  // Alone: where nothing is left of it to undo, the next one would go instead.
+  history.undoStack = [step];
+  history.undo();
+  history.undoStack = others;
+  return history.redoStack.length > undone;
 }
 
 export interface RemarksOptions {

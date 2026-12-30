@@ -637,6 +637,8 @@ export const ja = {
   'Resolve': '解決済みにする',
   'Resolved': '解決済み',
   'Rejected': '却下済み',
+  'Accepted': '承認済み',
+  'Kept@changes': '変更を残しました',
   'The text has changed': '本文が変更されています',
   '{n} skipped, the text has changed': '本文が変更されているため、{n}か所をスキップしました',
   'Another block': '別のブロック',

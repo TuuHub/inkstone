@@ -82,6 +82,32 @@ test('the button in a notice takes its own step back, and leaves none', async ()
   expect(sync.steps.last('undo')).toBeUndefined();
 });
 
+test('what was empty is empty again, and the server takes it', async () => {
+  const { at, tab, sync, id, next } = await begin();
+  const said = sync.createRemark({ post: id, body: id, text: 'Say more', asks: null });
+  await settled(tab);
+  await next();
+  const refused: string[] = [];
+  sync.onRefused((reason) => refused.push(reason));
+  sync.update('post', id, { archivedAt: '2026-01-01T00:00:00.000Z' });
+  await next();
+  sync.update('remark', said, { closed: 'done' });
+  await settled(tab);
+  // It stands beside this post, so whoever writes in that goes back over it as well.
+  expect(sync.steps.last('undo', id)).toBeDefined();
+  expect(sync.steps.last('undo', 'another')).toBeUndefined();
+  sync.steps.undo();
+  sync.steps.undo();
+  await settled(tab);
+  expect(refused).toEqual([]);
+  expect(at.store.get('remark', said).closed).toBeNull();
+  expect(at.store.get('post', id).archivedAt).toBeNull();
+  sync.steps.redo();
+  sync.steps.redo();
+  await settled(tab);
+  expect(at.store.get('remark', said).closed).toBe('done');
+});
+
 test('pages that went along to another space come back with the one above them', async () => {
   const { at, tab, sync, next } = await begin();
   const from = sync.createSpace({ name: 'From', kind: 'notes', sort: 'hand' });

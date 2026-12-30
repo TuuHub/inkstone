@@ -139,7 +139,7 @@ export function useTranslating({ post, lang, editor, reading, writes }: { post: 
     if (had.current.body === body && had.current.offered && !offered) {
       const made = madeOf.get(body);
       madeOf.delete(body);
-      if (made) sync.update('post', post.id, catchUp(lang, made));
+      if (made) sync.update('post', post.id, catchUp(lang, made), true);
     }
     had.current = { body, offered };
   }, [body, offered, lang, post.id, sync]);
