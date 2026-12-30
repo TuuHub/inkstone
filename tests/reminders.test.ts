@@ -244,6 +244,39 @@ describe('a browser', () => {
     return JSON.parse(new TextDecoder().decode(plain.slice(0, -1))) as Any;
   };
 
+  test('a private share asks the owner once and opens For you', async () => {
+    await subscribe();
+    draft('post-one');
+    const { key } = await (await ask('POST', 'posts/post-one/link', {})).json() as { key: string };
+    expect((await ask('PATCH', 'account/prefs', { remind: ['comments'] })).status).toBe(200);
+    const request = (name: string) => ask('POST', `note/${key}/ask`, { name }, '');
+    expect((await request('Leo')).status).toBe(201);
+    await look();
+    expect(pushed).toHaveLength(1);
+    expect((await unsealed(pushed[0]!.body)).notification).toMatchObject({ title: '《春天》', body: 'Leo 申请加入', navigate: `${ORIGIN}/waiting` });
+    await request('Ann');
+    app.knocks.no(app.knocks.waiting().find(({ name }) => name === 'Ann')!.id);
+    await look();
+    expect(pushed).toHaveLength(1);
+    expect((await ask('PATCH', 'account/prefs', { remindJoin: false })).status).toBe(200);
+    expect((await request('Mia')).status).toBe(201);
+    await look();
+    expect(pushed).toHaveLength(1);
+  });
+
+  test('only the owner gets requests to join a space, even when others can write there', async () => {
+    app.auth.setPerson(OWNER, 'Ada', 'one@example.com', undefined);
+    apply('space', 'space-far', { name: 'Far', kind: 'notes', order: 1 }, 'create');
+    const { id } = app.people.invite('two@example.com', { may: 'write', spaces: ['space-far'] }) as { id: string };
+    const theirs = app.auth.startSession(new Request(ORIGIN), id).split(';')[0]!;
+    expect((await subscribe(theirs, 'https://push.example.com/two')).status).toBe(201);
+    await subscribe();
+    app.knocks.ask('space-far', 'guest', 'Leo', null);
+    await look();
+    expect(pushed.map(({ url }) => url)).toEqual(['https://push.example.com/one']);
+    expect((await unsealed(pushed[0]!.body)).notification).toMatchObject({ title: 'Far', body: 'Leo 申请加入' });
+  });
+
   test('gets the words, which nobody on the way can read', async () => {
     expect((await subscribe()).status).toBe(201);
     draft('post-one');

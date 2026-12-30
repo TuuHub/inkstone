@@ -112,11 +112,11 @@ test('an agent can set it for the owner, with leave and for the whole library', 
   expect(Object.keys(properties)).toHaveLength(Object.keys(NEW_PREFS).length - 8);
   // And one for whoever is asked whether they may be changed.
   expect(Object.keys(properties).filter((name) => !GIVEN_NAMES[name])).toEqual([]);
-  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles' } });
-  expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence' });
+  const now = await wren('tools/call', { name: 'set_preferences', arguments: { text_size: 17, post_list: 'titles', join_reminders: false } });
+  expect(now).toMatchObject({ text_size: 17, post_list: 'titles', focus: 'sentence', join_reminders: false, reminders: ['due', 'comments', 'agents'] });
   expect(Object.keys(now).sort()).toEqual(Object.keys(properties).sort());
   const owner = await page();
-  expect(owner.likes()).toMatchObject({ size: 17, list: 'titles', focus: 'sentence' } satisfies Partial<Prefs>);
+  expect(owner.likes()).toMatchObject({ size: 17, list: 'titles', focus: 'sentence', remindJoin: false } satisfies Partial<Prefs>);
   owner.close();
   expect(await wren('tools/call', { name: 'set_preferences', arguments: { line_height: 9 } })).toContain('1.4 to 2.2');
 

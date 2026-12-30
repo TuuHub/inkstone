@@ -108,6 +108,9 @@ function readAttributes(raw: string): { attributes: Given } | { note: Note } {
   }
 }
 
+/** Whether a paragraph's text is a `[!mark …]` and nothing else, right or not. */
+export const isMark = (text: string): boolean => WHOLE_RE.test(text);
+
 /** Checks one paragraph's text. `none` means it is prose, not a directive. */
 export function checkDirective(text: string, rules: Rules): DirectiveCheck {
   const names = Object.keys(rules);

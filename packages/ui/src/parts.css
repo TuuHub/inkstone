@@ -214,6 +214,12 @@
   white-space: nowrap;
 }
 .button-icon { width: var(--h); padding: 0; }
+/* Its keys in the place of its words, for a moment. The words hold the width open. */
+.button-words, .button-keys { display: inline-flex; align-items: center; gap: inherit; transition: opacity var(--fade-out) var(--ease), scale var(--fade-out) var(--ease); }
+.button-keys { position: absolute; inset: 0; justify-content: center; }
+.button:not([data-as-keys]) > .button-keys, .button[data-as-keys] > .button-words { opacity: 0; scale: 0.9; }
+.button-keys .caps { gap: var(--space-half); }
+.button-keys .caps kbd { min-width: 0; padding: 0; background: none; font-size: inherit; }
 .button[data-early][aria-busy] { opacity: 0.5; }
 .button:hover:not(:disabled), .button[aria-expanded='true'], .button[aria-pressed='true'] { background: var(--hover); color: var(--ink); }
 .button:active:not(:disabled) { background: var(--press); }

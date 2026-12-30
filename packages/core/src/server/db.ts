@@ -544,6 +544,14 @@ CREATE TABLE IF NOT EXISTS wants (
   heard_at INTEGER
 ) STRICT;
 
+/* Which posts an agent meant that asked for several to be deleted, by id, for as long as it may still ask what came of it. */
+CREATE TABLE IF NOT EXISTS wanted_together (
+  agent TEXT NOT NULL,
+  input TEXT NOT NULL,
+  posts TEXT NOT NULL,
+  PRIMARY KEY (agent, input)
+) STRICT;
+
 /* What a script asked for with a key of its own, so that the same request sent again counts once. */
 CREATE TABLE IF NOT EXISTS once (
   agent TEXT NOT NULL,

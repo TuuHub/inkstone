@@ -1,6 +1,6 @@
 # Privacy policy
 
-Updated 26 December 2026
+Updated 30 December 2026
 
 We respect your privacy. There are no ads and no analytics here. What you write is used only to run the demo, never to train AI.
 
@@ -18,7 +18,7 @@ We respect your privacy. There are no ads and no analytics here. What you write 
 
 - **Cloudflare** delivers this site, so it sees each request and the IP address it comes from.
 - **Unsplash** gets the words of a picture search, but not who searched. The pictures load from Unsplash itself.
-- **Links you paste** to YouTube, Apple Music or a paper are looked up by our server. A video, song or picture on another site loads from that site.
+- **Links you paste** to a paper, or to music, a film or a podcast, such as on YouTube, Apple Music or QQ Music, are looked up by our server at that site. A video, song or picture on another site loads from that site.
 - **An agent you connect** gets what you let it read. Its maker's policy applies there.
 
 ## On your own server

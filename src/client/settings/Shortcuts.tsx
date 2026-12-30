@@ -62,8 +62,8 @@ function Row({ told, on, onTurn }: { told: Told; on: KeyName | null; onTurn: (na
     <SetRow name={told.label}>
       {own.some((name) => KEYS[name] !== USUAL[name]) && <Button icon="undo" label={t('Restore')} onClick={() => usualKeys(own)} />}
       {own.map((name) => (
-        <button key={name} type="button" className="key-own" aria-label={`${told.label} ${keys(KEYS[name])}`} aria-pressed={on === name} onClick={() => onTurn(on === name ? null : name)}>
-          {on === name ? <Listening name={name} onDone={() => onTurn(null)} /> : <Keys of={KEYS[name]} />}
+        <button key={name} type="button" className="key-own" aria-label={`${told.label} ${keys(KEYS[name]) || t('None')}`} aria-pressed={on === name} onClick={() => onTurn(on === name ? null : name)}>
+          {on === name ? <Listening name={name} onDone={() => onTurn(null)} /> : KEYS[name] ? <Keys of={KEYS[name]} /> : t('None')}
         </button>
       ))}
     </SetRow>

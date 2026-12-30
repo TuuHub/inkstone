@@ -16,6 +16,7 @@ Notifications in Chrome and Edge are delivered by servers of Google and Microsof
 
 - **Drafts due:** at 9 am on the day, in your time zone.
 - **New comments:** one minute after a comment is written. Several comments on one post become one reminder. Discussions that do not involve you are left out.
+- **Requests to join:** the owner can open the reminder to approve or decline access to a post or space in **For you**.
 - **Agent requests:** immediately. Approve or decline in Inkstone.
 
 You are also reminded when a scheduled post is not published on time. This cannot be turned off.
