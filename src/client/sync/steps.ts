@@ -121,8 +121,11 @@ export class Steps {
 
   private apply({ changes }: Step, to: 'was' | 'set', from: 'was' | 'set'): boolean {
     let any = false;
-    // Where one press changed the same thing twice, the first of it is what there was. What came along follows it back.
-    const order = to === 'was' ? [...changes.filter(({ set }) => set).toReversed(), ...changes.filter(({ set }) => !set)] : changes;
+    // Parents must move before their children in both directions. Only edits
+    // to the same record unwind in reverse order.
+    const order = to === 'was'
+      ? [...Map.groupBy(changes, ({ model, id }) => `${model}:${id}`).values()].flatMap((group) => group.reverse())
+      : changes;
     for (const change of order) {
       const record = this.records.read(change.model, change.id);
       const [next, left] = [change[to], change[from]];

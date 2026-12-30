@@ -169,7 +169,7 @@ test('what was empty is empty again, and the server takes it', async () => {
   expect(at.store.get('remark', said).closed).toBe('done');
 });
 
-test('pages that went along to another space come back with the one above them', async () => {
+test.each([true, false])('pages come back under their parent after a move (selected separately: %s)', async (selected) => {
   const { at, tab, sync, next } = await begin();
   const from = sync.createSpace({ name: 'From', kind: 'notes', sort: 'hand' });
   const to = sync.createSpace({ name: 'To', kind: 'notes', sort: 'date' });
@@ -177,7 +177,8 @@ test('pages that went along to another space come back with the one above them',
   const page = sync.createPost({ title: 'Page', space: from, under: top });
   await settled(tab);
   sync.update('post', top, { space: to, under: '', order: 0 });
-  sync.steps.along([{ model: 'post', id: page, was: { space: from, under: top, order: 0 } }]);
+  if (selected) sync.update('post', page, { space: to, under: '', order: 1 });
+  else sync.steps.along([{ model: 'post', id: page, was: { space: from, under: top, order: 0 } }]);
   await next();
   await settled(tab);
   expect(at.store.get('post', page)!.under).toBe('');
