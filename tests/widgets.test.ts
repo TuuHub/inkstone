@@ -517,6 +517,11 @@ test('a thing named twice in one change is guarded by all that is said of it', a
   // Taken away and put again it is a new one, and what comes after goes to that.
   expect((await change(post, { items: [{ id: 'c', gone: true }, card('c', 900, { text: 'Anew' }), { id: 'c', tone: 'blue' }] })).error).toBeUndefined();
   expect(now().c).toMatchObject({ x: 900, text: 'Anew', tone: 'blue' });
+  // It is placed as any new one is, and lies over the rest.
+  await tool('read', { post, widget: name });
+  expect((await change(post, { items: [{ id: 'a', gone: true }, { id: 'a', kind: 'card', text: 'Again' }] })).error).toBeUndefined();
+  expect(now().a.text).toBe('Again');
+  expect(Object.keys(now()).filter((id) => now()[id].kind === 'card').at(-1)).toBe('a');
 });
 
 test('html a person wrote over an agent\'s is what stays when the agent\'s are taken back', async () => {

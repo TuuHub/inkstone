@@ -476,7 +476,8 @@ function type(node: Text) {
 layer.addEventListener('dblclick', (event) => {
   const hit = pick(event.clientX, event.clientY) ?? selected;
   const node = hit && textAt(hit, event.clientX, event.clientY);
-  if (node) type(node);
+  // Words longer than a change can say would be put back as they were as soon as they were written in.
+  if (node && node.data.length <= LONGEST) type(node);
 });
 
 // --- What the page around asks for --------------------------------------------------------------------------

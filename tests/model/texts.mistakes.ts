@@ -10,7 +10,7 @@ const WRITE = 'packages/text/src/yjs.ts';
 export default {
   mistakes: [
     // What the agent says of a card is written over what the owner wrote in it and it never saw.
-    { model: 'board-agent.tear.ts', file: BOARDS, right: 'const meant = against(knew ?? {}, live, together(drawn.said, live));', wrong: 'const meant = against(wordsOf(live), live, together(drawn.said, live));', finds: 'no-word-of-the-owner-is-lost' },
+    { model: 'board-agent.tear.ts', file: BOARDS, right: 'const meant = against(knew ?? {}, live, together(drawn.said));', wrong: 'const meant = against(wordsOf(live), live, together(drawn.said));', finds: 'no-word-of-the-owner-is-lost' },
     // What an earlier change of it learned is taken for what the next one, already sent, was written on.
     { model: 'board-agent.tear.ts', file: BOARDS, right: 'const knew = said === null ? null : had?.(board.id, file) ?? null;', wrong: 'const knew = said === null ? null : reader?.knows(body)(board.id, file) ?? null;', finds: 'no-word-of-the-owner-is-lost' },
     // A card that the agent never read is written over or taken away by it.
