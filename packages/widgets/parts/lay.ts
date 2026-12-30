@@ -150,7 +150,12 @@ function create(): Laid {
     return element;
   }
 
-  const observer = new MutationObserver(() => { stirred = performance.now(); apply(); });
+  const observer = new MutationObserver((records) => {
+    stirred = performance.now();
+    // What the widget wrote in words that show something else is what it says there now, also where it is the very same.
+    for (const { type, target } of records) if (type === 'characterData' && originals.has(target as Text)) originals.set(target as Text, (target as Text).data);
+    apply();
+  });
   const watch = () => observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['style', 'class', 'd', 'x', 'y'] });
   /** What was put somewhere is laid out as wide as it was then, and the whole is shown to scale. */
   function scale() {
@@ -191,7 +196,8 @@ function create(): Laid {
         const node = [...element.childNodes].filter((one): one is Text => one.nodeType === Node.TEXT_NODE)[change.index];
         if (!node || (!taken.has(node) && node.data !== change.from && node.data !== change.to)) { lost.push(change); continue; }
         const { from, to } = change;
-        originals.set(node, node.data === to ? from : node.data);
+        // Of two that say something else there, the first came upon what the widget wrote.
+        if (!originals.has(node)) originals.set(node, node.data === to && !taken.has(node) ? from : node.data);
         taken.add(node);
         node.data = to;
         back.push(() => { if (node.data === to) node.data = originals.get(node) ?? from; originals.delete(node); });
