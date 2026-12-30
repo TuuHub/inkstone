@@ -3,6 +3,7 @@
 
 import { postOfBody } from '../shared/model.ts';
 import type { Watched } from './db.ts';
+import { packedIn } from './packed.ts';
 
 export class Heads {
   private revs = new Map<string, number>();
@@ -19,14 +20,35 @@ export class Heads {
   get all(): ReadonlyMap<string, number> {
     const turn = this.db.turn('bodies', 'body_updates');
     if (this.turn !== turn) {
+      this.order = this.turn === -1 ? this.first() : this.read();
       this.turn = turn;
-      this.order = this.db.query<{ body: string; rev: number }, []>(`
-        SELECT body, MAX(rev) AS rev FROM (SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates) GROUP BY body ORDER BY rev`).all();
       this.revs = new Map();
       this.others = new Map();
       for (const { body, rev } of this.order) this.note(body, rev);
     }
     return this.revs;
+  }
+  private read = () => this.db.query<{ body: string; rev: number }, []>(`
+    SELECT body, MAX(rev) AS rev FROM (SELECT body, rev FROM bodies UNION ALL SELECT body, rev FROM body_updates) GROUP BY body ORDER BY rev`).all();
+  /**
+   * The first time: as they were put by, with what was written since. The latest that was written in a text lies loose
+   * for as long as the text is there, and whoever wipes one lets go of what was put by.
+   */
+  private first(): { body: string; rev: number }[] {
+    if (!this.db.counted) return this.read();
+    const packed = packedIn(this.db);
+    const kept = packed.get<[body: string, rev: number][]>('heads');
+    const late = kept && this.db.query<{ body: string; rev: number }, [number]>('SELECT body, rev FROM body_updates WHERE rev > ? ORDER BY rev').all(kept.upTo);
+    if (!late) {
+      const all = this.read();
+      packed.put('heads', all.at(-1)?.rev ?? 0, all.map(({ body, rev }) => [body, rev]));
+      return all;
+    }
+    const revs = new Map(kept!.it);
+    // The one that was written in last comes last.
+    for (const { body, rev } of late) { revs.delete(body); revs.set(body, rev); }
+    packed.put('heads', late.at(-1)?.rev ?? kept!.upTo, [...revs], late.length);
+    return Array.from(revs, ([body, rev]) => ({ body, rev }));
   }
   private note(body: string, rev: number): void {
     const post = postOfBody(body);

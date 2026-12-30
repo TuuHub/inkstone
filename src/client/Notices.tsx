@@ -7,6 +7,7 @@ import { relay, t } from '#core/shared/words.ts';
 import { api, Refused, type Listener } from './api.ts';
 import { Copied, Group, Line, SetRow as Row } from './parts.tsx';
 import { showWhole } from './settings/parts.tsx';
+import { sure } from '#ui/Over.tsx';
 import { Button, Menu, Pop, say, Unfold } from './ui/ui.tsx';
 
 const failed = () => say(t('Failed, try again'), { bad: true });
@@ -24,6 +25,9 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
       if (error instanceof Refused && error.status === 400) say(error.message === 'inside' ? t('Only the owner can use this address') : t('Already added'), { bad: true }); else failed();
     }
   };
+  const drop = async ({ id, name }: Listener) => {
+    if (await sure(t('Delete “{name}”?', { name }), t('Delete'))) await api.dropListener(space.id, id).then(onLinks, failed);
+  };
   const test = ({ id }: Listener) => void api.testListener(space.id, id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('Delivered'), { bad: Boolean(trouble) }); onLinks(); }, failed);
   return (
     <Group name={t('Notifications')} tail={<Button icon="plus" onClick={() => setAdding(true)}>{t('Add address')}</Button>}>
@@ -36,7 +40,7 @@ export function Notices({ space, listeners, onLinks }: { space: Space; listeners
                 onDone={close}
                 items={[
                   { id: 'test', label: t('Send test'), icon: 'send', run: () => test(listener) },
-                  { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => void api.dropListener(space.id, listener.id).then(onLinks, failed) },
+                  { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => void drop(listener) },
                 ]}
               />
             )}

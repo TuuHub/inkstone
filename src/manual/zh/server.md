@@ -54,7 +54,7 @@ UPDATE_HOOK=/data/update
 
 ### 出问题时
 
-版本下面的**日志**可以复制这个浏览器最近发生的事，附在 [GitHub 的反馈](https://github.com/TuuHub/inkstone/issues)里：打开过哪些页面、怎么打开的、删除了什么、报了什么错。里面有浏览器类型和文章的 ID，没有标题和正文。在你复制之前，它只留在浏览器里。
+版本下面的**日志**可以复制这个浏览器最近发生的事：打开过哪些页面、怎么打开的、删除了什么、报了什么错。每行标有级别：`INFO` 是操作，`WARN` 是服务器没有接受的请求和断开的连接，`ERROR` 是出错的地方。里面有文章的 ID，没有标题和正文。在你复制或发送之前，它只留在浏览器里。
 
 ### 退回上一个版本
 
@@ -89,6 +89,22 @@ curl -X POST -H "Authorization: Bearer 你的LINK_KEY" "https://write.example.co
 - 存储桶里的图片和文件不会退回，之后删掉的仍然是删掉的。
 - 之后本该发出的文章可能会再发一次。
 - 只在 30 天内有效，只记最近五次更新，并且只对带这个功能的版本所做的更新有效。更早的版本做不到。
+
+## 反馈问题
+
+点侧栏底部的问号，选**反馈问题**，写下发生了什么，点**发送**。不需要 GitHub 账号，公开时不带你的名字，其中的邮箱、IP 地址、电话号码、密钥和外部链接会在公开前自动隐去。在你的网址后面加上 `/report`，也会直接打开它。它会在一小时内公开在 [GitHub 的 Issues](https://github.com/TuuHub/inkstone/issues) 里。
+
+下面几项点一下就能加上或去掉，方框里是会发出的全部内容：
+
+- **设备**：浏览器、系统、窗口大小、是否触屏、界面语言。
+- **部署**：Docker 还是 Cloudflare、系统、Bun 的版本、是否 HTTPS、文件存在哪一类地方，没有地址和名称。只有所有者有这一项，发送后同样会公开。
+- **日志**：默认不带，页面加载失败时默认带上。
+
+页面加载失败时，那里也有同样的按钮。
+
+想收到回复，点**去 GitHub 提交**，用自己的账号发，那里不会自动隐去，提交前请看一遍。安全问题请[私下报告](https://github.com/TuuHub/inkstone/security/advisories/new)。
+
+除此之外，Inkstone 不会自动发送任何错误报告。设置 `REPORTS=off` 后，这里只打开 GitHub 的表单。
 
 ## 换网址
 
@@ -125,7 +141,10 @@ docker compose up -d
 | `ASK_INSIDE` | 允许 [AI](ai.md) 访问的内网地址，用逗号分隔，比如 `http://ollama:11434` |
 | `SPEECH_INSIDE` | 允许[朗读](speech.md)访问的内网地址，用逗号分隔，比如 `http://kokoro:8880/v1` |
 | `UPDATES` | 设为 `off`，不再查看有没有[新版本](#更新) |
+| `REPORTS` | 设为 `off`，[反馈问题](#反馈问题)时只打开 GitHub 的表单 |
 | `UPDATE_HOOK`、`UPDATE_TOKEN` | [更新按钮](#在设置里更新)调用的地址（token 可选），或者文件路径 |
+| `MEDIA_GB` | 只用于 Cloudflare：最多存多少 GB 文件，默认 10，这个范围内[不收费](install.md#费用)。设为 `off` 则不限 |
+| `MEDIA_URL` | 只用于 Cloudflare：[存储桶自己的网址](install.md#让图片走自己的网址)，比如 `https://media.example.com` |
 | `S3_ENDPOINT`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY` | 一开始就用[存储桶](storage.md)。需要时再加 `S3_REGION`、`S3_PREFIX`、`S3_PUBLIC_URL` |
 
 用 Docker 时，`compose.yaml` 里还没有的变量，要自己加到 `environment` 下面；已经有的，把值写进 `.env` 就行。

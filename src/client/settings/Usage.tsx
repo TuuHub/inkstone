@@ -13,7 +13,7 @@ import { titleOf, usePosts, useWorld } from '../library.tsx';
 import { Group, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { go, Link, to } from '../route.ts';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
-import { sure } from '#ui/Over.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
 import { Button, Menu, Pop, say, Unfold } from '../ui/ui.tsx';
 import { failed } from './parts.tsx';
 import { KINDS } from './Storage.tsx';
@@ -39,7 +39,7 @@ function Free({ use: { advice, trash } }: { use: Use }) {
   }, [storage, under]);
   const clear = async () => {
     const { files } = advice.unused;
-    if (!await sure(t('Delete {n} unused file?|Delete {n} unused files?', { n: files }), t('Delete'), t('No post or version uses them. Links to them from elsewhere will stop working, and they cannot be restored'))) return;
+    if (!await sureForGood(t('Delete {n} unused file?|Delete {n} unused files?', { n: files }), t('Delete'), t('No post or version uses them. Links to them from elsewhere will stop working, and they cannot be restored'))) return;
     setBusy(true);
     try {
       const gone = await api.clearUnused();
@@ -48,12 +48,17 @@ function Free({ use: { advice, trash } }: { use: Use }) {
     } catch { failed(); }
     setBusy(false);
   };
+  const shrink = async () => {
+    const { files } = advice.pictures;
+    if (!await sure(t('Compress {n} picture?|Compress {n} pictures?', { n: files }), t('Compress'), t('Smaller pictures replace the originals, which are not kept'), undefined, 'main')) return;
+    await api.shrinkPictures().then((next) => heard(ask.storage, next), failed);
+  };
   const large = advice.large.flatMap((one) => { const post = posts.find(({ id }) => id === one.post); return post ? [{ ...one, post }] : []; });
   const rows = [
     (under || advice.pictures.files > 0) && (
       <Row key="pictures" name={t('Large pictures')} icon="image">
         <span className="set-aside">{under ? t('Compressing {done}/{of}', { done: under.done, of: under.of }) : inShort(advice.pictures)}</span>
-        {!under && <Button kind="plain" disabled={Boolean(storage?.moving) || busy} onClick={() => void api.shrinkPictures().then((next) => heard(ask.storage, next), failed)}>{t('Compress')}</Button>}
+        {!under && <Button kind="plain" disabled={Boolean(storage?.moving) || busy} onClick={() => void shrink()}>{t('Compress')}</Button>}
       </Row>
     ),
     advice.unused.files > 0 && owner && (

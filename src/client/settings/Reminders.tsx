@@ -7,9 +7,11 @@ import { REMINDS, type Remind } from '#core/shared/prefs.ts';
 import { relay, t } from '#core/shared/words.ts';
 import { ask, askAgain } from '../answers.ts';
 import { api, Refused, type Way } from '../api.ts';
+import { useWorld } from '../library.tsx';
 import { Copied, Group, Line, NoAnswer, SetRow as Row } from '../parts.tsx';
 import { prefer, usePrefs } from '../prefs.ts';
 import { canPush, forgetHere, isSubscribed, remindHere, wantsHome, whence } from '../reminders.ts';
+import { sure } from '#ui/Over.tsx';
 import { Button, Menu, Pop, say, SwitchRow, Unfold } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
@@ -34,8 +36,9 @@ const refused = (error: unknown) => {
 };
 
 export function Reminders() {
+  const { owner } = useWorld().library;
   const asked = useQuery(ask.reminders);
-  const { remind } = usePrefs();
+  const { remind, remindJoin } = usePrefs();
   const turn = (what: Remind, on: boolean) => prefer({ remind: REMINDS.filter((one) => (one === what ? on : remind.includes(one))) });
   const [adding, setAdding] = React.useState<'bark' | 'hook' | null>(null);
   /** Stays while its row closes. */
@@ -66,7 +69,11 @@ export function Reminders() {
     } catch (error) { refused(error); }
   };
   const test = ({ id }: Way) => void api.testWay(id).then(({ trouble }) => { say(trouble ? relay(trouble) : t('Delivered'), { bad: Boolean(trouble) }); load(); }, failed);
-  const drop = (way: Way) => void (way.here ? forgetHere().catch(() => undefined) : Promise.resolve()).then(() => api.dropWay(way.id)).then(load, failed);
+  const drop = async (way: Way) => {
+    if (!await sure(t('Delete “{name}”?', { name: saidOf(way)[0] }), t('Delete'))) return;
+    if (way.here) await forgetHere().catch(() => undefined);
+    await api.dropWay(way.id).then(load, failed);
+  };
 
   const line = (
     <Line
@@ -125,7 +132,7 @@ export function Reminders() {
                     onDone={close}
                     items={[
                       { id: 'test', label: t('Send test'), icon: 'send', run: () => test(way) },
-                      { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => drop(way) },
+                      { id: 'gone', label: t('Delete'), icon: 'trash', danger: true, run: () => void drop(way) },
                     ]}
                   />
                 )}
@@ -149,6 +156,7 @@ export function Reminders() {
       <Group name={t('Events')}>
         <SwitchRow name={t('Drafts due')} icon="calendar" on={remind.includes('due')} onChange={(on) => turn('due', on)} />
         <SwitchRow name={t('New comments')} icon="comment" on={remind.includes('comments')} onChange={(on) => turn('comments', on)} />
+        {owner && <SwitchRow name={t('Requests to join')} icon="people" on={remindJoin} onChange={(on) => prefer({ remindJoin: on })} />}
         <SwitchRow name={t('Agent requests')} icon="bot" on={remind.includes('agents')} onChange={(on) => turn('agents', on)} />
       </Group>
     </>

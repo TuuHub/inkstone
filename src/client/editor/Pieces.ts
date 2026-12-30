@@ -11,7 +11,7 @@ import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { blockIn, drawFound } from '#core/shared/blocks/draw.ts';
 import { pairsIn } from '#text/directives.ts';
 import { checkDirective } from '#core/shared/text/directives.ts';
-import { changesShown } from '#tiptap/index.ts';
+import { changesShown, editedIn } from '#tiptap/index.ts';
 import { rise } from '../keyboard.ts';
 import { cleanHtml } from './clean.ts';
 import type { EditorHost } from './host.ts';
@@ -89,6 +89,12 @@ export function wayOf(node: ProseMirrorNode, host: PieceHost, asked = false): Wa
 }
 
 const key = new PluginKey<PiecesState>('pieces');
+
+/** Those that are drawn. Of one that was edited the source is shown, as the edits are in that. */
+const seenIn = (state: EditorState): Piece[] => {
+  const pieces = key.getState(state)?.pieces ?? [];
+  return changesShown(state) ? pieces.filter(({ from, to }) => !editedIn(state, from, to)) : pieces;
+};
 
 let count = 0;
 function findPieces(doc: ProseMirrorNode, before: Piece[], host: PieceHost | null, asking: number | null): Piece[] {
@@ -204,7 +210,7 @@ export const Pieces = Extension.create<PieceOptions>({
         view: (view) => {
           views.set(view, mine);
           const settle = () => {
-            const pieces = changesShown(view.state) ? [] : key.getState(view.state)?.pieces ?? [];
+            const pieces = seenIn(view.state);
             const now = host();
             for (const piece of pieces) {
               const at = mine.get(piece.id);
@@ -217,7 +223,10 @@ export const Pieces = Extension.create<PieceOptions>({
           };
           settle();
           return {
-            update: (_, before) => { if (key.getState(before)?.pieces !== key.getState(view.state)?.pieces || changesShown(before) !== changesShown(view.state)) settle(); },
+            update: (_, before) => {
+              const [was, is] = [seenIn(before), seenIn(view.state)];
+              if (was.length !== is.length || is.some((piece, index) => piece !== was[index])) settle();
+            },
             // Also when another plugin joins, and then what is drawn stays in the text and has to go on listening.
             destroy: () => queueMicrotask(() => { if (!view.isDestroyed) return; for (const piece of mine.values()) piece.destroy(); mine.clear(); }),
           };
@@ -225,8 +234,9 @@ export const Pieces = Extension.create<PieceOptions>({
         props: {
           decorations(state) {
             const now = key.getState(state);
-            if (!now?.pieces.length || changesShown(state)) return null;
-            return DecorationSet.create(state.doc, now.pieces.flatMap((piece) => [
+            const pieces = seenIn(state);
+            if (!now || !pieces.length) return null;
+            return DecorationSet.create(state.doc, pieces.flatMap((piece) => [
               Decoration.node(piece.from, piece.to, { class: isOpen(now, state, piece) ? 'ed-source-open' : 'ed-source' }),
               Decoration.widget(piece.to, (view) => draw(view, piece.id), { key: `piece-${piece.id}`, side: -1, ignoreSelection: true, stopEvent: () => true }),
             ]));

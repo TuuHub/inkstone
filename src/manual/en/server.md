@@ -54,7 +54,7 @@ A separate container does the update, and restores the previous version if the n
 
 ### When something goes wrong
 
-**Log** beside the version copies what happened in this browser lately, to go with a [report on GitHub](https://github.com/TuuHub/inkstone/issues): which pages were opened and how, what was deleted, and errors. It has the kind of browser and the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy it.
+**Log** beside the version copies what happened in this browser lately: which pages were opened and how, what was deleted, and errors. Each line has its level: `INFO` for steps, `WARN` for requests the server turned away and lost connections, `ERROR` for what broke. It has the ids of posts in it, but no names and nothing that was written. It stays in the browser until you copy or send it.
 
 ### Back to the version before
 
@@ -89,6 +89,22 @@ The answer says how to undo it. Keep that line: nothing else does. Know what thi
 - Pictures and files in the bucket do not go back. One that was deleted since stays deleted.
 - A post that was to go out since then may go out again.
 - It works for 30 days, for the last five updates, and only for updates made by a version that has this. A version from before cannot do it.
+
+## Report a problem
+
+Press the question mark at the foot of the sidebar, choose **Report a problem**, write what happened and press **Send**. It takes no GitHub account, and your name is not on it. Email addresses, IP addresses, phone numbers, keys and links to other sites are taken out before it is public. `/report` after your own address opens it too. Within an hour it is among the [issues on GitHub](https://github.com/TuuHub/inkstone/issues).
+
+Each of these is added or taken off with a click, and the box shows all that is sent:
+
+- **Device**: the browser, the system, the size of the window, whether it is touched, and the language of the interface.
+- **Deployment**: Docker or Cloudflare, the system, the version of Bun, whether there is HTTPS, and what kind of place the files are in. It has no address and no name in it. Only the owner is offered it, and it is public once they send it.
+- **Log**: left out at first, except after a page did not load.
+
+A page that did not load has the same button.
+
+To get an answer, press **Continue on GitHub** and send it from your own account. Nothing is taken out there, so read it once more before you submit it. Please report a security problem [in private](https://github.com/TuuHub/inkstone/security/advisories/new).
+
+Beyond that, Inkstone sends no error reports by itself. With `REPORTS=off` only the form on GitHub opens here.
 
 ## Move to another address
 
@@ -125,7 +141,10 @@ All of these are optional. On Cloudflare they are vars and secrets.
 | `ASK_INSIDE` | Addresses inside your own network that [AI](ai.md) may ask, separated by commas, such as `http://ollama:11434` |
 | `SPEECH_INSIDE` | Addresses inside your own network that [speech](speech.md) may ask, separated by commas, such as `http://kokoro:8880/v1` |
 | `UPDATES` | `off`: never look for a [newer version](#update) |
+| `REPORTS` | `off`: [reporting a problem](#report-a-problem) only opens the form on GitHub |
 | `UPDATE_HOOK`, `UPDATE_TOKEN` | What the [Update button](#from-the-settings) calls: an address, with an optional token, or a file path |
+| `MEDIA_GB` | On Cloudflare: how many gigabytes of files it takes, 10 if you say nothing, as that much [costs nothing](install.md#what-it-costs). `off`: as many as come |
+| `MEDIA_URL` | On Cloudflare: the [bucket's own address](install.md#pictures-from-an-address-of-their-own), such as `https://media.example.com` |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | A [bucket](storage.md) from the start. `S3_REGION`, `S3_PREFIX` and `S3_PUBLIC_URL` if you need them. |
 
 With Docker, a variable that is not in `compose.yaml` yet has to be added there under `environment`. The values of those that are go into `.env`.

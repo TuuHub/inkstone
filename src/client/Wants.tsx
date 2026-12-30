@@ -7,12 +7,15 @@ import * as React from 'react';
 import { MAIN } from '#core/shared/model.ts';
 import type { Want } from '#core/shared/protocol.ts';
 import { listed, locale, relay, sentence, t, titled } from '#core/shared/words.ts';
+import { answers, ask } from './answers.ts';
 import { api } from './api.ts';
 import { Icon, type IconName } from '#ui/icons.tsx';
+import { asksFor, losesCopies } from './leave.ts';
 import { titleOf, usePosts, useWorld } from './library.tsx';
 import { GIVEN_NAMES } from './names.ts';
 import { Link, to } from './route.ts';
 import { spaceName } from './spaces.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
 import { ago, Button, moment, say } from './ui/ui.tsx';
 
 type World = ReturnType<typeof useWorld>;
@@ -96,6 +99,12 @@ function shown(value: unknown): string {
   return value === null || value === '' ? t('Not set') : typeof value === 'number' ? value.toLocaleString(locale) : text(value);
 }
 
+/** Whether all backups stay. Not where that is not known. */
+const sparesAll = async (given: Want['given']) => {
+  const now = await answers.fetchQuery({ ...ask.backups, staleTime: 0 }).catch(() => null);
+  return now !== null && !losesCopies(now, given);
+};
+
 function Row({ want }: { want: Want }) {
   const world = useWorld();
   usePosts();
@@ -103,7 +112,13 @@ function Row({ want }: { want: Want }) {
   const { said, icon, told, danger } = tell(world, want);
   const rest = Object.entries(want.given).filter(([name, value]) => !told.includes(name) && value !== undefined);
   const post = want.post && world.sync.posts.find(({ id }) => id === want.post);
+  const go = danger ? t('Delete') : t('Allow');
   const answer = async (yes: boolean) => {
+    const comes = yes ? asksFor(want, world.sync.settings.authors) : null;
+    if (comes && !(want.what === 'set_backups' && await sparesAll(want.given))) {
+      const title = t('{what}?@want', { what: said });
+      if (!await (comes.forGood ? sureForGood(title, go, comes.asks) : sure(title, go, comes.asks, undefined, danger ? 'danger' : 'main'))) return;
+    }
     setBusy(yes ? 'yes' : 'no');
     try {
       const came = yes ? await api.sayYes(want.id) : void await api.sayNo(want.id);
@@ -122,7 +137,7 @@ function Row({ want }: { want: Want }) {
         <small data-tip={moment(want.at)}>{sentence([want.agent, ago(want.at)])}</small>
       </div>
       <Button disabled={busy !== null} onClick={() => void answer(false)}>{t('Refuse')}</Button>
-      <Button kind={danger ? 'danger' : 'plain'} disabled={busy !== null} onClick={() => void answer(true)}>{danger ? t('Delete') : t('Allow')}</Button>
+      <Button kind={danger ? 'danger' : 'plain'} disabled={busy !== null} onClick={() => void answer(true)}>{go}</Button>
     </li>
   );
 }

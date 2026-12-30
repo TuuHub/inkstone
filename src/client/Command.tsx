@@ -9,7 +9,7 @@ import { putLink, targetsIn } from './editor/posts.ts';
 import { readAddress } from './editor/Toolbar.tsx';
 import { seek } from './FindBar.tsx';
 import { newTitled } from './conventions.tsx';
-import { archive, copyUrl, newPost } from './actions.ts';
+import { list, pin, archive, copyUrl, newPost } from './actions.ts';
 import { useShell } from './shell.ts';
 import { DOCS } from './Docs.tsx';
 import { Icon, type IconName } from '#ui/icons.tsx';
@@ -19,9 +19,10 @@ import { allows, languageName, ownName, roomOf, titleOf, useKeptPosts, usePosts,
 import { FONT_NAMES } from './look.ts';
 import { PostDot } from './parts.tsx';
 import { prefer, prefs } from './prefs.ts';
-import { go, leaveTo, to, useRoute } from './route.ts';
+import { go, to, useRoute } from './route.ts';
 import { findSettings, openSetting, SECTION_NAMES } from './settings.ts';
 import { KEYS, onPage } from './shortcuts.ts';
+import { openReport } from './Report.tsx';
 import { openShortcuts } from './Shortcuts.tsx';
 import { hitOf, readied } from './search.ts';
 import { beginSmash, endSmash, isSmashing } from './smash.ts';
@@ -89,9 +90,9 @@ export function Command({ onClose }: { onClose: () => void }) {
         return (item.more ?? [item]).map((one) => ({ id: `post-${id}-${one.id}`, name, keys: one.keys, label: one === item ? item.label : `${item.label} › ${one.label}`, words: also, run: () => one.run?.() }));
       })),
       ...(!placed ? [] : [{ id: 'copy', keys: KEYS.copy, name: 'copy', label: t('Copy link'), words: 'copy url link wangzhi fuzhi', run: () => void copyUrl(world, here) } satisfies Act]),
-      ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => sync.update('post', here.id, { featured: !here.featured }) } satisfies Act,
-      { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => sync.update('post', here.id, { visibility: here.visibility === 'public' ? 'unlisted' : 'public' }) } satisfies Act,
-      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => { archive(world, here); leaveTo(to.shelf('all', here.space)); } } satisfies Act]),
+      ...(!writes || !placed ? [] : [{ id: 'feature', keys: KEYS.pin, name: 'pin', label: here.featured ? t('Unpin') : t('Pin'), words: 'featured pin zhiding', run: () => pin(world, here) } satisfies Act,
+      { id: 'list', keys: KEYS.unlisted, name: 'hidden', label: here.visibility === 'public' ? t('Make unlisted') : here.visibility === 'page' ? t('Make a post') : t('Make public'), words: 'unlisted hidden public bugongkai gongkai', run: () => list(world, here) } satisfies Act,
+      ...(here.live || here.archivedAt ? [] : [{ id: 'archive', keys: KEYS.archive, name: 'archive', label: t('Archive'), words: 'archive guidang', run: () => void archive(world, here, true) } satisfies Act]),
       ]),
     ] : []),
     ...(room ? [{ id: 'new', keys: KEYS.create, name: 'compose', label: t('New post'), words: 'new post xinwenzhang xie', run: () => newPost(world, { space: room.id }) } satisfies Act] : []),
@@ -103,6 +104,7 @@ export function Command({ onClose }: { onClose: () => void }) {
     { id: 'help', keys: KEYS.help, name: 'help', label: t('Writing help'), words: 'help syntax markdown yufa bangzhu', run: openHelp },
     ...DOCS.map(([doc, label, name], index): Act => ({ id: `doc:${doc}`, name: index ? name : 'book', label: index ? `${t('Docs')} › ${label}` : t('Docs'), words: 'docs manual help wendang bangzhu', run: () => go(to.doc(doc)) })).slice(0, words ? undefined : 1),
     { id: 'shortcuts', keys: KEYS.guide, name: 'keyboard', label: t('Shortcuts'), words: 'shortcuts keyboard kuaijiejian', run: openShortcuts },
+    { id: 'report', name: 'comment', label: t('Report a problem'), words: 'report problem bug feedback issue fankui wenti 反馈 问题', run: () => openReport() },
     // One that is turned on right here needs no way to where that could be done too.
     ...findSettings(world, query).filter(({ name }) => name !== t('Markdown mode')).map((found): Act => ({ id: `set:${found.section}:${found.name}`, name: found.icon, label: `${SECTION_NAMES[found.section]} › ${found.name}`, words, run: () => openSetting(found) })),
     // What a space is like is on a panel of its own, which its menu opens.

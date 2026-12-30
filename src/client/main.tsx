@@ -21,6 +21,7 @@ import { forgetPrefs, hearPrefs, prefer, prefs, turn } from './prefs.ts';
 import { KIND, onChosen, remember } from './screen.ts';
 import { watchHere } from './reminders.ts';
 import { readyWith } from './pass.ts';
+import { openReport, Report, reportsFrom } from './Report.tsx';
 import { go, root, router, to, useRoute } from './route.ts';
 import { keepPlace, openFirst } from './start.ts';
 import { startFiles } from './sync/files.ts';
@@ -50,6 +51,7 @@ if (folds) { turn(JSON.parse(folds) as string[], true); localStorage.removeItem(
 
 async function openWorld(library: Library, entered = false): Promise<World> {
   keepLog(!library.demo);
+  reportsFrom(library);
   const reader = makeReader(library);
   const sync = await Sync.start(`${window.location.origin.replace('http', 'ws')}/sync`, mender(reader.schema), library.person?.id);
   sync.onPrefs(hearPrefs);
@@ -178,7 +180,7 @@ if (import.meta.env.PROD && !lent && 'serviceWorker' in navigator) {
 
 document.documentElement.lang = tongue;
 /** Where not even the frame of the app can be drawn. What was written is kept, and is there the next time. */
-const Broken = () => <div className="blank"><p>{t('Did not load')}</p><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div>;
+const Broken = () => <div className="blank"><p>{t('Did not load')}</p><div className="blank-ways"><Button onClick={() => openReport(true)}>{t('Report a problem')}</Button><Button kind="plain" onClick={() => window.location.reload()}>{t('Try again')}</Button></div></div>;
 root.update({ component: Root, errorComponent: Broken });
 if (!lent) keepPlace();
 watchKeyboard();
@@ -189,6 +191,7 @@ createRoot(document.getElementById('root')!, { onCaughtError: (error) => { conso
   <QueryClientProvider client={answers}>
     {lent ? <GuestPage of={lent} /> : <RouterProvider router={router} />}
     <Over />
+    <Report />
     <Notes />
   </QueryClientProvider>,
 );

@@ -12,13 +12,14 @@ import { Ask } from '../Docs.tsx';
 import { Icon } from '#ui/icons.tsx';
 import { sure } from '#ui/Over.tsx';
 import { allows, usePosts, useWorld } from '../library.tsx';
+import { deviceNow } from '../device.ts';
 import { logText } from '../log.ts';
 import { dropped } from '#import/drop.ts';
 import type { Imported, Shelf } from '../outside/import.ts';
 import { Comes, Group, SetRow as Row } from '../parts.tsx';
 import { SpaceIcon, spaceName, useSpaces } from '../spaces.tsx';
 import { late, renewSoon } from '../sync/renew.ts';
-import { Button, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
+import { Button, CopyButton, Menu, NARROW, Pic, Pics, Pop, say, SwitchRow, useMedia } from '../ui/ui.tsx';
 import { bring } from './bring.ts';
 import { failed } from './parts.tsx';
 import { Backups } from './Copies.tsx';
@@ -95,6 +96,7 @@ const resultOf = (done: Imported, left: Shelf['left']): string => sentence([
   ...(done.numbered.length ? [t('New address: {names}', { names: listed(done.numbered) })] : []),
   ...(done.closed ? [t('{n} restricted, now a draft|{n} restricted, now drafts', { n: done.closed })] : []),
   ...(done.away ? [t('{n} file still at the old site|{n} files still at the old site', { n: done.away })] : []),
+  ...(done.full ? [t('Storage full')] : []),
   ...(left && left.pages + left.comments ? [t('Left out: {names}', { names: listed([
     ...(left.pages ? [t('{n} empty page|{n} empty pages', { n: left.pages })] : []),
     ...(left.comments ? [t('{n} comment|{n} comments', { n: left.comments })] : []),
@@ -194,7 +196,6 @@ function Runs() {
     if (!newer || !await sure(t('Update to {version}?', { version: newer.version }), t('Update'), about, undefined, 'main')) return;
     await api.update().then((next) => heard(ask.runs, next), failed);
   };
-  const copy = () => void navigator.clipboard.writeText(logText()).then(() => say(t('Copied')), () => say(t('Failed, try again'), { bad: true }));
   return (data || !demo) && (<>
     <Comes of={asked} />
     <Group name={t('Version')} about={<Ask of="server" at="Update" />}>
@@ -210,7 +211,7 @@ function Runs() {
             : data.asked && <span className="set-aside">{t('Up to date')}</span>}
         </Row>
       )}
-      {!demo && <Row name={t('Log')} icon="ordered"><Button kind="plain" onClick={copy}>{t('Copy')}</Button></Row>}
+      {!demo && <Row name={t('Log')} icon="ordered"><CopyButton kind="plain" icon={null} text={async () => `Inkstone ${data?.now ?? ''}, ${await deviceNow()}\n\n${logText()}`}>{t('Copy')}</CopyButton></Row>}
     </Group>
   </>);
 }

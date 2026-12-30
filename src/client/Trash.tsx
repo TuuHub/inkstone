@@ -9,11 +9,11 @@ import { sentence, t, titled } from '#core/shared/words.ts';
 import { api } from './api.ts';
 import { Head, useLarge } from './Head.tsx';
 import { allows, nameOf, useSpaces, useStatus, useWorld } from './library.tsx';
-import { note } from './log.ts';
+import { warn } from './log.ts';
 import { go, to } from './route.ts';
 import { rowKeys } from './shortcuts.ts';
 import { SpaceIcon } from './spaces.tsx';
-import { openMenu, sure } from '#ui/Over.tsx';
+import { openMenu, sureForGood } from '#ui/Over.tsx';
 import { NARROW, useMedia, ago, Button, moment, say, type MenuItem } from './ui/ui.tsx';
 
 const NONE: Thrown[] = [];
@@ -27,7 +27,7 @@ const nameIn = ({ title }: Thrown) => title.trim() || t('Untitled');
 const failed = () => say(t('Failed, try again'), { bad: true });
 const restore = ({ id }: Thrown) => api.bringBack(id).then(() => say(t('Restored'), { action: { label: t('Open'), run: () => go(to.post(id)) } }), failed);
 const deleteForGood = async (one: Thrown) => {
-  if (await sure(t('Delete {title} for good?', { title: titled(nameIn(one)) }), t('Delete'), one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : undefined)) await api.forget(one.id).catch(failed);
+  if (await sureForGood(t('Delete {title} for good?', { title: titled(nameIn(one)) }), t('Delete'), one.along ? t('With {n} page under it|With {n} pages under it', { n: one.along }) : undefined)) await api.forget(one.id).catch(failed);
 };
 
 export function Trash({ sideOpen }: { sideOpen: boolean }) {
@@ -45,7 +45,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
   const [middle, large] = useLarge(t('Trash'));
   const empty = async () => {
     const all = trash.filter(clears);
-    if (await sure(t('Empty the trash?'), t('Empty'), t('{n} is deleted for good|{n} are deleted for good', { n: all.reduce((sum, { along }) => sum + along + 1, 0) }))) await api.emptyTrash().catch(failed);
+    if (await sureForGood(t('Empty the trash?'), t('Empty'), t('{n} is deleted for good|{n} are deleted for good', { n: all.reduce((sum, { along }) => sum + along + 1, 0) }))) await api.emptyTrash().catch(failed);
   };
   return (
     <>
@@ -82,7 +82,7 @@ export function Trash({ sideOpen }: { sideOpen: boolean }) {
 export function NoPost({ id }: { id: string }) {
   const thrown = useTrash().find((one) => one.id === id);
   const offline = useStatus() === 'offline';
-  React.useEffect(() => note('no such post', id), [id]);
+  React.useEffect(() => warn('no such post', id), [id]);
   if (!thrown) return <div className="blank" data-late=""><p>{t('No such post')}</p><Button kind="plain" onClick={() => go(to.shelf())}>{t('All posts')}</Button></div>;
   return (
     <div className="blank" data-late="">

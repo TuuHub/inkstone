@@ -249,7 +249,15 @@ export class PieceView {
 
   private size(height: number): void {
     const tall = Math.ceil(height);
-    if (!this.frame || !tall) return;
+    if (!this.frame) return;
+    if (!tall) {
+      // Nothing came of it but the reason, which stands under the source.
+      if (this.answer?.problem) {
+        this.frame.style.height = '0';
+        this.dom.dataset.state = 'plain' satisfies PieceState;
+      }
+      return;
+    }
     this.frame.style.height = `${tall}px`;
     this.dom.dataset.state = 'shown' satisfies PieceState;
     if (tall === this.tall) return;

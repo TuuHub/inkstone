@@ -12,11 +12,11 @@ import { tongue } from '../../core/src/shared/words.ts';
 import '../src/style.css';
 import tokens from '../src/tokens.css?raw';
 import './gallery.css';
-import { Button, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SetRow, Slide, speak, sure, Switch, SwitchRow, useMedia, type MenuItem } from '../src/index.ts';
+import { Button, CopyButton, Choose, Colour, DayTime, Emojis, GlassBar, Group, Icon, ICONS, Keys, Menu, NARROW, Notes, openMenu, Over, Pic, pickDay, Picker, Pics, Pop, say, Segments, SENDS, SetRow, Slide, speak, sure, sureForGood, Switch, SwitchRow, useMedia, useSends, type MenuItem } from '../src/index.ts';
 
 const zh = tongue === 'zh';
 const w = (en: string, han: string) => (zh ? han : en);
-if (zh) speak({ locale: 'zh', time: '时间', hour: '时', minute: '分', before: '往前', after: '往后', then: '再按', cancel: '取消', actions: '操作', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
+if (zh) speak({ locale: 'zh', time: '时间', hour: '时', minute: '分', before: '往前', after: '往后', then: '再按', cancel: '取消', actions: '操作', copied: '已复制', failed: '操作失败，请重试', icon: '图标', emoji: '其他表情', none: '无', shade: '深浅', hue: '色相', hex: '色值', dropper: '从屏幕取色' });
 const NAMES = [...new Set([...tokens.matchAll(/^ {2}--([\w-]+):/gmu)].map(([, name]) => name!))];
 const called = (start: string) => NAMES.filter((name) => name.startsWith(`${start}-`));
 const COLOURS = [...tokens.matchAll(/^ {2}--([\w-]+): (?:light-dark\((?:#|rgb)|var\(--(?:ink|page)\)|color-mix)/gmu)].map(([, name]) => name!);
@@ -47,6 +47,8 @@ function Gallery() {
   const [query, setQuery] = React.useState('');
   const [wide, setWide] = React.useState(36);
   const [at, setAt] = React.useState('measures');
+  const [said, setSaid] = React.useState('');
+  const sends = useSends(() => setSaid(''));
   const narrow = useMedia(NARROW);
   const show = (id: string) => { setAt(id); document.getElementById(id)!.scrollIntoView(); };
   React.useLayoutEffect(() => {
@@ -82,7 +84,9 @@ function Gallery() {
         <div className="shown">
           <Button>{w('Share', '分享')}</Button><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button>
           <Button kind="danger">{w('Delete', '删除')}</Button><Button kind="main" disabled>{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} />
+          <CopyButton kind="main" icon="link" text="https://example.com">{w('Copy link', '复制链接')}</CopyButton><CopyButton label={w('Copy', '复制')} text="https://example.com" />
         </div>
+        <div className="shown"><textarea className="field" rows={3} aria-label={w('Comment', '批注')} placeholder={w('Write a word and press Enter', '写几个字，按回车')} value={said} onChange={(event) => setSaid(event.target.value)} onKeyDown={sends.onKeyDown} /><Button kind="main" shortcut={SENDS} asKeys={sends.asKeys} disabled={!said.trim()} onClick={() => setSaid('')}>{w('Send', '发送')}</Button></div>
       </Part>
       <Part name={w('One height, all the rest', '由高度决定其余')}><ul className="measures">{['size-s', 'size-m', 'size-l', 'size-finger', 'size-touch'].map((name) => <li key={name}><code>{name}</code><span className="beside" style={{ '--h': `var(--${name})` } as React.CSSProperties}><Button kind="plain" icon="eye">{w('Preview', '预览')}</Button><Button kind="main">{w('Publish', '发布')}</Button><Button icon="more" label={w('More', '更多')} /></span></li>)}</ul></Part>
       <Part name={w('Choosing', '选择')}>
@@ -109,6 +113,7 @@ function Gallery() {
           <Pop label={w('Emoji', '表情')} button={(props) => <Button kind="plain" {...props}>{mark || w('Emoji', '表情')}</Button>}>{(close) => <div className="held"><Emojis of={['🌧️', '☂️', '🪣', '🌿', '📄', '✍️', '📚', '🗓️']} value={mark} onPick={setMark} onDone={close} /></div>}</Pop>
           <Button kind="plain" onClick={() => void pickDay(w('Publish on', '发布日期'), new Date().toISOString().slice(0, 10))}>{w('Day', '日期')}</Button>
           <Button kind="plain" onClick={() => void sure(w('Delete “Rain Check”?', '删除「听雨」？'), w('Delete', '删除'), w('It stays in the trash for 30 days', '三十天内可以在回收站找回'))}>{w('Question', '确认')}</Button>
+          <Button kind="plain" onClick={() => void sureForGood(w('Empty the trash?', '清空回收站？'), w('Empty', '清空'), w('3 are deleted for good', '将彻底删除 3 篇'))}>{w('For good', '无法恢复')}</Button>
           <Button kind="plain" onClick={() => void say(w('Deleted', '已删除'), { icon: 'trash', action: { label: w('Undo', '撤销'), run: () => {} } })}>{w('Notice', '通知')}</Button>
           <Button kind="plain" onClick={() => void say(w('Offline, kept on this device', '没有连上，已保存在本机'), { bad: true })}>{w('Trouble', '出错')}</Button>
         </div>

@@ -122,6 +122,9 @@
     "bytes": {
      "type": "number"
     },
+    "most": {
+     "type": "number"
+    },
     "kinds": {
      "type": "object",
      "properties": {
@@ -1786,6 +1789,9 @@
    "properties": {
     "markdown": {
      "type": "string"
+    },
+    "player": {
+     "type": "string"
     }
    },
    "required": [
@@ -2898,6 +2904,12 @@
     "floating_tools": {
      "type": "boolean"
     },
+    "agent_changes": {
+     "type": "boolean"
+    },
+    "join_reminders": {
+     "type": "boolean"
+    },
     "reminders": {
      "type": "array",
      "items": {
@@ -2943,6 +2955,12 @@
        ]
       },
       "bullets": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "choose": {
        "type": [
         "string",
         "null"
@@ -3244,6 +3262,8 @@
     "smart_punctuation",
     "full_width_signs",
     "floating_tools",
+    "agent_changes",
+    "join_reminders",
     "reminders",
     "shortcuts",
     "author"

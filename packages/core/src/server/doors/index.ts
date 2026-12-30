@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { methodNotAllowed } from 'hono/method-not-allowed';
 
 import type { House } from '../app.ts';
+import { isSpent } from '../db.ts';
 import { mediaHeaders } from '../files.ts';
 import { drawnIn } from '../../shared/face/address.ts';
 import { answerMcp, comesFromElsewhere } from '../mcp.ts';
@@ -31,6 +32,8 @@ export function doors(house: House): Hono<Env> {
   const app = new Hono<Env>({ strict: false });
 
   app.onError((error, { req }) => {
+    // Whoever stands in front says until when.
+    if (isSpent(error)) throw error;
     console.error(req.method, req.path, error);
     return no(500);
   });

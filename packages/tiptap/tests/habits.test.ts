@@ -60,6 +60,33 @@ test('a list may count with brackets, and a heading may be deeper than there are
   editor.destroy();
 });
 
+test('the sign of a list that is typed again before the next item is not said twice', () => {
+  const list = (tag: string, ...items: string[]) => `<${tag}>${items.map((words) => `<li><p>${words}</p></li>`).join('')}</${tag}>`;
+  expect(typed('- a\n- b\n* c')).toBe(list('ul', 'a', 'b', 'c'));
+  expect(typed('1. a\n2) b\n3） c')).toBe(list('ol', 'a', 'b', 'c'));
+  expect(typed('4. a\n5. b')).toBe('<ol start="4"><li><p>a</p></li><li><p>b</p></li></ol>');
+  expect(typed('1、 a\n2、 b\n3。 c')).toBe(list('ol', 'a', 'b', 'c'));
+  expect(typed('[] a\n[] b\n[x] c\n- [ ] d\n【】 e')).toBe(tasks(task('a'), task('b'), task('c', true), task('d'), task('e')));
+  expect(typed('- [ ] a\n- [x] b')).toBe(tasks(task('a'), task('b', true)));
+  expect(typed('- a\n⇥- b')).toBe('<ul><li><p>a</p><ul><li><p>b</p></li></ul></li></ul>');
+  // A bullet can still turn into something to do.
+  expect(typed('- a\n- [ ] b')).toBe(`${list('ul', 'a')}${tasks(task('b'))}`);
+  // Another number, another kind of list and the middle of a line are what they say.
+  expect(typed('1. a\n7. b')).toBe(list('ol', 'a', '7. b'));
+  expect(typed('- a\n2. b')).toBe(list('ul', 'a', '2. b'));
+  expect(typed('1. a\n- b')).toBe(list('ol', 'a', '- b'));
+  expect(typed('- a\nb - c')).toBe(list('ul', 'a', 'b - c'));
+});
+
+test('a sign that was meant comes back with one step', () => {
+  const editor = new Editor({ element: document.createElement('div'), extensions: all() });
+  type(editor, '- a\n- ');
+  expect(editor.getHTML()).toBe('<ul><li><p>a</p></li><li><p></p></li></ul>');
+  editor.commands.undoInputRule();
+  expect(editor.getHTML()).toBe('<ul><li><p>a</p></li><li><p>- </p></li></ul>');
+  editor.destroy();
+});
+
 test('three backticks end the code they began', () => {
   expect(typed('```js\nlet a\n```\nb')).toBe('<pre><code>let a</code></pre><p>b</p>');
   // Markdown is full of such lines.

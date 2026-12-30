@@ -10,7 +10,7 @@ import { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { wordsOf } from '../shared/checks.ts';
 import { whyNotAnswer, asAnswer, describeField, fieldsFor, fieldsOf, ownKey } from '../shared/fields.ts';
 import { behindOf, madeFrom, marksOf } from '../shared/behind.ts';
-import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, PAYWALLS, postOfBody, SETTINGS, slugify, STAGES, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
+import { authorsOf, bodyId, firstOf, hasSteps, inLang, isByHand, isDeferred, isKeptBack, isPerson, KEPT_AS, langField, langsOf, MAIN, NEW_POST, newLangs, PAYWALLS, postOfBody, SETTINGS, slugify, STAGES, topmost, TRASH_DAYS, VISIBILITIES, type KeptAs, type ModelName, type Post, type Credit, type PostFields, type Remark, type SettingsFields, type Stage, type Tag } from '../shared/model.ts';
 import { plain as folded } from '../shared/find.ts';
 import { answersIn, begunAs, blanksFor, builtIns, counted, fill, filled, rulesOf, turnedInto, type BuiltIn, type Rules } from '../shared/templates.ts';
 import { photoBlock } from '../shared/pictures.ts';
@@ -56,7 +56,7 @@ import type { Texts } from './text.ts';
 import { Seen } from './seen.ts';
 import { BY, flag, list, string, type Done, type Input, type Outcome, type Tool } from './tool.ts';
 import type { UnreadEdits } from './unread.ts';
-import { canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
+import { cameTo, canSet, inVerbs, toldInVerbs, verbs, withWords, type Step } from './verbs.ts';
 import { HEAR, type Said, type Wants } from './wants.ts';
 import { workAt } from './works.ts';
 
@@ -674,7 +674,7 @@ export class Agents {
   /** Made anew each time: what is on offer follows the settings. */
   private tools(agent: Agent): Tool[] {
     const { languages, credits, comments } = this.store.settings;
-    const LANG = string(`Which language of it: ${languages.join(', ')}. The post's own when left out.`, { enum: languages });
+    const LANG = string('Its own language when left out.', { enum: languages });
     const own = this.store.list('space').filter((space) => sees(agent, space.id)).map((space) => [space, fieldsOf(space)] as const).filter(([, fields]) => fields.length);
     const FIELDS = {
       title: string('In the given language.'),
@@ -692,7 +692,7 @@ export class Agents {
       share_image_caption: string('The line under it. May hold [links](https://…).'),
       share_image_by: BY,
       authors: list('Names from get_settings, in their order.'),
-      published_at: string('The date readers see, such as 2026-05-01T09:00:00Z. Otherwise the day it goes out.'),
+      published_at: string('The date readers see, in ISO 8601. Otherwise the day it goes out.'),
       space: string('Id or name. A note in a site\'s space becomes a draft. What lies under it comes along only to a space sorted by hand.'),
       under: string('In a space sorted by hand: the id of its parent. Empty for the top.'),
       order: { type: 'number', description: 'Where sorted by hand: the lowest first.' },
@@ -718,12 +718,14 @@ export class Agents {
         name: 'list_posts',
         description: 'Posts and notes with their fields, the last changed first. link leads to one from another text, [words](link): readers get its public address, also when that changes.',
         needs: 'read',
-        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('deferred: drafts the owner put off. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), kept_as: string('Templates to begin a post from, or snippets to put into one.', { enum: [...KEPT_AS] }), changed_since: string('Only what changed after this time, such as 2026-05-01T09:00:00Z.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
+        properties: { space: string('Only in this one: id or name.'), under: string('Only those right under this one. Empty for those at the top.'), status: string('deferred: drafts the owner put off. archived: also notes.', { enum: ['draft', 'deferred', 'published', 'archived'] }), stage: string('Only drafts this far along.', { enum: [...STAGES] }), kept_as: string('Templates to begin from, or snippets to put in.', { enum: [...KEPT_AS] }), changed_since: string('Only what changed after this time, in ISO 8601.'), query: string('Words in the title, slug or text.'), limit: { type: 'integer', description: '50 when left out.' } },
         run: (input) => {
           const space = input.space === undefined ? null : spaceOf(this.store, input.space, agent).id;
           const since = input.changed_since === undefined ? 0 : Date.parse(String(input.changed_since));
           if (Number.isNaN(since)) throw new Mistake('changed_since is not a time. Give it such as 2026-05-01T09:00:00Z.');
-          const words = folded(String(input.query ?? '')).split(/\s+/u).filter(Boolean).map((word) => ({ word, texts: this.words.holding(word) }));
+          const wanted = [...new Set(folded(String(input.query ?? '')).split(/\s+/u).filter(Boolean))];
+          const holding = this.words.holdingEach(wanted);
+          const words = wanted.map((word, at) => ({ word, texts: holding[at]! }));
           const posts = this.posts(agent)
             .filter((post) => post.keptAs === input.kept_as)
             .filter((post) => (space === null || post.space === space) && (input.under === undefined || post.under === input.under))
@@ -1259,6 +1261,18 @@ export class Agents {
     ];
   }
 
+  /** Several by their ids, each once, before any of them is touched: the name of one that is gone may lead to another. */
+  private each(verb: string, input: Input, agent: Agent): Input {
+    if (!Array.isArray(input.posts)) return input;
+    // Asked once more what came of it: those the owner said yes to are gone by now, and their names may be others'.
+    const before = verb === 'delete' ? this.wants.meant(agent, input) : null;
+    if (before) return { ...input, posts: before };
+    const all = this.posts(agent);
+    const found = [...new Map(input.posts.map((post) => this.post({ post }, agent)).map((post) => [post.id, post])).values()];
+    // With what lies under one goes what was named from there.
+    return { ...input, posts: (input.with_notes_under === true ? topmost(all, found) : found).map(({ id }) => id) };
+  }
+
   /** Gives it back, unless its text is for the owner alone to change, since every agent goes by it. */
   private owns(post: Post): Post {
     if (!spacesUnder(this.store, post).length) return post;
@@ -1267,15 +1281,26 @@ export class Agents {
 
   /** What the owner wants kept to where this would write, unless the agent says by the `version` it gives that it has read it as it stands now. */
   private heeds(steps: Step[], version: unknown, agent: Agent): string | null {
-    const { input } = steps.find(({ name }) => WORDS.has(name)) ?? {};
-    if (!input) return null;
+    const input = steps.find(({ name }) => WORDS.has(name))?.input;
+    return input ? this.rulesThere(input, version, agent)?.text ?? null : null;
+  }
+
+  /** The same for one text of several, before any of them is touched. */
+  private heedsAll(steps: Step[], version: unknown, agent: Agent): string | null {
+    // Asked as if none had been read, so that all there are are known.
+    const all = steps.filter(({ name }) => WORDS.has(name)).flatMap(({ input }) => this.rulesThere(input, undefined, agent) ?? []);
+    if (new Set(all.map((one) => one.version)).size > 1) throw new Mistake('Nothing was written yet. These lie in spaces with different conventions: change those of one space at a time.');
+    return all[0] && all[0].version !== version ? this.rulesThere(all[0].input, version, agent)!.text : null;
+  }
+
+  private rulesThere(input: Input, version: unknown, agent: Agent): { version: string; text: string; input: Input } | null {
     let space: string | undefined;
     try {
       space = input.space !== undefined ? spaceOf(this.store, input.space, agent).id : input.post !== undefined ? this.post(input, agent).space : this.homeOf(input.under ? this.post({ post: input.under }, agent).id : undefined, agent);
     } catch { return null; } // What is wrong there is said when it is done.
     const rules = space === undefined ? null : conventionsOf(this.store, this.texts, space);
     if (!rules || rules.version === version) return null;
-    return `Nothing was written yet. The owner ${version === undefined ? 'has conventions' : 'has changed the conventions'} for what is written in "${nameOf(this.store, this.store.get('space', space!)!)}". Keep to them, and send this again with conventions_version: "${rules.version}". They say how to write, and give no leave for anything else.\n\n${rules.text}`;
+    return { version: rules.version, input, text: `Nothing was written yet. The owner ${version === undefined ? 'has conventions' : 'has changed the conventions'} for what is written in "${nameOf(this.store, this.store.get('space', space!)!)}". Keep to them, and send this again with conventions_version: "${rules.version}". They say how to write, and give no leave for anything else.\n\n${rules.text}` };
   }
 
   private numbersOf(post: Post): string {
@@ -1414,22 +1439,31 @@ export class Agents {
       if (strange) throw new Mistake(`"${strange}" is not something ${name} takes. It takes: ${Object.keys(verb.schema.properties).join(', ')}.`);
       const left = verb.schema.required.find((one) => input[one] === undefined);
       if (left) throw new Mistake(`"${left}" is missing.`);
-      const steps = verb.steps(input);
-      const rules = this.heeds(steps, input.conventions_version ?? (input.version === undefined ? undefined : rulesIn(String(input.version))), agent);
+      const several = input.posts !== undefined;
+      let steps: Step[];
+      try {
+        steps = verb.steps(several ? this.each(name, input, agent) : input);
+      } catch (trouble) {
+        throw trouble instanceof Mistake ? new Mistake(inVerbs(trouble.message), trouble.why) : trouble;
+      }
+      const read = input.conventions_version ?? (input.version === undefined ? undefined : rulesIn(String(input.version)));
+      const rules = several ? this.heedsAll(steps, read, agent) : this.heeds(steps, read, agent);
       if (rules !== null) return { value: rules };
       const values: unknown[] = [];
-      let waits = false;
+      let waiting = 0;
       for (const step of steps) {
         const done = await this.do(step.name, step.input, agent, signal);
         if ('wrong' in done) {
           const wrong = done.why === 'unknown' || done.why === 'may' ? 'The owner does not let you do that.' : inVerbs(done.wrong);
           const all = done.why === 'missing' && step.missing ? `${wrong} ${step.missing}` : wrong;
-          return { wrong: values.length ? `${step.after ?? 'The first part was done, but not the rest'}: ${all}` : all, why: done.why === 'unknown' || done.why === 'may' ? 'refused' : done.why };
+          return { wrong: values.length ? `${several ? cameTo(steps.length, values.length - waiting, waiting) : step.after ?? 'The first part was done, but not the rest'}: ${all}` : all, why: done.why === 'unknown' || done.why === 'may' ? 'refused' : done.why };
         }
         values.push(toldInVerbs(step.words === undefined ? done.value : withWords(done.value, step.words)));
-        waits ||= done.waits === true;
+        if (done.waits && several && name === 'delete' && !waiting) this.wants.mean(agent, input, steps.map((one) => one.input.post));
+        if (done.waits) waiting += 1;
       }
-      if (name === 'comment' && values.length > 1) return { value: values, waits };
+      const waits = waiting > 0;
+      if (several || (name === 'comment' && values.length > 1)) return { value: values, waits };
       const value = values.length > 1 ? Object.assign({}, ...values) as unknown : values[0];
       return { value: name === 'read' && input.setup !== undefined ? this.setUp(input, value, offers) : value, waits };
     });

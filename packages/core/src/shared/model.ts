@@ -435,10 +435,30 @@ export const TRASH_DAYS = 30;
 export const notesIn = (posts: readonly Post[], space: string, under = ''): Post[] =>
   posts.filter((post) => post.space === space && post.under === under && !post.archivedAt && !post.keptAs).sort(byPlace);
 
+/** Those of a row after these were put before or after one of them, or at its end. By their ids: one that was changed meanwhile is another object. */
+export function placed(row: readonly Post[], going: readonly Post[], target: string, where: 'before' | 'in' | 'after'): Post[] {
+  const goes = new Set(going.map(({ id }) => id));
+  const rest = row.filter(({ id }) => !goes.has(id));
+  return rest.toSpliced(where === 'in' ? rest.length : rest.findIndex(({ id }) => id === target) + (where === 'after' ? 1 : 0), 0, ...going);
+}
+
 /** Everything that lies under a note, however deep. */
 export function below(posts: readonly Post[], id: string): Post[] {
   const near = posts.filter((post) => post.under === id);
   return near.flatMap((post) => [post, ...below(posts, post.id)]);
+}
+
+/** Of several, those that lie under none of the others: the rest comes along with them. */
+export function topmost(posts: readonly Post[], chosen: readonly Post[]): Post[] {
+  const inside = new Set(chosen.flatMap(({ id }) => below(posts, id)).map(({ id }) => id));
+  return chosen.filter(({ id }) => !inside.has(id));
+}
+
+/** Those above before what lies under them: what goes back to its place under another finds it there. */
+export function fromTheTop(posts: readonly Post[], chosen: readonly Post[]): Post[] {
+  const above = new Map(posts.map(({ id, under }) => [id, under]));
+  const deep = ({ under }: Post) => { let n = 0; for (let at = under; at; at = above.get(at) ?? '') n += 1; return n; };
+  return chosen.map((post) => ({ post, deep: deep(post) })).toSorted((a, b) => a.deep - b.deep).map(({ post }) => post);
 }
 
 const DATED = /\{(year|month|day)\}/gu;

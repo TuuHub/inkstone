@@ -9,12 +9,15 @@ import type { Asks, GuestDoor, GuestNote } from '#core/shared/protocol.ts';
 import type { Look, Says } from '#core/shared/says.ts';
 import type { Reading as Spoken, SpeechSettings } from '#core/shared/speech.ts';
 import type { Maker } from '#speech/voices.ts';
+import type { Player } from '#import/embeds.ts';
 import type { LinkFace } from '#text/cards.ts';
 import type { CodeRule, DirectiveGrammar } from '#core/shared/text/grammar.ts';
 import type { WidgetWish } from '#core/shared/text/widget-guide.ts';
 import type { Sum, Use } from '#core/shared/usage.ts';
+import type { Report } from '#core/shared/report.ts';
 import type { Version } from '#core/shared/version.ts';
 import type { Room } from './Reach.tsx';
+import { warn } from './log.ts';
 import type { Made } from './widgets.ts';
 
 export interface Person { id: string; name: string; email: string; /** Whether there is one. */ password: boolean; /** What they look like: shared/face/address.ts. */ avatar: string; /** They were invited, and have not said who they are. */ isNew: boolean }
@@ -56,6 +59,10 @@ export interface Me {
 export interface Library extends Me {
   directives: DirectiveGrammar;
   code: Record<string, CodeRule>;
+  /** Whether a problem can be reported from here. */
+  reports: boolean;
+  /** How its server runs. Only the owner is told. */
+  runsOn?: string;
   /** Whether the site shows pieces of a text on request. */
   previews: boolean;
   /** Whether a question about how to write something can be put to a model. */
@@ -99,6 +106,8 @@ export interface Storage {
   buckets: { id: string; address: string; prefix: string; used: boolean }[];
   files: number;
   bytes: number;
+  /** How many there may be, where more would cost something. */
+  most?: number;
   kinds: Record<'image' | 'video' | 'audio' | 'other', number>;
   elsewhere: number;
   moving: { done: number; of: number } | null;
@@ -161,7 +170,15 @@ export async function patiently<T>(work: () => Promise<T>, giveUpMs = Infinity, 
   }
 }
 
+let first = () => undefined as void;
+/** Done before the server is asked for anything. */
+export const beforeAsking = (work: () => void): void => { first = work; };
+
 async function ask<T>(method: string, path: string, body?: unknown, signal?: AbortSignal, cache: RequestCache = 'no-store', keepalive = false): Promise<T> {
+  first();
+  const since = performance.now();
+  // What is asked for may be words, and these two have names of somebody's own in them.
+  const tell = (how: string | number) => warn(method, `/api/${path.replace(/\?.*$/u, '').replace(/^(widgets|backups)\/.*/u, '$1/…')}`, how, `after ${Math.round(performance.now() - since)} ms`);
   const response = await fetch(`/api/${path}`, {
     method,
     signal,
@@ -169,7 +186,8 @@ async function ask<T>(method: string, path: string, body?: unknown, signal?: Abo
     keepalive,
     ...(body instanceof Blob ? { body, headers: { 'Content-Type': body.type } }
       : body === undefined ? {} : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }),
-  });
+  }).catch((error: unknown) => { if (!signal?.aborted) tell('no answer'); throw error; });
+  if (!response.ok) tell(response.status);
   return answerOf<T>(response);
 }
 /** What was answered, or nothing where there is nothing to say. One that broke off on its way is no answer: whoever took it for an empty one would show that, and keep it. */
@@ -351,9 +369,11 @@ export const api = {
   beside: (id: string) => get<{ people: string[] }>(`posts/${id}/beside`).then(({ people }) => people),
   /** What each agent did that nobody has looked at yet. `by`: only what this one did. */
   parts: (id: string) => get<{ parts: Part[] }>(`posts/${id}/parts`).then(({ parts }) => parts),
-  keep: (id: string, by?: string, why?: string) => post(`posts/${id}/keep`, { by, why }),
-  /** `last`: the page is about to close. */
-  takeBack: (id: string, by?: string, why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
+  /** Gives back what `unkeep` goes by, or null when there was nothing to keep. */
+  keep: (id: string, by?: string, why?: string) => post<{ kept: string | null }>(`posts/${id}/keep`, { by, why }).then(({ kept }) => kept),
+  unkeep: (id: string, kept: string) => post(`posts/${id}/unkeep`, { kept }),
+  /** `by`: of one, or of several together. `last`: the page is about to close. */
+  takeBack: (id: string, by?: string | string[], why?: string, last = false) => ask('POST', `posts/${id}/take-back`, { by, why }, undefined, undefined, last),
   without: (id: string, body: string, by?: string) => post<{ doc: object | null }>(`posts/${id}/without`, { body, by }),
   retry: (release: string) => post(`releases/${release}/retry`),
 
@@ -402,6 +422,7 @@ export const api = {
     return kept ? JSON.parse(kept) as SongAnswer : { ok: false, reason: 'unavailable' };
   },
   ask: (question: string, more: { around?: string; problem?: string; lang?: string }) => post<{ parts: AnswerPart[] }>('ask', { question, ...more }).then(({ parts }) => parts),
+  report: (report: Report) => post('report', report),
   photos: (words: string, page: number, signal?: AbortSignal) => get<PhotosAnswer>(`photos?q=${encodeURIComponent(words)}&page=${page}`, signal),
   modelSettings: () => get<ModelSettings>('model/settings'),
   chooseModel: (set: object) => ask<ModelSettings>('PATCH', 'model/settings', set),
@@ -413,6 +434,8 @@ export const api = {
   usePhoto: (src: string) => post('photos', { src }),
   /** What a page says about itself, for a link card. */
   face: (url: string) => get<{ face: LinkFace | null }>(`face?url=${encodeURIComponent(url)}`).then(({ face }) => face),
+  /** What plays behind an address that does not say so itself. */
+  player: (url: string) => get<{ player: Player | null }>(`player?url=${encodeURIComponent(url)}`).then(({ player }) => player),
   /** A work by its DOI, its number at arXiv or an address, as BibTeX. */
   work: (at: string, signal?: AbortSignal) => get<{ work: { bibtex: string } | null }>(`work?at=${encodeURIComponent(at)}`, signal).then(({ work }) => work?.bibtex ?? null),
   piece: (node: object, lang: string) => post<PieceAnswer>('piece', { node, lang }),

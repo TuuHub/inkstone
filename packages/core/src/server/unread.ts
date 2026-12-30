@@ -12,8 +12,11 @@ import type { Job, Part, Post, Unread } from '../shared/model.ts';
 import type { Store } from './store.ts';
 
 const isTold = (field: string) => !field.startsWith('madeFrom:');
-interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string }
+interface Row { id: number; post: string; body: string | null; before: Uint8Array | null; data: Uint8Array | null; fields: string | null; by: string; at: string; why: string; kept: string }
 type FieldChange = Record<string, { from: unknown; to: unknown }>;
+
+/** One agent, or several whose changes go together. */
+type Whose = string | readonly string[];
 
 const AGENT = 'agent';
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -24,11 +27,14 @@ const less = (key: string, value: unknown, { from, to }: { from: unknown; to: un
 export class UnreadEdits {
   constructor(private store: Store) {}
 
-  /** `by`: only this agent's. `why`: only what it did for that. */
-  private rows(post: string, by?: string, why?: string): Row[] {
-    const rows = this.store.db.query<Row, [string]>('SELECT * FROM agent_edits WHERE post = ? ORDER BY id').all(post);
-    return rows.filter((row) => (by === undefined || row.by === by) && (why === undefined || row.why === why));
+  /** `by`: only this agent's, or these ones'. `why`: only what it did for that. */
+  private rows(post: string, by?: Whose, why?: string): Row[] {
+    const agents = by === undefined ? null : [by].flat();
+    return this.all(post).filter((row) => !row.kept && (!agents || agents.includes(row.by)) && (why === undefined || row.why === why));
   }
+
+  /** Also what was kept a moment ago and may be asked for again. */
+  private all = (post: string): Row[] => this.store.db.query<Row, [string]>('SELECT * FROM agent_edits WHERE post = ? ORDER BY id').all(post);
 
   private tell(post: string): void {
     const rows = this.rows(post);
@@ -79,7 +85,7 @@ export class UnreadEdits {
   without(post: string, body: string, by?: string, why?: string): Y.Doc | null { return this.undoing(post, body, by, why)?.doc ?? null; }
 
   /** The same, and the change that takes it there from how it stands. */
-  private undoing(post: string, body: string, by?: string, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
+  private undoing(post: string, body: string, by?: Whose, why?: string): { doc: Y.Doc; change: Uint8Array | null } | null {
     const rows = this.rows(post, by, why).filter((row) => row.body === body);
     if (!rows.length) return null;
     const doc = new Y.Doc();
@@ -96,14 +102,30 @@ export class UnreadEdits {
     return { doc, change };
   }
 
-  keep(post: string, whose?: string, why?: string): void {
+  /** Gives back what `unkeep` goes by, or null when there was nothing. */
+  keep(post: string, whose?: Whose, why?: string): string | null {
     const rows = this.rows(post, whose, why);
-    if (!rows.length) return;
-    this.store.db.transaction(() => { for (const { id } of rows) this.store.db.query('DELETE FROM agent_edits WHERE id = ?').run(id); })();
+    if (!rows.length) return null;
+    const kept = `${new Date().toISOString()} ${crypto.randomUUID()}`;
+    this.store.db.transaction(() => {
+      this.store.letGoKept();
+      for (const { id } of rows) this.store.db.query('UPDATE agent_edits SET kept = ? WHERE id = ?').run(kept, id);
+    })();
     this.tell(post);
+    return kept;
   }
 
-  takeBack(post: string, by = 'owner', whose?: string, why?: string): void {
+  /** It is to be looked over again after all, as if nobody had kept it. Gives back whose it is: nobody's when it was too long ago. */
+  unkeep(post: string, kept: string): string[] {
+    const rows = kept ? this.all(post).filter((row) => row.kept === kept) : [];
+    if (!rows.length) return [];
+    this.store.db.query("UPDATE agent_edits SET kept = '' WHERE post = ? AND kept = ?").run(post, kept);
+    this.tell(post);
+    return [...new Set(rows.map(({ by }) => by))];
+  }
+
+  /** Of several at once, for where one wrote over another it is only together that nothing of them stays. */
+  takeBack(post: string, by = 'owner', whose?: Whose, why?: string): void {
     const rows = this.rows(post, whose, why);
     if (!rows.length) return;
     for (const body of new Set(rows.flatMap((row) => row.body ?? []))) {
@@ -116,7 +138,7 @@ export class UnreadEdits {
     // Newest first, so a field changed twice ends where it began.
     for (const row of record ? rows.reverse() : []) {
       for (const [key, { from, to }] of Object.entries(row.fields ? (JSON.parse(row.fields) as FieldChange) : {})) {
-        back[key] = less(key, back[key] ?? record![key], { from, to });
+        back[key] = less(key, key in back ? back[key] : record![key], { from, to });
       }
     }
     for (const key of Object.keys(back)) if (same(back[key], record![key])) delete back[key];
@@ -128,13 +150,14 @@ export class UnreadEdits {
       if (!stays.some((key) => key in back)) break;
       for (const key of stays) delete back[key];
     }
-    this.keep(post, whose, why);
+    this.store.db.transaction(() => { for (const { id } of rows) this.store.db.query('DELETE FROM agent_edits WHERE id = ?').run(id); })();
+    this.tell(post);
   }
 
   /** Whoever came after them went on from what is taken back now. Their part is told, and later taken back, as if it had not been there. */
   private passOn(post: string, gone: Row[]): void {
     const before: FieldChange[] = [];
-    for (const row of this.rows(post)) {
+    for (const row of this.all(post)) {
       if (!row.fields) continue;
       const change = JSON.parse(row.fields) as FieldChange;
       if (gone.some(({ id }) => id === row.id)) { before.unshift(change); continue; }

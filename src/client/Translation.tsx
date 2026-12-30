@@ -116,9 +116,11 @@ function useTranslator(post: Post, lang: string, isNew: boolean): Translator | n
   const threads = useThreads(body);
   const isGoing = useGoing().has(body);
   const offered = threads.filter((thread) => thread.first.by === MODEL && offers(thread));
+  // Whoever comes meanwhile is not the one who is at it.
+  if (isGoing) return { name: MODEL, busy: true, own: true, offered, ask: () => undefined };
   if (!helper) return offered.length ? { name: MODEL, busy: false, own: true, offered, ask: () => undefined } : null;
   const asked = helper.isAgent ? waitsFor(threads) : null;
-  return { name: asked ?? helper.name, busy: helper.isAgent ? asked !== null : isGoing, own: !helper.isAgent, offered, ask: () => begin(world, post, helper, [lang], () => isNew) };
+  return { name: asked ?? helper.name, busy: asked !== null, own: !helper.isAgent, offered, ask: () => begin(world, post, helper, [lang], () => isNew) };
 }
 
 /** What a page has of it: what the empty text offers, whether its words are on their way, and what is said at the foot. */
@@ -137,7 +139,7 @@ export function useTranslating({ post, lang, editor, reading, writes }: { post: 
     if (had.current.body === body && had.current.offered && !offered) {
       const made = madeOf.get(body);
       madeOf.delete(body);
-      if (made) sync.update('post', post.id, catchUp(lang, made));
+      if (made) sync.update('post', post.id, catchUp(lang, made), true);
     }
     had.current = { body, offered };
   }, [body, offered, lang, post.id, sync]);

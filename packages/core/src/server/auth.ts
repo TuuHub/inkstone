@@ -239,9 +239,9 @@ export class Auth {
     return this.personOf(request) === OWNER;
   }
 
-  /** Whose browser it is, by the name `sessionOf` gave. */
+  /** Whose browser it is, by the name `sessionOf` gave. The hashes are looked up by how they begin, not gone through. */
   personIn(session: string): string | null {
-    return this.db.query<{ person: string }, [string, number]>('SELECT person FROM sessions WHERE substr(hash, 1, 16) = ? AND expires_at > ?').get(session, Date.now())?.person ?? null;
+    return this.db.query<{ person: string }, [string, number]>("SELECT person FROM sessions WHERE hash >= ?1 AND hash < ?1 || 'g' AND substr(hash, 1, 16) = ?1 AND expires_at > ?2").get(session, Date.now())?.person ?? null;
   }
 
   /** The same cookie again, so that the browser keeps it as long as the server does. */
@@ -257,7 +257,7 @@ export class Auth {
   }
 
   endSession(id: string, person: string): boolean {
-    return this.db.query('DELETE FROM sessions WHERE substr(hash, 1, 16) = ? AND person = ?').run(id, person).changes > 0;
+    return this.db.query("DELETE FROM sessions WHERE hash >= ?1 AND hash < ?1 || 'g' AND substr(hash, 1, 16) = ?1 AND person = ?2").run(id, person).changes > 0;
   }
 
   leave(request: Request): string {

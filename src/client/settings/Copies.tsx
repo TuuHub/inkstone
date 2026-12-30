@@ -8,9 +8,10 @@ import { download } from '../actions.ts';
 import { ask, heard } from '../answers.ts';
 import { api, Refused, type Backups as Plan, type Drive, type DriveField, type DriveForm, type DriveKind, type DriveTrouble } from '../api.ts';
 import { Ask } from '../Docs.tsx';
+import { losesCopies } from '../leave.ts';
 import { Icon } from '#ui/icons.tsx';
 import { Choose, Comes, Copied, Group, SetRow as Row, Tabs } from '../parts.tsx';
-import { sure } from '#ui/Over.tsx';
+import { sure, sureForGood } from '#ui/Over.tsx';
 import { Button, Menu, type MenuItem, moment, Pop, say } from '../ui/ui.tsx';
 import { failed, showWhole } from './parts.tsx';
 
@@ -146,26 +147,34 @@ export function Backups() {
   if (!data) return <Comes of={asked} />;
   const { every, keep, copies, restores, drive } = data;
   const take = (next: Plan) => void heard(ask.backups, next);
-  const plan = (set: Partial<Pick<Plan, 'every' | 'keep'>>) => void api.planBackups(set).then(take, failed);
+  const plan = async (set: Partial<Pick<Plan, 'every' | 'keep'>>, title: string, action: string) => {
+    if (losesCopies(data, set) && !await sureForGood(title, action, t('Older backups are deleted'))) return;
+    await api.planBackups(set).then(take, failed);
+  };
   const goBack = async (at: string, begin: () => Promise<unknown>) => {
-    if (!await sure(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
+    if (!await sureForGood(t('Restore the backup of {time}?', { time: moment(at) }), t('Restore'), t('It replaces everything that is here now'))) return;
     setGoing(data.since);
     begin().then(() => asked.refetch(), () => { setGoing(null); failed(); });
   };
   const work = (task: () => Promise<Plan>) => { setWorking(true); void task().then(take, failed).finally(() => setWorking(false)); };
-  const newKey = () => { setWorking(true); void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false)); };
+  const newKey = async () => {
+    // One that is written down somewhere is worth nothing from then on.
+    if (drive!.keySafe && !await sure(t('Make a new recovery key?'), t('Make'), t('The one before stops working'))) return;
+    setWorking(true);
+    void api.newDriveKey().then(({ key: made, ...next }) => { take(next); setKey(made); }, failed).finally(() => setWorking(false));
+  };
   const leave = async () => { if (await sure(t('Disconnect {name}?@drive', { name: DRIVES[drive!.drive!.kind] }), t('Disconnect'), t('Backups that are there stay'))) { setKey(null); work(api.leaveDrive); } };
   const part = busy && busy.part !== null ? ` ${Math.floor(busy.part * 100)}%` : '';
   const still = working || Boolean(busy) || going !== null;
   return (
     <Group name={t('Backups')} about={<Ask of="backups" />}>
-      <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => plan({ every: next })} /></Row>
+      <Row name={t('Back up')} icon="loop"><Tabs label={t('Back up')} value={every} options={EVERY} onChange={(next) => void plan({ every: next }, t('{what}?@want', { what: t('Change the backups') }), t('Change@bucket'))} /></Row>
       <Row name={t('Keep@copies')} icon="archive">
         <Choose
           label={t('Keep@copies')}
           value={keep === null ? ALL : String(keep)}
           options={[...[...new Set([...KEEPS, ...(keep === null ? [] : [keep])])].sort((a, b) => a - b).map((n): [string, string] => [String(n), t('{n} copy|{n} copies', { n })]), [ALL, t('All@copies')]]}
-          onChange={(next) => plan({ keep: next === ALL ? null : Number(next) })}
+          onChange={(next) => void plan({ keep: next === ALL ? null : Number(next) }, t('Keep {n} copy?|Keep {n} copies?', { n: Number(next) || 0 }), t('Keep'))}
         />
       </Row>
       <Row name={t('On this server')} icon="clock">
@@ -197,7 +206,7 @@ export function Backups() {
                   onDone={close}
                   items={[
                     { id: 'again', label: t('Sign in again'), icon: 'again', disabled: still, run: () => setForm('again') },
-                    { id: 'key', label: t('New recovery key'), icon: 'key', disabled: still, run: newKey },
+                    { id: 'key', label: t('New recovery key'), icon: 'key', disabled: still, run: () => void newKey() },
                     { id: 'leave', label: t('Disconnect'), icon: 'cloud-off', apart: true, danger: true, disabled: still, run: () => void leave() },
                   ]}
                 />
@@ -216,7 +225,7 @@ export function Backups() {
             ) : !drive.trouble && <span className="set-aside">{t('None yet')}</span>}
           </Row>
           {!drive.keySafe && !key && (
-            <Row name={t('Recovery key')} icon="key"><span className="set-bad">{t('Not saved')}</span><Button kind="plain" disabled={still} onClick={newKey}>{t('New recovery key')}</Button></Row>
+            <Row name={t('Recovery key')} icon="key"><span className="set-bad">{t('Not saved')}</span><Button kind="plain" disabled={still} onClick={() => void newKey()}>{t('New recovery key')}</Button></Row>
           )}
           {key && <RecoveryKey of={key} drive={drive.drive} onSafe={() => { setKey(null); work(api.driveKeySafe); }} />}
         </>

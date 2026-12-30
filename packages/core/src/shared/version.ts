@@ -1,5 +1,7 @@
 /** Where the code of this is, and its releases. */
 export const HOME = 'https://github.com/TuuHub/inkstone';
+/** Where a problem is taken in, to become an issue there. What that server answers stands in demo/issues.ts. */
+export const REPORTS = 'https://inkstone.tuuhub.com/reports';
 
 export interface Version {
   /** The one that runs here. */
