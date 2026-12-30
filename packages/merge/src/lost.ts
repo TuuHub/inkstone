@@ -43,10 +43,11 @@ const matters = ({ content }: Y.Item): boolean =>
 const isMeasure = (value: unknown): boolean => typeof value === 'number' || typeof value === 'boolean' || (Array.isArray(value) && value.every(isMeasure));
 /**
  * A number or a yes set under a name in a map: where a thing lies, or how large it is. Two who move one thing at once
- * lose no words to one another. What a part of the text itself has under a name, such as the level of a heading, is not that.
+ * lose no words to one another. What a part of the text itself has under a name, such as the level of a heading, is not that,
+ * and neither is what went because all that it was said of was thrown out.
  */
 const isPlace = (content: Y.Item['content'], { parent, parentSub }: Y.Item): boolean =>
-  parentSub !== null && !(parent instanceof Y.XmlElement || parent instanceof Y.XmlText) && content instanceof Y.ContentAny && content.arr.every(isMeasure);
+  parentSub !== null && !(parent as Y.AbstractType<unknown>)._item?.deleted && !(parent instanceof Y.XmlElement || parent instanceof Y.XmlText) && content instanceof Y.ContentAny && content.arr.every(isMeasure);
 
 /** Yjs keeps a `bigint`, which JSON has no way to write. Words begin with another sign, so that none is taken for one. */
 const saying = ({ arr }: Y.ContentAny): string => JSON.stringify(arr, (_, value: unknown) => (typeof value === 'bigint' ? `n${value}` : typeof value === 'string' ? `"${value}` : value));

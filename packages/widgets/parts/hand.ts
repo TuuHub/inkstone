@@ -392,6 +392,8 @@ addEventListener('wheel', (event: WheelEvent) => {
 // --- Words -----------------------------------------------------------------------------------------------
 
 let typing: HTMLInputElement | null = null;
+/** What was typed has nothing left to be written in. */
+let stuck = false;
 function textAt(element: Element, x: number, y: number): Text | null {
   const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   let first: Text | null = null;
@@ -415,12 +417,14 @@ function write(node: Text, to: string) {
   type Words = Extract<Change, { op: 'text' }>;
   const change = changeFor(element, (one): one is Words => one.op === 'text' && one.index === index, () => ({ op: 'text', at: signOf(element), index, from, to }));
   change.to = to;
+  laid.take(node);
   // As the widget has it by now, which may be other than what it had when this was first changed.
   if (change.to === from) laid.set(laid.list.filter((one) => one !== change));
   else laid.apply();
 }
 function type(node: Text) {
-  typing?.remove();
+  // What was typed and has no place yet is not thrown away for something else.
+  if (typing) return typing.focus();
   const range = document.createRange();
   range.selectNodeContents(node);
   const box = range.getBoundingClientRect();
@@ -439,7 +443,8 @@ function type(node: Text) {
     if (typing !== input) return;
     // The widget may have put other words there since. With nothing there to write in, what was typed stays where it is.
     const there = node.isConnected ? node : element.isConnected ? texts()[index] : undefined;
-    if (keep && input.value !== words && !there) return;
+    stuck = keep && input.value !== words && !there;
+    if (stuck) return tell();
     typing = null;
     input.remove();
     if (keep && input.value !== words) {
@@ -456,8 +461,7 @@ function type(node: Text) {
     if (event.isComposing) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
       event.preventDefault();
-      done(true);
-      say({ is: 'save' });
+      commands.save!({ do: 'save' });
     }
     if (event.key === 'Enter' && !event.shiftKey) done(true);
     if (event.key === 'Escape') done(false);
@@ -549,6 +553,12 @@ const commands: Record<string, (asked: Asked) => void> = {
     laid.set([]);
     select(null);
   },
+  /** What is being typed is told of first, so that it is saved too, or seen to have no place. */
+  save() {
+    typing?.dispatchEvent(new FocusEvent('blur'));
+    tell();
+    say({ is: 'save' });
+  },
   add({ kind = 'box', text = '' }) {
     remember();
     const n = laid.list.filter((one) => one.op === 'add').length % 6;
@@ -570,7 +580,7 @@ let last = '';
 function tell() {
   fit();
   const at = selected?.getBoundingClientRect();
-  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
+  const state = { type: TALK, is: 'state', changes: { width: laid.width, list: laid.list }, lost: laid.lost().length + Number(stuck), stuck, picked: at ? { x: at.left, y: at.top, w: at.width, h: at.height } : null, undo: history.length, redo: ahead.length };
   const said = JSON.stringify(state);
   if (said !== last) { last = said; parent.postMessage(JSON.parse(said), '*'); }
 }
@@ -580,7 +590,7 @@ addEventListener('message', (event: MessageEvent<(Asked & { type?: string }) | n
   tell();
 });
 addEventListener('keydown', (event: KeyboardEvent) => {
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); parent.postMessage({ type: TALK, is: 'save' }, '*'); return; }
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); return commands.save!({ do: 'save' }); }
   if (typing) return;
   if ((event.key === 'Delete' || event.key === 'Backspace') && selected) commands.delete!({ do: 'delete' });
   else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') commands[event.shiftKey ? 'redo' : 'undo']!({ do: '' });
