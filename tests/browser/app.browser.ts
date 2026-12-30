@@ -2996,13 +2996,13 @@ test('what is not wanted goes, and stays gone', async ({ inside: page }) => {
   await expect(shown).toHaveText('All');
   await shown.click();
   await page.getByRole('menuitemcheckbox', { name: 'Floating tools' }).click();
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await page.keyboard.press('Escape');
   await page.goto('/settings/look');
   await page.getByRole('switch', { name: 'Help buttons' }).click();
   await page.getByRole('button', { name: 'Titles only' }).click();
   await page.goto('/settings/write');
-  await expect(shown).toHaveText('Word count');
+  await expect(shown).toHaveText('Word count and agent changes');
   await expect(asks).toHaveCount(0);
   await page.goto('/s/default');
   await expect(page.locator('.entry-title').first()).toBeVisible();
