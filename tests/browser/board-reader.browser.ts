@@ -302,6 +302,20 @@ test('a board held against one that alone had Chinese asks for those letters, an
   await context.close();
 });
 
+test('what is brought near on a board over the window is gone about with the arrows too', async ({ inside: page }) => {
+  const made = await page.request.post('/api/widgets', { headers: { origin: new URL(page.url()).origin }, data: { code: JSON.stringify(BOARD), title: 'Plan' } });
+  await page.goto(`${((await made.json()) as { src: string }).src.replace('/media/', '/widget/')}#large`);
+  const first = page.locator('.x6-node').first();
+  for (let times = 0; times < 6; times += 1) await page.getByRole('button', { name: 'Larger' }).click();
+  const at = async () => { const { x, y } = (await first.boundingBox())!; return [Math.round(x), Math.round(y)]; };
+  const [x] = await at();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await at())[0]).toBeLessThan(x!);
+  const [right] = await at();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await at())[0]).toBeGreaterThan(right!);
+});
+
 test('a shape that is drawn by its outline is painted with a gradient as a box is', async ({ inside: page }) => {
   const fill = 'linear-gradient(90deg, rgb(255, 0, 0), rgb(0, 0, 255))';
   const items = ['diamond', 'cylinder', 'document', 'actor'].map((kind, at) => ({ id: kind, kind, x: at * 220, y: 0, text: kind, fill }));

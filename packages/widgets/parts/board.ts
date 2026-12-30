@@ -18,6 +18,9 @@ import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
 import { loadWays } from '../src/board-ways.ts';
 import { CHINESE, SANDBOX } from '../src/room.ts';
 
+/** How far one press of an arrow goes. */
+const STEP = 80;
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as const;
 /** How long what is held waits for its letters. */
 const PATIENCE = 4000;
 // Said before the page has loaded: this one says itself when it has drawn (frame.ts).
@@ -422,7 +425,15 @@ void (async () => {
       if (view.s > view.all * 1.001) fit();
       else zoom(Math.max(2, 1 / view.s), event.clientX, event.clientY);
     });
-    addEventListener('keydown', (event: KeyboardEvent) => { if (large && event.key === 'Escape') tell('close'); });
+    addEventListener('keydown', (event: KeyboardEvent) => {
+      if (!large) return;
+      if (event.key === 'Escape') tell('close');
+      // With the window to itself an arrow goes to what lies that way. With a key held it is the browser's.
+      const way = Object.hasOwn(ARROWS, event.key) && !event.altKey && !event.ctrlKey && !event.metaKey ? ARROWS[event.key as keyof typeof ARROWS] : null;
+      if (!way) return;
+      event.preventDefault();
+      move(-way[0] * STEP, -way[1] * STEP);
+    });
   }
 
   const light = () => { for (const frame of frames) theme(frame); };
