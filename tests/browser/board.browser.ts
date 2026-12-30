@@ -252,7 +252,7 @@ test('a board brings components of its own, and nothing in them runs', async ({ 
   await page.keyboard.type('/widget');
   await expect(page.getByRole('option', { name: 'Widget' })).toBeVisible();
   await page.keyboard.press('Enter');
-  const html = '<div class="ink-card"><h3>{title}</h3><p>{body}</p><img src="data:," onerror="window.top.ran = 1"><script>window.ran = 1</scr' + 'ipt></div>';
+  const html = '<div class="tile"><h3>{title}</h3><p>{body}</p><img src="data:," onerror="window.top.ran = 1"><script>window.ran = 1</scr' + 'ipt></div>';
   await page.getByRole('textbox', { name: 'Code or description' }).fill(JSON.stringify({ board: 1, parts: { price: { html } }, items: [{ id: 'a', kind: 'price', x: 0, y: 0, text: 'Yearly\n<b>30</b>' }] }));
   await page.getByRole('button', { name: 'Insert', exact: true }).click();
   const card = textOf(page).locator('.ed-widget').last();
@@ -264,7 +264,7 @@ test('a board brings components of its own, and nothing in them runs', async ({ 
   await add(page, 'price');
   await writing(page).fill('Monthly');
   await page.keyboard.press('Escape');
-  await expect(thing(page, 'Monthly').locator('.ink-card h3')).toHaveText('Monthly');
+  await expect(thing(page, 'Monthly').locator('.tile h3')).toHaveText('Monthly');
   expect(await page.evaluate(() => (window as { ran?: number }).ran)).toBeUndefined();
   await expect(dialogOf(page).locator('script, [onerror]')).toHaveCount(0);
 });
@@ -371,7 +371,7 @@ test('a board that was left before its picture was taken gets it when opened aga
   await expect(shown.getByText('Second')).toBeVisible();
 });
 
-const lineOf = (page: Page, words: string) => thing(page, words).locator('.ink-card li');
+const lineOf = (page: Page, words: string) => thing(page, words).locator('.tile li');
 /** What is said lies over the board, where it can be seen. */
 const said = (page: Page, words: string) => dialogOf(page).getByRole('status').getByText(words);
 

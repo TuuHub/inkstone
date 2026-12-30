@@ -104,10 +104,10 @@ const TALL: Partial<Record<Part, (all: string[], w: number, radius?: number) => 
   actor: (all, w) => Math.max(112, 56 + 2 * lines(all, w, { anywhere: true }) * 20),
   text: (all, w) => lines(all, w) * 20,
   heading: (all, w) => lines(all, w, { size: 20 }) * 28,
-  callout: (all, w) => lines(all, w - 60) * 20 + 24,
+  callout: (all, w) => lines(all, w - 62, { anywhere: true }) * 20 + 26,
   card: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 16, bold: true, anywhere: true }) * 24 + (rest.length ? 4 + lines(rest, w - 34, { anywhere: true }) * 20 : 0),
   // The first line is the number, in large letters.
-  stat: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 29, anywhere: true }) * 36 + lines(rest, w - 34, { anywhere: true }) * 20,
+  stat: ([first = '', ...rest], w) => 34 + lines([first], w - 34, { size: 24, bold: true, anywhere: true }) * 32 + lines(rest, w - 34, { anywhere: true }) * 20,
   person: ([first = '', ...rest], w) => 18 + Math.max(36, (lines([first], w - 78, { anywhere: true }) + lines(rest, w - 78, { size: 12, anywhere: true })) * 20),
   // A title, then rows with a line between them.
   list: (all, w) => {
@@ -163,18 +163,18 @@ const TALL: Partial<Record<Part, (all: string[], w: number, radius?: number) => 
   button: () => 28,
   segments: () => 32,
   tag: (all, w) => lines(all.slice(0, 1), w - 16, { size: 12, bold: true, anywhere: true }) * 20,
-  switch: (all, w) => Math.max(24, lines(all.slice(0, 1), w - 76) * 20) + 24,
-  field: ([first = '', ...rest], w) => lines([first], w, { size: 12 }) * 20 + 4 + Math.max(32, lines([rest.join(' ')], w - 18, { anywhere: true }) * 20 + 12),
+  switch: (all, w) => lines(all.slice(0, 1), w - 76, { anywhere: true }) * 20 + 24,
+  field: ([first = '', ...rest], w) => lines([first], w, { size: 12 }) * 20 + 4 + Math.max(32, lines([rest.join(' ')], w - 24, { anywhere: true }) * 20 + 12),
   // Stages in a row, at least 40 wide each, and more rows where they do not fit. A narrow one has its number over its name.
   steps: (all, w) => {
     const said = trimmed(all).map((line) => line.replace(/^\[[ x✓]?\]\s*/iu, ''));
-    const most = Math.max(1, Math.min(said.length, Math.floor((w + 4) / 44)));
+    const most = Math.max(1, Math.min(said.length, Math.floor((w + 8) / 48)));
     let tall = 0;
     for (let at = 0; at < said.length; at += most) {
       const row = said.slice(at, at + most);
-      const each = (w + 4) / row.length - 4;
-      const [beside, over] = each < 96 ? [4, 20] : [40, 0];
-      tall += 22 + over + 20 * Math.max(...row.map((one) => lines([one], each - beside, { bold: true, anywhere: true }))) + (at ? 4 : 0);
+      const each = (w + 8) / row.length - 8;
+      const [beside, over] = each < 96 ? [0, 24] : [28, 0];
+      tall += 10 + over + 20 * Math.max(...row.map((one) => lines([one], each - beside, { bold: true, anywhere: true }))) + (at ? 8 : 0);
     }
     return tall;
   },

@@ -7,6 +7,7 @@
 .gallery .set + .pics { margin-top: var(--space-5); }
 .gallery > section > h2 { margin-bottom: var(--space-4); font: var(--font-head); }
 .gallery .shown { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.gallery .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; gap: var(--space-3); margin: var(--space-4) 0; }
 .gallery .shown + .shown { margin-top: var(--space-4); }
 .gallery code { font: var(--font-code); color: var(--ink-2); }
 

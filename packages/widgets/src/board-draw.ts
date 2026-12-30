@@ -3,7 +3,7 @@
 
 import { Graph, routerPresets, Shape, type Cell, type Edge, type EdgeMetadata, type EdgeView, type Node as CellNode, type NodeMetadata } from '@antv/x6';
 
-import { ASTRYX_CSS } from './board-kinds/astryx.tsx';
+import { UI_CSS } from './board-kinds/ui.tsx';
 import { CONTENT_CSS } from './board-kinds/content.ts';
 import { FLOWS_CSS } from './board-kinds/flows.ts';
 import { tint } from './board-kinds/kind.ts';
@@ -15,7 +15,6 @@ import { holds, labelPlace, labelSize, lengthOf, wrapped, type Box, type Hold, t
 import { MOST_WAYS, ways, waysReady } from './board-ways.ts';
 import { INSET, isFree, SIDES, SIZES, type Board, type End, type Item, type Line, type Node, type Part, type Side, type Tone } from './board.ts';
 
-export { astryxCss } from './board-kinds/astryx.tsx';
 export { partHtml };
 
 // --- Looks ----------------------------------------------------------------------------------------
@@ -23,21 +22,21 @@ export { partHtml };
 /** Which of the interface's own colours each tone is. */
 const HUES: Record<Tone, string> = { gray: 'var(--ink-3)', blue: 'var(--blue)', green: 'var(--green)', yellow: 'var(--yellow)', orange: 'var(--orange)', red: 'var(--red)' };
 
-const YELLOW = 'light-dark(#f5b800,var(--yellow))';
-
 /**
  * Every colour, corner and letter is one of the interface's (packages/ui/src/tokens.css),
  * and its buttons, chips, fields, rows and switches are the interface's own (parts.css):
  * a board looks like what it stands in, on light paper and on dark.
  */
 export const BOARD_CSS = [
-  // `--wash`: the same where it is mixed into paper. Light paper makes the yellow of the interface brown.
-  ...Object.entries(HUES).map(([tone, hue]) => `.tone-${tone}{--hue:${hue};--wash:${tone === 'yellow' ? YELLOW : 'var(--hue)'}}`),
+  // `--wash`: the same where it is mixed into paper.
+  ...Object.entries(HUES).map(([tone, hue]) => `.tone-${tone}{--hue:${hue};--wash:${tone === 'yellow' ? 'var(--yellow-wash)' : 'var(--hue)'}}`),
   '.inkboard{font-family:var(--sans)}',
   // For a page of its own, which has no base of the interface under it. Weaker than any part.
   ':where(.inkboard) *{box-sizing:border-box}',
   ':where(.inkboard) :is(h2,h3,p){margin:0;font:inherit}',
   ':where(.inkboard) button{border:0;padding:0;background:none;font:inherit;color:inherit}',
+  ':where(.inkboard) :where(ul,ol){list-style:none}',
+  ':where(.inkboard) .icon{flex:none;width:var(--icon);height:var(--icon);fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}',
   '.inkboard .ink-body{fill:transparent;stroke:none}',
   '.inkboard .ink-holder{width:100%;height:100%}',
   // What a board brings stays in its own box, whatever it says of itself, wherever it is drawn.
@@ -46,8 +45,6 @@ export const BOARD_CSS = [
   '.inkboard .ink-part>*{flex:1 0 auto}',
   // A thing has the size it was given, whoever looks: what is in it is as large as on a desk, and not as large as a finger wants it.
   '@media (pointer:coarse){.inkboard .ink-part{--font-row:450 calc(14px*var(--type))/calc(20px*var(--type)) var(--sans);--font-note:450 max(11px,calc(12px*var(--type)))/calc(20px*var(--type)) var(--sans)}}',
-  '.inkboard .ink-card{display:flex;flex-direction:column;justify-content:center;gap:var(--space-1);padding:var(--space-4);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
-  `.inkboard :is(.tone-gray,.tone-blue,.tone-green,.tone-yellow,.tone-orange,.tone-red)>.ink-card{border-color:${tint(32)};background:${tint(8)}}`,
   '.inkboard .ink-part h3{font-weight:650}',
   '.inkboard .ink-part p{color:var(--ink-2)}',
   '.inkboard .ink-part .ink-text{display:flex;flex-direction:column;justify-content:center;color:var(--ink)}',
@@ -64,7 +61,7 @@ export const BOARD_CSS = [
   '.inkboard .ink-port{fill:var(--raise);stroke:var(--accent);stroke-width:1;opacity:0}',
   '.inkboard .ink-html{width:100%;height:100%;overflow:hidden;border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--raise)}',
   '.inkboard .ink-html>iframe{display:block;width:100%;height:100%;border:0}',
-  ...ASTRYX_CSS, ...SHAPES_CSS, ...CONTENT_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
+  ...UI_CSS, ...SHAPES_CSS, ...CONTENT_CSS, ...PLOT_CSS, ...FLOWS_CSS, ...LOOKS_CSS,
 ].join('\n');
 
 // --- How tall -------------------------------------------------------------------------------------

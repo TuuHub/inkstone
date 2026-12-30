@@ -10,7 +10,7 @@ function away(): () => void {
 
 const back = away();
 const parts = await import('../src/board-parts.ts');
-export const { ASTRYX, ASTRYX_CSS, astryxCss } = await import('../src/board-kinds/astryx.tsx');
+export const { UI } = await import('../src/board-kinds/ui.tsx');
 back();
 
 export const partHtml: typeof parts.partHtml = (...said) => {

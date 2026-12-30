@@ -4,7 +4,7 @@
 import { safeHtml } from '../../core/src/shared/blocks/safe.ts';
 import { dressed } from './board-looks.ts';
 import { SIZES, TONES, type Board, type Node, type Part } from './board.ts';
-import { ASTRYX } from './board-kinds/astryx.tsx';
+import { UI } from './board-kinds/ui.tsx';
 import { CONTENT } from './board-kinds/content.ts';
 import { PLOT } from './board-kinds/plot.ts';
 import { FLOWS } from './board-kinds/flows.ts';
@@ -14,7 +14,7 @@ import { SHAPES } from './board-kinds/shapes.ts';
 
 /** Each of them: `first` is the first line of its words, `rest` the others. */
 const DRAWN: Record<Exclude<Part, 'path'>, Draw> = {
-  ...SHAPES, ...CONTENT, ...FLOWS, ...ASTRYX, chart: PLOT,
+  ...SHAPES, ...CONTENT, ...FLOWS, ...UI, chart: PLOT,
   text: (first, rest) => `<p class="ink-text">${lined([first, ...rest])}</p>`,
   heading: (first, rest) => `<h2 class="ink-heading">${lined([first, ...rest])}</h2>`,
   frame: (first) => `<div class="ink-section"><h3>${escaped(first)}</h3></div>`,

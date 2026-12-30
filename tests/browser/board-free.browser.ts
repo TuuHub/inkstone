@@ -110,6 +110,14 @@ test('what is one group is sized and turned as one, and is one step to take back
   await dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true }).fill(String(frame.width / 2));
   await page.keyboard.press('Enter');
   await expect.poll(async () => Math.round((await boxOf(page, 0)).width)).toBe(Math.round(wall.width / 2));
+  // What is no number is none, and Escape leaves what was there. An arrow goes a step.
+  const wide = dialogOf(page).getByRole('group', { name: 'Look' }).getByRole('spinbutton', { name: 'W', exact: true });
+  const was = await wide.inputValue();
+  for (const [typed, key] of [['wide', 'Enter'], ['', 'Enter'], ['999', 'Escape']] as const) { await wide.fill(typed); await page.keyboard.press(key); await expect(wide).not.toBeFocused(); await expect(wide).toHaveValue(was); }
+  await wide.focus();
+  await page.keyboard.press('ArrowUp');
+  // What lies in it stands on whole points, so all of it is as good as one wider.
+  await expect.poll(async () => Math.abs(Number(await wide.inputValue()) - Number(was) - 1)).toBeLessThanOrEqual(0.5);
 });
 
 test('the points of an outline are moved, put in, made round and taken out', async ({ inside: page }) => {

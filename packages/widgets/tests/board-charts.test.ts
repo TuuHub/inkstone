@@ -73,7 +73,7 @@ test('progress is a share of 100, or so many of so many', () => {
   const html = drawn('progress', text);
   expect(titled(html)).toBe('Launch');
   expect(progressRead(text).data.map((one) => one.said)).toEqual(['60%', '3/5', '140%', '—', '1/0', '-5%']);
-  expect([...html.matchAll(/bar-fill:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
+  expect([...html.matchAll(/<i style="width:([\d.]+)%/gu)].map(([, width]) => Number(width))).toEqual([60, 60, 100, 0, 100, 0]);
   // One line is a bar, and a fraction on the first line is no title.
   expect(titled(drawn('progress', 'Tasks: 3/5'))).toBeUndefined();
 });
@@ -84,7 +84,7 @@ test('what is empty or no number draws something, and nothing of the words is ta
     const begin = type === 'progress' ? '' : `${type}\n`;
     for (const text of ['', '\n\n', 'Only a title', ':', ': 5', '-: -', `a: ${'9'.repeat(400)}`, '图表\n甲: 甲', 'a | b', ' | A\n | ', 'x | y\n1 | 2 | 3']) {
       const html = drawn(kind, begin + text);
-      expect(html).toContain(kind === 'progress' ? 'ink-card ink-progress' : `ink-chart ink-plot-${type}`);
+      expect(html).toContain(kind === 'progress' ? 'tile ink-progress' : `ink-chart ink-plot-${type}`);
       expect([type, text, html.match(/NaN|Infinity|undefined/u)]).toEqual([type, text, null]);
     }
     for (const text of ['<img src=x onerror=a>\n"><script>: 3\n<b>: <i>', '<img src=x> | <script>\n<b> | 3']) expect([type, drawn(kind, begin + text).match(/<img|<script|<b><|<i>(?!<\/i>)/iu)]).toEqual([type, null]);

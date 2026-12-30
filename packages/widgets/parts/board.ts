@@ -8,12 +8,11 @@ import { Graph } from '@antv/x6';
 import INTER from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2' with { type: 'dataurl' };
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm' with { type: 'dataurl' };
-import ASTRYX from '@astryxdesign/core/astryx.css' with { type: 'text' };
 import PARTS from '../../ui/src/parts.css' with { type: 'text' };
 import TOKENS from '../../ui/src/tokens.css' with { type: 'text' };
 import { iconMarkup, type IconName } from '../../ui/src/icons.tsx';
 import { boardChanges, wordChanges } from '../src/board-changes.ts';
-import { around, astryxCss, BOARD_CSS, draw, letters, shapes } from '../src/board-draw.ts';
+import { around, BOARD_CSS, draw, letters, shapes } from '../src/board-draw.ts';
 import { boardFrom, type Board, type Item, type Node } from '../src/board.ts';
 import { loadWays } from '../src/board-ways.ts';
 
@@ -69,7 +68,7 @@ const MARK_CSS = [
   '.inkboard .ink-line[data-change]{stroke:var(--mark);stroke-width:2.5}.inkboard .ink-line[data-change=removed]{stroke-dasharray:6 4}',
 ].join('\n');
 
-style.textContent = `${TOKENS}\n${PARTS}\n.inkboard .x6-graph{touch-action:auto}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${astryxCss(ASTRYX, '.inkboard')}\n${BOARD_CSS}\n${VIEW_CSS}\n${MARK_CSS}`;
+style.textContent = `${TOKENS}\n${PARTS}\n.inkboard .x6-graph{touch-action:auto}\n@font-face{font-family:'Inter Variable';src:url(${INTER}) format('woff2');font-weight:100 900}\n${BOARD_CSS}\n${VIEW_CSS}\n${MARK_CSS}`;
 if (large) root.dataset.large = '';
 document.head.append(style);
 const box = document.querySelector<HTMLElement>('.inkboard')!;

@@ -24,15 +24,14 @@ test('each draws nothing said, one and twelve, and what is said stays words', ()
 
 test('steps are numbered, and a mark before one says it is done', () => {
   const html = drawn('steps', '[x] Draft\n\n[ ] Review\n[X]Send\nShip');
-  const names = (made: string) => all(made, /class="[^"]*astryx-step-label[^"]*"[^>]*>([^<]*)</gu);
+  const names = (made: string) => all(made, /<\/i><span>([^<]*)</gu);
   expect(names(html)).toEqual(['Draft', 'Review', 'Send', 'Ship']);
   // The second is what is done now, the third is done before its turn, and the last waits with its number.
-  expect(all(html, /<li [^>]*data-progress="([^"]*)"/gu)).toEqual(['completed', 'in-progress', 'not-started', 'not-started']);
-  expect(all(html, /<li [^>]*data-status="([^"]*)"/gu)).toEqual(['success']);
-  expect(all(html, /astryx-step-indicator[^>]*>(\d+)</gu)).toEqual(['4']);
+  expect(all(html, /<li([^>]*)>/gu)).toEqual([' data-done="true"', ' aria-current="step"', ' data-done="true"', '']);
+  expect(all(html, /<i>(\d+)</gu)).toEqual(['2', '4']);
   // Words in brackets are no mark, and with nothing done none is under way.
   expect(names(drawn('steps', '[1] a'))).toEqual(['[1] a']);
-  expect(drawn('steps', 'a\nb')).not.toContain('in-progress');
+  expect(drawn('steps', 'a\nb')).not.toContain('aria-current');
 });
 
 test('a timeline says when beside what, and keeps no room for dates there are none of', () => {
@@ -53,9 +52,9 @@ test('a timeline takes a title line, as a column and a chart do', () => {
 test('a column says its name and how many cards it has', () => {
   const html = drawn('kanban', 'To do\none\n\ntwo\n');
   expect(all(html, /<h3[^>]*>([^<]*)</gu)).toEqual(['To do']);
-  expect(all(html, /astryx-badge[^>]*><span[^>]*>(\d+)</gu)).toEqual(['2']);
-  expect(all(html, /<li><div[^>]*><span[^>]*>([^<]*)</gu)).toEqual(['one', 'two']);
-  expect(all(drawn('kanban', 'Done'), /astryx-badge[^>]*><span[^>]*>(\d+)</gu)).toEqual(['0']);
+  expect(all(html, /class="badge">(\d+)</gu)).toEqual(['2']);
+  expect(all(html, /<li><div[^>]*>([^<]*)</gu)).toEqual(['one', 'two']);
+  expect(all(drawn('kanban', 'Done'), /class="badge">(\d+)</gu)).toEqual(['0']);
 });
 
 test('a thing is put in the quarter it says, and no words are lost', () => {

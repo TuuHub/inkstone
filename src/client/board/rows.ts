@@ -45,7 +45,7 @@ export function keepRows(stage: HTMLElement, graph: Graph, asked: { tick: (cell:
     const rows = rowsIn(node, kind);
     const row = rows.findIndex((one) => inside(one.getBoundingClientRect(), x, y));
     if (row < 0) return;
-    const mark = kind === 'list' ? rows[row]!.querySelector('.astryx-checkbox-indicator') : null;
+    const mark = kind === 'list' ? rows[row]!.querySelector('.check') : null;
     const box = mark !== null && inside(mark.getBoundingClientRect(), x, y, NEAR);
     boxed = box;
     held = { id: node.id, row, pointer: -1, x, y, box, element: rows[row]!, kind, ghost: null, mark: null, to: null };

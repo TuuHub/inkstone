@@ -26,7 +26,7 @@ const LEAST = 16;
 interface Looks { size: number; above: number; middle: number | null; over: boolean; style: React.CSSProperties }
 
 /** The first words of a thing, as they are drawn. */
-export const wordsIn = (part: Element) => part.querySelector('.astryx-banner-title, .astryx-badge > span, .astryx-button > span > span') ?? part.querySelector('p, h2, h3, span');
+export const wordsIn = (part: Element) => part.querySelector('p, h2, h3, b, span');
 
 /** Read from the thing as it is drawn. */
 function looksOf(drawn: Element | null, { item, s, w, h }: Writing): Looks {

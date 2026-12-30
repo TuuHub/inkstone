@@ -4,8 +4,6 @@
 // at once: what the board is lies in the shared document of its text (live.ts),
 // and what readers get of it is taken as it goes (picture.ts).
 
-import { Button as AstryxButton } from '@astryxdesign/core/Button';
-import { Divider } from '@astryxdesign/core/Divider';
 import { Clipboard, Dnd, Graph, Selection, Snapline, Transform, type Cell, type Edge, type Node as CellNode } from '@antv/x6';
 import * as React from 'react';
 import * as Y from 'yjs';
@@ -13,7 +11,7 @@ import * as Y from 'yjs';
 import { t } from '#core/shared/words.ts';
 import { mergeKept, mergeText } from '#merge/words.ts';
 import { joinLive, liveName, readLive, readyLive, tookLive } from '#widgets/board-live.ts';
-import { astryxCss, BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
+import { BOARD_CSS, edgeOf, itemOf, letters, nodeOf, redraw, shapes, tidy } from '#widgets/board-draw.ts';
 import { retyped } from '#widgets/board-kinds/charts.ts';
 import { tableFrom, ticked, withBoxes } from '#widgets/board-rows.ts';
 import { bent, pointGone, scaled, strokesOf, type Stroke } from '#widgets/board-shape.ts';
@@ -27,9 +25,8 @@ import { Screen, type OnHand } from '../Hand.tsx';
 import { useAllPosts, useWorld } from '../library.tsx';
 import { isPicture, keepPicture as sendPicture, PICTURES, whyNot, whyNotSent } from '../sync/files.ts';
 import { isDark } from '../theme.ts';
-import { Button, Dialog, Notes, say } from '../ui/ui.tsx';
+import { Button, Dialog, Notes, say, tip } from '../ui/ui.tsx';
 import { makeWidget } from '../widgets.ts';
-import ASTRYX from '@astryxdesign/core/astryx.css?inline';
 import { SHAPES, wordsFor } from './kinds.ts';
 // By its file: the library gives no name for it.
 import AVOID from '../../../node_modules/libavoid-js/dist/libavoid.wasm?url';
@@ -48,7 +45,6 @@ import { keepFingers } from './touch.ts';
 import { keepTools, TOOL_KEYS, TOOLS, type Made, type Tool } from './tools.ts';
 import { WritingField, type Box, type Writing } from './Writing.tsx';
 
-const BOARD_STYLE = `${astryxCss(ASTRYX, '.inkboard,.hand')}\n${BOARD_CSS}`;
 
 /** How near and how far it can be looked at. */
 const [FARTHEST, CLOSEST] = [0.1, 4];
@@ -970,7 +966,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
         onDrop={onDrop}
       >
-        <style>{BOARD_STYLE}</style>
+        <style>{BOARD_CSS}</style>
         <div className="hand-stage inkboard ink-canvas" data-tool={tool === 'select' ? undefined : tool} ref={setStage} tabIndex={-1} onPointerDown={(event) => { if (!(event.target as Element).closest('textarea')) event.currentTarget.focus({ preventScroll: true }); }} />
 
         {/* The keys stay the canvas's while these are pressed. */}
@@ -991,9 +987,9 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         <div className="hand-bar hand-close"><BarTool icon="close" label={t('Close')} onClick={onClose} /></div>
         <div className="hand-bar hand-add" onMouseDown={stay}>
           <BarTool icon="plus" label={t('Add')} aria-expanded={Boolean(adding)} onClick={(event) => setAdding(adding ? null : event.currentTarget)} />
-          <Divider />
+          <hr />
           {TOOLS.map((one) => <BarTool key={one} icon={TOOL_ICONS[one]} label={toolNames()[one]} pressed={tool === one} onClick={() => setTool(one)} />)}
-          <Divider />
+          <hr />
           <BarTool icon="undo" label={t('Undo')} disabled={!can.undo} onClick={() => travel(false)} />
           <BarTool icon="redo" label={t('Redo')} disabled={!can.redo} onClick={() => travel(true)} />
         </div>
@@ -1016,7 +1012,7 @@ export default function Canvas({ on, code, onClose, onWrong }: { on: OnHand; cod
         {post?.unread?.bodies.includes(body!) && <DecideHere post={post} />}
         <div className="hand-bar hand-zoom">
           <BarTool icon="minus" label={t('Smaller')} onClick={() => near(0.8)} />
-          <AstryxButton variant="ghost" size="sm" label={t('Fit the window')} tooltip={t('Fit the window')} onClick={fit}>{Math.round(zoom * 100)}%</AstryxButton>
+          <Button aria-label={t('Fit the window')} {...tip(t('Fit the window'))} onClick={fit}>{Math.round(zoom * 100)}%</Button>
           <BarTool icon="plus" label={t('Larger')} onClick={() => near(1.25)} />
         </div>
       </div>

@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { licencesOfParts } from '../parts/build.ts';
 import { columns, CONTENT, CONTENT_CSS } from '../src/board-kinds/content.ts';
-import { ASTRYX, partHtml } from './drawn.ts';
+import { UI, partHtml } from './drawn.ts';
 
-const KINDS = [...Object.keys(CONTENT), ...Object.keys(ASTRYX)];
+const KINDS = [...Object.keys(CONTENT), ...Object.keys(UI)];
 const html = (kind: string, text: string) => partHtml({ kind, text });
 /** What stands in each of these tags, and the words alone of any of it. */
 const rows = (made: string, tag: string) => [...made.matchAll(new RegExp(`<${tag}(?=[\\s>])[\\s\\S]*?</${tag}>`, 'gu'))].map(([row]) => row);
@@ -16,7 +16,7 @@ const titles = (made: string) => rows(made, 'h3').map(words);
 test('a list with boxes has a title where its first line is not marked, and ticks what is done', () => {
   const made = html('list', 'Launch\n[x] Write\n- [ ] Review\nPublish\n\n[X] Tell');
   expect(titles(made)).toEqual(['Launch']);
-  expect(rows(made, 'li').map((row) => [words(row), row.includes('data-checked="checked"')]))
+  expect(rows(made, 'li').map((row) => [words(row), row.includes('aria-checked="true"')]))
     .toEqual([['Write', true], ['Review', false], ['Publish', false], ['Tell', true]]);
   expect(titles(html('list', '[x] a'))).toEqual([]);
 });
@@ -96,7 +96,7 @@ test('what draws code, formulas and QR codes is named with its licence', () => {
   const said = licencesOfParts();
   // With what it took from others, which lies in a folder.
   expect(said).toContain('Michael Bostock');
-  for (const name of ['highlight.js ', 'temml ', 'uqr ', 'echarts ', 'zrender ', '@astryxdesign/core ', 'styleq ']) expect(said).toContain(name);
+  for (const name of ['highlight.js ', 'temml ', 'uqr ', 'echarts ', 'zrender ']) expect(said).toContain(name);
 });
 
 test('a long cell leaves the columns beside it room for their words', () => {

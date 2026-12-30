@@ -132,7 +132,7 @@ export const LOOKS_CSS: string[] = [
   '.inkboard .ink-own-width>:not(.ink-free,.ink-text,.ink-heading){--hair:var(--own-width);border-width:var(--own-width)}',
   '.inkboard .ink-own-radius>:not(.ink-free,.ink-oval){border-radius:var(--own-radius)}',
   '.inkboard .ink-own-dash>:not(.ink-path){border-style:dashed}',
-  '.inkboard .ink-part.ink-own-color :is(p,h2,h3,span,b,strong,.ink-text,.ink-heading){color:var(--own-color)}',
+  '.inkboard .ink-part.ink-own-color :is(p,h2,h3,span,small,cite,b,strong,.ink-text,.ink-heading){color:var(--own-color)}',
   '.inkboard .ink-part.ink-own-size :is(.ink-text,.ink-heading,.ink-shape>p,h3,p){font-size:var(--own-size);line-height:1.2}',
   '.inkboard .ink-part.ink-own-weight :is(.ink-text,.ink-heading,.ink-shape>p,h3){font-weight:var(--own-weight)}',
   '.inkboard .ink-part.ink-own-font :is(.ink-text,.ink-heading,p,h3){font-family:var(--own-font)}',

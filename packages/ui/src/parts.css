@@ -237,12 +237,13 @@
 .segments { --pad: var(--space-half); --round: var(--corner); position: relative; display: inline-grid; grid-auto-columns: 1fr; grid-auto-flow: column; max-width: 100%; padding: var(--pad); border-radius: var(--round); outline: var(--hair) solid light-dark(transparent, rgb(255 253 249 / 0.05)); outline-offset: calc(var(--hair) * -1); background: light-dark(rgb(38 37 35 / 0.06), rgb(0 0 0 / 0.28)); }
 .segments::before { content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad); width: calc((100% - 2 * var(--pad)) / var(--of, 2)); border-radius: calc(var(--round) - var(--pad)); background: light-dark(#fff, #3a3937); box-shadow: var(--shadow-lift); translate: calc(100% * var(--at, 0)); transition: translate var(--base) var(--ease), opacity var(--quick); }
 .segments[data-none]::before { opacity: 0; }
-.segments button { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; }
-.segments button > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.segments > :is(button, span) { position: relative; min-width: 0; height: calc(var(--h) - 2 * var(--pad)); padding: 0 var(--sides); border-radius: calc(var(--round) - var(--pad)); color: var(--ink-3); text-align: center; white-space: nowrap; }
+.segments > span { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
+.segments > * > span { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* As wide as the window it is in: its words have what is left of their share. */
 .dialog .segments button { padding-inline: var(--space-half); }
 .segments button:hover { color: var(--ink-2); }
-.segments button[aria-pressed='true'] { color: var(--ink); font-weight: 550; }
+.segments > :is(button, span):is([aria-pressed='true'], [data-on]) { color: var(--ink); font-weight: 550; }
 
 .colour { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); width: 232px; padding: var(--space-3); user-select: none; }
 .colour i { position: absolute; width: 16px; height: 16px; translate: -50% -50%; border: 2px solid #fff; border-radius: 50%; outline: var(--hair) solid rgb(0 0 0 / 0.25); box-shadow: var(--shadow-lift); pointer-events: none; }
@@ -293,6 +294,78 @@
 .slider:focus-visible::-webkit-slider-thumb { outline: var(--ring); }
 .slider:focus-visible::-moz-range-thumb { outline: var(--ring); }
 .slider-now { flex: none; width: 2.6em; color: var(--ink-2); font-variant-numeric: tabular-nums; text-align: end; }
+
+/* --- What only says something --------------------------------------------------------------- */
+
+/* A tone is for a sign, `--hue`, and is mixed into the paper under words, `--wash`. What stands in something of a tone has it too. */
+[data-tone='gray'] { --hue: var(--ink-3); --wash: var(--ink-3); }
+[data-tone='blue'] { --hue: var(--blue); --wash: var(--blue); }
+[data-tone='green'] { --hue: var(--green); --wash: var(--green); }
+[data-tone='yellow'] { --hue: var(--yellow); --wash: var(--yellow-wash); }
+[data-tone='orange'] { --hue: var(--orange); --wash: var(--orange); }
+[data-tone='red'] { --hue: var(--red); --wash: var(--red); }
+
+.tile { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding: var(--space-4); border: var(--hair) solid var(--line-2); border-radius: var(--radius-l); background: var(--raise); font: var(--font-row); overflow-wrap: anywhere; }
+.tile-quiet { border-color: transparent; background: var(--ground); }
+.tile h3 { font-weight: 650; }
+.tile p { color: var(--ink-2); }
+
+.badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; max-width: 100%; padding: 0 var(--space-2); border-radius: var(--radius-m); background: color-mix(in oklab, var(--wash, var(--ink-3)) 16%, var(--raise)); color: color-mix(in oklab, var(--hue, var(--ink-3)) 45%, var(--ink)); font: var(--font-note); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.avatar { display: grid; flex: none; place-items: center; width: var(--size-l); height: var(--size-l); border-radius: 50%; background: color-mix(in oklab, var(--wash, var(--ink-3)) 18%, var(--raise)); color: var(--ink-2); font: var(--font-note); font-weight: var(--weight-strong); }
+
+.check { --icon: 12px; display: grid; flex: none; place-items: center; width: 16px; height: 16px; border: var(--hair) solid var(--ink-3); border-radius: var(--radius-xs); }
+.check[aria-checked='true'] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.check > .icon { stroke-width: 2.4; }
+
+.items { display: grid; gap: var(--space-half); }
+.items[data-divided] { gap: 0; }
+.items[data-divided] > li + li { border-top: var(--hair) solid var(--line-2); }
+.item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2); font: var(--font-row); }
+.item > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.item > div > :is(span, small) { display: block; }
+.item small { font: var(--font-note); color: var(--ink-2); }
+/* A box belongs to the first line of what is said beside it. */
+.item:has(> .check) { align-items: flex-start; }
+.item > .check { margin-top: var(--space-half); }
+
+.meter { display: grid; gap: var(--space-1); font: var(--font-row); }
+.meter > div:first-child:not(:last-child) { display: flex; justify-content: space-between; gap: var(--space-3); }
+.meter span { min-width: 0; overflow-wrap: anywhere; }
+.meter small { flex: none; max-width: 50%; font: var(--font-note); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.meter > [role] { height: var(--space-2); overflow: hidden; border-radius: var(--radius-full); background: var(--press); }
+.meter i { display: block; height: 100%; border-radius: var(--radius-full); background: var(--hue, var(--accent)); }
+
+/* As many beside each other as there is room for. Where one is narrow, it says its name below its number. */
+.stages { display: flex; flex-wrap: wrap; gap: var(--space-2); font: var(--font-row); }
+.stages > li { flex: 1 1 40px; min-width: 40px; padding-top: var(--space-2); border-top: 2px solid var(--press); container-type: inline-size; }
+.stages > li > div { display: flex; gap: var(--space-2); }
+.stages span { min-width: 0; color: var(--ink-2); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.stages i { --icon: 12px; display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--press); color: var(--ink-2); font: var(--font-note); font-weight: var(--weight-strong); font-style: normal; line-height: 1; font-variant-numeric: tabular-nums; }
+.stages .icon { stroke-width: 2.4; }
+.stages > li:is([data-done], [aria-current]) { border-color: var(--hue, var(--accent)); }
+.stages > [data-done] i { background: var(--hue, var(--accent)); color: var(--page); }
+.stages > [aria-current] i { border: 2px solid var(--hue, var(--accent)); background: none; color: var(--ink); }
+.stages > li:is([data-done], [aria-current]) span { color: var(--ink); }
+@container (width < 96px) { .stages > li > div { flex-direction: column; align-items: center; gap: var(--space-1); text-align: center; } .stages span { max-width: 100%; } }
+
+/* The sign stands beside the first line. */
+.banner { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: var(--hair) solid transparent; border-radius: var(--radius-m); background: color-mix(in oklab, var(--wash, var(--ink-3)) 14%, var(--raise)); font: var(--font-row); overflow-wrap: anywhere; }
+.banner > .icon { --icon: 20px; color: var(--hue, var(--ink-2)); }
+.banner b { display: block; font-weight: 650; }
+.banner b + p { color: var(--ink-2); }
+
+.tabled { width: 100%; border-spacing: 0; font: var(--font-row); table-layout: fixed; }
+.tabled :is(th, td) { padding: var(--space-2) var(--space-3); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+.tabled th { color: var(--ink-2); font-weight: var(--weight-strong); }
+.tabled td { border-top: var(--hair) solid var(--line-2); font-variant-numeric: tabular-nums; }
+
+.quoted { display: flex; margin: 0; flex-direction: column; justify-content: center; gap: var(--space-2); padding-left: var(--space-4); border-left: 2px solid var(--hue, var(--line-2)); font: var(--font-row); overflow-wrap: anywhere; }
+.quoted > cite { color: var(--ink-2); font: var(--font-note); font-style: normal; }
+
+/* A field, and its name over it. */
+.labelled { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.labelled > span:first-child { font: var(--font-note); color: var(--ink-2); }
 
 /* --- Cards of rows: a name, and what can be set --------------------------------------- */
 

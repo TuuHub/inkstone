@@ -39,7 +39,7 @@ export function columns(rows: string[][], width: number): number[] {
   const given = left > 0 ? least.map((one, at) => one + left * (sum(more) ? more[at]! / sum(more) : one / sum(least))) : least;
   return given.map((one) => (one / sum(given)) * 100);
 }
-const LETTER = 7;
+const LETTER = 9;
 const PADDING = 25;
 export const tableRows = (text: string): string[][] => text.split('\n').filter((line) => line.trim()).map(cells)
   .filter((row) => !(row.every((cell) => /^:?-*:?$/u.test(cell)) && row.some((cell) => cell.includes('---'))));
@@ -130,7 +130,7 @@ export const CONTENT_CSS: string[] = [
   `.inkboard ${TONED}>.ink-class>[data-name]{background:${tint(10)}}`,
 
   '.inkboard .ink-code{display:grid;padding:var(--space-1);border:var(--hair) solid var(--line-2);border-radius:var(--radius-l);background:var(--ground)}',
-  '.inkboard .ink-code pre{padding:var(--space-2) var(--space-3);border-radius:var(--radius-m);background:var(--raise);box-shadow:var(--shadow-edge);font:var(--font-code);white-space:pre-wrap;tab-size:2;font-variant-ligatures:none;direction:ltr;text-align:left}',
+  '.inkboard .ink-code pre{padding:var(--space-2) var(--space-3);border-radius:var(--radius-m);background:var(--raise);font:var(--font-code);white-space:pre-wrap;tab-size:2;font-variant-ligatures:none;direction:ltr;text-align:left}',
   '.inkboard .ink-code code{font:inherit}',
   `.inkboard ${TONED}>.ink-code{border-color:${tint(32)};background:${tint(8)}}`,
   // As strong as the rule of the `text` component, whose class one of these shares.

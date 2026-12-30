@@ -202,7 +202,7 @@ test('cards and rows are dragged to their places, a box is ticked, and tables ar
   await nowhere(page);
   const list = thing(page, 'milk').locator('li');
   const tick = async (at: number) => {
-    const box = (await list.nth(at).locator('.astryx-checkbox-indicator').boundingBox())!;
+    const box = (await list.nth(at).locator('.check').boundingBox())!;
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   await tick(0);
@@ -242,7 +242,7 @@ test('a chart becomes another over its bar, and a list gets boxes to tick and lo
   await add(page, 'List');
   await writing(page).fill('Shop\nmilk\neggs');
   await page.keyboard.press('Escape');
-  const boxes = thing(page, 'milk').locator('.astryx-checkbox-indicator');
+  const boxes = thing(page, 'milk').locator('.check');
   await expect(boxes).toHaveCount(0);
   const toggle = bar(page).getByRole('button', { name: 'Checkboxes' });
   await toggle.click();
@@ -359,7 +359,7 @@ test.describe('by touch', () => {
     await page.keyboard.press('Escape');
     await page.touchscreen.tap(200, 700);
     const list = thing(page, 'milk').locator('li');
-    const at = async (row: number, of = '.astryx-checkbox-indicator'): Promise<[number, number]> => {
+    const at = async (row: number, of = '.check'): Promise<[number, number]> => {
       const box = (await list.nth(row).locator(of).boundingBox())!;
       return [box.x + box.width / 2, box.y + box.height / 2];
     };
@@ -372,7 +372,7 @@ test.describe('by touch', () => {
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 });
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]) => session.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
     const stands = await things(page).first().getAttribute('transform');
-    const [[x, y], [tx, ty]] = [await at(1, '> span:last-child'), await at(0, '> span:last-child')];
+    const [[x, y], [tx, ty]] = [await at(1, '.item > div'), await at(0, '.item > div')];
     await touch('touchStart', [[x, y]]);
     for (let i = 1; i <= 5; i += 1) await touch('touchMove', [[x + ((tx - x) * i) / 5, y + ((ty - 8 - y) * i) / 5]]);
     await touch('touchEnd', []);
