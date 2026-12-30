@@ -7,7 +7,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { JSDOM } from 'jsdom';
 
 import { grammarFor } from '#core/shared/text/grammar.ts';
-import { ALERTS, settle, teachMarkdown } from '#text/markdown.ts';
+import { ALERTS, countWords, settle, teachMarkdown } from '#text/markdown.ts';
 import { bareNodes } from '#core/shared/text/nodes.ts';
 
 const window = new JSDOM('').window;
@@ -264,4 +264,11 @@ test('words beside a picture are what is said of it', () => {
   // A second caption is one line more, and a table that stands in one is not its own title.
   expect(read('<figure><figcaption>One</figcaption><img src="https://a.b/1.jpg"><img src="https://a.b/2.jpg"><figcaption>Two</figcaption></figure>').textContent).toBe('OneTwo');
   expect(read('<figure><figcaption>By month<table><tbody><tr><td>12 mm</td></tr></tbody></table></figcaption></figure>').textContent).toContain('12 mm');
+});
+
+test('words across scripts keep their accents and internal punctuation', () => {
+  expect(countWords("你好Inkstone，カレーとdon't re-enter 3.14")).toBe(10);
+  expect(countWords('cafe\u0301s हिन्दी مُرَحَّبًا 한국어')).toBe(4);
+  expect(countWords('ภาษาไทย')).toBe(2);
+  expect(countWords('… 🖋️！')).toBe(0);
 });

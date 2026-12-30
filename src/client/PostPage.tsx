@@ -1,11 +1,13 @@
 import type { Editor } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
+import { useEditorState } from '@tiptap/react';
 import * as React from 'react';
 
 import type { Issue } from '#core/shared/checks.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
+import { wordsIn } from '#text/markdown.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { BAR, type BarButton } from './bar.ts';
 import { Changes, type Looking } from './Changes.tsx';
@@ -462,7 +464,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {!narrow && (panelOpen || speechOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}
         {!narrow && <div className="strip" inert={!sideShown}><Segments label={t('Side panel')} value={column} options={sides} onChange={showSide} /></div>}
         {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
-        {!narrow && !view && length && <p className="length">{length}</p>}
+        {!narrow && !view && count && <Length key={writing?.instanceId} editor={writing} lang={lang} total={length} />}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}
@@ -475,6 +477,19 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
       )}
     </>
   );
+}
+
+function Length({ editor, lang, total }: { editor: Editor | null; lang: string; total: string | null }) {
+  const selected = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      if (!current?.isFocused || current.state.selection.empty) return null;
+      const { doc, selection } = current.state;
+      return wordsIn(doc.copy(selection.content().content));
+    },
+  });
+  const label = selected === null ? total : lengthOf(selected, lang);
+  return label && <p className="length">{label}</p>;
 }
 
 /** Whether it is at least so wide. */
