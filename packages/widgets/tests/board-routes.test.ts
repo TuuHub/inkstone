@@ -103,5 +103,13 @@ test('a thing that is turned is in the way as it is seen', () => {
 test('a straight line does not take its small end as far as its large one went, past its side', () => {
   const boxes = new Map<string, Box>([['c', { x: 0, y: 95, w: 10, h: 10, kind: 'card' }], ['b', { x: 200, y: 0, w: 100, h: 200, kind: 'card' }], ['a', { x: 0, y: 0, w: 10, h: 10, kind: 'card' }]]);
   const held = holds([{ id: 'cb', kind: 'line', from: 'c', to: 'b' }, { id: 'ba', kind: 'line', from: 'b', to: 'a' }], boxes);
-  for (const one of held.values()) for (const [end, at] of Object.entries(one)) if (end === 'from' && one === held.get('cb')) expect(Math.abs(at.by)).toBeLessThanOrEqual(5);
+  expect(Object.fromEntries(held)).toEqual({ ba: { from: { side: 'left', by: -24 } } });
+});
+
+test('a word longer than a line is not broken within a sign', () => {
+  const signs = ['\u{1F1E8}\u{1F1F3}', 'e\u0301', '\u{1F469}\u200D\u{1F4BB}'];
+  for (const sign of signs) for (let before = 28; before < 36; before += 1) {
+    const lines = wrapped('a'.repeat(before) + sign.repeat(3)).split('\n');
+    expect([sign, before, lines.join('').length, lines.every((line) => line.replace(/^a+/u, '').length % sign.length === 0)]).toEqual([sign, before, before + 3 * sign.length, true]);
+  }
 });

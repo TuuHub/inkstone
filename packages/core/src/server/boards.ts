@@ -92,6 +92,29 @@ function joined(map: Y.Map<unknown>, { code, id }: Standing): Board {
   return { ...joinLive(map, boardCode({ ...boardFrom(code), id })), id };
 }
 
+/**
+ * A thing named twice in one change is named once, with all that was said of it
+ * in its order: what is asked before anything is written has to see what is
+ * written. `now`: what is there, of which one that is taken away and put again
+ * keeps nothing.
+ */
+function together(said: unknown, now: Board): unknown {
+  const items = (said as { items?: unknown } | null)?.items;
+  if (!Array.isArray(items)) return said;
+  const all = new Map<unknown, unknown>();
+  for (const [at, one] of (items as ({ id?: unknown; gone?: unknown } | null)[]).entries()) {
+    const id = typeof one?.id === 'string' ? one.id : at;
+    const had = all.get(id) as { gone?: unknown } | undefined;
+    if (!had || one?.gone === true) all.set(id, one);
+    else if (had.gone !== true) all.set(id, { ...had, ...one });
+    else {
+      const there = now.items.find((item) => item.id === id);
+      all.set(id, { ...Object.fromEntries(Object.keys(there ?? {}).map((key) => [key, null])), ...one });
+    }
+  }
+  return { ...(said as object), items: [...all.values()] };
+}
+
 /** What a change says, as `patchBoard` takes it, or what is wrong with it. */
 function patched(before: Board, said: unknown): Board {
   const not = (): never => { throw new BoardError('board is {"items":[…]}, with only what is to be other than it is'); };
@@ -153,8 +176,10 @@ function against(knew: Known, now: Board, said: unknown): { said: unknown; told:
   // A line goes with what it joined, and what is written on it goes along.
   const named = new Map((next as { id?: unknown }[]).map((item) => [item?.id, item as { gone?: unknown; kind?: unknown; from?: unknown; to?: unknown }]));
   for (const line of now.items) {
-    if (line.kind !== 'line' || named.get(line.id)?.gone === true) continue;
-    const { from = (line as Line).from, to = (line as Line).to } = named.get(line.id) ?? {};
+    const after = named.get(line.id);
+    // Only what is still a line once all of it is done: one made into something else keeps its words.
+    if (line.kind !== 'line' || after?.gone === true || (after?.kind ?? 'line') !== 'line') continue;
+    const { from = (line as Line).from, to = (line as Line).to } = after ?? {};
     const theirs = line.text ?? '';
     // Taken away, or made a line itself, it is nothing a line can hold on to.
     const goes = (end: End) => typeof end === 'string' && (named.get(end)?.gone === true || named.get(end)?.kind === 'line');
@@ -289,7 +314,7 @@ async function change({ store, texts, widgets }: Boards, body: string, which: st
         const live = joined(map, board);
         if (said === null) return [live, live, null, []] as const;
         const drawn = spelled(said, live);
-        const meant = against(knew ?? {}, live, drawn.said);
+        const meant = against(knew ?? {}, live, together(drawn.said, live));
         if (Object.keys(meant.clashed).length) {
           // It has been told how that stands, and its next change is made on it.
           const all = { ...latest() };
