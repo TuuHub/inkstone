@@ -340,6 +340,18 @@ test('an agent writes on a board it has just drawn without reading it first', as
   expect(Object.keys(now())).toEqual(['a']);
 });
 
+test('an agent that is put out while a picture of its change is taken writes nothing', async () => {
+  const { post, arrived } = await boardPost('Put out', [card('a', 0)]);
+  const { key, agent } = app.auth.addAgent('Gone', 'write')!;
+  const says = (verb: string, args: object) => fetch(`${origin}/mcp`, { method: 'POST', headers: { authorization: `Bearer ${key}` }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: verb, arguments: args } }) }).then((answer) => answer.json() as Promise<{ result: { isError?: boolean } }>);
+  const make = app.widgets.make;
+  app.widgets.make = async (...given) => { app.auth.removeAgent(agent.id); return make.apply(app.widgets, given); };
+  try {
+    expect((await says('write', { post, board: { items: [{ id: 'a', x: 40 }] } })).result.isError).toBe(true);
+  } finally { app.widgets.make = make; }
+  expect(arrived).toHaveLength(0);
+});
+
 test('a write of text and board says that it changed something where only the text did', async () => {
   const { post } = await boardPost('Text and board', [card('a', 0)]);
   expect((await tool('write', { post, why: 'Both', edits: [{ find: 'Before.', replace: 'Ahead.' }], board: { items: [{ id: 'a', text: 'A' }] } })).changed).toBe(true);

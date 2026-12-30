@@ -1260,7 +1260,13 @@ export class Agents {
       ...libraryTools({ store: this.store, sites: this.sites, outlets: this.outlets, notices: this.notices, files: this.files, texts: this.texts, config: this.config, songs: this.shelf.songs, post: this.post, posts: this.posts, share: (...how) => this.guests.share(...how), rekey: (model, id, by) => void this.guests.keyTo(model, id, true, by), own: this.own, change: this.change }, agent),
       ...(this.widgets.able ? widgetTools(this.widgets, this.texts, this.config, agent.name, {
         store: this.store, unread: this.unread, why: matterOf,
-        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post), owned: (input) => this.owns(this.post(input, agent)),
+        post: (input) => this.post(input, agent), lang: (input, post) => this.lang(input, post),
+        // Asked again after a wait, in which the owner may have put it out or given it less.
+        owned: (input) => {
+          const current = this.currentAgent(agent.id);
+          if (!current || !may(current, 'write')) throw new Mistake('The owner does not let you do that.', 'refused');
+          return this.owns(this.post(input, current));
+        },
         writing: (post) => this.present({ by: agent.name, post, doing: 'writing' }),
         renamed: (body, from, to) => this.seen.rename(agent.id, body, from, to),
         reader: {
