@@ -1669,8 +1669,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-card:not(.ed-inside .ed-card):has(> .ed-caption[data-empty]) { margin-bottom: var(--space-1); }
 .ed-caption a { text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .ed-caption a:hover { color: var(--ink-2); text-decoration-color: currentColor; }
-.ed-caption::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
-.ed-caption:not([data-empty]) > [data-node-view-content-react] { display: inline; }
+/* On the line itself, which stays a block: an input method takes out what it wrote before it writes more, and a browser takes an inline box that is empty out with it. */
+.ed-caption:not([data-empty]) > [data-node-view-content-react]::before { content: var(--number, none); margin-inline-end: 0.5em; font-weight: 600; color: var(--ink-2); }
 .ed-caption[data-empty] { position: relative; }
 .ed-caption[data-empty]::before { content: var(--number, attr(data-placeholder)); position: absolute; inset-inline: 0; margin: 0; font-weight: 420; color: inherit; opacity: var(--numbered, 0); pointer-events: none; transition: opacity var(--quick); }
 [data-numbered] .ed-caption[data-empty]::before { font-weight: 600; color: var(--ink-2); }
