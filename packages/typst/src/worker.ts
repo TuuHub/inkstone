@@ -145,11 +145,16 @@ function made(typst: TypstCompiler, form: 'vector' | 'pdf'): Uint8Array<ArrayBuf
   return result;
 }
 
-const drawings: ((bitmap: ImageBitmap | null) => void)[] = [];
+const drawings = new Map<number, (bitmap: ImageBitmap | null) => void>();
+let nextDrawing = 0;
 /** Typst's painter calls this by its name. One it never hears of, or that comes to nothing, would leave the whole page white. */
 Object.assign(globalThis, {
   loadSvg: async (svg: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> => {
-    const bitmap = await new Promise<ImageBitmap | null>((then) => postMessage({ svg, number: drawings.push(then) - 1 } satisfies Drawing));
+    const number = nextDrawing++;
+    const bitmap = await new Promise<ImageBitmap | null>((then) => {
+      drawings.set(number, then);
+      postMessage({ svg, number } satisfies Drawing);
+    }).finally(() => drawings.delete(number));
     return bitmap ?? createImageBitmap(new ImageData(1, 1));
   },
 });
@@ -183,7 +188,7 @@ async function answer(asked: Asked): Promise<Answer> {
 let last: Promise<void> = Promise.resolve();
 addEventListener('message', ({ data }: MessageEvent<Home | Asked | Drawn>) => {
   if ('list' in data) { ({ list } = data); return; }
-  if ('bitmap' in data) { drawings[data.number]!(data.bitmap); return; }
+  if ('bitmap' in data) { drawings.get(data.number)?.(data.bitmap); return; }
   last = last.then(() => answer(data)).catch((error: unknown): Answer => ({ id: data.id, failed: String(error) })).then((said) => {
     postMessage(said, { transfer: 'drawn' in said && said.drawn ? [said.drawn] : 'pdf' in said ? [said.pdf.buffer] : [] });
   });

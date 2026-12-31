@@ -80,6 +80,14 @@ for (let run = 0; run < 1500; run += 1) {
   }
 }
 
+// The table of contents is rendered as HTML. Only bare emphasis and code may survive.
+const { contentsOf } = await import(`${root}/packages/theme/src/text.ts`) as typeof import('../../packages/theme/src/text.ts');
+for (const name of ['em', 'code', ...BOXES]) {
+  const [item] = contentsOf(`<h2 id="one"><${name} class="old">Title</${name}></h2>`);
+  const shown = JSDOM.fragment(item!.words);
+  if (shown.textContent !== 'Title' || [...shown.querySelectorAll('*')].some((tag) => tag.attributes.length || !['em', 'code'].includes(tag.localName))) note('contents-keep-only-words-and-emphasis', name);
+}
+
 console.log(`${turned} pieces of markup turned, ${odd} texts of a later version read; ${broke.size} rules broken`);
 for (const [rule, said] of broke) console.log(`${rule}: ${said.slice(0, 900)}`);
 process.exit(broke.size || !turned || !odd ? 1 : 0);

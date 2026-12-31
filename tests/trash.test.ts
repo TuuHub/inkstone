@@ -271,7 +271,9 @@ afterEach(() => { for (const made of browsers.splice(0)) for (const tab of [...m
 afterAll(() => at.stop());
 
 const call = async (method: string, path: string, body?: unknown, cookie = at.cookie) => {
-  const answer = await fetch(`${at.origin}/api/${path}`, { method, headers: { origin: at.origin, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const url = new URL(`/api/${path}`, at.origin);
+  if (url.origin !== at.origin || !url.pathname.startsWith('/api/')) throw new Error('Expected a local API path');
+  const answer = await fetch(url, { method, headers: { origin: at.origin, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: answer.status, data: await answer.json().catch(() => null) as Any };
 };
 async function agentWith(name: string, leave: Any = {}) {

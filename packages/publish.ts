@@ -25,7 +25,7 @@ function git(...words: string[]): string {
 
 /** `null` when npm has nothing of that name. */
 async function onNpm(name: string): Promise<{ versions: Record<string, unknown>; 'dist-tags': { latest?: string } } | null> {
-  const answer = await fetch(`https://registry.npmjs.org/${name.replace('/', '%2f')}`);
+  const answer = await fetch(`https://registry.npmjs.org/${name.replaceAll('/', '%2f')}`);
   if (answer.status === 404) return null;
   if (!answer.ok) throw new Error(`npm answers ${answer.status} for ${name}`);
   return answer.json();
