@@ -5665,6 +5665,8 @@ test('all posts go where the question said, and a reading that did not go out is
   await sayYes(page, 'Update');
   await expect(page.locator('.note').last()).toContainText('Failed');
   await expect(page.getByText('Readers have it now')).toHaveCount(0);
+  // The panel asks for the reading again when it shows the notice.
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('what happened while it was asked counts, and not how it was before', async ({ inside: page, context }) => {
