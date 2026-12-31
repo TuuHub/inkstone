@@ -49,13 +49,22 @@ function rulesIn(more: Record<string, unknown>): Pick<Incoming, 'sheet' | 'numbe
   };
 }
 
+/** An export keeps the site's answers together: the site can have a field called title too. */
+function fieldsIn(said: unknown) {
+  const fields = typeof said === 'string' && said.startsWith('{') ? jsonIn(said) : null;
+  if (!fields) return null;
+  return Object.fromEntries(Object.entries(fields).filter(([, value]) => typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' || (Array.isArray(value) && value.every((one) => typeof one === 'string'))));
+}
+
 /** A post that was a file, with what it says on top that only this app does. */
 export function withOwn({ id, ...post }: Read): Incoming {
-  const { stage, deferred, kept_as } = post.more ?? {};
+  const { stage, deferred, kept_as, fields } = post.more ?? {};
+  const answers = fieldsIn(fields);
   const how = STAGES.find((known) => known === stage);
   const kept = KEPT_AS.find((known) => known === kept_as);
   return {
     ...post, ...(id && ID.test(id) ? { id } : {}),
+    ...(answers ? { more: { ...post.more, ...answers } } : {}),
     ...rulesIn(post.more ?? {}), ...(how ? { stage: how } : {}), ...(isDeferral(deferred) ? { deferred } : {}), ...(kept ? { keptAs: kept } : {}),
   };
 }
