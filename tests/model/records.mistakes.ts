@@ -34,6 +34,8 @@ export default {
     { model: 'outlet-turns.tear.ts', file: `${SERVER}/outlets.ts`, right: 'const next = (this.last.get(space) ?? Promise.resolve()).then(work, work);', wrong: 'const next = work();', finds: 'what-is-out-is-on-its-page' },
     // What was chosen is taken from before the address was looked up, as it once was.
     { model: 'voice-turns.tear.ts', file: `${SERVER}/speech/index.ts`, right: LOOKED + READ, wrong: READ + LOOKED, finds: 'a-choice-is-undone' },
+    { model: 'copies.exhaust.ts', file: `${SERVER}/backup.ts`, right: "if (!named || !db.query('SELECT id FROM about').get()) return false;", wrong: '', finds: 'short-copy' },
+    { model: 'copies.exhaust.ts', file: `${SERVER}/backup.ts`, right: "error.code === 'SQLITE_CORRUPT'", wrong: 'false', finds: 'could-not-read' },
     // The same line asked for while it is being made is made again.
     { model: 'voice-turns.tear.ts', file: `${SERVER}/speech/index.ts`, right: 'if (under) return under;', wrong: '', finds: 'a-line-is-paid-for-twice' },
     // What the agent gives back takes the place of all that is there, also of what was written since it read.

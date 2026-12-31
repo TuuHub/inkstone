@@ -459,6 +459,28 @@ test('taking it down is checked too, and a post with a gap does not go out', asy
   expect(((await refused.json()) as { issues: { field: string }[] }).issues[0]!.field).toBe('slug');
 });
 
+test('a backup with no library in it is refused before the wait begins', async () => {
+  const at = join(folder, 'older');
+  mkdirSync(at);
+  const name = '2026-03-01.db';
+  const path = join(at, name);
+  const taken = Promise.withResolvers<void>();
+  const backups = new Backups(app.store.db, at, Infinity, undefined, () => taken.resolve());
+  writeFileSync(path, '');
+  expect(backups.restore(name)).toBe(false);
+  const copy = new Database(path);
+  try {
+    copy.exec('CREATE TABLE about (id TEXT NOT NULL)');
+    expect(backups.restore(name)).toBe(false);
+    // An earlier library may not say which version it needs.
+    copy.exec("INSERT INTO about VALUES ('old')");
+  } finally { copy.close(); }
+  expect(backups.restore(name)).toBe(true);
+  await taken.promise;
+  writeFileSync(path, 'not a copy');
+  expect(backups.restore(name)).toBe(false);
+});
+
 test('a day is backed up once, whole, and only two weeks are kept', () => {
   const at = join(folder, 'backups');
   const backups = new Backups(app.store.db, at);

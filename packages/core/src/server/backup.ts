@@ -36,8 +36,16 @@ export function withoutKeys(path: string): void {
 
 /** Whether this version may have it. */
 function canOpen(path: string): boolean {
-  const db = new sqlite.Database(path);
-  try { return (lastRun(db as unknown as Database)?.needs ?? 0) <= BLOCKS; } finally { db.close(); }
+  const db = new sqlite.Database(path, { readonly: true });
+  try {
+    // An old library may not say which version it needs, but it has a name.
+    const named = db.query("SELECT 1 FROM pragma_table_info('about') WHERE name = 'id'").get();
+    if (!named || !db.query('SELECT id FROM about').get()) return false;
+    return (lastRun(db as unknown as Database)?.needs ?? 0) <= BLOCKS;
+  } catch (error) {
+    if (error instanceof sqlite.SQLiteError && (error.code === 'SQLITE_CORRUPT' || error.code === 'SQLITE_NOTADB')) return false;
+    throw error;
+  } finally { db.close(); }
 }
 
 export class Backups {
