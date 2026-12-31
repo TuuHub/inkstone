@@ -22,6 +22,19 @@ test('what is said of the writer is not said of the post, and words can go over 
   expect(readMarkdown(`Rain ${id}.md`, '# Rain\n\nNote: it rains\n\nText').markdown).toBe('Note: it rains\n\nText');
 });
 
+test('the quotes, commas and line ends of an export come back as written', () => {
+  const title = 'She said "Rain" # 2';
+  const excerpt = 'Sea\\shore\nAt noon.';
+  const authors = ['Smith, Ada', 'Jo "Bo" Lee'];
+  const tags = ['Rain, again', 'Sun # 2'];
+  const facts = { chapter: 'Part # 2' };
+  const lines = Object.entries({ title, excerpt, authors, tags, facts }).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+  const post = readMarkdown('sea.md', `---\n${lines.join('\n')}\n---\nWords`);
+  expect(post).toMatchObject({ title, excerpt, authors, markdown: 'Words' });
+  expect(post.tags.map(({ name }) => name)).toEqual(tags);
+  expect(post.more?.facts).toBe(JSON.stringify(facts));
+});
+
 test('what generators read beside Markdown becomes what it shows', () => {
   const of = (text: string, path = 'a.md') => readMarkdown(path, `---\ntitle: x\n---\n${text}`).markdown;
   for (const [before, after] of [
