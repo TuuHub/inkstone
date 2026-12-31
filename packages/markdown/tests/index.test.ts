@@ -102,6 +102,9 @@ test('a page says whose it is, on top and at the end', () => {
 test('what goes with a page says where the original is, and about how long it is', () => {
   const headers = headersOf('下雨了 and it rained all day.', { url: 'https://example.com/雨', isHidden: true });
   expect(headers).toMatchObject({ Vary: 'Accept', Link: '<https://example.com/%E9%9B%A8>; rel="canonical"', 'X-Robots-Tag': 'noindex' });
+  const url = 'https://example.com/a%2Fb%252F?from=rain%26wind%3d2';
+  expect(headersOf('Words', { url }).Link).toBe(`<${url}>; rel="canonical"`);
+  expect(headersOf('Words', { url: 'https://example.com/100% rain' }).Link).toBe('<https://example.com/100%25%20rain>; rel="canonical"');
   expect(Number(headers['X-Markdown-Tokens'])).toBeWithin(6, 14);
 });
 
