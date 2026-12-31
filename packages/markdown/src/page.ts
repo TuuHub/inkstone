@@ -77,7 +77,6 @@ export const headersOf = (markdown: string, { url, isHidden = false }: { url?: s
   Vary: 'Accept',
   // About as many as a model counts, so that an agent knows before it reads.
   'X-Markdown-Tokens': String(estimateTokenCount(markdown)),
-  ...(url ? { Link: `<${encodeURI(decode(url))}>; rel="canonical"` } : {}),
+  ...(url ? { Link: `<${encodeURI(url).replace(/%25(?=[0-9a-f]{2})/giu, '%')}>; rel="canonical"` } : {}),
   ...(isHidden ? { 'X-Robots-Tag': 'noindex' } : {}),
 });
-const decode = (url: string) => { try { return decodeURI(url); } catch { return url; } };
