@@ -266,6 +266,23 @@ test('a translation in another script comes back beside the original', async () 
   expect(sync.open(`${post!.id}:zh-Hant`).doc.getXmlFragment('default').toString()).toContain('雨來了。');
 });
 
+test('a Markdown export keeps the models that helped and what each did', async () => {
+  const file = (id: string, credits: string[]) => new File([`---\nid: "${id}"\ntitle: "Sea"\nlang: "en"\ncredits: ${JSON.stringify(credits)}\n---\n\nOver the sea.`], `${id}.md`);
+  const { world, sync, space, text } = library({});
+  const shelf = await readShelf([
+    file('post-rain', ['provider/editor: Checked spelling: only the title', 'provider/reader']),
+    file('post-sun', ['Photo by Ada']), file('post-moon', [`provider/editor: ${'a'.repeat(501)}`]),
+    new File(['---\ncredits: ["writing/photography"]\n---\nAt sea.'], 'other.md'),
+  ]);
+  await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+  const credits = (slug: string) => sync.posts.find((post) => post.slug === slug)!.credits;
+  expect(credits('post-rain')).toEqual([{ ai: 'provider/editor', note: 'Checked spelling: only the title' }, { ai: 'provider/reader', note: '' }]);
+  expect(text('post-rain')).toContain('Over the sea.');
+  expect(credits('post-sun')).toEqual([]);
+  expect(credits('post-moon')).toEqual([]);
+  expect(credits('other')).toEqual([]);
+});
+
 test('how a text lies on paper comes along', () => {
   const sheetOf = (said: string) => withOwn(readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`)).sheet;
   expect(sheetOf('{"size":12,"header":"{author} | {title}"}')).toEqual({ size: 12, header: '{author} | {title}' });
