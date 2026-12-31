@@ -5,6 +5,7 @@ const CONFIG = 'packages/core/src/server/config.ts';
 
 export default {
   mistakes: [
+    { model: 'update.exhaust.ts', file: 'packages/core/src/server/updates.ts', right: 'this.bringing ??= this.request()', wrong: 'this.request()', finds: 'asked-twice' },
     { model: 'resize.exhaust.ts', file: 'src/client/editor/resize.ts', right: 'if (height === feedback) return;', wrong: '', finds: 'resize-never-stops' },
     // `beta.10` is taken for older than `beta.9`.
     { model: 'order.exhaust.ts', file: 'packages/core/src/shared/version.ts', right: 'if (isNumber && isOther) return Number(a) - Number(b);', wrong: 'if (isNumber && isOther) return a < b ? -1 : 1;', finds: 'not semver' },
