@@ -16,7 +16,7 @@ export default {
     { model: 'schedule.tla.ts', file: PLAN, right: 'export const nothingUnseenGoesOut = () => !wentUnseen;', wrong: "export const nothingUnseenGoesOut = () => !wentUnseen;\nexport const itNeverGetsOut = () => phase !== 'out';", finds: 'itNeverGetsOut' },
 
     { model: 'schedule.tear.ts', file: SCHEDULE, right: 'if (post?.due) this.touched(post, by);\n    });\n    this.count();', wrong: '});\n    this.count();', finds: 'nothing-unseen-goes-out' },
-    { model: 'schedule.tear.ts', file: SCHEDULE, right: "if (this.store.get('post', id)?.due) this.store.set('post', id, { due: null }, by);", wrong: '', finds: 'taken-back-has-no-time' },
+    { model: 'schedule.tear.ts', file: SCHEDULE, right: "if (this.store.get('post', id)?.due) this.store.set('post', id, { due: null }, by);\n    else this.forget(id);", wrong: '', finds: 'taken-back-has-no-time' },
     // Another time chosen, and the one there was is kept.
     { model: 'schedule.tear.ts', file: SCHEDULE, right: 'const due = { at: new Date(time).toISOString(), by,', wrong: 'const due = { at: post.due?.at ?? new Date(time).toISOString(), by,', finds: 'last-time-counts' },
     { model: 'schedule-lost.tear.ts', file: SCHEDULE, right: 'return Boolean(is && this.lets(due.by, is.space));', wrong: 'return Boolean(is);', finds: 'nothing-goes-out-without-right' },
@@ -46,5 +46,7 @@ export default {
 
     { model: 'files.tear.ts', file: USAGE, right: 'for (const { body, names } of this.versions.values()) add(past, postOfBody(body), names);', wrong: '', finds: 'no-file-in-use-is-taken-away' },
     { model: 'files.tear.ts', file: USAGE, right: "for (const { post, content } of all<{ post: string; content: string }>('SELECT post, content FROM published')) add(now, post, namesIn(contentOf(this.store.db, post, content)));", wrong: '', finds: 'no-file-in-use-is-taken-away' },
+    // A time is put by after the owner has taken it back.
+    { model: 'schedule-picking.tear.ts', file: SCHEDULE, right: 'if (!this.choosing.has(meanwhile)) return null;', wrong: '', finds: 'taken-back-has-no-time' },
   ],
 } satisfies Mistakes;
