@@ -118,7 +118,9 @@ export class Exports {
 
   /** `sight`: what of the rest goes with them. `whole`: as `markdown` has it. */
   async entries(posts: Post[], withMedia: boolean, sight: Pick<Sight, 'settings' | 'tags'>, whole = true): Promise<Entry[]> {
-    const taken = new Set<string>();
+    const taken = new Map<string, number>();
+    // The zip writes UTF-8, the reader normalizes the names and some disks ignore case.
+    const keyOf = (path: string) => path.toWellFormed().normalize('NFC').toLowerCase();
     const media = new Set<string>();
     const local = (text: string, up: string) => {
       if (!withMedia) return text;
@@ -130,9 +132,21 @@ export class Exports {
     };
     const texts = posts.flatMap((post) => langsOf(post).map((lang): Entry => {
       const folder = this.folder(post);
-      let path = `${folder}/${this.name(post, lang)}`;
-      if (taken.has(path.toLowerCase())) path = path.replace(/(\.[\w-]+)?\.md$/u, (end) => `-${post.id.slice(0, 6)}${end}`);
-      taken.add(path.toLowerCase());
+      const name = `${folder}/${this.name(post, lang)}`;
+      const key = keyOf(name);
+      let path = name;
+      let n = taken.get(key);
+      if (n !== undefined) {
+        const id = post.id.slice(0, 6);
+        const withId = (suffix: string) => name.replace(/(\.[\w-]+)?\.md$/u, (end) => `-${suffix}${end}`);
+        path = withId(id);
+        while (taken.has(keyOf(path))) {
+          n += 1;
+          path = withId(`${id}-${n}`);
+        }
+        taken.set(key, n);
+      }
+      taken.set(keyOf(path), 1);
       return { path, bytes: local(this.markdown(post, lang, whole), '../'.repeat(folder.split('/').length)), at: post.updatedAt };
     }));
     // Before the files are read: the picture of a tag, or the face of an author, is named nowhere else.
