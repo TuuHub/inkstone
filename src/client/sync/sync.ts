@@ -88,6 +88,8 @@ interface Text {
   acked: number;
   /** Whether everything the server had when we connected is in here. */
   level: boolean;
+  /** How it stood before anything came ahead of the first answer. */
+  first?: Uint8Array;
   /** What each change on its way carries, so that an answer to it settles that and no more. */
   covers: Map<number, Record<string, number>>;
   /** The number of the one that went out with how the text stood before the server's side came in. */
@@ -838,18 +840,21 @@ export class Sync {
   }
 
   /** Takes in all that came while there was no line. Where there is something to send as well, notes how the text stood, for the server to bring the two together. */
-  private meetServer(body: string, text: Text, { data, rev }: BodyFrame): void {
+  private meetServer(body: string, text: Text, { data, rev }: BodyFrame, early = false): void {
     const meta = this.meta.get(body);
-    const before = isDirty(meta) && !meta!.before ? Y.encodeStateAsUpdate(text.doc) : null;
+    const before = isDirty(meta) && !meta!.before ? text.first ?? Y.encodeStateAsUpdate(text.doc) : null;
+    // The other side can take out the old words and put in the new in separate changes, in either order.
+    const both = early && before && takenByBoth(before, data);
     let news = false;
     const hear = () => { news = true; };
     text.doc.on('update', hear);
     // First on the disk: this tab may be gone before the server has it.
-    if (before) void this.save(body, { before });
-    this.receive(body, text, data, rev, true);
+    if (before && !text.first) void this.save(body, { before });
+    this.receive(body, text, data, rev, !early || Boolean(both));
     text.doc.off('update', hear);
     if (!before) return;
-    if (news) this.meta.set(body, { ...this.meta.get(body)!, before });
+    if (early && !both) text.first = before;
+    else if (news || both) this.meta.set(body, { ...this.meta.get(body)!, before });
     else void this.save(body, { before: null });
   }
 
@@ -1100,7 +1105,8 @@ export class Sync {
 
     if (frame.kind === BODY.answer && text) {
       if (frame.data.length > 2) this.meetServer(body, text, frame);
-      else void this.save(body, { rev: frame.rev });
+      else void this.save(body, { rev: frame.rev, ...(text.first && !meta.before ? { before: null } : {}) });
+      text.first = undefined;
       text.level = true;
       text.waiting = [];
       this.early.delete(body);
@@ -1147,7 +1153,7 @@ export class Sync {
       const take = () => {
         if (!text || text.closed) return;
         // The answer may say these same words again. Keep our side before hearing them the first time.
-        if (!text.level && isDirty(this.meta.get(body)) && takenByBoth(text.doc, frame.data)) this.meetServer(body, text, { ...frame, rev });
+        if (!text.level && isDirty(this.meta.get(body))) this.meetServer(body, text, { ...frame, rev }, true);
         else this.receive(body, text, frame.data, rev);
       };
       if (text && !text.ready) void text.loaded.then(take, take);
@@ -1367,7 +1373,13 @@ export class Sync {
     this.unpacking = null;
     // On the next line the numbers begin anew.
     for (const what of this.stuck.keys()) this.stuck.set(what, Infinity);
-    for (const text of this.texts.values()) {
+    for (const [body, text] of this.texts) {
+      // The line may have gone between the two halves. Start again with the same copy as on disk.
+      if (text.first) {
+        const meta = this.meta.get(body);
+        if (meta && isDirty(meta) && !meta.before) this.meta.set(body, { ...meta, before: text.first });
+        text.first = undefined;
+      }
       text.level = false;
       text.sent = text.acked = 0;
       text.covers.clear();

@@ -5,7 +5,7 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { add, all, Browser, drop, part, Place, settled, swap, turn, until, words, write } from './fakes.ts';
+import { add, all, Browser, drop, line, part, Place, settled, swap, turn, until, words, write } from './fakes.ts';
 
 const places: Place[] = [];
 const browsers: Browser[] = [];
@@ -58,7 +58,7 @@ const apart = async (...lines: string[]) => {
 };
 const reading = (node: any): string => node.text ?? (node.content ?? []).map(reading).join('');
 
-test('a change that gets there before the question about the text comes back', async () => {
+for (const how of ['at once', 'delete first', 'write first', 'write and lose the line']) test(`a change that gets there before the question about the text comes back, ${how}`, async () => {
   const { at, mine, doc, far, here, there, id, beside } = await apart(FIRST);
   ago(10);
   swap('on the roof', 'over the harbour')(doc);
@@ -70,10 +70,28 @@ test('a change that gets there before the question about the text comes back', a
   inside.ask = (body, text) => { later = () => ask.call(inside, body, text); };
   mine.goOnline();
   await until(() => later, 'the question');
-  swap('on the roof', 'against the window')(far);
+  const again = how === 'write and lose the line';
+  if (how === 'at once') swap('on the roof', 'against the window')(far);
+  else {
+    const row = line(far, 0);
+    const start = FIRST.indexOf('on the roof');
+    const put = () => row.insert(start, 'against the window');
+    const first = how === 'write first' || again;
+    const cut = () => row.delete(start + (first ? 'against the window'.length : 0), 'on the roof'.length);
+    if (first) put(); else cut();
+    there.sync.hurry();
+    await settled(there);
+    if (again) {
+      await until(() => words(doc).includes('against the window'));
+      mine.goOffline();
+      await until(() => here.sync.status === 'offline');
+    }
+    if (first) cut(); else put();
+  }
+  there.sync.hurry();
   await settled(there);
   inside.ask = ask;
-  later!();
+  if (again) mine.goOnline(); else later!();
   await settled(here, there);
   await until(() => words(doc) === at.text(id) && words(far) === at.text(id));
   expect(at.text(id)).toBe('The rain fell against the window all night.');

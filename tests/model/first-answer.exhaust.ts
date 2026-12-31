@@ -1,12 +1,13 @@
 // A line comes back. A change to this text can arrive in the first answer,
-// or be told on its own before that. Try both ways of putting letters by.
+// or be told on its own before that. The line can go again between the
+// two halves of a replacement. Try both ways of putting letters by.
 // Covers: the two devices and the server agree. Where both changed the same
 // words, what gave way can be read in the margin. Two different changes stay.
 // Not here: a tab that goes away while this happens (apart.test.ts).
 
 import { rmSync } from 'node:fs';
 
-import { Browser, Place, settled, swap, until, words, write } from '../fakes.ts';
+import { Browser, line, Place, settled, swap, until, words, write } from '../fakes.ts';
 
 const first = 'The rain fell on the roof all night.';
 const wrong = new Set<string>();
@@ -23,10 +24,15 @@ for (const counted of [false, true]) {
     const together = remarks.bringTogether.bind(remarks);
     remarks.bringTogether = (...args: unknown[]) => { compared += 1; return together(...args); };
     await settled(a, b);
-    for (const early of [false, true]) for (const same of [true, false]) {
+    for (const early of [false, true]) for (const same of [true, false]) for (const how of (early ? ['one', 'put', 'cut', 'again'] : ['one'])) {
       const id = a.sync.createPost({ title: 'Rain' });
       const doc = await a.text(id);
-      write(doc, first);
+      // Deletions they already have in common come again in an answer.
+      if (how === 'one') write(doc, first);
+      else {
+        write(doc, first.replace('rain', 'snow'));
+        swap('snow', 'rain')(doc);
+      }
       a.sync.hurry();
       await settled(a, b);
       await until(() => b.sync.posts.some((post) => post.id === id));
@@ -47,12 +53,28 @@ for (const counted of [false, true]) {
         mine.goOnline();
         await until(() => later, 'the question');
       }
-      if (same) swap('on the roof', 'against the window')(far);
-      else swap('all night', 'until noon')(far);
+      const [was, now] = same ? ['on the roof', 'against the window'] as const : ['all night', 'until noon'] as const;
+      if (how === 'one') swap(was, now)(far);
+      else {
+        const row = line(far, 0);
+        const start = first.indexOf(was);
+        const put = () => row.insert(start, now);
+        const putFirst = how !== 'cut';
+        const cut = () => row.delete(start + (putFirst ? now.length : 0), was.length);
+        if (putFirst) put(); else cut();
+        b.sync.hurry();
+        await settled(b);
+        if (how === 'again') {
+          await until(() => words(doc).includes(now));
+          mine.goOffline();
+          await until(() => a.sync.status === 'offline');
+        }
+        if (putFirst) cut(); else put();
+      }
       b.sync.hurry();
       await settled(b);
       inside.ask = ask;
-      if (early) later!();
+      if (early && how !== 'again') later!();
       else mine.goOnline();
       await settled(a, b);
       const text = at.text(id);
@@ -63,7 +85,7 @@ for (const counted of [false, true]) {
         if (text !== one && text !== first.replace('on the roof', 'against the window')) wrong.add('words-run-together');
         if (beside.length !== 1 || beside[0].edit.content[0]?.text !== (text === one ? 'against the window' : 'over the harbour')) wrong.add('missing-alternative');
       } else if (text !== 'The rain fell over the harbour until noon.' || beside.length) wrong.add('one-change-lost');
-      if (early && !same && compared) wrong.add('unneeded-comparison');
+      if (early && how !== 'again' && !same && compared) wrong.add('unneeded-comparison');
       pairs += 1;
     }
   } finally { a.kill(); b.kill(); at.stop(); rmSync(at.folder, { recursive: true, force: true }); }

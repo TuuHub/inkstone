@@ -7,9 +7,15 @@ const OUTBOX = 'tests/model/outbox.tla.ts';
 export default {
   mistakes: [
     // What came on its own was put in before the text as it stood here was kept.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!text.level && isDirty(this.meta.get(body)) && takenByBoth', wrong: 'if (text.level && isDirty(this.meta.get(body)) && takenByBoth', finds: 'words-run-together' },
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!text.level && isDirty(this.meta.get(body))) this.meetServer', wrong: 'if (text.level && isDirty(this.meta.get(body))) this.meetServer', finds: 'words-run-together' },
+    // The new words came ahead of what they replaced and became part of the copy kept here.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.first ?? Y.encodeStateAsUpdate(text.doc)', wrong: 'Y.encodeStateAsUpdate(text.doc)', finds: 'missing-alternative' },
+    // The line goes between the two halves and with it the wording from before either.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'words-run-together' },
+    // Taking out letters already gone made no change here.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (news || both)', wrong: 'if (news)', finds: 'words-run-together' },
     // Two changes that take out different words are taken for a change of the same words.
-    { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (deadIn(doc, client, cuts)) return true;', wrong: 'if (cuts.length) return true;', finds: 'unneeded-comparison' },
+    { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (!ds.clients.size) return false;', wrong: 'if (ds.clients.size) return true;', finds: 'unneeded-comparison' },
     // The server forgets that it had a change already.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
     // The queue lets go of a change when it is sent, not when the server has it.
