@@ -157,6 +157,19 @@ test('a post that was for some keeps its line, wherever it was written', async (
   expect(found).toEqual({ line: 'paid: Free | Paid', 'nothing-set': 'members: Free | Paid', whole: 'members: | Free Paid', everybody: 'paid: Free Paid', file: 'members: Free | Paid' });
 });
 
+test('a translation cannot replace the original when its address is taken', async () => {
+  const { world, space, sync, text } = library({});
+  const bring = async (...files: File[]) => bringIn(world, await readShelf(files), '', space, { fetchFiles: false, onStep: () => undefined });
+  await bring(new File(['---\ntitle: My draft\nslug: rain\nlang: en\n---\nMy own words.'], 'rain.md'));
+  const done = await bring(
+    new File(['---\ntitle: Regen\nslug: rain\nlang: de\n---\nEs regnet.'], 'rain.md'),
+    new File(['---\ntitle: Rain\ntranslates: rain\nlang: en\n---\nIt rains.'], 'rain.en.md'),
+  );
+  expect(text('rain')).toContain('My own words.');
+  expect(sync.posts).toMatchObject([{ title: 'My draft', lang: 'en', langs: [] }]);
+  expect(done).toMatchObject({ posts: 0, translations: 0, skipped: ['Regen', 'Rain'] });
+});
+
 test('a file linked in a line comes along under its own name, and a page does not', async () => {
   await withServer(async (asked) => {
     const { world, space, text } = library({});
