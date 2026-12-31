@@ -157,6 +157,19 @@ test('a post that was for some keeps its line, wherever it was written', async (
   expect(found).toEqual({ line: 'paid: Free | Paid', 'nothing-set': 'members: Free | Paid', whole: 'members: | Free Paid', everybody: 'paid: Free Paid', file: 'members: Free | Paid' });
 });
 
+test('a translation cannot replace the original when its address is taken', async () => {
+  const { world, space, sync, text } = library({});
+  const bring = async (...files: File[]) => bringIn(world, await readShelf(files), '', space, { fetchFiles: false, onStep: () => undefined });
+  await bring(new File(['---\ntitle: My draft\nslug: rain\nlang: en\n---\nMy own words.'], 'rain.md'));
+  const done = await bring(
+    new File(['---\ntitle: Regen\nslug: rain\nlang: de\n---\nEs regnet.'], 'rain.md'),
+    new File(['---\ntitle: Rain\ntranslates: rain\nlang: en\n---\nIt rains.'], 'rain.en.md'),
+  );
+  expect(text('rain')).toContain('My own words.');
+  expect(sync.posts).toMatchObject([{ title: 'My draft', lang: 'en', langs: [] }]);
+  expect(done).toMatchObject({ posts: 0, translations: 0, skipped: ['Regen', 'Rain'] });
+});
+
 test('a file linked in a line comes along under its own name, and a page does not', async () => {
   await withServer(async (asked) => {
     const { world, space, text } = library({});
@@ -222,6 +235,19 @@ test('a paper written in Typst comes along, with its pages, notes and works', as
     const { doc } = (world.sync as unknown as { open: (id: string) => { doc: Y.Doc } }).open(sync.posts[0]!.id);
     expect(`\n${outline(yXmlFragmentToProseMirrorRootNode(doc.getXmlFragment('default'), schema)).join('\n')}\n`).toMatchSnapshot();
   });
+});
+
+test('a translation in another script comes back beside the original', async () => {
+  const { world, space, sync, text } = library({});
+  const shelf = await readShelf([
+    new File(['---\ntitle: "下雨"\nslug: "rain"\nlang: "zh"\n---\n雨来了。'], 'rain.md'),
+    new File(['---\ntitle: "落雨"\ntranslates: "rain"\nlang: "zh-Hant"\n---\n雨來了。'], 'rain.zh-Hant.md'),
+  ]);
+  await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect(text('rain')).toContain('雨来了。');
+  const [post] = sync.posts;
+  expect(post).toMatchObject({ title: '下雨', lang: 'zh', langs: ['zh-Hant'], 'title:zh-Hant': '落雨' });
+  expect(sync.open(`${post!.id}:zh-Hant`).doc.getXmlFragment('default').toString()).toContain('雨來了。');
 });
 
 test('how a text lies on paper comes along', () => {
