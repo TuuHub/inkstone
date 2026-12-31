@@ -143,6 +143,22 @@ test('what a post said of itself answers the fields the site has', async () => {
   expect(own('meta')).toEqual({ 'own:place': 'Oslo', 'own:mine': 'off' });
 });
 
+test('a site gets its answers back from the fields of a Markdown export', async () => {
+  const { world, space, sync } = library({ fields: [
+    { key: 'rating', label: '', type: 'number', max: 5 }, { key: 'seen', label: '', type: 'switch' },
+    { key: 'heard', label: '', type: 'list' }, { key: 'title', label: '', type: 'text' },
+  ] });
+  const shelf = await readShelf([
+    new File(['---\ntitle: Rain\nfields: {"rating":4,"seen":false,"heard":["sea","wind"],"title":"A day","other":"no"}\n---\nWords'], 'rain.md'),
+    new File(['---\ntitle: Sea\nfields: {"rating":9,"heard":[{"name":"sea"}]}\n---\nWords'], 'sea.md'),
+  ]);
+  await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect(sync.posts[0]).toMatchObject({ title: 'Rain', 'own:rating': '4', 'own:seen': 'off', 'own:heard': 'sea, wind', 'own:title': 'A day' });
+  expect(sync.posts[0]).not.toHaveProperty('own:other');
+  expect(sync.posts[1]).not.toHaveProperty('own:rating');
+  expect(sync.posts[1]).not.toHaveProperty('own:heard');
+});
+
 test('a post that was for some keeps its line, wherever it was written', async () => {
   const item = (slug: string, level: string, content: string) => `<item><title>${slug}</title><link>https://old.example/${slug}/</link><content:encoded><![CDATA[${content}]]></content:encoded><excerpt:encoded></excerpt:encoded><wp:post_id>1</wp:post_id><wp:post_name>${slug}</wp:post_name><wp:post_type>post</wp:post_type><wp:status>publish</wp:status><wp:post_date_gmt>2026-01-01 00:00:00</wp:post_date_gmt>${level && `<wp:postmeta><wp:meta_key>_jetpack_newsletter_access</wp:meta_key><wp:meta_value>${level}</wp:meta_value></wp:postmeta>`}</item>`;
   const [free, line, paid] = ['<!-- wp:paragraph --><p>Free</p><!-- /wp:paragraph -->', '<!-- wp:jetpack/paywall /-->', '<!-- wp:paragraph --><p>Paid</p><!-- /wp:paragraph -->'];
