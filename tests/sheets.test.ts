@@ -147,6 +147,33 @@ test('only who may read a post gets it, or who was given the address', async () 
   expect((await get('/api/export/post-rain')).headers.get('content-type')).toContain('zip');
 });
 
+test('every draft of the same name leaves in a file of its own, in each language', async () => {
+  const ids = ['letter-one', 'letter-two', 'letter-three', 'letter-four'];
+  for (const id of ids) {
+    const set = { title: id === 'letter-four' ? 'Cafe\u0301' : 'Café', lang: 'en', langs: ['fr'], 'title:fr': id };
+    app.store.apply({ id: `change-${id}`, model: 'post', record: id, op: 'create', at: new Date().toISOString(), set }, 'owner');
+  }
+  const files = await opened(await get('/api/export'));
+  const letters = [...files].filter(([name]) => name.startsWith('posts/Café'));
+  expect(letters).toHaveLength(2 * ids.length);
+  for (const id of ids) {
+    expect(letters.some(([, text]) => text.includes(`id: "${id}"`))).toBe(true);
+    expect(letters.some(([name, text]) => name.endsWith('.fr.md') && text.includes(`title: "${id}"`))).toBe(true);
+  }
+});
+
+test('two titles cut in the middle of different letters still get separate files in the zip', async () => {
+  const beginning = 'a'.repeat(59);
+  for (const [id, sign] of [['letter-note', '🎵'], ['letter-clef', '𝄞']] as const) {
+    app.store.apply({ id: `change-${id}`, model: 'post', record: id, op: 'create', at: new Date().toISOString(), set: { title: beginning + sign } }, 'owner');
+  }
+  const files = await opened(await get('/api/export'));
+  const texts = [...files].filter(([name]) => name.startsWith(`posts/${beginning}`)).map(([, text]) => text);
+  expect(texts).toHaveLength(2);
+  expect(texts.some((text) => text.includes('🎵'))).toBe(true);
+  expect(texts.some((text) => text.includes('𝄞'))).toBe(true);
+});
+
 test('a picture is measured by its first bytes', () => {
   expect(measure(Buffer.from('GIF89a\x02\x00\x03\x00'.padEnd(24, '\0'), 'latin1'))).toEqual({ w: 2, h: 3 });
   const jpeg = Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 0, 0, 0xFF, 0xC0, 0, 11, 8, 0, 7, 0, 9]), Buffer.alloc(12)]);
