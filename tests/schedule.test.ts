@@ -289,3 +289,46 @@ test('what an agent writes while the time is being chosen is not agreed with', a
   await schedule.run(later() + 3 * 60_000);
   expect(isOut('pick-one')).toBeNull();
 });
+
+test('taking back a time while another is being chosen leaves none', async () => {
+  const id = 'time-back';
+  draft(id);
+  await schedule.set(id, new Date(Date.now() + 5 * HOUR).toISOString(), 'owner');
+  const choosing = schedule.set(id, soon(), 'owner');
+  schedule.cancel(id, 'owner');
+  await choosing;
+  expect(due(id)).toBeNull();
+  await schedule.run(later() + 3 * 60_000);
+  expect(isOut(id)).toBeNull();
+});
+
+test('the last time chosen stands when the earlier choice takes longer', async () => {
+  const id = 'time-again';
+  draft(id);
+  const ready = releases.ready;
+  const wait = Promise.withResolvers<void>();
+  const at = new Date(Date.now() + 5 * HOUR).toISOString();
+  try {
+    releases.ready = () => wait.promise;
+    const early = schedule.set(id, soon(), 'owner');
+    releases.ready = ready;
+    await schedule.set(id, at, 'owner');
+    wait.resolve();
+    await early;
+    expect(due(id)?.at).toBe(at);
+    await schedule.run(later() + 3 * 60_000);
+    expect(isOut(id)).toBeNull();
+  } finally { releases.ready = ready; wait.resolve(); schedule.cancel(id); }
+});
+
+test('taking a post down while a time is being chosen keeps it down', async () => {
+  const id = 'time-down';
+  draft(id);
+  await releases.publish(id, 'owner');
+  await schedule.set(id, soon(), 'owner');
+  const choosing = schedule.set(id, soon(), 'owner');
+  releases.unpublish(id, 'owner');
+  await choosing;
+  expect(due(id)).toBeNull();
+  expect(isOut(id)).toBeNull();
+});

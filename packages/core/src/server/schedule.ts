@@ -13,12 +13,14 @@ const SOON_MS = 5_000;
 /** Between one try that went wrong and the next. After the last the post says so. */
 const WAITS_MS = [1, 2, 4, 8].map((minutes) => minutes * 60_000);
 
+interface Choice { post: string; by: Set<string> }
+
 export class Schedule {
   /** When there is something to do, if ever. Whoever keeps the time looks here. */
   next: number | null = null;
   private running = false;
   /** Those a time is being chosen for right now, and who changed them meanwhile. */
-  private choosing = new Set<{ post: string; by: Set<string> }>();
+  private choosing = new Set<Choice>();
   /** The one that is going out right now, and whose words in it are to be looked at again after all. */
   private going: { post: string; doubted: Set<string> } | null = null;
 
@@ -26,8 +28,9 @@ export class Schedule {
   constructor(private store: Store, private releases: Releases, private lets: (by: string, space: string) => boolean) {
     store.onActions((actions) => {
       const mine = actions.filter(({ model, op, set }) => model === 'post' && (op === 'delete' || Object.keys(set).length));
-      for (const { record, set, by } of mine) {
+      for (const { record, op, set, by } of mine) {
         const post = store.get('post', record);
+        if (op === 'delete' || set.archivedAt || set.due === null) this.forget(record);
         if (post && Object.keys(set).some((field) => field in outward(post))) this.noted(record, by);
         if (!post?.due || 'due' in set) continue;
         if (post.archivedAt || store.kindOf(post) !== 'site') this.cancel(record);
@@ -64,6 +67,14 @@ export class Schedule {
     this.store.set('post', id, { due: { ...due, held: [...due.held, by] } });
   }
 
+  /** A time taken back, or one chosen later, wins over a choice still waiting on others. */
+  private forget(id: string, before?: Choice): void {
+    for (const one of this.choosing) {
+      if (one === before) break;
+      if (one.post === id) this.choosing.delete(one);
+    }
+  }
+
   /** Null for what never goes out. */
   async set(id: string, at: string, by: string, still: (post: Post) => boolean = () => true): Promise<{ at: string } | { issues: Issue[] } | { past: true } | null> {
     const before = this.store.get('post', id);
@@ -73,18 +84,23 @@ export class Schedule {
     // Whoever chooses has not seen what is written from here on.
     const meanwhile = { post: id, by: new Set<string>() };
     this.choosing.add(meanwhile);
-    try { await this.releases.ready(before); } finally { this.choosing.delete(meanwhile); }
-    const post = this.store.get('post', id);
-    if (!post || !still(post) || post.space !== before.space || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
-    const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
-    if (issues.length) return { issues };
-    const due = { at: new Date(time).toISOString(), by, held: [...meanwhile.by].filter((one) => one !== 'server' && !this.lets(one, post.space)), trouble: null };
-    this.store.set('post', id, { due, asked: null, deferred: '' }, by);
-    return { at: due.at };
+    try {
+      await this.releases.ready(before);
+      if (!this.choosing.has(meanwhile)) return null;
+      const post = this.store.get('post', id);
+      if (!post || !still(post) || post.space !== before.space || post.archivedAt || this.store.kindOf(post) !== 'site') return null;
+      const issues = this.releases.check(post).filter(({ level }) => level === 'stop');
+      if (issues.length) return { issues };
+      const due = { at: new Date(time).toISOString(), by, held: [...meanwhile.by].filter((one) => one !== 'server' && !this.lets(one, post.space)), trouble: null };
+      this.store.set('post', id, { due, asked: null, deferred: '' }, by);
+      this.forget(id, meanwhile);
+      return { at: due.at };
+    } finally { this.choosing.delete(meanwhile); }
   }
 
   cancel(id: string, by = 'server'): void {
     if (this.store.get('post', id)?.due) this.store.set('post', id, { due: null }, by);
+    else this.forget(id);
   }
 
   /** Somebody who may publish has looked at what agents did to it, or at what one of them did. */
