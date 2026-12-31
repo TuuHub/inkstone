@@ -29,9 +29,11 @@ const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html
 function pageOf(item: Element, home: string): string {
   const links = [...item.children].filter((child) => child.localName === 'link');
   const link = links.find((one) => one.getAttribute('href') && (one.getAttribute('rel') ?? 'alternate') === 'alternate') ?? links[0];
-  const guid = within(item, 'guid');
-  const at = link?.getAttribute('href') ?? (link?.textContent.trim() || (guid?.getAttribute('isPermaLink') === 'false' ? '' : guid?.textContent.trim()));
-  return at ? URL.parse(at, baseOf(link ?? guid ?? item, home))?.href ?? '' : '';
+  const href = link?.getAttribute('href') ?? link?.textContent.trim();
+  const part = href ? link : within(item, 'guid');
+  if (!part || (!href && part.getAttribute('isPermaLink') === 'false')) return '';
+  const at = href || part.textContent.trim();
+  return at ? URL.parse(at, baseOf(part, home))?.href ?? '' : '';
 }
 const lastOf = (address: string) => {
   const name = URL.parse(address)?.pathname.split('/').filter(Boolean).at(-1)?.replace(/\.html?$/iu, '') ?? '';
@@ -48,7 +50,9 @@ export function readFeed(text: string, home: string): Shelf {
     const title = plain(said(item, 'title'));
     const address = pageOf(item, home);
     if (!title || !address) return [];
-    const part = whole ? item.getElementsByTagNameNS(CONTENT, 'encoded')[0] ?? within(item, 'content') : within(item, atom ? 'summary' : 'description');
+    const part = whole
+      ? [...item.children].find((child) => child.namespaceURI === CONTENT && child.localName === 'encoded') ?? within(item, 'content')
+      : within(item, atom ? 'summary' : 'description');
     const publishedAt = dateOf(said(item, 'pubDate') || said(item, 'published') || said(item, 'updated') || more(item, DC, 'date')[0]);
     const by = atom ? [...item.children].filter(({ localName }) => localName === 'author').map((author) => said(author, 'name')) : more(item, DC, 'creator');
     const tags = [...new Set([...item.children].filter(({ localName }) => localName === 'category').map((tag) => (tag.getAttribute('label') ?? tag.getAttribute('term') ?? tag.textContent).trim()).filter(Boolean))];
