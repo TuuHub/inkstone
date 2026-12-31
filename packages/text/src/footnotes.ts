@@ -1,8 +1,8 @@
 /** `[^1]` and the `[^1]: …` that explains it, as links to notes at the end. */
 export function withFootnotes(html: string): string {
   const notes = new Map<string, string>();
-  const text = html.replace(/<p>\s*\[\^([^\]<]+)\]:\s*([\s\S]*?)<\/p>/gu, (_, label: string, note: string) => {
-    if (!notes.has(label)) notes.set(label, note);
+  const text = html.replace(/<p>\s*\[\^([^\]<]+)\]:([\s\S]*?)<\/p>/gu, (_, label: string, note: string) => {
+    if (!notes.has(label)) notes.set(label, note.trimStart());
     return '';
   });
   if (!notes.size) return html;

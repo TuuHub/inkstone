@@ -5,13 +5,27 @@ export type Kind = 'jsx' | 'page' | 'piece';
 
 const PAGE = /^\s*(?:<!--(?:(?!-->)[\s\S])*-->\s*)*<(?:!doctype\s+html|html|head|body)\b/iu;
 const MODULE = /^\s*(?:import\b[\s\S]*?\bfrom\s*['"]|import\s*['"]|export\s+(?:default|const|function)\b)/mu;
-const DRAWS = /return\s*\(?\s*<|=>\s*\(?\s*<|createElement\(|createRoot\(/u;
-const COMPONENT = /(?:^|\n)\s*(?:export\s+default\s+)?(?:function\s+[A-Z]\w*\s*\(|(?:const|let|var)\s+[A-Z]\w*\s*(?::[^=]+)?=\s*(?:\([^)]*\)|\w+|React\.memo\(|memo\()[^\n]*=>|class\s+[A-Z]\w*\s+extends)/u;
+const DRAWS = /(?:return|=>)\s*(?:\(\s*)?<|createElement\(|createRoot\(/u;
+const COMPONENT = /(?:^|\n)[ \t]*(?:export\s+default\s+)?(?:function\s+[A-Z]\w*\s*\(|(?:const|let|var)\s+[A-Z]\w*\s*(?::[^=]+)?=\s*(?:\([^)]*\)|\w+(?!\w)|React\.memo\(|memo\()[^\n]*=>|class\s+[A-Z]\w*\s+extends)/u;
 
 /** The one piece of code in an answer, or the whole of it. */
 export function codeIn(text: string): string {
-  const fences = [...text.matchAll(/^(`{3,}|~{3,})[ \t]*([\w-]*)[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gmu)].filter(([, , language, code]) => /^(?:jsx|tsx|js|javascript|react|html|svg|xml|)$/iu.test(language!) && kindOf(code!));
-  return fences.sort((a, b) => b[3]!.length - a[3]!.length)[0]?.[3] ?? text;
+  let best = '';
+  const lines = text.split(/\r?\n/u);
+  for (let i = 0; i < lines.length; i += 1) {
+    const start = /^(`{3,}|~{3,})(.*)$/u.exec(lines[i]!);
+    if (!start) continue;
+    const language = /^[\w-]*/u.exec(start[2]!.trimStart())![0];
+    let end = i + 1;
+    while (end < lines.length && lines[end]!.trimEnd() !== start[1]) end += 1;
+    if (end === lines.length) break;
+    if (/^(?:jsx|tsx|js|javascript|react|html|svg|xml|)$/iu.test(language)) {
+      const code = lines.slice(i + 1, end).join('\n');
+      if (code.length > best.length && kindOf(code)) best = code;
+    }
+    i = end;
+  }
+  return best || text;
 }
 
 /** Null when it is nothing that would run or draw. */
@@ -34,7 +48,7 @@ export function runs(text: string): string | null {
   return does ? code : null;
 }
 
-const words = (text: string) => text.replace(/<[^>]+>/gu, '').replace(/\s+/gu, ' ').trim();
+const words = (text: string) => text.split(/<[^<>]+>/u).join('').replace(/\s+/gu, ' ').trim();
 /** What it calls itself, or nothing. */
 export function titleOf(code: string): string {
   const [, title] = code.match(/<title\b[^>]*>([\s\S]*?)<\/title>/iu) ?? code.match(/<h1\b[^>]*>([^{}]*?)<\/h1>/iu) ?? code.match(/<h2\b[^>]*>([^{}]*?)<\/h2>/iu) ?? [];

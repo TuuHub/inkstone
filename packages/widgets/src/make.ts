@@ -134,9 +134,10 @@ async function componentPage(code: string, title: string, from: Libraries, notes
   const before = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>`;
   const styles = `<style>${RESET}${APP.replaceAll('\n', '')}${css.replaceAll('\n', '')}</style>`;
   const start = `</head><body><div id="root"></div><script>${REACH};${own.length ? await iconsFor(code, from, notes) : ''}(function(require,__require,exports){`;
-  const top = [before, '', styles, scripts.join(''), start].join('\n');
+  const top = [before, '', styles, scripts.join(''), start];
   // Its own first line is the one after `top`, which has the browser's count of lines before it.
-  return top.replace('\n', () => `\n${prelude(AWARE.test(code), linesOf(top) + 1)}`)
+  top[1] = prelude(AWARE.test(code), linesOf(top.join('\n')) + 1);
+  return top.join('\n')
     + `\n${inScript(linked)}\n;const App=exports.default??${last ? `(typeof ${last}==="undefined"?undefined:${last})` : 'undefined'};const root=document.getElementById("root");if(App&&!root.childNodes.length){const{createRoot}=__require("react-dom/client");createRoot(root,{onUncaughtError:window.__failed}).render(__require("react").createElement(App))}else if(!App)throw new Error("Nothing is exported")})(window.__require,window.__require,{})</script></body></html>`;
 }
 export const NAMES = 'react, lucide-react, recharts, motion, d3, three, chart.js, mathjs, lodash, papaparse, @/components/ui';
@@ -149,8 +150,8 @@ async function htmlPage(code: string, kind: Kind, title: string, { keep, ask }: 
   const { html, notes: without } = await bring(code, keep, ask);
   notes.push(...without);
   // Tailwind's own script reads the classes in the page. That is done here, once.
-  const wind = /<script\b[^>]*\bsrc\s*=\s*["']?https:\/\/(?:cdn\.tailwindcss\.com|cdn\.jsdelivr\.net\/npm\/@tailwindcss\/browser)[^>]*>\s*<\/script>/iu;
-  const styles = wind.test(code) ? `<style>${RESET}${await rulesFor(code)}</style>`.replaceAll('\n', '') : '';
+  const wind = /<script\b[^>]*\bsrc\s*=\s*["']?https:\/\/(?:cdn\.tailwindcss\.com|cdn\.jsdelivr\.net\/npm\/@tailwindcss\/browser)[^>]*>\s*<\/script>/giu;
+  const styles = code.match(wind) ? `<style>${RESET}${await rulesFor(code)}</style>`.replaceAll('\n', '') : '';
   const body = styles ? html.replace(wind, '') : html;
   const aware = AWARE.test(code);
   if (kind === 'page') {

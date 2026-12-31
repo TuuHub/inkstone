@@ -80,6 +80,14 @@ for (let run = 0; run < 1500; run += 1) {
   }
 }
 
+const { waitsAt } = await import(`${root}/packages/import/src/bring.ts`) as typeof import('../../packages/import/src/bring.ts');
+for (const address of ['../one.png', '//site.example/image', 'https://site.example/image', 'file:///one.png', 'mailto:name@example.org']) {
+  const image = window.document.createElement('img');
+  image.setAttribute('data-src', address);
+  const web = ['http:', 'https:'].includes(new URL(address, 'https://site.example').protocol);
+  if (waitsAt(image) !== (web ? address : null)) note('lazy-images-use-web-addresses', address);
+}
+
 // The table of contents is rendered as HTML. Only bare emphasis and code may survive.
 const { contentsOf } = await import(`${root}/packages/theme/src/text.ts`) as typeof import('../../packages/theme/src/text.ts');
 for (const name of ['em', 'code', ...BOXES]) {

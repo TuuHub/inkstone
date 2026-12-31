@@ -241,6 +241,14 @@ class Maths {
 /** `know`: what a name in the document stands for. */
 export function texOf(typst: string, know: (name: string) => string | undefined = () => undefined): string {
   const tex = new Maths(typst.trim(), know).row();
-  const whole = /(?:^|[^\\])&|\\\\(?!.*\\end)/u.test(tex.replace(/\\begin\{(\w+)\}.*?\\end\{\1\}/gsu, '')) ? `\\begin{aligned} ${tex} \\end{aligned}` : tex;
+  // Matrix rows and columns already have their own alignment.
+  let depth = 0;
+  let aligned = false;
+  for (const [sign] of tex.matchAll(/\\begin\{\w+\}|\\end\{\w+\}|\\\\|\\&|&/gu)) {
+    if (sign.startsWith('\\begin')) depth += 1;
+    else if (sign.startsWith('\\end')) depth = Math.max(0, depth - 1);
+    else if (!depth && sign !== '\\&') { aligned = true; break; }
+  }
+  const whole = aligned ? `\\begin{aligned} ${tex} \\end{aligned}` : tex;
   return whole.replaceAll(LINE, '\\\\');
 }

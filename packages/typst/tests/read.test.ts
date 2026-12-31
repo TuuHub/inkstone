@@ -68,3 +68,8 @@ test('of several files those are texts that no other takes in', () => {
   expect(thesis!.markdown).toBe('## One\n\n![](</thesis/parts/cup.png>)\n\n```bibtex references\n@book{ada, title={Notes}}\n```\n\n**Wet** [@ada]');
   expect(letter).toEqual({ path: 'letter.typ', title: 'letter', markdown: 'Dear Bo', description: '', authors: [] });
 });
+
+test('alignment outside a matrix is separate from the rows inside', () => {
+  expect(texOf('mat(a,b;c,d) & = x')).toContain('\\begin{aligned}');
+  expect(texOf('mat(a,b;c,d)')).not.toContain('\\begin{aligned}');
+});

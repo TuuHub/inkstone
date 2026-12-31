@@ -43,6 +43,7 @@ export default {
     // What the owner wrote since is not put on the page.
     { model: 'guest-room.tear.ts', file: GUEST, right: 'if (JSON.stringify(seen.text) !== before) {', wrong: 'if (!before) {', finds: 'the-text-is-the-servers' },
     { model: 'outside.fuzz.ts', file: 'packages/theme/src/text.ts', right: 'return tag ? `<${tag}>` : \'\';', wrong: 'return part;', finds: 'contents-keep-only-words-and-emphasis' },
+    { model: 'outside.fuzz.ts', file: 'packages/import/src/bring.ts', right: 'return url &&', wrong: 'return true || url &&', finds: 'lazy-images-use-web-addresses' },
     // What no block can hold is thrown away with its words.
     { model: 'outside.fuzz.ts', file: TEXT, right: 'if (!said && !SHELL.test(html)) return [json];', wrong: 'if (!said && !SHELL.test(html)) return [];', finds: 'no-word-is-dropped' },
     // The editor's reader is given the text itself, and takes out of it what it does not know.

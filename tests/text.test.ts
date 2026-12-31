@@ -372,3 +372,7 @@ test('marks that nothing closes do not hold everybody up', () => {
   // And the next text is read as ever, as is what comes far into a long line.
   expect(texts.html(through(`${'a '.repeat(3000)}*b* **c** $x^2$`).node)).toMatch(/<em>b<\/em> <strong>c<\/strong> <span class="math">/u);
 }, 30_000);
+
+test('spaces before a footnote belong to its marker', () => {
+  expect(withFootnotes('<p>Rain[^a]</p><p>[^a]:    More</p>')).toContain('<li id="fn1">More ');
+});

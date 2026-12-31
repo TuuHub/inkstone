@@ -34,7 +34,12 @@ const unwrap = (element: Element) => element.replaceWith(...element.childNodes);
 const PICTURE = /\.(?:jpe?g|png|gif|webp|avif)(?:\?\S*)?$/iu;
 
 /** Pictures that wait to be scrolled to keep their address elsewhere. */
-export const waitsAt = (image: Element) => image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+export function waitsAt(image: Element): string | null {
+  const address = image.getAttribute('data-src') || image.getAttribute('data-lazy-src') || image.getAttribute('data-orig-file');
+  if (!address) return null;
+  const url = URL.parse(address, 'https://site.example/');
+  return url && (url.protocol === 'https:' || url.protocol === 'http:') ? address : null;
+}
 
 function settleImage(image: HTMLImageElement): void {
   const lazy = waitsAt(image);

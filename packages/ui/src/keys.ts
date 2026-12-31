@@ -22,7 +22,9 @@ const PLACED: Record<string, string> = {
 
 /** Whether one step of a shortcut was pressed. */
 export function pressed(step: string, event: Press): boolean {
-  const [, signs = '', key = ''] = /^([⌘⌥⇧]*)(.+)$/u.exec(step) ?? [];
+  const signs = /^[⌘⌥⇧]*/u.exec(step)![0];
+  const key = step.slice(signs.length);
+  if (!key) return false;
   if ((event.metaKey || event.ctrlKey) !== signs.includes('⌘') || event.altKey !== signs.includes('⌥')) return false;
   // It takes Shift on most keyboards, and prints wide with some.
   if (key === '?') return event.key === '?' || event.key === '？';

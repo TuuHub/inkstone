@@ -6,9 +6,9 @@ import type { SongSource } from './songs.ts';
 
 const FULL_WIDTH_RE = /^\s*[[【［]\s*[!！]\s*([a-z]*)/iu;
 const NAME_RE = /^\s*\[!\s*([a-z][a-z0-9-]*)?/iu;
-const WHOLE_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s+((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]\s*$/iu;
-const HEAD_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s+((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]/iu;
-const ATTRIBUTE_RE = /([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/iuy;
+const WHOLE_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]\s*$/iu;
+const HEAD_RE = /^\s*\[!([a-z][a-z0-9-]*)(?:\s((?:[^"'\]]|"[^"]*"|'[^']*')*))?\]/iu;
+const ATTRIBUTE_RE = /(?<![a-z0-9-])([a-z][a-z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))/iuy;
 
 export interface AttributeRule {
   required?: boolean;

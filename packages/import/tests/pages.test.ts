@@ -87,3 +87,9 @@ test('folders become notes that lie under one another', () => {
   expect(lay('one.md', 'two.md', 'Vault/README.md')).toEqual(['one', 'two', 'Vault']);
   expect(layOut([readMarkdown('a.md', 'x'), { ...readMarkdown('b.md', 'y'), folder: undefined, file: undefined }]).length).toBe(2);
 });
+
+test('a Notion id is separated from the name by any amount of space', () => {
+  const name = `Rain   ${'a'.repeat(32)}`;
+  expect(readMarkdown(`${name}.md`, 'One').title).toBe('Rain');
+  expect(layOut([readMarkdown(`Home/${name}/One.md`, 'One')]).at(-1)?.post?.title).toBe('One');
+});

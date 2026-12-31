@@ -147,9 +147,18 @@ export const prelude = (aware: boolean, from: number): string => `<script data-i
  * A page that was made some time ago, with the script of today in it, so that it
  * speaks with the page around it the way that page does by now.
  */
-export const renew = (page: string): string =>
+export function renew(page: string): string {
   // The comment is what Inkstone kept in its place at first.
-  page.replace(/<script data-inkstone="([01]):(\d+)">[^\n]*?<\/script>|<!--inkstone:([01]):(\d+)-->/u, (_, aware = '', from = '', was = '', of = '') => prelude((aware || was) === '1', Number(from || of)));
+  const start = /<script data-inkstone="([01]):(\d+)">|<!--inkstone:([01]):(\d+)-->/u.exec(page);
+  if (!start) return page;
+  let end = start.index + start[0].length;
+  if (start[1]) {
+    const close = page.indexOf('</script>', end);
+    if (close < 0 || page.slice(end, close).includes('\n')) return page;
+    end = close + '</script>'.length;
+  }
+  return page.slice(0, start.index) + prelude((start[1] ?? start[3]) === '1', Number(start[2] ?? start[4])) + page.slice(end);
+}
 
 // --- Names a piece may lean on ------------------------------------------------------------
 

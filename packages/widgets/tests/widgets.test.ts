@@ -113,7 +113,7 @@ test('HTML has its libraries and letters brought in once', async () => {
 test('its room is known before it loads, at any width', () => {
   const sizes = WIDTHS.map((width) => (width < 640 ? 300 : 200));
   const at = (style: string, width: number) => {
-    const sum = style.replace(/^height:(?:calc)?/u, '').replaceAll('100cqw', String(width)).replaceAll('px', '').replaceAll('clamp(', 'clamp(').replaceAll('max(', 'Math.max(');
+    const sum = style.replace(/^height:(?:calc)?/u, '').replaceAll('100cqw', String(width)).replaceAll('px', '').replaceAll('max(', 'Math.max(');
     return Math.round(new Function('clamp', `return ${sum}`)((low: number, value: number, high: number) => Math.min(high, Math.max(low, value))) as number);
   };
   expect([200, 639, 640, 1200].map((width) => at(roomFor(sizes), width))).toEqual([300, 300, 200, 200]);
@@ -123,4 +123,10 @@ test('its room is known before it loads, at any width', () => {
   expect(roomFor(WIDTHS.map(() => 88))).toBe('height:88px');
   expect(roomFor([])).toContain('aspect-ratio:16/9');
   expect(roomFor(words, 420)).toBe('height:420px');
+});
+
+test('fenced widgets keep the longest example and allow a spaced language and line ends', () => {
+  expect(codeIn('~~~   html  \r\n<div>One</div>\r\n~~~\r\n~~~html\n<div>Two words</div>\n~~~')).toBe('<div>Two words</div>');
+  expect(kindOf('const Rain = input => (  <p/> )')).toBe('jsx');
+  expect(titleOf('<title>1 < 2 <em>today</em></title>')).toBe('1 < 2 today');
 });
