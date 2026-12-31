@@ -9,6 +9,8 @@ const READ = '    // Read after the address was looked up: something else may ha
 
 export default {
   mistakes: [
+    { model: 'avif.exhaust.ts', file: `${SERVER}/machine.ts`, right: 'if (last?.key === key) return last.made;', wrong: 'if (last) return last.made;', finds: 'wrong-picture' },
+    { model: 'avif.exhaust.ts', file: `${SERVER}/machine.ts`, right: 'if (last?.key === key) return last.made;', wrong: '', finds: 'written-twice' },
     { model: 'agent-words.tear.ts', file: `${SERVER}/unread.ts`, right: 'Y.applyUpdate(doc, row.data!, AGENT);', wrong: 'Y.applyUpdate(doc, row.data!);', finds: 'undo-leaves-the-owners-words' },
     // What was read in a piece of work that was undone is kept as if it held.
     { model: STOPPED, file: `${SERVER}/db.ts`, right: 'return () => { try { return make(); } catch (error) { lost(); throw error; } };', wrong: 'return make;', finds: 'what-was-undone-is-still-shown' },
