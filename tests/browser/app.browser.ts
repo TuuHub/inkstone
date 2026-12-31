@@ -754,6 +754,24 @@ test('where changes are marked, blocks stay drawn but for those that were change
   await expect(sourceOf(page)).toBeVisible();
 });
 
+test('pictures an agent put in have a line beside what is seen of them, however wide they are, and no ground behind them', async ({ inside: page }) => {
+  await page.setViewportSize({ width: 1680, height: 1000 });
+  await page.goto('/p/demo-trip');
+  const src = await textOf(page).locator('.ed-gallery img').first().getAttribute('src');
+  const picture = (width = '') => `![Rain](${src} "Rain${width}")`;
+  const find = 'It rained all morning and we went nowhere.';
+  await letAgentChange(page, { post: 'demo-trip', find, replace: [find, `:::gallery\n![Rain](${src})\n![Rain](${src})\n:::`, picture(), picture(' {wide}'), picture(' {full}'), 'And on.'].join('\n\n') });
+  const cards = textOf(page).locator('.ed-put-block:has(> .ed-card)');
+  await expect(cards).toHaveCount(4);
+  const seen = await cards.evaluateAll((all) => all.map((block) => {
+    const [style, line] = [getComputedStyle(block), getComputedStyle(block, '::before')];
+    const beside = block.querySelector('.ed-media')!.getBoundingClientRect().left - block.getBoundingClientRect().left - Number.parseFloat(line.left);
+    return { ground: style.backgroundColor, beside: Math.round(beside), isOut: block.firstElementChild!.getBoundingClientRect().width > block.getBoundingClientRect().width };
+  }));
+  const none = 'rgba(0, 0, 0, 0)';
+  expect(seen).toEqual([true, false, true, true].map((isOut) => ({ ground: none, beside: 16, isOut })));
+});
+
 test('the notice of what an agent changed draws back to a face after a while, and comes again', async ({ inside: page }) => {
   await page.clock.install();
   await page.reload();
