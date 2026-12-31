@@ -470,6 +470,24 @@ test('a day is backed up once, whole, and only two weeks are kept', () => {
   expect(copy.query<{ n: number }, []>('SELECT COUNT(*) AS n FROM records').get()!.n).toBeGreaterThan(0);
 });
 
+test('another request cannot change the backup already chosen', async () => {
+  const db = openDatabase(':memory:');
+  const taken = Promise.withResolvers<string>();
+  const backups = new Backups(db, join(folder, 'copies'), Infinity, undefined, (path) => {
+    const copy = new Database(path, { readonly: true });
+    try { taken.resolve(copy.query<{ id: string }, []>('SELECT id FROM about').get()!.id); } finally { copy.close(); }
+  });
+  try {
+    db.exec("UPDATE about SET id = 'first'");
+    backups.run(new Date('2026-03-01'));
+    db.exec("UPDATE about SET id = 'second'");
+    backups.run(new Date('2026-03-02'));
+    expect(backups.restore('2026-03-01.db')).toBe(true);
+    const again = backups.restore('2026-03-02.db');
+    expect([await taken.promise, again]).toEqual(['first', false]);
+  } finally { db.close(); }
+});
+
 test('the site shows a block the way it would go out, or says what is wrong', async () => {
   const chat = { type: 'codeBlock', attrs: { language: 'chat' }, content: [{ type: 'text', text: 'me: <hi>' }] };
   const piece = async (node: object) => { const answer = await post('/api/piece', { node, lang: 'zh' }); return { status: answer.status, data: await answer.json() }; };

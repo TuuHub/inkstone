@@ -15,6 +15,8 @@ export default {
     { model: STOPPED, file: `${SERVER}/machine.ts`, right: 'db.transaction(() => { prepare(db as unknown as Database); }).immediate();', wrong: 'prepare(db as unknown as Database);', finds: 'an-upgrade-is-half-done' },
     // What came in was not put by, and is said all the same.
     { model: STOPPED, file: `${SERVER}/machine.ts`, right: '    takeBack();\n    // One by one', wrong: '    // One by one', finds: 'said-of-what-did-not-hold' },
+    { model: 'restore.exhaust.ts', file: `${SERVER}/backup.ts`, right: 'this.restoring || ', wrong: '', finds: 'wrong-copy' },
+    { model: 'restore.exhaust.ts', file: `${SERVER}/backup.ts`, right: 'this.restoring = false;', wrong: 'this.restoring = true;', finds: 'cannot-try-again' },
     // The old copy is let go, and the new one is not all there.
     { model: STOPPED, file: `${SERVER}/packed.ts`, right: 'this.db.transaction(() => this.write(what, upTo, it))();', wrong: 'this.write(what, upTo, it);', finds: 'what-is-put-by-is-half-there' },
     // What was undone is there again, and is taken for gone.

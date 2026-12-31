@@ -42,6 +42,7 @@ function canOpen(path: string): boolean {
 
 export class Backups {
   private clock?: Timer;
+  private restoring = false;
   /** Tells one library from the one that took its place. */
   private readonly since = Date.now();
 
@@ -79,12 +80,17 @@ export class Backups {
 
   /** Takes the library back to one of them, once the answer is on its way. The files stay as they are. Whether it began. */
   restore(name: string): boolean {
-    if (!this.takeBack || !this.names().includes(name) || this.drive?.state().busy) return false;
+    if (this.restoring || !this.takeBack || !this.names().includes(name) || this.drive?.state().busy) return false;
     const path = join(this.folder, 'back.db');
     copyFileSync(join(this.folder, name), path);
     // Made by a later version, for one.
     if (!canOpen(path)) { rmSync(path); return false; }
-    setTimeout(() => { try { this.takeBack!(path); } catch (error) { console.error('Going back failed:', error); } }, 100);
+    // Until it is taken back, another request would write over back.db.
+    this.restoring = true;
+    setTimeout(() => {
+      try { this.takeBack!(path); } catch (error) { console.error('Going back failed:', error); }
+      finally { this.restoring = false; }
+    }, 100);
     return true;
   }
 
