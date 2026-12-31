@@ -33,6 +33,8 @@ export interface Incoming {
   paywall?: 'paid' | 'members';
   /** Where readers found it, for links to it in other texts. */
   address?: string;
+  /** Where relative links and pictures in the text are read from. */
+  base?: string;
   archived?: boolean;
   cover: { src: string; alt: string; caption: string; by: PictureBy | null };
   publishedAt: string | null;

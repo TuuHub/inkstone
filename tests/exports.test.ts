@@ -127,6 +127,25 @@ test('files of the old site come along, each once, and links lead to the posts t
   }
 });
 
+test('a picture and a link named from a post in a feed come along with it', async () => {
+  const { readFeed } = await import('#import/feed.ts');
+  const home = 'https://old.example';
+  const feed = `<rss><channel>
+    <item><title>Sea</title><link>/notes/sea</link><description><![CDATA[<p><a href="wind#north">Wind</a> <a href="#here">Here</a> <a href="mailto:a@example.com">Write</a> <a href="wind?year=2020">Earlier</a></p><img src="/sea.jpg" alt="Sea">]]></description></item>
+    <item><title>Wind</title><link>/notes/wind</link><description>&lt;p&gt;From the north.&lt;/p&gt;</description></item>
+  </channel></rss>`;
+  await withServer(async (asked) => {
+    const { world, sync, space, text } = library({});
+    await bringIn(world, readFeed(feed, home), home, space, { fetchFiles: true, onStep: () => undefined });
+    expect(asked).toEqual(['https://old.example/sea.jpg']);
+    expect(text('sea')).toContain('https://ink.example/media/sea.jpg');
+    expect(text('sea')).toContain('href="#here"');
+    expect(text('sea')).toContain('href="mailto:a@example.com"');
+    expect(text('sea')).toContain('href="https://old.example/notes/wind?year=2020"');
+    expect(text('sea')).toContain(`https://ink.example/p/${sync.posts.find(({ slug }) => slug === 'wind')!.id}#north`);
+  });
+});
+
 test('what a post said of itself answers the fields the site has', async () => {
   const fields = [{ key: 'rating', label: '', type: 'number' as const, max: 5 }, { key: 'read-on', label: '', type: 'text' as const }, { key: 'mine', label: '', type: 'switch' as const }, { key: 'place', label: '', type: 'text' as const }];
   const { world, sync, space } = library({ fields });

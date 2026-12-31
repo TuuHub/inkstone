@@ -11,6 +11,17 @@ const FEED = `<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl
   <item><title>Neap</title><link>https://harbour.example/notes/neap/</link><pubDate>Tue, 02 Jun 2026 10:00:00 GMT</pubDate><description>Only a line about it.</description></item>
   <item><title></title><link>https://harbour.example/notes/none/</link></item></channel></rss>`;
 
+test('a feed and a post may each say where to read their links from', () => {
+  const feed = `<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://a.example/notes/">
+    <entry xml:base="spring/"><title>Rain</title><link href="rain"/><content type="html">&lt;p&gt;Rain&lt;/p&gt;</content></entry>
+    <entry><title>Sun</title><link href="sun"/><summary type="html" xml:base="summer/">&lt;p&gt;Sun&lt;/p&gt;</summary></entry>
+  </feed>`;
+  expect(readFeed(feed, 'https://a.example/').posts).toMatchObject([
+    { address: 'https://a.example/notes/spring/rain', base: 'https://a.example/notes/spring/' },
+    { address: 'https://a.example/notes/sun', base: 'https://a.example/notes/summer/' },
+  ]);
+});
+
 test('a feed is read into posts that keep their addresses', () => {
   const shelf = readFeed(FEED, 'https://harbour.example/');
   expect(shelf.posts).toMatchObject([

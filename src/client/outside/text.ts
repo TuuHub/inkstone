@@ -41,8 +41,16 @@ function takeMarks(root: ParentNode, grammar: DirectiveGrammar): Said {
   return { fields: fields as Partial<PostFields>, credits };
 }
 
-export function readHtml(html: string, schema: Schema, grammar: DirectiveGrammar): Said & { node: ProseMirrorNode } {
+export function readHtml(html: string, schema: Schema, grammar: DirectiveGrammar, from?: { base: string; link: (address: string) => string }): Said & { node: ProseMirrorNode } {
   const { body } = new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html');
+  if (from) for (const tag of body.querySelectorAll('[href], [src]')) {
+    for (const key of ['href', 'src']) {
+      const value = tag.getAttribute(key)?.trim();
+      if (!value || /^(?:[a-z][\w+.-]*:|#)/iu.test(value)) continue;
+      const url = URL.parse(value, from.base);
+      if (url && /^https?:$/u.test(url.protocol)) tag.setAttribute(key, key === 'href' && !url.search ? from.link(url.href) : url.href);
+    }
+  }
   const said = takeMarks(body, grammar);
   settle(body, { mark: (address) => markOf(address, grammar), keep: true });
   return { ...said, node: ProseMirrorParser.fromSchema(schema).parse(body) };
