@@ -9,7 +9,7 @@ import { api, Refused } from '../api.ts';
 import type { World } from '../library.tsx';
 import { asAnswer, fieldsOf, ownKey, whyNotAnswer } from '#core/shared/fields.ts';
 import { maySome } from '#core/shared/may.ts';
-import { bodyId, ID, langField, newLangs, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
+import { bodyId, ID, langField, newLangs, readFields, SLUG, slugify, type Post, type PostFields, type Space } from '#core/shared/model.ts';
 import { builtIns } from '#core/shared/templates.ts';
 import { settle, teachMarkdown } from '#text/markdown.ts';
 import { readHighlights } from '#text/marks.ts';
@@ -36,6 +36,20 @@ export async function answers(shelf: Shelf, home: string): Promise<boolean> {
   if (!some.length) return true;
   const came = await Promise.all(some.map((address) => api.takeMedia(address.replace(shelf.home!, home)).then(() => true, () => false)));
   return came.includes(true);
+}
+
+// An export names each model as provider/model, with what it did after a colon.
+// A list of names in somebody else's file need not be about models at all.
+function creditsIn({ id, more }: Incoming): Said['credits'] {
+  const given = more?.credits;
+  if (!id || !Array.isArray(given)) return [];
+  const credits = [];
+  for (const name of given) {
+    const parts = typeof name === 'string' && /^([^:/\s]+\/\S+)(?:: (.*))?$/su.exec(name);
+    if (!parts) return [];
+    credits.push({ ai: parts[1]!, note: parts[2] ?? '' });
+  }
+  return 'bad' in readFields('post', { credits }) ? [] : credits;
 }
 
 const visibilityOf = (post: Incoming): Post['visibility'] => (post.unlisted ? 'unlisted' : post.page ? 'page' : 'public');
@@ -178,7 +192,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
       readHighlights(markdown.instance);
     }
     const content = settleMarkdown(settle(markdown.parse(byName(whole(post.markdown), post.folder)).content ?? [], host.songSources), schema, host.grammar);
-    return { fields: {}, credits: [], node: ProseMirrorNode.fromJSON(schema, { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }) };
+    return { fields: {}, credits: creditsIn(post), node: ProseMirrorNode.fromJSON(schema, { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] }) };
   };
 
   const put = async (body: string, post: Incoming): Promise<Said> => {
