@@ -50,7 +50,7 @@ export class Ready {
   /** What was given at this address before, if that is still what is there. */
   again(request: Request): Response | null {
     // Who would rather have Markdown may get something else there.
-    if (!this.at.has(request.url) || request.headers.get('accept')?.includes('text/markdown')) return null;
+    if (!this.at.has(request.url) || /text\/markdown/iu.test(request.headers.get('accept') ?? '')) return null;
     this.look();
     const key = this.at.get(request.url);
     const it = key === undefined ? undefined : this.kept.get(key);
