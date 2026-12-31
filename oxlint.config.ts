@@ -2,8 +2,8 @@ import { defineConfig } from 'oxlint';
 
 // Only what may be a mistake. How the code looks is up to who writes it, so nothing is formatted.
 export default defineConfig({
-  // Both have packages of their own. `astro check` looks at the one, and the kit at the other.
-  ignorePatterns: ['packages/theme/**', 'packages/astro/**'],
+  // All have packages of their own. `astro check` looks at the first, the kit at the second, and `bun run test:contracts` at the third.
+  ignorePatterns: ['packages/theme/**', 'packages/astro/**', 'tests/contracts/**'],
   jsPlugins: ['./tests/layout-lint.mjs'],
   plugins: ['oxc', 'typescript', 'unicorn', 'react', 'jsx-a11y', 'import', 'promise'],
   options: { typeAware: true, typeCheck: true },

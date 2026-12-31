@@ -27,9 +27,13 @@ bun run test:browser   # the built demo in Chromium; `bunx playwright install ch
 
 `bun run test:models` goes through what may never happen, in every order that things can happen in: a post that goes out twice, a word that gets lost. `bun run test:models schedule` takes those with that in their name, `--changed` those of what is other than on main, and `--list` says what each is about. Code whose order of things matters has to have one: `tests/modelled.test.ts` finds such code and says which kind to write. When it says that a mistake is not there once, the line it plants that mistake in has changed: write it anew in the `*.mistakes.ts` beside it. What proves the rest is brought by `tests/model/tools.sh`.
 
+`bun run test:contracts` holds the packages for scripts and sites and the server to the same: what each asks for and reads is written into `tests/contracts/pacts` by asking for it, and then asked of a real server. When either changes on purpose, run it and send what it wrote with the change.
+
+`bun run test:coverage` says which lines `bun test` never comes to, file by file, and leaves the same in `build/coverage` for an editor. It does not know what the browser tests come to, which is most of the app.
+
 `bun tests/api.ts main` says what would break for scripts and agents that others wrote. What is broken on purpose is told in `tests/api.broken.txt`, and in the release.
 
-Once a week CI also runs 600 new storms and the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices (`tests/mutants.json`), goes through all the models again, of which it otherwise leaves out those that passed and are still made of the same, and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
+Once a week CI also runs 600 new storms and the browser tests in Firefox and WebKit (`BROWSER=webkit bun run test:browser`), makes the code wrong in hundreds of places to see whether a test notices, which it has to for 95 in 100 (`bun run test:mutants`, set in `tests/mutants.json`), goes through all the models again, of which it otherwise leaves out those that passed and are still made of the same, and has the last release and main asked for the same, to see whether it has come to cost more (`bun tests/load/compare.ts v1.2.0`).
 
 `bun tests/load/fill.ts <folder> 10000` makes a library of ten thousand posts, and `bun tests/load/ask.ts <folder>` starts a server on a copy of it and says what readers, sites, browsers and agents cost it. Compare with `--cwd <another checkout>` before and after a change to what many ask for. It takes [wrk](https://github.com/wg/wrk).
 

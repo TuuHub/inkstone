@@ -22,13 +22,14 @@ export interface Overruled {
 }
 
 /** `spans` without what `known` covers. */
-function without(spans: Span[], known: Span[] = []): Span[] {
+export function without(spans: Span[], known: Span[] = []): Span[] {
   let left = spans;
   for (const { clock, len } of known) {
     left = left.flatMap((span) => {
       const end = span.clock + span.len;
-      if (clock + len <= span.clock || clock >= end) return [span];
-      return [{ clock: span.clock, len: clock - span.clock }, { clock: clock + len, len: end - clock - len }].filter((rest) => rest.len > 0);
+      const after = Math.max(span.clock, clock + len);
+      // Of one that lies elsewhere the one side is all of it, and the other nothing.
+      return [{ clock: span.clock, len: Math.min(clock, end) - span.clock }, { clock: after, len: end - after }].filter((rest) => rest.len > 0);
     });
   }
   return left;
@@ -75,7 +76,7 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
   const { came } = said(updates);
   const { came: late } = said(waited);
   const { named } = said([...updates, ...waited]);
-  const found: Overruled = { gone: false, own: false, unborn: false, late: [] };
+  const found = { gone: false, own: false };
   const look = (transaction: Y.Transaction) => {
     for (const [client, spans] of transaction.deleteSet.clients as Spans) {
       const before = transaction.beforeState.get(client) ?? 0;
@@ -90,9 +91,7 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
   try { work(); } finally { doc.off('afterTransaction', look); }
   // Where its place is long cleared away, it never became part of the text at all.
   const dead = ({ id: { client, clock }, length }: Y.Item) => deadIn(doc, client, without([{ clock, len: length }], [...(named.get(client) ?? []), { clock: 0, len: had.get(client)! }]));
-  found.unborn = came.some(dead);
-  if (late.some(dead)) found.late = waited;
-  return found;
+  return { ...found, unborn: came.some(dead), late: late.some(dead) ? waited : [] };
 }
 const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
 
@@ -137,7 +136,7 @@ export function changeIn(doc: Y.Doc, work: () => void): Uint8Array | null {
   const hear = (update: Uint8Array) => { made.push(update); };
   doc.on('update', hear);
   try { work(); } finally { doc.off('update', hear); }
-  return made.length > 1 ? Y.mergeUpdates(made) : made[0] ?? null;
+  return made.length ? Y.mergeUpdates(made) : null;
 }
 
 /** Many changes as one, without what was typed and deleted again. */

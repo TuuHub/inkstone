@@ -16,5 +16,5 @@
     "noEmit": true
   },
   "include": ["src", "tests", "demo", "previews", "packages", "vite.config.ts", "oxlint.config.ts", "playwright.config.ts"],
-  "exclude": ["demo/beside", "packages/theme", "packages/astro", "packages/*/dist"]
+  "exclude": ["demo/beside", "packages/theme", "packages/astro", "tests/contracts", "packages/*/dist"]
 }

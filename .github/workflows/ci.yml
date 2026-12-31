@@ -77,7 +77,7 @@ jobs:
       # OSV-Scanner asks one list of known holes, and this asks the registry the packages come from.
       - name: Packages with known holes, as the registry has it
         if: ${{ !cancelled() }}
-        run: for of in . packages/theme packages/astro; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
+        run: for of in . packages/theme packages/astro tests/contracts; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
       - name: Packages
         if: ${{ !cancelled() }}
         run: |
@@ -113,6 +113,9 @@ jobs:
         run: bun run build:edge
       # The slowest files first, which are those in timings.json: the last one would have the machine to itself.
       - run: bun test --parallel --timings=tests/timings.json --path-ignore-patterns tests/drive.test.ts --path-ignore-patterns tests/avif.test.ts
+      # What the packages for scripts and sites ask for, and whether a server still answers it the way they read it.
+      - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
+        run: bun run test:contracts
       # To write a picture takes all of a processor for seconds, and there is an end to how long it may.
       - if: ${{ !cancelled() && steps.built.outcome == 'success' }}
         run: bun test tests/avif.test.ts

@@ -51,12 +51,15 @@ describe('what waits', () => {
     expect(needs.map(({ kind }) => kind)).toEqual(['publish', 'answer', 'changes', 'back']);
     expect(needs[1]).toMatchObject({ by: [{ name: 'Quill' }, { name: 'Nib' }], threads: [{ remark: 'early' }, { remark: 'late' }] });
     expect(needs[2]!.by.map(({ name }) => name)).toEqual(['Quill', 'Nib']);
+    // An agent is no guest, and the day it was put off to begins at midnight.
+    expect(needs[0]!.by).toEqual([{ by: 'Quill', name: 'Quill', guest: false }]);
+    expect(needs[3]).toEqual({ kind: 'back', by: [], at: '2026-05-09T00:00' });
     // Two threads are two rows.
     expect(countOf(needs)).toBe(5);
   });
   test('what one did for one matter in several posts is one thing', () => {
     const did = (id: string, ...jobs: [string, string, number][]) => post(id, { unread: { by: [...new Set(jobs.map(([by]) => by))], at: '', bodies: [], fields: ['tags'], jobs: jobs.map(([by, why, minute]) => ({ by, why, at: `2026-05-01T00:0${minute}:00Z` })) } });
-    const all = wholes([did('a', ['Quill', 'Tags', 1], ['Nib', '', 5]), did('b', ['Quill', 'Tags', 3], ['Quill', 'Titles', 4]), did('c', ['Nib', '', 2], ['Moss', '', 6]), did('d', ['Nib', '', 1], ['Moss', '', 7]), post('e')]);
+    const all = wholes([did('a', ['Quill', 'Tags', 1], ['Nib', '', 5]), did('b', ['Quill', 'Tags', 3], ['Quill', 'Titles', 4]), did('c', ['Nib', '', 2], ['Moss', '', 6]), did('d', ['Nib', '', 1], ['Moss', '', 7]), did('e', ['Fern', '', 8]), post('f')]);
     // Without a reason it takes a few of them. What is in one post only is said there.
     expect(all.map(({ by, why, at, posts }) => [by, why, at, posts.map(({ id }) => id)])).toEqual([
       ['Nib', '', '2026-05-01T00:05:00Z', ['a', 'c', 'd']], ['Quill', 'Tags', '2026-05-01T00:03:00Z', ['a', 'b']],
@@ -91,6 +94,26 @@ describe('what waits', () => {
     expect(after(['Quill'], ['Nib'])).toEqual(['owner', mei, lan]);
     for (const by of ['Quill', 'guest']) expect([after([by], [lan]), after([by], [lan], [by])]).toEqual([[], [lan]]);
   });
+  test('what was asked before somebody answered is answered', () => {
+    const [mei, lan] = ['p_00000000-0000-4000-8000-000000000001', 'p_00000000-0000-4000-8000-000000000002'];
+    // Whoever asks nobody has no name to look for.
+    const isMe = (by: string) => by.startsWith('owner');
+    const thread = (...said: [by: string, asks: string | null][]) => said.map(([by, asks], index) => remark(String(index), 'a', by, index, { asks, parent: index ? '0' : null }));
+    expect(among([post('a')], thread([mei, null]), { isMe }).size).toBe(1);
+    expect(among([post('a')], thread([mei, 'owner'], ['owner', null], [lan, mei]), { isMe }).size).toBe(0);
+    expect(among([post('a')], thread([mei, 'owner'], ['owner', null], [lan, 'owner']), { isMe }).size).toBe(1);
+  });
+  test('a thread is read in the order it was said in, however it comes', () => {
+    const said = [remark('one', 'a', 'Quill', 1), remark('last', 'a', 'Quill', 3, { parent: 'one' }), remark('mine', 'a', 'owner', 2, { parent: 'one' })];
+    expect(among([post('a')], said).get('a')![0]).toMatchObject({ threads: [{ text: 'last' }] });
+  });
+  test('a change that is talked about, or put to somebody, takes no more than an answer', () => {
+    const edit = { content: [], inline: true };
+    const needed = (...said: Remark[]) => { const asked: string[] = []; among([post('a')], said, { may: (need) => { asked.push(need); return true; } }); return asked; };
+    expect(needed(remark('one', 'a', 'Quill', 1, { edit }))).toEqual(['write']);
+    expect(needed(remark('one', 'a', 'Quill', 1, { edit }), remark('two', 'a', 'Quill', 2, { parent: 'one' }))).toEqual(['suggest']);
+    expect(needed(remark('one', 'a', 'Quill', 1, { edit, asks: 'owner' }))).toEqual(['suggest']);
+  });
   test('what somebody cannot see to is not for them', () => {
     const all = post('a', { asked: { by: 'Quill', at: '', note: '' }, unread: { by: ['Quill'], at: '', bodies: ['a'], fields: [], jobs: [] }, deferred: '2026-05-09', due: { at: '', by: 'owner', held: [], trouble: 'issues' } });
     const said = [remark('said', 'a', 'Quill', 1), remark('change', 'a', 'Quill', 2, { edit: { content: [], inline: true } })];
@@ -109,5 +132,13 @@ describe('what waits', () => {
     const unread = (at: string) => ({ by: ['Quill'], at, bodies: [], fields: ['title'] });
     const posts = [post('back', { deferred: '2026-05-01' }), post('old', { unread: unread('2026-05-01') }), post('new', { unread: unread('2026-05-02') }), post('asked', { asked: { by: 'Quill', at: '2026-04-01', note: '' } })];
     expect(posts.toSorted(byNeed(among(posts))).map(({ id }) => id)).toEqual(['asked', 'new', 'old', 'back']);
+  });
+  test('of two posts the one goes first that presses more, however old', () => {
+    const of = {
+      late: post('late', { due: { at: '2026-01-01', by: 'owner', held: [], trouble: 'issues' } }), publish: post('publish', { asked: { by: 'Quill', at: '2026-02-01', note: '' } }), answer: post('answer'),
+      changes: post('changes', { unread: { by: ['Quill'], at: '2026-04-01', bodies: [], fields: ['title'] } }), back: post('back', { deferred: '2026-05-01' }),
+    };
+    const posts = Object.values(of);
+    expect(posts.toReversed().sort(byNeed(among(posts, [remark('said', 'answer', 'Quill', 1)]))).map(({ id }) => id)).toEqual(Object.keys(of));
   });
 });
