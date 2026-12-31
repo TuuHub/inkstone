@@ -34,7 +34,7 @@ test('a photo of Unsplash is kept once for all its sizes, but not for all its cu
 /** A worker in front of made-up caches. */
 function worker({ offline = {} as Record<string, string>, fetch = (() => Promise.reject(new TypeError('no line'))) as (request: unknown) => Promise<Response> } = {}) {
   const shelves = new Map<string, Map<string, Response>>([['offline', new Map(Object.entries(offline).map(([at, body]) => [at, new Response(body)]))], ['app', new Map()], ['media', new Map()]]);
-  const key = (request: string | { url: string }) => { const at = typeof request === 'string' ? request : request.url; return at.startsWith('https://here.example') ? at.slice('https://here.example'.length) : at; };
+  const key = (request: string | { url: string }) => { const at = typeof request === 'string' ? request : request.url; return at.startsWith('https://here.example/') ? at.slice('https://here.example'.length) : at; };
   const open = (name: string) => {
     const shelf = shelves.get(name)!;
     return {
@@ -106,4 +106,10 @@ test('a new page is kept once all its code is, and until then the one before it 
   line = 2;
   await it.ask('https://here.example/', { mode: 'navigate' });
   expect([await app.get('/')!.clone().text(), app.has('/assets/new-1.js'), app.has('/assets/new-2.js'), app.has('/assets/old.js')]).toEqual([page, true, true, false]);
+});
+
+test('a picture outside Unsplash keeps its query even when the host ends in the same letters', async () => {
+  const url = 'https://notunsplash.com/photo?w=48';
+  const away = worker({ offline: { [nameOf(url)]: 'small' } });
+  expect(await (await away.ask(url, { destination: 'image' }))!.text()).toBe('small');
 });

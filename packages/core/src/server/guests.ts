@@ -5,7 +5,7 @@
 // A place has one address for good. What it opens is the owner's to change: it
 // may let people write (people.ts), or nobody in but who was asked (knocks.ts).
 
-import { createHmac } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 
 import { ID, byPlace, isByHand, type Post, type Remark, type Shared, type ShareHow, type Space } from '../shared/model.ts';
 import type { Asks, GuestNote, GuestRemark } from '../shared/protocol.ts';
@@ -26,7 +26,7 @@ const opened = (key: string) => `inkstone_code_${hash(key).slice(0, 12)}`;
 /** Without the letters and figures that are taken for one another. */
 const LETTERS = '23456789abcdefghjkmnpqrstuvwxyz';
 const newKey = () => secret().slice(0, 20);
-const newCode = () => [...crypto.getRandomValues(new Uint8Array(64))].filter((one) => one < 8 * LETTERS.length).slice(0, 6).map((one) => LETTERS[one % LETTERS.length]).join('');
+const newCode = () => Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
 const YEAR_S = 365 * 24 * 60 * 60;
 const LONGEST = 2000;
 const LONGEST_NAME = 40;

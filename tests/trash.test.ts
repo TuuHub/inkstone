@@ -271,7 +271,9 @@ afterEach(() => { for (const made of browsers.splice(0)) for (const tab of [...m
 afterAll(() => at.stop());
 
 const call = async (method: string, path: string, body?: unknown, cookie = at.cookie) => {
-  const answer = await fetch(`${at.origin}/api/${path}`, { method, headers: { origin: at.origin, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const url = new URL(`/api/${path}`, at.origin);
+  if (url.origin !== at.origin || !url.pathname.startsWith('/api/')) throw new Error('Expected a local API path');
+  const answer = await fetch(url, { method, headers: { origin: at.origin, cookie }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   return { status: answer.status, data: await answer.json().catch(() => null) as Any };
 };
 async function agentWith(name: string, leave: Any = {}) {
@@ -294,7 +296,7 @@ test('it is seen, brought back and thrown out by those who could do that to it w
   at.store.apply(change('create', 'space-shed', { name: 'Shed', kind: 'notes' }, 'space'));
   const mine = await browser().open();
   const id = await begin(mine, 'Rakes', { space: 'space-shed' });
-  await begin(mine, 'Secret', { space: 'default' });
+  const secret = await begin(mine, 'Secret', { space: 'default' });
   const [writer, reader, neighbour] = [await at.invite({ may: 'write', spaces: ['space-shed'] }), await at.invite({ may: 'read', spaces: ['space-shed'] }), await at.invite({ may: 'publish', spaces: ['default'] })];
   const [theirs, looking, nextDoor] = [await browser(writer).open(), await browser(reader).open(), await browser(neighbour).open()];
   await until(() => theirs.sync.posts.length === 1);
@@ -305,7 +307,7 @@ test('it is seen, brought back and thrown out by those who could do that to it w
   expect(titles(theirs)).toEqual(['Rakes']);
   expect([titles(looking), titles(nextDoor)]).toEqual([[], ['Secret']]);
 
-  const secret = mine.sync.trash.find(({ title }) => title === 'Secret')!.id;
+  expect(mine.sync.trash.find(({ title }) => title === 'Secret')?.id).toBe(secret);
   expect((await call('POST', `trash/${secret}`, {}, writer.cookie)).status).toBe(404);
   for (const { cookie } of [reader, writer]) expect((await call('DELETE', `trash/${id}`, undefined, cookie)).status).toBe(403);
   expect((await call('POST', `trash/${id}`, {}, writer.cookie)).status).toBe(200);

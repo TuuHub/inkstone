@@ -99,7 +99,7 @@ test('sites at WordPress.com are out in the world, and what is around the server
 });
 
 test('a block does not end the list item or the cell it lies in', () => {
-  const inside = (page: string, block: string) => new JSDOM(page.replace('*', safeHtml(block, 'x-'))).window.document;
+  const inside = (page: string, block: string) => new JSDOM(page.replaceAll('*', () => safeHtml(block, 'x-'))).window.document;
   const list = inside('<ul><li><div id="box">*</div></li><li>next</li></ul>', '<li class="a">x</li><li>y');
   expect([list.querySelectorAll('body > ul > li').length, list.querySelector('#box')!.textContent, list.querySelector('#box > .x-a')!.tagName]).toEqual([2, 'xy', 'DIV']);
   const table = inside('<table><tbody><tr><td><div id="box">*</div></td><td>next</td></tr></tbody></table>', '<tr><td>x</td></tr><col><caption>y</caption>');

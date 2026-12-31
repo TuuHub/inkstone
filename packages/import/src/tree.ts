@@ -12,7 +12,7 @@ export interface Laid {
 }
 
 /** Notion puts an id behind every name. */
-const clean = (name: string) => name.replace(/\s+[0-9a-f]{32}$/u, '').trim();
+const clean = (name: string) => name.replace(/(?<!\s)\s+[0-9a-f]{32}$/u, '').trim();
 const cut = (path: string) => { const parts = path.split('/'); return [parts.slice(0, -1).join('/'), parts.at(-1)!] as const; };
 const INDEX = /^(?:index|_index|readme)$/iu;
 

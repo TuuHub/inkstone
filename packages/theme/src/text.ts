@@ -39,8 +39,17 @@ export const dressed = (html: string): string => tight(html)
 /** Markdown wants a space after some notes; Chinese does not. */
 const tight = (html: string): string => html.replace(/(<\/sup>) (?=[\p{Script=Han}《「“])/gu, '$1');
 
+// Only the two formatting tags are emitted as markup in the contents.
+function headingWords(html: string): string {
+  return html.replace(/<sup>[\s\S]*?<\/sup>/gu, '').split(/(<[^<>]*>)/u).map((part, index) => {
+    if (index % 2 === 0) return part.replaceAll('<', '&lt;');
+    const tag = /^<(\/?(?:em|code))(?:\s|>)/u.exec(part)?.[1];
+    return tag ? `<${tag}>` : '';
+  }).join('');
+}
+
 export const contentsOf = (html: string) => [...html.matchAll(/<h2[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/h2>/gu)]
-  .filter(([, id]) => id !== 'footnote-label').map(([, id, words]) => ({ id: id!, words: words!.replace(/<sup>[\s\S]*?<\/sup>/gu, '').replace(/<(?!\/?(?:em|code)\b)[^>]+>/gu, '') }));
+  .filter(([, id]) => id !== 'footnote-label').map(([, id, words]) => ({ id: id!, words: headingWords(words!) }));
 
 /**
  * Notes stand twice: beside the line they belong to, where there is room, and

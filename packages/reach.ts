@@ -97,4 +97,4 @@ export function reach(url: string, key: string) {
 
 /** Keeps a draft in Inkstone's frame up with what is being written. */
 export const following = (origin: string): string =>
-  `<script>addEventListener('message',(event)=>{if(event.origin===${JSON.stringify(origin)}&&event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready',${JSON.stringify(origin)})</script>`;
+  `<script data-origin="${encodeURIComponent(origin)}">((origin)=>{addEventListener('message',(event)=>{if(event.origin===origin&&event.data==='inkstone:changed')location.reload()});parent.postMessage('inkstone:ready',origin)})(decodeURIComponent(document.currentScript.dataset.origin))</script>`;

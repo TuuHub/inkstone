@@ -59,8 +59,8 @@ async function listed(request) {
 
 /** A picture of another site, which is only here with offline mode. One of Unsplash is kept in one size for all, by the name `nameOf` gives it. */
 async function elsewhere(request) {
-  const { origin, pathname, hostname, searchParams } = new URL(request.url);
-  const name = !hostname.endsWith('unsplash.com') ? request.url : `${origin}${pathname}${searchParams.has('rect') ? `?rect=${searchParams.get('rect')}` : ''}`;
+  const { origin, pathname, searchParams } = new URL(request.url);
+  const name = !/^https:\/\/(?:[\w-]+\.)?unsplash\.com\//u.test(request.url) ? request.url : `${origin}${pathname}${searchParams.has('rect') ? `?rect=${searchParams.get('rect')}` : ''}`;
   return unless(request, await caches.match(name, { cacheName: OFFLINE, ignoreVary: true }).catch(() => undefined));
 }
 

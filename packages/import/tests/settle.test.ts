@@ -48,3 +48,8 @@ test.each([['ghost.json', 'Ghost', '__GHOST_URL__'], ['wordpress.xml', 'WordPres
     expect(settleHtml(settled)).toBe(settled);
   }
 });
+
+test('a lazy image keeps a relative web address and ignores non-web addresses', () => {
+  expect(settleHtml('<img data-src="../rain.png">')).toContain(' src="../rain.png"');
+  expect(settleHtml('<img data-src="file:///rain.png">')).not.toContain(' src="file:');
+});

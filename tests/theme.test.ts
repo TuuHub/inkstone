@@ -67,3 +67,7 @@ test('pictures fill rows, and the last row says what it lacks', () => {
   expect(rows[0]!.left).toBe(0);
   expect(rows[1]!.left).toBeCloseTo(.6);
 });
+
+test('the contents keep emphasis and code without carrying attributes from the heading', () => {
+  expect(contentsOf('<h2 id="a"><em class="one">A</em> <code title="two">B</code> &amp; C</h2>')).toEqual([{ id: 'a', words: '<em>A</em> <code>B</code> &amp; C' }]);
+});

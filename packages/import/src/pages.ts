@@ -100,7 +100,7 @@ export function readMarkdown(path: string, text: string, { boxes }: MarkdownOpti
   const named = /^(?:index|_index|readme)$/iu.test(nameOf(path)) ? nameOf(folderOf(path)) : nameOf(path);
   const translates = say('translates');
   const dated = named.match(/^(\d{4}-\d{2}-\d{2})[-_ ](.+)$/u);
-  const plain = (dated?.[2] ?? named).replace(/\s+[0-9a-f]{32}$/u, '');
+  const plain = (dated?.[2] ?? named).replace(/(?<!\s)\s+[0-9a-f]{32}$/u, '');
   const publishedAt = dateOf(say('date', 'published', 'publishdate', 'created', 'pubdate')) ?? dateOf(dated?.[1]);
   const draft = about.draft === true || about.published === false || /^(?:draft|private)$/iu.test(say('status'));
   const language = say('lang', 'language', 'locale');
@@ -146,7 +146,7 @@ export function readPage(path: string, text: string): Incoming {
   const main = page.querySelector<HTMLElement>('section[data-field="body"], article, main, [itemprop="articleBody"]') ?? page.body;
   if (heading && main.contains(heading)) heading.remove();
   main.querySelectorAll('nav, footer, script, style, .section-divider').forEach((element) => element.remove());
-  const stem = nameOf(path).replace(/^\d{4}-\d{2}-\d{2}_/u, '').replace(/-+[0-9a-f]{8,12}$/u, '');
+  const stem = nameOf(path).replace(/^\d{4}-\d{2}-\d{2}_/u, '').replace(/(?<!-)-+[0-9a-f]{8,12}$/u, '');
   return {
     ...BLANK,
     title,

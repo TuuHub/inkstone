@@ -75,7 +75,7 @@ function shortcodes(text: string, attached: Map<string, Attached>, id?: string):
   };
   return text
     // Doubled ones are only spoken of.
-    .replace(/\[(\[[a-z][\w-]*[^\]]*\])\]/giu, (_match, code: string) => code.replace('[', '&#91;'))
+    .replace(/\[(\[[a-z][\w-]*[^\]]*\])\]/giu, (_match, code: string) => '&#91;' + code.slice(1))
     .replace(/\[playlist([^\]]*)\]/giu, (_match, attributes: string) => listOf(attributes, /\.(?:mp3|m4a|ogg|wav|mp4|webm|mov)$/iu).flatMap((one) => {
       const src = attached.get(one)?.src;
       const tag = attributesOf(attributes).type === 'video' ? 'video' : 'audio';
