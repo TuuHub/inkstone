@@ -58,6 +58,28 @@ const apart = async (...lines: string[]) => {
 };
 const reading = (node: any): string => node.text ?? (node.content ?? []).map(reading).join('');
 
+test('a change that gets there before the question about the text comes back', async () => {
+  const { at, mine, doc, far, here, there, id, beside } = await apart(FIRST);
+  ago(10);
+  swap('on the roof', 'over the harbour')(doc);
+  ago(0);
+  // The line is back. A change comes down it before the two sides can compare notes.
+  const inside = here.sync as unknown as { ask(body: string, text: unknown): void };
+  const { ask } = inside;
+  let later: (() => void) | undefined;
+  inside.ask = (body, text) => { later = () => ask.call(inside, body, text); };
+  mine.goOnline();
+  await until(() => later, 'the question');
+  swap('on the roof', 'against the window')(far);
+  await settled(there);
+  inside.ask = ask;
+  later!();
+  await settled(here, there);
+  await until(() => words(doc) === at.text(id) && words(far) === at.text(id));
+  expect(at.text(id)).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+});
+
 test('the words written later stand, the others wait beside them', async () => {
   const { doc, far, back, beside, said } = await apart(FIRST);
   swap('on the roof', 'over the harbour')(far);

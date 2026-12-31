@@ -17,7 +17,7 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, PING, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
-import { ahead, compact, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '#merge/yjs.ts';
+import { ahead, compact, lostOnArrival, overruledBy, takenByBoth, takesAway, thrownOutOf } from '#merge/yjs.ts';
 import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { fault, note, warn } from '../log.ts';
 import { renewSoon, staysNew } from './renew.ts';
@@ -1144,7 +1144,12 @@ export class Sync {
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
       if (whole) this.took.set(postOfBody(body), new Date().toISOString());
-      const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
+      const take = () => {
+        if (!text || text.closed) return;
+        // The answer may say these same words again. Keep our side before hearing them the first time.
+        if (!text.level && isDirty(this.meta.get(body)) && takenByBoth(text.doc, frame.data)) this.meetServer(body, text, { ...frame, rev });
+        else this.receive(body, text, frame.data, rev);
+      };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
       else void this.save(body, { rev, update: frame.data, ...(all ? { whole: () => frame.data } : {}) }).then((has) => {

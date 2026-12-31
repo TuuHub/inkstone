@@ -96,6 +96,12 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
 }
 const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
 
+/** Whether the change takes out any of the same letters that are gone here. */
+export function takenByBoth(doc: Y.Doc, update: Uint8Array): boolean {
+  for (const [client, cuts] of Y.decodeUpdate(update).ds.clients) if (deadIn(doc, client, cuts)) return true;
+  return false;
+}
+
 /** Whether `doc` has anything a side with this state vector lacks. */
 export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
   const seen = Y.decodeStateVector(vector);

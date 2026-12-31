@@ -6,6 +6,10 @@ const OUTBOX = 'tests/model/outbox.tla.ts';
 
 export default {
   mistakes: [
+    // What came on its own was put in before the text as it stood here was kept.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!text.level && isDirty(this.meta.get(body)) && takenByBoth', wrong: 'if (text.level && isDirty(this.meta.get(body)) && takenByBoth', finds: 'words-run-together' },
+    // Two changes that take out different words are taken for a change of the same words.
+    { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (deadIn(doc, client, cuts)) return true;', wrong: 'if (cuts.length) return true;', finds: 'unneeded-comparison' },
     // The server forgets that it had a change already.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
     // The queue lets go of a change when it is sent, not when the server has it.
