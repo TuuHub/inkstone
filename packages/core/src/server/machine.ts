@@ -223,7 +223,7 @@ export class Folder implements Ground {
 
   // What is to become AVIF, by where it will lie. Whoever is asked for it does not wait.
   private avif = new AvifWriter();
-  private waiting = new Map<string, { of: string; make: () => Promise<Uint8Array | null> }>();
+  private waiting = new Map<string, { of: string; make: (write: AvifWriter['write']) => Promise<Uint8Array | null> }>();
   private making: string | null = null;
 
   async finer(name: string, width: number | null, whole: () => Promise<Uint8Array<ArrayBuffer>>, ahead = false): Promise<Finer> {
@@ -233,7 +233,7 @@ export class Folder implements Ground {
     if (await known.exists()) return known.size ? known : 'never';
     if (!this.making && !hasRoom()) return 'never';
     if (this.making === path || (ahead && (this.waiting.has(path) || this.waiting.size >= MOST_WAITING))) return 'later';
-    const make = async (): Promise<Uint8Array | null> => {
+    const make = async (write: AvifWriter['write']): Promise<Uint8Array | null> => {
       const nothing = new Uint8Array();
       // A bucket that is away for a moment says nothing of the picture.
       const picture = await whole().catch(() => null);
@@ -246,7 +246,7 @@ export class Folder implements Ground {
       }).catch(unopened);
       if (!png || pixelsOf(png) > MOST_AVIF_PIXELS) return nothing;
       const instead = width ? (await this.small(name, width, () => Promise.resolve(picture)))?.size ?? 0 : picture.length;
-      const made = await this.avif.write(png);
+      const made = await write(png);
       return made.length < instead ? made : nothing;
     };
     // At the end, whether it waited before or not: from there the next one is taken.
@@ -256,6 +256,17 @@ export class Folder implements Ground {
     return 'later';
   }
   private async makeThem(): Promise<void> {
+    // A picture is never enlarged. Several sizes in a row can be the very
+    // same PNG. Keep only the last answer, and only while there is work.
+    let last: { key: string; made: Uint8Array<ArrayBuffer> } | undefined;
+    const write = async (png: Uint8Array) => {
+      const key = createHash('sha256').update(png).digest('hex');
+      if (last?.key === key) return last.made;
+      last = undefined;
+      const made = await this.avif.write(png);
+      last = { key, made };
+      return made;
+    };
     for (;;) {
       // Those a reader asked for last are most likely asked for next.
       const next = [...this.waiting].at(-1);
@@ -264,7 +275,7 @@ export class Folder implements Ground {
       const [path, { of, make }] = next;
       this.making = path;
       // Written down as nothing to gain, so that one that cannot be made is not tried with every visit.
-      const made = await make().catch((error: unknown) => { console.error('avif', of, error instanceof Error ? error.message : error); return new Uint8Array(); });
+      const made = await make(write).catch((error: unknown) => { console.error('avif', of, error instanceof Error ? error.message : error); return new Uint8Array(); });
       // Taken away in the meantime, it leaves nothing behind.
       if (this.waiting.delete(path) && made) await this.lay(path, made).catch((error: unknown) => console.error('avif', of, error instanceof Error ? error.message : error));
     }

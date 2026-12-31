@@ -1,12 +1,12 @@
 // A picture on its way in, and what readers get of it.
 
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { AvifWriter } from '#core/server/avif.ts';
-import { Files } from '#core/server/files.ts';
+import { Files, WIDTHS } from '#core/server/files.ts';
 import { Folder, openDatabase } from '#core/server/machine.ts';
 import { openPng, profileIn } from '#core/server/png.ts';
 
@@ -80,6 +80,22 @@ test('whoever can open an AVIF gets one once it is made, and nobody waits for it
 
   await files.drop([url.split('/').at(-1)!]);
   expect(readdirSync(join(at, '.small'))).toEqual([]);
+});
+
+test('a picture smaller than every size is written as AVIF only once', async () => {
+  const { at, files, get } = room();
+  const { url } = await keep(files, await new Bun.Image(photo).resize(300).jpeg().bytes());
+  const name = url.split('/').at(-1)!;
+  const all = ['whole', ...WIDTHS].map((size) => join(at, '.small', `${name}.${size}.avif`));
+  const write = spyOn(AvifWriter.prototype, 'write');
+  try {
+    files.prepare(url);
+    while (!all.every(existsSync)) await Bun.sleep(20);
+    expect(write).toHaveBeenCalledTimes(1);
+    const whole = await (await get(url, BROWSER)).bytes();
+    expect(boxesOf(whole).slice(4, 12)).toBe('ftypavif');
+    for (const width of WIDTHS) expect(await (await get(`${url}?w=${width}`, BROWSER)).bytes()).toEqual(whole);
+  } finally { write.mockRestore(); }
 });
 
 test('all sizes are made ahead of a picture that just came in', async () => {
