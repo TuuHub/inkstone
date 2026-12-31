@@ -14,6 +14,16 @@ const said = (item: Element, name: string) => within(item, name)?.textContent.tr
 const more = (item: Element, space: string, name: string) => [...item.children].filter((child) => child.namespaceURI === space && child.localName === name).map((child) => child.textContent.trim());
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/gu, ' ').trim();
 
+// Atom carries HTML as text, but XHTML as the children of a single div.
+function atomText(item: Element, name: string): string {
+  const part = within(item, name);
+  const div = part?.firstElementChild;
+  if (part?.getAttribute('type') !== 'xhtml' || div?.localName !== 'div') return part?.textContent.trim() ?? '';
+  const html = div.innerHTML.trim();
+  // An HTML parser would take x:p for a tag of its own.
+  return div.prefix ? html.replaceAll(`<${div.prefix}:`, '<').replaceAll(`</${div.prefix}:`, '</') : html;
+}
+
 /** The way to the page of an entry, of the several an Atom feed may name. */
 function pageOf(item: Element, home: string): string {
   const links = [...item.children].filter((child) => child.localName === 'link');
@@ -31,8 +41,8 @@ export function readFeed(text: string, home: string): Shelf {
   const page = new DOMParser().parseFromString(text, 'text/xml');
   const posts = [...page.querySelectorAll('item, entry')].flatMap((item): Incoming[] => {
     const atom = item.localName === 'entry';
-    const about = said(item, atom ? 'summary' : 'description');
-    const whole = more(item, CONTENT, 'encoded')[0] ?? (atom ? said(item, 'content') : '');
+    const about = atom ? atomText(item, 'summary') : said(item, 'description');
+    const whole = more(item, CONTENT, 'encoded')[0] ?? (atom ? atomText(item, 'content') : '');
     const html = whole || (isWhole(about) ? about : '');
     const title = plain(said(item, 'title'));
     const address = pageOf(item, home);
