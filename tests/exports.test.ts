@@ -240,6 +240,21 @@ test('how headings count, what a text says of itself and what it follows come al
   expect(sync.posts.map(({ numbering, follows }) => [numbering, follows ?? '']).sort()).toEqual([['第{一}题', ''], ['第{一}题', 'homework']]);
 });
 
+test('a translation belongs to the post in the space it is brought into', async () => {
+  const { world, space, sync } = library({});
+  sync.createPost({ space: 'elsewhere', slug: 'rain', lang: 'en' }, 'other-rain');
+  sync.createPost({ space: space.id, slug: 'rain', lang: 'en' }, 'here-rain');
+  const shelf = await readShelf([
+    new File(['---\ntitle: Pluie\ntranslates: rain\nlang: fr\n---\nIl pleut.'], 'rain.fr.md'),
+    new File(['---\ntitle: Regen\ntranslates: other-rain\nlang: de\n---\nEs regnet.'], 'rain.de.md'),
+  ]);
+  const done = await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect([done.translations, done.skipped]).toEqual([1, ['Regen']]);
+  expect(sync.posts).toMatchObject([{ langs: [] }, { langs: ['fr'], 'title:fr': 'Pluie' }]);
+  expect(sync.open('here-rain:fr').doc.getXmlFragment('default').toString()).toContain('Il pleut.');
+  expect(sync.open('other-rain:fr').doc.getXmlFragment('default').length).toBe(0);
+});
+
 test('pages called the same in different places all come along, once', async () => {
   const { world, space, text, sync } = library({});
   const posts = ['2025/thanks.md', '2026/thanks.md', 'thanks-2.md', 'late/thanks.md', 'on/last.md'].map((path) => readMarkdown(path, path === 'on/last.md' ? '[This](../2026/thanks.md)' : `---\ntitle: Thanks\nslug: ${path.split('/').at(-1)!.slice(0, -3)}\n---\nFrom ${path}`));
