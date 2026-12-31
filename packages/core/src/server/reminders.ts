@@ -144,11 +144,15 @@ export class Reminders {
 
   private add(person: string, { kind, name, url, secret, session = null, owned }: Pick<Row, 'kind' | 'name' | 'url' | 'secret'> & { session?: string | null; owned: boolean }, whence: Whence): { id: string; secret: string } | 'there' | 'many' {
     const there = this.of(person);
+    let left = there.length;
     if (kind === 'push') {
       // A browser is one, whoever signed in there before.
-      for (const { id } of this.db.query<Row, [string, string | null]>("SELECT * FROM ways WHERE kind = 'push' AND (url = ? OR session = ?)").all(url, session)) this.drop(id);
+      for (const { id, person: who } of this.db.query<Row, [string, string | null]>("SELECT * FROM ways WHERE kind = 'push' AND (url = ? OR session = ?)").all(url, session)) {
+        this.drop(id);
+        if (who === person) left -= 1;
+      }
     } else if (there.some((row) => row.url === url && (kind === 'hook' || row.secret === secret))) return 'there';
-    if (there.length >= MOST) return 'many';
+    if (left >= MOST) return 'many';
     const id = crypto.randomUUID();
     this.db.query('INSERT INTO ways (id, person, kind, name, url, secret, session, owned) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, person, kind, name, url, secret, session, Number(owned));
     this.settle(person, whence);

@@ -299,6 +299,17 @@ describe('a browser', () => {
     expect(app.reminders.all(OWNER, null)).toEqual([]);
   });
 
+  test('can be turned on again when all ten places are taken', async () => {
+    const others = Array.from({ length: 9 }, (_, i) => hook(String(i)).id);
+    expect((await subscribe()).status).toBe(201);
+    const again = await subscribe(cookie, 'https://push.example.com/two');
+    expect(again.status).toBe(201);
+    const { id } = await again.json() as { id: string };
+    expect(app.reminders.all(OWNER, null).map((way) => way.id)).toEqual([...others, id]);
+    await ask('POST', `reminders/${id}/test`);
+    expect(pushed.map(({ url }) => url)).toEqual(['https://push.example.com/two']);
+  });
+
   test('hears nothing more once somebody has signed out there', async () => {
     await subscribe();
     draft('post-one');
