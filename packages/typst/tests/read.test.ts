@@ -73,3 +73,9 @@ test('alignment outside a matrix is separate from the rows inside', () => {
   expect(texOf('mat(a,b;c,d) & = x')).toContain('\\begin{aligned}');
   expect(texOf('mat(a,b;c,d)')).not.toContain('\\begin{aligned}');
 });
+
+test('comments in a formula stop at their end or the end of the input', () => {
+  expect(texOf('a /* words */ + b // note')).toBe(texOf('a + b'));
+  expect(texOf('a /* unfinished')).toBe('a');
+  expect(texOf('x  ^  2')).toBe(texOf('x^2'));
+});

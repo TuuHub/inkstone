@@ -60,7 +60,7 @@ export function settle(root: HTMLElement, options: BringOptions = {}): void {
   settleHeadings(root, page);
 }
 
-/** The same for markup as text. */
+/** Normalizes markup in a detached document. The result is still untrusted HTML. */
 export function settleHtml(html: string, options: BringOptions = {}): string {
   const { body } = new DOMParser().parseFromString(`<!doctype html><body>${html}`, 'text/html');
   settle(body, options);

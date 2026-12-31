@@ -377,3 +377,11 @@ test('spaces before a footnote belong to its marker', () => {
   expect(withFootnotes('<p>[^a]: unfinished<p>Next</p>')).toBe('<p>[^a]: unfinished<p>Next</p>');
   expect(withFootnotes('<p>Rain[^a]</p><p>[^a]:    More</p>')).toContain('<li id="fn1">More ');
 });
+
+test('footnotes leave unfinished code alone and do not join adjacent markers', () => {
+  const text = withFootnotes('<p>[^a]: Rain</p><p>[^b]: Snow</p>[^b][^a][^b]<pre><code>[^a]</code>[^b]</pre><code>[^a]');
+  expect(text).toContain('<li id="fn1">Snow ');
+  expect(text).toContain('<li id="fn2">Rain ');
+  expect(text.match(/id="ref1"/gu)).toHaveLength(1);
+  expect(text).toContain('<pre><code>[^a]</code>[^b]</pre><code>[^a]');
+});

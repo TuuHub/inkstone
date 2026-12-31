@@ -88,6 +88,13 @@ for (const address of ['../one.png', '//site.example/image', 'https://site.examp
   if (waitsAt(image) !== (web ? address : null)) note('lazy-images-use-web-addresses', address);
 }
 
+const { withFootnotes } = await import(`${root}/packages/text/src/footnotes.ts`) as typeof import('../../packages/text/src/footnotes.ts');
+for (const name of ['pre', 'code']) for (const end of ['', `</${name}>`]) {
+  const example = `<${name} class="sample">[^1]${end}`;
+  const html = withFootnotes(`<p>[^1]: Rain</p>[^1]${example}`);
+  if (!html.includes(example)) note('code-keeps-footnote-marks', example);
+}
+
 // The table of contents is rendered as HTML. Only bare emphasis and code may survive.
 const { contentsOf } = await import(`${root}/packages/theme/src/text.ts`) as typeof import('../../packages/theme/src/text.ts');
 for (const name of ['em', 'code', ...BOXES]) {
