@@ -10,6 +10,18 @@ type Value = string | boolean | string[];
 const bare = (text: string) => text.trim().replace(/^(["'])([\s\S]*)\1$/u, '$2');
 const listed = (text: string) => text.slice(1, -1).split(',').map(bare).filter(Boolean);
 
+// An export writes its values as JSON. A comma or a # inside belongs to the words.
+function quoted(text: string): string | string[] | undefined {
+  // What only the app knows, such as facts and page setup, stays as it was for it to read.
+  if (text.startsWith('{') && text.trimEnd().endsWith('}')) return text.trimEnd();
+  if (!/^(?:\[\s*)?"/u.test(text)) return;
+  try {
+    const value: unknown = JSON.parse(text);
+    if (typeof value === 'string') return value;
+    if (Array.isArray(value) && value.every((item) => typeof item === 'string')) return value.filter(Boolean);
+  } catch { /* The other ways YAML and TOML say it are read below. */ }
+}
+
 /** What a post says of itself is never said by something further in: whoever wrote it has a name and a title too. */
 const OF_THE_POST = new Set(['title', 'slug', 'date', 'id', 'url', 'name', 'type', 'layout', 'draft', 'published']);
 
@@ -41,7 +53,8 @@ export function readFront(text: string): { about: Record<string, Value>; rest: s
     if (!pair) continue;
     const [, indent, name, raw] = pair as unknown as [string, string, string, string];
     const key = name.toLowerCase();
-    let value = raw.replace(/(?:^|\s+)#\s.*$/u, '').trim();
+    const read = quoted(raw);
+    let value = read === undefined ? raw.replace(/(?:^|\s+)#\s.*$/u, '').trim() : raw.trim();
     // Words over several lines, as they stand or as one.
     if (/^[|>][+-]?\d?$/u.test(value)) {
       const words: string[] = [];
@@ -54,7 +67,7 @@ export function readFront(text: string): { about: Record<string, Value>; rest: s
     if (deep && (OF_THE_POST.has(key) || (key in about && !inner.has(key)))) continue;
     if (deep) inner.add(key); else inner.delete(key);
     if (!deep || !value) open = key;
-    about[key] = value.startsWith('[') && value.endsWith(']') ? listed(value) : value === 'true' ? true : value === 'false' ? false : bare(value);
+    about[key] = read ?? (value.startsWith('[') && value.endsWith(']') ? listed(value) : value === 'true' ? true : value === 'false' ? false : bare(value));
   }
   return { about, rest: whole.slice(front[0].length) };
 }
