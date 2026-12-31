@@ -5204,6 +5204,34 @@ test('a sentence that is written over by an input method keeps its others', asyn
   await expect(line).toHaveText(/^下雨了。\u2060?1\/2街上没有人。$/u);
 });
 
+for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], ['a gallery', ':::gallery\n![](https://example.com/a.png)\n![](https://example.com/b.png)\n:::']] as const) {
+  test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+    await page.getByRole('button', { name: 'New post' }).first().click();
+    await expect(page).not.toHaveURL(/demo-start/u);
+    const text = textOf(page);
+    await text.click();
+    await text.evaluate((field, words) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', words);
+      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+    }, `Before.\n\n${written}\n\nAfter.`);
+    const caption = text.locator('.ed-caption');
+    await caption.click();
+    const keyboard = await page.context().newCDPSession(page);
+    const compose = (words: string) => keyboard.send('Input.imeSetComposition', { text: words, selectionStart: words.length, selectionEnd: words.length });
+    await compose('x');
+    await expect(caption).not.toHaveAttribute('data-empty');
+    // Now and then Chrome takes out all that is composed, and puts it in again.
+    for (const words of ['', 'xu', '', 'xue']) await compose(words);
+    await keyboard.send('Input.insertText', { text: '雪山太美了' });
+    await expect(caption).toHaveText('雪山太美了');
+    // In the text itself, and not only on the screen.
+    await page.keyboard.press("ControlOrMeta+'");
+    await expect(sourceOf(page)).toContainText('雪山太美了');
+  });
+}
+
 test('words that are hidden stay in the text, and nobody else gets them', async ({ inside: page }) => {
   await letCopy(page);
   await page.getByRole('button', { name: 'New post' }).first().click();
