@@ -291,7 +291,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
 
     if (post.translates) {
       const { lang: code, slug } = post.translates;
-      const original = sync.posts.find((entry) => entry.slug === slug || entry.id === slug);
+      const original = sync.posts.find((entry) => entry.space === space.id && (entry.slug === slug || entry.id === slug));
       if (!original || original.live || original.lang === code) {
         result.skipped.push(post.title);
         continue;
