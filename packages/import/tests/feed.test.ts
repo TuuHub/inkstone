@@ -33,16 +33,27 @@ test('a feed is read into posts that keep their addresses', () => {
 });
 
 test('an Atom entry written in XHTML keeps its paragraphs, links and pictures', () => {
-  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Rain &amp; <a href="/wind">wind</a></p><p><img src="/sea.jpg" alt="Sea"/></p></div>';
-  const named = '<x:div xmlns:x="http://www.w3.org/1999/xhtml"><x:p>Rain &amp; <x:a href="/wind">wind</x:a></x:p><x:p><x:img src="/sea.jpg" alt="Sea"/></x:p></x:div>';
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Rain &amp; <a href="https://a.example/wind">wind</a></p><p><img src="https://a.example/sea.jpg" alt="Sea"/></p></div>';
+  const named = '<x:div xmlns:x="http://www.w3.org/1999/xhtml"><x:p>Rain &amp; <x:a href="https://a.example/wind">wind</x:a></x:p><x:p><x:img src="https://a.example/sea.jpg" alt="Sea"/></x:p></x:div>';
   for (const text of [`<content type="xhtml">${body}</content>`, `<summary type="xhtml">${body}</summary>`, `<content type="xhtml">${named}</content>`]) {
     const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/>${text}</entry></feed>`;
     const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
     const page = new DOMParser().parseFromString(post!.html!, 'text/html');
     expect(page.querySelectorAll('p')).toHaveLength(2);
     expect(page.querySelector('p')?.textContent).toBe('Rain & wind');
-    expect(page.querySelector('a')?.getAttribute('href')).toBe('/wind');
-    expect(page.querySelector('img')?.getAttribute('src')).toBe('/sea.jpg');
+    expect(page.querySelector('a')?.getAttribute('href')).toBe('https://a.example/wind');
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('https://a.example/sea.jpg');
+  }
+});
+
+test('a paragraph in an Atom entry may use a prefix of its own', () => {
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><h:p xmlns:h="http://www.w3.org/1999/xhtml">Rain <h:a href="https://a.example/wind">and wind</h:a></h:p></div>';
+  for (const name of ['content', 'summary']) {
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/><${name} type="xhtml">${body}</${name}></entry></feed>`;
+    const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
+    const page = new DOMParser().parseFromString(post?.html ?? '', 'text/html');
+    expect(page.querySelector('p')?.textContent).toBe('Rain and wind');
+    expect(page.querySelector('p a')?.getAttribute('href')).toBe('https://a.example/wind');
   }
 });
 

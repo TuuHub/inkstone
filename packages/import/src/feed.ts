@@ -15,7 +15,7 @@ const more = (item: Element, space: string, name: string) => [...item.children].
 const plain = (html: string) => new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/gu, ' ').trim();
 
 // Atom carries HTML as text, but XHTML as the children of a single div.
-function atomText(item: Element, name: string): string {
+function atomText(item: Element, name: string, page: Document): string {
   const part = within(item, name);
   const div = part?.firstElementChild;
   if (part?.getAttribute('type') !== 'xhtml' || div?.localName !== 'div') return part?.textContent.trim() ?? '';
@@ -25,9 +25,17 @@ function atomText(item: Element, name: string): string {
     const section = node as CDATASection;
     section.replaceWith(section.data);
   }
-  const html = div.innerHTML.trim();
-  // An HTML parser would take x:p for a tag of its own.
-  return div.prefix ? html.replaceAll(`<${div.prefix}:`, '<').replaceAll(`</${div.prefix}:`, '</') : html;
+  // An HTML reader takes h:p for a tag of its own. Each element can
+  // have a different prefix, even when the div has none.
+  page.adoptNode(div);
+  for (const tag of div.querySelectorAll('*')) {
+    if (!tag.prefix || tag.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
+    const bare = page.createElement(tag.localName);
+    for (const { name, value } of tag.attributes) bare.setAttribute(name, value);
+    while (tag.firstChild) bare.append(tag.firstChild);
+    tag.replaceWith(bare);
+  }
+  return div.innerHTML.trim();
 }
 
 /** The way to the page of an entry, of the several an Atom feed may name. */
@@ -45,10 +53,11 @@ const lastOf = (address: string) => {
 
 export function readFeed(text: string, home: string): Shelf {
   const page = new DOMParser().parseFromString(text, 'text/xml');
+  const markup = page.implementation.createHTMLDocument();
   const posts = [...page.querySelectorAll('item, entry')].flatMap((item): Incoming[] => {
     const atom = item.localName === 'entry';
-    const about = atom ? atomText(item, 'summary') : said(item, 'description');
-    const whole = more(item, CONTENT, 'encoded')[0] ?? (atom ? atomText(item, 'content') : '');
+    const about = atom ? atomText(item, 'summary', markup) : said(item, 'description');
+    const whole = more(item, CONTENT, 'encoded')[0] ?? (atom ? atomText(item, 'content', markup) : '');
     const html = whole || (isWhole(about) ? about : '');
     const title = plain(said(item, 'title'));
     const address = pageOf(item, home);
