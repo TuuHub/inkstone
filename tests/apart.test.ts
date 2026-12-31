@@ -46,7 +46,7 @@ const apart = async (...lines: string[]) => {
       await settled(there);
       mine.goOnline();
       await settled(here, there);
-      await quiet();
+      await until(() => words(far) === words(doc), 'both tabs to hear the result');
       expect(words(doc)).toBe(at.text(id));
       expect(words(far)).toBe(at.text(id));
       return at.text(id);
@@ -98,9 +98,11 @@ test('three that come back one after the other: the latest writing stands, not t
   const { at, mine, id, doc, far, there, back, beside } = await apart(FIRST);
   const other = [...browsers][1]!;
   other.goOffline();
-  const third = await browser(at).open();
+  const reader = browser(at);
+  const third = await reader.open();
   const last = await third.text(id);
   await until(() => words(last) === FIRST);
+  reader.lag = () => 60;
   ago(20);
   swap('on the roof', 'against the window')(doc);
   await quiet();
@@ -114,6 +116,7 @@ test('three that come back one after the other: the latest writing stands, not t
   other.goOnline();
   await settled(there);
   expect(await back()).toBe('The rain fell over the harbour all night.');
+  await until(() => words(last) === words(doc), 'the third tab to hear the result');
   expect(words(last)).toBe('The rain fell over the harbour all night.');
   expect(beside()).toEqual([['owner', 'against the window']]);
 });
@@ -154,9 +157,9 @@ test('two tabs of one browser bring it once', async () => {
 });
 
 test('a line that goes again before the server has said so, and more written until it is back', async () => {
-  const { at, mine, id, doc, far, back, beside, said } = await apart(FIRST);
+  const { at, mine, id, doc, far, there, back, beside, said } = await apart(FIRST);
   swap('on the roof', 'over the harbour')(far);
-  await quiet();
+  await settled(there);
   swap('on the roof', 'against the window')(doc);
   // The server never sees what comes, and the browser has what the server had.
   const real = at.store.write.bind(at.store);
@@ -174,9 +177,9 @@ test('a line that goes again before the server has said so, and more written unt
 });
 
 test('and a tab that is closed right then leaves it to the next', async () => {
-  const { at, mine, id, doc, far, here, beside } = await apart(FIRST);
+  const { at, mine, id, doc, far, here, there, beside } = await apart(FIRST);
   swap('on the roof', 'over the harbour')(far);
-  await quiet();
+  await settled(there);
   swap('on the roof', 'against the window')(doc);
   const real = at.store.write.bind(at.store);
   at.store.write = () => { mine.goOffline(); throw new Error('gone'); };
