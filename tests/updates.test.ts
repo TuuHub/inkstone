@@ -195,6 +195,21 @@ test('two requests while the updater is answering ask it only once', async () =>
   } finally { globalThis.fetch = real; db.close(); }
 });
 
+test('two requests together write the update file once', async () => {
+  const db = openDatabase(':memory:');
+  const written: string[] = [];
+  const updates = new Updates(db, { updates: true, updater: { file: 'update' } }, async () => ({ version: '1.3.0', url: url('1.3.0') }), {
+    write: (_path, text) => { written.push(text); },
+    at: (path) => path === 'update' && written.length ? Date.now() : null,
+  });
+  updates.now = '1.2.0';
+  try {
+    expect((await updates.look())!.update).toBe('ready');
+    expect(await Promise.all([updates.bring(), updates.bring()])).toEqual([true, true]);
+    expect(written).toEqual(['1.3.0\n']);
+  } finally { db.close(); }
+});
+
 test('those who run it are told, and so are agents', async () => {
   const at = new Place();
   at.env = { UPDATES: 'on' };
