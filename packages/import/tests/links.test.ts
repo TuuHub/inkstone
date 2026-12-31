@@ -27,3 +27,13 @@ test('a picture is found from where its post lies, or by its name', () => {
   expect(fileFor(files, '/content/images/2026/12/sea.png', null)).toBe('content/images/2026/12/sea.png');
   expect(fileFor(files, '/content/images/2020/01/rain.png', null)).toBeNull();
 });
+
+test('a picture of the old site goes by its path even when another of its name came first', () => {
+  const path = 'content/images/2026/12/sea.png';
+  const files = new Map(['sea.png', '12/sea.png', 'images/2026/12/sea.png', path].map((name) => [name, new Blob()]));
+  expect(fileFor(files, `/${path}`, null)).toBe(path);
+  files.delete(path);
+  expect(fileFor(files, `/${path}`, null)).toBe('images/2026/12/sea.png');
+  expect(fileFor(files, '/content/images/2025/03/sea.png', null)).toBeNull();
+  expect(fileFor(files, 'sea.png')).toBe('sea.png');
+});
