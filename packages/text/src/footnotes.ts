@@ -3,7 +3,7 @@ export function withFootnotes(html: string): string {
   const notes = new Map<string, string>();
   const text = html.split('<p>').map((part, index) => {
     if (!index) return part;
-    const marker = /^\s*\[\^([^\]<]+)\]:/u.exec(part);
+    const marker = /^\s*\[\^([^[\]<]+)\]:/u.exec(part);
     const end = marker ? part.indexOf('</p>') : -1;
     if (!marker || end < 0) return '<p>' + part;
     const label = marker[1]!;
@@ -11,15 +11,21 @@ export function withFootnotes(html: string): string {
     return part.slice(end + 4);
   }).join('');
   if (!notes.size) return html;
-  const order: string[] = [];
-  // Code keeps what it says.
-  const linked = text.split(/(<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>)/u).map((part, index) => (index % 2 ? part : part.replace(/\[\^([^\]<]+)\]/gu, (whole, label: string) => {
-    if (!notes.has(label)) return whole;
-    const first = !order.includes(label);
-    if (first) order.push(label);
-    const number = order.indexOf(label) + 1;
+  const order = new Map<string, number>();
+  // Skip code as it comes, including a block that has not been closed yet.
+  let inside = '';
+  const linked = text.replace(/<(\/?)(pre|code)(?=[\s>])|\[\^([^[\]<]+)\]/gu, (whole, close: string, tag: string, label: string) => {
+    if (tag) {
+      if (!inside && !close) inside = tag;
+      else if (close && inside === tag) inside = '';
+      return whole;
+    }
+    if (inside || !notes.has(label)) return whole;
+    const first = !order.has(label);
+    const number = order.get(label) ?? order.size + 1;
+    if (first) order.set(label, number);
     return `<sup><a href="#fn${number}"${first ? ` id="ref${number}"` : ''}>${number}</a></sup>`;
-  }))).join('');
-  const list = order.map((label, index) => `<li id="fn${index + 1}">${notes.get(label)!} <a href="#ref${index + 1}" aria-label="↑">↑</a></li>`).join('');
+  });
+  const list = Array.from(order, ([label, number]) => `<li id="fn${number}">${notes.get(label)!} <a href="#ref${number}" aria-label="↑">↑</a></li>`).join('');
   return `${linked}<ol class="notes">${list}</ol>`;
 }

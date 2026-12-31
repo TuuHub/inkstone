@@ -71,13 +71,25 @@ class Maths {
     return found;
   }
 
+  private gap(): boolean {
+    const start = this.at;
+    while (this.at < this.text.length) {
+      this.takes(/\s+/uy);
+      if (this.takes(/\/\/[^\n]*/uy)) continue;
+      if (!this.text.startsWith('/*', this.at)) break;
+      const end = this.text.indexOf('*/', this.at + 2);
+      this.at = end < 0 ? this.text.length : end + 2;
+    }
+    return this.at > start;
+  }
+
   /** As far as one of these signs. */
   row(ends = ''): string {
     const all: string[] = [];
     let part: Part | null = null;
     const settle = (): void => { if (part) all.push(part.tex); part = null; };
     while (this.at < this.text.length) {
-      const gap = this.takes(/(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)+/uy);
+      const gap = this.gap();
       if (!this.next || ends.includes(this.next)) break;
       if (this.next === '/' && part) {
         this.at += 1;
@@ -113,8 +125,11 @@ class Maths {
     let high: string | null = null;
     for (;;) {
       if (this.next === "'") { marks += this.takes(/'+/uy)!; continue; }
-      const sign = this.takes(/\s*[_^]\s*/uy)?.trim();
-      if (!sign) break;
+      const before = this.at;
+      this.takes(/\s+/uy);
+      const sign = this.takes(/[_^]/uy);
+      if (!sign) { this.at = before; break; }
+      this.takes(/\s+/uy);
       const { tex, bare } = this.one(ends);
       const said = (bare ?? tex).replace(/^(?!.*\\begin)(.*\\\\.*)$/su, (lines) => `\\substack{${lines.replaceAll('\\\\', LINE)}}`);
       if (sign === '_') low = said; else high = said;
@@ -173,8 +188,13 @@ class Maths {
     const given: Given = { all: [[]], named: {}, raw: [] };
     while (this.at < this.text.length) {
       this.takes(/\s+/uy);
-      const name = this.takes(/[a-z][\w-]*(?=\s*:(?!=))/uy);
-      if (name) { this.takes(/\s*:\s*/uy); const from = this.at; this.row(',;)'); given.named[name] = this.text.slice(from, this.at).trim(); } else {
+      const named = /^([a-z][\w-]*)\s*:(?!=)\s*/u.exec(this.text.slice(this.at));
+      if (named) {
+        this.at += named[0].length;
+        const from = this.at;
+        this.row(',;)');
+        given.named[named[1]!] = this.text.slice(from, this.at).trim();
+      } else {
         const from = this.at;
         const said = this.row(',;)');
         if (this.at > from) { given.all.at(-1)!.push(said); given.raw.push(this.text.slice(from, this.at).trim()); }
