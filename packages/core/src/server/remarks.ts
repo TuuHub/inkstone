@@ -174,10 +174,10 @@ export class Remarks {
    * Where both changed the same words, those written later stand and the others
    * are laid beside. `change` is what that takes, on top of what came.
    */
-  bringTogether({ body, data, vector, by: at }: BodyFrame, by: string, from: unknown): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
+  bringTogether({ body, data, vector, by: at }: BodyFrame, by: string, from: unknown, hand = this.store.lastHand(body)): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
     const { rev: had, state } = this.store.body(body);
-    const last = this.store.lastHand(body)?.by ?? by;
-    const stands = this.store.older(body, at) ? 'theirs' : 'mine';
+    const last = hand?.by ?? by;
+    const stands = this.store.older(body, at, hand) ? 'theirs' : 'mine';
     let met: Reconciled | null = null;
     // Letter by letter it is still all there.
     try { if (had) met = reconcile(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }

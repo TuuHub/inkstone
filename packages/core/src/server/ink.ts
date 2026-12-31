@@ -10,7 +10,7 @@ import * as Y from 'yjs';
 /** Whose letters are in something, from which of them on, and whose have to be there before it, up to which. */
 export interface Hands { wrote: Map<number, number>; leans: Map<number, number> }
 /** Some letters that follow one another, of one writer. */
-export interface Drop<Of> extends Hands { from: Of; by: string; parts: Uint8Array[]; numbers: number[] }
+export interface Drop<Of> extends Hands { from: Of; by: string; at?: string; parts: Uint8Array[]; numbers: number[] }
 interface Well<Of> { drops: Drop<Of>[]; bytes: number; clock: ReturnType<typeof setTimeout> }
 /** With more than this it does not wait for more: all of it has to find room in one row. */
 const MOST = 1_000_000;
@@ -63,8 +63,10 @@ export class Ink<Of> {
   constructor(private ms: number, private put: (body: string, drops: Drop<Of>[]) => void) {}
 
   /** Whether it waits, and does not have to be put by now. Throws on bytes that are not an update. */
-  holds(body: string, from: Of, by: string, number: number, data: Uint8Array): boolean {
+  holds(body: string, from: Of, by: string, number: number, data: Uint8Array, at = ''): boolean {
     if (!this.ms) return false;
+    // A change of words may have to be compared with what is waiting.
+    if (at && this.wells.has(body)) { this.pour(body); return false; }
     const { wrote, leans } = handsIn(data);
     if ((this.wells.get(body)?.bytes ?? 0) + data.length > MOST) this.pour(body);
     let well = this.wells.get(body);
@@ -75,7 +77,7 @@ export class Ink<Of> {
       if (drop.from === from && drop.by === by) { mine = drop; break; }
       if ([...drop.wrote.keys()].some((client) => leans.has(client) || wrote.has(client))) break;
     }
-    if (!mine) well.drops.push(mine = { from, by, parts: [], numbers: [], wrote: new Map(), leans: new Map() });
+    if (!mine) well.drops.push(mine = { from, by, at, parts: [], numbers: [], wrote: new Map(), leans: new Map() });
     mine.parts.push(data);
     well.bytes += data.length;
     mine.numbers.push(number);

@@ -385,7 +385,7 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       const { from, by, parts, numbers } = drop;
       try {
         if (gaps.stop(body, drop)) throw new Error('What it was written after is not there.');
-        const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from);
+        const rev = store.write(body, parts.length > 1 ? Y.mergeUpdates(parts) : parts[0]!, by, from, drop.at);
         gaps.came(body, drop);
         // The revision counts what others wrote before it, which one who has left the post was not told yet.
         letters.catchUp(from, body);
@@ -499,9 +499,11 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
     // One that was deleted while they wrote in it takes that in as any other does, to come back with it. They hear of
     // revision 0, which says that its post is gone: the page decides what becomes of it.
     const takes = there || writes;
-    if (there && writes && kind === BODY.update && !frame.vector.length && !frame.by) {
+    const typed = kind === BODY.update && !frame.vector.length;
+    const rewrote = typed && frame.rev > 0;
+    if (there && writes && typed && (!frame.by || (rewrote && frame.rev === store.revOf(body)))) {
       store.room(frame.data.length);
-      if (ink.holds(body, line, me.id, frame.number, frame.data)) {
+      if (ink.holds(body, line, me.id, frame.number, frame.data, frame.by)) {
         letters.catchUp(line, body);
         letters.early(body, frame.data, me.id, line);
         return;
@@ -522,7 +524,10 @@ function build(config: Config, { db: under, ground, pages, times, reach, calls, 
       } else if (kind === BODY.update) {
         const hands = handsIn(frame.data);
         if (gaps.stop(body, hands)) throw new Error('What it was written after is not there.');
-        const { rev, change, left } = !takes ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line) : { rev: store.write(body, frame.data, me.id, line, frame.by) };
+        // Two who are online may have written apart just as well. Make the writer's side from what both had.
+        const other = there && rewrote && frame.rev < store.revOf(body) && !sight.since(post) ? store.commonText(body, frame.rev, frame.data) : null;
+        if (other) frame.vector = Y.mergeUpdates([other.state, frame.data]);
+        const { rev, change, left } = !takes ? { rev: null } : frame.vector.length ? remarks.bringTogether(frame, me.id, line, other ?? undefined) : { rev: store.write(body, frame.data, me.id, line, frame.by) };
         gaps.came(body, hands);
         if (there && change) line.send(writeBody({ kind: BODY.update, body, rev: rev!, by: 'server', data: change }));
         line.send(writeBody({ kind: BODY.ack, body, number: frame.number, rev: there ? rev ?? 0 : 0, by: there && left ? 'left' : '' }));

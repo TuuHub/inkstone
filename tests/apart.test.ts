@@ -80,6 +80,45 @@ test('what was written offline earlier gives way to what was written since', asy
   expect(said).toEqual([]);
 });
 
+for (const online of [true, false]) test(`two change the same words before either hears of the other, ${online ? 'both online' : 'as one comes back'}`, async () => {
+  const { at, mine, id, doc, far, here, there, beside } = await apart(FIRST);
+  if (online) { mine.goOnline(); await settled(here, there); }
+  // The earlier wording is still being composed when the other reaches the server.
+  const done = there.sync.compose(id);
+  ago(10);
+  swap('on the roof', 'over the harbour')(far);
+  ago(0);
+  swap('on the roof', 'against the window')(doc);
+  if (!online) mine.goOnline();
+  await settled(here);
+  done();
+  await settled(here, there);
+  await until(() => words(doc) === at.text(id) && words(far) === at.text(id));
+  expect(at.text(id)).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+});
+
+test('two change the same words, one after the server has answered the other', async () => {
+  const { at, mine, id, doc, far, here, there, beside } = await apart(FIRST);
+  ago(10);
+  swap('on the roof', 'over the harbour')(doc);
+  ago(0);
+  const first = here.sync as unknown as { hearBody(frame: unknown): void };
+  const { hearBody } = first;
+  const frames: unknown[] = [];
+  first.hearBody = (frame) => { frames.push(frame); };
+  mine.goOnline();
+  await until(() => frames.length, 'the answer');
+  swap('on the roof', 'against the window')(far);
+  await settled(there);
+  first.hearBody = hearBody;
+  for (const frame of frames) first.hearBody(frame);
+  await settled(here, there);
+  await until(() => words(doc) === at.text(id) && words(far) === at.text(id));
+  expect(at.text(id)).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+});
+
 test('a person\'s words stand over those of an agent, however old', async () => {
   const { at, id, doc, back, beside } = await apart(FIRST);
   ago(10);

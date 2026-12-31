@@ -80,6 +80,8 @@ interface Text {
   held: number;
   loaded: Promise<void>;
   waiting: Uint8Array[];
+  /** What went into the waiting changes, if they started on a revision both sides have. */
+  began?: { rev: number; put: boolean; cut: boolean };
   timer: number;
   /** When it goes off. */
   due: number;
@@ -386,10 +388,10 @@ export class Sync {
     if (this.counted) this.send(JSON.stringify({ type: 'now' }));
   }
 
-  private rests(): void {
+  private rests(after = TEXT_RESTS_MS): void {
     if (!this.counted) return;
     window.clearTimeout(this.restTimer);
-    this.restTimer = window.setTimeout(() => this.hurry(), TEXT_RESTS_MS);
+    this.restTimer = window.setTimeout(() => this.hurry(), after);
   }
   private restTimer = 0;
   /** What is sent to the server counts there, and what is written there more so. */
@@ -713,9 +715,17 @@ export class Sync {
     const doc = new Y.Doc();
     const text: Text = { doc, held: 0, loaded: Promise.resolve(), waiting: [], timer: 0, due: 0, sent: 0, acked: 0, level: false, covers: new Map(), apart: 0, lacks: 0, mended: false, unfit: false, near: false, closed: false, ready: false, composing: false, late: [] };
     this.texts.set(body, text);
-    doc.on('update', (update: Uint8Array, origin: unknown) => {
+    doc.on('update', (update: Uint8Array, origin: unknown, _: Y.Doc, step: Y.Transaction) => {
       if ((origin === REMOTE && !text.mended) || text.closed) return;
       text.mended = false;
+      // Someone else's words may come before these go out. Remember what was on the page when we wrote.
+      const meta = this.meta.get(body);
+      if (!text.waiting.length) text.began = meta?.rev && !isDirty(meta) ? { rev: meta.rev, put: false, cut: false } : undefined;
+      if (text.began && (origin === REMOTE || this.early.has(body) || text.began.rev !== meta?.rev)) text.began = undefined;
+      if (text.began) {
+        text.began.cut ||= step.deleteSet.clients.size > 0;
+        text.began.put ||= step.afterState.get(doc.clientID) !== step.beforeState.get(doc.clientID);
+      }
       this.owe(body, update);
       this.tell({ body, data: update });
       text.waiting.push(update);
@@ -1012,22 +1022,24 @@ export class Sync {
     // Offline, or before the two sides have compared notes: the comparison will
     // carry whatever is here by then.
     if (!this.greeted || !text.level || !text.waiting.length) return;
-    const number = this.meta.get(body)?.open[this.tab];
+    const meta = this.meta.get(body);
+    const number = meta?.open[this.tab];
     const updates = text.waiting;
     text.waiting = [];
     // Gone with its post.
     if (number === undefined) return;
-    this.post(body, text, Y.mergeUpdates(updates), { [this.tab]: number });
+    const changed = text.began?.cut && text.began.put ? { rev: text.began.rev, at: meta?.at } : {};
+    this.post(body, text, Y.mergeUpdates(updates), { [this.tab]: number }, changed);
   }
 
-  /** `at`: when it was written, if not just now. `before`: how the text stood when the server's side came in. */
-  private post(body: string, text: Text, data: Uint8Array, covers: Record<string, number>, { at, before }: Pick<BodyMeta, 'at' | 'before'> = {}): void {
+  /** `at`: when it was written. `before`: how the text stood when the server's side came in. `rev`: what it was written on. */
+  private post(body: string, text: Text, data: Uint8Array, covers: Record<string, number>, { at, before, rev }: Partial<Pick<BodyMeta, 'at' | 'before' | 'rev'>> = {}): void {
     text.sent += 1;
     if (before) text.apart = text.sent;
     text.covers.set(text.sent, covers);
     // Its post first, or the server has no place for it.
     this.sendPending();
-    this.send(writeBody({ kind: BODY.update, body, number: text.sent, data, ...(at ? { by: at } : {}), ...(before ? { vector: before } : {}) }));
+    this.send(writeBody({ kind: BODY.update, body, number: text.sent, rev, data, ...(at ? { by: at } : {}), ...(before ? { vector: before } : {}) }));
     this.expect();
   }
 
@@ -1118,7 +1130,11 @@ export class Sync {
       const isLeft = lacks && Date.now() - text.lacks > SENT_AGAIN_MS;
       if (lacks) this.early.add(body);
       if (missing.length > 2 && (isAhead || isLeft)) {
-        this.post(body, text, missing, { ...open }, { at, before });
+        // Someone else can still write between the answer and this.
+        const rev = !before && at && Object.keys(open).length && takesAway(missing) ? frame.rev : 0;
+        this.post(body, text, missing, { ...open }, { at, before, rev });
+        // What was written offline need not wait for a pause in typing.
+        if (rev) this.rests(0);
         // Once the server has this one it has all of it.
         if (this.stuck.has(body)) this.stuck.set(body, text.sent);
       } else this.stuck.delete(body);
