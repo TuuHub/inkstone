@@ -70,9 +70,17 @@ export const relink = (markdown: string, to: (name: string) => string | null): s
  */
 export function fileFor(files: ReadonlyMap<string, Blob>, address: string, folder: string | null = ''): string | null {
   const near = from(folder ?? '', decoded(address.split(/[?#]/u)[0]!).normalize('NFC'));
-  const all = [...files.keys()];
-  if (folder === null) return all.find((key) => near === key || near.endsWith(`/${key}`) || key.endsWith(`/${near}`)) ?? null;
   if (files.has(near)) return near;
+  if (folder === null) {
+    // Somebody may have picked all the uploads, or just a folder within them.
+    let best = '';
+    for (const key of files.keys()) {
+      if (key.endsWith(`/${near}`)) return key;
+      if (key.length > best.length && key.includes('/') && near.endsWith(`/${key}`)) best = key;
+    }
+    return best || null;
+  }
+  const all = [...files.keys()];
   // Named from the post, from a public folder, or by its name alone.
   const name = near.split('/').at(-1)!;
   return all.find((key) => key.endsWith(`/${near}`)) ?? all.find((key) => key.split('/').at(-1) === name) ?? null;
