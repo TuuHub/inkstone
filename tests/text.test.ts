@@ -374,5 +374,6 @@ test('marks that nothing closes do not hold everybody up', () => {
 }, 30_000);
 
 test('spaces before a footnote belong to its marker', () => {
+  expect(withFootnotes('<p>[^a]: unfinished<p>Next</p>')).toBe('<p>[^a]: unfinished<p>Next</p>');
   expect(withFootnotes('<p>Rain[^a]</p><p>[^a]:    More</p>')).toContain('<li id="fn1">More ');
 });

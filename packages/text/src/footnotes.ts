@@ -1,10 +1,15 @@
 /** `[^1]` and the `[^1]: …` that explains it, as links to notes at the end. */
 export function withFootnotes(html: string): string {
   const notes = new Map<string, string>();
-  const text = html.replace(/<p>\s*\[\^([^\]<]+)\]:([\s\S]*?)<\/p>/gu, (_, label: string, note: string) => {
-    if (!notes.has(label)) notes.set(label, note.trimStart());
-    return '';
-  });
+  const text = html.split('<p>').map((part, index) => {
+    if (!index) return part;
+    const marker = /^\s*\[\^([^\]<]+)\]:/u.exec(part);
+    const end = marker ? part.indexOf('</p>') : -1;
+    if (!marker || end < 0) return '<p>' + part;
+    const label = marker[1]!;
+    if (!notes.has(label)) notes.set(label, part.slice(marker[0].length, end).trimStart());
+    return part.slice(end + 4);
+  }).join('');
   if (!notes.size) return html;
   const order: string[] = [];
   // Code keeps what it says.
