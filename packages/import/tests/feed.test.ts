@@ -32,6 +32,41 @@ test('a feed is read into posts that keep their addresses', () => {
   expect(readFeed('<html>', 'https://a.example/').posts).toEqual([]);
 });
 
+test('an Atom entry written in XHTML keeps its paragraphs, links and pictures', () => {
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Rain &amp; <a href="https://a.example/wind">wind</a></p><p><img src="https://a.example/sea.jpg" alt="Sea"/></p></div>';
+  const named = '<x:div xmlns:x="http://www.w3.org/1999/xhtml"><x:p>Rain &amp; <x:a href="https://a.example/wind">wind</x:a></x:p><x:p><x:img src="https://a.example/sea.jpg" alt="Sea"/></x:p></x:div>';
+  for (const text of [`<content type="xhtml">${body}</content>`, `<summary type="xhtml">${body}</summary>`, `<content type="xhtml">${named}</content>`]) {
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/>${text}</entry></feed>`;
+    const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
+    const page = new DOMParser().parseFromString(post!.html!, 'text/html');
+    expect(page.querySelectorAll('p')).toHaveLength(2);
+    expect(page.querySelector('p')?.textContent).toBe('Rain & wind');
+    expect(page.querySelector('a')?.getAttribute('href')).toBe('https://a.example/wind');
+    expect(page.querySelector('img')?.getAttribute('src')).toBe('https://a.example/sea.jpg');
+  }
+});
+
+test('a paragraph in an Atom entry may use a prefix of its own', () => {
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><h:p xmlns:h="http://www.w3.org/1999/xhtml">Rain <h:a href="https://a.example/wind">and wind</h:a></h:p></div>';
+  for (const name of ['content', 'summary']) {
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/><${name} type="xhtml">${body}</${name}></entry></feed>`;
+    const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
+    const page = new DOMParser().parseFromString(post?.html ?? '', 'text/html');
+    expect(page.querySelector('p')?.textContent).toBe('Rain and wind');
+    expect(page.querySelector('p a')?.getAttribute('href')).toBe('https://a.example/wind');
+  }
+});
+
+test('what is written as CDATA in an Atom paragraph stays text', () => {
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Rain <![CDATA[& <wind>]]> and <![CDATA[<sun>]]><![CDATA[.]]></p></div>';
+  for (const name of ['content', 'summary']) {
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/><${name} type="xhtml">${body}</${name}></entry></feed>`;
+    const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
+    const page = new DOMParser().parseFromString(post!.html!, 'text/html');
+    expect(page.querySelector('p')?.textContent).toBe('Rain & <wind> and <sun>.');
+  }
+});
+
 test('a feed of several pages is read to its end', async () => {
   const page = (n: number, head: string) => `<?xml version="1.0"?><rss version="2.0"><channel>${head}<item><title>No. ${n}</title><link>https://harbour.example/${n}/</link><description>&lt;p&gt;It is ${n}.&lt;/p&gt;</description></item></channel></rss>`;
   const home = 'https://harbour.example/';
