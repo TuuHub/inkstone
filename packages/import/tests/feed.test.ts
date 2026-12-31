@@ -11,6 +11,34 @@ const FEED = `<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl
   <item><title>Neap</title><link>https://harbour.example/notes/neap/</link><pubDate>Tue, 02 Jun 2026 10:00:00 GMT</pubDate><description>Only a line about it.</description></item>
   <item><title></title><link>https://harbour.example/notes/none/</link></item></channel></rss>`;
 
+test('a feed and a post may each say where to read their links from', () => {
+  const feed = `<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://a.example/notes/">
+    <entry xml:base="spring/"><title>Rain</title><link href="rain"/><content type="html">&lt;p&gt;Rain&lt;/p&gt;</content></entry>
+    <entry><title>Sun</title><link href="sun"/><summary type="html" xml:base="summer/">&lt;p&gt;Sun&lt;/p&gt;</summary></entry>
+  </feed>`;
+  expect(readFeed(feed, 'https://a.example/').posts).toMatchObject([
+    { address: 'https://a.example/notes/spring/rain', base: 'https://a.example/notes/spring/' },
+    { address: 'https://a.example/notes/sun', base: 'https://a.example/notes/summer/' },
+  ]);
+});
+
+test('it is the part that gives the link or the text that says where it is from', () => {
+  const feed = `<rss xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>
+    <item><title>Rain</title><link xml:base="https://else.example/"/><guid xml:base="/notes/">rain</guid><description>&lt;p&gt;Rain&lt;/p&gt;</description></item>
+    <item><title>Sun</title><link xml:base="/pages/">sun</link><guid xml:base="/notes/">two</guid></item>
+    <item><title>Wind</title><link/><guid isPermaLink="false">wind</guid></item>
+    <item><title>Sea</title><link>/sea</link>
+      <source><content:encoded xml:base="/other/">A word.</content:encoded></source>
+      <content:encoded xml:base="/here/">&lt;p&gt;Sea&lt;/p&gt;</content:encoded>
+    </item>
+  </channel></rss>`;
+  expect(readFeed(feed, 'https://a.example/').posts).toMatchObject([
+    { address: 'https://a.example/notes/rain', base: 'https://a.example/notes/rain' },
+    { address: 'https://a.example/pages/sun' },
+    { address: 'https://a.example/sea', base: 'https://a.example/here/', html: '<p>Sea</p>' },
+  ]);
+});
+
 test('a feed is read into posts that keep their addresses', () => {
   const shelf = readFeed(FEED, 'https://harbour.example/');
   expect(shelf.posts).toMatchObject([

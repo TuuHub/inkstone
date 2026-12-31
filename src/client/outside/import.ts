@@ -117,12 +117,13 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
     const id = found && ids.get(found.post as Incoming);
     return id ? linkTo(origin, id) + (found.part ? `#${slugify(found.part)}` : '') : null;
   });
+  const linkHere = (address: string) => {
+    const to = /^https?:/u.test(address) && moved.get(bare(address));
+    return to ? `${to}${address.match(/#.*$/u)?.[0] ?? ''}` : address;
+  };
   const whole = (text: string) => settled(text)
     .replace(/https?:\/\/[^\s/"'<>()]+\/p\/([\w-]{6,64})/gu, (all, id: string) => (renamed.has(id) ? linkTo(origin, renamed.get(id)!) : all))
-    .replace(/(\shref=")([^"]+)"/gu, (all, before: string, address: string) => {
-      const to = /^https?:/u.test(address) && moved.get(bare(address));
-      return to ? `${before}${to}${address.match(/#.*$/u)?.[0] ?? ''}"` : all;
-    });
+    .replace(/(\shref=")([^"]+)"/gu, (_, before: string, address: string) => `${before}${linkHere(address)}"`);
   const keeps = (shelf.keeps ?? []).map((address) => settled(address).replace(/^https?:/u, ''));
   /** The path of one of the old site's own files, or null for anything else in the world. */
   const ownPath = (address: string) => {
@@ -185,7 +186,7 @@ export async function bringIn(world: World, shelf: Shelf, home: string, space: S
   };
 
   const read = (post: Incoming): Said & { node: ProseMirrorNode } => {
-    if (post.markdown === undefined) return readHtml(whole(post.html ?? ''), schema, host.grammar);
+    if (post.markdown === undefined) return readHtml(whole(post.html ?? ''), schema, host.grammar, post.base ? { base: post.base, link: linkHere } : undefined);
     if (!markdown) {
       markdown = new MarkdownManager({ extensions: bareNodes(host.songSources), markedOptions: { gfm: true, breaks: true } });
       teachMarkdown(markdown.instance);
