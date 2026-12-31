@@ -90,7 +90,8 @@ export function readMarkdown(path: string, text: string, { boxes }: MarkdownOpti
   const plain = (dated?.[2] ?? named).replace(/\s+[0-9a-f]{32}$/u, '');
   const publishedAt = dateOf(say('date', 'published', 'publishdate', 'created', 'pubdate')) ?? dateOf(dated?.[1]);
   const draft = about.draft === true || about.published === false || /^(?:draft|private)$/iu.test(say('status'));
-  const [lang] = say('lang', 'language', 'locale').toLowerCase().split('-');
+  const language = say('lang', 'language', 'locale');
+  const lang = /^[a-z]{2,3}-[A-Za-z0-9]{2,8}$/u.test(language) ? language : language.toLowerCase().split('-', 1)[0];
   return {
     ...BLANK,
     title: say('title') || heading?.[1]?.trim() || plain.replace(/[-_]+/gu, ' '),

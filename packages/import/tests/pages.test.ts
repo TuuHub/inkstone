@@ -8,6 +8,11 @@ test('a file of Markdown says what it is on top', () => {
   expect(post).toMatchObject({ title: 'By the sea', slug: 'by-the-sea', publishedAt: '2024-05-01T00:00:00.000Z', folder: 'posts', markdown: 'It was ![](<shore.png>) late.' });
 });
 
+test('a language keeps its script or region', () => {
+  const language = (lang: string) => readMarkdown('sea.md', `---\nlang: ${lang}\n---\nSea`).lang;
+  expect(['zh-Hant', 'pt-BR', 'EN', 'en-US-extra'].map(language)).toEqual(['zh-Hant', 'pt-BR', 'en', 'en']);
+});
+
 test('what is said of the writer is not said of the post, and words can go over lines', () => {
   const { about } = readFront('---\ntitle: Boxes\ndescription: >-\n  Words over\n  two lines\nauthors:\n  - name: Joel\n    title: Boss\n    url: https://a.b\n  - Ada\ntags: [\n  one,\n  two\n]\ncategories:\n- [web, dev]\ncover:\n  image: /c.png\n  title: inner\n---\nText');
   expect(about).toMatchObject({ title: 'Boxes', description: 'Words over two lines', authors: ['Joel', 'Ada'], tags: ['one', 'two'], categories: ['web', 'dev'], image: '/c.png' });
