@@ -98,9 +98,11 @@ test('three that come back one after the other: the latest writing stands, not t
   const { at, mine, id, doc, far, there, back, beside } = await apart(FIRST);
   const other = [...browsers][1]!;
   other.goOffline();
-  const third = await browser(at).open();
+  const reader = browser(at);
+  const third = await reader.open();
   const last = await third.text(id);
   await until(() => words(last) === FIRST);
+  reader.lag = () => 60;
   ago(20);
   swap('on the roof', 'against the window')(doc);
   await quiet();
@@ -114,6 +116,7 @@ test('three that come back one after the other: the latest writing stands, not t
   other.goOnline();
   await settled(there);
   expect(await back()).toBe('The rain fell over the harbour all night.');
+  await until(() => words(last) === words(doc), 'the third tab to hear the result');
   expect(words(last)).toBe('The rain fell over the harbour all night.');
   expect(beside()).toEqual([['owner', 'against the window']]);
 });
