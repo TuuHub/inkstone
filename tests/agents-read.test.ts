@@ -53,9 +53,9 @@ test('a post has a page of Markdown at its address with .md, in each language', 
 
 test('the same address gives a browser the page and an agent the Markdown, whoever came first', async () => {
   for (const path of ['/read/rain', '/read']) {
-    for (const accept of [BROWSER, AGENT, BROWSER, undefined, AGENT, 'text/markdown']) {
+    for (const accept of [BROWSER, 'Text/Markdown', AGENT, BROWSER, undefined, AGENT, 'text/markdown']) {
       const answer = await get(path, accept);
-      expect(answer.headers.get('content-type')).toStartWith(accept?.startsWith('text/markdown') ? 'text/markdown' : 'text/html');
+      expect(answer.headers.get('content-type')).toStartWith(accept?.toLowerCase().startsWith('text/markdown') ? 'text/markdown' : 'text/html');
       // Without it a cache in front would give one of them what is for the other.
       expect(answer.headers.get('vary')).toContain('Accept,');
     }
