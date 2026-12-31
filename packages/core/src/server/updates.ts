@@ -64,6 +64,7 @@ export class Updates {
   now = about.version;
   private failedAt = 0;
   private asking: Promise<void> | null = null;
+  private bringing: Promise<boolean> | null = null;
 
   constructor(private db: Database, private config: Pick<Config, 'updates' | 'demo' | 'line'> & Partial<Pick<Config, 'updater'>>, private ask = latest, private note?: Note) {}
 
@@ -93,7 +94,11 @@ export class Updates {
   }
 
   /** Asks for the newer one to be brought here. False: there is none, or nobody to ask. */
-  async bring(): Promise<boolean> {
+  bring(): Promise<boolean> {
+    return this.bringing ??= this.request().finally(() => { this.bringing = null; });
+  }
+
+  private async request(): Promise<boolean> {
     const { updater } = this.config;
     const { newer, update } = await this.look() ?? {};
     if (!newer || !update || !updater) return false;

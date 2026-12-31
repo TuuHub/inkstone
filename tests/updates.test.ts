@@ -177,6 +177,24 @@ test('or an address is called, which only the environment names', async () => {
   for (const wrong of ['on', 'data/update', 'ftp://host.example']) expect(() => of(wrong)).toThrow('UPDATE_HOOK');
 });
 
+test('two requests while the updater is answering ask it only once', async () => {
+  const db = openDatabase(':memory:');
+  const updates = new Updates(db, { updates: true, updater: { address: 'https://host.example/deploy', token: null } }, async () => ({ version: '1.3.0', url: url('1.3.0') }));
+  updates.now = '1.2.0';
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<Response>();
+  let calls = 0;
+  globalThis.fetch = (() => { calls += 1; asked.resolve(); return answer.promise; }) as unknown as typeof fetch;
+  try {
+    const first = updates.bring();
+    await asked.promise;
+    const second = updates.bring();
+    answer.resolve(new Response());
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(calls).toBe(1);
+  } finally { globalThis.fetch = real; db.close(); }
+});
+
 test('those who run it are told, and so are agents', async () => {
   const at = new Place();
   at.env = { UPDATES: 'on' };
