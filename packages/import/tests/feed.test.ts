@@ -46,6 +46,16 @@ test('an Atom entry written in XHTML keeps its paragraphs, links and pictures', 
   }
 });
 
+test('what is written as CDATA in an Atom paragraph stays text', () => {
+  const body = '<div xmlns="http://www.w3.org/1999/xhtml"><p>Rain <![CDATA[& <wind>]]> and <![CDATA[<sun>]]><![CDATA[.]]></p></div>';
+  for (const name of ['content', 'summary']) {
+    const feed = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sea</title><link href="/sea"/><${name} type="xhtml">${body}</${name}></entry></feed>`;
+    const [post] = hasTexts(readFeed(feed, 'https://a.example/')).posts;
+    const page = new DOMParser().parseFromString(post!.html!, 'text/html');
+    expect(page.querySelector('p')?.textContent).toBe('Rain & <wind> and <sun>.');
+  }
+});
+
 test('a feed of several pages is read to its end', async () => {
   const page = (n: number, head: string) => `<?xml version="1.0"?><rss version="2.0"><channel>${head}<item><title>No. ${n}</title><link>https://harbour.example/${n}/</link><description>&lt;p&gt;It is ${n}.&lt;/p&gt;</description></item></channel></rss>`;
   const home = 'https://harbour.example/';

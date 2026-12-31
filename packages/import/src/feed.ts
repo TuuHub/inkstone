@@ -19,6 +19,12 @@ function atomText(item: Element, name: string): string {
   const part = within(item, name);
   const div = part?.firstElementChild;
   if (part?.getAttribute('type') !== 'xhtml' || div?.localName !== 'div') return part?.textContent.trim() ?? '';
+  // An HTML reader would take a CDATA section for a comment.
+  const sections = div.ownerDocument.createNodeIterator(div, 8);
+  for (let node = sections.nextNode(); node; node = sections.nextNode()) {
+    const section = node as CDATASection;
+    section.replaceWith(section.data);
+  }
   const html = div.innerHTML.trim();
   // An HTML parser would take x:p for a tag of its own.
   return div.prefix ? html.replaceAll(`<${div.prefix}:`, '<').replaceAll(`</${div.prefix}:`, '</') : html;
