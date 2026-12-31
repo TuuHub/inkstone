@@ -375,6 +375,7 @@ test.describe('with a finger', () => {
 
   test('nothing on the first page goes on by itself under a finger, and a push at that moment is not counted twice', async ({ page }) => {
     await page.goto('/zh');
+    const push = await pushes(page);
     await goTo(page, 4);
     const fact = page.locator('[data-act="library"] [data-now] b');
     await expect(fact).toHaveText(['无限层级'], FRONT);
@@ -386,9 +387,10 @@ test.describe('with a finger', () => {
     await finger.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(500);
     await expect(fact).toHaveText(['无限层级']);
-    // Now it goes on. Whoever pushes while it does has pushed what was there before.
+    // Catch the start of the turn. Both facts are still there when a push would already lead to the third.
+    await page.waitForFunction(() => document.querySelector('[data-act="library"] [data-fact="1"][data-now]'), undefined, FRONT);
     await expect(fact).toHaveCount(2, FRONT);
-    await (await pushes(page))(300);
+    await push(300);
     await page.waitForTimeout(900);
     await expect(fact).toHaveText(['双向链接']);
     await expect(fact).toHaveText(['全文搜索'], FRONT);
