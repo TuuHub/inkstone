@@ -224,6 +224,19 @@ test('a paper written in Typst comes along, with its pages, notes and works', as
   });
 });
 
+test('a translation in another script comes back beside the original', async () => {
+  const { world, space, sync, text } = library({});
+  const shelf = await readShelf([
+    new File(['---\ntitle: "下雨"\nslug: "rain"\nlang: "zh"\n---\n雨来了。'], 'rain.md'),
+    new File(['---\ntitle: "落雨"\ntranslates: "rain"\nlang: "zh-Hant"\n---\n雨來了。'], 'rain.zh-Hant.md'),
+  ]);
+  await bringIn(world, shelf, '', space, { fetchFiles: false, onStep: () => undefined });
+  expect(text('rain')).toContain('雨来了。');
+  const [post] = sync.posts;
+  expect(post).toMatchObject({ title: '下雨', lang: 'zh', langs: ['zh-Hant'], 'title:zh-Hant': '落雨' });
+  expect(sync.open(`${post!.id}:zh-Hant`).doc.getXmlFragment('default').toString()).toContain('雨來了。');
+});
+
 test('how a text lies on paper comes along', () => {
   const sheetOf = (said: string) => withOwn(readMarkdown('a.md', `---\nsheet: ${said}\n---\nA`)).sheet;
   expect(sheetOf('{"size":12,"header":"{author} | {title}"}')).toEqual({ size: 12, header: '{author} | {title}' });
