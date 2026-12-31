@@ -159,6 +159,11 @@ for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']]
       const made = await page.request.post('/api/demo', { headers: { origin: new URL(baseURL!).origin, 'x-test-from': `test-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang } });
       expect(made.status()).toBe(200);
       await page.addInitScript(watch);
+      // Otherwise the others in the demo start writing and a new line counts as a jump.
+      await page.routeWebSocket('**/sync', (line) => {
+        const server = line.connectToServer();
+        line.onMessage((said) => { if (typeof said !== 'string' || !said.startsWith('{"type":"here"')) server.send(said); });
+      });
       // As from far away: what comes late is seen to come.
       await page.route(/\/api\/|\?room$|\/temml/u, async (route) => { await new Promise((done) => { setTimeout(done, 400); }); await route.continue().catch(() => undefined); });
       const wrong: string[] = [];
