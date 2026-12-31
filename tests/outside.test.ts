@@ -164,6 +164,7 @@ test('a file made here says everything it needs to come back', () => {
   expect(read('a.md', '---\nid: "post-one-1"\n---\nx')).toMatchObject({ id: 'post-one-1', translates: null });
   expect(read('a.md', '---\nid: 7\n---\nx').id).toBeUndefined();
   expect(read('a.md', '---\nstatus: "draft"\nstage: "revising"\ndeferred: "2026-05-01"\n---\nx')).toMatchObject({ stage: 'revising', deferred: '2026-05-01' });
+  expect(read('a.md', '---\ndeferred: "2026-02-30"\n---\nx')).not.toHaveProperty('deferred');
   // Others mean something of their own by these words.
   expect(read('a.md', '---\nstage: "beta"\ndeferred: "yes"\n---\nx')).not.toHaveProperty('stage');
 });

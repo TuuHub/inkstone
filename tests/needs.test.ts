@@ -29,8 +29,8 @@ describe('putting a draft off', () => {
   });
   test('a day is the one on the wall', () => expect(dayOf(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05'));
   test('only a day or someday will do', () => {
-    for (const deferred of ['', 'someday', '2026-05-10']) expect(readFields('post', { deferred })).toEqual({ fields: { deferred } });
-    for (const deferred of ['soon', '2026-13-40', '2026-05-10T00:00', null]) expect(readFields('post', { deferred })).toEqual({ bad: 'deferred' });
+    for (const deferred of ['', 'someday', '2026-05-10', '2028-02-29']) expect(readFields('post', { deferred })).toEqual({ fields: { deferred } });
+    for (const deferred of ['soon', '2026-13-40', '2026-02-29', '2026-04-31', '2026-05-10T00:00', null]) expect(readFields('post', { deferred })).toEqual({ bad: 'deferred' });
     expect(readFields('post', { stage: 'done' })).toEqual({ bad: 'stage' });
   });
   test('readers never hear of it', () => {

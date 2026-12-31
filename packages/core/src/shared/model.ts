@@ -416,7 +416,7 @@ export const isBody = (body: string) => {
 };
 
 /** What `deferred` can be, besides empty. */
-export const isDeferral = (value: unknown): value is string => value === 'someday' || (typeof value === 'string' && /^\d{4}-\d\d-\d\d$/u.test(value) && !Number.isNaN(Date.parse(value)));
+export const isDeferral = (value: unknown): value is string => value === 'someday' || (typeof value === 'string' && /^\d{4}-\d\d-\d\d$/u.test(value) && new Date(value).toJSON()?.slice(0, 10) === value);
 /** A day by the calendar on the wall, whatever the time is elsewhere. */
 export const dayOf = (date = new Date()): string => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
 type Deferrable = Pick<Post, 'deferred' | 'live' | 'archivedAt'>;

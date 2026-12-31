@@ -11,6 +11,8 @@ export default {
     { model: 'settle.exhaust.ts', file: GET, right: "'durable_objects', 'vars'].includes(key)", wrong: "'durable_objects', 'vars', 'assets'].includes(key)", finds: 'nothing-is-dropped-unsaid' },
     { model: 'settle.exhaust.ts', file: GET, right: 'config.vars = { ...yours.vars, ...its.vars,', wrong: 'config.vars = { ...its.vars,', finds: 'a-variable-of-yours-is-lost' },
     { model: 'settle.exhaust.ts', file: GET, right: 'bindings: [...bound, ...more]', wrong: 'bindings: [...bound]', finds: 'a-binding-of-yours-is-lost' },
+    // February 30 comes back as a day in March.
+    { model: 'deferral.exhaust.ts', file: 'packages/core/src/shared/model.ts', right: 'new Date(value).toJSON()?.slice(0, 10) === value', wrong: '!Number.isNaN(Date.parse(value))', finds: 'only-days-on-the-calendar' },
     // What is no regular expression gets through, and throws where nobody expects it.
     { model: 'settings.fuzz.ts', file: CONFIG, right: "try { new RegExp(said, flags); } catch {", wrong: "try { void flags; } catch {", finds: 'throws at' },
   ],
