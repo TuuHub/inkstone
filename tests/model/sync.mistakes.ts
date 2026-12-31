@@ -9,11 +9,17 @@ export default {
     // What came on its own was put in before the text as it stood here was kept.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!text.level && isDirty(this.meta.get(body))) this.meetServer', wrong: 'if (text.level && isDirty(this.meta.get(body))) this.meetServer', finds: 'words-run-together' },
     // The new words came ahead of what they replaced and became part of the copy kept here.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.first ?? Y.encodeStateAsUpdate(text.doc)', wrong: 'Y.encodeStateAsUpdate(text.doc)', finds: 'missing-alternative' },
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.first?.before ?? Y.encodeStateAsUpdate(text.doc)', wrong: 'Y.encodeStateAsUpdate(text.doc)', finds: 'missing-alternative' },
     // The line goes between the two halves and with it the wording from before either.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'words-run-together' },
     // Taking out letters already gone made no change here.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (news || both)', wrong: 'if (news)', finds: 'words-run-together' },
+    // A word changed while the question is away is compared as it used to read.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'update && text?.first ? writeOn', wrong: 'update && text?.first && meta.before ? writeOn', finds: 'later-words-run-together' },
+    // The rest of the other writer's words, still half a change, come in with the ones we needed.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!copy.store.pendingStructs && !copy.store.pendingDs) break;', wrong: 'if (false) break;', finds: 'later-words-run-together' },
+    // Leave out the new letters that somebody has gone on writing into.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (copy.store.pendingStructs || copy.store.pendingDs) {', wrong: 'if (copy.store.pendingDs) {', finds: 'later-letters-lost' },
     // Two changes that take out different words are taken for a change of the same words.
     { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (!ds.clients.size) return false;', wrong: 'if (ds.clients.size) return true;', finds: 'unneeded-comparison' },
     // The server forgets that it had a change already.

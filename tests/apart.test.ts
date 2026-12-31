@@ -58,10 +58,12 @@ const apart = async (...lines: string[]) => {
 };
 const reading = (node: any): string => node.text ?? (node.content ?? []).map(reading).join('');
 
-for (const how of ['at once', 'delete first', 'write first', 'write and lose the line']) test(`a change that gets there before the question about the text comes back, ${how}`, async () => {
-  const { at, mine, doc, far, here, there, id, beside } = await apart(FIRST);
+for (const how of ['at once', 'delete first', 'write first', 'write and lose the line', 'keep writing']) test(`a change that gets there before the question about the text comes back, ${how}`, async () => {
+  const more = how === 'keep writing';
+  const { at, mine, doc, far, here, there, id, beside } = await apart(FIRST, ...(more ? ['A boat crossed the lake.'] : []));
   ago(10);
-  swap('on the roof', 'over the harbour')(doc);
+  if (more) swap('boat', 'steamer', 1)(doc);
+  else swap('on the roof', 'over the harbour')(doc);
   ago(0);
   // The line is back. A change comes down it before the two sides can compare notes.
   const inside = here.sync as unknown as { ask(body: string, text: unknown): void };
@@ -71,7 +73,17 @@ for (const how of ['at once', 'delete first', 'write first', 'write and lose the
   mine.goOnline();
   await until(() => later, 'the question');
   const again = how === 'write and lose the line';
-  if (how === 'at once') swap('on the roof', 'against the window')(far);
+  if (more) {
+    swap('lake', 'river', 1)(far);
+    there.sync.hurry();
+    await settled(there);
+    await until(() => words(doc).endsWith('river.'));
+    ago(5);
+    line(doc, 1).insert('A steamer crossed the river'.length, 'side');
+    swap('on the roof', 'over the harbour')(doc);
+    ago(0);
+  }
+  if (how === 'at once' || more) swap('on the roof', 'against the window')(far);
   else {
     const row = line(far, 0);
     const start = FIRST.indexOf('on the roof');
@@ -94,7 +106,7 @@ for (const how of ['at once', 'delete first', 'write first', 'write and lose the
   if (again) mine.goOnline(); else later!();
   await settled(here, there);
   await until(() => words(doc) === at.text(id) && words(far) === at.text(id));
-  expect(at.text(id)).toBe('The rain fell against the window all night.');
+  expect(at.text(id)).toBe('The rain fell against the window all night.' + (more ? '|A steamer crossed the riverside.' : ''));
   expect(beside()).toEqual([['owner', 'over the harbour']]);
 });
 
