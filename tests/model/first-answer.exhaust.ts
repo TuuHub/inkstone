@@ -54,7 +54,11 @@ for (const counted of [false, true]) {
         b.sync.hurry();
         await settled(b);
       }
-      const inside = a.sync as unknown as { ask(body: string, text: unknown): void };
+      const inside = a.sync as unknown as {
+        ask(body: string, text: unknown): void;
+        meta: Map<string, { before?: Uint8Array }>;
+        texts: Map<string, { first?: unknown }>;
+      };
       const { ask } = inside;
       let later: (() => void) | undefined;
       if (early) {
@@ -120,6 +124,9 @@ for (const counted of [false, true]) {
       }
       b.sync.hurry();
       await settled(b);
+      // A second connection must start from the saved wording even if the next answer
+      // would happen to recover it from the previous connection's temporary copy.
+      if (lost && (inside.texts.get(id)?.first || !inside.meta.get(id)?.before)) wrong.add('snapshot-not-restored');
       inside.ask = ask;
       if (early && !lost) later!();
       else mine.goOnline();

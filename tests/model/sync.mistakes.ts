@@ -11,7 +11,7 @@ export default {
     // The new words came ahead of what they replaced and became part of the copy kept here.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.first?.before ?? Y.encodeStateAsUpdate(text.doc)', wrong: 'Y.encodeStateAsUpdate(text.doc)', finds: 'missing-alternative' },
     // The line goes between the two halves and with it the wording from before either.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'words-run-together' },
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'snapshot-not-restored' },
     // Taking out letters already gone made no change here.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (news || both)', wrong: 'if (news)', finds: 'words-run-together' },
     // A word changed while the question is away is compared as it used to read.
