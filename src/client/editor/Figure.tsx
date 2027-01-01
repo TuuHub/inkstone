@@ -35,16 +35,18 @@ function FigureView(props: NodeViewProps) {
         {!file.url || broken === file.url
           ? <div className="ed-broken" onMouseDown={card.select}><p><strong>{file.trouble ?? (src ? t('Cannot open the picture') : t('No picture'))}</strong>{file.waiting ? '' : ` ${src}`}</p></div>
           : (
-            <Img
-              src={file.url}
-              alt={alt}
-              width={w ?? undefined}
-              height={h ?? undefined}
-              referrerPolicy="no-referrer"
-              draggable={false}
-              onError={() => setBroken(file.url)}
-              onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}
-            />
+            <span className="ed-image">
+              <Img
+                src={file.url}
+                alt={alt}
+                width={w ?? undefined}
+                height={h ?? undefined}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                onError={() => setBroken(file.url)}
+                onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}
+              />
+            </span>
           )}
         <State of={file} />
         {card.live && (

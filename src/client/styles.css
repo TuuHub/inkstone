@@ -1477,8 +1477,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-block[data-selected]:is(.ed-callout, .ed-audio, .ed-paper), .ed-block[data-selected] :is(.song, .song-empty, .ed-link-card) { outline-offset: -1px; }
 .ed-widget[data-selected] > .ed-media:not(:has(.ed-link-card, .song-field)) { border-radius: var(--radius-s); outline-offset: 6px; }
 /* A tall picture leaves room beside it, which the line does not go around. */
-.ed-block.ed-figure[data-selected] > .ed-media:has(> img) { outline: 0; }
-.ed-figure[data-selected] > .ed-media > img { outline: var(--hair) solid var(--focus); outline-offset: 2px; }
+.ed-block.ed-figure[data-selected] > .ed-media:has(> .ed-image) { outline: 0; }
+.ed-figure[data-selected] > .ed-media > .ed-image > img { outline: var(--hair) solid var(--focus); outline-offset: 2px; }
 /* Where what is dragged would go: a thin line that begins with a ring, so that it is not taken for one of the text. */
 .ed-dropcursor, .ed-aim { background: var(--focus); }
 .ed-dropcursor.prosemirror-dropcursor-block::before { content: ''; position: absolute; top: 50%; right: 100%; width: 6px; height: 6px; translate: 0 -50%; border: 1px solid var(--focus); border-radius: 50%; }
@@ -1602,8 +1602,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 :is(.ed-touched, .ed-put-block, .ed-cut-block, .ed-was):not(.ed-here)::before { opacity: 0.45; }
 /* A card has its own edge, often beyond that of the text: no ground under it, only the line, beside what is seen of it. */
 :is(.ed-put-block, .ed-touched):has(> .ed-card) { --tint: transparent; }
-:is(.ed-put-block, .ed-touched):has(> .ed-card)::before { left: calc(var(--out, 0px) - 16px); }
-.ed-put-block:has(> .ed-card)::before { opacity: 1; }
+:is(.ed-put-block, .ed-touched):has(> .ed-card)::before { content: none; }
+:is(.ed-put-block, .ed-touched) > .ed-card:not(:has(> .ed-media > .ed-image))::before,
+:is(.ed-put-block, .ed-touched) > .ed-figure > .ed-media > .ed-image::before { content: ''; position: absolute; top: 2px; bottom: 2px; left: -16px; width: 1px; background: var(--added); opacity: var(--card-line, 1); }
+.ed-touched:not(.ed-here) > .ed-card { --card-line: 0.45; }
 :is(.ed-put.ed-here, .ed-stacked .ed-put) { background: color-mix(in oklab, var(--added) 26%, transparent); }
 /* Paragraph by paragraph: as it was on red, and right below as it is on green, with the words that differ stronger in both. */
 .ed-stacked :is(.ed-was, .ed-cut-block) { --tint: var(--danger-soft); }
@@ -1660,11 +1662,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-media { position: relative; font-family: var(--sans); }
 .ed-media img, .ed-media video { cursor: default; }
 @container page (min-width: 960px) {
-  .prose { --wide: -80px; --full: calc((816px - 112px - 100cqi) / 2 + 24px); }
-  .ed-wide { margin-inline: var(--wide); }
-  .ed-full { margin-inline: var(--full); }
-  .prose > :has(> .ed-wide) { --out: var(--wide); }
-  .prose > :has(> .ed-full) { --out: var(--full); }
+  .ed-wide { margin-inline: -80px; }
+  .ed-full { margin-inline: calc((816px - 112px - 100cqi) / 2 + 24px); }
   /* What is said about the text stands there. */
   .desk[data-notes='beside'] :is(.ed-wide, .ed-full) { margin-right: calc(var(--space-6) * -1); }
 }
@@ -1707,7 +1706,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-figure.ed-regular img { max-height: 78vh; object-fit: contain; }
 /* As wide as it is seen, or its corners lie in the empty room beside it. What lies on it stays on it, as far as there is room. */
 .ed-figure.ed-regular .ed-media[style] { --seen: min(100%, var(--w), 78vh * var(--ratio)); --beside: clamp(0px, (100% - var(--seen)) / 2, 100% - 380px); }
-.ed-figure.ed-regular .ed-media[style] > img { width: var(--seen); }
+.ed-image { position: relative; max-width: 100%; width: var(--seen, fit-content); }
+.ed-figure.ed-regular .ed-media[style] > .ed-image > img { width: 100%; }
 
 .ed-gallery .ed-media { display: grid; gap: var(--space-2); }
 .ed-gallery .ed-media[data-over] { border-radius: var(--radius-s); outline: 1px solid var(--focus); outline-offset: 5px; }

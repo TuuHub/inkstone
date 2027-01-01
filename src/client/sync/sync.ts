@@ -91,7 +91,7 @@ interface Text {
   /** Whether everything the server had when we connected is in here. */
   level: boolean;
   /** Our side of the text while changes are coming ahead of the first answer. */
-  first?: { before: Uint8Array; heard: Uint8Array[]; writing?: Y.Doc };
+  first?: { before: Uint8Array; queued: boolean; heard: Uint8Array[]; writing?: Y.Doc };
   /** What each change on its way carries, so that an answer to it settles that and no more. */
   covers: Map<number, Record<string, number>>;
   /** The number of the one that went out with how the text stood before the server's side came in. */
@@ -856,7 +856,11 @@ export class Sync {
     const meta = this.meta.get(body);
     const before = isDirty(meta) && !meta!.before ? text.first?.before ?? Y.encodeStateAsUpdate(text.doc) : null;
     // The other side can take out the old words and put in the new in separate changes, in either order.
-    const both = early && before && takenByBoth(before, data);
+    // The answer repeats old deletions too. When we have the whole outbox, compare only its cuts.
+    const queued = text.first?.queued ?? Boolean(text.began && Object.keys(meta?.open ?? {}).every((tab) => tab === this.tab));
+    const both = before && (early || text.first) && (!early && queued
+      ? text.waiting.some((update) => takenByBoth(update, data))
+      : takenByBoth(before, data));
     let news = false;
     const hear = () => { news = true; };
     text.doc.on('update', hear);
@@ -866,7 +870,7 @@ export class Sync {
     text.doc.off('update', hear);
     if (!before) return;
     if (early && !both) {
-      text.first ??= { before, heard: [] };
+      text.first ??= { before, queued, heard: [] };
       if (news) text.first.heard.push(data);
     } else if (news || both) this.meta.set(body, { ...this.meta.get(body)!, before });
     else void this.save(body, { before: null });
@@ -1931,8 +1935,13 @@ function writeOn(first: NonNullable<Text['first']>, doc: Y.Doc, update: Uint8Arr
     }
     first.heard.splice(0, used);
     if (copy.store.pendingStructs || copy.store.pendingDs) Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
-  } else if (!takesAway(update)) return;
-  // Only new deletions need comparing. Later additions go out in the change itself.
+  }
+  const { ds } = Y.decodeUpdate(update);
+  if (!ds.clients.size) return;
+  // Corrections to letters that were absent from our snapshot travel in the outgoing change.
+  // Importing the wording we corrected would make it look as if both writers started with it.
+  const known = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(first.before));
+  if (![...ds.clients].some(([client, cuts]) => cuts.some(({ clock }) => clock < (known.get(client) ?? 0)))) return;
   first.before = Y.encodeStateAsUpdate(copy);
   return first.before;
 }

@@ -11,17 +11,25 @@ export default {
     // The new words came ahead of what they replaced and became part of the copy kept here.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.first?.before ?? Y.encodeStateAsUpdate(text.doc)', wrong: 'Y.encodeStateAsUpdate(text.doc)', finds: 'missing-alternative' },
     // The line goes between the two halves and with it the wording from before either.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'words-run-together' },
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (text.first) {', wrong: 'if (!text.first) {', finds: 'snapshot-not-restored' },
     // Taking out letters already gone made no change here.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (news || both)', wrong: 'if (news)', finds: 'words-run-together' },
     // A word changed while the question is away is compared as it used to read.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'update && text?.first ? writeOn', wrong: 'update && text?.first && meta.before ? writeOn', finds: 'later-words-run-together' },
     // The rest of the other writer's words, still half a change, come in with the ones we needed.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!copy.store.pendingStructs && !copy.store.pendingDs) break;', wrong: 'if (false) break;', finds: 'later-words-run-together' },
-    // Leave out the new letters that somebody has gone on writing into.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (copy.store.pendingStructs || copy.store.pendingDs) {', wrong: 'if (copy.store.pendingDs) {', finds: 'later-letters-lost' },
+    // The deletion came only in the answer, after the other writer's insertion.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.waiting.some((update) => takenByBoth(update, data))', wrong: 'false', finds: 'missing-alternative' },
+    // Letters added to a new word were put beside the other wording.
+    { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/reconcile.ts', right: 'const follows = !atA', wrong: 'const follows = false && !atA', finds: 'words-run-together' },
     // Two changes that take out different words are taken for a change of the same words.
     { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (!ds.clients.size) return false;', wrong: 'if (ds.clients.size) return true;', finds: 'unneeded-comparison' },
+    // The first writer is credited for every passage, even one rewritten since.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/store.ts', right: 'return latest ?? change;', wrong: 'return change;', finds: 'wrong-time' },
+    // Alternatives from two authors are both credited to the first.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/remarks.ts', right: 'by: writer.by', wrong: 'by: last', finds: 'wrong-author' },
+    // A correction to incoming letters made both versions part of our snapshot.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'clock < (known.get(client) ?? 0)', wrong: 'clock >= 0', finds: 'missing-alternative' },
     // The server forgets that it had a change already.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
     // The queue lets go of a change when it is sent, not when the server has it.

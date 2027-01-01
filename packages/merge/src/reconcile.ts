@@ -53,6 +53,8 @@ export interface Reconciled {
   change: Uint8Array | null;
   /** The text with what gave way in place of what stands, when that says something else. */
   wished: Uint8Array | null;
+  /** When authors are known, one alternative state per author, changing just their spots. */
+  alternatives?: Map<string, Uint8Array>;
   /** Something written has no place in either. */
   left: boolean;
 }
@@ -530,7 +532,10 @@ function clear(text: Y.XmlText): void {
  * `stands`: whose words stand where both rewrote the same ones.
  * `field`: the name of the fragment the text is in.
  */
-export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side, { field = 'default' }: { field?: string } = {}): Reconciled {
+export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side, { field = 'default', choose }: {
+  field?: string;
+  choose?: (letters: Y.ID[]) => { side: Side; by: string };
+} = {}): Reconciled {
   // Mine as well, since what came has forgotten what was written in a line that is gone.
   const docs = [docOf([mine]), docOf([theirs]), docOf([theirs, mine, came], false)] as const;
   const [a, b, c] = docs;
@@ -550,35 +555,46 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
     const units: Unit[] = [];
     const [client, clock] = name.split(':').map(Number) as [number, number];
     const [ofA, ofB] = [knownA, knownB].map((known) => knows(known, { client, clock }));
+    let previous: Unit | undefined;
     for (const { id, was } of (inC ?? inA ?? inB)!.order) {
       const key = nameOf(id);
       const [first, second, now] = [inA?.there.get(key) ?? null, inB?.there.get(key) ?? null, inC?.there.get(key) ?? null];
       const [atA, atB] = [knows(knownA, id), knows(knownB, id)];
       // Written or taken out here since: mine as well.
-      const my = !atA && !atB ? now : first && !now && (second || (!atB && (linesC.has(name) || textB || !ofB))) ? null : first;
-      const dead = !my && !second;
-      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: second, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) && named(id) });
+      // Only letters typed after the snapshot can continue the other writer's new word.
+      // The Yjs origin can be a deleted letter between the two visible ones.
+      const follows = !atA && !atB && now && previous?.theirs && !previous.mine && !previous.base;
+      const theirsHere = follows ? now : second;
+      const my = follows ? null : !atA && !atB ? now : first && !now && (second || (!atB && (linesC.has(name) || textB || !ofB))) ? null : first;
+      const dead = !my && !theirsHere;
+      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: theirsHere, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) && named(id) });
+      if (now) previous = units.at(-1);
     }
     lines.set(name, { text: linesC.get(name) ?? null, units, both: ofA! && ofB! });
   }
 
-  const [right, wished] = [new Map<Line, Work>(), new Map<Line, Work>()];
+  const right = new Map<Line, Work>();
   const workOn = (all: Map<Line, Work>) => (line: Line) => { if (!all.has(line)) all.set(line, { out: new Set(), put: new Map(), mark: new Map() }); return all.get(line)!; };
   let left = false;
-  let wishes = false;
+  const authors = new Set<string>();
+  const plans: { strand: Strand; won: Whole[]; lost: Map<Whole, string> }[] = [];
   for (const strand of strandsOf([...lines.values()])) {
-    const [won, lost]: Whole[][] = [[], []];
+    const won: Whole[] = [];
+    const lost = new Map<Whole, string>();
     for (const knot of knots(strand, [...spotsOf(strand, 'mine'), ...spotsOf(strand, 'theirs')])) {
       const all = { from: Math.min(...knot.map(({ from }) => from)), to: Math.max(...knot.map(({ to }) => to)), put: knot.flatMap(({ put }) => put) };
-      const [says, gives] = [stands, other(stands)].map((side) => reads(strand, { ...all, side }, side)) as [string, string];
-      const whole = { ...all, put: new Set(all.put) };
-      won!.push({ ...whole, side: stands });
-      lost!.push({ ...whole, side: contains(says, gives) ? stands : other(stands) });
+      const { side, by } = choose?.(all.put.filter((one) => one.side === 'theirs').map((one) => one.place.unit.id)) ?? { side: stands, by: '' };
+      const says = reads(strand, { ...all, side }, side);
+      const gives = reads(strand, { ...all, side: other(side) }, other(side));
+      const whole = { ...all, put: new Set(all.put), side };
+      won.push(whole);
+      if (!contains(says, gives)) {
+        lost.set(whole, by);
+        authors.add(by);
+      }
     }
-    const fits = layOut(strand, won!, stands, workOn(right));
-    const fitsToo = layOut(strand, lost!, stands, workOn(wished));
-    if (!fits || !fitsToo) left = true;
-    if (fitsToo && lost!.some(({ side }) => side !== stands)) wishes = true;
+    if (!layOut(strand, won, stands, workOn(right))) left = true;
+    plans.push({ strand, won, lost });
   }
 
   const carry = (all: Map<Line, Work>): Uint8Array | null => {
@@ -592,9 +608,18 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
         if (!line.both && work.out.size && !texts.get(name)!.length) clear(texts.get(name)!);
       }
     }));
-    const whole = all === wished ? Y.encodeStateAsUpdate(doc) : change;
+    const whole = all === right ? change : Y.encodeStateAsUpdate(doc);
     doc.destroy();
     return whole;
   };
-  return done({ change: carry(right), wished: wishes ? carry(wished) : null, left });
+  const alternatives = new Map<string, Uint8Array>();
+  for (const author of authors) {
+    const wished = new Map<Line, Work>();
+    for (const { strand, won, lost } of plans) {
+      const choices = won.map((whole) => lost.get(whole) === author ? { ...whole, side: other(whole.side) } : whole);
+      if (!layOut(strand, choices, stands, workOn(wished))) left = true;
+    }
+    alternatives.set(author, carry(wished)!);
+  }
+  return done({ change: carry(right), wished: alternatives.get('') ?? null, ...(choose ? { alternatives } : {}), left });
 }

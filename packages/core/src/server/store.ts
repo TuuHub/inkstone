@@ -797,7 +797,7 @@ export class Store {
   }
 
   /** When two took out the same letters, what both had and who changed it. */
-  commonText(body: string, rev: number, data: Uint8Array): { state: Uint8Array; by: string; at: string } | null {
+  commonText(body: string, rev: number, data: Uint8Array) {
     let { ds } = Y.decodeUpdate(data);
     if (!ds.clients.size) return null;
     const since = this.db.query<{ data: Uint8Array; by: string; at: string }, [string, number]>(
@@ -822,7 +822,27 @@ export class Store {
         } finally { doc.destroy(); }
         if (!meets(other)) continue;
       }
-      return { state, by: change.by, at: change.at };
+      // A later writer can replace the replacement without deleting any of the original letters.
+      // Match the letters still visible in each conflict to the update that introduced them.
+      const written = new Map<number, { from: number; to: number; by: string; at: string; order: number }[]>();
+      for (const [order, row] of since.entries()) {
+        for (const item of Y.decodeUpdate(row.data).structs) {
+          if (!(item instanceof Y.Item) || !(item.content instanceof Y.ContentString)) continue;
+          const { client, clock } = item.id;
+          const ranges = written.get(client) ?? [];
+          ranges.push({ from: clock, to: clock + item.length, by: row.by, at: row.at, order });
+          written.set(client, ranges);
+        }
+      }
+      const writer = (letters: Y.ID[]) => {
+        let latest;
+        for (const { client, clock } of letters) {
+          const row = written.get(client)?.find(({ from, to }) => from <= clock && clock < to);
+          if (row && (!latest || row.order > latest.order)) latest = row;
+        }
+        return latest ?? change;
+      };
+      return { state, by: change.by, at: change.at, writer };
     }
     return null;
   }

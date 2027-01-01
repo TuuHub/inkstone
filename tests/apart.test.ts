@@ -110,6 +110,34 @@ for (const how of ['at once', 'delete first', 'write first', 'write and lose the
   expect(beside()).toEqual([['owner', 'over the harbour']]);
 });
 
+test('a reopened tab hears the insertion before the answer carries the deletion', async () => {
+  const { at, mine, doc, far, here, there, id, beside } = await apart(FIRST);
+  ago(10);
+  swap('on the roof', 'over the harbour')(doc);
+  here.leave();
+  ago(0);
+  line(far, 0).delete(FIRST.indexOf('on the roof'), 'on the roof'.length);
+  await settled(there);
+  const next = await mine.open();
+  const again = await next.text(id);
+  expect(words(again)).toContain('harbour');
+  const inside = next.sync as unknown as { ask(body: string, text: unknown): void };
+  const { ask } = inside;
+  let later: (() => void) | undefined;
+  inside.ask = (body, text) => { later = () => ask.call(inside, body, text); };
+  mine.goOnline();
+  await until(() => later);
+  line(far, 0).insert(FIRST.indexOf('on the roof'), 'against the window');
+  await settled(there);
+  await until(() => words(again).includes('window'));
+  inside.ask = ask;
+  later!();
+  await settled(next, there);
+  await until(() => words(again) === at.text(id) && words(far) === at.text(id));
+  expect(at.text(id)).toBe('The rain fell against the window all night.');
+  expect(beside()).toEqual([['owner', 'over the harbour']]);
+});
+
 test('the words written later stand, the others wait beside them', async () => {
   const { doc, far, back, beside, said } = await apart(FIRST);
   swap('on the roof', 'over the harbour')(far);

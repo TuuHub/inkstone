@@ -763,13 +763,30 @@ test('pictures an agent put in have a line beside what is seen of them, however 
   await letAgentChange(page, { post: 'demo-trip', find, replace: [find, `:::gallery\n![Rain](${src})\n![Rain](${src})\n:::`, picture(), picture(' {wide}'), picture(' {full}'), 'And on.'].join('\n\n') });
   const cards = textOf(page).locator('.ed-put-block:has(> .ed-card)');
   await expect(cards).toHaveCount(4);
-  const seen = await cards.evaluateAll((all) => all.map((block) => {
-    const [style, line] = [getComputedStyle(block), getComputedStyle(block, '::before')];
-    const beside = block.querySelector('.ed-media')!.getBoundingClientRect().left - block.getBoundingClientRect().left - Number.parseFloat(line.left);
-    return { ground: style.backgroundColor, beside: Math.round(beside), isOut: block.firstElementChild!.getBoundingClientRect().width > block.getBoundingClientRect().width };
-  }));
-  const none = 'rgba(0, 0, 0, 0)';
-  expect(seen).toEqual([true, false, true, true].map((isOut) => ({ ground: none, beside: 16, isOut })));
+  // A small centred picture and a wide one nested in a quote exercise both containing blocks.
+  await expect(cards.locator('img').last()).toBeVisible();
+  const seen = await cards.evaluateAll((all) => {
+    const regular = all[1]!.querySelector<HTMLElement>('.ed-media')!;
+    regular.style.setProperty('--w', '200px');
+    regular.style.setProperty('--ratio', '1');
+    const quote = document.createElement('blockquote');
+    const wide = all[2]!.cloneNode(true) as HTMLElement;
+    quote.append(wide);
+    all[2]!.after(quote);
+    const result = [...all, wide].map((block) => {
+      const card = block.querySelector('.ed-card')!;
+      const edge = card.querySelector('.ed-figure img') ?? card.querySelector('.ed-media')!;
+      const marker = card.querySelector('.ed-image') ?? card;
+      const line = getComputedStyle(marker, '::before');
+      const beside = edge.getBoundingClientRect().left - marker.getBoundingClientRect().left - Number.parseFloat(line.left);
+      const visible = line.content !== 'none' && line.opacity === '1' && Number.parseFloat(line.width) > 0 && Number.parseFloat(line.height) > 0;
+      return { ground: getComputedStyle(block).backgroundColor, visible, beside: Math.round(beside), isOut: card.getBoundingClientRect().width > block.getBoundingClientRect().width };
+    });
+    quote.remove();
+    return result;
+  });
+  expect(seen).toEqual([true, false, true, true, true].map((isOut) => ({ ground: 'rgba(0, 0, 0, 0)', visible: true, beside: 16, isOut })));
+  await expect(cards.nth(1).locator('img')).toHaveCSS('width', '200px');
 });
 
 test('the notice of what an agent changed draws back to a face after a while, and comes again', async ({ inside: page }) => {
