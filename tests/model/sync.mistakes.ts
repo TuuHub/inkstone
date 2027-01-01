@@ -24,6 +24,10 @@ export default {
     { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/reconcile.ts', right: 'const follows = !atA', wrong: 'const follows = false && !atA', finds: 'words-run-together' },
     // Two changes that take out different words are taken for a change of the same words.
     { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (!ds.clients.size) return false;', wrong: 'if (ds.clients.size) return true;', finds: 'unneeded-comparison' },
+    // The first writer is credited for every passage, even one rewritten since.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/store.ts', right: 'return latest ?? change;', wrong: 'return change;', finds: 'wrong-time' },
+    // Alternatives from two authors are both credited to the first.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/remarks.ts', right: 'by: writer.by', wrong: 'by: last', finds: 'wrong-author' },
     // The server forgets that it had a change already.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
     // The queue lets go of a change when it is sent, not when the server has it.

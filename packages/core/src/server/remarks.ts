@@ -174,20 +174,29 @@ export class Remarks {
    * Where both changed the same words, those written later stand and the others
    * are laid beside. `change` is what that takes, on top of what came.
    */
-  bringTogether({ body, data, vector, by: at }: BodyFrame, by: string, from: unknown, hand = this.store.lastHand(body)): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
+  bringTogether({ body, data, vector, by: at }: BodyFrame, by: string, from: unknown, history?: ReturnType<Store['commonText']>): { rev: number | null; change?: Uint8Array | null; left?: boolean } {
     const { rev: had, state } = this.store.body(body);
+    const hand = history ?? this.store.lastHand(body);
     const last = hand?.by ?? by;
     const stands = this.store.older(body, at, hand) ? 'theirs' : 'mine';
+    const choose = history ? (letters: Y.ID[]) => {
+      const writer = history.writer(letters);
+      return this.store.older(body, at, writer)
+        ? { side: 'theirs' as const, by }
+        : { side: 'mine' as const, by: writer.by };
+    } : undefined;
     let met: Reconciled | null = null;
     // Letter by letter it is still all there.
-    try { if (had) met = reconcile(vector, state, data, stands); } catch (error) { console.error('Not brought together:', body, error); }
+    try { if (had) met = reconcile(vector, state, data, stands, { choose }); } catch (error) { console.error('Not brought together:', body, error); }
     if (met?.left) this.store.keepBoth(body, vector, by);
     const rev = this.store.write(body, met?.change ? Y.mergeUpdates([data, met.change]) : data, by, from, at);
     if (rev === null || !met) return { rev };
     let { left } = met;
-    if (met.wished) try { this.layState(body, met.wished, stands === 'mine' ? last : by); } catch (error) {
+    const alternatives = met.alternatives ?? new Map<string, Uint8Array>();
+    if (met.wished) alternatives.set(stands === 'mine' ? last : by, met.wished);
+    for (const [author, wished] of alternatives) try { this.layState(body, wished, author); } catch (error) {
       console.error('Not laid beside:', body, error);
-      this.store.keepBoth(body, stands === 'mine' ? state : vector, stands === 'mine' ? last : by);
+      this.store.keepBoth(body, wished, author);
       left = true;
     }
     return { rev, change: met.change, left };

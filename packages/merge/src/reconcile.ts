@@ -53,6 +53,8 @@ export interface Reconciled {
   change: Uint8Array | null;
   /** The text with what gave way in place of what stands, when that says something else. */
   wished: Uint8Array | null;
+  /** When authors are known, one alternative state per author, changing just their spots. */
+  alternatives?: Map<string, Uint8Array>;
   /** Something written has no place in either. */
   left: boolean;
 }
@@ -530,7 +532,10 @@ function clear(text: Y.XmlText): void {
  * `stands`: whose words stand where both rewrote the same ones.
  * `field`: the name of the fragment the text is in.
  */
-export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side, { field = 'default' }: { field?: string } = {}): Reconciled {
+export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array, stands: Side, { field = 'default', choose }: {
+  field?: string;
+  choose?: (letters: Y.ID[]) => { side: Side; by: string };
+} = {}): Reconciled {
   // Mine as well, since what came has forgotten what was written in a line that is gone.
   const docs = [docOf([mine]), docOf([theirs]), docOf([theirs, mine, came], false)] as const;
   const [a, b, c] = docs;
@@ -568,23 +573,28 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
     lines.set(name, { text: linesC.get(name) ?? null, units, both: ofA! && ofB! });
   }
 
-  const [right, wished] = [new Map<Line, Work>(), new Map<Line, Work>()];
+  const right = new Map<Line, Work>();
   const workOn = (all: Map<Line, Work>) => (line: Line) => { if (!all.has(line)) all.set(line, { out: new Set(), put: new Map(), mark: new Map() }); return all.get(line)!; };
   let left = false;
-  let wishes = false;
+  const authors = new Set<string>();
+  const plans: { strand: Strand; won: Whole[]; lost: Map<Whole, string> }[] = [];
   for (const strand of strandsOf([...lines.values()])) {
-    const [won, lost]: Whole[][] = [[], []];
+    const won: Whole[] = [];
+    const lost = new Map<Whole, string>();
     for (const knot of knots(strand, [...spotsOf(strand, 'mine'), ...spotsOf(strand, 'theirs')])) {
       const all = { from: Math.min(...knot.map(({ from }) => from)), to: Math.max(...knot.map(({ to }) => to)), put: knot.flatMap(({ put }) => put) };
-      const [says, gives] = [stands, other(stands)].map((side) => reads(strand, { ...all, side }, side)) as [string, string];
-      const whole = { ...all, put: new Set(all.put) };
-      won!.push({ ...whole, side: stands });
-      lost!.push({ ...whole, side: contains(says, gives) ? stands : other(stands) });
+      const { side, by } = choose?.(all.put.filter((one) => one.side === 'theirs').map((one) => one.place.unit.id)) ?? { side: stands, by: '' };
+      const says = reads(strand, { ...all, side }, side);
+      const gives = reads(strand, { ...all, side: other(side) }, other(side));
+      const whole = { ...all, put: new Set(all.put), side };
+      won.push(whole);
+      if (!contains(says, gives)) {
+        lost.set(whole, by);
+        authors.add(by);
+      }
     }
-    const fits = layOut(strand, won!, stands, workOn(right));
-    const fitsToo = layOut(strand, lost!, stands, workOn(wished));
-    if (!fits || !fitsToo) left = true;
-    if (fitsToo && lost!.some(({ side }) => side !== stands)) wishes = true;
+    if (!layOut(strand, won, stands, workOn(right))) left = true;
+    plans.push({ strand, won, lost });
   }
 
   const carry = (all: Map<Line, Work>): Uint8Array | null => {
@@ -598,9 +608,18 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
         if (!line.both && work.out.size && !texts.get(name)!.length) clear(texts.get(name)!);
       }
     }));
-    const whole = all === wished ? Y.encodeStateAsUpdate(doc) : change;
+    const whole = all === right ? change : Y.encodeStateAsUpdate(doc);
     doc.destroy();
     return whole;
   };
-  return done({ change: carry(right), wished: wishes ? carry(wished) : null, left });
+  const alternatives = new Map<string, Uint8Array>();
+  for (const author of authors) {
+    const wished = new Map<Line, Work>();
+    for (const { strand, won, lost } of plans) {
+      const choices = won.map((whole) => lost.get(whole) === author ? { ...whole, side: other(whole.side) } : whole);
+      if (!layOut(strand, choices, stands, workOn(wished))) left = true;
+    }
+    alternatives.set(author, carry(wished)!);
+  }
+  return done({ change: carry(right), wished: alternatives.get('') ?? null, ...(choose ? { alternatives } : {}), left });
 }

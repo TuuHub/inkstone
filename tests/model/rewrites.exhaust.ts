@@ -38,6 +38,47 @@ for (const counted of [false, true]) {
     const together = remarks.bringTogether.bind(remarks);
     remarks.bringTogether = (...args: unknown[]) => { compared += 1; return together(...args); };
     await settled(a, b, c);
+    for (const which of ['successive', 'different', 'both']) {
+      const id = a.sync.createPost({ title: 'Rain' });
+      const doc = await a.text(id);
+      write(doc, first);
+      write(doc, 'A boat crossed the lake.');
+      a.sync.hurry();
+      await settled(a, b, c);
+      const far = await b.text(id);
+      const third = await c.text(id);
+      await until(() => words(far) === words(doc) && words(third) === words(doc));
+      const done = a.sync.compose(id);
+      const now = Date.now();
+      setSystemTime(now - (which === 'both' ? 5000 : 20000));
+      swap('on the roof', one)(doc);
+      if (which !== 'successive') swap('lake', 'sea', 1)(doc);
+      setSystemTime(now - 30000);
+      swap('on the roof', 'against the window')(far);
+      setSystemTime();
+      b.sync.hurry();
+      await until(() => words(third).includes('window'));
+      setSystemTime(now - 10000);
+      if (which === 'successive') swap('against the window', 'under the bridge')(third);
+      else swap('lake', 'river', 1)(third);
+      setSystemTime();
+      c.sync.hurry();
+      await settled(b, c);
+      done();
+      a.sync.hurry();
+      await settled(a, b, c);
+      const text = at.text(id);
+      await until(() => [doc, far, third].every((d) => words(d) === text));
+      const beside = at.store.by('remark', 'body', id).filter(({ edit, closed }: any) => edit && !closed);
+      const wanted = which === 'successive' ? 'under the bridge' : one;
+      const water = which === 'successive' ? 'lake' : which === 'both' ? 'sea' : 'river';
+      if (text !== first.replace('on the roof', wanted) + `|A boat crossed the ${water}.`) wrong.add('wrong-time');
+      const notes = new Map(beside.map(({ edit, by }: any) => [edit.content[0]?.text, by]));
+      if (notes.get(which === 'successive' ? one : 'against the window') !== 'owner'
+        || (which === 'both' && notes.get('river') !== browsers[2].person!.id)
+        || (which === 'different' && notes.get('sea') !== 'owner')) wrong.add('wrong-author');
+      pairs += 1;
+    }
     for (const order of [[a, b], [b, a]]) for (const which of ['same', 'part', 'apart', 'split', 'more', 'between', 'again', 'later']) {
       const id = a.sync.createPost({ title: 'Rain' });
       const doc = await a.text(id);
