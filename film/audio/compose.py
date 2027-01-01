@@ -264,9 +264,8 @@ for at, seconds, loud in [
 ]:
     put(whoosh(seconds), at, loud)
 
-put(scratch(1.33), T['stroke']['from'], 0.085, -0.25)
-put(scratch(0.44), T['stroke']['from'] + 1.4, 0.06, -0.15)
-put(scratch(0.7), T['stroke']['from'] + 1.85, 0.075, 0.2)
+for (start, end), gain, side in zip(T['stroke']['lines'], (0.085, 0.06, 0.075), (-0.25, -0.15, 0.2)):
+    put(scratch(end - start), start, gain, side)
 
 # --- Together -------------------------------------------------------------------------
 

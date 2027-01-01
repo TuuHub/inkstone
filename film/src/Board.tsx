@@ -2,18 +2,8 @@
 
 import { along, pop, settle, soft, T } from './lib.ts';
 import { At, Icon, type IconName } from './parts.tsx';
-import { through, upTo, written, type Point } from './path.ts';
-
-/** The ridge of the hill on the cover, by hand. */
-export const RIDGE = through([
-  [150, 470], [215, 425], [262, 405], [318, 322], [352, 300], [378, 318], [424, 262], [462, 250], [500, 292],
-  [546, 300], [580, 352], [622, 362], [668, 404], [722, 418], [790, 466],
-]);
-export const MIST = through([[230, 452], [300, 432], [352, 456], [428, 430], [500, 458], [566, 436], [632, 452], [700, 440]]);
-const SUN = through(Array.from({ length: 14 }, (_, i): Point => {
-  const a = -Math.PI / 2 + (i / 12) * Math.PI * 2;
-  return [660 + Math.cos(a) * 34, 268 + Math.sin(a) * 34];
-}));
+import { written } from './path.ts';
+import { pencil } from './strokes.ts';
 
 const NOTES = [
   { x: 170, name: 'Idea', under: 'A hill in fog', tone: '#fbecb5' },
@@ -37,17 +27,15 @@ function Tool({ name }: { name: IconName }) {
 }
 
 export function Board({ t, chrome }: { t: number; chrome: number }) {
-  const ridge = upTo(RIDGE, along(t, T.stroke.from, T.stroke.from + 1.35, soft));
-  const mist = upTo(MIST, along(t, T.stroke.from + 1.4, T.stroke.from + 1.85, soft));
-  const sun = upTo(SUN, along(t, T.stroke.from + 1.85, T.stroke.to, soft));
+  const [ridge, mist, sun] = pencil(t, soft).shown;
   const tool = t < T.stroke.from - 0.4 ? 'select' : t < T.stroke.to + 0.1 ? 'pencil' : 'select';
   return (
     <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 800, background: 'var(--ground)', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgb(38 37 35 / 0.22) 0.9px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
       <svg width="1280" height="800" style={{ position: 'absolute', inset: 0 }} fill="none" stroke="var(--ink)" strokeLinecap="round" strokeLinejoin="round">
-        {t > T.stroke.from && <path d={written(ridge.shown)} strokeWidth="3" />}
-        {t > T.stroke.from + 1.4 && <path d={written(mist.shown)} strokeWidth="2" opacity="0.5" />}
-        {t > T.stroke.from + 1.85 && <path d={written(sun.shown)} strokeWidth="2.5" stroke="#d76a12" />}
+        {ridge && <path d={written(ridge)} strokeWidth="3" />}
+        {mist && <path d={written(mist)} strokeWidth="2" opacity="0.5" />}
+        {sun && <path d={written(sun)} strokeWidth="2.5" stroke="#d76a12" />}
         {T.joins.map((from, i) => {
           const p = along(t, from, from + 0.45);
           const x = 336 + i * 270;

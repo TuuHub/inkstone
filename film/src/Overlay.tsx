@@ -5,8 +5,7 @@ import { noise2D } from './noise.ts';
 import { onScreen, type Camera } from './camera.ts';
 import { along, clamp, during, glide, mix, pop, settle, soft, T, typed } from './lib.ts';
 import { Icon, type IconName, PEOPLE, type Person } from './parts.tsx';
-import { RIDGE } from './Board.tsx';
-import { upTo } from './path.ts';
+import { pencil } from './strokes.ts';
 import { inBoard, inFirst, inSecond } from './world.ts';
 
 type Spot = [number, number];
@@ -195,7 +194,7 @@ export function Hands({ t, camera }: { t: number; camera: Camera }) {
   const drawing = t > T.stroke.from - 0.6 && t < T.stroke.to + 0.5;
   const [sx, sy] = t < T.stroke.from
     ? walk(t, camera, [{ t: T.stroke.from - 0.6, at: screen(700, 1000) }, { t: T.stroke.from, at: board(150, 470) }])
-    : onScreen(camera, inBoard(...(t < T.stroke.from + 1.35 ? upTo(RIDGE, along(t, T.stroke.from, T.stroke.from + 1.35)).end : upTo([[230, 452], [700, 440], [694, 268], [660, 234]], along(t, T.stroke.from + 1.4, T.stroke.to)).end)));
+    : onScreen(camera, inBoard(...pencil(t, soft).tip));
 
   return (
     <>
