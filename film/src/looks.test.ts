@@ -23,6 +23,11 @@ const purple = ([r, g, b]: number[]) => {
   return at > 232 && at < 335 && strength > 0.2;
 };
 
+test('the edge of a window lies inside what the window cuts off', async () => {
+  const edge = /\.edge \{([^}]*)\}/u.exec(await Bun.file(`${import.meta.dir}/film.css`).text())![1];
+  expect(edge).toContain('inset: 0;');
+});
+
 test('there is no purple in the film', async () => {
   const found: string[] = [];
   for (const [name, text] of await sources()) {
