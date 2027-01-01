@@ -251,8 +251,8 @@ put(noises, drop(), T['drop'] - 0.01, 0.2)
 put(noises, drop(), T['ring'] - 0.01, 0.17)
 put(noises, whoosh(1.4), T['ring'] + 0.35, 0.03)
 put(noises, drop(), T['ring'] + 1.24, 0.15, -0.2)
-put(noises, drop(), T['line'] + 0.5, 0.06, -0.4)
-put(noises, drop(), T['address'] + 0.5, 0.06, -0.25)
+for at, side in zip(T['ripples'], (-0.4, -0.25)):
+    put(noises, drop(), at, 0.06, side)
 
 for said, start, end, loud in [
     (T['title']['text'], T['title']['from'], T['title']['to'], 0.06),

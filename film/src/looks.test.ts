@@ -50,3 +50,13 @@ test('the letters are all without serifs', async () => {
   const found = (await sources()).filter(([, text]) => /source serif|var\(--serif\)|(?<!sans-)\bserif['";]/iu.test(text)).map(([name]) => name);
   expect(found).toEqual([]);
 });
+
+test('what is heard to fall into the stone is seen to', async () => {
+  const read = (path: string) => Bun.file(`${import.meta.dir}/${path}`).text();
+  expect(await read('../audio/compose.py')).toMatch(/T\['ripples'\].*\n\s*put\(noises, drop\(\), at,/u);
+  expect(await read('End.tsx')).toMatch(/T\.ripples\[0\]! - T\.ring.*T\.ripples\[1\]! - T\.ring/u);
+});
+
+test('the stone is given to the card again when it is another stone', async () => {
+  expect(await Bun.file(`${import.meta.dir}/shaders.tsx`).text()).toContain('if (held.current !== stone)');
+});

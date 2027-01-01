@@ -68,6 +68,8 @@ export interface Poured {
 export function Inkstone({ time, drop, x, y, reach, level, much, rain, stir, taps, style }: Poured & { style?: CSSProperties }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const made = useRef<ReturnType<typeof program>>(null);
+  /** The picture the card holds, which is not the other one's once night and day change places. */
+  const held = useRef<HTMLImageElement>(null);
   const night = useNight();
   const [stone, setStone] = useState<HTMLImageElement>();
   const [wait] = useState(() => delayRender('the stone'));
@@ -81,9 +83,10 @@ export function Inkstone({ time, drop, x, y, reach, level, much, rain, stir, tap
   const fallen = taps.flat().join();
   useLayoutEffect(() => {
     if (!stone) return;
-    if (!made.current) {
-      made.current = program(canvas.current!, 'webgl2', WATER_VERTEX, WATER_FRAGMENT, 'corner');
-      const { gl } = made.current;
+    made.current ??= program(canvas.current!, 'webgl2', WATER_VERTEX, WATER_FRAGMENT, 'corner');
+    const { gl, of } = made.current;
+    if (held.current !== stone) {
+      held.current = stone;
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -91,7 +94,6 @@ export function Inkstone({ time, drop, x, y, reach, level, much, rain, stir, tap
       gl.generateMipmap(gl.TEXTURE_2D);
       for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
-    const { gl, of } = made.current;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform3f(of('place'), x * pixel, gl.drawingBufferHeight - y * pixel, reach * pixel);
     for (const [name, value] of Object.entries({ rain, time, drop, much, level, full: 0, mark_: 0, night: Number(night) })) gl.uniform1f(of(name), value);
