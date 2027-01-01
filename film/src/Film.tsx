@@ -70,7 +70,7 @@ export function Film({ night }: { night: boolean }) {
         <div className="film" style={{ width: 1920, height: 1080, transform: `scale(${width / 1920})`, transformOrigin: '0 0', colorScheme: night ? 'dark' : 'light' }}>
           <Stage t={t} camera={camera} />
           <Bloom t={t} camera={camera} />
-          {/* The world leans as one, hands and all, so that what is pointed at stays under the pointer. */}
+          {/* The world leans as one, so that what is pointed at stays under the pointer. */}
           <div style={{ position: 'absolute', inset: 0, ...leanStyle(lean) }}>
             {t >= T.gather && (
               <div className="plane" style={{ transform: plane, opacity: 1 - inside }}>
@@ -84,10 +84,13 @@ export function Film({ night }: { night: boolean }) {
                 <Window t={t} lean={lean} of={SECOND} mid={inSecond(640, 400)} camera={camera}><Second t={t} /></Window>
               </div>
             )}
-            <Hands t={t} camera={camera} />
           </div>
           <Said t={t} />
           <Ways t={t} />
+          {/* A pointer is over all it can point to, the switch of the ways too, and leans with the world. */}
+          <div style={{ position: 'absolute', inset: 0, ...leanStyle(lean) }}>
+            <Hands t={t} camera={camera} />
+          </div>
           <Search t={t} />
           <Drop t={t} camera={camera} />
           <End t={t} />

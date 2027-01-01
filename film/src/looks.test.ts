@@ -60,3 +60,8 @@ test('what is heard to fall into the stone is seen to', async () => {
 test('the stone is given to the card again when it is another stone', async () => {
   expect(await Bun.file(`${import.meta.dir}/shaders.tsx`).text()).toContain('if (held.current !== stone)');
 });
+
+test('a pointer is drawn over the switch it goes to', async () => {
+  const film = await Bun.file(`${import.meta.dir}/Film.tsx`).text();
+  expect(film.indexOf('<Hands ')).toBeGreaterThan(film.indexOf('<Ways '));
+});
