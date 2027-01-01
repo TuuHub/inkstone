@@ -5,7 +5,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import * as Y from 'yjs';
 
 import { contains } from '../../../merge/src/index.ts';
-import { lostIn, overruledBy, takesAway } from '../../../merge/src/yjs.ts';
+import { changeIn, lostIn, overruledBy, takesAway } from '../../../merge/src/yjs.ts';
 import { below, hasSteps, ID, isBody, isByHand, isField, isPerson, isWritable, LENT, MAIN, NEW, NEW_REMARK, NEW_SETTINGS, NEW_SPACE, onlyMoves, OWNER, postOfBody, readFields, SETTINGS, TRASH_DAYS, TX, type ModelName, type Models, type Post, type Remark, type Settings, type Space } from '../shared/model.ts';
 import { mergeRecord, pick, rebase } from '../shared/merge.ts';
 import { givenName, nameTaken } from '../shared/spaces.ts';
@@ -796,6 +796,37 @@ export class Store {
     return parts.length ? Y.mergeUpdates(parts) : null;
   }
 
+  /** When two took out the same letters, what both had and who changed it. */
+  commonText(body: string, rev: number, data: Uint8Array): { state: Uint8Array; by: string; at: string } | null {
+    let { ds } = Y.decodeUpdate(data);
+    if (!ds.clients.size) return null;
+    const since = this.db.query<{ data: Uint8Array; by: string; at: string }, [string, number]>(
+      'SELECT data, by, at FROM body_updates WHERE body = ? AND rev > ? AND at IS NOT NULL ORDER BY rev',
+    ).all(body, rev);
+    // When two stretches overlap, one begins within the other.
+    const beginsIn = (a: typeof ds, b: typeof ds) => [...a.clients].some(([client, cuts]) => cuts.some(({ clock }) => Y.isDeleted(b, Y.createID(client, clock))));
+    const meets = (other: typeof ds) => beginsIn(ds, other) || beginsIn(other, ds);
+    let state: Uint8Array | null = null;
+    for (const change of since) {
+      const other = Y.decodeUpdate(change.data).ds;
+      if (!meets(other)) continue;
+      if (!state) {
+        state = this.bodyAt(body, rev);
+        if (!state) return null;
+        // An answer may be followed by every deletion there ever was. Count only those new since then.
+        const doc = this.docFrom(state);
+        try {
+          const added = changeIn(doc, () => Y.applyUpdate(doc, data));
+          if (!added) return null;
+          ds = Y.decodeUpdate(added).ds;
+        } finally { doc.destroy(); }
+        if (!meets(other)) continue;
+      }
+      return { state, by: change.by, at: change.at };
+    }
+    return null;
+  }
+
   doc(body: string): Y.Doc {
     return this.docFrom(this.body(body).state);
   }
@@ -869,8 +900,7 @@ export class Store {
       WHERE at IS NOT NULL ORDER BY at DESC, rev DESC LIMIT 1`).get(body);
   }
   /** Whether something written at `at` is older than what the latest hand in a text wrote. Nothing an agent wrote stands over a person's words. */
-  older(body: string, at: string): boolean {
-    const last = this.lastHand(body);
+  older(body: string, at: string, last = this.lastHand(body)): boolean {
     return last !== null && isPerson(last.by) && Date.parse(at) + AT_ONCE_MS < Date.parse(last.at);
   }
 

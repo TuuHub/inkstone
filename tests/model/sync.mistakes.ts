@@ -36,5 +36,19 @@ export default {
     { model: 'sync.tear.ts', file: SYNC, right: 'if (missing.length > 2 && (', wrong: 'if ((frame.data.length > 2 || !frame.rev) && missing.length > 2 && (', finds: 'nothing-is-lost' },
     // Whoever sees a post is let write in it.
     { model: 'sync.tear.ts', file: APP, right: "if (there && kind !== BODY.ask && !writes) line.send", wrong: "if (there && kind !== BODY.ask && !takes) line.send", finds: 'a-right-taken-away-stays-taken' },
+    // A change of words goes without the revision it was written on.
+    { model: 'rewrites.exhaust.ts', file: SYNC, right: 'rev: text.began.rev, at: meta?.at', wrong: 'rev: 0, at: meta?.at', finds: 'words-run-together' },
+    // The server does not notice that somebody else wrote in the meantime.
+    { model: 'rewrites.exhaust.ts', file: APP, right: 'frame.rev < store.revOf(body)', wrong: 'frame.rev > store.revOf(body)', finds: 'missing-alternative' },
+    // The earlier wording is overlooked while it is still waiting for the disk.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/ink.ts', right: 'if (at && this.wells.has(body))', wrong: 'if (!at && this.wells.has(body))', finds: 'words-run-together' },
+    // The disk forgets when the first wording was written.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/ink.ts', right: 'from, by, at, parts: []', wrong: 'from, by, parts: []', finds: 'wrong-time' },
+    // Only the beginning of one of the two stretches is checked.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/store.ts', right: 'beginsIn(ds, other) || beginsIn(other, ds)', wrong: 'beginsIn(ds, other)', finds: 'missing-alternative' },
+    // A deletion already known on all sides is taken for a new one.
+    { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/store.ts', right: 'ds = Y.decodeUpdate(added).ds;', wrong: 'ds = Y.decodeUpdate(data).ds;', finds: 'old-deletion' },
+    // The last person to write anywhere gets credit for the words that gave way.
+    { model: 'rewrites.exhaust.ts', file: APP, right: 'me.id, line, other ?? undefined)', wrong: 'me.id, line)', finds: 'wrong-author' },
   ],
 } satisfies Mistakes;
