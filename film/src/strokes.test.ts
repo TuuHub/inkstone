@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 
+import { soft as ease } from './ease.ts';
 import { LINES, pencil } from './strokes.ts';
-
-const ease = (v: number) => v * v * (3 - 2 * v);
 
 test('the pencil is at the end of the line it draws', () => {
   for (const [i, { from, to }] of LINES.entries()) {

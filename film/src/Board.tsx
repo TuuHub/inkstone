@@ -6,9 +6,9 @@ import { written } from './path.ts';
 import { pencil } from './strokes.ts';
 
 const NOTES = [
-  { x: 170, name: 'Idea', under: 'A hill in fog', tone: '#fbecb5' },
-  { x: 440, name: 'Draft', under: 'Two days, three people', tone: '#d5e6fb' },
-  { x: 710, name: 'Publish', under: 'Friday morning', tone: '#d3efd9' },
+  { x: 170, name: 'Idea', under: 'A hill in fog', tone: '#f0c543' },
+  { x: 440, name: 'Draft', under: 'Two days, three people', tone: '#5ea5f3' },
+  { x: 710, name: 'Publish', under: 'Friday morning', tone: '#51c672' },
 ];
 const BARS = [0.34, 0.52, 0.41, 0.68, 0.6, 0.86, 1];
 const TOOLS: IconName[] = ['plus', 'select', 'rect', 'oval', 'line', 'pencil', 'textTool', 'undo', 'redo'].map((n) => n as IconName);
@@ -31,7 +31,7 @@ export function Board({ t, chrome }: { t: number; chrome: number }) {
   const tool = t < T.stroke.from - 0.4 ? 'select' : t < T.stroke.to + 0.1 ? 'pencil' : 'select';
   return (
     <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 800, background: 'var(--ground)', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgb(38 37 35 / 0.22) 0.9px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgb(255 253 249 / 0.14) 0.9px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
       <svg width="1280" height="800" style={{ position: 'absolute', inset: 0 }} fill="none" stroke="var(--ink)" strokeLinecap="round" strokeLinejoin="round">
         {ridge && <path d={written(ridge)} strokeWidth="3" />}
         {mist && <path d={written(mist)} strokeWidth="2" opacity="0.5" />}
@@ -50,8 +50,9 @@ export function Board({ t, chrome }: { t: number; chrome: number }) {
       {NOTES.map(({ x, name, under, tone }, i) => {
         const p = pop(t, T.notes[i]!, 0.5, 0.66);
         return p > 0 ? (
-          <div key={name} style={{ position: 'absolute', left: x, top: 522, width: 162, height: 128, borderRadius: 6, background: tone, boxShadow: '0 8px 20px rgb(38 37 35 / 0.1)', opacity: Math.min(1, p * 1.6), transform: `scale(${0.6 + p * 0.4}) rotate(${(1 - p) * -7 + [-1.2, 0.8, -0.6][i]!}deg)`, padding: '20px 18px' }}>
-            <div style={{ font: '650 22px/30px var(--sans)' }}>{name}</div>
+          <div key={name} style={{ position: 'absolute', left: x, top: 522, width: 162, height: 128, borderRadius: 8, background: 'var(--raise)', boxShadow: 'var(--shadow)', opacity: Math.min(1, p * 1.6), transform: `scale(${0.6 + p * 0.4}) rotate(${(1 - p) * -7 + [-1.2, 0.8, -0.6][i]!}deg)`, padding: '20px 18px' }}>
+            <div style={{ width: 8, height: 8, borderRadius: 4, background: tone, marginBottom: 10 }} />
+            <div style={{ font: '600 21px/28px var(--sans)' }}>{name}</div>
             <div style={{ font: '450 14px/20px var(--sans)', color: 'var(--ink-2)', marginTop: 6 }}>{under}</div>
           </div>
         ) : null;

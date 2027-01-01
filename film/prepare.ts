@@ -1,5 +1,5 @@
 // Puts into public/ what the film is made of. The pictures and letters are the
-// repository's own, so that nothing lies here twice; the grain of the paper is made.
+// repository's own, so that nothing lies here twice; a fine grain is made.
 
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,11 +13,11 @@ const fonts = join(here, '../node_modules/@fontsource-variable');
 for (const from of [
   join(here, '../demo/landing/hill-2400.webp'),
   ...['books.jpg', 'cabin.jpg', 'rings.jpg', 'tea.jpg'].map((name) => join(here, '../demo/media', name)),
-  join(fonts, 'inter/files/inter-latin-wght-normal.woff2'),
-  ...['normal', 'italic'].map((style) => join(fonts, `source-serif-4/files/source-serif-4-latin-opsz-${style}.woff2`)),
+  ...['normal', 'italic'].map((style) => join(fonts, `inter/files/inter-latin-opsz-${style}.woff2`)),
+  join(fonts, 'geist-mono/files/geist-mono-latin-wght-normal.woff2'),
 ]) copyFileSync(from, join(into, from.split('/').at(-1)!));
 
-/** A grey picture of fine chance, the same each time. */
+/** A picture of fine chance about the middle grey, the same each time. */
 function grain(side: number): Uint8Array {
   let seed = 7;
   const next = () => { seed = (seed * 48_271) % 2_147_483_647; return seed / 2_147_483_647; };
@@ -25,7 +25,7 @@ function grain(side: number): Uint8Array {
   for (let y = 0; y < side; y += 1) {
     for (let x = 1; x <= side; x += 1) {
       const far = Math.sqrt(-2 * Math.log(next())) * Math.cos(2 * Math.PI * next());
-      rows[y * (side + 1) + x] = Math.max(0, 255 - Math.round(Math.abs(far) * 5.5));
+      rows[y * (side + 1) + x] = Math.max(0, Math.min(255, 128 + Math.round(far * 26)));
     }
   }
   const part = (name: string, data: Uint8Array) => {

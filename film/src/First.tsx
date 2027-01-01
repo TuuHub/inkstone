@@ -1,10 +1,11 @@
 // The first window: a post is written, put out, and is a page of one's own site.
 
+import type { CSSProperties } from 'react';
 import { Img, staticFile } from 'remotion';
 
 import { Header, Sidebar } from './Shell.tsx';
 import { along, mix, pop, settle, T, typed } from './lib.ts';
-import { At, Avatar, Icon, type IconName } from './parts.tsx';
+import { At, Avatar, Icon, type IconName, Ring } from './parts.tsx';
 
 const LEAD = 'Some words are only for you. Some are for the world.';
 const MORE = 'Inkstone is one home for both.';
@@ -32,11 +33,26 @@ export function First({ t }: { t: number }) {
 
   /** Of a thing that stands so in the app and so on the site. */
   const move = (from: number, to: number) => mix(from, to, out);
+  /** The paper comes under the title, and the title turns from light to ink on it. */
+  const paper = along(t, T.assemble, T.assemble + 0.55);
+  const inked = along(t, T.assemble + 0.12, T.assemble + 0.5) * 100;
+  const ink = `color-mix(in oklab, var(--ink) ${inked}%, #fff)`;
+  const quiet = `color-mix(in oklab, var(--ink) ${inked}%, #8a8f98)`;
+  const cut = Math.max(0, T.title.text.indexOf('editor'));
+  const intro = pop(t, T.title.from - 0.35, 0.55, 0.7) * (1 - along(t, T.assemble - 0.35, T.assemble));
   const slash = t >= T.slash && t < T.picture ? along(t, T.slash, T.slash + 0.25, settle) : 0;
   const chosen = Math.max(0, Math.min(1, Math.floor((t - T.slash - 0.3) / 0.22)));
 
   return (
-    <div className="window" style={{ background: `color-mix(in oklab, var(--page) ${out * 100}%, var(--ground))`, borderRadius: 14, opacity: 1, boxShadow: `0 ${40 * here}px ${110 * here}px rgb(38 37 35 / ${0.16 * here}), 0 0 0 1px rgb(38 37 35 / ${0.08 * here})`, ...(here < 0.001 ? { background: 'transparent', overflow: 'visible' } : {}) }}>
+    <div className="window" style={{ background: `color-mix(in oklab, color-mix(in oklab, var(--page) ${out * 100}%, var(--ground)) ${paper * 100}%, transparent)`, borderRadius: 14, boxShadow: `0 50px 140px rgb(0 0 0 / ${0.7 * here})`, ...(here < 0.001 ? { overflow: 'visible' } : {}) }}>
+      <div className="edge" style={{ opacity: here, zIndex: 20 }} />
+      {intro > 0.01 && (
+        <div className="panel" style={{ position: 'absolute', left: 439, top: 66, height: 22, padding: '0 9px 0 7px', borderRadius: 11, display: 'flex', alignItems: 'center', gap: 5, font: '500 9.5px/14px var(--sans)', opacity: Math.min(1, intro * 1.4), transform: `translateY(${(1 - intro) * 7}px)` }}>
+          <Ring size={10} colour="#f7f8f8" />
+          Introducing Inkstone
+          <span style={{ color: '#8a8f98' }}>→</span>
+        </div>
+      )}
       {/* The page of the app, which grows over the whole window. */}
       <div className="sheet" style={{ left: move(249, 0), top: move(9, 0), width: move(1022, 1280), height: move(782, 800), borderRadius: move(12, 0), opacity: along(t, T.assemble + 0.1, T.assemble + 0.9) }} />
       {app > 0.001 && (
@@ -57,20 +73,21 @@ export function First({ t }: { t: number }) {
       {site > 0 && (
         <div style={{ position: 'absolute', inset: 0, opacity: site, transform: `translateY(${(1 - site) * -18}px)` }}>
           <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 50, borderBottom: '1px solid var(--line)', background: 'var(--ground)' }} />
-          {['#e8695f', '#e8b94a', '#5fbf6a'].map((c, i) => <At key={c} x={20 + i * 20} y={19} w={12} h={12} style={{ borderRadius: 6, background: c }} />)}
+          {[0, 1, 2].map((i) => <At key={i} x={20 + i * 20} y={19} w={12} h={12} style={{ borderRadius: 6, background: 'var(--line-2)' }} />)}
           <At x={420} y={10} w={440} h={30} style={{ justifyContent: 'center', borderRadius: 9, background: 'var(--page)', boxShadow: 'var(--shadow-edge)', color: 'var(--ink-2)', font: 'var(--font-ui)' }}><Icon name="lock" small />yourname.com/your-next-editor</At>
-          <At x={200} y={82} style={{ font: '600 19px/28px var(--serif)' }}>Your Name</At>
+          <At x={200} y={82} style={{ font: '720 19px/28px var(--sans)', letterSpacing: '-0.015em' }}>Your Name</At>
           <At x={920} y={86} w={160} style={{ justifyContent: 'flex-end', gap: 26, color: 'var(--ink-2)' }}><span>Writing</span><span>About</span></At>
           <div style={{ position: 'absolute', left: 200, top: 124, width: 880, height: 1, background: 'var(--line)' }} />
         </div>
       )}
 
       {/* The title: the one thing that is there from the first moment to the last. */}
-      <div className="words title" style={{ left: move(440, 200), top: move(99, 162), fontSize: move(28, 46), lineHeight: '36px', whiteSpace: 'nowrap', opacity: 1 - along(t, T.morph + 0.2, T.morph + 0.6), filter: `blur(${along(t, T.morph + 0.2, T.morph + 0.6) * 5}px)` }}>
-        {title}
-        {typingTitle && <span className="caret" style={{ opacity: t < T.title.to && t > T.title.from ? 1 : Number(blink) }} />}
+      <div className="words title" style={{ left: move(440, 200), top: move(99, 162), fontSize: move(28, 46), lineHeight: '36px', whiteSpace: 'nowrap', color: ink, opacity: 1 - along(t, T.morph + 0.2, T.morph + 0.6), filter: `blur(${along(t, T.morph + 0.2, T.morph + 0.6) * 5}px)` }}>
+        {title.slice(0, cut)}
+        <span style={{ color: quiet }}>{title.slice(cut)}</span>
+        {typingTitle && <span className="caret" style={{ '--caret': ink, opacity: t < T.title.to && t > T.title.from ? 1 : Number(blink) } as CSSProperties} />}
       </div>
-      <div className="words" style={{ left: move(440, 200), top: move(99, 162), fontFamily: 'var(--serif)', fontWeight: 600, fontSize: move(30, 50), lineHeight: '36px', letterSpacing: '-0.015em', whiteSpace: 'nowrap', opacity: along(t, T.morph + 0.45, T.morph + 0.95), filter: `blur(${(1 - along(t, T.morph + 0.45, T.morph + 0.95)) * 5}px)` }}>
+      <div className="words" style={{ left: move(440, 200), top: move(99, 162), fontFamily: 'var(--sans)', fontWeight: 740, fontSize: move(30, 50), lineHeight: '36px', letterSpacing: '-0.032em', whiteSpace: 'nowrap', opacity: along(t, T.morph + 0.45, T.morph + 0.95), filter: `blur(${(1 - along(t, T.morph + 0.45, T.morph + 0.95)) * 5}px)` }}>
         {T.title.text}
       </div>
 
@@ -90,8 +107,8 @@ export function First({ t }: { t: number }) {
       </p>
 
       {picture > 0 && (
-        <div style={{ position: 'absolute', left: move(440, 200), top: move(270, 308), width: move(632, 880), height: move(PICTURE - 18, 262), borderRadius: 10, overflow: 'hidden', opacity: Math.min(1, picture * 1.4), transform: `translateY(${(1 - picture) * 26}px) scale(${0.97 + picture * 0.03})` }}>
-          <Img src={staticFile('hill-2400.webp')} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${mix(78, 62, along(t, T.picture, T.gather))}% 56%`, transform: `scale(${mix(1.14, 1.02, along(t, T.picture, T.gather + 1))})`, transformOrigin: '70% 55%' }} />
+        <div style={{ position: 'absolute', left: move(440, 200), top: move(270, 308), width: move(632, 880), height: move(PICTURE - 18, 262), borderRadius: 10, overflow: 'hidden', mixBlendMode: 'screen', opacity: Math.min(1, picture * 1.4), transform: `translateY(${(1 - picture) * 26}px) scale(${0.97 + picture * 0.03})` }}>
+          <Img src={staticFile('hill-2400.webp')} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'invert(1) grayscale(1) contrast(1.12) brightness(0.9)', objectPosition: `${mix(78, 62, along(t, T.picture, T.gather))}% 56%`, transform: `scale(${mix(1.14, 1.02, along(t, T.picture, T.gather + 1))})`, transformOrigin: '70% 55%' }} />
         </div>
       )}
 

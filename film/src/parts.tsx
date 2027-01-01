@@ -15,16 +15,16 @@ export function At({ x, y, w, h, className = '', style, children }: Place & { cl
 /** The ring of the logo (public/icon.svg). */
 const RING = 'M16 2a14 14 0 1 0 0 28 14 14 0 0 0 0-28Zm1.2 1.9a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z';
 
-export function Ring({ size, style }: { size: number; style?: CSSProperties }) {
+export function Ring({ size, style, colour = 'var(--ink)' }: { size: number; style?: CSSProperties; colour?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" style={style}>
-      <path fillRule="evenodd" fill="var(--ink)" d={RING} />
+      <path fillRule="evenodd" fill={colour} d={RING} />
     </svg>
   );
 }
 
 export const PEOPLE = {
-  ada: { name: 'Ada', colour: '#262523' },
+  ada: { name: 'Ada', colour: '#5c5954' },
   moss: { name: 'Moss', colour: '#2279dc' },
   wren: { name: 'Wren', colour: '#d76a12' },
   claude: { name: 'Claude', colour: '#279f50' },

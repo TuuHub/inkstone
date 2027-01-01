@@ -16,9 +16,12 @@ function Signs({ p, wide, children }: { p: number; wide: number; children: React
 const NEW = 'Add the photos from the hills';
 const NAME = (who: Person) => ({ color: PEOPLE[who].colour });
 
+/** Around the board: 1 while the film is inside it. */
+export const insideBoard = (t: number): number => along(t, T.dive + 0.6, T.dive + 2.1) * (1 - along(t, T.rise - 0.1, T.rise + 1));
+
 export function Second({ t }: { t: number }) {
-  /** Around the board: 1 while the film is inside it. */
-  const inside = along(t, T.dive + 0.6, T.dive + 2.1) * (1 - along(t, T.rise - 0.1, T.rise + 1));
+  const inside = insideBoard(t);
+  const around = 1 - inside;
   const md = along(t, T.markdown, T.markdown + 0.45, settle) * (1 - along(t, T.rich, T.rich + 0.45, settle));
   const raw = along(t, T.source, T.source + 0.45, settle) * (1 - along(t, T.rich, T.rich + 0.45, settle));
   const line = typed(NEW, t, T.typing.from, T.typing.to);
@@ -41,7 +44,9 @@ export function Second({ t }: { t: number }) {
   );
 
   return (
-    <div className="window" style={{ borderRadius: 14, boxShadow: '0 40px 110px rgb(38 37 35 / 0.16), 0 0 0 1px rgb(38 37 35 / 0.08)' }}>
+    <div className="window" style={{ borderRadius: 14, overflow: 'visible', background: `color-mix(in oklab, var(--ground) ${around * 100}%, transparent)`, boxShadow: `0 50px 140px rgb(0 0 0 / ${0.7 * around})` }}>
+      <div className="edge" style={{ opacity: around, zIndex: 20 }} />
+      <div style={{ opacity: around }}>
       <div className="sheet" style={{ left: 249, top: 9, width: 1022, height: 782, borderRadius: 12 }} />
       <Sidebar />
       <Header
@@ -123,8 +128,10 @@ export function Second({ t }: { t: number }) {
         </div>
       )}
 
-      {/* The board, as its post holds it. From inside it is all there is. */}
-      <div style={{ position: 'absolute', left: BLOCK.x, top: BLOCK.y, width: BLOCK.w, height: BLOCK.h, borderRadius: 10 * (1 - inside), overflow: 'hidden', boxShadow: `0 0 0 ${1 - inside}px var(--line-2)`, opacity: 1 - raw * 0.75 }}>
+      </div>
+
+      {/* The board, as its post holds it. From inside it is all there is, a card lit on the dark. */}
+      <div style={{ position: 'absolute', left: BLOCK.x, top: BLOCK.y, width: BLOCK.w, height: BLOCK.h, borderRadius: 10, overflow: 'hidden', boxShadow: `0 0 0 1px color-mix(in oklab, var(--line-2) ${around * 100}%, rgb(255 255 255 / 0.22)), 0 ${24 * inside}px ${70 * inside}px rgb(0 0 0 / ${0.7 * inside})`, opacity: 1 - raw * 0.75 }}>
         <div style={{ position: 'absolute', transform: `scale(${BOARD_K})`, transformOrigin: '0 0' }}><Board t={t} chrome={inside} /></div>
       </div>
     </div>

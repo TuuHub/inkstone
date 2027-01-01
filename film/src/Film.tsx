@@ -3,26 +3,27 @@
 import { useEffect, useState } from 'react';
 import { AbsoluteFill, Audio, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
-import { cameraAt, onScreen } from './camera.ts';
+import { cameraAt, leanAt, onScreen } from './camera.ts';
 import { Cards, drawnIn, Links } from './Cards.tsx';
 import './film.css';
 import { First } from './First.tsx';
 import { along, clamp, T } from './lib.ts';
 import { Drop, End, Hands, Said, Search, Ways } from './Overlay.tsx';
-import { Second } from './Second.tsx';
+import { insideBoard, Second } from './Second.tsx';
+import { Stage } from './Stage.tsx';
 import { FIRST, inFirst, inSecond, SECOND } from './world.ts';
 
 const FACES = [
-  ['Inter Variable', 'inter-latin-wght-normal.woff2', 'normal'],
-  ['Source Serif Film', 'source-serif-4-latin-opsz-normal.woff2', 'normal'],
-  ['Source Serif Film', 'source-serif-4-latin-opsz-italic.woff2', 'italic'],
+  ['Inter Variable', 'inter-latin-opsz-normal.woff2', 'normal'],
+  ['Inter Variable', 'inter-latin-opsz-italic.woff2', 'italic'],
+  ['Geist Mono Variable', 'geist-mono-latin-wght-normal.woff2', 'normal'],
 ] as const;
 
 function useLetters(): void {
   const [wait] = useState(() => delayRender('letters'));
   useEffect(() => {
     void Promise.all(FACES.map(async ([family, file, style]) => {
-      const face = new FontFace(family, `url(${staticFile(file)})`, { style, weight: '200 900' });
+      const face = new FontFace(family, `url(${staticFile(file)})`, { style, weight: '100 900' });
       await face.load();
       document.fonts.add(face);
     })).then(() => continueRender(wait));
@@ -46,32 +47,40 @@ export function Film() {
   useLetters();
   const camera = cameraAt(t);
   const plane = `translate(${camera.sx - camera.x * camera.z}px, ${camera.sy - camera.y * camera.z}px) scale(${camera.z})`;
+  const [rx, ry] = leanAt(t);
+  const leaning = Math.abs(rx) + Math.abs(ry) > 0.01;
+  /** Inside the board, what lies round it is out of sight. */
+  const inside = insideBoard(t);
 
   return (
     <AbsoluteFill>
       <Audio src={staticFile('score.wav')} />
-      <div className="film" style={{ width: 1920, height: 1080, transform: `scale(${width / 1920})`, transformOrigin: '0 0' }}>
-        {t >= T.gather && (
-          <div className="plane" style={{ transform: plane }}>
-            <div style={{ opacity: clamp(2 - camera.z) }}><Links t={t} /></div>
-            <Cards t={t} />
-          </div>
-        )}
-        <Window t={t} of={FIRST} mid={inFirst(640, 400)} camera={camera}><First t={t} /></Window>
-        {t >= T.gather - 0.1 && (
-          <div style={{ opacity: along(t, T.gather + 0.2, T.gather + 1) }}>
-            <Window t={t} of={SECOND} mid={inSecond(640, 400)} camera={camera}><Second t={t} /></Window>
-          </div>
-        )}
+      <div className="film" style={{ width: 1920, height: 1080, transform: `scale(${width / 1920})`, transformOrigin: '0 0'}}>
+        <Stage t={t} camera={camera} />
+        {/* The world leans as one, hands and all, so that what is pointed at stays under the pointer. */}
+        <div style={{ position: 'absolute', inset: 0, transformOrigin: '960px 660px', transform: leaning ? `perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${1 - (Math.abs(rx) + Math.abs(ry)) * 0.004})` : undefined }}>
+          {t >= T.gather && (
+            <div className="plane" style={{ transform: plane, opacity: 1 - inside }}>
+              <div style={{ opacity: clamp(2 - camera.z) }}><Links t={t} /></div>
+              <Cards t={t} />
+            </div>
+          )}
+          <Window t={t} of={FIRST} mid={inFirst(640, 400)} camera={camera}><First t={t} /></Window>
+          {t >= T.gather - 0.1 && (
+            <div style={{ opacity: along(t, T.gather + 0.2, T.gather + 1) }}>
+              <Window t={t} of={SECOND} mid={inSecond(640, 400)} camera={camera}><Second t={t} /></Window>
+            </div>
+          )}
+          <Hands t={t} camera={camera} />
+        </div>
         <Said t={t} />
         <Ways t={t} />
         <Search t={t} />
-        <Hands t={t} camera={camera} />
         <Drop t={t} camera={camera} />
         <End t={t} />
-        {/* Paper, and light that falls on the middle of it. */}
-        <AbsoluteFill style={{ background: 'radial-gradient(120% 95% at 50% 44%, transparent 55%, rgb(70 60 45 / 0.075))', pointerEvents: 'none' }} />
-        <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: 0.5, mixBlendMode: 'multiply', pointerEvents: 'none' }} />
+        {/* The edges fall into the dark, and a fine grain keeps the dark from banding. */}
+        <AbsoluteFill style={{ background: 'radial-gradient(125% 100% at 50% 46%, transparent 58%, rgb(0 0 0 / 0.42))', pointerEvents: 'none' }} />
+        <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: 0.14, mixBlendMode: 'overlay', pointerEvents: 'none' }} />
       </div>
     </AbsoluteFill>
   );

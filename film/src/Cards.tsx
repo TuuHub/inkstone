@@ -60,7 +60,7 @@ export function drawnIn(t: number, [x, y]: Spot): { dx: number; dy: number; s: n
 
 export function Links({ t }: { t: number }) {
   return (
-    <svg width="1" height="1" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} fill="none" stroke="var(--ink)" strokeLinecap="round">
+    <svg width="1" height="1" style={{ position: 'absolute', left: 0, top: 0, overflow: 'visible' }} fill="none" strokeLinecap="round">
       {LINKS.map(([a, b], i) => {
         const p = along(t, T.gather + 0.9 + i * 0.07, T.gather + 2.1 + i * 0.07);
         if (p <= 0) return null;
@@ -68,7 +68,15 @@ export function Links({ t }: { t: number }) {
         const [ax, ay, bx, by] = [a[0] + m.dx, a[1] + m.dy, b[0] + n.dx, b[1] + n.dy];
         const bend = (i % 2 ? 1 : -1) * 0.14;
         const d = `M${ax} ${ay} Q${(ax + bx) / 2 - (by - ay) * bend} ${(ay + by) / 2 + (bx - ax) * bend} ${bx} ${by}`;
-        return <path key={`${a.join()}-${b.join()}`} d={d} strokeWidth={4.5} opacity={0.34 * Math.min(m.o, n.o)} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />;
+        /** A spark that runs along it, once it is drawn. */
+        const u = (t * 0.42 + i * 0.173) % 1;
+        const along_ = (from: number, over: number, to: number) => (1 - u) ** 2 * from + 2 * (1 - u) * u * over + u ** 2 * to;
+        return (
+          <g key={`${a.join()}-${b.join()}`} opacity={Math.min(m.o, n.o)}>
+            <path d={d} stroke="#fff" strokeWidth={3.6} opacity={0.34} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
+            {p >= 1 && <circle cx={along_(ax, (ax + bx) / 2 - (by - ay) * bend, bx)} cy={along_(ay, (ay + by) / 2 + (bx - ax) * bend, by)} r={9} fill="#f7f8f8" opacity={Math.sin(u * Math.PI)} />}
+          </g>
+        );
       })}
     </svg>
   );
@@ -82,13 +90,13 @@ export function Cards({ t }: { t: number }) {
         if (p <= 0) return null;
         const gone = drawnIn(t, [x + W / 2, y + H / 2]);
         return (
-          <div key={name} style={{ position: 'absolute', left: x, top: y, width: W, height: H, borderRadius: 26, background: 'var(--page)', boxShadow: '0 26px 60px rgb(38 37 35 / 0.13), 0 0 0 2px rgb(38 37 35 / 0.07)', overflow: 'hidden', opacity: Math.min(1, p * 1.5) * gone.o, transform: `translate(${gone.dx}px, ${gone.dy}px) scale(${(0.5 + p * 0.5) * gone.s})` }}>
+          <div key={name} style={{ position: 'absolute', left: x, top: y, width: W, height: H, borderRadius: 26, background: 'linear-gradient(var(--raise), var(--page))', boxShadow: '0 30px 80px rgb(0 0 0 / 0.65), 0 0 0 2.6px rgb(255 255 255 / 0.22)', overflow: 'hidden', opacity: Math.min(1, p * 1.5) * gone.o, transform: `translate(${gone.dx}px, ${gone.dy}px) scale(${(0.5 + p * 0.5) * gone.s})` }}>
             {picture ? <Img src={staticFile(picture)} style={{ display: 'block', width: W, height: 150, objectFit: 'cover' }} /> : null}
             <div style={{ padding: '26px 30px' }}>
               <div style={{ font: '650 34px/42px var(--sans)', letterSpacing: '-0.015em' }}>{name}</div>
-              {(picture ? [0.86] : [0.94, 0.82, 0.9, 0.56]).map((w, k) => <div key={w} style={{ width: `${w * 100}%`, height: 10, borderRadius: 5, marginTop: k ? 18 : 30, background: 'rgb(38 37 35 / 0.1)' }} />)}
+              {(picture ? [0.86] : [0.94, 0.82, 0.9, 0.56]).map((w, k) => <div key={w} style={{ width: `${w * 100}%`, height: 10, borderRadius: 5, marginTop: k ? 18 : 30, background: 'rgb(255 253 249 / 0.15)' }} />)}
             </div>
-            <div style={{ position: 'absolute', left: 30, bottom: 24, display: 'flex', gap: 10, alignItems: 'center', color: 'var(--ink-3)', font: '500 22px/26px var(--sans)', opacity: picture ? 0 : 1 }}><span style={{ zoom: 1.5, display: 'flex' }}><Icon name={icon} /></span>{from}</div>
+            <div style={{ position: 'absolute', left: 30, bottom: 24, display: 'flex', gap: 10, alignItems: 'center', color: 'var(--ink-3)', font: '500 21px/26px var(--mono)', opacity: picture ? 0 : 1 }}><span style={{ zoom: 1.5, display: 'flex' }}><Icon name={icon} /></span>{from}</div>
           </div>
         );
       })}

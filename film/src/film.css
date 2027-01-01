@@ -3,9 +3,9 @@
 
 @import '../../packages/ui/src/tokens.css';
 
-:root { color-scheme: light; --sans: 'Inter Variable', sans-serif; --serif: 'Source Serif Film', serif; }
+:root { color-scheme: dark; --sans: 'Inter Variable', sans-serif; --mono: 'Geist Mono Variable', ui-monospace, monospace; }
 
-.film { position: absolute; inset: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--font-row); text-rendering: geometricPrecision; font-kerning: normal; }
+.film { position: absolute; inset: 0; overflow: hidden; color: var(--ink); font: var(--font-row); text-rendering: geometricPrecision; font-kerning: normal; }
 .film * { box-sizing: border-box; }
 .film p, .film h1, .film h2, .film h3 { margin: 0; }
 
@@ -32,7 +32,14 @@
 .signs { color: var(--ink-3); font-weight: 420; font-style: normal; display: inline-block; overflow: hidden; white-space: pre; vertical-align: bottom; }
 
 .caret { display: inline-block; width: 0; height: 1.1em; vertical-align: -0.17em; position: relative; }
-.caret::after { content: ''; position: absolute; left: 1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--ink); }
+.caret::after { content: ''; position: absolute; left: 1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--caret, var(--ink)); }
 
-.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--serif); font-weight: 560; letter-spacing: -0.015em; color: var(--ink); }
-.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 450 27px/36px var(--sans); color: var(--ink-2); letter-spacing: 0.002em; }
+/* What is said: tight and large, white that falls off to grey. */
+.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--sans); font-weight: 620; letter-spacing: -0.042em; color: #f7f8f8; }
+.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 420 25px/36px var(--sans); letter-spacing: -0.006em; color: #8a8f98; }
+.fade { background: linear-gradient(#fff 35%, #a9adb5); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; }
+/* A label in letters of one width, and a panel that is told apart by its edge alone. */
+.eyebrow { font: 500 18px/26px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #8a8f98; }
+.panel { border-radius: 8px; background: #0f1011; box-shadow: inset 0 0 0 1px #26282d; color: #d0d6e0; }
+/* The edge of a window: a hairline, brighter where light falls on it from above, and a long shadow. */
+.edge { position: absolute; inset: -1px; border-radius: 15px; pointer-events: none; padding: 1px; background: linear-gradient(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.11) 22%, rgb(255 255 255 / 0.09)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
