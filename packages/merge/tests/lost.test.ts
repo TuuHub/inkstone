@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as Y from 'yjs';
 
-import { changeIn, compact, lostIn, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '../src/yjs.ts';
+import { changeIn, compact, lostIn, lostOnArrival, overruledBy, takenByBoth, takesAway, thrownOutOf } from '../src/yjs.ts';
 import { line, words, write } from './hands.ts';
 
 interface Side { doc: Y.Doc; before: Uint8Array; update: Uint8Array }
@@ -21,6 +21,15 @@ function apart(one: (doc: Y.Doc) => void, other: (doc: Y.Doc) => void) {
 const more = (doc: Y.Doc) => line(doc, 0).insert(5, ' and more');
 const drop = (doc: Y.Doc) => doc.getXmlFragment('default').delete(0, 1);
 const bring = (doc: Y.Doc, update: Uint8Array) => overruledBy(doc, [update], () => Y.applyUpdate(doc, update));
+
+test('two taking out some of the same letters, and each taking out their own', () => {
+  const [whole, part] = apart((doc) => line(doc, 0).delete(1, 3), (doc) => line(doc, 0).delete(2, 1));
+  expect(takenByBoth(whole.update, part.update)).toBe(true);
+  expect(takenByBoth(part.update, whole.update)).toBe(true);
+  const [one, next] = apart((doc) => line(doc, 0).delete(1, 2), (doc) => line(doc, 0).delete(3, 1));
+  expect(takenByBoth(one.update, next.update)).toBe(false);
+  expect(takenByBoth(next.update, one.update)).toBe(false);
+});
 
 test('a paragraph thrown out by one who did not see what was written in it is told of', () => {
   const [writer, dropper] = apart(more, drop);

@@ -17,7 +17,7 @@ import type { Prefs } from '#core/shared/prefs.ts';
 import { BLOCKS, BODY, PING, changeOf, goneOn, partOf, readBodies, writeBody, type AgentState, type Beginning, type BodyFrame, type FromServer, type Presence, type Snapshot, type SyncAction, type Thrown, type Tx, type Knock, type Want, type Whereabouts, type You } from '#core/shared/protocol.ts';
 import { mergeRecord, pick, rebase } from '#core/shared/merge.ts';
 import { packOf, readPack, type Packed } from '#core/shared/packs.ts';
-import { ahead, compact, lostOnArrival, overruledBy, takesAway, thrownOutOf } from '#merge/yjs.ts';
+import { ahead, compact, lostOnArrival, overruledBy, takenByBoth, takesAway, thrownOutOf } from '#merge/yjs.ts';
 import { Disk, furthest, isThere, inTurn, isDirty, strike, type BodyMeta, type Keep, type PendingTx, type There, type Whole } from './disk.ts';
 import { fault, note, warn } from '../log.ts';
 import { renewSoon, staysNew } from './renew.ts';
@@ -88,6 +88,8 @@ interface Text {
   acked: number;
   /** Whether everything the server had when we connected is in here. */
   level: boolean;
+  /** Our side of the text while changes are coming ahead of the first answer. */
+  first?: { before: Uint8Array; heard: Uint8Array[]; writing?: Y.Doc };
   /** What each change on its way carries, so that an answer to it settles that and no more. */
   covers: Map<number, Record<string, number>>;
   /** The number of the one that went out with how the text stood before the server's side came in. */
@@ -787,8 +789,10 @@ export class Sync {
     const meta = this.meta.get(body) ?? { body, rev: 0, open: {} };
     const open = { [this.tab]: ++this.count };
     const at = new Date().toISOString();
-    this.meta.set(body, { ...meta, open: { ...meta.open, ...open }, at });
-    void this.save(body, { open, at, update });
+    const text = this.texts.get(body);
+    const before = update && text?.first ? writeOn(text.first, text.doc, update) : undefined;
+    this.meta.set(body, { ...meta, open: { ...meta.open, ...open }, at, ...(before && meta.before ? { before } : {}) });
+    void this.save(body, { open, at, update, before });
   }
 
   /** Takes in what others wrote, all in one step. True when something could not be fitted in. */
@@ -838,18 +842,23 @@ export class Sync {
   }
 
   /** Takes in all that came while there was no line. Where there is something to send as well, notes how the text stood, for the server to bring the two together. */
-  private meetServer(body: string, text: Text, { data, rev }: BodyFrame): void {
+  private meetServer(body: string, text: Text, { data, rev }: BodyFrame, early = false): void {
     const meta = this.meta.get(body);
-    const before = isDirty(meta) && !meta!.before ? Y.encodeStateAsUpdate(text.doc) : null;
+    const before = isDirty(meta) && !meta!.before ? text.first?.before ?? Y.encodeStateAsUpdate(text.doc) : null;
+    // The other side can take out the old words and put in the new in separate changes, in either order.
+    const both = early && before && takenByBoth(before, data);
     let news = false;
     const hear = () => { news = true; };
     text.doc.on('update', hear);
     // First on the disk: this tab may be gone before the server has it.
-    if (before) void this.save(body, { before });
-    this.receive(body, text, data, rev, true);
+    if (before && !text.first) void this.save(body, { before });
+    this.receive(body, text, data, rev, !early || Boolean(both));
     text.doc.off('update', hear);
     if (!before) return;
-    if (news) this.meta.set(body, { ...this.meta.get(body)!, before });
+    if (early && !both) {
+      text.first ??= { before, heard: [] };
+      if (news) text.first.heard.push(data);
+    } else if (news || both) this.meta.set(body, { ...this.meta.get(body)!, before });
     else void this.save(body, { before: null });
   }
 
@@ -1003,6 +1012,7 @@ export class Sync {
     this.texts.delete(body);
     // Without a line it is asked for once there is one.
     if (this.greeted) this.early.delete(body);
+    finishFirst(text);
     text.doc.destroy();
   }
 
@@ -1100,7 +1110,8 @@ export class Sync {
 
     if (frame.kind === BODY.answer && text) {
       if (frame.data.length > 2) this.meetServer(body, text, frame);
-      else void this.save(body, { rev: frame.rev });
+      else void this.save(body, { rev: frame.rev, ...(text.first && !meta.before ? { before: null } : {}) });
+      finishFirst(text);
       text.level = true;
       text.waiting = [];
       this.early.delete(body);
@@ -1144,7 +1155,12 @@ export class Sync {
       this.meta.set(body, { ...meta, rev });
       // Before the text is read from the disk nobody could tell what the change does to it.
       if (whole) this.took.set(postOfBody(body), new Date().toISOString());
-      const take = () => { if (text && !text.closed) this.receive(body, text, frame.data, rev); };
+      const take = () => {
+        if (!text || text.closed) return;
+        // The answer may say these same words again. Keep our side before hearing them the first time.
+        if (!text.level && isDirty(this.meta.get(body))) this.meetServer(body, text, { ...frame, rev }, true);
+        else this.receive(body, text, frame.data, rev);
+      };
       if (text && !text.ready) void text.loaded.then(take, take);
       else if (text) take();
       else void this.save(body, { rev, update: frame.data, ...(all ? { whole: () => frame.data } : {}) }).then((has) => {
@@ -1362,7 +1378,13 @@ export class Sync {
     this.unpacking = null;
     // On the next line the numbers begin anew.
     for (const what of this.stuck.keys()) this.stuck.set(what, Infinity);
-    for (const text of this.texts.values()) {
+    for (const [body, text] of this.texts) {
+      // The line may have gone between the two halves. Start again with the same copy as on disk.
+      if (text.first) {
+        const meta = this.meta.get(body);
+        if (meta && isDirty(meta) && !meta.before) this.meta.set(body, { ...meta, before: text.first.before });
+        finishFirst(text);
+      }
       text.level = false;
       text.sent = text.acked = 0;
       text.covers.clear();
@@ -1645,6 +1667,7 @@ export class Sync {
     this.mine.clear();
     for (const text of this.texts.values()) {
       window.clearTimeout(text.timer);
+      finishFirst(text);
       text.closed = true;
     }
     this.texts.clear();
@@ -1802,6 +1825,7 @@ export class Sync {
       const text = this.texts.get(body);
       if (!text) continue;
       window.clearTimeout(text.timer);
+      finishFirst(text);
       text.closed = true;
       this.texts.delete(body);
       this.epochs.set(body, this.epoch(body) + 1);
@@ -1871,6 +1895,35 @@ export class Sync {
     this.socket?.close();
     await this.disk.clear();
   }
+}
+
+/** Add our writing to the copy without bringing in half of somebody else's change. */
+function writeOn(first: NonNullable<Text['first']>, doc: Y.Doc, update: Uint8Array): Uint8Array | undefined {
+  if (!first.writing) {
+    first.writing = new Y.Doc();
+    Y.applyUpdate(first.writing, first.before);
+  }
+  const copy = first.writing;
+  Y.applyUpdate(copy, update);
+  if (copy.store.pendingStructs || copy.store.pendingDs) {
+    // When we wrote into letters that just came, take in only as much as they need.
+    let used = 0;
+    for (const part of first.heard) {
+      Y.applyUpdate(copy, part);
+      used += 1;
+      if (!copy.store.pendingStructs && !copy.store.pendingDs) break;
+    }
+    first.heard.splice(0, used);
+    if (copy.store.pendingStructs || copy.store.pendingDs) Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
+  } else if (!takesAway(update)) return;
+  // Only new deletions need comparing. Later additions go out in the change itself.
+  first.before = Y.encodeStateAsUpdate(copy);
+  return first.before;
+}
+
+function finishFirst(text: Text): void {
+  text.first?.writing?.destroy();
+  text.first = undefined;
 }
 
 /** One damaged change among many must not keep a text from opening. */

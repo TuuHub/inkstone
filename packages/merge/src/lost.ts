@@ -96,6 +96,16 @@ export function overruledBy(doc: Y.Doc, updates: Uint8Array[], work: () => void)
 }
 const deadIn = (doc: Y.Doc, client: number, spans: Span[]) => spans.length > 0 && (structsOf(doc).get(client) ?? []).some((there) => there.deleted && meets(there, spans));
 
+/** Whether these two took out some of the same letters. */
+export function takenByBoth(before: Uint8Array, update: Uint8Array): boolean {
+  const { ds } = Y.decodeUpdate(update);
+  if (!ds.clients.size) return false;
+  const local = Y.decodeUpdate(before).ds;
+  // If two stretches overlap, one begins within the other.
+  const beginsIn = (a: typeof ds, b: typeof ds) => [...a.clients].some(([client, cuts]) => cuts.some(({ clock }) => Y.isDeleted(b, Y.createID(client, clock))));
+  return beginsIn(ds, local) || beginsIn(local, ds);
+}
+
 /** Whether `doc` has anything a side with this state vector lacks. */
 export function ahead(doc: Y.Doc, vector: Uint8Array): boolean {
   const seen = Y.decodeStateVector(vector);
