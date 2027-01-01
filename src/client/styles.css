@@ -1600,6 +1600,10 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 }
 .ed-here::before { width: 2px; }
 :is(.ed-touched, .ed-put-block, .ed-cut-block, .ed-was):not(.ed-here)::before { opacity: 0.45; }
+/* A card has its own edge, often beyond that of the text: no ground under it, only the line, beside what is seen of it. */
+:is(.ed-put-block, .ed-touched):has(> .ed-card) { --tint: transparent; }
+:is(.ed-put-block, .ed-touched):has(> .ed-card)::before { left: calc(var(--out, 0px) - 16px); }
+.ed-put-block:has(> .ed-card)::before { opacity: 1; }
 :is(.ed-put.ed-here, .ed-stacked .ed-put) { background: color-mix(in oklab, var(--added) 26%, transparent); }
 /* Paragraph by paragraph: as it was on red, and right below as it is on green, with the words that differ stronger in both. */
 .ed-stacked :is(.ed-was, .ed-cut-block) { --tint: var(--danger-soft); }
@@ -1656,8 +1660,11 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .ed-media { position: relative; font-family: var(--sans); }
 .ed-media img, .ed-media video { cursor: default; }
 @container page (min-width: 960px) {
-  .ed-wide { margin-inline: -80px; }
-  .ed-full { margin-inline: calc((816px - 112px - 100cqi) / 2 + 24px); }
+  .prose { --wide: -80px; --full: calc((816px - 112px - 100cqi) / 2 + 24px); }
+  .ed-wide { margin-inline: var(--wide); }
+  .ed-full { margin-inline: var(--full); }
+  .prose > :has(> .ed-wide) { --out: var(--wide); }
+  .prose > :has(> .ed-full) { --out: var(--full); }
   /* What is said about the text stands there. */
   .desk[data-notes='beside'] :is(.ed-wide, .ed-full) { margin-right: calc(var(--space-6) * -1); }
 }
