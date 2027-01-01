@@ -1936,8 +1936,12 @@ function writeOn(first: NonNullable<Text['first']>, doc: Y.Doc, update: Uint8Arr
     first.heard.splice(0, used);
     if (copy.store.pendingStructs || copy.store.pendingDs) Y.applyUpdate(copy, Y.encodeStateAsUpdate(doc));
   }
-  if (!takesAway(update)) return;
-  // Only new deletions need comparing. Later additions go out in the change itself.
+  const { ds } = Y.decodeUpdate(update);
+  if (!ds.clients.size) return;
+  // Corrections to letters that were absent from our snapshot travel in the outgoing change.
+  // Importing the wording we corrected would make it look as if both writers started with it.
+  const known = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(first.before));
+  if (![...ds.clients].some(([client, cuts]) => cuts.some(({ clock }) => clock < (known.get(client) ?? 0)))) return;
   first.before = Y.encodeStateAsUpdate(copy);
   return first.before;
 }

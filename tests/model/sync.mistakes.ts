@@ -28,6 +28,8 @@ export default {
     { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/store.ts', right: 'return latest ?? change;', wrong: 'return change;', finds: 'wrong-time' },
     // Alternatives from two authors are both credited to the first.
     { model: 'rewrites.exhaust.ts', file: 'packages/core/src/server/remarks.ts', right: 'by: writer.by', wrong: 'by: last', finds: 'wrong-author' },
+    // A correction to incoming letters made both versions part of our snapshot.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'clock < (known.get(client) ?? 0)', wrong: 'clock >= 0', finds: 'missing-alternative' },
     // The server forgets that it had a change already.
     { model: 'outbox.tla.ts', file: OUTBOX, right: '  if (has(log, id)) {', wrong: '  if (has(log, id) && id === 3) {', finds: 'nothingIsAppliedTwice' },
     // The queue lets go of a change when it is sent, not when the server has it.
