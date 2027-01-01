@@ -2,7 +2,7 @@
 
 import { expect, test } from 'bun:test';
 
-import { FITTED, heldEnds } from '#core/server/reader.ts';
+import { FITTED, heldEnds, page } from '#core/server/reader.ts';
 import { isLatin, LATIN } from '#core/shared/model.ts';
 
 const SHEETS = ['packages/ui/src/tokens.css', 'packages/ui/src/base.css', 'src/client/styles.css', 'packages/theme/src/styles/page.css', 'packages/theme/src/styles/essays.css'];
@@ -24,7 +24,7 @@ test('the public page names the same letters for the scripts as the editor does'
   expect(said(reader!, /const SERIF_SCRIPTS = "(.+)";/u)).toEqual(said(styles!, /--serif-scripts: (.+);/u));
 });
 
-test('a Linux without Chinese letters is given ours, and only after all that a computer may have itself', async () => {
+test('ours come after every good Chinese font that a computer may have itself, and before that of Windows', async () => {
   const [code, ...sheets] = await Promise.all(['packages/core/src/shared/fitted.ts', 'packages/ui/src/tokens.css', 'packages/core/src/server/reader.ts', 'demo/landing/landing.css'].map((file) => Bun.file(file).text()));
   const asked = [.../\[('PingFang SC'[^\]]*)\]/u.exec(code!)![1]!.matchAll(/'([^']+)'/gu)].map(([, name]) => name!);
   // On Cloudflare, `navigator.userAgent` is written over while the server is built, and the page would ask about that.
@@ -34,10 +34,23 @@ test('a Linux without Chinese letters is given ours, and only after all that a c
   const stacks = sheets.map((css) => [...css.matchAll(/'Chinese Gothic',\s?-apple-system,([^;}]*sans-serif)/gu)].map(([, names]) => names!.split(',').map((name) => name.trim().replaceAll("'", ''))));
   expect(stacks.map((all) => all.length)).toEqual([1, 2, 1]);
   for (const names of stacks.flat()) {
-    expect(names.slice(-2)).toEqual(['Chinese Fitted', 'sans-serif']);
-    expect(asked).toEqual(expect.arrayContaining(names.slice(0, -2)));
+    expect(names.slice(-3)).toEqual(['Chinese Fitted', 'Microsoft YaHei', 'sans-serif']);
+    expect(asked).toEqual(expect.arrayContaining(names.slice(0, -3)));
   }
-  expect(stacks[0]).toEqual([[...asked, 'Chinese Fitted', 'sans-serif']]);
+  expect(stacks[0]).toEqual([[...asked, 'Chinese Fitted', 'Microsoft YaHei', 'sans-serif']]);
+  // PingFang by its weights, or Chrome takes Medium for all over 400.
+  for (const css of sheets.slice(0, 2)) expect(css).toMatch(/'PingFang(?:SC|\$\{of\})-/u);
+});
+
+test('a page for readers asks for those letters only where something in it would be set in them', () => {
+  const asks = (lang: string, body: string, font: 'sans' | 'mono' = 'sans') => page(lang, { accent: '', font }, '', body).includes(FITTED);
+  for (const [lang, body] of [['zh', '<p>雨</p>'], ['zh-CN', '<p>雨</p>'], ['en', '<p>Rain is 雨</p>'], ['fr', '<p>« 雨 »</p>'], ['ja', '<a lang="zh">雨</a>'], ['ko', '<a lang="zh-CN">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, true]);
+  for (const [lang, body] of [['en', '<p>“Rain” — it’s…</p>'], ['zh', '<p>Rain</p>'], ['ja', '<p>雨、かな</p>'], ['ja-JP', '<p>雨</p>'], ['ko', '<p>비 雨</p>'], ['zh-Hant', '<p>雨</p>'], ['zh-TW', '<p>雨</p>'], ['ja', '<a lang="zh-Hant">雨</a>']] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, false]);
+  // Code names them after its own letters in every language, and so does all of a page in the letters of code.
+  for (const [lang, body, is] of [['ja', '<pre><code>// 雨</code></pre>', true], ['zh-Hant', '<p><code>雨</code></p>', true], ['ko', '<pre><code>a</code> 雨</pre>', true], ['ja', '<p>雨</p><pre><code>rain()</code></pre><p>雨</p>', false], ['ja', '</code><p>雨</p>', false]] as const) expect([lang, body, asks(lang, body)]).toEqual([lang, body, is]);
+  expect([asks('ja', '<p>雨</p>', 'mono'), asks('ja', '<p>Rain</p>', 'mono')]).toEqual([true, false]);
+  // A letter may be written as its number.
+  for (const [body, is] of [['<p>&#38632;</p>', true], ['<p>&#x96e8;</p>', true], ['<p>&#X96E8;</p>', true], ['<p>&amp;#38632;</p>', false], ['<p>&#39;&#99999999999;</p>', false]] as const) expect([body, asks('en', body)]).toEqual([body, is]);
 });
 
 test('a language is known by its first part', () => {

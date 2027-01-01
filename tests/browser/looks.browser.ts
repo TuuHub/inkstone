@@ -14,7 +14,10 @@ function watch(): void {
   Object.assign(window, { seen });
   const nameOf = (node: Node | null) => (node instanceof Element ? `${node.tagName.toLowerCase()}.${String(node.getAttribute('class') ?? '').split(' ').join('.')}` : String(node?.parentElement?.getAttribute('class')));
   new PerformanceObserver((list) => {
-    for (const entry of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (entry.value > 0.0005) seen.moved.push(`${entry.value.toFixed(4)} at ${Math.round(entry.startTime)}: ${entry.sources.map(({ node, previousRect: a, currentRect: b }) => `${nameOf(node)} ${[a.x, a.y, a.width, a.height].map(Math.round).join(',')} > ${[b.x, b.y, b.width, b.height].map(Math.round).join(',')}`).join(' | ')}`);
+    // Those who are played in the demo write in its first text once somebody is there: a line of theirs moves what is under it in that text, as it should, and nothing else.
+    const written = document.querySelector('.ed-caret')?.closest('[role="textbox"]');
+    const theirs = (sources: { node: Node | null }[]) => Boolean(written) && sources.length > 0 && sources.every(({ node }) => !node?.isConnected || written!.contains(node));
+    for (const entry of list.getEntries() as (PerformanceEntry & { value: number; sources: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (entry.value > 0.0005 && !theirs(entry.sources)) seen.moved.push(`${entry.value.toFixed(4)} at ${Math.round(entry.startTime)}: ${entry.sources.map(({ node, previousRect: a, currentRect: b }) => `${nameOf(node)} ${[a.x, a.y, a.width, a.height].map(Math.round).join(',')} > ${[b.x, b.y, b.width, b.height].map(Math.round).join(',')}`).join(' | ')}`);
   }).observe({ type: 'layout-shift', buffered: true });
   const look = () => {
     for (const one of document.querySelectorAll('.blank')) if (one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && Number(getComputedStyle(one).opacity) > 0) { const said = (one as HTMLElement).innerText.trim(); if (said && !seen.blank.includes(said)) seen.blank.push(said); }
