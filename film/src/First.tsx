@@ -6,6 +6,7 @@ import { Img, staticFile } from 'remotion';
 import { Header, Sidebar } from './Shell.tsx';
 import { along, mix, pop, settle, T, typed } from './lib.ts';
 import { At, Avatar, Icon, type IconName, Ring } from './parts.tsx';
+import { useNight } from './theme.ts';
 
 const LEAD = 'Some words are only for you. Some are for the world.';
 const MORE = 'Inkstone is one home for both.';
@@ -14,6 +15,7 @@ const SLASH: [IconName, string][] = [['image', 'Image'], ['task', 'To-do list'],
 const PICTURE = 300;
 
 export function First({ t }: { t: number }) {
+  const night = useNight();
   /** The app gathers round the title. */
   const here = along(t, T.assemble, T.assemble + 1.3);
   /** The window of the app becomes a page of a site. */
@@ -36,7 +38,7 @@ export function First({ t }: { t: number }) {
   /** The paper comes under the title, and the title turns from light to ink on it. */
   const paper = along(t, T.assemble, T.assemble + 0.55);
   const inked = along(t, T.assemble + 0.12, T.assemble + 0.5) * 100;
-  const ink = `color-mix(in oklab, var(--ink) ${inked}%, #fff)`;
+  const ink = `color-mix(in oklab, var(--ink) ${inked}%, var(--say))`;
   const quiet = `color-mix(in oklab, var(--ink) ${inked}%, #8a8f98)`;
   const cut = Math.max(0, T.title.text.indexOf('editor'));
   const intro = pop(t, T.title.from - 0.35, 0.55, 0.7) * (1 - along(t, T.assemble - 0.35, T.assemble));
@@ -44,13 +46,13 @@ export function First({ t }: { t: number }) {
   const chosen = Math.max(0, Math.min(1, Math.floor((t - T.slash - 0.3) / 0.22)));
 
   return (
-    <div className="window" style={{ background: `color-mix(in oklab, color-mix(in oklab, var(--page) ${out * 100}%, var(--ground)) ${paper * 100}%, transparent)`, borderRadius: 14, boxShadow: `0 50px 140px rgb(0 0 0 / ${0.7 * here})`, ...(here < 0.001 ? { overflow: 'visible' } : {}) }}>
+    <div className="window" style={{ background: `color-mix(in oklab, color-mix(in oklab, var(--page) ${out * 100}%, var(--ground)) ${paper * 100}%, transparent)`, borderRadius: 14, boxShadow: `0 50px 140px light-dark(rgb(0 0 0 / ${0.17 * here}), rgb(0 0 0 / ${0.7 * here}))`, ...(here < 0.001 ? { overflow: 'visible' } : {}) }}>
       <div className="edge" style={{ opacity: here, zIndex: 20 }} />
       {intro > 0.01 && (
         <div className="panel" style={{ position: 'absolute', left: 439, top: 66, height: 22, padding: '0 9px 0 7px', borderRadius: 11, display: 'flex', alignItems: 'center', gap: 5, font: '500 9.5px/14px var(--sans)', opacity: Math.min(1, intro * 1.4), transform: `translateY(${(1 - intro) * 7}px)` }}>
-          <Ring size={10} colour="#f7f8f8" />
+          <Ring size={10} colour="var(--say)" />
           Introducing Inkstone
-          <span style={{ color: '#8a8f98' }}>→</span>
+          <span style={{ color: 'var(--say-2)' }}>→</span>
         </div>
       )}
       {/* The page of the app, which grows over the whole window. */}
@@ -107,8 +109,8 @@ export function First({ t }: { t: number }) {
       </p>
 
       {picture > 0 && (
-        <div style={{ position: 'absolute', left: move(440, 200), top: move(270, 308), width: move(632, 880), height: move(PICTURE - 18, 262), borderRadius: 10, overflow: 'hidden', mixBlendMode: 'screen', opacity: Math.min(1, picture * 1.4), transform: `translateY(${(1 - picture) * 26}px) scale(${0.97 + picture * 0.03})` }}>
-          <Img src={staticFile('hill-2400.webp')} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: 'invert(1) grayscale(1) contrast(1.12) brightness(0.9)', objectPosition: `${mix(78, 62, along(t, T.picture, T.gather))}% 56%`, transform: `scale(${mix(1.14, 1.02, along(t, T.picture, T.gather + 1))})`, transformOrigin: '70% 55%' }} />
+        <div style={{ position: 'absolute', left: move(440, 200), top: move(270, 308), width: move(632, 880), height: move(PICTURE - 18, 262), borderRadius: 10, overflow: 'hidden', mixBlendMode: night ? 'screen' : 'multiply', opacity: Math.min(1, picture * 1.4), transform: `translateY(${(1 - picture) * 26}px) scale(${0.97 + picture * 0.03})` }}>
+          <Img src={staticFile('hill-2400.webp')} style={{ width: '100%', height: '100%', objectFit: 'cover', filter: night ? 'invert(1) grayscale(1) contrast(1.12) brightness(0.9)' : 'grayscale(1) contrast(1.08)', objectPosition: `${mix(78, 62, along(t, T.picture, T.gather))}% 56%`, transform: `scale(${mix(1.14, 1.02, along(t, T.picture, T.gather + 1))})`, transformOrigin: '70% 55%' }} />
         </div>
       )}
 

@@ -247,6 +247,13 @@ def scratch(seconds):
 
 put(noises, drop(), T['drop'] - 0.01, 0.2)
 
+# The end is water: the first drop, the stone filling, a drop into the well, and two small ones.
+put(noises, drop(), T['ring'] - 0.01, 0.17)
+put(noises, whoosh(1.4), T['ring'] + 0.35, 0.03)
+put(noises, drop(), T['ring'] + 1.24, 0.15, -0.2)
+put(noises, drop(), T['line'] + 0.5, 0.06, -0.4)
+put(noises, drop(), T['address'] + 0.5, 0.06, -0.25)
+
 for said, start, end, loud in [
     (T['title']['text'], T['title']['from'], T['title']['to'], 0.06),
     ('x' * 34, T['body']['from'], T['body']['to'], 0.028),

@@ -73,8 +73,8 @@ export function Links({ t }: { t: number }) {
         const along_ = (from: number, over: number, to: number) => (1 - u) ** 2 * from + 2 * (1 - u) * u * over + u ** 2 * to;
         return (
           <g key={`${a.join()}-${b.join()}`} opacity={Math.min(m.o, n.o)}>
-            <path d={d} stroke="#fff" strokeWidth={3.6} opacity={0.34} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
-            {p >= 1 && <circle cx={along_(ax, (ax + bx) / 2 - (by - ay) * bend, bx)} cy={along_(ay, (ay + by) / 2 + (bx - ax) * bend, by)} r={9} fill="#f7f8f8" opacity={Math.sin(u * Math.PI)} />}
+            <path d={d} style={{ stroke: 'var(--say)' }} strokeWidth={3.6} opacity={0.34} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - p} />
+            {p >= 1 && <circle cx={along_(ax, (ax + bx) / 2 - (by - ay) * bend, bx)} cy={along_(ay, (ay + by) / 2 + (bx - ax) * bend, by)} r={9} style={{ fill: 'var(--say)' }} opacity={Math.sin(u * Math.PI)} />}
           </g>
         );
       })}
@@ -90,13 +90,13 @@ export function Cards({ t }: { t: number }) {
         if (p <= 0) return null;
         const gone = drawnIn(t, [x + W / 2, y + H / 2]);
         return (
-          <div key={name} style={{ position: 'absolute', left: x, top: y, width: W, height: H, borderRadius: 26, background: 'linear-gradient(var(--raise), var(--page))', boxShadow: '0 30px 80px rgb(0 0 0 / 0.65), 0 0 0 2.6px rgb(255 255 255 / 0.22)', overflow: 'hidden', opacity: Math.min(1, p * 1.5) * gone.o, transform: `translate(${gone.dx}px, ${gone.dy}px) scale(${(0.5 + p * 0.5) * gone.s})` }}>
+          <div key={name} style={{ position: 'absolute', left: x, top: y, width: W, height: H, borderRadius: 26, background: 'linear-gradient(var(--raise), var(--page))', boxShadow: '0 30px 80px light-dark(rgb(0 0 0 / 0.13), rgb(0 0 0 / 0.65)), 0 0 0 2.6px light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.22))', overflow: 'hidden', opacity: Math.min(1, p * 1.5) * gone.o, transform: `translate(${gone.dx}px, ${gone.dy}px) scale(${(0.5 + p * 0.5) * gone.s})` }}>
             {picture ? <Img src={staticFile(picture)} style={{ display: 'block', width: W, height: 150, objectFit: 'cover' }} /> : null}
             <div style={{ padding: '26px 30px' }}>
               <div style={{ font: '650 34px/42px var(--sans)', letterSpacing: '-0.015em' }}>{name}</div>
-              {(picture ? [0.86] : [0.94, 0.82, 0.9, 0.56]).map((w, k) => <div key={w} style={{ width: `${w * 100}%`, height: 10, borderRadius: 5, marginTop: k ? 18 : 30, background: 'rgb(255 253 249 / 0.15)' }} />)}
+              {(picture ? [0.86] : [0.94, 0.82, 0.9, 0.56]).map((w, k) => <div key={w} style={{ width: `${w * 100}%`, height: 10, borderRadius: 5, marginTop: k ? 18 : 30, background: 'light-dark(rgb(38 37 35 / 0.13), rgb(255 253 249 / 0.15))' }} />)}
             </div>
-            <div style={{ position: 'absolute', left: 30, bottom: 24, display: 'flex', gap: 10, alignItems: 'center', color: 'var(--ink-3)', font: '500 21px/26px var(--mono)', opacity: picture ? 0 : 1 }}><span style={{ zoom: 1.5, display: 'flex' }}><Icon name={icon} /></span>{from}</div>
+            <div style={{ position: 'absolute', left: 30, bottom: 24, display: 'flex', gap: 10, alignItems: 'center', color: 'var(--ink-3)', font: '500 21px/26px var(--sans)', opacity: picture ? 0 : 1 }}><span style={{ zoom: 1.5, display: 'flex' }}><Icon name={icon} /></span>{from}</div>
           </div>
         );
       })}

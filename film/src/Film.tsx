@@ -8,15 +8,17 @@ import { Cards, drawnIn, Links } from './Cards.tsx';
 import './film.css';
 import { First } from './First.tsx';
 import { along, clamp, T } from './lib.ts';
-import { Drop, End, Hands, Said, Search, Ways } from './Overlay.tsx';
+import { End } from './End.tsx';
+import { Drop, Hands, Said, Search, Ways } from './Overlay.tsx';
 import { insideBoard, Second } from './Second.tsx';
+import { Wash } from './shaders.tsx';
 import { Stage } from './Stage.tsx';
+import { Night, useNight } from './theme.ts';
 import { FIRST, inFirst, inSecond, SECOND } from './world.ts';
 
 const FACES = [
   ['Inter Variable', 'inter-latin-opsz-normal.woff2', 'normal'],
   ['Inter Variable', 'inter-latin-opsz-italic.woff2', 'italic'],
-  ['Geist Mono Variable', 'geist-mono-latin-wght-normal.woff2', 'normal'],
 ] as const;
 
 function useLetters(): void {
@@ -40,7 +42,16 @@ function Window({ t, of, mid, children, camera }: { t: number; of: { x: number; 
   return <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 800, transformOrigin: '0 0', transform: `translate(${x}px, ${y}px) scale(${scale})`, opacity: gone.o }}>{children}</div>;
 }
 
-export function Film() {
+/** The ink that opens where the first drop fell, and is gone by the time the window is there. */
+function Bloom({ t, camera }: { t: number; camera: ReturnType<typeof cameraAt> }) {
+  const night = useNight();
+  const opacity = (night ? 0.36 : 0.2) * along(t, T.drop, T.drop + 0.3) * (1 - along(t, T.title.to - 0.2, T.assemble + 0.4));
+  if (opacity <= 0.002) return null;
+  const [x, y] = onScreen(camera, inFirst(442, 117));
+  return <Wash time={t - T.drop + 0.62} seed={5.2} style={{ left: x - 960, top: y - 540, transform: 'scale(1.5)', opacity }} />;
+}
+
+export function Film({ night }: { night: boolean }) {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
   const t = frame / fps;
@@ -53,35 +64,38 @@ export function Film() {
   const inside = insideBoard(t);
 
   return (
-    <AbsoluteFill>
-      <Audio src={staticFile('score.wav')} />
-      <div className="film" style={{ width: 1920, height: 1080, transform: `scale(${width / 1920})`, transformOrigin: '0 0'}}>
-        <Stage t={t} camera={camera} />
-        {/* The world leans as one, hands and all, so that what is pointed at stays under the pointer. */}
-        <div style={{ position: 'absolute', inset: 0, transformOrigin: '960px 660px', transform: leaning ? `perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${1 - (Math.abs(rx) + Math.abs(ry)) * 0.004})` : undefined }}>
-          {t >= T.gather && (
-            <div className="plane" style={{ transform: plane, opacity: 1 - inside }}>
-              <div style={{ opacity: clamp(2 - camera.z) }}><Links t={t} /></div>
-              <Cards t={t} />
-            </div>
-          )}
-          <Window t={t} of={FIRST} mid={inFirst(640, 400)} camera={camera}><First t={t} /></Window>
-          {t >= T.gather - 0.1 && (
-            <div style={{ opacity: along(t, T.gather + 0.2, T.gather + 1) }}>
-              <Window t={t} of={SECOND} mid={inSecond(640, 400)} camera={camera}><Second t={t} /></Window>
-            </div>
-          )}
-          <Hands t={t} camera={camera} />
+    <Night.Provider value={night}>
+      <AbsoluteFill>
+        <Audio src={staticFile('score.wav')} />
+        <div className="film" style={{ width: 1920, height: 1080, transform: `scale(${width / 1920})`, transformOrigin: '0 0', colorScheme: night ? 'dark' : 'light' }}>
+          <Stage t={t} camera={camera} />
+          <Bloom t={t} camera={camera} />
+          {/* The world leans as one, hands and all, so that what is pointed at stays under the pointer. */}
+          <div style={{ position: 'absolute', inset: 0, transformOrigin: '960px 660px', transform: leaning ? `perspective(2200px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${1 - (Math.abs(rx) + Math.abs(ry)) * 0.004})` : undefined }}>
+            {t >= T.gather && (
+              <div className="plane" style={{ transform: plane, opacity: 1 - inside }}>
+                <div style={{ opacity: clamp(2 - camera.z) }}><Links t={t} /></div>
+                <Cards t={t} />
+              </div>
+            )}
+            <Window t={t} of={FIRST} mid={inFirst(640, 400)} camera={camera}><First t={t} /></Window>
+            {t >= T.gather - 0.1 && (
+              <div style={{ opacity: along(t, T.gather + 0.2, T.gather + 1) }}>
+                <Window t={t} of={SECOND} mid={inSecond(640, 400)} camera={camera}><Second t={t} /></Window>
+              </div>
+            )}
+            <Hands t={t} camera={camera} />
+          </div>
+          <Said t={t} />
+          <Ways t={t} />
+          <Search t={t} />
+          <Drop t={t} camera={camera} />
+          <End t={t} />
+          {/* The edges fall into the dark, and a fine grain keeps the dark from banding. */}
+          <AbsoluteFill style={{ background: 'radial-gradient(125% 100% at 50% 46%, transparent 58%, light-dark(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.42)))', pointerEvents: 'none' }} />
+          <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: night ? 0.14 : 0.08, mixBlendMode: 'overlay', pointerEvents: 'none' }} />
         </div>
-        <Said t={t} />
-        <Ways t={t} />
-        <Search t={t} />
-        <Drop t={t} camera={camera} />
-        <End t={t} />
-        {/* The edges fall into the dark, and a fine grain keeps the dark from banding. */}
-        <AbsoluteFill style={{ background: 'radial-gradient(125% 100% at 50% 46%, transparent 58%, rgb(0 0 0 / 0.42))', pointerEvents: 'none' }} />
-        <AbsoluteFill style={{ backgroundImage: `url(${staticFile('grain.png')})`, opacity: 0.14, mixBlendMode: 'overlay', pointerEvents: 'none' }} />
-      </div>
-    </AbsoluteFill>
+      </AbsoluteFill>
+    </Night.Provider>
   );
 }

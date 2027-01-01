@@ -31,7 +31,7 @@ export function Board({ t, chrome }: { t: number; chrome: number }) {
   const tool = t < T.stroke.from - 0.4 ? 'select' : t < T.stroke.to + 0.1 ? 'pencil' : 'select';
   return (
     <div style={{ position: 'absolute', left: 0, top: 0, width: 1280, height: 800, background: 'var(--ground)', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, rgb(255 253 249 / 0.14) 0.9px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
+      <div style={{ position: 'absolute', inset: 0, backgroundImage: 'radial-gradient(circle, light-dark(rgb(38 37 35 / 0.24), rgb(255 253 249 / 0.14)) 0.9px, transparent 1.2px)', backgroundSize: '20px 20px' }} />
       <svg width="1280" height="800" style={{ position: 'absolute', inset: 0 }} fill="none" stroke="var(--ink)" strokeLinecap="round" strokeLinejoin="round">
         {ridge && <path d={written(ridge)} strokeWidth="3" />}
         {mist && <path d={written(mist)} strokeWidth="2" opacity="0.5" />}

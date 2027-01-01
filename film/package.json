@@ -8,6 +8,7 @@
     "sound": "python3 audio/compose.py",
     "preview": "bun run prepare-assets && bun run sound && remotion studio src/index.ts",
     "render": "bun run prepare-assets && bun run sound && remotion render src/index.ts Film out/inkstone.mp4 --crf=18",
+    "render:by-day": "bun run prepare-assets && bun run sound && remotion render src/index.ts FilmByDay out/inkstone-by-day.mp4 --crf=18",
     "render:4k": "bun run prepare-assets && bun run sound && remotion render src/index.ts Film out/inkstone-4k.mp4 --crf=18 --scale=2"
   },
   "dependencies": {

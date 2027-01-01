@@ -14,7 +14,7 @@ for (const from of [
   join(here, '../demo/landing/hill-2400.webp'),
   ...['books.jpg', 'cabin.jpg', 'rings.jpg', 'tea.jpg'].map((name) => join(here, '../demo/media', name)),
   ...['normal', 'italic'].map((style) => join(fonts, `inter/files/inter-latin-opsz-${style}.woff2`)),
-  join(fonts, 'geist-mono/files/geist-mono-latin-wght-normal.woff2'),
+  ...['day', 'night'].map((name) => join(here, `../src/client/ui/stone/${name}-2048.avif`)),
 ]) copyFileSync(from, join(into, from.split('/').at(-1)!));
 
 /** A picture of fine chance about the middle grey, the same each time. */

@@ -3,7 +3,10 @@
 
 @import '../../packages/ui/src/tokens.css';
 
-:root { color-scheme: dark; --sans: 'Inter Variable', sans-serif; --mono: 'Geist Mono Variable', ui-monospace, monospace; }
+:root { --sans: 'Inter Variable', sans-serif; }
+
+/* By night and by day. Which of the two is said by `color-scheme` on the film itself. */
+.film { --stage: light-dark(#fafafa, #08090a); --say: light-dark(#0b0b0c, #f7f8f8); --say-end: light-dark(#53565d, #a9adb5); --say-2: light-dark(#666a72, #8a8f98); --quiet: light-dark(#9a9ea6, #62666d); --tag: light-dark(#2a2c31, #d0d6e0); }
 
 .film { position: absolute; inset: 0; overflow: hidden; color: var(--ink); font: var(--font-row); text-rendering: geometricPrecision; font-kerning: normal; }
 .film * { box-sizing: border-box; }
@@ -34,12 +37,12 @@
 .caret { display: inline-block; width: 0; height: 1.1em; vertical-align: -0.17em; position: relative; }
 .caret::after { content: ''; position: absolute; left: 1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--caret, var(--ink)); }
 
-/* What is said: tight and large, white that falls off to grey. */
-.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--sans); font-weight: 620; letter-spacing: -0.042em; color: #f7f8f8; }
-.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 420 25px/36px var(--sans); letter-spacing: -0.006em; color: #8a8f98; }
-.fade { background: linear-gradient(#fff 35%, #a9adb5); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; }
-/* A label in letters of one width, and a panel that is told apart by its edge alone. */
-.eyebrow { font: 500 18px/26px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: #8a8f98; }
-.panel { border-radius: 8px; background: #0f1011; box-shadow: inset 0 0 0 1px #26282d; color: #d0d6e0; }
+/* What is said: tight and large, ink that falls off to grey. */
+.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--sans); font-weight: 620; letter-spacing: -0.042em; color: var(--say); }
+.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 420 25px/36px var(--sans); letter-spacing: -0.006em; color: var(--say-2); }
+.fade { background: linear-gradient(var(--say) 35%, var(--say-end)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; }
+/* A small label in spaced capitals, and a panel that is told apart by its edge alone. */
+.eyebrow { font: 600 16px/26px var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--say-2); }
+.panel { border-radius: 8px; background: light-dark(#fff, #0f1011); box-shadow: inset 0 0 0 1px light-dark(#e2e3e6, #26282d); color: var(--tag); }
 /* The edge of a window: a hairline, brighter where light falls on it from above, and a long shadow. */
-.edge { position: absolute; inset: -1px; border-radius: 15px; pointer-events: none; padding: 1px; background: linear-gradient(rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.11) 22%, rgb(255 255 255 / 0.09)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.edge { position: absolute; inset: -1px; border-radius: 15px; pointer-events: none; padding: 1px; background: linear-gradient(light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.34)), light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.11)) 22%, light-dark(rgb(0 0 0 / 0.11), rgb(255 255 255 / 0.09))); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }

@@ -36,6 +36,11 @@ test('there is no purple in the film', async () => {
   expect(found).toEqual([]);
 });
 
+test('no letters are of one width', async () => {
+  const found = (await sources()).filter(([, text]) => /monospace|var\(--(mono|code)\)|\bmono'|jetbrains/iu.test(text)).map(([name]) => name);
+  expect(found).toEqual([]);
+});
+
 test('the letters are all without serifs', async () => {
   const found = (await sources()).filter(([, text]) => /source serif|var\(--serif\)|(?<!sans-)\bserif['";]/iu.test(text)).map(([name]) => name);
   expect(found).toEqual([]);

@@ -44,7 +44,7 @@ export function Second({ t }: { t: number }) {
   );
 
   return (
-    <div className="window" style={{ borderRadius: 14, overflow: 'visible', background: `color-mix(in oklab, var(--ground) ${around * 100}%, transparent)`, boxShadow: `0 50px 140px rgb(0 0 0 / ${0.7 * around})` }}>
+    <div className="window" style={{ borderRadius: 14, overflow: 'visible', background: `color-mix(in oklab, var(--ground) ${around * 100}%, transparent)`, boxShadow: `0 50px 140px light-dark(rgb(0 0 0 / ${0.17 * around}), rgb(0 0 0 / ${0.7 * around}))` }}>
       <div className="edge" style={{ opacity: around, zIndex: 20 }} />
       <div style={{ opacity: around }}>
       <div className="sheet" style={{ left: 249, top: 9, width: 1022, height: 782, borderRadius: 12 }} />
@@ -131,7 +131,7 @@ export function Second({ t }: { t: number }) {
       </div>
 
       {/* The board, as its post holds it. From inside it is all there is, a card lit on the dark. */}
-      <div style={{ position: 'absolute', left: BLOCK.x, top: BLOCK.y, width: BLOCK.w, height: BLOCK.h, borderRadius: 10, overflow: 'hidden', boxShadow: `0 0 0 1px color-mix(in oklab, var(--line-2) ${around * 100}%, rgb(255 255 255 / 0.22)), 0 ${24 * inside}px ${70 * inside}px rgb(0 0 0 / ${0.7 * inside})`, opacity: 1 - raw * 0.75 }}>
+      <div style={{ position: 'absolute', left: BLOCK.x, top: BLOCK.y, width: BLOCK.w, height: BLOCK.h, borderRadius: 10, overflow: 'hidden', boxShadow: `0 0 0 1px color-mix(in oklab, var(--line-2) ${around * 100}%, light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.22))), 0 ${24 * inside}px ${70 * inside}px light-dark(rgb(0 0 0 / ${0.16 * inside}), rgb(0 0 0 / ${0.7 * inside}))`, opacity: 1 - raw * 0.75 }}>
         <div style={{ position: 'absolute', transform: `scale(${BOARD_K})`, transformOrigin: '0 0' }}><Board t={t} chrome={inside} /></div>
       </div>
     </div>
