@@ -18,8 +18,10 @@ export default {
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'update && text?.first ? writeOn', wrong: 'update && text?.first && meta.before ? writeOn', finds: 'later-words-run-together' },
     // The rest of the other writer's words, still half a change, come in with the ones we needed.
     { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (!copy.store.pendingStructs && !copy.store.pendingDs) break;', wrong: 'if (false) break;', finds: 'later-words-run-together' },
-    // Leave out the new letters that somebody has gone on writing into.
-    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'if (copy.store.pendingStructs || copy.store.pendingDs) {', wrong: 'if (copy.store.pendingDs) {', finds: 'later-letters-lost' },
+    // The deletion came only in the answer, after the other writer's insertion.
+    { model: 'first-answer.exhaust.ts', file: SYNC, right: 'text.waiting.some((update) => takenByBoth(update, data))', wrong: 'false', finds: 'missing-alternative' },
+    // Letters added to a new word were put beside the other wording.
+    { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/reconcile.ts', right: 'const follows = !atA', wrong: 'const follows = false && !atA', finds: 'words-run-together' },
     // Two changes that take out different words are taken for a change of the same words.
     { model: 'first-answer.exhaust.ts', file: 'packages/merge/src/lost.ts', right: 'if (!ds.clients.size) return false;', wrong: 'if (ds.clients.size) return true;', finds: 'unneeded-comparison' },
     // The server forgets that it had a change already.

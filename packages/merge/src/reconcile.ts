@@ -550,14 +550,20 @@ export function reconcile(mine: Uint8Array, theirs: Uint8Array, came: Uint8Array
     const units: Unit[] = [];
     const [client, clock] = name.split(':').map(Number) as [number, number];
     const [ofA, ofB] = [knownA, knownB].map((known) => knows(known, { client, clock }));
+    let previous: Unit | undefined;
     for (const { id, was } of (inC ?? inA ?? inB)!.order) {
       const key = nameOf(id);
       const [first, second, now] = [inA?.there.get(key) ?? null, inB?.there.get(key) ?? null, inC?.there.get(key) ?? null];
       const [atA, atB] = [knows(knownA, id), knows(knownB, id)];
       // Written or taken out here since: mine as well.
-      const my = !atA && !atB ? now : first && !now && (second || (!atB && (linesC.has(name) || textB || !ofB))) ? null : first;
-      const dead = !my && !second;
-      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: second, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) && named(id) });
+      // Only letters typed after the snapshot can continue the other writer's new word.
+      // The Yjs origin can be a deleted letter between the two visible ones.
+      const follows = !atA && !atB && now && previous?.theirs && !previous.mine && !previous.base;
+      const theirsHere = follows ? now : second;
+      const my = follows ? null : !atA && !atB ? now : first && !now && (second || (!atB && (linesC.has(name) || textB || !ofB))) ? null : first;
+      const dead = !my && !theirsHere;
+      if (!dead || (atA && atB)) units.push({ id, index: units.length, mine: my, theirs: theirsHere, now, base: atA && atB && !dead, dead, was, seen: !atA && !now && second !== null && !(ofA && !textA) && named(id) });
+      if (now) previous = units.at(-1);
     }
     lines.set(name, { text: linesC.get(name) ?? null, units, both: ofA! && ofB! });
   }

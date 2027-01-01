@@ -24,7 +24,7 @@ for (const counted of [false, true]) {
     const together = remarks.bringTogether.bind(remarks);
     remarks.bringTogether = (...args: unknown[]) => { compared += 1; return together(...args); };
     await settled(a, b);
-    for (const early of [false, true]) for (const same of [true, false]) for (const how of (early ? ['one', 'put', 'cut', 'again', 'more', 'follow', 'between', 'twice', 'lose it', 'after put', 'after cut'] : ['one'])) {
+    for (const early of [false, true]) for (const same of [true, false]) for (const how of (early ? ['one', 'put', 'cut', 'again', 'more', 'follow', 'between', 'twice', 'lose it', 'after put', 'after cut', 'late deletion', 'extend'] : ['one'])) {
       const id = a.sync.createPost({ title: 'Rain' });
       const doc = await a.text(id);
       // Deletions they already have in common come again in an answer.
@@ -48,6 +48,12 @@ for (const counted of [false, true]) {
       await until(() => a.sync.status === 'offline');
       if (more) swap('boat', 'steamer', 1)(doc);
       else swap('on the roof', 'over the harbour')(doc);
+      const [was, now] = same ? ['on the roof', 'against the window'] as const : ['all night', 'until noon'] as const;
+      if (how === 'late deletion') {
+        line(far, 0).delete(first.indexOf(was), was.length);
+        b.sync.hurry();
+        await settled(b);
+      }
       const inside = a.sync as unknown as { ask(body: string, text: unknown): void };
       const { ask } = inside;
       let later: (() => void) | undefined;
@@ -59,7 +65,6 @@ for (const counted of [false, true]) {
         mine.goOnline();
         await until(() => later, 'the question');
       }
-      const [was, now] = same ? ['on the roof', 'against the window'] as const : ['all night', 'until noon'] as const;
       if (more) {
         swap('lake', 'river', 1)(far);
         b.sync.hurry();
@@ -96,7 +101,13 @@ for (const counted of [false, true]) {
           mine.goOffline();
           await until(() => a.sync.status === 'offline');
         }
-        if (putFirst) cut(); else put();
+        if (how === 'extend') {
+          await until(() => words(doc).includes(now));
+          line(doc, 0).insert(words(doc).indexOf(now) + now.length, same ? 'pane' : 'time');
+        }
+        if (how !== 'late deletion') {
+          if (putFirst) cut(); else put();
+        }
       }
       b.sync.hurry();
       await settled(b);
@@ -113,11 +124,13 @@ for (const counted of [false, true]) {
       const beside = at.store.by('remark', 'body', id).filter(({ edit, closed }: any) => edit && !closed);
       const ours = how === 'between' || how === 'twice' ? 'over the pier' : 'over the harbour';
       if (same) {
+        const theirs = how === 'extend' ? 'against the windowpane' : 'against the window';
         const one = first.replace('on the roof', ours);
-        if (text !== one && text !== first.replace('on the roof', 'against the window')) wrong.add(more ? 'later-words-run-together' : 'words-run-together');
-        if (beside.length !== 1 || beside[0].edit.content[0]?.text !== (text === one ? 'against the window' : ours)) wrong.add('missing-alternative');
-      } else if (text !== `The rain fell ${ours} until noon.` || beside.length) wrong.add('one-change-lost');
-      if (early && !lost && !same && compared) wrong.add('unneeded-comparison');
+        if (text !== one && text !== first.replace('on the roof', theirs)) wrong.add(more ? 'later-words-run-together' : 'words-run-together');
+        if (beside.length !== 1 || beside[0].edit.content[0]?.text !== (text === one ? theirs : ours)) wrong.add('missing-alternative');
+      } else if (text !== `The rain fell ${ours} until noon${how === 'extend' ? 'time' : ''}.` || beside.length) wrong.add('one-change-lost');
+      // A deletion first delivered in the answer changes the document when the edits are separate.
+      if (early && !lost && !same && how !== 'late deletion' && compared) wrong.add('unneeded-comparison');
       pairs += 1;
     }
   } finally { a.kill(); b.kill(); at.stop(); rmSync(at.folder, { recursive: true, force: true }); }
