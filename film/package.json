@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "check": "cd .. && FILM=1 oxlint --deny-warnings film",
     "prepare-assets": "bun prepare.ts",
     "sound": "python3 audio/compose.py",
     "preview": "bun run prepare-assets && bun run sound && remotion studio src/index.ts",
@@ -10,14 +11,17 @@
     "render:4k": "bun run prepare-assets && bun run sound && remotion render src/index.ts Film out/inkstone-4k.mp4 --crf=18 --scale=2"
   },
   "dependencies": {
-    "@remotion/cli": "^4.0.553",
+    "@remotion/cli": "4.0.553",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "^4.0.553"
+    "remotion": "4.0.553"
   },
   "devDependencies": {
     "@remotion/bundler": "4.0.553",
     "@remotion/renderer": "4.0.553",
     "@types/react": "19.3.4"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

@@ -77,13 +77,14 @@ jobs:
       # OSV-Scanner asks one list of known holes, and this asks the registry the packages come from.
       - name: Packages with known holes, as the registry has it
         if: ${{ !cancelled() }}
-        run: for of in . packages/theme packages/astro; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
+        run: for of in . packages/theme packages/astro film; do bun audit --cwd="$of" || bad=1; done; exit "${bad:-0}"
       - name: Packages
         if: ${{ !cancelled() }}
         run: |
           (cd packages/theme && bun install --frozen-lockfile && bun run check && bun run build)
           # Made of the libraries the app has, and of Astro's types.
           (cd packages/astro && bun install --frozen-lockfile)
+          (cd film && bun install --frozen-lockfile && bun run check)
           for package in packages/core packages/kit; do
             (cd "$package" && bun run check && bun run build)
           done
