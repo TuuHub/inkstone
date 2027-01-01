@@ -1,0 +1,38 @@
+/* The colours, measures and shadows are the app's own (packages/ui/src/tokens.css).
+   Only what the film needs besides stands here. */
+
+@import '../../packages/ui/src/tokens.css';
+
+:root { color-scheme: light; --sans: 'Inter Variable', sans-serif; --serif: 'Source Serif Film', serif; }
+
+.film { position: absolute; inset: 0; overflow: hidden; background: var(--ground); color: var(--ink); font: var(--font-row); text-rendering: geometricPrecision; font-kerning: normal; }
+.film * { box-sizing: border-box; }
+.film p, .film h1, .film h2, .film h3 { margin: 0; }
+
+.plane { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.abs { position: absolute; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.words { position: absolute; }
+
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.window { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; overflow: hidden; background: var(--ground); transform-origin: 0 0; }
+.sheet { position: absolute; background: var(--page); box-shadow: var(--shadow-edge); }
+
+.row { height: 32px; border-radius: var(--radius-s); color: var(--ink-2); }
+.chip { height: 30px; padding: 0 12px; border-radius: var(--radius-full); box-shadow: var(--shadow-edge); font: var(--font-ui); color: var(--ink-2); }
+.press { height: 32px; justify-content: center; border-radius: var(--radius-s); font: var(--font-row); font-weight: 550; background: color-mix(in oklab, var(--ink) 11%, transparent); }
+.press.solid { background: var(--ink); color: var(--page); }
+.float { position: absolute; background: var(--raise); border-radius: var(--radius-m); box-shadow: var(--shadow); }
+
+.avatar { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 650 10px/1 var(--sans); color: #fff; }
+
+.title { font: 650 28px/36px var(--sans); letter-spacing: -0.012em; }
+.prose { font: 400 16px/28px var(--sans); }
+.prose strong { font-weight: 620; }
+.signs { color: var(--ink-3); font-weight: 420; font-style: normal; display: inline-block; overflow: hidden; white-space: pre; vertical-align: bottom; }
+
+.caret { display: inline-block; width: 0; height: 1.1em; vertical-align: -0.17em; position: relative; }
+.caret::after { content: ''; position: absolute; left: 1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--ink); }
+
+.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--serif); font-weight: 560; letter-spacing: -0.015em; color: var(--ink); }
+.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 450 27px/36px var(--sans); color: var(--ink-2); letter-spacing: 0.002em; }
