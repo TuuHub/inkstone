@@ -91,6 +91,7 @@ for (const counted of [false, true]) {
         if (between) {
           if (putFirst) await until(() => words(doc).includes(now));
           line(doc, 1).insert('A steamer crossed the river'.length, 'side');
+          swap('harbour', 'pier')(doc);
         }
         if (how === 'between' || how === 'twice') {
           await until(() => words(doc).includes(now));
@@ -122,7 +123,7 @@ for (const counted of [false, true]) {
       const [text, last] = lines;
       if (more && last !== (follows ? 'A steamer crossed the riverside.' : 'A steamer crossed the river.')) wrong.add('later-letters-lost');
       const beside = at.store.by('remark', 'body', id).filter(({ edit, closed }: any) => edit && !closed);
-      const ours = how === 'between' || how === 'twice' ? 'over the pier' : 'over the harbour';
+      const ours = between || how === 'between' || how === 'twice' ? 'over the pier' : 'over the harbour';
       if (same) {
         const theirs = how === 'extend' ? 'against the windowpane' : 'against the window';
         const one = first.replace('on the roof', ours);
