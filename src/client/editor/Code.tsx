@@ -73,6 +73,7 @@ function FileName({ name, onDone, onLeave }: { name: string; onDone: (name: stri
   const [draft, setDraft] = React.useState(name);
   React.useEffect(() => setDraft(name), [name]);
   const box = React.useRef<HTMLInputElement>(null);
+  const finished = React.useRef(false);
   React.useEffect(() => { if (!name) box.current?.focus(); }, []);
   return (
     <input
@@ -84,11 +85,14 @@ function FileName({ name, onDone, onLeave }: { name: string; onDone: (name: stri
       autoCapitalize="none"
       autoComplete="off"
       onChange={(event) => setDraft(event.target.value)}
-      onBlur={() => onDone(draft)}
+      onFocus={() => { finished.current = false; }}
+      onBlur={() => { if (!finished.current) onDone(draft); }}
       onKeyDown={(event) => {
         if (event.nativeEvent.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
         event.preventDefault();
         // Said here, since leaving a field that is going away tells nobody.
+        finished.current = true;
+        if (event.key === 'Escape') setDraft(name);
         onDone(event.key === 'Enter' ? draft : name);
         onLeave();
       }}

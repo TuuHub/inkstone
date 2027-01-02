@@ -6,6 +6,8 @@ import type { Editor } from '@tiptap/core';
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
+import { inLang, langField, type Post } from '#core/shared/model.ts';
+import { followTitle, rememberTitle } from './title-paste.ts';
 import { t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
@@ -82,15 +84,29 @@ function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: stri
 
 interface Item { meta: Map<unknown, unknown> }
 interface History {
+  stopCapturing: () => void;
   undoStack: Item[];
   redoStack: Item[];
-  on: (event: 'stack-item-added' | 'stack-item-updated', listen: (event: { stackItem: Item; type: 'undo' | 'redo'; origin: unknown }) => void) => void;
+  on: (event: 'stack-item-added' | 'stack-item-updated' | 'stack-item-popped', listen: (event: { stackItem: Item; type: 'undo' | 'redo'; origin: unknown }) => void) => void;
   off: History['on'];
 }
 type Way = 'undo' | 'redo';
 const AT = 'inkstone:at';
 const historyOf = (editor: Editor | null) => (editor && !editor.isDestroyed ? (yUndoPluginKey.getState(editor.state) as { undoManager?: History } | undefined)?.undoManager : undefined);
 const topOf = (editor: Editor | null, way: Way) => historyOf(editor)?.[way === 'undo' ? 'undoStack' : 'redoStack'].at(-1);
+
+/** Capture the paste separately from typing on either side, even in the same second. */
+export function pastePost(editor: Editor, sync: Sync, post: Post, lang: string, title: string, putBody: () => void): void {
+  const history = historyOf(editor);
+  const before = history?.undoStack.length ?? 0;
+  history?.stopCapturing();
+  putBody();
+  history?.stopCapturing();
+  const item = history?.undoStack[before];
+  const field = langField(post, 'title', lang);
+  if (item) rememberTitle(item, { field, was: inLang(post, 'title', lang), set: title });
+  sync.update('post', post.id, { [field]: title }, Boolean(item));
+}
 
 /** When it was made: long ago, where that is not known. */
 const madeAt = (item: Item | undefined) => Number(item?.meta.get(AT) ?? 0);
@@ -168,9 +184,18 @@ export function useTextHistory(editor: Editor | null, post: string): void {
       stackItem.meta.set(AT, Date.now());
       if (type === 'undo' && origin === ySyncPluginKey) sync.steps.wrote();
     };
+    const title = ({ stackItem, type }: { stackItem: Item; type: Way }) => {
+      const other = topOf(editor, type === 'undo' ? 'redo' : 'undo');
+      const record = sync.posts.find((one) => one.id === post);
+      if (!record || !other) return;
+      const change = followTitle(stackItem, other, type, record);
+      if (change) sync.update('post', post, { [change.field]: change.value }, true);
+    };
+    history?.on('stack-item-popped', title);
     history?.on('stack-item-added', note);
     history?.on('stack-item-updated', note);
     return () => {
+      history?.off('stack-item-popped', title);
       history?.off('stack-item-added', note);
       history?.off('stack-item-updated', note);
       if (open === mine) open = null;

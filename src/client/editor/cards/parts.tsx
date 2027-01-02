@@ -86,7 +86,12 @@ export function Ask({ value, onSave, label, placeholder, button, check }: {
             onKeyDown={(event) => {
               if (composing(event)) return;
               if (event.key === 'Enter') { event.preventDefault(); save(); }
-              if (event.key === 'Escape') setDraft(value);
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+                anchor.focus();
+              }
             }}
           />
           {bad && <p role="alert">{bad}</p>}

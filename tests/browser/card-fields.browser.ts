@@ -171,3 +171,83 @@ test('block commands inside every card field preserve its owner and neighbours',
   }, [...LINED]);
   expect(failures).toEqual([]);
 });
+
+test('Escape discards changes to a picture even when the address is invalid', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const box = textOf(page).locator('.ed-figure').first();
+  await box.locator('img').click();
+  for (const [field, draft] of [['Alt text', 'Discard this'], ['Link', 'https://example.org/discard'], ['Link', 'invalid']] as const) {
+    const button = box.getByRole('button', { name: field, exact: true });
+    await button.click();
+    const input = page.locator('.ed-ask input');
+    const old = await input.inputValue();
+    await input.fill(draft);
+    await input.press('Escape');
+    await expect(input).toHaveCount(0);
+    await button.click();
+    await expect(input).toHaveValue(old);
+    await input.press('Escape');
+  }
+});
+
+test('Escape cancels a file name and Enter keeps it', async ({ inside: page }) => {
+  const text = await start(page);
+  await paste(text, '```js title="old.js"\nlet a = 1\n```');
+  const name = text.locator('.ed-code-name input');
+  await name.fill('discard.js');
+  await name.press('Escape');
+  await expect(text).toBeFocused();
+  await expect(name).toHaveValue('old.js');
+  await name.fill('new.js');
+  await name.press('Enter');
+  await expect(text).toBeFocused();
+  await expect(name).toHaveValue('new.js');
+});
+
+test('Shift and arrows keep the focus in the title and in a toggle', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const title = page.locator('textarea.title');
+  await title.focus();
+  await title.press('ControlOrMeta+End');
+  await title.press('Shift+ArrowDown');
+  await expect(title).toBeFocused();
+  const toggle = textOf(page).locator('.ed-toggle input').first();
+  await toggle.click();
+  await toggle.press('Shift+ArrowUp');
+  await expect(toggle).toBeFocused();
+  await toggle.press('Shift+ArrowDown');
+  await expect(toggle).toBeFocused();
+});
+
+test('Enter in the title puts a paragraph before the first picture', async ({ inside: page }) => {
+  const text = await start(page);
+  await paste(text, '![](https://example.org/a.jpg "Forest")\n\nAfter.');
+  await expect(text.locator('.ed-caption')).toHaveText('Forest');
+  const title = page.locator('textarea.title');
+  await title.fill('Rain');
+  await title.press('Enter');
+  await page.keyboard.type('Before.');
+  await expect(text.locator('> :first-child')).toHaveText('Before.');
+  await expect(text.locator('.ed-caption')).toHaveText('Forest');
+});
+
+test('one paste into an empty title is one undo and redo, separate from later typing', async ({ inside: page }) => {
+  const text = await start(page);
+  const title = page.locator('textarea.title');
+  await title.click();
+  await paste(title, 'A title\n\nBody');
+  await expect(title).toHaveValue('A title');
+  await page.keyboard.type('!');
+  await expect(text).toHaveText('Body!');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text).toHaveText('Body');
+  await expect(title).toHaveValue('A title');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(title).toHaveValue('');
+  await expect(text).toHaveText('');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(title).toHaveValue('A title');
+  await expect(text).toHaveText('Body');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(text).toHaveText('Body!');
+});

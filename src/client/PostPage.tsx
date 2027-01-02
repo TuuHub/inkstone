@@ -7,6 +7,7 @@ import type { Issue } from '#core/shared/checks.ts';
 import { authorsOf, bodyId, hasSteps, inLang, isByHand, isLent, langField, langsOf, tellsState, type Post } from '#core/shared/model.ts';
 import type { Caret } from '#core/shared/protocol.ts';
 import { listed, t } from '#core/shared/words.ts';
+import { LINED } from '#text/cards.ts';
 import { wordsIn } from '#text/markdown.ts';
 import { openAt, postMenu, takePdf, takePublishing, takeThread, takeTitling } from './actions.ts';
 import { BAR, type BarButton } from './bar.ts';
@@ -59,7 +60,7 @@ import { frameOf, onScroll } from './scroll.ts';
 import { swallowTap, useSheet } from '#ui/sheet.ts';
 import { Segments } from '#ui/Segments.tsx';
 import { Button, fadeOut, hushSteps, Menu, Hang, NARROW, Pop, say, Shade, signOf, useLatest, useMedia, type MenuItem } from './ui/ui.tsx';
-import { useTextHistory } from './undo.ts';
+import { pastePost, useTextHistory } from './undo.ts';
 
 export function PostPage({ id, lang, sideOpen }: { id: string; lang: string | null; sideOpen: boolean }) {
   const post = useUntilLeft(`/p/${id}`, usePost(id));
@@ -181,7 +182,8 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     if (!editor) return;
     if (source) { source.commands.focus('start'); return; }
     const { doc: words, schema } = editor.state;
-    if (entered && writes && !(words.firstChild?.isTextblock && !words.firstChild.type.spec.code)) editor.view.dispatch(editor.state.tr.insert(0, schema.nodes.paragraph!.create()));
+    const first = words.firstChild;
+    if (entered && writes && (!first?.isTextblock || first.type.spec.code || LINED.has(first.type.name))) editor.view.dispatch(editor.state.tr.insert(0, schema.nodes.paragraph!.create()));
     // At once: Tiptap's own focus waits a frame, and a fast typist does not.
     editor.view.dispatch(editor.state.tr.setSelection(Selection.atStart(editor.state.doc)).scrollIntoView());
     editor.view.focus();
@@ -189,7 +191,7 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
   /** A whole text pasted into the title of an empty post: its first line is the title, and the rest goes where it belongs. */
   const takeWhole = (pasted: DataTransfer) => {
     const [, first = '', rest = ''] = pasted.getData('text/plain').replace(/\r\n?/gu, '\n').match(/^\s*([^\n]*\S)[^\S\n]*\n([^]*)$/u) ?? [];
-    if (!editor || !rest.trim() || first.length > 200 || /^(?:-{3}|\+{3}|`{3})/u.test(first) || editor.state.doc.childCount > 1 || editor.state.doc.firstChild?.type.name !== 'paragraph' || editor.state.doc.textContent) return null;
+    if (!editor || !writes || !rest.trim() || first.length > 200 || /^(?:-{3}|\+{3}|`{3})/u.test(first) || editor.state.doc.childCount > 1 || editor.state.doc.firstChild?.type.name !== 'paragraph' || editor.state.doc.textContent) return false;
     const page = new DOMParser().parseFromString(pasted.getData('text/html'), 'text/html');
     const same = (words: string | null) => words?.replace(/\s+/gu, ' ').trim() === first.replace(/\s+/gu, ' ').trim();
     const top = [...page.body.querySelectorAll('h1, h2, h3, h4, h5, h6, p, div')].find((element) => same(element.textContent));
@@ -200,8 +202,10 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
     toText();
     // Firefox gives an event made here no data of its own accord, and then nothing would see that it is Markdown.
     const event = Object.defineProperty(new ClipboardEvent('paste'), 'clipboardData', { value: left });
-    if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
-    return first.trim().replace(/^#\s+/u, '');
+    pastePost(editor, sync, post, lang, first.trim().replace(/^#\s+/u, ''), () => {
+      if (top) editor.view.pasteHTML(page.body.innerHTML, event); else editor.view.pasteText(rest.trim(), event);
+    });
+    return true;
   };
   const openField = (field: string) => {
     if (field === 'title') {
