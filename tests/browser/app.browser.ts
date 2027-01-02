@@ -4218,7 +4218,7 @@ test('what has an edge that one sees stands with it at the edge of what is over 
     await page.setViewportSize({ width, height: 860 });
     await page.goto('/p/demo-build');
     await expect(page.locator('.meta > button').first()).toBeVisible();
-    expect(await from(page.locator('.meta > button').first())).toBeCloseTo(await from(textOf(page)), 0);
+    expect(await from(page.locator('.meta > button > :first-child').first())).toBeCloseTo(await from(textOf(page)), 0);
   }
   await page.goto('/spaces');
   await expect(page.locator('.room-sheet').first()).toBeVisible();

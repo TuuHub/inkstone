@@ -84,7 +84,7 @@ function PickModel({ value, known, onPick }: { value: string; known: ModelSettin
   const found = known.filter(({ id, name }) => words.every((word) => `${id} ${name}`.toLowerCase().includes(word)));
   const isOther = typed && !known.some(({ id }) => id === typed);
   return (
-    <Pop label={t('Model')} className="hang-picker" placement="bottom-end" onOpen={() => setQuery('')} button={(props) => <Button kind="plain" {...props}><span className="choose">{known.find(({ id }) => id === value)?.name ?? (value || t('Choose'))}</span><Icon name="down" small /></Button>}>
+    <Pop label={t('Model')} className="hang-picker" placement="bottom-end" onOpen={() => setQuery('')} button={(props) => <Button {...props}><span className="choose">{known.find(({ id }) => id === value)?.name ?? (value || t('Choose'))}</span><Icon name="down" small /></Button>}>
       {(close) => (
         <Picker
           placeholder={t('Search, or type a name')}

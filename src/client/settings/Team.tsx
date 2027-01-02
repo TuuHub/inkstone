@@ -69,7 +69,7 @@ function One({ agent, listens, open, onOpen, onChange, onRemove }: { agent: Agen
         <div id={inside} className="set-fold">
           <Row name={t('Edit posts')} icon="pencil"><Tabs label={t('Edit posts')} value={rights.write} options={EDITS} onChange={(write) => change({ write })} /></Row>
           {THINGS.map(([id, name, icon]) => <Row key={id} name={name} icon={icon}><Tabs label={name} value={rights[id]} options={WAYS} onChange={(how) => change({ [id]: how })} /></Row>)}
-          {spaces.length > 1 && <Row name={t('Spaces')} icon="grid"><Reach kind="plain" rooms={spaces} value={agent.spaces} onChange={(some) => onChange({ spaces: some })} /></Row>}
+          {spaces.length > 1 && <Row name={t('Spaces')} icon="grid"><Reach rooms={spaces} value={agent.spaces} onChange={(some) => onChange({ spaces: some })} /></Row>}
           <div className="set-row set-end"><Button className="set-off" onClick={onRemove}>{t('Disconnect')}</Button></div>
         </div>
       </Unfold>

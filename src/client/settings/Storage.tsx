@@ -130,16 +130,16 @@ export function Storage() {
       <Room storage={storage} />
       <Row name={t('Store files in')} icon="disk">
         {bucket?.fixed ? <><span className="set-aside">{nameOf(bucket)}</span><span className="set-aside">{t('Set by the server')}</span></> : (
-          <>
-            <Choose
-              label={t('Store files in')}
-              value={buckets.find(({ used }) => used)?.id ?? HERE}
-              options={[[HERE, here], ...buckets.map((one): [string, string] => [one.id, nameOf(one)])]}
-              onChange={use}
-              more={bucket ? [{ id: 'change', label: t('Edit bucket'), icon: 'pencil', apart: true, run: () => setForm('same') }] : []}
-            />
-            <Button onClick={() => setForm('new')}>{t('Add bucket')}</Button>
-          </>
+          <Choose
+            label={t('Store files in')}
+            value={buckets.find(({ used }) => used)?.id ?? HERE}
+            options={[[HERE, here], ...buckets.map((one): [string, string] => [one.id, nameOf(one)])]}
+            onChange={use}
+            more={[
+              ...(bucket ? [{ id: 'change', label: t('Edit bucket'), icon: 'pencil' as const, apart: true, run: () => setForm('same') }] : []),
+              { id: 'add', label: t('Add bucket'), icon: 'plus', apart: !bucket, run: () => setForm('new') },
+            ]}
+          />
         )}
       </Row>
       <Unfold open={form !== null}><Connect key={form} bucket={form === 'same' ? bucket : null} onDone={(next) => { setStorage(next); setForm(null); }} onLeave={() => setForm(null)} /></Unfold>

@@ -141,16 +141,16 @@
   --code: 'Geist Mono Variable', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace, 'Chinese Fitted';
   /* Never under 11, however small the letters set on a phone are. */
   --font-note: 450 max(11px, calc(12px * var(--type))) / calc(20px * var(--type)) var(--sans);
-  --font-ui: 450 max(11px, calc(13px * var(--type))) / calc(20px * var(--type)) var(--sans);
+  --font-ui: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
   --font-row: 450 calc(14px * var(--type)) / calc(20px * var(--type)) var(--sans);
-  --font-lead: 450 calc(15px * var(--type)) / calc(24px * var(--type)) var(--sans);
+  --font-lead: 450 calc(16px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* What something is called, in a list of them. */
-  --font-name: 550 calc(17px * var(--type)) / calc(28px * var(--type)) var(--sans);
+  --font-name: 550 calc(16px * var(--type)) / calc(24px * var(--type)) var(--sans);
   /* On a phone, as large as the phone's own words (Apple's Body). */
   --font-touch-row: 450 calc(16px * var(--type)) / calc(22px * var(--type)) var(--sans);
   /* Not smaller, however small the rest is: Safari on a phone draws near to a field with less than 16px. */
   --font-field: 450 max(16px, calc(16px * var(--type))) / calc(24px * var(--type)) var(--sans);
-  --font-head: 650 calc(20px * var(--type)) / calc(28px * var(--type)) var(--sans);
+  --font-head: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
   --font-title: 650 calc(24px * var(--type)) / calc(32px * var(--type)) var(--sans);
   --font-code: 450 calc(13px * var(--type)) / calc(20px * var(--type)) var(--code);
   --weight-strong: 550;

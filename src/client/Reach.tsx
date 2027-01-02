@@ -7,7 +7,7 @@ export type Room = Pick<Space, 'id' | 'name' | 'icon' | 'kind'>;
 export const roomName = ({ id, name, kind }: Pick<Space, 'name' | 'kind'> & { id?: string }) => (id && isLent(id) ? t('Shared with you') : name) || (kind === 'site' ? t('Posts') : t('Notes'));
 
 /** Which spaces an agent is let into: some of them, or null for all there are and will be. */
-export function Reach({ rooms, value, none = false, kind, onChange }: { rooms: Room[]; value: string[] | null; /** It can be none of them too. */ none?: boolean; kind?: 'plain'; onChange: (value: string[] | null) => void }) {
+export function Reach({ rooms, value, none = false, onChange }: { rooms: Room[]; value: string[] | null; /** It can be none of them too. */ none?: boolean; onChange: (value: string[] | null) => void }) {
   const open = value?.flatMap((id) => rooms.find((room) => room.id === id) ?? []);
   const flip = (id: string) => {
     const next = value?.includes(id) ? value.filter((other) => other !== id) : [...value ?? [], id];
@@ -18,7 +18,7 @@ export function Reach({ rooms, value, none = false, kind, onChange }: { rooms: R
     <Pop
       label={t('Spaces')}
       placement="bottom-end"
-      button={(props) => <Button kind={kind} {...props}><span className="reach">{!open ? t('All spaces') : !open.length ? t('No spaces') : open.length === 1 ? roomName(open[0]!) : t('{n} space|{n} spaces', { n: open.length })}</span><Icon name="down" small /></Button>}
+      button={(props) => <Button {...props}><span className="reach">{!open ? t('All spaces') : !open.length ? t('No spaces') : open.length === 1 ? roomName(open[0]!) : t('{n} space|{n} spaces', { n: open.length })}</span><Icon name="down" small /></Button>}
     >
       {() => (
         <Menu

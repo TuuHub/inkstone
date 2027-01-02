@@ -82,7 +82,7 @@ function Languages() {
   return (
     <>
       <Row name={t('Language')} icon="tongue">
-        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{ownName(main)}<Icon name="down" small /></Button>}>
+        <Pop label={t('Language')} className="hang-picker" placement="bottom-end" button={(props) => <Button {...props}>{ownName(main)}<Icon name="down" small /></Button>}>
           {(close) => <PickLanguage without={[main]} onPick={(code) => { sync.set({ languages: [code, ...others.filter((other) => other !== code)] }); close(); }} />}
         </Pop>
       </Row>

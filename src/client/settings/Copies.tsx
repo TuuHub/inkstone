@@ -121,7 +121,7 @@ function RecoveryKey({ of, drive, onSafe }: { of: string; drive: NonNullable<Dri
 /** The latest one, behind which are the others and what can be done with each. */
 function Made({ label, copies, doing }: { label: string; copies: { id: string; at: string; does: MenuItem[] }[]; doing?: string }) {
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}>{doing ?? moment(copies[0]!.at)}<Icon name="down" small /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button {...props}>{doing ?? moment(copies[0]!.at)}<Icon name="down" small /></Button>}>
       {(close) => <Menu onDone={close} items={copies.length === 1 ? copies[0]!.does : copies.map(({ id, at, does }) => ({ id, label: moment(at), more: does }))} />}
     </Pop>
   );
