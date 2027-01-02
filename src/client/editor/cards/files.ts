@@ -1,11 +1,12 @@
 // Files from this device, dropped on the text, pasted into it or picked.
 
-import { Extension } from '@tiptap/core';
+import { Extension, type Editor } from '@tiptap/core';
 import { Plugin, TextSelection } from '@tiptap/pm/state';
-import type { EditorView } from '@tiptap/pm/view';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 
 import { endingOf, PAPERS, titleFrom } from '#core/shared/attachments.ts';
 import { t } from '#core/shared/words.ts';
+import { insertWhenReady } from '../pending.ts';
 import { insertBlock } from '../blocks.ts';
 import { isPicture, whyNot } from '../../sync/files.ts';
 
@@ -16,7 +17,7 @@ export interface FilesOptions {
   sound: (file: File) => Promise<{ src: string }>;
   paper: (file: File) => Promise<{ src: string; name: string; size: number }>;
   /** Code for the widget that is about to be there. */
-  hand: (code: string) => void;
+  hand: (node: ProseMirrorNode, code: string) => void;
   onTrouble: (message: string) => void;
 }
 
@@ -32,21 +33,28 @@ const codeOf = async (file: File) => {
 };
 
 /** Pictures that came together stand together. */
-export async function insertFiles(view: EditorView, all: File[], { picture, film, sound, paper, hand, onTrouble }: FilesOptions): Promise<void> {
-  const { schema } = view.state;
+export function insertFiles(editor: Editor, all: File[], options: FilesOptions, gallery = false): Promise<void> {
+  return insertWhenReady(editor, () => readFiles(editor, all, options, gallery), (tr, blocks) => {
+    for (const block of blocks) insertBlock(block)({ tr, dispatch: () => undefined } as never);
+  });
+}
+
+async function readFiles({ schema }: Editor, all: File[], { picture, film, sound, paper, hand, onTrouble }: FilesOptions, gallery: boolean) {
+  const blocks: ProseMirrorNode[] = [];
   const put = (name: string, attrs: object, said?: string) => {
-    if (view.isDestroyed) return;
-    const { tr } = view.state;
-    insertBlock(schema.nodes[name]!.create(attrs, said ? schema.text(said) : null))({ tr, dispatch: () => undefined } as never);
-    view.dispatch(tr);
+    blocks.push(schema.nodes[name]!.create(attrs, said ? schema.text(said) : null));
   };
   const codes = await Promise.all(all.map(codeOf));
   const files = all.filter((_, index) => codes[index] === null);
-  for (const code of codes) if (code) { hand(code); put('widget', {}); }
+  for (const code of codes) if (code) {
+    const node = schema.nodes.widget!.create();
+    hand(node, code);
+    blocks.push(node);
+  }
   const pictures = files.filter((file) => kindOf(file) === 'image');
   const tell = (file: File) => onTrouble(whyNot(file, t('This file')));
   const taken = (await Promise.all(pictures.map((file) => picture(file).catch(() => { tell(file); return null; })))).filter((one) => one !== null);
-  if (taken.length > 1) put('gallery', { pictures: taken.map((one) => ({ ...one, alt: '' })), width: 'wide' });
+  if (taken.length > 1 || (gallery && taken.length === 1)) put('gallery', { pictures: taken.map((one) => ({ ...one, alt: '' })), width: 'wide' });
   else if (taken[0]) put('figure', taken[0]);
   for (const file of files) {
     try {
@@ -57,21 +65,22 @@ export async function insertFiles(view: EditorView, all: File[], { picture, film
       tell(file);
     }
   }
+  return blocks;
 }
 
 export const Files = Extension.create<FilesOptions>({
   name: 'files',
   addProseMirrorPlugins() {
-    const { options } = this;
+    const { options, editor } = this;
     return [
       new Plugin({
         props: {
-          handlePaste(view, event) {
+          handlePaste(_view, event) {
             const files = known(event.clipboardData?.files);
             // Word and Pages also put a picture of the text on the clipboard.
             const written = event.clipboardData?.getData('text/html').replace(/<img\b[^>]*>|<meta\b[^>]*>/giu, '').replace(/<[^>]+>/gu, '').trim();
             if (!files.length || written) return false;
-            void insertFiles(view, files, options);
+            void insertFiles(editor, files, options);
             return true;
           },
           handleDrop(view, event, _slice, moved) {
@@ -85,7 +94,7 @@ export const Files = Extension.create<FilesOptions>({
             if (!files.length) return true;
             const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
             if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
-            void insertFiles(view, files, options);
+            void insertFiles(editor, files, options);
             return true;
           },
         },

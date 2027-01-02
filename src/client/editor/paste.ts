@@ -150,7 +150,7 @@ function putLater(editor: Editor, text: string, address: string, playerAt: (addr
   });
 }
 
-export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (node: ProseMirrorNode, code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
@@ -294,8 +294,9 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
               };
               endStep(view);
               put(codeBlock!.create({ language: kindOf(code) === 'jsx' ? 'jsx' : 'html' }, view.state.schema.text(code)), false);
-              hand(code);
-              put(widget!.create(), true);
+              const created = widget!.create();
+              hand(created, code);
+              put(created, true);
               return true;
             }
 

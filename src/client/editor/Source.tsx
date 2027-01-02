@@ -45,7 +45,7 @@ export interface SourceProps {
   /** Keeps what others write waiting while a word is composed. */
   hold: () => () => void;
   /** Keeps a picture and says where it is. */
-  take: (file: File) => Promise<string | null>;
+  take: (file: File) => string | null;
   onEditor: (editor: Editor | null) => void;
   onTop: () => void;
   onSave: () => void;

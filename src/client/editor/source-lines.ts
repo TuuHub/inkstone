@@ -193,11 +193,11 @@ function shift(view: EditorView, by: 1 | -1): boolean {
   return true;
 }
 
-export interface SourceKeysOptions { onTop: () => void; onSave: () => void; take: (file: File) => Promise<string | null> }
+export interface SourceKeysOptions { onTop: () => void; onSave: () => void; take: (file: File) => string | null }
 export const SourceKeys = Extension.create<SourceKeysOptions>({
   name: 'source-keys',
   priority: 900,
-  addOptions: () => ({ onTop: () => undefined, onSave: () => undefined, take: async () => null }),
+  addOptions: () => ({ onTop: () => undefined, onSave: () => undefined, take: () => null }),
   addKeyboardShortcuts() {
     const { editor, options } = this;
     return {
@@ -217,7 +217,9 @@ export const SourceKeys = Extension.create<SourceKeysOptions>({
     const files = (view: EditorView, given: DataTransfer | null): boolean => {
       const pictures = [...given?.files ?? []].filter(({ type }) => type.startsWith('image/'));
       if (!pictures.length) return false;
-      void Promise.all(pictures.map(take)).then((all) => { const said = all.filter(Boolean).join('\n\n'); if (said && !view.isDestroyed) words(view, said); });
+      // Record local names now, before decoding or switching back to the visual editor.
+      const said = pictures.map(take).filter(Boolean).join('\n\n');
+      if (said) words(view, said);
       return true;
     };
     const copy = (view: EditorView, event: ClipboardEvent, cuts: boolean): boolean => {
@@ -239,7 +241,10 @@ export const SourceKeys = Extension.create<SourceKeysOptions>({
         handleDrop(view, event) {
           if (!event.dataTransfer?.files.length) return false;
           event.preventDefault();
-          return files(view, event.dataTransfer) || true;
+          const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+          if (at) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+          files(view, event.dataTransfer);
+          return true;
         },
         handleTextInput: (view, from, to, text) => from !== to && !view.composing && TYPED.has(text) && wrap(view, [text, text]),
         handleKeyDown(view, event) {

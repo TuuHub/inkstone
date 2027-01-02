@@ -412,7 +412,7 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
         <React.Suspense>
           <Source
             editor={editor} doc={doc} lang={lang} spell={spell} hold={() => sync.compose(body)} onTop={top} onSave={save} onEditor={(next) => { asSource.current = next; onSource?.(next); }}
-            take={(file) => files.picture(file).then(({ src }) => `![](${src})`, () => { files.onTrouble(t('Cannot open the picture')); return null; })}
+            take={(file) => bare ? null : `![](${keepNow(file, body, files.onTrouble)})`}
           />
         </React.Suspense>
       )}
@@ -443,8 +443,8 @@ export function Writing({ body, doc, lang, numbering = '', editable = true, scro
           many
           onClose={() => setPicking(null)}
           onFiles={(picked) => {
-            if (picking === 'gallery' && picked.length === 1) void files.picture(picked[0]!).then((one) => insertGallery({ ...one, alt: '' }), () => files.onTrouble(t('Cannot open the picture')));
-            else void insertFiles(editor.view, picked, files).then(() => editor.view.focus());
+            editor.view.focus();
+            void insertFiles(editor, picked, files, picking === 'gallery');
           }}
           onAddress={(one) => (picking === 'gallery' ? insertGallery({ alt: '', ...one }) : insertPicture({ type: 'figure', attrs: { alt: '', ...one, width: 'regular' } }))}
           onPhoto={(photo) => {

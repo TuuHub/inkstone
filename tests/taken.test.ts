@@ -110,3 +110,23 @@ for (const allowed of [true, false]) test(`a suggestion changes a card only when
   expect(editor.state.doc.firstChild!.attrs.src).toBe(allowed ? '/new.jpg' : '/old.jpg');
   editor.destroy();
 });
+
+test('a delayed insertion keeps the selection made while it was pending', async () => {
+  const { Editor } = await import('@tiptap/core');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
+  const { insertWhenReady } = await import('../src/client/editor/pending.ts');
+  const editor = new Editor({
+    element: window.document.createElement('div') as unknown as HTMLElement,
+    extensions: bareNodes([]), content: '<p>Start</p><p>KeepMe</p>',
+  });
+  editor.commands.setTextSelection(6);
+  const wait = Promise.withResolvers<string>();
+  const pending = insertWhenReady(editor, () => wait.promise, (tr, words) => { tr.insertText(words); });
+  editor.commands.setTextSelection({ from: 8, to: 14 });
+  wait.resolve('Snippet');
+  await pending;
+  const { doc, selection } = editor.state;
+  expect(doc.textContent).toBe('StartSnippetKeepMe');
+  expect(doc.textBetween(selection.from, selection.to)).toBe('KeepMe');
+  editor.destroy();
+});
