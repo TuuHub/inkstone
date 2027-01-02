@@ -24,7 +24,6 @@ export const WidgetNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ src: own(''), title: own(''), height: own<number | null>(null), width: own<Width>('regular'), ...labelled }),
 

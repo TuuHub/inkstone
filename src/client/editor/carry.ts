@@ -10,6 +10,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 
+import { LINED } from '#text/cards.ts';
 import { still } from '#ui/hooks.ts';
 import { isMac } from '#ui/keys.ts';
 import { Pace, spring, sprung } from '#ui/spring.ts';
@@ -480,7 +481,8 @@ function blockOf(view: EditorView, path: EventTarget[], byMouse: boolean): numbe
   for (;;) {
     const one = field.within(parent, start).find(({ parts }) => parts.some((part) => part.contains(target)));
     if (!one) return found;
-    if (one.node.isAtom || one.node.type.spec.draggable) found = one.pos;
+    // Native dragging delays the start of a text selection in a caption. Only carry the card from outside its text.
+    if (one.node.isAtom || one.node.type.spec.draggable || LINED.has(one.node.type.name)) found = one.pos;
     if (one.node.isAtom || one.node.inlineContent) return found;
     [parent, start] = [one.node, one.pos + 1];
   }

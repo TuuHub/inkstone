@@ -5240,8 +5240,7 @@ test('a sentence that is written over by an input method keeps its others', asyn
 });
 
 for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], ['a gallery', ':::gallery\n![](https://example.com/a.png)\n![](https://example.com/b.png)\n:::']] as const) {
-  test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  const openCaption = async (page: Page) => {
     await page.getByRole('button', { name: 'New post' }).first().click();
     await expect(page).not.toHaveURL(/demo-start/u);
     const text = textOf(page);
@@ -5253,6 +5252,33 @@ for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], 
     }, `Before.\n\n${written}\n\nAfter.`);
     const caption = text.locator('.ed-caption');
     await caption.click();
+    return caption;
+  };
+
+  test(`dragging across the caption of ${what} includes the letter under the mouse at the start`, async ({ inside: page }) => {
+    const caption = await openCaption(page);
+    await page.keyboard.insertText('摄于 point ormand');
+    const { left, right, y } = await caption.evaluate((el) => {
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.setStart(words, '摄于 '.length);
+      range.setEnd(words, words.textContent!.length);
+      const box = range.getBoundingClientRect();
+      return { left: box.left, right: box.right, y: box.top + box.height / 2 };
+    });
+    for (const [from, to] of [[left, right], [right, left]] as const) {
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      await page.mouse.move(to, y, { steps: 20 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('point ormand');
+      await page.keyboard.press('ArrowLeft');
+    }
+  });
+
+  test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+    const caption = await openCaption(page);
     const keyboard = await page.context().newCDPSession(page);
     const compose = (words: string) => keyboard.send('Input.imeSetComposition', { text: words, selectionStart: words.length, selectionEnd: words.length });
     await compose('x');
