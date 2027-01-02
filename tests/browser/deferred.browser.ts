@@ -69,4 +69,43 @@ test.describe('widget drafts', () => {
     });
     await expect.poll(() => received.toSorted()).toEqual(['<p>First</p>', '<p>Second</p>']);
   });
+
+  test('a pending insertion follows the unchanged line of a remotely edited quote', async ({ inside: page }) => {
+    await page.getByRole('button', { name: 'New post' }).first().click();
+    const text = textOf(page);
+    await text.click();
+    await text.evaluate((el) => {
+      const { editor } = el as HTMLElement & { editor: Editor };
+      editor.commands.setContent('<blockquote><p>Before</p><p>Target</p></blockquote><p>After</p>');
+    });
+    await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    const first = textOf(other).locator('blockquote p').first();
+    await expect(first).toHaveText('Before');
+    await page.bringToFront();
+    await text.locator('blockquote p').last().click();
+    await page.route('**/api/widgets', (route) => route.fulfill({ json: { src: '/widgets/test.jsx', title: 'Test', notes: [], sizes: [] } }));
+    await text.evaluate((el) => {
+      const hold = Promise.withResolvers<void>();
+      const read = File.prototype.text;
+      File.prototype.text = async function () {
+        if (this.name === 'delayed.html') await hold.promise;
+        return read.call(this);
+      };
+      window.addEventListener('finish-reading', () => hold.resolve(), { once: true });
+      const data = new DataTransfer();
+      data.items.add(new File(['<p>Draft</p>'], 'delayed.html', { type: 'text/html' }));
+      el.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: data }));
+    });
+    await other.bringToFront();
+    await first.click();
+    await other.keyboard.press('End');
+    await other.keyboard.type('!');
+    await expect(text.locator('blockquote p').first()).toHaveText('Before!');
+    await page.bringToFront();
+    await text.evaluate(() => window.dispatchEvent(new Event('finish-reading')));
+    await expect(text.locator('blockquote .ed-widget')).toHaveCount(1);
+    await expect(text.locator('blockquote p').nth(1)).toHaveText('Target');
+  });
 });

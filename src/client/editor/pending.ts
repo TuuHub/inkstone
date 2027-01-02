@@ -1,6 +1,6 @@
 // Deferred edits follow their own target. The cursor can move elsewhere while we wait.
 import type { Editor, EditorEvents } from '@tiptap/core';
-import type { Selection, Transaction } from '@tiptap/pm/state';
+import { TextSelection, type Selection, type Transaction } from '@tiptap/pm/state';
 
 export function followPaste(tr: Transaction, pos: number): number | null {
   const next = tr.mapping.mapResult(pos);
@@ -41,7 +41,14 @@ export function pendingPaste<T>(editor: Editor, start: number, answer: Promise<T
 export function followSelection(tr: Transaction, chosen: Selection): Selection | null {
   const start = tr.mapping.mapResult(chosen.from, 1);
   const end = tr.mapping.mapResult(chosen.to, chosen.empty ? 1 : -1);
-  if (start.deleted || end.deleted || end.pos < start.pos) return null;
+  if (start.deleted || end.deleted) {
+    const { $anchor, $head } = chosen;
+    if (!(chosen instanceof TextSelection) || !$anchor.depth || !$anchor.sameParent($head)) return null;
+    const parent = followPaste(tr, $anchor.before());
+    if (parent === null || tr.doc.nodeAt(parent) !== $anchor.parent) return null;
+    return TextSelection.create(tr.doc, parent + 1 + $anchor.parentOffset, parent + 1 + $head.parentOffset);
+  }
+  if (end.pos < start.pos) return null;
   const next = chosen.map(tr.doc, tr.mapping);
   if (next.from !== start.pos || next.to !== end.pos || !chosen.content().eq(next.content())) return null;
   return next;

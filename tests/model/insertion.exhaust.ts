@@ -8,6 +8,12 @@ import { followSelection } from '../../src/client/editor/pending.ts';
 const schema = new Schema({ nodes: { doc: { content: 'paragraph+' }, paragraph: { content: 'text*' }, text: {} } });
 const line = () => schema.node('paragraph', null, schema.text('same'));
 const wrong = new Set<string>();
+const original = line();
+const pair = EditorState.create({ doc: schema.node('doc', null, [line(), original]) });
+const rewrite = pair.tr.replaceWith(0, 12, [line(), line(), original]);
+const moved = followSelection(rewrite, TextSelection.create(pair.doc, 11, 7));
+if (moved?.anchor !== 17 || moved.head !== 13) wrong.add('unchanged-line-lost');
+if (followSelection(rewrite, TextSelection.create(pair.doc, 1, 5))) wrong.add('same-words-another-line');
 for (const empty of [false, true]) for (let order = 0; order < 4 ** 5; order++) {
   let state = EditorState.create({ doc: schema.node('doc', null, [line(), line()]) });
   let target = 7;
