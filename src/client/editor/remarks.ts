@@ -150,12 +150,14 @@ export function takeEdits(view: EditorView, ids: string[]): { made: string[]; ba
     if (!edit || !at) continue;
     const { schema, doc } = view.state;
     try {
-      // One after another, each its own transaction, so that the shared text
-      // changes only where the words do.
+      // Apply all pieces of one suggestion together. A plugin may reject the transaction.
+      const tr = view.state.tr.setMeta('wholeCard', true);
       for (const step of splitHunk(doc, { ...at, content: Fragment.fromJSON(schema, edit.content), inline: edit.inline })) {
-        view.dispatch(view.state.tr.replace(step.from, step.to, new Slice(step.content, 0, 0)));
+        tr.replace(step.from, step.to, new Slice(step.content, 0, 0));
       }
-      made.push(id);
+      if (!tr.docChanged || tr.doc.eq(doc)) continue;
+      view.dispatch(tr);
+      if (!view.state.doc.eq(doc)) made.push(id);
     } catch { /* the text no longer takes it there */ }
   }
   history?.stopCapturing();

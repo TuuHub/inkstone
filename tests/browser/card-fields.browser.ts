@@ -284,3 +284,18 @@ test('a card can still be moved by its handle while writing its caption', async 
   await page.mouse.up();
   await expect(text.locator('> :first-child .ed-caption')).toHaveText('Forest');
 });
+
+for (const name of ['audio', 'video', 'file', 'bookmark', 'embed']) {
+  test(`Escape removes the empty ${name} card`, async ({ inside: page }) => {
+    const text = await start(page);
+    await page.keyboard.type('/' + name);
+    await page.getByRole('option').first().click();
+    const address = text.locator('.song-ask input[inputmode=url]');
+    await expect(address).toBeVisible();
+    expect(await text.evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.firstChild?.type.name)).toBe(name);
+    await address.press('Escape');
+    await expect(address).toHaveCount(0);
+    await expect(text).toBeFocused();
+    expect(await text.evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.firstChild?.type.name)).toBe('paragraph');
+  });
+}

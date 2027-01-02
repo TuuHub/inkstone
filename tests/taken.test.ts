@@ -85,3 +85,28 @@ test('the button in a notice goes back over two titles in their order, and can b
   const [said, trouble] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text()]);
   expect(JSON.parse(said.trim().split('\n').at(-1) || 'null'), trouble).toEqual({ titles: ['One', 'Three', 'One', 'Four'], open: [2, 0, 2], asked: ['a', 'b', 'b'], left: true });
 }, 20_000);
+
+for (const allowed of [true, false]) test(`a suggestion changes a card only when its transaction is applied, allowed ${allowed}`, async () => {
+  const { Editor } = await import('@tiptap/core');
+  const { Plugin } = await import('@tiptap/pm/state');
+  const { Collaboration } = await import('@tiptap/extension-collaboration');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
+  const { CardKeys } = await import('../src/client/editor/cards/keys.ts');
+  const { placeHere, Remarks, showRemarks, takeEdits } = await import('../src/client/editor/remarks.ts');
+  const doc = new Y.Doc();
+  const editor = new Editor({
+    element: window.document.createElement('div') as unknown as HTMLElement,
+    extensions: [...bareNodes([]), CardKeys, Collaboration.configure({ document: doc }), Remarks.configure({ document: doc })],
+  });
+  await Bun.sleep(5);
+  const picture = (src: string) => line('figure', { src });
+  editor.commands.setContent({ type: 'doc', content: [picture('/old.jpg'), { type: 'paragraph' }] });
+  editor.commands.setTextSelection(2);
+  const place = placeHere(editor.view, doc.getXmlFragment('default'), { from: 0, to: editor.state.doc.firstChild!.nodeSize })!;
+  showRemarks(editor.view, [{ id: 'swap', ...place, edit: { content: [picture('/new.jpg')], inline: false } }], null);
+  if (!allowed) editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged }));
+  const { made } = takeEdits(editor.view, ['swap']);
+  expect(made).toEqual(allowed ? ['swap'] : []);
+  expect(editor.state.doc.firstChild!.attrs.src).toBe(allowed ? '/new.jpg' : '/old.jpg');
+  editor.destroy();
+});

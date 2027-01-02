@@ -143,7 +143,7 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
       const pos = at();
       if (pos === undefined) return;
       const { tr, schema } = editor.state;
-      tr.replaceWith(pos, pos + node.nodeSize, schema.nodes.paragraph!.create());
+      tr.setMeta('wholeCard', true).replaceWith(pos, pos + node.nodeSize, schema.nodes.paragraph!.create());
       editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
       editor.view.focus();
     },
