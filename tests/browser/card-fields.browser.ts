@@ -355,7 +355,9 @@ test('undoing template numbering leaves later writing alone', async ({ inside: p
   const text = await start(page);
   await paste(text, '## Question 1. Limits\n\n## Question 2. Series\n\nLast line');
   await expect(text.locator('h2')).toHaveText(['Question 1. Limits', 'Question 2. Series']);
-  await page.getByRole('button', { name: 'Template', exact: true }).click();
+  // The shortcut above an empty post disappears once the pasted text is measured.
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Template', exact: true }).click();
   await page.getByRole('menuitemradio', { name: 'Homework' }).click();
   await expect(text.locator('h2')).toHaveText(['Limits', 'Series']);
   await text.locator('p', { hasText: 'Last line' }).click();
