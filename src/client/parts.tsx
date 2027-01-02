@@ -407,7 +407,7 @@ export function ChooseAny<Id extends string>({ label, on, options, named, always
   const [first, ...more] = [...(always ? [always] : []), ...options.filter(([id]) => on[id]).map(([, name]) => name)];
   const said = more.length + 1 === options.length + (always ? 1 : 0) ? t('All@any') : long ? t('{n} hidden', { n: options.filter(([id]) => !on[id]).length }) : first === undefined ? t('Off') : more.length > 1 ? t('{name} and {n} more', { name: first, n: more.length }) : listed([first, ...more.map((name) => (named ? name : name.toLowerCase()))]);
   return (
-    <Pop label={label} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
+    <Pop label={label} placement="bottom-end" button={(props) => <Button {...props}><span className="choose">{said}</span><Icon name="down" small /></Button>}>
       {() => <Menu many onDone={() => {}} items={options.map(([id, name, icon, apart]) => ({ id: `is-${id}`, label: name, icon, apart, checked: on[id], run: () => onChange(id, !on[id]) }))} />}
     </Pop>
   );

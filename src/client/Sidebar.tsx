@@ -127,6 +127,7 @@ function Latest({ space, posts }: { space: Space; posts: Post[] }) {
   );
 }
 
+/** `always`: kept visible by finger where there is no pointer to bring it out. */
 const Fold = ({ open, always, onTurn }: { open: boolean; always?: boolean; onTurn: () => void }) => (
   <button type="button" className="side-fold" data-always={always || undefined} aria-expanded={open} aria-label={open ? t('Collapse') : t('Expand')} onClick={onTurn}><Icon name="right" small /></button>
 );

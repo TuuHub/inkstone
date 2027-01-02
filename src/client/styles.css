@@ -197,13 +197,17 @@ svg.logo { border-radius: 0; color: var(--ink); }
 .side-note > .button { opacity: 0; }
 .side-note:is(:hover, :focus-within) > .button { opacity: 1; }
 :is(.side-space:not(:has(.side-naming)), .side-note:is(:hover, :focus-within)) > .side-row { padding-right: var(--space-8); }
-/* The arrow takes the place of the icon: under the pointer, or for good where there is more inside. */
+/* The arrow takes the place of the icon: under the pointer or keys, and always by finger where there is more inside. */
 .side-fold { position: absolute; top: calc(50% - 12px); left: 4px; display: grid; place-items: center; width: var(--size-s); height: var(--size-s); border-radius: var(--radius-xs); color: var(--ink-3); opacity: 0; }
 .side-fold:hover { background: var(--press); color: var(--ink); }
 .side-fold .icon { transition: rotate var(--quick) var(--ease); }
 .side-fold[aria-expanded='true'] .icon { rotate: 90deg; }
-.side-fold[data-always], .side-space:hover > .side-fold, .side-fold:focus-visible { opacity: 1; }
-.side-note:has(> .side-fold) > .side-row > :is(.icon, .dot):first-child, .side-space:is(:hover, :has(.side-fold:focus-visible)):has(.side-fold) > .side-row > :is(.icon, .emoji) { visibility: hidden; }
+:is(.side-space, .side-note, .side-list):is(:hover, :has(:focus-visible)) > .side-fold { opacity: 1; }
+:is(.side-space, .side-note):is(:hover, :has(:focus-visible)):has(> .side-fold) > .side-row > :is(.icon, .dot, .emoji):first-child { visibility: hidden; }
+@media (hover: none), (pointer: coarse) {
+  .side-fold[data-always] { opacity: 1; }
+  .side-note:has(> .side-fold[data-always]) > .side-row > :is(.icon, .dot):first-child { visibility: hidden; }
+}
 .emoji { flex: none; width: round(1.161em, 1px); font-size: 1.077em; line-height: 1.15; text-align: center; }
 .side-naming { background: var(--hover); box-shadow: var(--shadow-focus); cursor: text; }
 .side-naming > input { flex: 1; min-width: 0; color: var(--ink); font-weight: inherit; }
@@ -1919,6 +1923,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .setup > div { padding: 0 var(--space-half); }
 .setup > div + div { margin-top: var(--space-1); padding-top: var(--space-1); box-shadow: var(--shadow-over); }
 .setup .set-row { min-height: 38px; padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); }
+.setup .set-row .button-quiet:last-child { margin-inline-end: 0; }
 .setup .set-row > div:has(> .switch) { padding-right: var(--space-2); }
 .setup-own { padding: 0 var(--space-4) var(--space-1) var(--space-3); }
 .paper-pages { display: grid; gap: var(--space-4); width: 100%; max-width: 860px; padding: var(--space-5); }
@@ -2009,16 +2014,19 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 /* A drawn one says its own size. */
 .trait-is > .whose > .face { width: var(--face) !important; height: var(--face) !important; }
 .trait-is > .whose + span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:is(button.trait-is:not(:disabled), .trait-is:has(> .line)):hover, .trait-is[aria-expanded='true'] { background: var(--hover); }
+:is(button.trait-is:not(:disabled), .trait-is:has(> .line)):hover, button.trait-is:focus-visible, .trait-is[aria-expanded='true'] { background: var(--hover); }
 .trait-is:has(> .line):focus-within { box-shadow: var(--shadow-focus); background: none; }
 :is(.trait-is, .speech-top > span) > .line { flex: 0 1 auto; }
 :is(.trait-is, .speech-top > span) > .line input { field-sizing: content; width: auto; min-width: 0; max-width: 100%; }
 .trait-is[data-blank] { color: var(--ink-3); }
-/* What opens a menu, and what is written in, say so before anybody points at them. The signs are `down` and `pencil` of the icons. */
+/* What opens a menu, and what is written in, say so under the pointer or keys, and always by finger. The signs are `down` and `pencil` of the icons. */
 .trait-is[aria-haspopup] { --hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5 8 10l3.5-3.5'/%3E%3C/svg%3E"); }
 :is(.trait-is, .speech-top > span):has(> .line), .prop-tall > .prop-name { --hint: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.7 3.3a1.4 1.4 0 0 1 2 2L6 12l-2.7.7L4 10l6.7-6.7Z'/%3E%3C/svg%3E"); }
-.trait-is[aria-haspopup]:not(:disabled)::after, :is(.trait-is, .speech-top > span):has(> .line)::after, .prop-tall > .prop-name::after { content: ''; flex: none; width: var(--icon-small); height: var(--icon-small); margin-left: calc(var(--space-1) * -1); background: var(--ink-3); opacity: 0.55; mask: var(--hint) center / contain no-repeat; transition: opacity var(--quick); }
-.trait-is:is(:hover, :focus-within, [aria-expanded='true'])::after, .speech-top > span:is(:hover, :focus-within)::after, .prop-tall:is(:hover, :focus-within) > .prop-name::after { opacity: 1; }
+.trait-is[aria-haspopup]:not(:disabled)::after, :is(.trait-is, .speech-top > span):has(> .line)::after, .prop-tall > .prop-name::after { content: ''; flex: none; width: var(--icon-small); height: var(--icon-small); margin-left: calc(var(--space-1) * -1); background: var(--ink-3); opacity: 0; mask: var(--hint) center / contain no-repeat; transition: opacity var(--quick); }
+@media (hover: none), (pointer: coarse) {
+  .trait-is[aria-haspopup]:not(:disabled)::after, :is(.trait-is, .speech-top > span):has(> .line)::after, .prop-tall > .prop-name::after { opacity: 0.55; }
+}
+.trait-is[aria-haspopup]:not(:disabled):is(:hover, :focus-visible, [aria-expanded='true'])::after, :is(.trait-is, .speech-top > span):has(> .line):is(:hover, :focus-within)::after, .prop-tall:is(:hover, :focus-within) > .prop-name::after { opacity: 1; }
 .trait > .prop-note { padding-left: calc(var(--icon) + var(--space-2)); }
 /* What a site asks beside that has a name only it knows. */
 .prop { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-half) 0; }
@@ -2896,8 +2904,7 @@ li:not([data-open]) > .speech-row:hover { background: var(--hover); }
 :is(.lend, .lend-all) .button { --h: calc(var(--size-l) * var(--grow)); }
 .lend-may { --sides: var(--space-2); flex: none; color: var(--ink-2); }
 /* What stands at the end of a row ends where the field does, by what is seen of it. */
-:is(.lend-people, .lend-link) .lend-may:last-child { margin-right: calc(-1 * var(--sides)); padding-right: var(--space-1); }
-.lend-may .icon { color: var(--ink-3); }
+:is(.lend-people, .lend-link) .lend-may:last-child { margin-inline-end: calc(-1 * var(--sides)); }
 .lend-found { margin-top: var(--space-1); }
 .lend-found button { width: calc(100% + 2 * var(--space-2)); margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); border-radius: var(--radius-s); }
 .lend-found button:is(:hover, :focus-visible) { background: var(--hover); }

@@ -220,6 +220,9 @@
 .button-led { padding-inline-start: calc(var(--sides) - var(--icon) * 0.15); }
 .button:not(.button-icon, .button-led) > .icon:last-child { margin-inline-end: calc(var(--icon) * -0.15); }
 .button:not(.button-icon, .button-led) > .icon[data-small]:last-child { margin-inline-end: calc(var(--icon-small) * -0.22); }
+.button:has(> .icon[data-small]:last-child) { gap: var(--space-1); }
+.button:not(.button-main, .button-danger):has(> .icon[data-small]:last-child) > .icon[data-small]:last-child { color: var(--ink-3); }
+.button:not(.button-main, .button-danger):has(> .icon[data-small]:last-child):is(:hover:not(:disabled), [aria-expanded='true']) > .icon[data-small]:last-child { color: var(--ink-2); }
 /* Read out. Not a part of what scrolls, which it could make longer. */
 .unseen.copy-said { position: fixed; }
 /* “Copied” in the place of its words, for a moment. The wider of the two holds the width open. */
@@ -328,8 +331,8 @@
    side by side. Words end where all words end. One that is lower stands further in, unless there is a higher one to line up with. */
 .set-row { --end: 10px; --end-low: var(--end-all, var(--space-4)); }
 .set-row.set-tall { --end: var(--end-all, var(--space-4)); }
-.set-box:has(.set-row:not(.set-tall) > div:last-child > :is(.button, .segments, .field):last-child) { --end-all: 10px; }
-.set-row:where(:has(> :is(.button, .segments, .field):last-child, > div:last-child > :is(.button, .segments, .field):last-child)) { padding-inline-end: var(--end); }
+.set-box:has(.set-row:not(.set-tall) > div:last-child > :is(.button:not(.button-quiet), .segments, .field):last-child) { --end-all: 10px; }
+.set-row:where(:has(> :is(.button:not(.button-quiet), .segments, .field):last-child, > div:last-child > :is(.button:not(.button-quiet), .segments, .field):last-child)) { padding-inline-end: var(--end); }
 .set-row:where(:has(> :is(.switch, .swatch):last-child, > div:last-child > :is(.switch, .swatch, .swatches):last-child)) { padding-inline-end: var(--end-low); }
 .set-row:where(:has(> .field:first-child)) { padding-inline-start: var(--end); }
 .set-box > * + * { box-shadow: var(--shadow-over); }
@@ -345,6 +348,7 @@ form.set-row > input.field { flex: 1 1 calc(10 * var(--space-4)); }
 form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row > div { display: flex; flex: 0 1 auto; align-items: center; justify-content: flex-end; gap: var(--space-2); min-width: 0; }
 .set-row .button { --h: var(--size-l); }
+:where(.set-row > .button-quiet:has(> .icon[data-small]:last-child):last-child, .set-row > div:last-child > .button-quiet:has(> .icon[data-small]:last-child):last-child) { margin-inline-end: calc(var(--sides) * -1); }
 .set-row .button-icon:not(:last-child) { margin-right: calc(var(--space-1) * -1); }
 .set-row .switch { --thumb: 18px; flex: none; }
 @media (hover: hover) { :is(button, a).set-row:hover { background: var(--hover); } }

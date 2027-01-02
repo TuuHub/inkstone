@@ -74,7 +74,7 @@ function Found({ shelf, onDone, onLeave }: { shelf: Shelf; onDone: (done: Import
       {shelf.home && <label className="set-row"><span>{t('Old site')}</span><input className="field" type="url" placeholder="https://" value={home} onChange={(event) => setHome(event.target.value)} /></label>}
       {spaces.length > 1 && space && (
         <Row name={t('Into')}>
-          <Pop label={t('Into')} placement="bottom-end" button={(props) => <Button kind="plain" {...props}><SpaceIcon space={space} />{spaceName(space)}<Icon name="down" small /></Button>}>
+          <Pop label={t('Into')} placement="bottom-end" button={(props) => <Button {...props}><SpaceIcon space={space} />{spaceName(space)}<Icon name="down" small /></Button>}>
             {(close) => <Menu onDone={close} items={spaces.map((other) => ({ id: other.id, label: spaceName(other), icon: <SpaceIcon space={other} />, checked: other.id === space.id, run: () => setInto(other.id) }))} />}
           </Pop>
         </Row>

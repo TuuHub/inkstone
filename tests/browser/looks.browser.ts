@@ -128,11 +128,18 @@ function wrongOn(): string[] {
     const line = range.getClientRects()[0];
     if (line && Math.abs(line.top + line.height / 2 - middle) > 1.25 && Math.abs(line.top + line.height / 2 - middle) < 6) wrong.push(`sign beside letters: ${nameOf(icon.parentElement!)} ${(middle - line.top - line.height / 2).toFixed(1)}`);
   }
+  // On a desk at rest, fold arrows in the sidebar and signs in the properties panel wait for the pointer or the keys.
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    for (const one of document.querySelectorAll('.side-fold')) if (shown(one)) wrong.push(`resting arrow: ${nameOf(one)}`);
+    for (const one of document.querySelectorAll('.trait-is[aria-haspopup], .trait-is:has(> .line), .prop-tall > .prop-name')) {
+      if (shown(one) && Number(getComputedStyle(one, '::after').opacity) > 0) wrong.push(`resting hint: ${nameOf(one)}`);
+    }
+  }
   return [...new Set(wrong)];
 }
 
 test('what is wrong with a screen is found', async ({ page }) => {
-  await page.setContent(`<style>body { margin: 0; font: 14px/20px sans-serif } button { display: block; margin: 0 0 40px 20px; padding: 0; border: 0 } .icon { display: inline-block; width: 16px; height: 16px }</style>
+  await page.setContent(`<style>body { margin: 0; font: 14px/20px sans-serif } button { display: block; margin: 0 0 40px 20px; padding: 0; border: 0 } .icon { display: inline-block; width: 16px; height: 16px } .trait-is::after { content: ''; display: inline-block; width: 12px; height: 12px; opacity: 0.55 }</style>
     <button class="button button-main">One</button><button class="button button-main" style="margin-left: 22px">Two</button>
     <button class="button" style="width: 40px">Accept all</button>
     <p style="width: 30px; margin: 0">1,492 words</p>
@@ -145,8 +152,10 @@ test('what is wrong with a screen is found', async ({ page }) => {
     <div style="position: absolute; left: 800px; top: 60px; display: flex; gap: 8px"><button class="button button-danger" style="margin: 0">Delete</button><button class="button button-quiet" style="margin: 0">Cancel</button></div>
     <div style="position: absolute; left: 800px; top: 120px; display: flex; gap: 8px"><button class="button button-quiet" style="margin: 0">Blank</button><button class="button button-quiet" style="margin: 0 90px 0 0">Import</button><button class="button button-plain" style="margin: 0">Make</button></div>
     <ul style="position: absolute; left: 800px; top: 180px; list-style: none"><li style="font-size: 13px"><b>Rename the site</b><br><small style="font-size: 13px">Drizzle, just now</small> <button class="button button-plain" style="display: inline; margin: 0">Allow</button></li></ul>
+    <button class="side-fold" aria-label="Expand" style="position: absolute; left: 800px; top: 240px; width: 24px; height: 24px; margin: 0"></button>
+    <button class="trait-is" aria-haspopup="dialog" style="position: absolute; left: 840px; top: 240px; margin: 0">Status</button>
     <div style="width: 2000px; height: 1px"></div>`);
-  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'alike', 'not last', 'as large as the name', 'larger than its row', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters']);
+  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'alike', 'not last', 'as large as the name', 'larger than its row', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters', 'resting arrow', 'resting hint']);
 });
 
 const settled = async (page: Page) => { await quiet(page).catch(() => undefined); await page.waitForTimeout(500); };
@@ -181,3 +190,77 @@ for (const [lang, locale] of [['en', 'en-US'], ['zh', 'zh-CN'], ['ja', 'ja-JP']]
     });
   });
 }
+
+test('fold arrows and panel hints wait for the pointer or keys on a desk, and stay by finger', async ({ browser, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const desk = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  const page = await desk.newPage();
+  expect((await page.request.post('/api/demo', { headers: { origin, 'x-test-from': `arrows-desk-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } })).status()).toBe(200);
+  await page.goto('/p/demo-start');
+  await settled(page);
+  await page.getByRole('button', { name: 'Show side panel' }).click();
+  await page.locator('.panel .trait-is').first().waitFor({ state: 'visible' });
+  await page.mouse.move(640, 400);
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect.poll(() => page.evaluate(wrongOn)).toEqual([]);
+  const visibleArrows = await page.evaluate(() => {
+    const folds = [...document.querySelectorAll('.side-fold')].filter((one) => Number(getComputedStyle(one).opacity) > 0).length;
+    const hints = [...document.querySelectorAll('.trait-is[aria-haspopup], .trait-is:has(> .line), .prop-tall > .prop-name')].filter((one) => Number(getComputedStyle(one, '::after').opacity) > 0).length;
+    const sections = [...document.querySelectorAll('.panel .prop-section h2 .icon')].filter((one) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length;
+    return { folds, hints, sections };
+  });
+  expect(visibleArrows).toEqual({ folds: 0, hints: 0, sections: 2 });
+  // Keyboard focus brings out the sidebar fold arrow and the panel menu sign.
+  await page.locator('.side-list .side-row').first().focus();
+  await page.keyboard.press('Tab');
+  await expect.poll(() => page.locator('.side-list .side-fold').first().evaluate((one) => Number(getComputedStyle(one).opacity))).toBe(1);
+  await page.locator('.panel button.trait-is[aria-haspopup]').first().focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect.poll(() => page.locator('.panel button.trait-is[aria-haspopup]').first().evaluate((one) => Number(getComputedStyle(one, '::after').opacity))).toBe(1);
+
+  // Share popover: input field, fixed role labels, and trailing selector chevron line up on the right edge.
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  await page.locator('.lend').waitFor({ state: 'visible' });
+  const shareRight = await page.evaluate(() => {
+    const askRight = document.querySelector('.lend-ask')!.getBoundingClientRect().right;
+    const fixedRight = document.querySelector('.lend-fixed')!.getBoundingClientRect().right;
+    const chevron = document.querySelector('.lend-link .lend-may svg')!.getBoundingClientRect();
+    // Drawn stroke of the down chevron reaches 12.3 / 16 of its viewBox width.
+    const chevronStrokeRight = chevron.left + chevron.width * (12.3 / 16);
+    return { fixedDelta: Math.abs(fixedRight - askRight), chevronDelta: Math.abs(chevronStrokeRight - askRight) };
+  });
+  expect(shareRight.fixedDelta).toBeLessThanOrEqual(1);
+  expect(shareRight.chevronDelta).toBeLessThanOrEqual(1.5);
+  await page.keyboard.press('Escape');
+
+  // Settings -> Data: Add bucket is inside the Store files in selector menu, and the selector is quiet with 4px gap.
+  await page.goto('/settings/data');
+  await settled(page);
+  const store = page.locator('[data-name="Store files in"] button').first();
+  await expect(store).toHaveClass(/button-quiet/u);
+  await expect(store).toHaveCSS('gap', '4px');
+  await store.click();
+  await page.getByRole('menuitem', { name: 'Add bucket' }).click();
+  await expect(page.getByRole('textbox', { name: 'Endpoint' })).toBeVisible();
+  await desk.close();
+
+  // By finger: sidebar data-always arrows and panel hints stay visible.
+  const phone = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const touch = await phone.newPage();
+  expect((await touch.request.post('/api/demo', { headers: { origin, 'x-test-from': `arrows-touch-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } })).status()).toBe(200);
+  await touch.goto('/drafts');
+  await settled(touch);
+  await touch.getByRole('button', { name: 'Open sidebar' }).tap();
+  await expect.poll(() => touch.locator('.side-fold[data-always]').first().evaluate((one) => Number(getComputedStyle(one).opacity))).toBe(1);
+  await touch.goto('/p/demo-start');
+  await settled(touch);
+  await touch.getByRole('button', { name: 'More' }).tap();
+  const propItem = touch.getByRole('menuitem', { name: 'Properties' });
+  await expect(propItem).toBeVisible();
+  await propItem.tap();
+  await touch.locator('.trait-is[aria-haspopup]').first().waitFor({ state: 'visible' });
+  await expect.poll(() => touch.locator('.trait-is[aria-haspopup]').first().evaluate((one) => Number(getComputedStyle(one, '::after').opacity))).toBeGreaterThan(0);
+  await phone.close();
+});
