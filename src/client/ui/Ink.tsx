@@ -3,8 +3,8 @@
 
 import * as React from 'react';
 
-const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }';
-const FRAGMENT = `
+export const VERTEX = 'attribute vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }';
+export const FRAGMENT = `
 precision highp float;
 uniform vec2 size;
 uniform float time;

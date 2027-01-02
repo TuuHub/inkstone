@@ -3,8 +3,8 @@
 // can be worked out once, and better. Nothing of React is in here: the page that says
 // what Inkstone is (demo/landing) draws it too.
 
-const VERTEX = '#version 300 es\nin vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }';
-const FRAGMENT = `#version 300 es
+export const VERTEX = '#version 300 es\nin vec2 corner; void main() { gl_Position = vec4(corner, 0., 1.); }';
+export const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec3 place;uniform float rain,time,drop,much,mark_,night,full,level;uniform vec3 ink,stir;
 uniform vec3 taps[8];uniform sampler2D stone;

@@ -2,8 +2,9 @@ import { defineConfig } from 'oxlint';
 
 // Only what may be a mistake. How the code looks is up to who writes it, so nothing is formatted.
 export default defineConfig({
-  // Both have packages of their own. `astro check` looks at the one, and the kit at the other.
-  ignorePatterns: ['packages/theme/**', 'packages/astro/**'],
+  // These have packages of their own. `astro check` looks at the theme, the kit at what is for Astro,
+  // and the film with these same rules once its packages are there: `bun run check` in film/ sets FILM.
+  ignorePatterns: ['packages/theme/**', 'packages/astro/**', ...(process.env.FILM ? [] : ['film/**'])],
   jsPlugins: ['./tests/layout-lint.mjs'],
   plugins: ['oxc', 'typescript', 'unicorn', 'react', 'jsx-a11y', 'import', 'promise'],
   options: { typeAware: true, typeCheck: true },

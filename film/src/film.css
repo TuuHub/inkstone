@@ -1,0 +1,48 @@
+/* The colours, measures and shadows are the app's own (packages/ui/src/tokens.css).
+   Only what the film needs besides stands here. */
+
+@import '../../packages/ui/src/tokens.css';
+
+:root { --sans: 'Inter Variable', sans-serif; }
+
+/* By night and by day. Which of the two is said by `color-scheme` on the film itself. */
+.film { --stage: light-dark(#fafafa, #08090a); --say: light-dark(#0b0b0c, #f7f8f8); --say-end: light-dark(#53565d, #a9adb5); --say-2: light-dark(#666a72, #8a8f98); --quiet: light-dark(#9a9ea6, #62666d); --tag: light-dark(#2a2c31, #d0d6e0); }
+
+.film { position: absolute; inset: 0; overflow: hidden; color: var(--ink); font: var(--font-row); text-rendering: geometricPrecision; font-kerning: normal; }
+.film * { box-sizing: border-box; }
+.film p, .film h1, .film h2, .film h3 { margin: 0; }
+
+.plane { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.abs { position: absolute; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.words { position: absolute; }
+
+.icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.window { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; overflow: hidden; background: var(--ground); transform-origin: 0 0; }
+.sheet { position: absolute; background: var(--page); box-shadow: var(--shadow-edge); }
+
+.row { height: 32px; border-radius: var(--radius-s); color: var(--ink-2); }
+.chip { height: 30px; padding: 0 12px; border-radius: var(--radius-full); box-shadow: var(--shadow-edge); font: var(--font-ui); color: var(--ink-2); }
+.press { height: 32px; justify-content: center; border-radius: var(--radius-s); font: var(--font-row); font-weight: 550; background: color-mix(in oklab, var(--ink) 11%, transparent); }
+.press.solid { background: var(--ink); color: var(--page); }
+.float { position: absolute; background: var(--raise); border-radius: var(--radius-m); box-shadow: var(--shadow); }
+
+.avatar { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; font: 650 10px/1 var(--sans); color: #fff; }
+
+.title { font: 650 28px/36px var(--sans); letter-spacing: -0.012em; }
+.prose { font: 400 16px/28px var(--sans); }
+.prose strong { font-weight: 620; }
+.signs { color: var(--ink-3); font-weight: 420; font-style: normal; display: inline-block; overflow: hidden; white-space: pre; vertical-align: bottom; }
+
+.caret { display: inline-block; width: 0; height: 1.1em; vertical-align: -0.17em; position: relative; }
+.caret::after { content: ''; position: absolute; left: 1px; top: 0; bottom: 0; width: 2px; border-radius: 1px; background: var(--caret, var(--ink)); }
+
+/* What is said: tight and large, ink that falls off to grey. */
+.say { position: absolute; left: 0; right: 0; text-align: center; font-family: var(--sans); font-weight: 620; letter-spacing: -0.042em; color: var(--say); }
+.say-under { position: absolute; left: 0; right: 0; text-align: center; font: 420 25px/36px var(--sans); letter-spacing: -0.006em; color: var(--say-2); }
+.fade { background: linear-gradient(var(--say) 35%, var(--say-end)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: 0.04em; }
+/* A small label in spaced capitals, and a panel that is told apart by its edge alone. */
+.eyebrow { font: 600 16px/26px var(--sans); letter-spacing: 0.18em; text-transform: uppercase; color: var(--say-2); }
+.panel { border-radius: 8px; background: light-dark(#fff, #0f1011); box-shadow: inset 0 0 0 1px light-dark(#e2e3e6, #26282d); color: var(--tag); }
+/* The edge of a window: a hairline, brighter where light falls on it from above, and a long shadow. */
+.edge { position: absolute; inset: 0; border-radius: 14px; pointer-events: none; padding: 1px; background: linear-gradient(light-dark(rgb(0 0 0 / 0.14), rgb(255 255 255 / 0.34)), light-dark(rgb(0 0 0 / 0.09), rgb(255 255 255 / 0.11)) 22%, light-dark(rgb(0 0 0 / 0.11), rgb(255 255 255 / 0.09))); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
