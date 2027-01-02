@@ -1,5 +1,7 @@
+import type { Editor } from '@tiptap/core';
 import type { Locator } from '@playwright/test';
 
+import { LINED } from '../../packages/text/src/cards.ts';
 import { expect, test, textOf, type Page } from './page.ts';
 
 const paste = (field: Locator, words: string) => field.evaluate((el, given) => {
@@ -69,3 +71,103 @@ for (const undo of [false, true]) {
     await expect(text.locator('a').first()).toHaveText('example.com');
   });
 }
+
+for (const kind of ['figure', 'gallery']) {
+  test(`formatting and pasting inside a ${kind} cannot replace or split it`, async ({ inside: page }) => {
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    const cards = text.locator('.ed-' + kind);
+    const caption = cards.first().locator('.ed-caption');
+    await caption.click();
+    const images = () => cards.locator('img').evaluateAll((all) => all.map((img) => img.getAttribute('src')));
+    const select = async () => {
+      await caption.evaluate((el) => {
+        const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+        window.getSelection()!.setBaseAndExtent(words, 0, words, words.textContent!.length);
+      });
+      await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(await caption.textContent());
+    };
+    const before = await images();
+    const original = await caption.textContent();
+    for (const key of ['ControlOrMeta+Alt+2', 'ControlOrMeta+Shift+8', 'ControlOrMeta+Shift+9', 'ControlOrMeta+Shift+Backslash']) {
+      await page.keyboard.press(key);
+      expect(await images()).toEqual(before);
+      await expect(caption).toHaveText(original!);
+    }
+    await paste(text, '## Head');
+    expect(await images()).toEqual(before);
+    await expect(caption).toContainText('Head');
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(caption).toHaveText(original!);
+    await caption.click();
+    await select();
+    await paste(text, '- one\n- two');
+    expect(await images()).toEqual(before);
+    await expect(caption).toContainText('two');
+    await select();
+    await page.keyboard.press('Backspace');
+    await expect(caption).toHaveText('');
+    await page.keyboard.type('## ');
+    expect(await images()).toEqual(before);
+    await expect(caption).toHaveText('##');
+    await select();
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Next line');
+    await expect(caption).toHaveText('##');
+    await expect(text.locator('p', { hasText: /^Next line$/u })).toHaveCount(1);
+  });
+
+  test(`typing, direct insertion and composition leave a selected ${kind} intact`, async ({ inside: page, browserName }) => {
+    await page.goto('/p/demo-trip');
+    const text = textOf(page);
+    const card = text.locator('.ed-' + kind).first();
+    const caption = card.locator('.ed-caption');
+    const original = await caption.textContent();
+    for (const words of ['Typed', '🥳', '雪']) {
+      if (words === '雪' && browserName !== 'chromium') continue;
+      await card.locator('img').first().click();
+      await expect(card).toHaveAttribute('data-selected');
+      if (words === 'Typed') await page.keyboard.type(words);
+      else if (words === '🥳') await page.keyboard.insertText(words);
+      else {
+        const keyboard = await page.context().newCDPSession(page);
+        await keyboard.send('Input.imeSetComposition', { text: 'xue', selectionStart: 3, selectionEnd: 3 });
+        await keyboard.send('Input.insertText', { text: words });
+      }
+      await expect(caption).toHaveText(original!);
+      await expect(text.locator('p').filter({ hasText: words })).toHaveCount(1);
+    }
+  });
+}
+
+test('block commands inside every card field preserve its owner and neighbours', async ({ inside: page }) => {
+  await page.goto('/p/demo-trip');
+  const text = textOf(page);
+  await text.locator('.ed-gallery').first().waitFor();
+  const failures = await text.evaluate((el, kinds) => {
+    const { editor } = el as HTMLElement & { editor: Editor };
+    const { schema, doc } = editor.state;
+    const paragraph = (words: string) => schema.node('paragraph', null, schema.text(words));
+    const wrong: string[] = [];
+    for (const type of kinds) {
+      const attrs = doc.children.find((node) => node.type.name === type)?.attrs ?? { url: 'https://example.org', href: 'https://example.org', src: 'https://example.org/embed', title: 'Test' };
+      for (const [from, to] of [[0, 0], [2, 2], [0, 4]] as const) {
+        const owner = schema.node(type, attrs, to ? schema.text('ABCD') : undefined);
+        const before = schema.node('doc', null, [paragraph('L'), owner, paragraph('R')]);
+        editor.commands.setContent(before);
+        editor.commands.setTextSelection({ from: 4 + from, to: 4 + to });
+        for (const command of [
+          () => editor.commands.toggleHeading({ level: 2 }),
+          () => editor.commands.toggleBulletList(),
+          () => editor.commands.toggleCodeBlock(),
+          () => editor.commands.insertContent([{ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: 'Head' }] }]),
+        ]) {
+          command();
+          if (!editor.state.doc.eq(before)) { wrong.push(`${type} ${from}..${to} ${editor.state.doc.toString()}`); break; }
+        }
+      }
+    }
+    return wrong;
+  }, [...LINED]);
+  expect(failures).toEqual([]);
+});

@@ -5,6 +5,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
 import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { LINED } from '#text/cards.ts';
 import { isTex } from '#text/maths.ts';
 import { settle, teachMarkdown } from '#text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '#text/songs.ts';
@@ -251,12 +252,33 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },
-          handlePaste(view, event) {
+          handlePaste(view, event, slice) {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';
             const { selection } = view.state;
             // ⇧⌘V asks for the text as it is.
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
+            // Only the words belong to this field. Leave a single rich line and links to
+            // the normal inline paste handlers, but never send a block through insertContent.
+            const { $from, $to } = selection;
+            if ($from.sameParent($to) && LINED.has($from.parent.type.name)) {
+              if (!text && data?.files.length) return false;
+              const block = slice.content.firstChild;
+              if (slice.content.childCount === 1 && block?.isTextblock && slice.openStart === 1 && slice.openEnd === 1 && !/[\r\n]/u.test(text)) {
+                if (!asIs && !isRichHtml(data?.getData('text/html') ?? '') && editor.markdown && looksLikeMarkdown(text)) {
+                  try {
+                    const parts = editor.markdown.parse(text).content;
+                    if (parts?.length === 1 && parts[0]?.type === 'paragraph' && parts[0].content?.every((part) => part.type === 'text')) {
+                      return editor.commands.insertContent(parts[0].content);
+                    }
+                  } catch { return false; }
+                }
+                return false;
+              }
+              const words = text || slice.content.textBetween(0, slice.content.size, ' ');
+              if (words) view.dispatch(view.state.tr.insertText(words.replace(/\s*[\r\n]+\s*/gu, ' ')).setMeta('paste', true).scrollIntoView());
+              return true;
+            }
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
 
             const code = runs(text);
@@ -307,7 +329,7 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
               return true;
             }
 
-            if (selection.empty && selection.$from.parent.type.name === 'paragraph' && !selection.$from.parent.content.size && selection.$from.parent.type.allowsMarkType(view.state.schema.marks.link!) && leadsOn(address)) {
+            if (selection.empty && $from.parent.type.name === 'paragraph' && !selection.$from.parent.content.size && selection.$from.parent.type.allowsMarkType(view.state.schema.marks.link!) && leadsOn(address)) {
               putLater(editor, text.trim().replace(/\r\n?/gu, '\n'), address, playerAt);
               return true;
             }

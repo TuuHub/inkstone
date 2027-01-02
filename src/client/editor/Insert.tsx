@@ -5,6 +5,7 @@ import type { Editor } from '@tiptap/core';
 import { NodeSelection, TextSelection } from '@tiptap/pm/state';
 import * as React from 'react';
 
+import { LINED } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { openMenu } from '#ui/Over.tsx';
 import { Button, Menu, Pop, useLatest, type MenuItem } from '../ui/ui.tsx';
@@ -123,7 +124,7 @@ export function Insert({ editor, items, host, scroller, bare, onKeep }: { editor
     const node = place && editor.state.doc.nodeAt(place.pos);
     if (!node) return;
     const { tr } = editor.state;
-    if (node.isTextblock && !(item.turns && node.content.size)) tr.setSelection(TextSelection.create(tr.doc, place.pos + 1 + node.content.size));
+    if (node.isTextblock && !LINED.has(node.type.name) && !(item.turns && node.content.size)) tr.setSelection(TextSelection.create(tr.doc, place.pos + 1 + node.content.size));
     else if (node.isAtom && !item.turns) tr.setSelection(NodeSelection.create(tr.doc, place.pos));
     else {
       // An empty line of its own, for what turns the line it is on into something.
