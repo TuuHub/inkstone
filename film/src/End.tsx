@@ -4,6 +4,7 @@
 
 import { Inkstone, Wash } from './shaders.tsx';
 import { along, glide, mix, pop, settle, soft, T } from './lib.ts';
+import { clockAt, TAPS } from './stone.ts';
 
 /** Where the name stands once the stone has made room. */
 const LEFT = 1130;
@@ -44,7 +45,7 @@ export function End({ t }: { t: number }) {
   const inked = t - (T.ring - 0.55);
   if (inked < 0) return null;
   /** The water's own clock, which starts when the stone is there. */
-  const clock = t - T.ring + 4;
+  const clock = clockAt(t);
   const there = along(t, T.ring + 0.35, T.ring + 1.35, soft);
   const aside = along(t, T.word - 0.55, T.word + 0.75, glide);
   const x = mix(960, 590, aside);
@@ -69,7 +70,7 @@ export function End({ t }: { t: number }) {
           much={0.9 * along(t, T.ring + 1.6, T.ring + 4.6, soft)}
           rain={0.75 * along(t, T.ring + 2, T.ring + 3)}
           stir={[mix(-2, 2, across), 0.15, 0.45]}
-          taps={[[-0.35, 0.2, T.ripples[0]! - T.ring + 4], [0.4, -0.3, T.ripples[1]! - T.ring + 4]]}
+          taps={TAPS}
           style={{ opacity: there, filter: there < 1 ? `blur(${(1 - there) * 14}px)` : undefined }}
         />
       )}

@@ -7,6 +7,7 @@ import { continueRender, delayRender, staticFile } from 'remotion';
 
 import { FRAGMENT as INK_FRAGMENT, VERTEX as INK_VERTEX } from '../../src/client/ui/Ink.tsx';
 import { FRAGMENT as WATER_FRAGMENT, VERTEX as WATER_VERTEX } from '../../src/client/ui/water.ts';
+import { hold } from './stone.ts';
 import { useNight } from './theme.ts';
 
 function program(canvas: HTMLCanvasElement, kind: 'webgl' | 'webgl2', vertex: string, fragment: string, corner: string) {
@@ -74,9 +75,12 @@ export function Inkstone({ time, drop, x, y, reach, level, much, rain, stir, tap
   const [stone, setStone] = useState<HTMLImageElement>();
   const [wait] = useState(() => delayRender('the stone'));
   useEffect(() => {
+    // The other stone, asked for before night and day changed places, may come in late.
+    let wanted = true;
     const picture = new Image();
-    picture.onload = () => setStone(picture);
+    picture.onload = () => { if (wanted) setStone(picture); };
     picture.src = staticFile(night ? 'night-2048.avif' : 'day-2048.avif');
+    return () => { wanted = false; };
   }, [night]);
   const pixel = window.devicePixelRatio || 1;
   const stirred = stir.join();
@@ -85,15 +89,7 @@ export function Inkstone({ time, drop, x, y, reach, level, much, rain, stir, tap
     if (!stone) return;
     made.current ??= program(canvas.current!, 'webgl2', WATER_VERTEX, WATER_FRAGMENT, 'corner');
     const { gl, of } = made.current;
-    if (held.current !== stone) {
-      held.current = stone;
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, stone);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
-    }
+    hold(gl, held, stone);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.uniform3f(of('place'), x * pixel, gl.drawingBufferHeight - y * pixel, reach * pixel);
     for (const [name, value] of Object.entries({ rain, time, drop, much, level, full: 0, mark_: 0, night: Number(night) })) gl.uniform1f(of(name), value);

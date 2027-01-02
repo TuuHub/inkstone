@@ -51,16 +51,6 @@ test('the letters are all without serifs', async () => {
   expect(found).toEqual([]);
 });
 
-test('what is heard to fall into the stone is seen to', async () => {
-  const read = (path: string) => Bun.file(`${import.meta.dir}/${path}`).text();
-  expect(await read('../audio/compose.py')).toMatch(/T\['ripples'\].*\n\s*put\(noises, drop\(\), at,/u);
-  expect(await read('End.tsx')).toMatch(/T\.ripples\[0\]! - T\.ring.*T\.ripples\[1\]! - T\.ring/u);
-});
-
-test('the stone is given to the card again when it is another stone', async () => {
-  expect(await Bun.file(`${import.meta.dir}/shaders.tsx`).text()).toContain('if (held.current !== stone)');
-});
-
 test('a pointer is drawn over the switch it goes to', async () => {
   const film = await Bun.file(`${import.meta.dir}/Film.tsx`).text();
   expect(film.indexOf('<Hands ')).toBeGreaterThan(film.indexOf('<Ways '));

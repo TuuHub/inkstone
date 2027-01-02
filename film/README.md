@@ -14,6 +14,9 @@ bun run render:4k    # out/inkstone-4k.mp4
 
 The sound needs Python with `numpy`, and `ffmpeg`.
 
+- The music is *Ink in Water*, written for the film: `audio/score/` has the score and says how it
+  is played again, `audio/music.ogg` is how it sounds. `audio/compose.py` adds the noises.
+
 - `src/timeline.json` says when everything happens. The picture and the sound both go by it.
 - `src/camera.ts` is the one camera.
 - The end is the product's own: the ink of `ui/Ink.tsx`, and the inkstone of `ui/water.ts` and
@@ -24,7 +27,10 @@ The sound needs Python with `numpy`, and `ffmpeg`.
 
 ## Whose it is
 
-The music and the noises are made from sines and chance in `audio/compose.py`, which refuses
-to write a sound that is sharp. Pictures: `demo/media/credits.ts`. Letters: Inter (OFL).
+The music is this project's own. It is played on the Salamander Grand Piano (Alexander Holm,
+public domain), on instruments of VCSL and VSCO 2 Community Edition (Versilian Studios, CC0) and
+on a CC0 erhu, as [music-production](https://github.com/owoevan-dev/music-skill) builds them. The
+noises are made from sines and chance in `audio/compose.py`, which refuses to write a sound that
+is sharp. Pictures: `demo/media/credits.ts`. Letters: Inter (OFL).
 [Remotion](https://www.remotion.dev/license) is free for people and for companies of up to
 three; a larger company needs a licence of it.
