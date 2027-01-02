@@ -5,6 +5,8 @@ const CONFIG = 'packages/core/src/server/config.ts';
 
 export default {
   mistakes: [
+    { model: 'template.exhaust.ts', file: 'src/client/templates.ts', right: ' || wordsIn(editor.getJSON()) !== was', wrong: '', finds: 'open-draft-lost' },
+    { model: 'template.exhaust.ts', file: 'src/client/templates.ts', right: 'if (expected !== undefined && wordsIn(read(held.doc).toJSON()) !== expected) return;', wrong: '', finds: 'shared-draft-lost' },
     { model: 'insertion.exhaust.ts', file: 'src/client/editor/pending.ts', right: 'if (start.deleted || end.deleted || end.pos < start.pos) return null;', wrong: 'if (start.deleted || end.deleted) return tr.selection;', finds: 'wrong-insertion' },
     { model: 'title-paste.exhaust.ts', file: 'src/client/title-paste.ts', right: "if ((post[field] ?? '') !== expected) return null;", wrong: '', finds: 'title-out-of-step' },
     { model: 'paste.exhaust.ts', file: 'src/client/editor/pending.ts', right: 'if (node === original) found = at;', wrong: 'if (node.eq(original)) found = at;', finds: 'lost-unmodified-child' },
