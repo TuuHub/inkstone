@@ -6,7 +6,7 @@ import { TextSelection } from '@tiptap/pm/state';
 import { NodeViewContent } from '@tiptap/react';
 import * as React from 'react';
 
-import type { Width } from '#text/cards.ts';
+import { LINED, type Width } from '#text/cards.ts';
 import { t } from '#core/shared/words.ts';
 import { isLocal, picturePart, pictureTrouble, pictureUrl, subscribeFiles } from '../../sync/files.ts';
 import { Button, composing, Hang } from '../../ui/ui.tsx';
@@ -86,7 +86,12 @@ export function Ask({ value, onSave, label, placeholder, button, check }: {
             onKeyDown={(event) => {
               if (composing(event)) return;
               if (event.key === 'Enter') { event.preventDefault(); save(); }
-              if (event.key === 'Escape') setDraft(value);
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                setOpen(false);
+                anchor.focus();
+              }
             }}
           />
           {bad && <p role="alert">{bad}</p>}
@@ -120,7 +125,7 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
     /** Puts something else here. */
     become: (content: object | object[]) => {
       const pos = at();
-      if (pos !== undefined) editor.chain().insertContentAt({ from: pos, to: pos + node.nodeSize }, content).run();
+      if (pos !== undefined) editor.chain().setMeta('wholeCard', true).insertContentAt({ from: pos, to: pos + node.nodeSize }, content).run();
     },
     /** On to the line after, which there always is. */
     leave: () => {
@@ -129,7 +134,7 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
       const { tr, schema } = editor.state;
       const after = pos + editor.state.doc.nodeAt(pos)!.nodeSize;
       const next = tr.doc.nodeAt(after);
-      if (!next?.isTextblock) tr.insert(after, schema.nodes.paragraph!.create());
+      if (!next?.isTextblock || LINED.has(next.type.name)) tr.insert(after, schema.nodes.paragraph!.create());
       editor.view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1))).scrollIntoView());
       editor.view.focus();
     },
@@ -138,7 +143,7 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
       const pos = at();
       if (pos === undefined) return;
       const { tr, schema } = editor.state;
-      tr.replaceWith(pos, pos + node.nodeSize, schema.nodes.paragraph!.create());
+      tr.setMeta('wholeCard', true).replaceWith(pos, pos + node.nodeSize, schema.nodes.paragraph!.create());
       editor.view.dispatch(tr.setSelection(TextSelection.create(tr.doc, pos + 1)).scrollIntoView());
       editor.view.focus();
     },

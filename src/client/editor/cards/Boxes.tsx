@@ -87,7 +87,7 @@ function ToggleView(props: NodeViewProps) {
           onChange={(event) => (draft === null ? updateAttributes({ summary: event.target.value }) : setDraft(event.target.value))}
           onKeyDown={(event) => {
             event.stopPropagation();
-            if (composing(event)) return;
+            if (composing(event) || (event.shiftKey && event.key.startsWith('Arrow'))) return;
             if (event.key === 'Enter' || event.key === 'ArrowDown') enter();
             else if (event.key === 'ArrowUp') out();
             else if (event.key === 'Backspace' && !summary) {

@@ -79,7 +79,7 @@ export function Help({ onClose }: { onClose: () => void }) {
   const take = (nodes: object[]) => insert(() => {
     const { editor } = here!;
     const { $from } = editor.state.selection;
-    const blank = $from.depth === 1 && $from.parent.isTextblock && !$from.parent.content.size;
+    const blank = $from.depth === 1 && $from.parent.type.name === 'paragraph' && !$from.parent.content.size;
     const end = $from.depth ? $from.after(1) : editor.state.selection.to;
     editor.chain().insertContentAt(blank ? { from: $from.before(1), to: end } : end, nodes).scrollIntoView().run();
   });

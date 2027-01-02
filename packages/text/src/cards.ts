@@ -90,7 +90,6 @@ export const GalleryNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ pictures: own<Picture[]>([]), width: own<Width>('wide'), ...labelled }),
 
@@ -147,7 +146,6 @@ export const VideoNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({
     src: own(''),
@@ -194,7 +192,6 @@ export const AudioNode = Node.create({
   // Its title.
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ src: own(''), cover: own('') }),
 
@@ -245,7 +242,6 @@ export const FileNode = Node.create<FileOptions>({
   content: 'text*',
   marks: '',
   isolating: true,
-  draggable: true,
 
   addOptions: () => ({ link: (src) => src, source: (link) => link }),
 
@@ -288,7 +284,6 @@ export const BookmarkNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ url: own(''), title: own(''), description: own(''), icon: own(''), site: own(''), author: own(''), image: own('') }),
 
@@ -341,7 +336,6 @@ export const EmbedNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ src: own(''), title: own(''), w: own<number | null>(null), h: own<number | null>(null), width: own<Width>('regular') }),
 
@@ -402,7 +396,6 @@ export const CalloutNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ emoji: own('💡'), color: own<CalloutColor>('grey') }),
 
@@ -468,7 +461,6 @@ export const ButtonNode = Node.create({
   content: 'text*',
   marks: '',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({ href: own(''), align: own<'left' | 'center'>('center') }),
 

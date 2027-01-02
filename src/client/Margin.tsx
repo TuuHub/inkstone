@@ -71,10 +71,15 @@ export const offers = ({ first }: Thread) => Boolean(first.edit ?? first.wish);
 /** Gives back how to take it back. */
 function takeWish({ sync }: World, { id, post, wish }: Remark): () => void {
   const { field, words } = wish!;
-  const before = (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
+  const current = () => (sync.posts.find((entry) => entry.id === post) as Record<string, unknown> | undefined)?.[field] ?? '';
+  const before = current();
   sync.update('post', post, { [field]: words });
   sync.update('remark', id, { closed: 'taken' });
-  return () => { sync.update('post', post, { [field]: before }); sync.update('remark', id, { closed: null }); };
+  return () => {
+    if (sync.remarks.find((one) => one.id === id)?.closed !== 'taken') return;
+    if (current() === words) sync.update('post', post, { [field]: before });
+    sync.update('remark', id, { closed: null });
+  };
 }
 
 export function take(world: World, editor: Editor | null, all: Thread[]): void {

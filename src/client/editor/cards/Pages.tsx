@@ -11,6 +11,8 @@ import { Button, composing, Hang } from '../../ui/ui.tsx';
 import { AddressField, Ask, Caption, isAddress, Tools, useCard, useFile, Widths } from './parts.tsx';
 import { Img } from '../../ui/Img.tsx';
 
+const sandbox = 'allow-scripts allow-same-origin allow-popups allow-forms' +
+  (typeof document !== 'undefined' && document.createElement('iframe').sandbox?.supports?.('allow-presentation') ? ' allow-presentation' : '');
 const hostOf = (url: string) => URL.parse(url)?.hostname.replace(/^www\./u, '') ?? url;
 const FACE: { name: keyof LinkFace; label: string }[] = [
   { name: 'title', label: t('Title') }, { name: 'description', label: t('Description') }, { name: 'site', label: t('Site@card') }, { name: 'image', label: t('Image address') },
@@ -135,7 +137,7 @@ function EmbedView(props: NodeViewProps) {
     <NodeViewWrapper as="figure" className={`ed-block ed-card ed-embed ed-${width}`} data-selected={selected ? '' : undefined}>
       <div className="ed-media" contentEditable={false} onMouseDown={(event) => { if (event.button === 0) { event.preventDefault(); card.select(); } }}>
         {safe
-          ? <iframe src={src} title={title || hostOf(src)} style={styleOf(frameStyle({ src, w, h }))} loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups allow-presentation allow-forms" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
+          ? <iframe src={src} title={title || hostOf(src)} style={styleOf(frameStyle({ src, w, h }))} loading="lazy" sandbox={sandbox} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" />
           : <div className="ed-broken"><p><strong>{t('Cannot be embedded')}</strong> {src}</p></div>}
         {card.live && (
           <Tools>

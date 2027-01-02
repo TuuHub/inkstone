@@ -83,5 +83,82 @@ for (const block of BLOCKS) test(`a ${block.type} that came with it and was writ
 test('the button in a notice goes back over two titles in their order, and can be pressed again for what failed', async () => {
   const run = Bun.spawn(['bun', join(import.meta.dir, 'notices.ts')], { stdout: 'pipe', stderr: 'pipe' });
   const [said, trouble] = await Promise.all([new Response(run.stdout).text(), new Response(run.stderr).text()]);
-  expect(JSON.parse(said.trim().split('\n').at(-1) || 'null'), trouble).toEqual({ titles: ['One', 'Three', 'One', 'Four'], open: [2, 0, 2], asked: ['a', 'b', 'b'], left: true });
+  expect(JSON.parse(said.trim().split('\n').at(-1) || 'null'), trouble).toEqual({ titles: ['One', 'Three', 'One', 'Four'], open: [2, 0, 2], asked: ['a', 'b', 'b'], later: 'Later title', cleared: '', restored: '1.', left: true });
 }, 20_000);
+
+for (const allowed of [true, false]) test(`a suggestion changes a card only when its transaction is applied, allowed ${allowed}`, async () => {
+  const { Editor } = await import('@tiptap/core');
+  const { Plugin } = await import('@tiptap/pm/state');
+  const { Collaboration } = await import('@tiptap/extension-collaboration');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
+  const { CardKeys } = await import('../src/client/editor/cards/keys.ts');
+  const { placeHere, Remarks, showRemarks, takeEdits } = await import('../src/client/editor/remarks.ts');
+  const doc = new Y.Doc();
+  const editor = new Editor({
+    element: window.document.createElement('div') as unknown as HTMLElement,
+    extensions: [...bareNodes([]), CardKeys, Collaboration.configure({ document: doc }), Remarks.configure({ document: doc })],
+  });
+  await Bun.sleep(5);
+  const picture = (src: string) => line('figure', { src });
+  editor.commands.setContent({ type: 'doc', content: [picture('/old.jpg'), { type: 'paragraph' }] });
+  editor.commands.setTextSelection(2);
+  const place = placeHere(editor.view, doc.getXmlFragment('default'), { from: 0, to: editor.state.doc.firstChild!.nodeSize })!;
+  showRemarks(editor.view, [{ id: 'swap', ...place, edit: { content: [picture('/new.jpg')], inline: false } }], null);
+  if (!allowed) editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.docChanged }));
+  const { made } = takeEdits(editor.view, ['swap']);
+  expect(made).toEqual(allowed ? ['swap'] : []);
+  expect(editor.state.doc.firstChild!.attrs.src).toBe(allowed ? '/new.jpg' : '/old.jpg');
+  editor.destroy();
+});
+
+test('a delayed insertion keeps the selection made while it was pending', async () => {
+  const { Editor } = await import('@tiptap/core');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
+  const { insertWhenReady } = await import('../src/client/editor/pending.ts');
+  const editor = new Editor({
+    element: window.document.createElement('div') as unknown as HTMLElement,
+    extensions: bareNodes([]), content: '<p>Start</p><p>KeepMe</p>',
+  });
+  editor.commands.setTextSelection(6);
+  const wait = Promise.withResolvers<string>();
+  const pending = insertWhenReady(editor, () => wait.promise, (tr, words) => { tr.insertText(words); });
+  editor.commands.setTextSelection({ from: 8, to: 14 });
+  wait.resolve('Snippet');
+  await pending;
+  const { doc, selection } = editor.state;
+  expect(doc.textContent).toBe('StartSnippetKeepMe');
+  expect(doc.textBetween(selection.from, selection.to)).toBe('KeepMe');
+  editor.destroy();
+});
+
+for (const reject of [true, false]) test(`a two-part edit preserves the anchor in between, reject later step ${reject}`, async () => {
+  const { Plugin } = await import('@tiptap/pm/state');
+  const { Editor } = await import('@tiptap/core');
+  const { Collaboration } = await import('@tiptap/extension-collaboration');
+  const { bareNodes } = await import('#core/shared/text/nodes.ts');
+  const { findPlace } = await import('#text/places.ts');
+  const { placeHere, Remarks, showRemarks, takeEdits } = await import('../src/client/editor/remarks.ts');
+  const doc = new Y.Doc();
+  const editor = new Editor({
+    element: window.document.createElement('div') as unknown as HTMLElement,
+    extensions: [...bareNodes([]), Collaboration.configure({ document: doc }), Remarks.configure({ document: doc })],
+  });
+  await Bun.sleep(5);
+  const middle = 'calm waters flow';
+  const first = 'red ' + middle + ' blue';
+  editor.commands.setContent('<p>' + first + '</p><p>' + middle + '</p>');
+  const fragment = doc.getXmlFragment('default');
+  const anchor = placeHere(editor.view, fragment, { from: 5, to: 5 + middle.length })!;
+  const place = placeHere(editor.view, fragment, { from: 1, to: 1 + first.length })!;
+  const text = 'green ' + middle + ' yellow';
+  showRemarks(editor.view, [{ id: 'colour', ...place, edit: { content: [{ type: 'text', text }], inline: true } }], null);
+  if (reject) editor.registerPlugin(new Plugin({ filterTransaction: (tr) => !tr.doc.textContent.includes('green') }));
+  const { made } = takeEdits(editor.view, ['colour']);
+  expect(made).toEqual(reject ? [] : ['colour']);
+  expect(editor.state.doc.firstChild!.textContent).toBe(reject ? first : text);
+  const from = reject ? 5 : 7;
+  expect(findPlace(fragment, editor.state.doc, anchor)).toEqual({ from, to: from + middle.length });
+  if (!reject) editor.commands.undo();
+  expect(editor.state.doc.firstChild!.textContent).toBe(first);
+  editor.destroy();
+});

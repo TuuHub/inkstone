@@ -5,6 +5,7 @@ import type { EditorView } from '@tiptap/pm/view';
 import { yUndoPluginKey } from '@tiptap/y-tiptap';
 
 import { markOf, type DirectiveGrammar } from '#core/shared/text/grammar.ts';
+import { LINED } from '#text/cards.ts';
 import { isTex } from '#text/maths.ts';
 import { settle, teachMarkdown } from '#text/markdown.ts';
 import { parseMusicDirective, type SongSource } from '#text/songs.ts';
@@ -21,6 +22,7 @@ import { settleMarkdown, shownAs } from '../outside/text.ts';
 import { prefs } from '../prefs.ts';
 import { insertBlock } from './blocks.ts';
 import { takeBibtex } from './cite.ts';
+import { pendingPaste } from './pending.ts';
 import { putLink, type Target } from './posts.ts';
 import { typstHere } from './typst.ts';
 
@@ -79,7 +81,8 @@ function goOn(view: EditorView, { type, content = [] }: JSONContent): boolean {
 }
 
 /** A quote with where it is from under it. In two steps: one undo gives back what was pasted. */
-function putExcerpt({ view }: Editor, excerpt: Excerpt, text: string, faceOf: (address: string) => Promise<string | null>): void {
+function putExcerpt(editor: Editor, excerpt: Excerpt, text: string, faceOf: (address: string) => Promise<string | null>): void {
+  const { view } = editor;
   endStep(view);
   const from = view.state.selection.from;
   view.dispatch(view.state.tr.insertText(text.trim()).setMeta('paste', true));
@@ -94,15 +97,21 @@ function putExcerpt({ view }: Editor, excerpt: Excerpt, text: string, faceOf: (a
   view.dispatch(tr.setMeta('paste', true).scrollIntoView());
   endStep(view);
   if (!excerpt.address || excerpt.title) return;
-  // The page has a name, which reads better than where it is.
-  void faceOf(excerpt.address).then((title) => {
-    if (!title || view.isDestroyed) return;
-    const { state } = view;
-    state.doc.descendants((node, pos) => {
-      const link = node.isText && node.text === hostOf(excerpt.address!) ? node.marks.find(({ type, attrs }) => type.name === 'link' && attrs.href === excerpt.address) : undefined;
-      if (link) view.dispatch(state.tr.replaceWith(pos, pos + node.nodeSize, state.schema.text(title, node.marks)));
-      return !link;
-    });
+  const source = quote.lastChild!;
+  const link = source.lastChild!;
+  if (link.text !== hostOf(excerpt.address)) return;
+  // A trailing paragraph may have been added after the quote.
+  let start: number | null = null;
+  tr.doc.descendants((node, pos) => {
+    if (node === source) start = pos;
+    return start === null && !node.isTextblock;
+  });
+  if (start === null || view.state.doc.nodeAt(start) !== source) return;
+  void pendingPaste(editor, start, faceOf(excerpt.address), (at, title) => {
+    const end = at + source.nodeSize - 1;
+    endStep(view);
+    view.dispatch(view.state.tr.replaceWith(end - link.nodeSize, end, schema.text(title, link.marks)));
+    endStep(view);
   });
 }
 
@@ -124,27 +133,24 @@ function putOver(view: EditorView, before: number, block: ProseMirrorNode): void
 const linesOf = (node: ProseMirrorNode) => node.textBetween(0, node.content.size, '\n', '\n');
 
 /** An address whose player has to be asked for. It is a link until then, and stays one when there is none. */
-function putLater(view: EditorView, text: string, address: string, playerAt: (address: string) => Promise<Player | null>): void {
-  const { schema, tr } = view.state;
+function putLater(editor: Editor, text: string, address: string, playerAt: (address: string) => Promise<Player | null>): void {
+  const { view } = editor;
+  const { schema, tr, selection } = view.state;
   const [before, after] = [text.slice(0, text.indexOf(address)), text.slice(text.indexOf(address) + address.length)];
   const words = (said: string) => said.split('\n').flatMap((line, index) => [...(index ? [schema.nodes.hardBreak!.create()] : []), ...(line ? [schema.text(line)] : [])]);
   endStep(view);
   view.dispatch(tr.insert(tr.selection.from, [...words(before), schema.text(address, [schema.marks.link!.create({ href: address })]), ...words(after)]).setMeta('paste', true).scrollIntoView());
   endStep(view);
-  void playerAt(address).then((player) => {
-    if (!player || view.isDestroyed) return;
-    const { doc } = view.state;
-    let at: number | null = null;
-    doc.descendants((node, pos, parent, index) => {
-      // Only where it still stands by itself: what was written beside it is not to be lost.
-      if (at === null && node.isTextblock && linesOf(node) === text && parent?.canReplaceWith(index, index + 1, schema.nodes[player.type]!)) at = pos;
-      return at === null && !node.isTextblock;
-    });
-    if (at !== null) putOver(view, at, schema.nodeFromJSON(player));
+  const pos = selection.$from.before();
+  const line = tr.doc.nodeAt(pos);
+  if (!line || view.state.doc.nodeAt(pos) !== line || linesOf(line) !== text) return;
+  void pendingPaste(editor, pos, playerAt(address), (at, player) => {
+    const here = view.state.doc.resolve(at);
+    if (here.parent.canReplaceWith(here.index(), here.index() + 1, schema.nodes[player.type]!)) putOver(view, at, schema.nodeFromJSON(player));
   });
 }
 
-export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
+export const Paste = Extension.create<{ /** What a page elsewhere calls itself. */ faceOf: (address: string) => Promise<string | null>; /** What plays behind an address that does not say so itself. */ playerAt: (address: string) => Promise<Player | null>; sources: SongSource[]; takesSongs: () => boolean; grammar: () => DirectiveGrammar; /** Code for the widget that is about to be there. */ hand: (node: ProseMirrorNode, code: string) => void; /** The post of this library an address is of. */ leadsTo: (address: string) => Target | null; /** Keeps a picture that is on the clipboard and says where. Empty when there is no room for one. */ takePicture: (picture: Blob) => string }>({
   name: 'markdownPaste',
   // Before the link extension, which would take a bare address first.
   priority: 1100,
@@ -246,12 +252,33 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
             settleHeadings(page.body, page);
             return page.body.innerHTML;
           },
-          handlePaste(view, event) {
+          handlePaste(view, event, slice) {
             const data = event.clipboardData;
             const text = data?.getData('text/plain') ?? '';
             const { selection } = view.state;
             // ⇧⌘V asks for the text as it is.
             const asIs = Boolean((view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey);
+            // Only the words belong to this field. Leave a single rich line and links to
+            // the normal inline paste handlers, but never send a block through insertContent.
+            const { $from, $to } = selection;
+            if ($from.sameParent($to) && LINED.has($from.parent.type.name)) {
+              if (!text && data?.files.length) return false;
+              const block = slice.content.firstChild;
+              if (slice.content.childCount === 1 && block?.isTextblock && slice.openStart === 1 && slice.openEnd === 1 && !/[\r\n]/u.test(text)) {
+                if (!asIs && !isRichHtml(data?.getData('text/html') ?? '') && editor.markdown && looksLikeMarkdown(text)) {
+                  try {
+                    const parts = editor.markdown.parse(text).content;
+                    if (parts?.length === 1 && parts[0]?.type === 'paragraph' && parts[0].content?.every((part) => part.type === 'text')) {
+                      return editor.commands.insertContent(parts[0].content);
+                    }
+                  } catch { return false; }
+                }
+                return false;
+              }
+              const words = text || slice.content.textBetween(0, slice.content.size, ' ');
+              if (words) view.dispatch(view.state.tr.insertText(words.replace(/\s*[\r\n]+\s*/gu, ' ')).setMeta('paste', true).scrollIntoView());
+              return true;
+            }
             if (!text.trim() || asIs || selection.$from.parent.type.spec.code) return false;
 
             const code = runs(text);
@@ -267,8 +294,9 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
               };
               endStep(view);
               put(codeBlock!.create({ language: kindOf(code) === 'jsx' ? 'jsx' : 'html' }, view.state.schema.text(code)), false);
-              hand(code);
-              put(widget!.create(), true);
+              const created = widget!.create();
+              hand(created, code);
+              put(created, true);
               return true;
             }
 
@@ -302,8 +330,8 @@ export const Paste = Extension.create<{ /** What a page elsewhere calls itself. 
               return true;
             }
 
-            if (selection.empty && !selection.$from.parent.content.size && selection.$from.parent.type.allowsMarkType(view.state.schema.marks.link!) && leadsOn(address)) {
-              putLater(view, text.trim().replace(/\r\n?/gu, '\n'), address, playerAt);
+            if (selection.empty && $from.parent.type.name === 'paragraph' && !selection.$from.parent.content.size && selection.$from.parent.type.allowsMarkType(view.state.schema.marks.link!) && leadsOn(address)) {
+              putLater(editor, text.trim().replace(/\r\n?/gu, '\n'), address, playerAt);
               return true;
             }
 

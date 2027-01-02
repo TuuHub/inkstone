@@ -2,12 +2,13 @@
 
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Selection } from '@tiptap/pm/state';
+import { Selection, type Transaction } from '@tiptap/pm/state';
 
 import { t } from '#core/shared/words.ts';
 import type { Post } from '#core/shared/model.ts';
 import { titleOf, type World } from '../library.tsx';
 import { snippetFor } from '../templates.ts';
+import { insertWhenReady } from './pending.ts';
 import { spotFor } from './blocks.ts';
 import { icon, type SlashItem } from './Slash.tsx';
 
@@ -39,8 +40,9 @@ export function nameFor(editor: Editor): string {
 }
 
 /** Puts blocks at the caret and leaves it behind them. A single line goes into the one that is there. */
-export function putPiece(editor: Editor, content: JSONContent[]): void {
-  const { state: { schema, tr }, view } = editor;
+function putPiece(tr: Transaction, content: JSONContent[]): void {
+  if (!content.length) return;
+  const { schema } = tr.doc.type;
   const nodes = content.map((json) => schema.nodeFromJSON(json) as ProseMirrorNode);
   const [only] = nodes;
   if (nodes.length === 1 && only!.type.name === 'paragraph' && tr.selection.$from.parent.inlineContent) {
@@ -53,13 +55,11 @@ export function putPiece(editor: Editor, content: JSONContent[]): void {
     if (end >= tr.doc.content.size && !tr.doc.lastChild?.isTextblock) { tr.insert(end, schema.nodes.paragraph!.create()); end += 2; }
     tr.setSelection(Selection.near(tr.doc.resolve(Math.min(end, tr.doc.content.size)), -1));
   }
-  view.dispatch(tr.scrollIntoView());
-  view.focus();
 }
 
 const plainly = (text: string) => text.toLowerCase().replace(/[\s\u2006'’]/gu, '');
 /** For the menu that `/` opens. `own`: the text they go into, where one cannot be put into itself. */
 export const snippetItems = (world: World, snippets: Post[], own: string, lang: string): SlashItem[] => snippets.filter(({ id, title }) => id !== own && title.trim()).map((snippet) => ({
   id: `snippet-${snippet.id}`, own: true, label: titleOf(snippet), hint: t('Snippet'), words: [plainly(snippet.title), 'snippet', 'pianduan', 'pd', '片段'], icon: icon('snippet'),
-  run: (editor) => void snippetFor(world, snippet, world.sync.posts.find(({ id }) => id === own), lang).then((content) => { if (!editor.isDestroyed && content.length) putPiece(editor, content); }),
+  run: (editor) => void insertWhenReady(editor, () => snippetFor(world, snippet, world.sync.posts.find(({ id }) => id === own), lang), putPiece),
 }));

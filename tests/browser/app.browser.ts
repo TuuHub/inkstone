@@ -5240,8 +5240,7 @@ test('a sentence that is written over by an input method keeps its others', asyn
 });
 
 for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], ['a gallery', ':::gallery\n![](https://example.com/a.png)\n![](https://example.com/b.png)\n:::']] as const) {
-  test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+  const openCaption = async (page: Page) => {
     await page.getByRole('button', { name: 'New post' }).first().click();
     await expect(page).not.toHaveURL(/demo-start/u);
     const text = textOf(page);
@@ -5249,10 +5248,48 @@ for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], 
     await text.evaluate((field, words) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', words);
-      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      field.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: clipboardData }));
     }, `Before.\n\n${written}\n\nAfter.`);
+    // The failed image changes the height of the card. Measure only after it has settled.
+    await expect(text.locator('.ed-broken, .ed-cell-bad')).toHaveCount(what === 'a picture' ? 1 : 2);
     const caption = text.locator('.ed-caption');
     await caption.click();
+    return caption;
+  };
+
+  test(`dragging across the caption of ${what} includes the letter under the mouse at the start`, async ({ inside: page }) => {
+    const caption = await openCaption(page);
+    await page.keyboard.insertText('摄于 point ormand');
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    const { left, right, y } = await caption.evaluate((el) => {
+      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
+      const range = document.createRange();
+      range.setStart(words, '摄于 '.length);
+      range.setEnd(words, words.textContent!.length);
+      const box = range.getBoundingClientRect();
+      return { left: box.left, right: box.right, y: box.top + box.height / 2 };
+    });
+    const drag = async (from: number, to: number) => {
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      await page.mouse.move(to, y, { steps: 20 });
+      await page.mouse.up();
+      expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('point ormand');
+    };
+    await drag(left, right);
+    await page.keyboard.press('ArrowLeft');
+    await drag(right, left);
+    // Backspace at the start of the caption selects the whole card.
+    await page.keyboard.press('ArrowLeft');
+    for (const _ of '摄于 ') await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Backspace');
+    await expect(textOf(page).locator('.ed-card[data-selected]')).toHaveCount(1);
+    await drag(left, right);
+  });
+
+  test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can be told to compose.');
+    const caption = await openCaption(page);
     const keyboard = await page.context().newCDPSession(page);
     const compose = (words: string) => keyboard.send('Input.imeSetComposition', { text: words, selectionStart: words.length, selectionEnd: words.length });
     await compose('x');

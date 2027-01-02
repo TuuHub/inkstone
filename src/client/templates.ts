@@ -15,6 +15,7 @@ import { write } from './outside/text.ts';
 import { go, to } from './route.ts';
 import { openTo } from './spaces.tsx';
 import { openText } from './editor/here.ts';
+import { beginEdit } from './editor/edit-history.ts';
 import { clearNumbers } from './editor/maths.ts';
 import { undoing } from './undo.ts';
 import { say, type MenuItem } from './ui/ui.tsx';
@@ -60,17 +61,18 @@ const isHere = ({ sync }: World, body: string) => new Promise<void>((resolve) =>
   const stop = sync.subscribe(() => { if (is()) { stop(); resolve(); } });
 });
 /** What is written in a post by now, in one of its languages. Nothing at all is as good as an empty line. */
-async function wordsIn(world: World, post: Post, lang: string): Promise<string> {
-  const { content = [] } = await world.sync.glance(bodyId(post, lang), (doc) => world.read(doc).toJSON() as JSONContent);
+function wordsIn({ content = [] }: JSONContent): string {
   const [first] = content;
   return content.length > 1 || first?.content || (first && first.type !== 'paragraph') ? JSON.stringify(content) : '';
 }
 
-async function put({ sync, schema }: World, body: string, text: JSONContent): Promise<void> {
+async function put({ sync, schema, read }: World, body: string, text: JSONContent, expected?: string): Promise<void> {
   const held = sync.open(body);
-  await held.ready;
-  write(held.doc, ProseMirrorNode.fromJSON(schema, text));
-  held.release();
+  try {
+    await held.ready;
+    if (expected !== undefined && wordsIn(read(held.doc).toJSON()) !== expected) return;
+    write(held.doc, ProseMirrorNode.fromJSON(schema, text));
+  } finally { held.release(); }
 }
 
 /** Where its text is open, so that one step back takes out again what is put there. */
@@ -104,19 +106,23 @@ export async function beginAs(world: World, post: Post, given: Template): Promis
   // A note comes in the one language it is written in.
   const langs = isOwn(template) && same && roomOf(world, post).kind === 'site' ? [...new Set([...post.langs, ...template.langs])] : post.langs;
   sync.update('post', post.id, { ...set, ...(langs.length > post.langs.length ? { langs } : {}) });
-  for (const lang of [post.lang, ...langs]) {
+  // Snapshot every language before waiting for any one of them. Only the final writer
+  // can tell whether somebody wrote while the template or the destination was loading.
+  const drafts = await Promise.all([post.lang, ...langs].map(async (lang) => {
+    const body = bodyId(post, lang);
+    const was = lang === post.lang && editor ? wordsIn(editor.getJSON()) : await sync.glance(body, (doc) => wordsIn(world.read(doc).toJSON()));
+    return { lang, body, was };
+  }));
+  for (const { lang, body, was } of drafts) {
     const main = lang === post.lang;
-    if (isOwn(template)) {
-      const was = await wordsIn(world, post, lang);
-      await isHere(world, bodyId(template, langsOf(template).includes(lang) ? lang : template.lang));
-      // Somebody did not wait for it, and wrote.
-      if (await wordsIn(world, post, lang) !== was) continue;
-    }
+    if (isOwn(template)) await isHere(world, bodyId(template, langsOf(template).includes(lang) ? lang : template.lang));
     const text = await textIn(world, template, lang, main);
     if (!text) continue;
     const said = filled(text, blanksIn(world, post, lang));
-    if (main && editor) editor.commands.setContent(said, { emitUpdate: true });
-    else await put(world, bodyId(post, lang), said);
+    if (main && editor) {
+      if (editor.isDestroyed || !editor.isEditable || wordsIn(editor.getJSON()) !== was) continue;
+      editor.commands.setContent(said, { emitUpdate: true });
+    } else await put(world, body, said, was);
   }
 }
 
@@ -127,9 +133,10 @@ async function isAsBegun(world: World, post: Post, was: Template | null): Promis
   const { schema, sync } = world;
   // What is not here yet may well say something.
   if (!editorOf(post) && !sync.copies().has(bodyId(post, post.lang))) return false;
-  const now = ProseMirrorNode.fromJSON(schema, (await textIn(world, post, post.lang, true))!);
-  if (!now.textContent.trim() && now.childCount < 2 && !now.firstChild?.isAtom) return true;
+  // Read the destination last. Loading the previous template can yield to another writer.
   const text = was && await textIn(world, spoken(was, post.lang), post.lang, true);
+  const now = ProseMirrorNode.fromJSON(schema, (await textIn(world, post, post.lang, true))!);
+  if (!now.childCount || (now.childCount === 1 && now.firstChild?.type.name === 'paragraph' && !now.firstChild.content.size)) return true;
   return Boolean(text) && now.eq(ProseMirrorNode.fromJSON(schema, filled(text!, blanksIn(world, post, post.lang))));
 }
 
@@ -164,12 +171,18 @@ export async function follow(world: World, post: Post, template: Template | null
 /** Takes out the numbers that were typed before its headings, now that it counts them. Gives back how to bring them back. */
 async function clear(world: World, post: Post, numbering: string): Promise<(() => void) | null> {
   const editor = editorOf(post);
-  if (editor) return clearNumbers(editor.view, numbering, post.lang) ? () => editor.commands.undo() : null;
+  if (editor) {
+    const finish = beginEdit(editor.view);
+    clearNumbers(editor.view, numbering, post.lang);
+    return finish();
+  }
   const text = (await textIn(world, post, post.lang, true))!;
-  const without = { ...text, content: uncounted(text.content ?? [], numbering, post.lang) };
+  const without = ProseMirrorNode.fromJSON(world.schema, {
+    ...text, content: uncounted(text.content ?? [], numbering, post.lang),
+  }).toJSON() as JSONContent;
   if (JSON.stringify(without) === JSON.stringify(text)) return null;
-  await put(world, bodyId(post, post.lang), without);
-  return () => void put(world, bodyId(post, post.lang), text);
+  await put(world, bodyId(post, post.lang), without, wordsIn(text));
+  return () => void put(world, bodyId(post, post.lang), text, wordsIn(without));
 }
 
 /** One in the first site that was begun as this, and that nobody has touched since. */

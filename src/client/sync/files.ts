@@ -14,7 +14,7 @@ import { api, Refused } from '../api.ts';
 import type { Sync } from './sync.ts';
 
 /** Once the server has it, `url` in place of the file: the name can come back, by an undo or from a text written meanwhile. */
-interface Waiting { id: string; body: string; at: number; blob?: Blob; url?: string }
+interface Waiting { id: string; body: string; at: number; blob?: Blob | { data: ArrayBuffer; type: string }; url?: string }
 
 const LONG_EDGE = 2400;
 const QUALITY = 0.86;
@@ -90,22 +90,40 @@ export const PICTURES = 'GestureEvent' in globalThis ? 'image/*' : 'image/*,.hei
 export const whyNot = ({ name, type }: File, called: string): string => (isHeic({ name, type })
   ? t('This browser cannot open HEIC. Use JPEG for {name}', { name: name || called }) : t('Cannot open {name}', { name: name || called }));
 
+/** Private WebKit stores may accept an ArrayBuffer but reject the very same Blob. */
+async function storeFile(id: string, body: string, file: Blob): Promise<void> {
+  const at = Date.now();
+  const put = (blob: Waiting['blob']) => store('readwrite', (files) => files.put({ id, body, blob, at } satisfies Waiting));
+  try { await put(file); }
+  catch (error) {
+    if (!(error instanceof DOMException) || (error.name !== 'UnknownError' && error.name !== 'DataCloneError')) throw error;
+    await put({ data: await file.arrayBuffer(), type: file.type });
+  }
+}
+
+const blobOf = (file: NonNullable<Waiting['blob']>) => 'data' in file
+  ? new Blob([file.data], { type: file.type }) : file;
+
 /** Keeps a file here, shows it at once and sends it when it can. */
 export async function keep(blob: Blob, body: string): Promise<string> {
   const id = crypto.randomUUID();
-  await store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting));
+  await storeFile(id, body, blob);
   urls.set(id, URL.createObjectURL(blob));
   window.setTimeout(() => void sendWaiting(), 0);
   return `${LOCAL}${id}`;
 }
 
 /** The same for a picture that has to have its name at once. It is made smaller before it is sent. */
-export function keepNow(picture: Blob, body: string): string {
+export function keepNow(picture: Blob, body: string, onTrouble?: (message: string) => void): string {
   const id = crypto.randomUUID();
   urls.set(id, URL.createObjectURL(picture));
-  void shrink(new File([picture], 'picture', { type: picture.type })).then(({ blob }) => blob, () => picture)
-    .then((blob) => store('readwrite', (files) => files.put({ id, body, blob, at: Date.now() } satisfies Waiting)))
-    .then(() => sendWaiting());
+  const file = picture instanceof File ? picture : new File([picture], 'picture', { type: picture.type });
+  void shrink(file).then(({ blob }) => storeFile(id, body, blob)).then(() => sendWaiting()).catch(() => {
+    const message = whyNot(file, t('This picture'));
+    troubles.set(id, message);
+    onTrouble?.(message);
+    tell();
+  });
   return `${LOCAL}${id}`;
 }
 
@@ -223,7 +241,7 @@ export function startFiles(with_: Sync): void {
   sync = with_;
   void store<Waiting[]>('readonly', (files) => files.getAll()).then((waiting) => {
     for (const { id, body, blob, url, at } of waiting) {
-      if (blob) urls.set(id, URL.createObjectURL(blob));
+      if (blob) urls.set(id, URL.createObjectURL(blobOf(blob)));
       else if (url && at > Date.now() - FORGET_AFTER_MS) { note(body, id, url); urls.set(id, url); }
       else void store('readwrite', (files) => files.delete(id));
     }
@@ -246,7 +264,7 @@ export async function sendWaiting(): Promise<void> {
       if (!blob) continue;
       try {
         troubles.delete(id);
-        const url = await api.keepMedia(blob, (part) => { parts.set(id, part); tell(); });
+        const url = await api.keepMedia(blobOf(blob), (part) => { parts.set(id, part); tell(); });
         parts.delete(id);
         note(body, id, url);
         await store('readwrite', (files) => files.put({ id, body, url, at: at ?? Date.now() } satisfies Waiting));

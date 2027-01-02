@@ -76,7 +76,6 @@ export const FigureNode = Node.create({
   group: 'block',
   content: 'inline*',
   isolating: true,
-  draggable: true,
 
   addAttributes: () => ({
     src: own(''),

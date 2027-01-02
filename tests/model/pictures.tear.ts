@@ -13,7 +13,7 @@
 import 'fake-indexeddb/auto';
 
 import { assert, choice, host, test, type Choice } from '@anomaly/tear/mbt';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import * as Y from 'yjs';
 
 import { api, Refused } from '../../src/client/api.ts';
@@ -24,6 +24,13 @@ type Act =
   | { op: 'keep'; body: string; shape: Shape }
   | { op: 'again'; body: string; shape: Shape }
   | { op: 'took' | 'refused' | 'broke' | 'later' | 'reload' };
+
+// Model a private browsing store that accepts bytes but cannot persist a Blob.
+const put = IDBObjectStore.prototype.put;
+IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+  if ((value as { body?: string; blob?: unknown }).body === 'two' && (value as { blob?: unknown }).blob instanceof Blob) throw new DOMException('Blob unavailable', 'UnknownError');
+  return put.call(this, value, key);
+};
 
 const BODIES = ['one', 'two'];
 const SHAPES: Shape[] = ['alone', 'inside', 'row'];
@@ -48,6 +55,7 @@ async function load(world: World): Promise<void> {
   world.files = await import(`../../src/client/sync/files.ts?page=${page}`) as World['files'];
   api.keepMedia = async (blob) => {
     const picture = await blob.text();
+    if (blob.type !== 'image/png') world.broke.add('media-type-preserved');
     return new Promise<string>((resolve, reject) => {
       if (world.took.has(picture)) world.broke.add('not-sent-again');
       world.uploads.push({
@@ -107,7 +115,7 @@ async function move(world: World, act: Act): Promise<void> {
   switch (act.op) {
     case 'keep': {
       const picture = `p${world.kept.size + 1}`;
-      const name = await world.files.keep(new Blob([picture]), act.body);
+      const name = await world.files.keep(new Blob([picture], { type: 'image/png' }), act.body);
       world.kept.set(picture, { name, body: act.body });
       show(world.docs[act.body]!, name, act.shape);
       break;

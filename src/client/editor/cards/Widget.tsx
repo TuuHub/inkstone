@@ -18,9 +18,9 @@ import { designWidget, makeWidget, useRoom, type Outcome, type Wrong } from '../
 import { endStep } from '../paste.ts';
 import { Ask, Caption, Numbered, Tools, useAtOnce, useCard, Widths } from './parts.tsx';
 
-const handed: string[] = [];
+const handed = new WeakMap<NodeViewProps['node'], string>();
 /** Code that came by itself, for the empty widget that is about to be there. */
-export const hand = (code: string): void => { handed.push(code); };
+export const hand = (node: NodeViewProps['node'], code: string): void => { handed.set(node, code); };
 
 const wrongLine = ({ message, line }: Wrong) => (line ? t('Line {line}: {message}', { line, message }) : message);
 const TAKES = '.jsx,.tsx,.js,.html,.htm,.svg,.txt,text/html';
@@ -135,7 +135,7 @@ function WidgetView(props: NodeViewProps) {
   const { node, selected, updateAttributes, editor, getPos } = props;
   const { src, title, height, width } = node.attrs as { src: string; title: string; height: number | null; width: Width };
   const card = useCard(props);
-  const [start] = React.useState(() => (src ? undefined : handed.shift()));
+  const [start] = React.useState(() => (src ? undefined : handed.get(node)));
   const [box, setBox] = React.useState<{ code: string; open: boolean; wrong: Wrong | null } | null>(null);
   const [wrong, setWrong] = React.useState<Wrong | null>(null);
   const frame = React.useRef<HTMLIFrameElement>(null);

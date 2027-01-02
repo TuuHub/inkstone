@@ -4,14 +4,15 @@
 
 import { Extension } from '@tiptap/core';
 import { DOMSerializer, Fragment, Slice, type Node as ProseMirrorNode, type Schema } from '@tiptap/pm/model';
-import { Plugin, PluginKey, type EditorState } from '@tiptap/pm/state';
+import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
-import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
-import * as Y from 'yjs';
+import { ySyncPluginKey } from '@tiptap/y-tiptap';
+import type * as Y from 'yjs';
 
 import type { Edit } from '#core/shared/model.ts';
 import { findPlace, makePlace, type Quoted, type Range } from '#text/places.ts';
 import { diffLine, splitHunk } from '#tiptap/diff.ts';
+import { beginEdit, historyOf, type UndoItem } from './edit-history.ts';
 import { frameOf, glide } from '../scroll.ts';
 
 /** One thread, as the text needs to know it. */
@@ -27,17 +28,6 @@ const SETTLE_MS = 200;
 /** Blocks that are their words. The others are struck out as a whole. */
 const WRITTEN = new Set(['paragraph', 'heading', 'blockquote', 'bulletList', 'orderedList', 'taskList', 'listItem', 'taskItem']);
 const TAKEN = 'taken';
-interface UndoItem { meta: Map<unknown, unknown>; insertions: Parameters<typeof Y.isDeleted>[0] }
-interface UndoHistory {
-  undoStack: UndoItem[];
-  redoStack: UndoItem[];
-  stopCapturing: () => void;
-  undo: () => void;
-  on: (event: 'stack-item-popped', listen: (event: { stackItem: UndoItem; type: 'undo' | 'redo' }) => void) => void;
-  off: UndoHistory['on'];
-}
-const historyOf = (state: EditorState) => (yUndoPluginKey.getState(state) as { undoManager: UndoHistory } | undefined)?.undoManager;
-
 // --- Drawing ----------------------------------------------------------------------------
 
 function written(schema: Schema, content: Fragment, id: string, inline: boolean, active: boolean): HTMLElement {
@@ -139,9 +129,7 @@ export function placeHere(view: EditorView, fragment: Y.XmlFragment, picked?: Ra
  * beside them since, and says whether it could; it is null where the text reads as before, so that there is nothing in it to undo.
  */
 export function takeEdits(view: EditorView, ids: string[]): { made: string[]; back: (() => boolean) | null } {
-  const history = historyOf(view.state);
-  history?.stopCapturing();
-  const before = history?.undoStack.at(-1);
+  const finish = beginEdit(view);
   const made: string[] = [];
   for (const id of ids) {
     const now = key.getState(view.state)!;
@@ -150,46 +138,23 @@ export function takeEdits(view: EditorView, ids: string[]): { made: string[]; ba
     if (!edit || !at) continue;
     const { schema, doc } = view.state;
     try {
-      // One after another, each its own transaction, so that the shared text
-      // changes only where the words do.
+      // Preflight every piece before writing. The Yjs binding diffs one span per
+      // dispatch, so joining distant edits would delete the anchors in between.
+      let state = view.state;
+      const changes = [];
       for (const step of splitHunk(doc, { ...at, content: Fragment.fromJSON(schema, edit.content), inline: edit.inline })) {
-        view.dispatch(view.state.tr.replace(step.from, step.to, new Slice(step.content, 0, 0)));
+        const tr = state.tr.setMeta('wholeCard', true).replace(step.from, step.to, new Slice(step.content, 0, 0));
+        const next = state.applyTransaction(tr);
+        if (!next.transactions.length) { changes.length = 0; break; }
+        changes.push(tr);
+        state = next.state;
       }
-      made.push(id);
+      if (!changes.length || state.doc.eq(doc)) continue;
+      for (const change of changes) view.dispatch(change);
+      if (view.state.doc.eq(state.doc)) made.push(id);
     } catch { /* the text no longer takes it there */ }
   }
-  history?.stopCapturing();
-  const step = history?.undoStack.at(-1);
-  if (!step || step === before) return { made, back: null };
-  step.meta.set(TAKEN, made);
-  return { made, back: () => takeOut(view, step) };
-}
-
-/** Whether something was written since into a block that came with this step, which would go with it. */
-function isWrittenIn(step: UndoItem, within: Y.XmlFragment): boolean {
-  const came = (id: Y.ID) => Y.isDeleted(step.insertions, id);
-  // Letters typed right behind others become one piece with them, which begins as the step's own.
-  return within.toArray().some((block) => {
-    if (block instanceof Y.XmlElement && isWrittenIn(step, block)) return true;
-    if (!block._item || !came(block._item.id)) return false;
-    for (let item = block._start; item; item = item.right) if (!item.deleted && item.countable && !(came(item.id) && came(item.lastId))) return true;
-    return false;
-  });
-}
-
-/** Undoes this one step, and leaves those after it. Not where that would take along what was written since. */
-function takeOut(view: EditorView, step: UndoItem): boolean {
-  const history = view.isDestroyed ? undefined : historyOf(view.state);
-  const text = view.isDestroyed ? undefined : (ySyncPluginKey.getState(view.state) as { type: Y.XmlFragment } | undefined)?.type;
-  if (!history?.undoStack.includes(step) || !text || isWrittenIn(step, text)) return false;
-  const others = history.undoStack.filter((other) => other !== step);
-  const undone = history.redoStack.length;
-  history.stopCapturing();
-  // Alone: where nothing is left of it to undo, the next one would go instead.
-  history.undoStack = [step];
-  history.undo();
-  history.undoStack = others;
-  return history.redoStack.length > undone;
+  return { made, back: finish((step) => step.meta.set(TAKEN, made)) };
 }
 
 export interface RemarksOptions {
