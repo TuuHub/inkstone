@@ -264,3 +264,88 @@ test('fold arrows and panel hints wait for the pointer or keys on a desk, and st
   await expect.poll(() => touch.locator('.trait-is[aria-haspopup]').first().evaluate((one) => Number(getComputedStyle(one, '::after').opacity))).toBeGreaterThan(0);
   await phone.close();
 });
+
+test('word count takes its own panel footer row, active traits stay ink, byline is quiet, and group tail aligns with its card', async ({ browser, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  const desk = await browser.newContext({ baseURL, locale: 'en-US', viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+  const page = await desk.newPage();
+  expect((await page.request.post('/api/demo', { headers: { origin, 'x-test-from': `pr2-${crypto.randomUUID()}` }, data: { site: 'Inkstone', name: 'Ada', avatar: '', lang: 'en' } })).status()).toBe(200);
+  await page.goto('/p/demo-start');
+  await settled(page);
+
+  // Author and status buttons under the title have no border or white fill at rest, and gain hover fill.
+  const metaButtons = page.locator('.meta > button');
+  expect(await metaButtons.count()).toBe(2);
+  const metaRest = await metaButtons.evaluateAll((list) => list.map((one) => ({ bg: getComputedStyle(one).backgroundColor, shadow: getComputedStyle(one).boxShadow })));
+  for (const one of metaRest) expect(one).toEqual({ bg: 'rgba(0, 0, 0, 0)', shadow: 'none' });
+  await metaButtons.first().hover();
+  await expect.poll(() => metaButtons.first().evaluate((one) => getComputedStyle(one).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  await page.mouse.move(640, 400);
+
+  // Open Properties panel: word count sits in its own footer row below .panel-in, never covering prose or scrolled SEO controls.
+  await page.getByRole('button', { name: 'Show side panel' }).click();
+  await page.locator('.panel .trait-is').first().waitFor({ state: 'visible' });
+  await page.locator('.panel').getByRole('button', { name: 'Search and sharing' }).click();
+  await page.locator('.panel-in').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  const layout = await page.evaluate(() => {
+    const length = document.querySelector('.panel > .length')!.getBoundingClientRect();
+    const panelIn = document.querySelector('.panel-in')!.getBoundingClientRect();
+    const prose = document.querySelector('.prose')!.getBoundingClientRect();
+    return { lengthLeft: length.left, lengthTop: length.top, panelInBottom: panelIn.bottom, proseRight: prose.right };
+  });
+  expect(layout.lengthLeft).toBeGreaterThanOrEqual(layout.proseRight);
+  expect(layout.lengthTop).toBeGreaterThanOrEqual(layout.panelInBottom - 1);
+
+  // Switch to Speech tab: word count stays visible in its own footer row below .speech-foot, never hidden or overlapping.
+  await page.locator('.strip').getByRole('button', { name: 'Speech' }).click();
+  await page.locator('.speech').waitFor({ state: 'visible' });
+  const speechLayout = await page.evaluate(() => {
+    const length = document.querySelector('.panel > .length')!;
+    const speech = document.querySelector('.speech')!.getBoundingClientRect();
+    const box = length.getBoundingClientRect();
+    return { opacity: Number(getComputedStyle(length).opacity), height: box.height, top: box.top, speechBottom: speech.bottom };
+  });
+  expect(speechLayout.opacity).toBe(1);
+  expect(speechLayout.height).toBeGreaterThan(0);
+  expect(speechLayout.top).toBeGreaterThanOrEqual(speechLayout.speechBottom - 1);
+  await page.locator('.strip').getByRole('button', { name: 'Properties' }).click();
+  await page.locator('.panel .trait-is').first().waitFor({ state: 'visible' });
+
+  // Active settings in the panel ("Who can read", "Language") are present and use full ink (no data-blank), while unset "Add tag" stays blank.
+  const visibility = page.locator('.panel [data-field="visibility"] .trait-is');
+  const langTrait = page.locator('.panel [data-field="lang"] .trait-is');
+  const status = page.locator('.panel [data-field="status"] .trait-is');
+  const addTag = page.locator('.panel [data-field="tags"] .trait-is[data-blank]');
+  await expect(visibility).toHaveCount(1);
+  await expect(langTrait).toHaveCount(1);
+  await expect(addTag).toHaveCount(1);
+  await expect(visibility).not.toHaveAttribute('data-blank', '');
+  await expect(langTrait).not.toHaveAttribute('data-blank', '');
+  const [visColor, langColor, statusColor, blankColor] = await Promise.all([
+    visibility.evaluate((one) => getComputedStyle(one).color),
+    langTrait.evaluate((one) => getComputedStyle(one).color),
+    status.evaluate((one) => getComputedStyle(one).color),
+    addTag.evaluate((one) => getComputedStyle(one).color),
+  ]);
+  expect(visColor).toBe(statusColor);
+  expect(langColor).toBe(statusColor);
+  expect(blankColor).not.toBe(statusColor);
+
+  // "+ Invite" in Settings -> Members aligns its text right edge with the card's right edge.
+  await page.goto('/settings/team');
+  await settled(page);
+  const inviteAlign = await page.evaluate(() => {
+    const group = document.querySelector('[data-name="Members"]');
+    const button = group?.querySelector('.set-over .button');
+    const card = group?.querySelector('.set-box');
+    if (!button || !card) return null;
+    const range = document.createRange();
+    const text = [...button.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    if (!text) return null;
+    range.selectNodeContents(text);
+    return Math.abs(range.getBoundingClientRect().right - card.getBoundingClientRect().right);
+  });
+  expect(inviteAlign).not.toBeNull();
+  expect(inviteAlign!).toBeLessThanOrEqual(1.5);
+  await desk.close();
+});

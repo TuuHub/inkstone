@@ -1270,8 +1270,8 @@ a.use:hover { background: var(--hover); }
 .title:not(textarea) { unicode-bidi: plaintext; }
 textarea.title::placeholder { opacity: 0.45; }
 .column > h1:has(> .title) { margin-bottom: var(--space-6); }
-/* Close to the title and well away from the text. What can be changed is a capsule, and the edge that one sees of it stands under the title, not the sign in it. */
-.meta { --h: var(--size-m); --icon: 14px; --sides: calc(var(--h) * 3 / 8); margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* Close to the title and well away from the text. What can be changed waits for the pointer or keys, and its first mark stands under the title. */
+.meta { --h: var(--size-m); --icon: 14px; margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); font: var(--font-ui); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .meta:empty { display: none; }
 .title + .meta { margin-top: var(--space-3); }
 .facts { margin: calc(var(--space-3) - var(--space-6)) 0 var(--space-6); display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); font: var(--font-ui); }
@@ -1324,9 +1324,10 @@ button[data-behind]::after { content: ''; width: 6px; height: 6px; border-radius
 .ed-grip:active { cursor: grabbing; }
 .ed-insert .button:is(:hover, [aria-expanded='true']) { color: var(--ink); }
 
-.meta > * { display: inline-flex; align-items: center; gap: calc(var(--h) / 4); min-width: 0; max-width: 100%; min-height: var(--h); padding: 0 calc(var(--sides) + var(--space-half)) 0 var(--sides); }
-.meta > button { border-radius: calc(var(--h) / 2); background: var(--raise); box-shadow: var(--shadow-edge); color: var(--ink-2); white-space: nowrap; }
-.meta > button:is(:hover, [aria-expanded='true']) { background: linear-gradient(var(--hover), var(--hover)) var(--raise); color: var(--ink); }
+.meta > * { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; min-height: var(--h); padding: 0 var(--space-2); }
+.meta > button { border-radius: var(--radius-s); color: var(--ink-2); white-space: nowrap; }
+.meta > button:first-child { margin-inline-start: calc(var(--space-2) * -1); }
+.meta > button:is(:hover, :focus-visible, [aria-expanded='true']) { background: var(--hover); color: var(--ink); }
 .meta > :is(span:first-child, span + span) { padding-inline-start: 0; }
 .meta .whose { --face: var(--icon); --over: 4px; }
 .meta .whose > .face { width: var(--face) !important; height: var(--face) !important; translate: none; }
@@ -1989,7 +1990,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 
 /* --- Properties ---------------------------------------------------------------------------------------- */
 
-.panel { min-width: 0; overflow: hidden; }
+.panel { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 /* What can stand beside the text, one at a time. The comments move with the text and the others do not, so this lies over all of them, and comes as they do. */
 .desk:has(> .strip) { --strip: calc(var(--size-l) + var(--space-5)); }
 .strip { position: absolute; z-index: 3; top: 0; right: 0; width: 0; height: calc(var(--strip) + var(--space-3)); overflow: hidden; background: linear-gradient(var(--page) var(--strip), transparent); pointer-events: none; transition: width var(--slow) var(--ease), opacity var(--quick) var(--ease); }
@@ -2002,7 +2003,8 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .strip > .segments button[aria-pressed='true'] { background: var(--hover); }
 @media (pointer: coarse) { .desk:has(> .strip) { --strip: calc(var(--size-finger) + var(--space-5)); } }
 .desk > .panel { padding-top: var(--strip); }
-.panel-in { width: calc(var(--aside) - var(--hair)); height: 100%; padding: 0 var(--space-5) var(--space-12); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.panel-in { flex: 1; min-height: 0; width: calc(var(--aside) - var(--hair)); padding: 0 var(--space-5) var(--space-8); overflow-y: auto; overscroll-behavior: none; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.panel > .length { position: static; flex: none; width: calc(var(--aside) - var(--hair)); padding: var(--space-2) var(--space-5) var(--space-3); border-radius: 0; box-shadow: var(--shadow-over); text-align: end; }
 .panel-in > * + * { margin-top: var(--space-5); }
 .panel-in > .traits + .traits { margin-top: var(--space-3); }
 .panel-in > .prop-section + .prop-section { margin-top: 0; }
@@ -2391,7 +2393,7 @@ button.ed-code-kind:is(:hover, [aria-expanded='true']) { background: var(--hover
 .say .line input:is(:hover, :focus) { background: var(--hover); }
 .say > .button { --h: var(--size-l); margin-right: calc(var(--space-1) * -1); }
 
-.speech { display: flex; flex-direction: column; width: calc(var(--aside) - var(--hair)); height: 100%; }
+.speech { display: flex; flex: 1; flex-direction: column; min-height: 0; width: calc(var(--aside) - var(--hair)); }
 .speech-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: var(--size-l); margin-bottom: var(--space-1); padding: 0 calc(var(--space-5) - var(--space-2)) 0 var(--space-5); }
 .speech-top > :first-child { display: flex; flex: 1; align-items: center; gap: var(--space-2); min-width: 0; }
 .speech-top > :first-child > .icon { color: var(--ink-3); }

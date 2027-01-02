@@ -463,8 +463,11 @@ function Open({ post, lang, sideOpen }: { post: Post; lang: string; sideOpen: bo
         {view && (view === 'paper' ? <Paper post={post} lang={lang} beside={split} /> : <Preview post={post} lang={lang} view={view} />)}
         {!narrow && (panelOpen || speechOpen) && !view && <Edge side="right" width={aside} limits={ASIDE} onWidth={setAside} onAway={openSide} />}
         {!narrow && <div className="strip" inert={!sideShown}><Segments label={t('Side panel')} value={column} options={sides} onChange={showSide} /></div>}
-        {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>{column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}</aside>}
-        {!narrow && !view && count && <Length key={writing?.instanceId} editor={writing} lang={lang} total={length} />}
+        {!narrow && <aside className="panel" aria-label={column === 'speech' ? t('Speech') : t('Properties')} inert={!panelOpen && !speechOpen}>
+          {column === 'panel' ? panelNode : speechOpen && !view && <SpeechPanel key={body} post={post} lang={lang} editor={editor} />}
+          {!view && count && (panelOpen || speechOpen) && <Length key={writing?.instanceId} editor={writing} lang={lang} total={length} />}
+        </aside>}
+        {!narrow && !view && count && !panelOpen && !speechOpen && <Length key={writing?.instanceId} editor={writing} lang={lang} total={length} />}
       </div>
       {history && <History post={post} lang={lang} onClose={() => setHistory(false)} />}
       {picking && <CoverPicker post={post} onClose={() => setPicking(false)} />}

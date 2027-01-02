@@ -110,7 +110,6 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
                 <Choose
                   label={t('Who can read')}
                   value={post.visibility}
-                  usual="public"
                   options={[
                     { id: 'public', label: t('Everyone'), said: t('Everyone can read'), icon: 'globe' },
                     { id: 'page', label: t('Page'), hint: t('In no list'), icon: 'file' },
@@ -125,7 +124,6 @@ export function Panel({ post, lang, reading, open, focus, onFocused }: {
                 <Choose
                   label={t('Who can comment')}
                   value={post.comments}
-                  usual="open"
                   options={[
                     { id: 'open', label: t('Everyone'), said: t('Everyone can comment'), icon: 'comment' },
                     { id: 'verified', label: t('Verified people'), said: t('Verified people can comment'), icon: 'comment' },
@@ -257,11 +255,11 @@ export function AuthorPick({ post, onChange, className, children }: { post: Post
   );
 }
 
-/** `said`: how it reads by itself. `usual`: what it is unless somebody says otherwise. */
-function Choose<Id extends string>({ label, value, usual, options, onChange }: { label: string; value: Id; usual: Id; options: { id: Id; label: string; said?: string; hint?: string; icon: IconName }[]; onChange: (id: Id) => void }) {
+/** `said`: how it reads by itself. */
+function Choose<Id extends string>({ label, value, options, onChange }: { label: string; value: Id; options: { id: Id; label: string; said?: string; hint?: string; icon: IconName }[]; onChange: (id: Id) => void }) {
   const now = options.find((option) => option.id === value);
   return (
-    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now?.label ?? value}`} data-blank={value === usual ? '' : undefined} {...props}>{now && <Icon name={now.icon} />}{now?.said ?? now?.label ?? value}</button>}>
+    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now?.label ?? value}`} {...props}>{now && <Icon name={now.icon} />}{now?.said ?? now?.label ?? value}</button>}>
       {(close) => <Menu onDone={close} items={options.map(({ id, label, hint }) => ({ id, label, hint, checked: id === value, run: () => onChange(id) }))} />}
     </Pop>
   );
@@ -272,7 +270,7 @@ function Tongues({ post, others, settled, onChange }: { post: Post; others: stri
   const label = t('Language');
   const now = listed([post.lang, ...post.langs].map(languageName));
   return (
-    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now}`} data-blank={post.langs.length ? undefined : ''} {...props}><Icon name="tongue" />{now}</button>}>
+    <Pop label={label} button={(props) => <button type="button" className="trait-is" aria-label={`${label}: ${now}`} {...props}><Icon name="tongue" />{now}</button>}>
       {(close) => (
         <Menu
           onDone={close}
