@@ -5266,14 +5266,22 @@ for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], 
       const box = range.getBoundingClientRect();
       return { left: box.left, right: box.right, y: box.top + box.height / 2 };
     });
-    for (const [from, to] of [[left, right], [right, left]] as const) {
+    const drag = async (from: number, to: number) => {
       await page.mouse.move(from, y);
       await page.mouse.down();
       await page.mouse.move(to, y, { steps: 20 });
       await page.mouse.up();
       expect(await page.evaluate(() => window.getSelection()?.toString())).toBe('point ormand');
-      await page.keyboard.press('ArrowLeft');
-    }
+    };
+    await drag(left, right);
+    await page.keyboard.press('ArrowLeft');
+    await drag(right, left);
+    // Backspace at the start of the caption selects the whole card.
+    await page.keyboard.press('ArrowLeft');
+    for (const _ of '摄于 ') await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Backspace');
+    await expect(textOf(page).locator('.ed-card[data-selected]')).toHaveCount(1);
+    await drag(left, right);
   });
 
   test(`all of what is composed under ${what} is kept, not its first letter alone`, async ({ inside: page, browserName }) => {

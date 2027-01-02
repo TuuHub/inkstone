@@ -49,6 +49,18 @@ export const CardKeys = Extension.create({
   addProseMirrorPlugins() {
     return [new Plugin({
       props: {
+        handleDOMEvents: {
+          mousedown(view, event) {
+            const { selection } = view.state;
+            if (!view.editable || event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return false;
+            if (!(selection instanceof NodeSelection) || !LINED.has(selection.node.type.name)) return false;
+            if (!(event.target instanceof Element) || !event.target.closest('[data-node-view-content]')) return false;
+            // A selected card is still draggable to ProseMirror. Start its text selection at the press.
+            const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (at && at.pos > selection.from && at.pos < selection.to) view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at.pos)));
+            return false;
+          },
+        },
         handleKeyDown(view, event) {
           const { selection, schema, tr } = view.state;
           if (!(selection instanceof NodeSelection) || !selection.node.isBlock || !(selection.node.isAtom || selection.node.type.name === 'figure')) return false;
