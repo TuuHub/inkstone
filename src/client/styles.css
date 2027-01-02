@@ -684,7 +684,7 @@ button.entry-need:is(:hover, [aria-expanded='true']) { background: var(--hover);
 .entry[data-far~='tags'] { --two: 28px; }
 .entry[data-far~='cover'] { --three: 84px; }
 .entry-date { grid-area: date; display: flex; flex-direction: column; }
-.entry-date b { font: var(--font-title); font-weight: 350; letter-spacing: -.02em; line-height: 28px; color: var(--ink); }
+.entry-date b { font: var(--font-lead); color: var(--ink-2); }
 .entry-date span { font: var(--font-note); color: var(--ink-3); }
 .entry-text { grid-area: text; }
 .entry-title { font: var(--font-name); }
@@ -835,7 +835,6 @@ form.set-row { scroll-margin: 24px; }
 .entries[data-list='titles'] .entry[data-far] { --one: 0px; --two: 0px; --three: 0px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-title { font: var(--font-lead); font-weight: var(--weight-strong); }
 .entries:is([data-list='compact'], [data-list='titles']) .entry-mark { --icon: round(calc(16px * var(--type)), 1px); }
-.entries:is([data-list='compact'], [data-list='titles']) .entry-date b { font: var(--font-head); font-weight: 350; line-height: 24px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry-cover { width: 84px; height: 56px; }
 .entries:is([data-list='compact'], [data-list='titles']) .chapter { min-height: 34px; }
 .entries:is([data-list='compact'], [data-list='titles']) .entry:not(.chapter) .entry-more { top: 8px; }

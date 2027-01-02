@@ -272,6 +272,7 @@ test('fold arrows and panel hints wait for the pointer or keys on a desk, and st
   await touch.getByRole('button', { name: 'More' }).tap();
   const propItem = touch.getByRole('menuitem', { name: 'Properties' });
   await expect(propItem).toBeVisible();
+  await touch.locator('.hang').evaluate(async (of) => { await Promise.all(of.getAnimations().map(({ finished }) => finished)); });
   await propItem.tap();
   await touch.locator('.trait-is[aria-haspopup]').first().waitFor({ state: 'visible' });
   await expect.poll(() => touch.locator('.trait-is[aria-haspopup]').first().evaluate((one) => Number(getComputedStyle(one, '::after').opacity))).toBeGreaterThan(0);
@@ -374,5 +375,13 @@ test('word count takes its own panel footer row, active traits stay ink, byline 
   const langRow = page.locator('.publish-langs > .set-row').first();
   await expect(langRow).toBeVisible();
   await expect(langRow).toHaveCSS('min-height', '36px');
+
+  // List dates sit at 16px/24px/450 on the same baseline as the 16px post titles.
+  await page.goto('/published');
+  await settled(page);
+  const dateDay = page.locator('.entry-date b').first();
+  await expect(dateDay).toHaveCSS('font-size', '16px');
+  await expect(dateDay).toHaveCSS('line-height', '24px');
+  await expect(dateDay).toHaveCSS('font-weight', '450');
   await desk.close();
 });
