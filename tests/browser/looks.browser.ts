@@ -361,5 +361,18 @@ test('word count takes its own panel footer row, active traits stay ink, byline 
   expect(inviteAlign).not.toBeNull();
   expect(inviteAlign!).toBeLessThanOrEqual(1.5);
   await expect(page.locator('[data-name="Members"] .set-over .button')).toHaveCSS('font-size', '14px');
+
+  // Share and Publish popovers share 16px padding, and Publish language toggle rows are 36px.
+  await page.goto('/p/demo-start');
+  await settled(page);
+  await page.locator('.head').getByRole('button', { name: 'More' }).click();
+  await page.getByRole('menuitem', { name: 'Share' }).click();
+  await expect(page.locator('.lend')).toHaveCSS('padding', '16px');
+  await page.keyboard.press('Escape');
+  await page.locator('.head .publish-button').click();
+  await expect(page.locator('.publish')).toHaveCSS('padding', '16px');
+  const langRow = page.locator('.publish-langs > .set-row').first();
+  await expect(langRow).toBeVisible();
+  await expect(langRow).toHaveCSS('min-height', '36px');
   await desk.close();
 });

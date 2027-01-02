@@ -7,12 +7,12 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
-  corners: [35, '--radius-…, or .nest for what lies inside something round'],
+  corners: [25, '--radius-…, or .nest for what lies inside something round'],
   letters: [73, '--font-…'],
-  room: [215, '--space-…'],
+  room: [134, '--space-…'],
   shadows: [28, '--shadow, --shadow-edge, --shadow-lift'],
-  layers: [16, '--z-…'],
-  time: [58, '--quick, --base, --slow'],
+  layers: [14, '--z-…'],
+  time: [57, '--quick, --base, --slow'],
   lines: [9, '--hair, which is as thin as the screen draws. What has to be thicker is a sign, not a line'],
   colours: [71, '--ink, --page, --line, --accent, and `color-mix` of them. One of the app alone gets a name at the top of styles.css'],
 } as const satisfies Record<string, readonly [number, string]>;

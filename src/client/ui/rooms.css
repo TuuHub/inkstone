@@ -63,7 +63,7 @@
 .room-text p { overflow: hidden; min-height: 20px; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; transition: opacity var(--slow); }
 .room-text p[data-unread] { opacity: 0; }
 .room-text :is(a, p) { unicode-bidi: plaintext; text-align: match-parent; }
-.room-list[data-tells] .room-row { align-items: flex-start; padding-block: 6px; }
+.room-list[data-tells] .room-row { align-items: flex-start; padding-block: var(--space-1); }
 .room-others a { display: flex; align-items: center; height: var(--size-l); padding: 0 var(--space-2) 0 calc(20px + var(--space-4)); border-radius: var(--radius-s); font: var(--font-ui); color: var(--ink-3); }
 /* A note has nothing before its name, so that it begins under the sign of its space. */
 .room-list:not(:has(.room-mark)) .room-others a { padding-left: var(--space-2); }
