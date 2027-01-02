@@ -5248,8 +5248,10 @@ for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], 
     await text.evaluate((field, words) => {
       const clipboardData = new DataTransfer();
       clipboardData.setData('text/plain', words);
-      field.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+      field.dispatchEvent(Object.defineProperty(new ClipboardEvent('paste', { bubbles: true, cancelable: true }), 'clipboardData', { value: clipboardData }));
     }, `Before.\n\n${written}\n\nAfter.`);
+    // The failed image changes the height of the card. Measure only after it has settled.
+    await expect(text.locator('.ed-broken, .ed-cell-bad')).toHaveCount(what === 'a picture' ? 1 : 2);
     const caption = text.locator('.ed-caption');
     await caption.click();
     return caption;
@@ -5258,6 +5260,7 @@ for (const [what, written] of [['a picture', '![](https://example.com/a.png)'], 
   test(`dragging across the caption of ${what} includes the letter under the mouse at the start`, async ({ inside: page }) => {
     const caption = await openCaption(page);
     await page.keyboard.insertText('摄于 point ormand');
+    await page.evaluate(() => document.fonts.ready.then(() => true));
     const { left, right, y } = await caption.evaluate((el) => {
       const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT).nextNode()!;
       const range = document.createRange();

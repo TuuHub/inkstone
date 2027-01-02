@@ -99,7 +99,15 @@ export const CardKeys = Extension.create({
             return false;
           },
           beforeinput(view, event) {
-            if (event.inputType === 'insertText' || event.inputType === 'insertCompositionText') writeBelow(view);
+            if (event.inputType !== 'insertText' && event.inputType !== 'insertCompositionText') return false;
+            const before = view.state.selection;
+            writeBelow(view);
+            // WebKit still replaces the old target range after the selection has moved.
+            if (before !== view.state.selection && event.inputType === 'insertText' && event.cancelable && event.data) {
+              event.preventDefault();
+              view.dispatch(view.state.tr.insertText(event.data).scrollIntoView());
+              return true;
+            }
             return false;
           },
           mousedown(view, event) {
