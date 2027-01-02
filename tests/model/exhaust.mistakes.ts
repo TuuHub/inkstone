@@ -5,6 +5,7 @@ const CONFIG = 'packages/core/src/server/config.ts';
 
 export default {
   mistakes: [
+    { model: 'paste.exhaust.ts', file: 'src/client/editor/pending.ts', right: '!next.deleted && tr.doc.nodeAt(next.pos)?.eq(tr.before.nodeAt(pos)!)', wrong: 'true', finds: 'answer-at-wrong-place' },
     { model: 'update.exhaust.ts', file: 'packages/core/src/server/updates.ts', right: 'this.bringing ??= this.request()', wrong: 'this.request()', finds: 'asked-twice' },
     { model: 'resize.exhaust.ts', file: 'src/client/editor/resize.ts', right: 'if (height === feedback) return;', wrong: '', finds: 'resize-never-stops' },
     // `beta.10` is taken for older than `beta.9`.
