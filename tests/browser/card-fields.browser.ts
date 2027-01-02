@@ -123,19 +123,26 @@ for (const kind of ['figure', 'gallery']) {
     const card = text.locator('.ed-' + kind).first();
     const caption = card.locator('.ed-caption');
     const original = await caption.textContent();
-    for (const words of ['Typed', '🥳', '雪']) {
-      if (words === '雪' && browserName !== 'chromium') continue;
+    for (const words of ['Typed', '🥳', '雪', '雨', '']) {
+      if (words === '雪' && browserName !== 'chromium') break;
       await card.locator('img').first().click();
       await expect(card).toHaveAttribute('data-selected');
       if (words === 'Typed') await page.keyboard.type(words);
       else if (words === '🥳') await page.keyboard.insertText(words);
       else {
         const keyboard = await page.context().newCDPSession(page);
-        await keyboard.send('Input.imeSetComposition', { text: 'xue', selectionStart: 3, selectionEnd: 3 });
-        await keyboard.send('Input.insertText', { text: words });
+        for (const typed of (words === '雨' ? ['y', 'yu'] : ['xue'])) {
+          await keyboard.send('Input.imeSetComposition', { text: typed, selectionStart: typed.length, selectionEnd: typed.length });
+        }
+        if (words) await keyboard.send('Input.insertText', { text: words });
+        else await keyboard.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 });
+        await keyboard.detach();
       }
       await expect(caption).toHaveText(original!);
-      await expect(text.locator('p').filter({ hasText: words })).toHaveCount(1);
+      await expect.poll(() => text.evaluate((el) => {
+        const { $from } = (el as HTMLElement & { editor: Editor }).editor.state.selection;
+        return [$from.parent.type.name, $from.parent.textContent];
+      })).toEqual(['paragraph', words]);
     }
   });
 }
@@ -250,4 +257,25 @@ test('one paste into an empty title is one undo and redo, separate from later ty
   await expect(text).toHaveText('Body');
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(text).toHaveText('Body!');
+});
+
+test('a card can still be moved by its handle while writing its caption', async ({ inside: page }) => {
+  const text = await start(page);
+  await paste(text, 'Before.\n\n![](https://example.org/a.jpg "Forest")\n\nAfter.');
+  const caption = text.locator('.ed-caption');
+  await caption.click();
+  const here = (await text.locator('.ed-figure').boundingBox())!;
+  await page.mouse.move(here.x + 12, here.y + 12);
+  const grip = page.locator('.ed-grip');
+  await expect.poll(async () => {
+    const box = await grip.boundingBox();
+    return box && Math.abs(box.y + box.height / 2 - here.y - 14);
+  }).toBeLessThan(6);
+  await grip.hover();
+  await page.mouse.down();
+  const target = (await text.locator('p', { hasText: 'Before.' }).boundingBox())!;
+  await page.mouse.move(target.x + 40, target.y + 2, { steps: 8 });
+  await expect(page.locator('.ed-aim[data-on]')).toHaveCount(1);
+  await page.mouse.up();
+  await expect(text.locator('> :first-child .ed-caption')).toHaveText('Forest');
 });

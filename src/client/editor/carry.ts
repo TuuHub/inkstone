@@ -422,7 +422,7 @@ class Carrying {
     const at = tr.mapping.map(aim.pos);
     tr.insert(at, this.#copies ? twinOf(source.node) : source.node);
     tr.setSelection(source.node.isAtom && NodeSelection.isSelectable(source.node) ? NodeSelection.create(tr.doc, at) : Selection.near(tr.doc.resolve(at + source.node.nodeSize), -1));
-    view.dispatch(tr.setMeta('uiEvent', 'drop'));
+    view.dispatch(tr.setMeta('uiEvent', 'drop').setMeta('wholeCard', true));
     view.focus();
     const there = view.state.doc.nodeAt(at);
     // What React draws of it is only there in a moment, and nothing has been painted yet.

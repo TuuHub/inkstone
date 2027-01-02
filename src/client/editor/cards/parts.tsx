@@ -125,7 +125,7 @@ export function useCard({ node, editor, getPos }: Pick<NodeViewProps, 'node' | '
     /** Puts something else here. */
     become: (content: object | object[]) => {
       const pos = at();
-      if (pos !== undefined) editor.chain().setMeta('convertCard', true).insertContentAt({ from: pos, to: pos + node.nodeSize }, content).run();
+      if (pos !== undefined) editor.chain().setMeta('wholeCard', true).insertContentAt({ from: pos, to: pos + node.nodeSize }, content).run();
     },
     /** On to the line after, which there always is. */
     leave: () => {

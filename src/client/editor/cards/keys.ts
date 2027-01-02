@@ -58,18 +58,19 @@ export const CardKeys = Extension.create({
         const { name } = $from.parent.type;
         if (!empty || $from.parentOffset > 0 || !LINED.has(name)) return false;
         // These are their words, so without the box they are a line of text.
-        if (name === 'callout' || name === 'button') return editor.chain().setMeta('convertCard', true).setNode('paragraph').run();
+        if (name === 'callout' || name === 'button') return editor.chain().setMeta('wholeCard', true).setNode('paragraph').run();
         return editor.commands.setNodeSelection($from.before());
       },
     };
   },
 
   addProseMirrorPlugins() {
+    let composingAt: number | null = null;
     return [new Plugin({
       // A caption is a textblock to ProseMirror. A block command must not turn its owner
       // into a heading, wrap it in a list or split it into two copies of the same picture.
       filterTransaction(tr, state) {
-        if (!tr.docChanged || tr.getMeta(ySyncPluginKey) || tr.getMeta('convertCard') || tr.getMeta('preventUpdate') !== undefined) return true;
+        if (!tr.docChanged || tr.getMeta(ySyncPluginKey) || tr.getMeta('wholeCard') || tr.getMeta('preventUpdate') !== undefined) return true;
         const { $from, $to } = state.selection;
         if (!$from.sameParent($to) || !LINED.has($from.parent.type.name)) return true;
         const start = tr.doc.resolve(tr.mapping.map($from.start(), -1));
@@ -78,7 +79,25 @@ export const CardKeys = Extension.create({
       },
       props: {
         handleDOMEvents: {
-          compositionstart(view) { writeBelow(view); return false; },
+          compositionstart(view) {
+            const before = view.state.selection;
+            writeBelow(view);
+            composingAt = before !== view.state.selection ? view.state.selection.from : null;
+            return false;
+          },
+          compositionend() { composingAt = null; return false; },
+          input(view, event) {
+            if (composingAt === null) return false;
+            const start = composingAt;
+            composingAt = null;
+            // Moving off a selected card can leave the browser's composition range behind.
+            // The first syllable in the new paragraph is still for the IME to replace.
+            const { selection: { $from }, doc } = view.state;
+            if (event.inputType === 'insertCompositionText' && event.data && $from.start() === start && $from.parent.textContent === event.data) {
+              view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, start, $from.end())));
+            }
+            return false;
+          },
           beforeinput(view, event) {
             if (event.inputType === 'insertText' || event.inputType === 'insertCompositionText') writeBelow(view);
             return false;
