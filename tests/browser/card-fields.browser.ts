@@ -350,3 +350,18 @@ test('the pasted title can still be undone after somebody deletes the heading', 
   await expect(title).toHaveValue('My title');
   await expect(text).toHaveText('');
 });
+
+test('undoing template numbering leaves later writing alone', async ({ inside: page }) => {
+  const text = await start(page);
+  await paste(text, '## Question 1. Limits\n\n## Question 2. Series\n\nLast line');
+  await expect(text.locator('h2')).toHaveText(['Question 1. Limits', 'Question 2. Series']);
+  await page.getByRole('button', { name: 'Template', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Homework' }).click();
+  await expect(text.locator('h2')).toHaveText(['Limits', 'Series']);
+  await text.locator('p', { hasText: 'Last line' }).click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' remains.');
+  await page.locator('.said .note').getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(text).toContainText('Last line remains.');
+  await expect(text.locator('h2')).toHaveText(['Question 1. Limits', 'Question 2. Series']);
+});

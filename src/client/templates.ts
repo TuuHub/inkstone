@@ -15,6 +15,7 @@ import { write } from './outside/text.ts';
 import { go, to } from './route.ts';
 import { openTo } from './spaces.tsx';
 import { openText } from './editor/here.ts';
+import { beginEdit } from './editor/edit-history.ts';
 import { clearNumbers } from './editor/maths.ts';
 import { undoing } from './undo.ts';
 import { say, type MenuItem } from './ui/ui.tsx';
@@ -170,9 +171,15 @@ export async function follow(world: World, post: Post, template: Template | null
 /** Takes out the numbers that were typed before its headings, now that it counts them. Gives back how to bring them back. */
 async function clear(world: World, post: Post, numbering: string): Promise<(() => void) | null> {
   const editor = editorOf(post);
-  if (editor) return clearNumbers(editor.view, numbering, post.lang) ? () => editor.commands.undo() : null;
+  if (editor) {
+    const finish = beginEdit(editor.view);
+    clearNumbers(editor.view, numbering, post.lang);
+    return finish();
+  }
   const text = (await textIn(world, post, post.lang, true))!;
-  const without = { ...text, content: uncounted(text.content ?? [], numbering, post.lang) };
+  const without = ProseMirrorNode.fromJSON(world.schema, {
+    ...text, content: uncounted(text.content ?? [], numbering, post.lang),
+  }).toJSON() as JSONContent;
   if (JSON.stringify(without) === JSON.stringify(text)) return null;
   await put(world, bodyId(post, post.lang), without, wordsIn(text));
   return () => void put(world, bodyId(post, post.lang), text, wordsIn(without));

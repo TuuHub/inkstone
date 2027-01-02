@@ -47,6 +47,40 @@ look();
 await (await notice('Accepted')).press();
 look();
 
+// The author has since put in a title of their own.
+take({ sync } as World, null, threadsIn(remarks, 'post'));
+post.title = 'Later title';
+await (await notice('Accepted')).press();
+const later = post.title;
+
+// The sole number in this heading leaves an empty content array until the schema reads it.
+const { follow } = await import('../src/client/templates.ts');
+const { NEW_POST, NEW_SETTINGS } = await import('#core/shared/model.ts');
+const { bareNodes } = await import('#core/shared/text/nodes.ts');
+const { getSchema } = await import('@tiptap/core');
+const { write } = await import('../src/client/outside/text.ts');
+const { yXmlFragmentToProseMirrorRootNode } = await import('@tiptap/y-tiptap');
+const { Doc } = await import('yjs');
+const schema = getSchema(bareNodes([]));
+const doc = new Doc();
+const readDoc = () => yXmlFragmentToProseMirrorRootNode(doc.getXmlFragment('default'), schema);
+write(doc, schema.node('doc', null, schema.node('heading', { level: 2 }, schema.text('1.'))));
+const numbered = { ...NEW_POST, id: 'numbered', lang: 'en' } as Post;
+const world = {
+  schema, read: readDoc, library: {}, sync: {
+    posts: [numbered], settings: NEW_SETTINGS, steps, copies: () => new Set(['numbered']),
+    update: (_model: string, _id: string, set: object) => Object.assign(numbered, set),
+    glance: async (_body: string, look: (d: InstanceType<typeof Doc>) => unknown) => look(doc),
+    open: () => ({ doc, ready: Promise.resolve(), release: () => undefined }),
+  },
+} as unknown as World;
+await follow(world, numbered, { ...numbered, id: 'saved', title: 'Paper', numbering: 'sections' });
+const cleared = readDoc().textContent;
+await (await notice('Now follows')).press();
+await Bun.sleep(0);
+const restored = readDoc().textContent;
+doc.destroy();
+
 // What was kept in two posts is taken back, and the server fails at the second. The next time it knows nothing of it.
 const asked: string[] = [];
 const answers: Record<string, number[]> = { a: [200], b: [500, 404] };
@@ -64,5 +98,5 @@ await notice('Too late to undo');
 // What was undone while the server was asked can be done again.
 steps.redo();
 titles.push(post.title);
-console.log(JSON.stringify({ titles, open, asked, left: steps.last('undo') !== undefined }));
+console.log(JSON.stringify({ titles, open, asked, later, cleared, restored, left: steps.last('undo') !== undefined }));
 process.exit(0);
