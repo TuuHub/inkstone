@@ -119,6 +119,14 @@ export class Steps {
     return null;
   }
 
+  /** The text of a paste was already removed remotely. Only the title is left to undo. */
+  fieldOnly(change: Change, way: 'undo' | 'redo'): void {
+    const step: Step = { at: this.now(), changes: [change] };
+    if (way === 'undo') {
+      if (this.apply(step, 'was', 'set')) this.undone.push(step);
+    } else if (this.apply(step, 'set', 'was')) this.push(step);
+  }
+
   private apply({ changes }: Step, to: 'was' | 'set', from: 'was' | 'set'): boolean {
     let any = false;
     // Parents must move before their children in both directions. Only edits

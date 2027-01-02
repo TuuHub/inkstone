@@ -299,3 +299,54 @@ for (const name of ['audio', 'video', 'file', 'bookmark', 'embed']) {
     expect(await text.evaluate((el) => (el as HTMLElement & { editor: Editor }).editor.state.doc.firstChild?.type.name)).toBe('paragraph');
   });
 }
+
+test.describe('a pending quotation', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('editing the quotation elsewhere leaves its source ready for a title', async ({ inside: page }) => {
+    const hold = Promise.withResolvers<void>();
+    await page.route('**/api/face?*', async (route) => {
+      await hold.promise;
+      await route.fulfill({ json: { face: { title: 'Weather' } } });
+    });
+    const text = await start(page);
+    const requested = page.waitForRequest('**/api/face?*');
+    await paste(text, 'https://example.org/rain#:~:text=Rain');
+    await requested;
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    const first = textOf(other).locator('blockquote p').first();
+    await expect(first).toHaveText('Rain');
+    await first.click();
+    await other.keyboard.press('End');
+    await other.keyboard.type('!');
+    await expect(text.locator('blockquote p').first()).toHaveText('Rain!');
+    hold.resolve();
+    await page.bringToFront();
+    await expect(text.locator('blockquote a')).toHaveText('Weather');
+  });
+});
+
+test('the pasted title can still be undone after somebody deletes the heading', async ({ inside: page }) => {
+  const text = await start(page);
+  const title = page.locator('textarea.title');
+  await title.click();
+  await paste(title, 'My title\n\n## Heading');
+  await expect(title).toHaveValue('My title');
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const theirs = textOf(other);
+  await expect(theirs.locator('h2')).toHaveText('Heading');
+  await theirs.evaluate((el) => {
+    const { view } = (el as HTMLElement & { editor: Editor }).editor;
+    view.dispatch(view.state.tr.delete(0, view.state.doc.content.size));
+  });
+  await expect(text).toHaveText('');
+  await page.bringToFront();
+  await text.click();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(title).toHaveValue('');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect(title).toHaveValue('My title');
+  await expect(text).toHaveText('');
+});

@@ -11,6 +11,10 @@ const wrong = new Set<string>();
 const first = line();
 const split = EditorState.create({ doc: schema.node('doc', null, [first]) }).tr.split(5);
 if (followPaste(split, 0) !== 0) wrong.add('lost-on-enter');
+// A shared editor can replace a whole container and keep one child intact.
+const pair = EditorState.create({ doc: schema.node('doc', null, [line(), first]) });
+const together = pair.tr.replaceWith(0, 12, [line(), line(), first]);
+if (followPaste(together, 6) !== 12 || followPaste(together, 0) !== null) wrong.add('lost-unmodified-child');
 for (let order = 0; order < 8 ** 4; order++) {
   let state = EditorState.create({ doc: schema.node('doc', null, [line(), line()]) });
   const at: (number | null)[] = [0, 6];

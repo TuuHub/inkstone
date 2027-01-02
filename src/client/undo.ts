@@ -7,7 +7,7 @@ import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap';
 import * as React from 'react';
 
 import { inLang, langField, type Post } from '#core/shared/model.ts';
-import { followTitle, rememberTitle } from './title-paste.ts';
+import { followTitle, pastedTitle, popPaste, rememberTitle } from './title-paste.ts';
 import { t } from '#core/shared/words.ts';
 import { api, Refused } from './api.ts';
 import { titleOf, useWorld } from './library.tsx';
@@ -84,6 +84,8 @@ function unkeeping(sync: Sync, all: { post: string; kept: string }[], said: stri
 
 interface Item { meta: Map<unknown, unknown> }
 interface History {
+  undo: () => Item | null;
+  redo: () => Item | null;
   stopCapturing: () => void;
   undoStack: Item[];
   redoStack: Item[];
@@ -133,7 +135,18 @@ function nameOf(sync: Sync, { changes }: Step): string {
 
 function goBack(sync: Sync, way: Way, near = false): void {
   const where = latest(sync, way, near);
-  if (where === 'text') open!.editor.commands[way]();
+  if (where === 'text') {
+    const { editor, post } = open!;
+    const history = historyOf(editor);
+    const title = pastedTitle(topOf(editor, way));
+    if (!title || !history) { editor.commands[way](); return; }
+    const stack = way === 'undo' ? history.undoStack : history.redoStack;
+    if (!popPaste(stack, () => history[way]())) {
+      const { field, was, set } = title;
+      sync.steps.fieldOnly({ model: 'post', id: post, was: { [field]: was }, set: { [field]: set } }, way);
+    }
+    return;
+  }
   if (where !== 'beside') return;
   const step = sync.steps[way](near ? open?.post : undefined, madeAt(topOf(open?.editor ?? null, way)));
   // Others had written over it, and it is off the list now: then the one before it, which can be in the text.
@@ -162,7 +175,7 @@ export function useUndoKeys(): void {
       if (!inText && isWritten(at)) return;
       const where = latest(sync, way, inText);
       // The text knows best how to go back in itself.
-      if (!where || (inText && where === 'text')) return;
+      if (!where || (inText && where === 'text' && !pastedTitle(topOf(open!.editor, way)))) return;
       event.preventDefault();
       event.stopPropagation();
       goBack(sync, way, inText);
