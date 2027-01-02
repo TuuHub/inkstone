@@ -128,11 +128,23 @@ function wrongOn(): string[] {
     const line = range.getClientRects()[0];
     if (line && Math.abs(line.top + line.height / 2 - middle) > 1.25 && Math.abs(line.top + line.height / 2 - middle) < 6) wrong.push(`sign beside letters: ${nameOf(icon.parentElement!)} ${(middle - line.top - line.height / 2).toFixed(1)}`);
   }
-  // On a desk at rest, fold arrows in the sidebar and signs in the properties panel wait for the pointer or the keys.
+  // On a desk at rest, fold arrows in the sidebar and signs in the properties panel wait for the pointer or the keys,
+  // and each screen keeps to at most 6 distinct UI text styles (size / line-height / weight).
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     for (const one of document.querySelectorAll('.side-fold')) if (shown(one)) wrong.push(`resting arrow: ${nameOf(one)}`);
     for (const one of document.querySelectorAll('.trait-is[aria-haspopup], .trait-is:has(> .line), .prop-tall > .prop-name')) {
       if (shown(one) && Number(getComputedStyle(one, '::after').opacity) > 0) wrong.push(`resting hint: ${nameOf(one)}`);
+    }
+    if (matchMedia('(min-width: 861px)').matches) {
+      const styles = new Set<string>();
+      const letters = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (letters.nextNode()) {
+        const text = letters.currentNode as Text, around = text.parentElement!;
+        if (!text.data.trim() || !shown(around) || around.closest('.ProseMirror, .prose, .title, .door, .mark, .mark-letter, .face, .emoji, .pic-face, .site-letter, .site-emoji, .unseen, .skip')) continue;
+        const { fontSize, lineHeight, fontWeight } = getComputedStyle(around);
+        styles.add(`${Math.round(parseFloat(fontSize))}/${Math.round(parseFloat(lineHeight) || 0)}/${fontWeight}`);
+      }
+      if (styles.size > 6) wrong.push(`too many text styles: ${styles.size} (${[...styles].sort().join(', ')})`);
     }
   }
   return [...new Set(wrong)];
@@ -154,8 +166,9 @@ test('what is wrong with a screen is found', async ({ page }) => {
     <ul style="position: absolute; left: 800px; top: 180px; list-style: none"><li style="font-size: 13px"><b>Rename the site</b><br><small style="font-size: 13px">Drizzle, just now</small> <button class="button button-plain" style="display: inline; margin: 0">Allow</button></li></ul>
     <button class="side-fold" aria-label="Expand" style="position: absolute; left: 800px; top: 240px; width: 24px; height: 24px; margin: 0"></button>
     <button class="trait-is" aria-haspopup="dialog" style="position: absolute; left: 840px; top: 240px; margin: 0">Status</button>
+    <div style="position: absolute; left: 800px; top: 300px">${[11, 12, 15, 16, 18, 20, 24].map((size) => `<span style="font: 450 ${size}px/${size + 6}px sans-serif">A</span>`).join('')}</div>
     <div style="width: 2000px; height: 1px"></div>`);
-  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'alike', 'not last', 'as large as the name', 'larger than its row', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters', 'resting arrow', 'resting hint']);
+  expect((await page.evaluate(wrongOn)).map((said) => said.replace(/[:\d].*$/u, '').trim())).toEqual(['wide', 'main', 'alike', 'not last', 'as large as the name', 'larger than its row', 'broken button', 'broken number', 'cut off', 'squeezed', 'edges', 'off middle', 'sign beside letters', 'resting arrow', 'resting hint', 'too many text styles']);
 });
 
 const settled = async (page: Page) => { await quiet(page).catch(() => undefined); await page.waitForTimeout(500); };
@@ -347,5 +360,6 @@ test('word count takes its own panel footer row, active traits stay ink, byline 
   });
   expect(inviteAlign).not.toBeNull();
   expect(inviteAlign!).toBeLessThanOrEqual(1.5);
+  await expect(page.locator('[data-name="Members"] .set-over .button')).toHaveCSS('font-size', '14px');
   await desk.close();
 });

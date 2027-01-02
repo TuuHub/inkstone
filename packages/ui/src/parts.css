@@ -108,7 +108,7 @@
 
 .dialog-sure { width: min(380px, calc(100vw - 32px)); }
 .dialog-sure .dialog-in { gap: var(--space-1); padding: var(--space-6); }
-.dialog-sure h2 { font: var(--font-lead); font-weight: 650; text-wrap: balance; }
+.dialog-sure h2 { font: var(--font-lead); font-weight: var(--weight-strong); text-wrap: balance; }
 .dialog-sure p { color: var(--ink-2); }
 .dialog-sure .dialog-known { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-3); color: var(--ink); }
 .dialog-foot { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
@@ -117,7 +117,7 @@
 .dialog-set { width: min(420px, calc(100vw - 32px)); }
 .dialog-set .dialog-in { padding: var(--space-2); overflow-y: auto; overscroll-behavior: contain; }
 .dialog-set header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 52px; padding: 0 var(--space-4); }
-.dialog-set h2 { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font: var(--font-lead); font-weight: 650; }
+.dialog-set h2 { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font: var(--font-lead); font-weight: var(--weight-strong); }
 .dialog-set header .button { flex: none; color: var(--ink-2); }
 .dialog-set .set-row { min-height: var(--space-12); border-radius: calc(var(--round) - var(--space-2)); }
 
@@ -189,12 +189,12 @@
 
 /* --- Buttons and switches ---------------------------------------------------------------- */
 
-/* A control says how high it is, `--h`, and that is all. With h/8 as the unit its corner and the room before its words are 2 and its sides 3. Letters are h/4 + 6px: 12, 13, 14, 15, 16, 17 for 24 to 44. */
+/* A control says how high it is, `--h`, and that is all. With h/8 as the unit its corner and the room before its words are 2 and its sides 3. On a desk letters step by 2px (12, 14, 16) so 28px and 32px controls share 14px. */
 .button, .chip, .tabs button, .pill, .segments, .field {
   --h: var(--size-m);
   --corner: calc(var(--h) / 4);
   --sides: calc(var(--h) * 3 / 8);
-  --letters: 450 max(11px, calc((var(--h) / var(--grow) / 4 + 6px) * var(--type))) / round(1.4em, 4px) var(--sans);
+  --letters: 450 max(12px, calc(round(up, var(--h) / var(--grow) / 4 + 6px, 2px) * var(--type))) / max(calc(20px * var(--type)), round(1.4em, 4px)) var(--sans);
   border-radius: var(--corner);
   font: var(--letters);
 }
@@ -367,7 +367,7 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 .set-row.set-tall { min-height: var(--space-16); }
 .set-row > .set-who { display: grid; flex: 1; min-width: 0; }
 .set-who b { overflow: hidden; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
-.set-who small { overflow: hidden; font: var(--font-ui); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
+.set-who small { overflow: hidden; font: var(--font-note); color: var(--ink-3); text-overflow: ellipsis; white-space: nowrap; }
 .set-face { display: grid; flex: none; place-items: center; width: 34px; height: 34px; }
 .set-note { padding: var(--space-4); color: var(--ink-3); }
 .set-tail { display: flex; align-items: center; gap: var(--space-2); }
@@ -553,6 +553,9 @@ form.set-row > input.field + div { flex: none; margin-left: auto; }
 }
 
 @media (pointer: coarse) {
+  .button, .chip, .tabs button, .pill, .segments, .field {
+    --letters: 450 max(11px, calc((var(--h) / var(--grow) / 4 + 6px) * var(--type))) / round(1.4em, 4px) var(--sans);
+  }
   .button, .tabs button, .pill, .segments, .set-row .button, .dialog-sure .button { --h: var(--size-finger); }
   .chip { --h: var(--size-l); }
   /* As high as with a button in it, which may come up under a finger on a slider. */

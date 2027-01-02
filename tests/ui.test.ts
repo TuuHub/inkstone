@@ -8,7 +8,7 @@ const tokens = await Bun.file('packages/ui/src/tokens.css').text();
 /** What says each kind of measure, and which names there are to say it with. Only ever lower a number. */
 const BY_HAND = {
   corners: [35, '--radius-…, or .nest for what lies inside something round'],
-  letters: [100, '--font-…'],
+  letters: [73, '--font-…'],
   room: [215, '--space-…'],
   shadows: [28, '--shadow, --shadow-edge, --shadow-lift'],
   layers: [16, '--z-…'],
